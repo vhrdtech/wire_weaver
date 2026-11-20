@@ -924,6 +924,17 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   property of the flat levels; a property of a level under resource arrays (API-63) is marked on the server,
   `mark_changed_<name>(index_chain)`, so an interrupt or another task can't mark it without the server state. Needs a
   lock-free mark that names the element (a small queue of chains, or a bit per element table the server hands out).
+- 📋 **SRV-66 One dispatcher for every medium** — an async server is compiled once per medium: `ww_device::Server`
+  hands the backend `EventWriter<Sink<Tx, C>>`, so two media of different `Tx` types (USB and CAN) carry two copies
+  of `process_request_bytes` and the levels under it. Measured (`examples_mcu/mcu_qemu` `qemu-media-*`, feature
+  `media`, the `Typed16` server): a second medium adds 4360 B at `fw-z` and 6000 B at `fw-3` on thumbv7m, of which
+  the dispatcher copy is 1704 B at `z` (2592 B on thumbv6m); Donguru's out-generic dispatcher code is 30 KB.
+  Planned: `wire_weaver::EventQueue` implements `EventOut` and keeps each reply's priority, `process_bytes` takes
+  `&mut EventQueue`, and the server drains it into the medium's sink after the dispatcher returns, as the sync path
+  does with `EventWriter::queued`. Measured with a stand-in queue: two media 1340 B smaller at `z` (460 B at 3),
+  one medium 500 B larger at `z` (1092 B at 3); events sent while handling one request must fit `event_scratch`
+  together. The blocking server has the same shape. Also fixes the sync queue dropping a deferred reply's
+  priority (SRV-42).
 - 💡 **SRV-58 A server at an earlier revision of its root** — `ww_codegen!(.., server = true, revision = "w1.0")` would
   build firmware of an earlier revision from the current root: the resources added after it (`#[since]`) left out of
   dispatch and of the bundle, the bundle's and the hello's wire that revision. Mostly for tests: a host driver's

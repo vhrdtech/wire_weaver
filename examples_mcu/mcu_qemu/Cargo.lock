@@ -297,6 +297,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "embassy-futures"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc2d050bdc5c21e0862a89256ed8029ae6c290a93aecefc73084b3002cdebb01"
+
+[[package]]
 name = "embedded-hal"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -434,6 +440,7 @@ dependencies = [
  "ww_client_server",
  "ww_crc",
  "ww_date_time",
+ "ww_device",
  "ww_framer",
  "ww_keyed",
  "ww_link",
@@ -1078,6 +1085,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ww_device"
+version = "0.5.0"
+dependencies = [
+ "embassy-futures",
+ "wire_weaver",
+ "ww_client_server",
+ "ww_framer",
+ "ww_link",
+ "ww_tap",
+]
+
+[[package]]
 name = "ww_error"
 version = "0.1.0"
 source = "git+https://github.com/vhrdtech/ww_base#80fa3f8d767c6b7aac4af48f45c7fdeb2d4c0678"
@@ -1192,6 +1211,13 @@ dependencies = [
  "wire_weaver",
  "ww_client_server",
  "ww_si",
+]
+
+[[package]]
+name = "ww_tap"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver",
 ]
 
 [[package]]

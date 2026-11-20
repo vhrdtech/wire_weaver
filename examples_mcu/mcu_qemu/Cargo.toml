@@ -13,6 +13,8 @@ only-plain = []
 only-fixed = []
 # the flash budget servers (TEST-30) with `use_async = true` and sync handlers, as Donguru's
 flash-async = []
+# the qemu-media-* bins: one async server for one or two media, with and without an event queue (dispatch-per-medium)
+media = ["flash-async", "dep:ww_device"]
 # the no-f64 guard (TEST-33) with a 64-bit number type enabled too, as usb_io_fw's firmware has
 guard-u64 = ["ww_si/u64"]
 # counted streams and credit sinks (qemu-counted-stream, qemu-global-paths); the flash and dispatch budgets build
@@ -38,6 +40,7 @@ ww_client_server = { path = "../../ww_client_server", default-features = false }
 ww_stream = { path = "../../ww_stream", default-features = false }
 ww_framer = { path = "../../ww_framer" }
 ww_link = { path = "../../ww_link" }
+ww_device = { path = "../../ww_device", optional = true }
 # for its table-* features (the CRC-32 of ww_link's UDP framing), e.g. `--features ww_crc/table-256`
 ww_crc = { git = "https://github.com/vhrdtech/ww_base" }
 ww_si = { git = "https://github.com/vhrdtech/ww_base", default-features = false, features = ["electrical", "angle", "dimensionless", "information", "counting", "time", "i32", "u32"] }
@@ -390,6 +393,38 @@ bench = false
 [[bin]]
 name = "qemu-rtt-scan"
 path = "src/bin/rtt_scan.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-media-one"
+path = "src/bin/media_one.rs"
+required-features = ["media"]
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-media-two"
+path = "src/bin/media_two.rs"
+required-features = ["media"]
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-media-two-queued"
+path = "src/bin/media_two_queued.rs"
+required-features = ["media"]
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-media-one-queued"
+path = "src/bin/media_one_queued.rs"
+required-features = ["media"]
 test = false
 doctest = false
 bench = false

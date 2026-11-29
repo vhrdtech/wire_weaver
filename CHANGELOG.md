@@ -17,6 +17,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Book chapter 2.29 and 2.30: the same API in process and a service on the PC, in twelve pages replacing "Local trait" and "Host server"; see `docs/advanced/`.
 - Book chapters Mounts and Wasm modules on the media box and the wasm slot firmware, with a figure; they replace `api/mounts.md` (DOC-17); see `docs/advanced`.
 - Example media box: a TV box's API with mount slots served by a home hub in another process (DOC-17); see `examples/media_box`.
+- Book part Evolution in depth rewritten on the temperature logger, with rules, checker and every-commit checks on pages of their own (DOC-17).
 - Motor controller demo in `examples/`: its own motor model, book numbers written by tests (EX-26).
 - Book chapter Firmware update, with the update chapters after it: nav titles and glossary terms (DOC-17).
 - Book chapters on the device recorder, counters, device time and the rest of the standard library: nav titles and glossary terms (DOC-17).

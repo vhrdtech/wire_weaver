@@ -51,6 +51,7 @@ impl Blinky {
         }
     }
 
+    // --8<-- [start:link_config]
     /// The link configuration a transport needs to serve this API.
     pub fn link_config() -> LinkConfig<'static> {
         LinkConfig::new(
@@ -61,6 +62,7 @@ impl Blinky {
             ww_client_server::COMPACT_VERSION,
         )
     }
+    // --8<-- [end:link_config]
 
     /// The API id a USB device names itself by.
     pub const API_ID: &'static str = api_impl::API_ID;

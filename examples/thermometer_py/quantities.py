@@ -6,7 +6,7 @@ Run it with `python quantities.py`.
 import wire_weaver as ww
 
 
-def main():
+def text():
     # --8<-- [start:text]
     q = ww.Quantity("3300 mV")
     print(q, float(q))
@@ -16,6 +16,8 @@ def main():
     print(ww.Quantity("1.5", "Ratio"))
     # --8<-- [end:text]
 
+
+def mars():
     # --8<-- [start:mars]
     burn = ww.Quantity("2", "Times<PoundForce, Second>")
     print(burn.convert("Times<Newton, Second>"))
@@ -25,6 +27,8 @@ def main():
         print("refused:", e)
     # --8<-- [end:mars]
 
+
+def requantize():
     # --8<-- [start:requantize]
     # mV to dV in an i8: the factor is 10⁻²
     factor = {"pow10": -4, "rest": None}  # exponents are written doubled
@@ -36,4 +40,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    text()
+    mars()
+    requantize()

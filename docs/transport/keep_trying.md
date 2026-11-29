@@ -135,7 +135,7 @@ compatible version. `ConnectionEvent::Reconnected` comes as on any reconnect, it
 
 ## Through the hub
 
-A connection through the ww hub reconnects by itself already ([CLT-40](hub.md#reconnect-after-a-hub-restart-clt-40)),
+A connection through the ww hub reconnects by itself already ([CLT-40](../advanced/hub_handover.md#reconnect-after-a-hub-restart)),
 with its own backoff (10 ms up to 1 s) and give-up time (`ClientConfig::hub_reconnect`). A keep-trying connection
 follows its own settings on every transport.
 

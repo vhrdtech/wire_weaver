@@ -1,0 +1,9 @@
+datagram 1, 15 bytes: 00 08 08 01 01 01 01 01 01 01 01 ba ae 0b 88
+datagram 2, 15 bytes: 01 08 08 02 02 02 02 02 02 02 02 b4 77 01 95
+datagram 3, 15 bytes: 02 08 08 03 03 03 03 03 03 03 03 0f ec 60 47
+datagram 4, 15 bytes: 03 08 08 04 04 04 04 04 04 04 04 a8 c5 14 af
+received datagram 1: Synced           messages [1]
+received datagram 3: Gap { lost: 1 }  messages [3]
+received datagram 4: InOrder          messages [4]
+received datagram 4: Duplicate        messages []
+frames 3, lost 1, duplicate 1

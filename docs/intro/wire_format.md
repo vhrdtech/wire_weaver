@@ -53,7 +53,7 @@ ShrinkWrap is small for three reasons:
 The figure shows the second reason. Values grow from the front of the buffer and lengths from its back, so
 neither waits for the other:
 
-![The writer puts the values from the front of the buffer and the lengths from its back; the reader walks the values forward and takes the lengths backward](../assets/lengths_at_back.svg)
+![The writer puts the values from the front of the buffer and the lengths from its back; the reader walks the values forward and takes the lengths backward](../figures/lengths_at_back.svg)
 
 ## Sizes compared
 
@@ -71,8 +71,9 @@ The chart sums each format up in one number: its size divided by the smallest en
 averaged over the eight messages. A format that is always the smallest scores 1.00. The colour says how the format
 lets a later revision add a field, because a format that gives that up is not smaller for free.
 
-<figure>
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/generated/compare_wire_formats/wire_sizes.svg"
+<figcaption>Each format's size over the smallest encoding of the same message, averaged over eight messages and grouped by how the format adds a field later.</figcaption>
 </figure>
 
 WireWeaver (tuned) is ShrinkWrap with layout directives, and it is the smallest or tied for the smallest on every

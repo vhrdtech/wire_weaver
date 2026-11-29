@@ -38,24 +38,30 @@ trait Quantities {
     fn history() -> Series<'i, Timed<Ampere>>;
     /// Viscous damping: torque per angular velocity
     property!(rw damping: Quantity<Per<Torque, AngularVelocity>>);
+    // --8<-- [start:unit_items]
     property!(rw speed: Quantity<Rpm>);
     /// The fan's speed in another crate's `Rpm`: the model lists both units, told apart by their crate (UNIT-7)
     property!(rw fan: Quantity<fan_api::Rpm>);
+    // --8<-- [end:unit_items]
     /// A sensor input whose unit is set by configuration, sent with every value (STD-37)
     property!(rw sensor: AnyQuantity<'i>);
     /// `B` left out: the walker fills in `Unbounded`
+    // --8<-- [start:fixed_items]
     property!(rw timeout: Fixed<Second, Milli, u16>);
     /// The same type with `B` written out
     property!(rw timeout_full: Fixed<Second, Milli, u16, Unbounded>);
     property!(rw window: Fixed<Second, Milli, u16, Range<1, 5000>>);
+    // --8<-- [end:fixed_items]
     /// A reading in mV as a float: never NaN, ±∞ allowed (NUM-19)
     property!(rw sense: Fixed<units::Volt, Milli, f32>);
     /// The same reading where NaN is a value: "no reading" (NUM-19)
     property!(rw raw_sense: Fixed<units::Volt, Milli, f32, MaybeNan>);
+    // --8<-- [start:series_items]
     /// Sizes with device time, `B` left out inside `Timed` and a `Series`
     fn sizes() -> Series<'i, Timed<Fixed<Byte, One, u32>>>;
     /// Through an alias, `B` left out
     fn ticks() -> Series<'i, Timed<Micros<u32>>>;
+    // --8<-- [end:series_items]
     /// A 12-bit ADC at 3.3 V: one step is 3.3/4096 V
     property!(ro adc: Fixed<units::Volt, FullScale<Rational<33, 10>, 12>, u16>);
     /// A gyro at 70 mdps per step, a scale marker of this crate (INT-13)
@@ -66,11 +72,13 @@ trait Quantities {
     property!(ro board_temp: Point<BoardTemp, Fixed<units::Kelvin, Rational<1, 256>, i16>>);
     /// A heading in 0.01° that wraps at 360°
     property!(ro heading: Point<Angle<Degree>, Fixed<Degree, Centi, u16>>);
+    // --8<-- [start:coded_items]
     /// A telephone line's sample, one G.711 μ-law byte: a non-linear code of the 14-bit linear sample (LVL-6)
     property!(rw voice: Coded<MuLaw, Fixed<Ratio, Pow2<-13>, i16>, u8>);
     /// A pixel's luma, a 10-bit narrow-range PQ code: the code's signal E′ is `Narrow10`'s, the display light it
     /// means is the PQ transfer curve's (STD-112)
     property!(rw luma: Coded<Transfer<Narrow10, Pq>, NarrowSignal10, u16>);
+    // --8<-- [end:coded_items]
     /// The shaft's angle in 0.01° from the encoder's index pulse, a reference of this crate known only at run time
     /// (STD-108)
     property!(ro shaft: Point<Shaft, Fixed<Degree, Centi, i32>>);
@@ -112,11 +120,14 @@ trait Quantities {
     property!(ro step: Scaled<units::Volt, u16>);
 }
 
+// --8<-- [start:own_origin]
 ww_si::origin! {
     /// The board's temperature sensor reads 0 at 25 °C
     pub struct BoardTemp { above: Celsius, offset: Offset::int(25) }
 }
+// --8<-- [end:own_origin]
 
+// --8<-- [start:reference]
 /// The shaft encoder's index pulse: where it lies is known only at run time, so angles from it convert to no other
 /// reference without that value (STD-108)
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
@@ -135,14 +146,18 @@ ww_si::origin! {
     /// The shaft's angle from the encoder's index pulse
     pub struct Shaft { unit: Degree, symbol: "° from index", offset: Offset::ZERO, reference: IndexPulse }
 }
+// --8<-- [end:reference]
 
+// --8<-- [start:own_units]
 ww_si::unit! {
     /// Revolutions per minute: π/30 rad/s
     pub struct Rpm = "rpm", [rad 1, s -1], Exact(1 / 30, pi 1);
     /// The gamma of magnetic surveys, 10⁻⁵ G: a unit of Gaussian (exact_units UNIT-9)
     pub struct Gamma = "γ" (ascii "gamma", long "gamma"), [Gaussian: g 1/2, cm -1/2, s -1] quantity GaussianFluxDensity, Pow10(-5);
 }
+// --8<-- [end:own_units]
 
+// --8<-- [start:scale_marker]
 /// Degrees per second, a gyro's rate
 pub type DegreePerSecond = Per<Degree, Second>;
 
@@ -150,3 +165,4 @@ ww_si::scale! {
     /// One step of a gyro, 70 mdps
     pub struct Mdps70 = "", Exact(70 / 1000);
 }
+// --8<-- [end:scale_marker]

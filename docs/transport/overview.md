@@ -62,8 +62,8 @@ connect, later rounds are warm.
 
 ## How the layers fit
 
-Messages from the generated code are packed into frames by the [framer](ww_framer.md): many small messages share
-one USB packet or UDP datagram, a big one is split across several. The [link layer](ww_link.md) on top of it sets up
+Messages from the generated code are packed into frames by the [framer](../advanced/framer.md): many small messages share
+one USB packet or UDP datagram, a big one is split across several. The [link layer](../advanced/link_layer.md) on top of it sets up
 the session (versions, buffer sizes), keeps it alive with pings and ends it with a reason; it also has the device's
 event loop. WebSocket and in-process connections carry whole messages and skip the framer (the simulated USB device
 of `in_process::usb_device` keeps it, to test exactly what goes over USB).

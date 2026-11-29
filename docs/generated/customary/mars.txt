@@ -1,0 +1,4 @@
+device:  2000 m(lbf·s)
+         2 lbf·s
+in N·s:  8896443230521 p(N·s)
+in lb·s: 2000 m(lbf·s) can't be converted to lb avdp·s: dimension kg·m·s⁻¹ is not kg·s

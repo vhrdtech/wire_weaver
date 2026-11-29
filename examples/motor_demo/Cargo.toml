@@ -1,0 +1,42 @@
+[package]
+name = "motor_demo"
+version = "0.1.0"
+description = "The motor controller demo: a field oriented controller on a simulated motor, its variables observed in three rate tiers"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names ww_si (and exact_units through it)
+ignored = ["ww_si"]
+
+[[bin]]
+name = "motor_demo"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap = { workspace = true, features = ["derive"] }
+clap_complete = { workspace = true, features = ["unstable-dynamic"] }
+console.workspace = true
+libm.workspace = true
+motor_demo_api = { workspace = true, features = ["std"] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+wire_weaver.workspace = true
+wire_weaver_client = { workspace = true, features = ["in_process", "udp"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_device = { workspace = true, features = ["udp"] }
+ww_si = { workspace = true, features = ["std"] }
+ww_stream = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+book_outputs.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

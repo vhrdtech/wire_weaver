@@ -18,7 +18,7 @@ code generated for the bench supply.
 The tests run in one process and the device in another. A fixture starts the device once for all tests of the file.
 Each test then connects to it, sets up what it needs, and checks the answers.
 
-![The pytest process holds the tests and their fixtures; the hub_device fixture starts bench_supply_hub_device, which holds the ww hub and the simulated bench supply; each test connects through the hub's socket](../assets/test_bench.svg)
+![The pytest process holds the tests and their fixtures; the hub_device fixture starts bench_supply_hub_device, which holds the ww hub and the simulated bench supply; each test connects through the hub's socket](../figures/test_bench.svg)
 
 The device process is `bench_supply_hub_device`, in [`examples/bench_supply/src/bin/hub_device.rs`]. It holds the
 simulated bench supply and the [[hub]] together. The hub is the program that shares devices between the programs of

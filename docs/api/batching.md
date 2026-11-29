@@ -238,9 +238,11 @@ store (the sampler returns before copying): skip them with `is_sampling()`. Both
 
 ### The motor demo, measured
 
-The [motor demo](../examples/motor_demo.md) (`motor_sim` repo) has every `Foc` property and `Control`'s 13
-measured values `+observe+batched`. Measured through the real generated code (one level observed per session, at
-its own level budget so budget never throttles what's measured, `CodecPolicy::SMALLEST` as `std` uses, batch 32):
+The [motor demo](../examples/motor_demo.md) has every `Foc` property and `Control`'s 13 measured values
+`+observe+batched`. The numbers below come from the same demo with the full simulator of the
+[motor_sim](https://github.com/vhrdtech/motor_sim) repository, measured through the real generated code (one level
+observed per session, at its own level budget so budget never throttles what's measured, `CodecPolicy::SMALLEST` as
+`std` uses, batch 32):
 
 | | `foc` (21 properties) | `control` (13 measured) |
 |---|---|---|

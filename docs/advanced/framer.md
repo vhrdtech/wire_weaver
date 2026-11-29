@@ -1,0 +1,209 @@
+---
+level: advanced
+---
+
+# The framer
+
+A medium moves frames of a fixed largest size: 64 bytes in a full-speed USB packet, 8 bytes in a CAN frame, a
+datagram on UDP. Messages rarely have that size. The [[framer]], the crate `ww_framer`, packs small messages into one
+frame and splits a large one over several. It is `no_std` and needs no allocator. This chapter shows its frames and
+how to configure it for a medium of your own. It builds on [The link layer](link_layer.md) and its example
+`link_tour`.
+
+## Packing and splitting
+
+The link layer chapter sent four messages over USB with 64 byte packets. The figure draws the four packets.
+
+<figure class="ww-figure" markdown="0">
+--8<-- "docs/generated/link_tour/frames.svg"
+<figcaption>The request and the event share packet 1. The 150 byte answer starts in the rest of it and ends in
+packet 3, next to the ping's head.</figcaption>
+</figure>
+
+Each message, and each piece of a split one, starts with a head. The head holds three things:
+
+| Field | Meaning |
+|---|---|
+| kind | `Full` for a whole message; `Start`, `Continue` or `End` for a piece of a split one. |
+| user kind | A number the layer above chooses: the [link message kind](link_layer.md#message-kinds). |
+| length | The whole length for `Full` and `Start`, the length still to come for `Continue` and `End`. |
+
+For data, a head is one byte for a length of up to 7 bytes and two bytes up to 1023 bytes, as in the
+[packing transcript](link_layer.md#sending-messages). The `large` and `very_large` features add longer forms, for
+messages of up to 16 MiB. A user kind of 3 or more, such as a link control message, takes one byte more. `Start` and `Continue` pieces fill their frame to its end. The receiver
+therefore needs every frame exactly as it was sent; USB, CAN and UDP keep frame lengths. The bytes of each head form
+are on [Framer wire format](../transport/ww_framer_wire.md).
+
+## Writing and reading
+
+[`ww_framer::Tx::write`] appends a message to the frame being filled. It returns `true` when the whole message is in,
+and `false` when the frame is full: send the frame, then call `write` again with the same message. A message too
+large for any head is an error. [`ww_framer::Tx::flush`] returns the frame's length and starts the next frame.
+
+`Tx` never sends anything by itself, so the caller decides when a frame goes out. A frame doesn't have to be full: a
+message sent alone in a 64 byte packet costs a short packet, and arrives sooner.
+
+[`ww_framer::FramedRx::stage`] copies a received frame in, and `reassemble` with `message` takes the messages out of
+it, one at a time, as the [receive function](link_layer.md#receiving-messages) showed. Whole messages come out of the
+frame without a copy. A split message comes out once its last piece arrived, and a piece that doesn't follow the one
+before drops the message.
+
+Stream media, such as RTT or a UART, don't keep frame lengths. They use [`ww_framer::Tx::write_full`], which never
+splits a message: every message is `Full`, and the receiver cuts them out by length, wherever a read ends.
+
+## Latency
+
+The framer only fills frames. When a frame goes out is decided by the host's client and the device's server, by the
+same rules on both sides:
+
+- **Default traffic** goes out when the frame is full or the accumulation window is over, whichever comes first. The
+  device sets the window, 1 ms for full-speed USB with `UsbTimings::fs_higher_speed()`, and sends it to the host in
+  link setup. Requests made close together therefore share a packet.
+- **Never later than the window.** The host's timer is accurate to tens of microseconds, so a window of 1 ms costs at
+  most 1 ms.
+- **Urgent requests** go out at once, with what was already waiting. Every request has a priority from 0 to 7, 2 by
+  default; 4 and up is urgent. The device sends its reply to an urgent request at once too.
+
+A request is made urgent with `.urgent()` or `.priority(Priority::HIGHEST)` on its call, and every request of a client
+with `default_priority` in its config. A handler reads the priority as `cx.priority()`. Firmware sends what waits at
+once with `server.sink().sink.flush()`. Serving queues in priority order is planned: CLT-52
+host-priority-queue, SRV-44 device-priority-queue and SRV-45 hub-priority-queue in
+[FEATURES.md](https://github.com/romixlab/wire_weaver/blob/main/FEATURES.md).
+
+## Checksum and tail
+
+A checksum and a tail can follow the payload of a `Full` or an `End` piece. `Start` and `Continue` carry neither: the
+checksum covers the whole message and is checked once its end arrived. It covers the frame prefix and the piece's head
+too, so a flipped bit in a length fails it. Both are fixed in length, and both default to nothing (`NopChecksum`,
+`NopTail`).
+
+The length of the checksum is set apart for whole and for split messages, after what the medium checks itself:
+
+| Medium | Checks itself | Checksum |
+|---|---|---|
+| USB | every packet, in order | none |
+| CAN | every frame, but a frame can be lost | a small one on split messages |
+| UDP | weakly, if at all | a CRC-32 on every message |
+| UART | nothing | a CRC on every message, and an end marker |
+
+The CAN and UART cases as framer types:
+
+```rust
+--8<-- "examples/link_tour/src/lib.rs:framings"
+```
+
+`CrcChecksum<A, FULL>` takes the algorithm and, with `FULL`, checks whole messages too. A 20 byte message over 8 byte
+CAN frames, received whole and then with frame 2 lost, then a message over the UART framing and a split message with
+its own CRC-8:
+
+```text
+--8<-- "docs/generated/link_tour/can_split.txt"
+```
+
+The `End` piece of frame 4 carries the CRC-16 after its two bytes. The UART message ends with its CRC-32 and the end
+marker `7e`.
+
+| Algorithm | Width | Also known as |
+|---|---|---|
+| `Crc8Smbus` | 1 byte | CRC-8, poly `0x07` |
+| `Crc16Usb` | 2 bytes | CRC-16/USB |
+| `Crc16IbmSdlc` | 2 bytes | CRC-16/X-25, used by HDLC and PPP |
+| `Crc32IsoHdlc` | 4 bytes | CRC-32 of zlib and Ethernet |
+
+These are tables of `ww_crc`, which the rest of the framework uses too, so a firmware links each table once. Its
+features choose the size: `table-256` takes 1 KiB for a CRC-32, `table-slice16` takes 16 KiB and is fastest, and
+neither computes bit by bit in the least flash. `ww_framer`'s `std` feature turns on `table-slice16` for hosts.
+
+Another algorithm from the `crc` catalog is a few lines. It could as well come from a hardware CRC unit:
+
+```rust
+--8<-- "examples/link_tour/src/lib.rs:own_crc"
+```
+
+For a check that is not a CRC, the traits `Checksum` and `Tail` of `ww_framer::traits` are small enough to implement
+directly. A CRC-8 on split messages and an end marker after every message:
+
+```rust
+--8<-- "examples/link_tour/src/lib.rs:hand_rolled"
+```
+
+The `message` passed to `write` and `read` is always the whole message, also for an `End` piece, so the checksum
+needn't be computed piece by piece. The `header` is the frame prefix followed by the piece's head.
+
+## Frame prefix
+
+A frame prefix is a byte or more at the start of every frame, before the first head. `SeqPrefix` is one byte: a frame
+counter modulo 16 and the session's epoch modulo 4. UDP uses it, since datagrams can be lost, repeated and reordered.
+`Tx` counts the frames and moves the epoch on with `new_session`.
+
+Four datagrams of the example, the second lost on the way and the fourth received twice:
+
+```text
+--8<-- "docs/generated/link_tour/udp_prefix.txt"
+```
+
+Each datagram starts with its counter, `00` to `03`, and ends with the CRC-32 of its message.
+[`ww_framer::FramedRx::stage`] says what it found in a `FrameReport`:
+
+| Report | Meaning | The frame |
+|---|---|---|
+| `Synced` | The first frame: taken as the reference. | read |
+| `InOrder` | The frame expected next. | read |
+| `Gap { lost }` | Up to 7 frames missing before it. | read; a split message in progress is dropped |
+| `NewEpoch` | The sender started a new session. | read; a split message in progress is dropped |
+| `Duplicate` | Received before. | dropped |
+| `Late` | Older than the one expected, not received before. | dropped |
+| `StaleEpoch` | From the sender's previous session. | dropped |
+| `Resynced` | 8 or more frames were lost: the counter starts anew. | dropped |
+| `TooShort` | Shorter than the prefix. | dropped |
+
+With a prefix, messages never come out twice or out of order, and a split message never mixes pieces of two sessions.
+`prefix_stats` counts each case. Losing 8 or more frames in a row costs two frames more, which the receiver needs to
+find its place again.
+
+USB doesn't lose or reorder packets, but [`ww_link::UsbSeqFraming`] adds the same prefix to find a broken driver, as
+[USB inside](usb_inside.md#a-frame-counter-for-diagnostics) explains.
+
+## API summary
+
+`Tx<H, C, T, P>` and `FramedRx<H, C, T, P>` take the head, the checksum, the tail and the prefix as type parameters.
+The prefix defaults to none. The framer as USB uses it, which [Framer wire format](../transport/ww_framer_wire.md)
+calls `LinkTx` and `LinkRx`:
+
+```rust
+--8<-- "examples/link_tour/src/lib.rs:plain"
+```
+
+| `Tx` | Does |
+|---|---|
+| `new(buf)` | Wraps a buffer; its length is the largest frame. |
+| `write(user_kind, msg)` | Appends a message, see [Writing and reading](#writing-and-reading). |
+| `write_full(user_kind, msg)` | The same, but never splits: `false` when the message doesn't fit what is left. |
+| `flush()` | The length of the frame, 0 when empty; starts the next frame. |
+| `buf()` | The buffer: the frame is `&buf()[..len]` right after `flush`. |
+| `new_session()` | Drops a half-written message; the epoch goes up, frames count from 0. |
+| `reset()` | Drops a half-written message. |
+
+| `FramedRx` | Does |
+|---|---|
+| `new(buf)` | Wraps a buffer: it must hold the largest message plus one frame. |
+| `stage(frame)` | Copies a frame in and checks its prefix; a dropped frame is not staged. |
+| `staging_buf()`, `commit_staged(len)` | Receives a frame straight into the buffer, then stages it. |
+| `reassemble()`, `message()` | Takes the next message out; it stays valid until the next `reassemble`. |
+| `resync()`, `prefix_stats()` | Takes the next prefix as it is; counts what the prefixes showed. |
+| `reset()` | Drops a half-assembled message, on a reconnect for example. |
+
+With the `std` feature, `TxOwned` and `FramedRxOwned` own a `Vec` and have the same methods; the host's transports
+use them. The `defmt` feature formats the prefix types for firmware logs.
+
+## Testing
+
+Unit tests cover the head forms, splitting, the prefix cases and the receiver's failure modes. Two fuzz targets run in
+`fuzz/`: `just fuzz-framer` sends random messages over random frame sizes and back, and `just fuzz-framer-lossy` runs
+the UDP framing over a channel that loses, repeats, delays and corrupts frames. The receiver must deliver only messages
+that were sent, in order unless a frame was corrupted.
+
+## Where to go next
+
+- [Framer wire format](../transport/ww_framer_wire.md) has the bytes of every head form and of the prefix.
+- [Following a reboot](follow_reboot.md) keeps a host connected while the device starts again.

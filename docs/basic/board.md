@@ -23,7 +23,7 @@ The STM32G0B1's USB pins are PA11 (D-) and PA12 (D+). The Nucleo brings every pi
 morpho headers, CN7 and CN10; the pinout figure of the board's user manual, UM2324, shows where PA11 and PA12 are.
 Connect the breakout's D-, D+ and GND to them, and leave its 5 V unconnected: the ST-LINK cable powers the board.
 
-![The ST-LINK USB connector of the Nucleo goes to the PC for flashing and power; a USB breakout's D-, D+ and GND go to PA11, PA12 and GND, and its cable to the PC for WireWeaver](../assets/nucleo_usb.svg)
+![The ST-LINK USB connector of the Nucleo goes to the PC for flashing and power; a USB breakout's D-, D+ and GND go to PA11, PA12 and GND, and its cable to the PC for WireWeaver](../figures/nucleo_usb.svg)
 
 The green user LED LD4 is on PA5. The firmware drives it, so you see each call.
 
@@ -107,6 +107,28 @@ that one. This transcript is from a Nucleo G0B1RE running this firmware:
 version and hash, and the label. `ww introspect` opens the device and prints its API. The tree is the same as the
 simulated device's, since both run `blinky_device`. `ww call` calls the methods on the board, whose count includes
 the blinks of earlier runs. [From the command line](command_line.md) explains each command.
+
+## When it crashes
+
+A fault in the firmware does not leave the board hanging. The `HardFault` handler saves what it knows in RAM and
+resets the chip, so the device comes back on USB:
+
+```rust
+--8<-- "examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs:hard_fault"
+```
+
+The record sits in RAM that the startup code leaves alone, so it survives the reset but not a power cut. At the next
+start, the first lines of the log say why the chip reset, how many times it booted since power-on, and what the
+crash left: its uptime, its text and the registers. This log is from a build with a deliberate fault 3 s after boot:
+
+```text
+--8<-- "docs/generated/blinky/board/nucleo_g0b1re_crash.txt"
+```
+
+The program counter names the faulting function in the ELF. A panic is saved the same way, with its message and
+`file:line`. `nucleo_board::boot` in `examples_mcu/nucleo_g0b1re/src/lib.rs` prints these lines for every bin of the
+board, from embedded_bedrock's `bedrock_crash`. Plain `probe-rs run` stops at a fault before the handler runs and
+shows the backtrace instead; `--no-catch-hardfault --no-catch-reset` lets the handler save and reset.
 
 ## Where to go next
 

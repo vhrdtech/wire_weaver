@@ -64,8 +64,9 @@ similar: only the message has the marker.
 The chart sums up each format in one number: its size divided by the smallest encoding of the same message,
 averaged over the eight messages, with each bar coloured by the format's `evolution` group:
 
-<figure>
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/generated/compare_wire_formats/wire_sizes.svg"
+<figcaption>Mean size over the smallest encoding, per format. The dashed line is 1.00, the smallest.</figcaption>
 </figure>
 
 The first table lists the bytes per format (rows) and per message (columns):

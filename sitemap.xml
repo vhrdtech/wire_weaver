@@ -7,6 +7,21 @@
         <loc>https://ww.vhrd.tech/advanced/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/batched_streams/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/batching_inside/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/bounded_values/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/c_readers/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/c_requantize/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/call_context/</loc>
       </url>
       <url>
@@ -16,6 +31,15 @@
         <loc>https://ww.vhrd.tech/advanced/device_time/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/ecc_flash/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/ecc_flash_hardware/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/every_sample/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/follow_reboot/</loc>
       </url>
       <url>
@@ -23,6 +47,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/framer/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/generic_types/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/hub_captures/</loc>
@@ -61,6 +88,21 @@
         <loc>https://ww.vhrd.tech/advanced/link_sessions/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/lossless/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/lossless_device/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/lossless_host/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/lossless_positions/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/lossless_resume/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/module_checks/</loc>
       </url>
       <url>
@@ -85,6 +127,21 @@
         <loc>https://ww.vhrd.tech/advanced/mounts/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/observe_arrays/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/observe_budget/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/observe_cells/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/observe_device/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/observe_levels/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/other_connections/</loc>
       </url>
       <url>
@@ -98,6 +155,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/python_streams/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/recursive_types/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/serve_not_send/</loc>
@@ -124,7 +184,31 @@
         <loc>https://ww.vhrd.tech/advanced/service_udp_calloop/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/settings_flash/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/settings_power_cuts/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/settings_records/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/settings_store/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/settings_writes/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/stream_compression/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/tap/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/totals/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/types_from_crates/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/usb_inside/</loc>
@@ -145,25 +229,16 @@
         <loc>https://ww.vhrd.tech/api/arrays/</loc>
       </url>
       <url>
-        <loc>https://ww.vhrd.tech/api/batching/</loc>
-      </url>
-      <url>
         <loc>https://ww.vhrd.tech/api/claims/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/constants/</loc>
       </url>
       <url>
-        <loc>https://ww.vhrd.tech/api/counted_streams/</loc>
-      </url>
-      <url>
         <loc>https://ww.vhrd.tech/api/credit_sinks/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/dynamic_client/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/api/ecc_flash/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/errors/</loc>
@@ -196,9 +271,6 @@
         <loc>https://ww.vhrd.tech/api/multi_requests/</loc>
       </url>
       <url>
-        <loc>https://ww.vhrd.tech/api/observing/</loc>
-      </url>
-      <url>
         <loc>https://ww.vhrd.tech/api/optional_items/</loc>
       </url>
       <url>
@@ -208,13 +280,7 @@
         <loc>https://ww.vhrd.tech/api/properties/</loc>
       </url>
       <url>
-        <loc>https://ww.vhrd.tech/api/settings/</loc>
-      </url>
-      <url>
         <loc>https://ww.vhrd.tech/api/shared_handlers/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/api/stream_compression/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/stream_protocol/</loc>
@@ -227,9 +293,6 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/streams/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/api/totals/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/tracks/</loc>
@@ -490,6 +553,9 @@
         <loc>https://ww.vhrd.tech/reference/for_writers/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/serdes/array_types/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/serdes/code_size/</loc>
       </url>
       <url>
@@ -508,13 +574,37 @@
         <loc>https://ww.vhrd.tech/serdes/features/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/serdes/fixed_layout/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/serdes/head_tail/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/serdes/in_place_lists/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/serdes/layouts/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/serdes/series/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/serdes/series_cost/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/serdes/series_sizes/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/serdes/series_store/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/serdes/showcase/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/serdes/showcase_borrow/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/serdes/showcase_flags/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/serdes/shrink_wrap/</loc>
@@ -523,10 +613,25 @@
         <loc>https://ww.vhrd.tech/serdes/size_assumptions/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/serdes/sparse/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/serdes/sparse_slots/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/serdes/special_types/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/serdes/tail_size/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/serdes/use_cases/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/serdes/use_cases_frames/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/serdes/use_cases_gossip/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/serdes/wire_format/</loc>
@@ -818,8 +923,5 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/transport/ww_framer_wire/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/types/</loc>
       </url>
 </urlset>

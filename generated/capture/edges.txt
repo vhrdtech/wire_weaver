@@ -1,0 +1,12 @@
+$ cargo run -p capture --example capture_edges
+edge 0 at sample 1, rising
+edge 1 at sample 2, falling
+edge 2 at sample 3, rising
+edge 3 at sample 4, falling
+edge 4 at sample 5, rising
+edge 5 at sample 6, falling
+edge 6 at sample 7, rising
+edge 7 at sample 8, falling
+gap: 91 edges lost at position 8, cause Device
+edge 99 at sample 100, falling
+received: 10, lost on the device: 91

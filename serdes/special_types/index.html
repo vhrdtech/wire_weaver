@@ -16,10 +16,10 @@
       
       
       
-        <link rel="prev" href="../size_assumptions/">
+        <link rel="prev" href="../../advanced/types_from_crates/">
       
       
-        <link rel="next" href="../series/">
+        <link rel="next" href="../tail_size/">
       
       
         
@@ -2885,33 +2885,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../types/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Types in depth
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../derive/" class="md-nav__link">
         
   
@@ -2958,6 +2931,249 @@
   
 
                 
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2_3" id="__nav_3_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Types in an API
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Types in an API
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/generic_types/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Generic types and aliases
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/bounded_values/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bounded values
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/recursive_types/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Recursive types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/types_from_crates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Types from other modules and crates
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3_2_4" id="__nav_3_2_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Special types
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Special types
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
                   
@@ -3025,118 +3241,13 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#tailsizen-the-size-of-the-rest-of-a-value" class="md-nav__link">
+  <a href="#which-type-do-you-need" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>TailSize&lt;N&gt;</code>: the size of the rest of a value
+        Which type do you need?
       </span>
     </span>
   </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#arraystring-arrayvec-owned-values-without-an-allocator" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ArrayString</code> / <code>ArrayVec</code>: owned values without an allocator
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#compressed-sequences-of-numbers-seriest" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Compressed sequences of numbers: <code>Series&lt;T&gt;</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#refvecbuilder-lists-written-in-place" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>RefVecBuilder</code>: lists written in place
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#optionanyvec-sparse-slots-of-any-types" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>OptionAnyVec</code>: sparse slots of any types
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="OptionAnyVec: sparse slots of any types">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#evolution" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Evolution
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#untrusted-input" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Untrusted input
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#writing-in-place" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Writing in place
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#slots-with-gaps" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Slots with gaps
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#eitheranyvec" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>EitherAnyVec</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -3156,14 +3267,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../series/" class="md-nav__link">
+      <a href="../tail_size/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Series&lt;T&gt;: compressed sequences of any derived type
+  Bounding a value with TailSize
 
     
   </span>
@@ -3175,6 +3286,157 @@
   
 
                 
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../array_types/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings and lists without an allocator
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../in_place_lists/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Lists written in place
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sparse_slots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sparse slots: OptionAnyVec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2_5" id="__nav_3_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Layouts
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Layouts
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
                   
@@ -3210,14 +3472,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../showcase/" class="md-nav__link">
+      <a href="../fixed_layout/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Showcase
+  Fixed layout: fields at constant offsets
 
     
   </span>
@@ -3237,8 +3499,393 @@
   
   
     <li class="md-nav__item">
-      <a href="../use_cases/" class="md-nav__link">
+      <a href="../head_tail/" class="md-nav__link">
         
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Head and tail: lists for tiny readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sparse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sparse structs: only the present fields
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2_6" id="__nav_3_2_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Series
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../series/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series&lt;T&gt;: compressed sequences
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../series_sizes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sizes of series
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../series_store/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Collecting items on a device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2_7" id="__nav_3_2_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Showcase
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Showcase
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../showcase/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Showcase: bits and numbers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../showcase_flags/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Showcase: flags and lengths
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../showcase_borrow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Showcase: borrowing, recursion and patching
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2_8" id="__nav_3_2_8_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -3251,11 +3898,168 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Use cases
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../use_cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Use case: ring files
+
+    
+  </span>
+  
+  
+
       </a>
     </li>
   
 
                 
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../use_cases_frames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Use case: request and reply frames
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../use_cases_gossip/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Use case: small messages under a size cap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2_9" id="__nav_3_2_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ShrinkWrap in C
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  ShrinkWrap in C
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
                   
@@ -3279,6 +4083,69 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/c_readers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Generated readers in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/c_requantize/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Requantize in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
     </li>
   
 
@@ -3959,6 +4826,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -4040,14 +4921,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/observing/" class="md-nav__link">
+      <a href="../../advanced/observe_levels/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Observing properties
+  Observing a whole level
 
     
   </span>
@@ -4067,14 +4948,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/batching/" class="md-nav__link">
+      <a href="../../advanced/observe_budget/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Batching streams and properties
+  Budgets and missed updates
 
     
   </span>
@@ -4094,7 +4975,169 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/totals/" class="md-nav__link">
+      <a href="../../advanced/observe_device/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The device's side of observing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/observe_arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Observing elements of an array
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/every_sample/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/observe_cells/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sampling in an interrupt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/batched_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Batching streams
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/batching_inside/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Inside batching
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/totals/" class="md-nav__link">
         
   
   
@@ -4121,14 +5164,104 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/stream_compression/" class="md-nav__link">
+      <a href="../../advanced/stream_compression/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Compressed streams
+  Stream compression
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_4_12" id="__nav_3_4_12_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Streams that lose nothing
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_4_12_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_4_12">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Streams that lose nothing
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/lossless/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Streams that lose nothing
 
     
   </span>
@@ -4148,6 +5281,123 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/lossless_positions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Positions, gaps and cursors
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/lossless_device/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The device side
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/lossless_host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reading on the host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/lossless_resume/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Resuming a stream
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../examples/motor_demo/" class="md-nav__link">
         
   
@@ -4155,7 +5405,7 @@
   <span class="md-ellipsis">
     
   
-  Motor controller demo
+  The motor controller
 
     
   </span>
@@ -4185,6 +5435,16 @@
   
     
     
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
       
         
       
@@ -4244,14 +5504,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/settings/" class="md-nav__link">
+      <a href="../../advanced/settings_store/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Settings store
+  The settings store
 
     
   </span>
@@ -4271,7 +5531,115 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/ecc_flash/" class="md-nav__link">
+      <a href="../../advanced/settings_writes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  When settings are written
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/settings_records/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the store writes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/settings_flash/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Flash for the store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/settings_power_cuts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Power cuts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/ecc_flash/" class="md-nav__link">
         
   
   
@@ -4279,6 +5647,33 @@
     
   
   ECC-safe flash
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/ecc_flash_hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ECC flash on real hardware
 
     
   </span>
@@ -8028,6 +9423,8 @@
       
         
       
+        
+      
     
     
     
@@ -8141,6 +9538,33 @@
     
   
   Code size on small CPUs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../series_cost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a series costs on a microcontroller
 
     
   </span>
@@ -8483,8 +9907,6 @@
       
         
       
-        
-      
     
     
     
@@ -8652,33 +10074,6 @@
     
   
   Stream protocol
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../api/counted_streams/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Counted and reliable streams
 
     
   </span>
@@ -10615,118 +12010,13 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#tailsizen-the-size-of-the-rest-of-a-value" class="md-nav__link">
+  <a href="#which-type-do-you-need" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>TailSize&lt;N&gt;</code>: the size of the rest of a value
+        Which type do you need?
       </span>
     </span>
   </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#arraystring-arrayvec-owned-values-without-an-allocator" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ArrayString</code> / <code>ArrayVec</code>: owned values without an allocator
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#compressed-sequences-of-numbers-seriest" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Compressed sequences of numbers: <code>Series&lt;T&gt;</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#refvecbuilder-lists-written-in-place" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>RefVecBuilder</code>: lists written in place
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#optionanyvec-sparse-slots-of-any-types" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>OptionAnyVec</code>: sparse slots of any types
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="OptionAnyVec: sparse slots of any types">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#evolution" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Evolution
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#untrusted-input" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Untrusted input
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#writing-in-place" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Writing in place
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#slots-with-gaps" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Slots with gaps
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#eitheranyvec" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>EitherAnyVec</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -10829,11 +12119,45 @@
     
     
       <li class="md-path__item">
-        <a href="../../types/" class="md-path__link">
+        <a href="../derive/" class="md-path__link">
           
   
   <span class="md-ellipsis">
     Types in depth
+  </span>
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-path__item">
+        <a href="././" class="md-path__link">
+          
+  
+  <span class="md-ellipsis">
+    Special types
   </span>
 
         </a>
@@ -10873,264 +12197,47 @@
 
 
 <h1 id="special-types">Special types<a class="headerlink" href="#special-types" title="Permanent link">&para;</a></h1>
-<p>Types of the <code>shrink_wrap</code> crate for cases the plain ones don't cover: a value that bounds itself inside a longer
-buffer, owned strings and lists without an allocator, compressed time series, lists written in place, and sparse
-sets of values. Each section starts with what the type is for and how to use it; the exact bits are in
-<a href="../wire_format/#encodings-of-the-special-types">wire format internals</a>.</p>
-<h2 id="tailsizen-the-size-of-the-rest-of-a-value"><code>TailSize&lt;N&gt;</code>: the size of the rest of a value<a class="headerlink" href="#tailsizen-the-size-of-the-rest-of-a-value" title="Permanent link">&para;</a></h2>
-<p>The <a href="../wire_format/#the-fifo-of-lengths"><abbr title="first in, first out">FIFO</abbr> of lengths</a> puts a value's size at the <em>back</em> of the buffer, which is
-exactly right when the buffer is the value: the reader knows where the back is. It doesn't help when the value sits
-in a buffer longer than itself (a header at the start of a file, a record at a fixed offset of a ring file, a
-message with padding after it), nor when a reader wants to skip a value without parsing it.</p>
-<p><code>TailSize&lt;N&gt;</code> covers that from the inside. It is a field that the writer fills in, once the value is serialized,
-with the number of bytes to the end of the value, and that the reader uses to bound the rest of it:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, derive(Debug, PartialEq))]</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Header</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">magic</span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="n">size</span><span class="p">:</span><span class="w"> </span><span class="nc">TailSize</span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="c1">// filled in on write, ignored as an input</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;&#39;</span><span class="na">i</span><span class="w"> </span><span class="kt">str</span><span class="p">,</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="n">count</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">}</span>
-</span></code></pre></div>
-<p><code>N</code> is the number of bytes the slot takes (1 to 5, 5 by default), which caps the size: 127 bytes for <code>N = 1</code>,
-16 KB for 2, 2 MB for 3, 256 MB for 4, 4 GB for 5. A bigger value fails with <code>Error::LenTooLong</code>.</p>
-<p>What you get:</p>
-<ul>
-<li>a buffer longer than the value stops at the value's end;</li>
-<li>a truncated one fails with <code>Error::OutOfBoundsSplit</code> instead of reading garbage;</li>
-<li>fields a newer writer appended after the ones this reader knows are skipped: the usual evolution rules keep
-  working inside the bounded range;</li>
-<li>nested values each get their own slot, and a value with a slot is still a plain <code>Unsized</code> value to whatever
-  contains it.</li>
-</ul>
-<p>The rules the macro checks:</p>
-<ul>
-<li>one <code>TailSize</code> per struct or enum variant, as a plain field (not inside <code>Option</code>, <code>Vec</code>, tuples or arrays);</li>
-<li>only in <code>Unsized</code> types: a <code>sized</code>, <code>final_structure</code> or <code>self_describing</code> type has no end of its own on the wire;</li>
-<li>every field before it is <code>Sized</code> or <code>SelfDescribing</code>. A <code>Vec</code>, <code>String</code> or <code>Unsized</code> field keeps its length at
-  the back of the buffer, which is not where the value ends when the buffer is longer than it.</li>
-</ul>
-<p>The slot, its position and <code>N</code> are part of the layout: put it in the first version of a type. The
-<a href="../showcase/#bounding-a-value-from-the-inside-with-tailsize">showcase</a> has the bytes.</p>
-<h2 id="arraystring-arrayvec-owned-values-without-an-allocator"><code>ArrayString</code> / <code>ArrayVec</code>: owned values without an allocator<a class="headerlink" href="#arraystring-arrayvec-owned-values-without-an-allocator" title="Permanent link">&para;</a></h2>
-<p><code>&amp;str</code> / <code>RefVec&lt;'i, T&gt;</code> borrow from the buffer they were read from, and <code>String</code> / <code>Vec&lt;T&gt;</code> need an allocator.
-Neither fits a field that must own its bytes without one: a <code>value_on_changed</code> field of a string or list property in
-a <code>no_alloc</code> server (which can't hold a <code>&amp;'static str</code>), or a settings value kept in RAM between loads.</p>
-<p><code>ArrayString&lt;N&gt;</code> and <code>ArrayVec&lt;T, N&gt;</code> are the owned, no-alloc alternative: a fixed-size <code>[u8; N]</code> /
-<code>[MaybeUninit&lt;T&gt;; N]</code> plus a length. They write the same bytes as <code>&amp;str</code> / <code>String</code> and <code>Vec&lt;T&gt;</code>, so a field can
-move between the borrowed, owned and array-backed forms without changing a single byte:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">use</span><span class="w"> </span><span class="n">shrink_wrap</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="nc">ArrayString</span><span class="o">&lt;</span><span class="mi">8</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ArrayString</span><span class="p">::</span><span class="nf">new</span><span class="p">();</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">s</span><span class="p">.</span><span class="nf">push_str</span><span class="p">(</span><span class="s">&quot;abc&quot;</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="nf">as_str</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;abc&quot;</span><span class="p">);</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">16</span><span class="p">];</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="kd">let</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="nf">to_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">bytes</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;abc&quot;</span><span class="p">.</span><span class="nf">to_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">16</span><span class="p">]).</span><span class="nf">unwrap</span><span class="p">());</span>
-</span></code></pre></div>
-<ul>
-<li>A value longer than <code>N</code> is never cut: it fails with <code>Error::MaxLenExceeded</code>, whether in <code>push_str</code> / <code>push</code>,
-  <code>ArrayString::try_from</code>, serializing, or deserializing a value too long for this reader's <code>N</code> (the same check
-  <a href="../../types/#bounded-lists-and-strings-maxlent-n"><code>MaxLen</code></a> makes).</li>
-<li>Both have a <code>CAPACITY</code> const and <code>Deref</code> to <code>str</code> / <code>[T]</code>.</li>
-<li>Both set <code>MAX_SIZE</code> from <code>N</code>, so a type built out of them has a
-  <a href="../../types/#worst-case-size-at-compile-time">compile-time worst-case size</a> like any other bounded type.</li>
-<li><code>ArrayVec&lt;T, N&gt;</code> drops its elements in place like a normal container; <code>T</code> does not need <code>Copy</code>.</li>
-</ul>
-<p>They are Rust-side types: an API (<code>#[ww_trait]</code>) describes such a field as a string or a list.</p>
-<h2 id="compressed-sequences-of-numbers-seriest">Compressed sequences of numbers: <code>Series&lt;T&gt;</code><a class="headerlink" href="#compressed-sequences-of-numbers-seriest" title="Permanent link">&para;</a></h2>
-<p>A list of readings taken one after another is mostly redundancy: the next value is usually the previous one or
-close to it. <code>Series&lt;'i, T&gt;</code> (<code>SeriesOwned&lt;T&gt;</code> with <code>std</code>) writes such a list bit by bit against the value before,
-picking per list the code that comes out smallest: for integers the difference to the previous value or the change
-of that difference (timestamps with a near-constant step) in a prefix code, bit-packed blocks, a constant or the
-plain values; for <code>f32</code> / <code>f64</code> the XOR with the previous value (the Gorilla code) or the plain values. It is used
-like <code>RefVec&lt;'i, T&gt;</code>: a field holding a slice to serialize (<code>Series::new(&amp;values)</code>), decoded as you <code>.iter()</code> after
-deserializing.</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, owned, derive(Debug, PartialEq))]</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Block</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">ts</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="n">size</span><span class="p">:</span><span class="w"> </span><span class="nc">TailSize</span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="n">stamps</span><span class="p">:</span><span class="w"> </span><span class="nc">Series</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="kt">u64</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="c1">// timestamps with a near-constant step</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="n">counts</span><span class="p">:</span><span class="w"> </span><span class="nc">Series</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="kt">i16</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="c1">// a counter, fixed-point readings</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="n">temps</span><span class="p">:</span><span class="w"> </span><span class="nc">Series</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="kt">f32</span><span class="o">&gt;</span><span class="p">,</span><span class="w">  </span><span class="c1">// floats</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="p">}</span>
-</span></code></pre></div>
-<p>It works in derived types and in every API position (arguments, returns, properties, stream items); the dynamic
-client and Python read and write it as a list. <code>Series&lt;T&gt;</code> also takes structs and enums, a column per field: see
-<a href="../series/">Series</a> for all of it, the codecs and a fixed codec for a small <abbr title="microcontroller unit">MCU</abbr> (<code>Series::with_policy</code>).</p>
-<p><strong>What to expect.</strong> <code>cargo run --example time_series</code> (in <code>shrink_wrap/shrink_wrap</code>) prints the encoded sizes of a
-minute of 1 Hz synthetic data against the raw <code>Vec&lt;T&gt;</code>: timestamps with jitter 38 B instead of 481 B, a counter
-31 B instead of 241 B, a sine wave in <code>f32</code> 70 B instead of 241 B, a constant 13 B. Floats with full-precision noise
-(a CPU percentage computed from counters) XOR badly: every value changes most mantissa bits; the same values as
-fixed-point integers compress well. A <code>Series</code> has a count, a 4-bit header per column and pads to a byte, so a list
-of a handful of values gains little.</p>
-<p><strong>Malformed input.</strong> The decoder never panics: every read is bounds-checked, the item count is capped
-(<code>SERIES_MAX_ITEMS</code>) and the columns are validated in one pass before an item is decoded; inside a struct, the
-enclosing length slot or <code>TailSize</code> bounds the value and a truncation is caught there.</p>
-<p>The codes: <a href="../wire_format/#the-delta-and-xor-codes">wire format internals</a>; the bytes:
-<a href="../showcase/#compressed-sequences-of-numbers-series">showcase</a>.</p>
-<h2 id="refvecbuilder-lists-written-in-place"><code>RefVecBuilder</code>: lists written in place<a class="headerlink" href="#refvecbuilder-lists-written-in-place" title="Permanent link">&para;</a></h2>
-<p><code>RefVec::Slice</code> needs the elements in a slice first. <code>RefVecBuilder&lt;T&gt;</code> writes a list straight into a <code>BufWriter</code>
-instead, one element at a time, from an iterator or a loop reading a sensor, with no memory for the elements:</p>
-<ul>
-<li><code>RefVecBuilder::&lt;T&gt;::new(&amp;mut wr)</code> at the place of the list: the whole buffer, a field of a struct written by
-  hand, an element of another list (a <code>RefVec</code> stores no size of its own, so it is the same call everywhere);</li>
-<li>then <code>push(&amp;mut wr, &amp;value)</code> per element, <code>extend(&amp;mut wr, items)</code> for an iterator, or
-  <code>push_with(&amp;mut wr, |wr| ..)</code> to write an element by other means, e.g. with a nested builder;</li>
-<li>then <code>finish(&amp;mut wr)</code>, which writes the element count.</li>
-</ul>
-<p>The bytes are those of the same <code>RefVec::Slice</code>, so a reader can't tell. Three 12-bit samples between a byte and a
-flag:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">BufWriter</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">wr</span><span class="p">.</span><span class="nf">write_u8</span><span class="p">(</span><span class="mi">7</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">RefVecBuilder</span><span class="p">::</span><span class="o">&lt;</span><span class="no">U12</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="k">for</span><span class="w"> </span><span class="n">ch</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">3</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="n">samples</span><span class="p">.</span><span class="nf">push</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="nf">adc_read</span><span class="p">(</span><span class="n">ch</span><span class="p">)).</span><span class="nf">unwrap</span><span class="p">();</span><span class="w"> </span><span class="c1">// 0x023, 0x123, 0x223</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="p">}</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">samples</span><span class="p">.</span><span class="nf">finish</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="n">wr</span><span class="p">.</span><span class="nf">write_bool</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">wr</span><span class="p">.</span><span class="nf">finish_and_take</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="fm">hex!</span><span class="p">(</span><span class="s">&quot;07 02 31 23 22 38 03&quot;</span><span class="p">));</span>
-</span></code></pre></div>
-<p>The samples are bit-packed as in any list (<code>023</code> <code>123</code> <code>223</code>), the flag follows in the next bit (<code>3</code> <code>1</code> and
-padding), and the count <code>3</code> is at the back. A list of lists takes a nested builder per element:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">groups</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">[</span><span class="o">&amp;</span><span class="kt">str</span><span class="p">];</span><span class="w"> </span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">[</span><span class="s">&quot;a&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;bc&quot;</span><span class="p">],</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="s">&quot;d&quot;</span><span class="p">]];</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">outer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">RefVecBuilder</span><span class="p">::</span><span class="o">&lt;</span><span class="nc">RefVec</span><span class="o">&lt;&amp;</span><span class="kt">str</span><span class="o">&gt;&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">for</span><span class="w"> </span><span class="n">group</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">groups</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="n">outer</span><span class="p">.</span><span class="nf">push_with</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">,</span><span class="w"> </span><span class="o">|</span><span class="n">wr</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">inner</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">RefVecBuilder</span><span class="p">::</span><span class="o">&lt;&amp;</span><span class="kt">str</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">wr</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">        </span><span class="n">inner</span><span class="p">.</span><span class="nf">extend</span><span class="p">(</span><span class="n">wr</span><span class="p">,</span><span class="w"> </span><span class="n">group</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">        </span><span class="n">inner</span><span class="p">.</span><span class="nf">finish</span><span class="p">(</span><span class="n">wr</span><span class="p">)</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="p">}).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="p">}</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="n">outer</span><span class="p">.</span><span class="nf">finish</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">wr</span><span class="p">.</span><span class="nf">finish_and_take</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="fm">hex!</span><span class="p">(</span><span class="s">&quot;61 62 63 64 11 21 22&quot;</span><span class="p">));</span>
-</span></code></pre></div>
-<p><code>push_with</code> writes the element as its type's <code>ser_shrink_wrap</code> would; for an evolvable element the builder adds its
-size around it, as <code>wr.write</code> does.</p>
-<ul>
-<li><strong>A push that fails</strong> (out of buffer space, an element that fails to serialize) returns the error and undoes what
-  the element wrote: the list holds the elements pushed before and can still be finished, the count is never off.</li>
-<li><strong><code>finish</code> must be called.</strong> Until then the count is 0 while the elements are already in the buffer, and a reader
-  sees garbage. The builder is <code>#[must_use]</code>, but that only catches one that is never used at all.</li>
-<li><strong><code>MaxLen&lt;RefVec&lt;'i, T&gt;, N&gt;</code></strong>: start it with <code>RefVecBuilder::with_max_len(&amp;mut wr, N)</code>, push <code>N + 1</code> fails with
-  <code>Error::MaxLenExceeded</code> and writes nothing. A <code>BufWriter</code> keeps lengths as <code>u16</code> until they are encoded, so the
-  65 536<sup>th</sup> push fails with <code>Error::LenTooLong</code> (not with the <code>len32</code> feature, see
-  <a href="../wire_format/#the-fifo-of-lengths">the <abbr title="first in, first out">FIFO</abbr> of lengths</a>).</li>
-</ul>
-<p><code>RefVecBuilderOwned&lt;T&gt;</code> is the same builder for a <code>BufWriterOwned</code> and <code>SerializeShrinkWrapOwned</code> elements, with the
-same bytes.</p>
-<p>A list of bytes, <code>RefVecBuilder&lt;u8&gt;</code>, has two more ways to add elements, both mixing freely with <code>push</code>:</p>
-<ul>
-<li><code>extend_from_slice(&amp;mut wr, &amp;bytes)</code> copies a whole slice at once, one element per byte;</li>
-<li><code>write_bytes_with(&amp;mut wr, |wr| ..)</code> counts every byte the closure writes, by any means: <code>write_raw_slice</code>,
-  <code>write_u8</code>, or other values, making the list a byte blob that holds them. It aligns to a byte first, encodes the
-  lengths the values inside pushed (so they are part of the blob) and aligns again; a closure that writes nothing
-  adds nothing, not even the alignment. On an error the writer is back where it was, as for a push.</li>
-</ul>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">RefVecBuilder</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">bytes</span><span class="p">.</span><span class="nf">write_bytes_with</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">,</span><span class="w"> </span><span class="o">|</span><span class="n">wr</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="n">wr</span><span class="p">.</span><span class="nf">write</span><span class="p">(</span><span class="o">&amp;</span><span class="s">&quot;hi&quot;</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="n">wr</span><span class="p">.</span><span class="nf">write_u8</span><span class="p">(</span><span class="mh">0x42</span><span class="p">)</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">}).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="n">bytes</span><span class="p">.</span><span class="nf">finish</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="n">wr</span><span class="p">.</span><span class="nf">write_u8</span><span class="p">(</span><span class="mh">0x99</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">wr</span><span class="p">.</span><span class="nf">finish_and_take</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="fm">hex!</span><span class="p">(</span><span class="s">&quot;68 69 42 02 99 04&quot;</span><span class="p">));</span>
-</span></code></pre></div>
-<p><code>68 69</code> is <code>"hi"</code>, then <code>42</code>, then the length of <code>"hi"</code> (<code>2</code> after a padding nibble), all inside the blob of 4 bytes:
-<code>99</code> follows it and the count <code>4</code> is at the back. Read it back as a <code>RefVec&lt;u8&gt;</code> and the blob with a <code>BufReader</code> of
-its own.</p>
-<h2 id="optionanyvec-sparse-slots-of-any-types"><code>OptionAnyVec</code>: sparse slots of any types<a class="headerlink" href="#optionanyvec-sparse-slots-of-any-types" title="Permanent link">&para;</a></h2>
-<p><code>shrink_wrap::option_any_vec::OptionAnyVec&lt;'i&gt;</code> is an array of <code>Option</code> slots whose values can be of any type
-(numbers, structs, lists, strings, enums, another <code>OptionAnyVec</code>), where only the present values are written. It is
-made for messages that carry "some of these N things": the properties of a trait level that changed since the last
-update, a sparse set of readings.</p>
-<p>It is low-level machinery: the type of each slot is known to both sides and not stored, and slot ids are <code>u32</code> from
-0. For a struct with a field per slot, use a <a href="../layouts/#sparse-a-struct-of-optional-fields"><code>sparse</code> struct</a>
-instead, which is built on it.</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">use</span><span class="w"> </span><span class="n">shrink_wrap</span><span class="p">::</span><span class="n">option_any_vec</span><span class="p">::{</span><span class="nc">OptionAnyVec</span><span class="p">,</span><span class="w"> </span><span class="nc">OptionAnyVecWriter</span><span class="p">};</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">64</span><span class="p">];</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="c1">// the present slots are given up front, in increasing order</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">OptionAnyVecWriter</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u32</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">]).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="n">wr</span><span class="p">.</span><span class="nf">write</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="mh">0x2A</span><span class="k">u8</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="n">wr</span><span class="p">.</span><span class="nf">write</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="s">&quot;hi&quot;</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="n">wr</span><span class="p">.</span><span class="nf">write</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="kc">true</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">wr</span><span class="p">.</span><span class="nf">finish_and_take</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">bytes</span><span class="p">,</span><span class="w"> </span><span class="fm">hex!</span><span class="p">(</span><span class="s">&quot;14 b0 2a 68 69 82&quot;</span><span class="p">));</span>
-</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>
-</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="kd">let</span><span class="w"> </span><span class="n">vec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">OptionAnyVec</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">bytes</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span><span class="w"> </span><span class="c1">// checks the header</span>
-</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">slots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">vec</span><span class="p">.</span><span class="nf">iter</span><span class="p">();</span>
-</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">slots</span><span class="p">.</span><span class="nf">next</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="mh">0x2A</span><span class="p">)));</span>
-</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">slots</span><span class="p">.</span><span class="nf">next</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">u16</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="nb">None</span><span class="p">));</span>
-</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">slots</span><span class="p">.</span><span class="nf">next</span><span class="p">::</span><span class="o">&lt;&amp;</span><span class="kt">str</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="s">&quot;hi&quot;</span><span class="p">)));</span>
-</span><span id="__span-6-17"><a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">slots</span><span class="p">.</span><span class="nf">next</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="kc">true</span><span class="p">)));</span>
-</span><span id="__span-6-18"><a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">slots</span><span class="p">.</span><span class="nf">next</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="nb">None</span><span class="p">));</span><span class="w"> </span><span class="c1">// and every slot after the writer&#39;s last one</span>
-</span></code></pre></div>
-<p>The bytes: <code>1</code> <code>4</code> is the header's mode (dense) and length, <code>1011</code> says slots 0, 2 and 3 are present, then <code>2a</code>,
-<code>68 69</code>, the <code>true</code> bit, and the length of <code>"hi"</code> in the last nibble. The writer picks the smallest of four header
-modes for the present set (<a href="../wire_format/#optionanyvec">header modes</a>).</p>
-<h3 id="evolution">Evolution<a class="headerlink" href="#evolution" title="Permanent link">&para;</a></h3>
-<p>The header describes the writer's present set on its own, without either side's slot count, so the vec is read by
-older and newer code alike as long as slots are only appended:</p>
-<ul>
-<li>a reader that knows fewer slots reads its own and stops: the values it doesn't know come after all of its slots;</li>
-<li>a reader that knows more slots sees the new ones as absent: they are not in the header.</li>
-</ul>
-<p>A slot's type can't change once released, as for a struct field. Since values carry no length of their own, a
-reader can't skip a present value it doesn't know the type of, which, with append-only slots, it never has to.</p>
-<h3 id="untrusted-input">Untrusted input<a class="headerlink" href="#untrusted-input" title="Permanent link">&para;</a></h3>
-<p><code>OptionAnyVec::new</code> (and reading it as a field) parses the whole header and checks every count and length against
-the bytes left before looping over it:</p>
-<ul>
-<li>a length past the data, an index list past <code>u32::MAX</code>, a two-level group listed without a slot in it is
-  <code>Error::MalformedOptionAnyVec</code>;</li>
-<li>a truncated header is an out-of-bounds error, never a panic.</li>
-</ul>
-<p>Reading the values is bounds-checked like any other read. Slot ids from the header are not bounded by any slot
-count, so stop at the last slot you know (<code>iter().next()</code> does that by itself).</p>
-<h3 id="writing-in-place">Writing in place<a class="headerlink" href="#writing-in-place" title="Permanent link">&para;</a></h3>
-<p><code>OptionAnyVecBuilder</code> writes into a <code>BufWriter</code> that holds other things too:</p>
-<ul>
-<li><code>OptionAnyVecBuilder::new(&amp;mut wr, present)</code> for a vec that is the whole buffer, <code>new_nested</code> for one that is a
-  struct field or a slot of another vec (its size is stored, as for every <code>Unsized</code> value);</li>
-<li>then <code>write(slot, &amp;value, &amp;mut wr)</code> per present slot, or <code>start_slot(slot)</code> and a write of your own (e.g. a nested
-  builder);</li>
-<li>then <code>finish(&amp;mut wr)</code>, which fails with <code>Error::OptionAnyVecWrongSlot</code> if a present slot got no value.</li>
-</ul>
-<p>The present set is any increasing iterator of slot ids that can be cloned; <code>SetBits::new(&amp;[u32])</code> gives one from a
-bitset. <code>new_with_mode</code> forces a header mode. A child level is one slot holding its own vec:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">BufWriter</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">parent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">OptionAnyVecBuilder</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u32</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">]).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">parent</span><span class="p">.</span><span class="nf">write</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="mi">7</span><span class="k">u8</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">parent</span><span class="p">.</span><span class="nf">start_slot</span><span class="p">(</span><span class="mi">1</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">child</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">OptionAnyVecBuilder</span><span class="p">::</span><span class="nf">new_nested</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="mi">2</span><span class="k">u32</span><span class="p">]).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="n">child</span><span class="p">.</span><span class="nf">write</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="mh">0x1234</span><span class="k">u16</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="n">child</span><span class="p">.</span><span class="nf">finish</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="n">parent</span><span class="p">.</span><span class="nf">finish</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">wr</span><span class="p">.</span><span class="nf">finish_and_take</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="fm">hex!</span><span class="p">(</span><span class="s">&quot;02 07 13 20 34 12 04&quot;</span><span class="p">));</span>
-</span></code></pre></div>
-<p>The bytes:</p>
-<ul>
-<li><code>0</code> <code>2</code>: mode all, slots 0 and 1;</li>
-<li><code>07</code>: slot 0;</li>
-<li>the child, 4 bytes: <code>1</code> <code>3</code> (dense, 3 slots), <code>001</code> and padding, <code>34 12</code>;</li>
-<li><code>04</code>: the child's size in the parent's reverse lengths (after a padding nibble).</li>
-</ul>
-<p>The same bytes come out of writing the child into a buffer of its own first and <code>parent.write(1, &amp;child_vec, ..)</code>.
-Reading: <code>iter.next::&lt;OptionAnyVec&gt;()</code> gives the child, <code>child.iter()</code> its slots; <code>next_present()</code> jumps over absent
-slots, <code>present()</code> lists the present ids without reading values. <code>OptionAnyVecBuilderOwned</code> is the same builder for
-a <code>BufWriterOwned</code>, the bytes are the same.</p>
-<h3 id="slots-with-gaps">Slots with gaps<a class="headerlink" href="#slots-with-gaps" title="Permanent link">&para;</a></h3>
-<p>A reader that knows slots 0, 1 and 5 but not 2..=4 reads them with <code>iter.read_slot::&lt;T&gt;(slot)</code>, which steps over the
-absent slots in between. A present slot in such a gap can't be stepped over (its type, so its size, is unknown):
-<code>read_slot</code> fails with <code>Error::OptionAnyVecUnknownSlot</code>. Gaps are for slots that are never present, as the methods
-between the properties of a trait level, never for slots a newer version might fill.</p>
-<h3 id="eitheranyvec"><code>EitherAnyVec</code><a class="headerlink" href="#eitheranyvec" title="Permanent link">&para;</a></h3>
-<p><code>OptionAnyVec</code> is <code>Unsized</code>. <code>EitherAnyVec</code> is the counterpart for <code>Either</code> slots that are all present: each element
-is <code>L</code> or <code>R</code>, the flags are in-line in groups of 8, and the element count is implied. It is used to answer
-<a href="../../api/multi_requests/#the-reply-an-eitheranyvec-of-results">multi requests</a>, one <code>Either&lt;Error, value&gt;</code> per
-index.</p>
+<p>The <code>shrink_wrap</code> crate has a few types for cases that numbers, strings, lists and your own structs don't cover. This
+page helps you pick one. Each type then has a page that shows how to use it.</p>
+<h2 id="which-type-do-you-need">Which type do you need?<a class="headerlink" href="#which-type-do-you-need" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>You want to</th>
+<th>Type</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>read a value from a buffer that is longer than the value</td>
+<td><code>TailSize&lt;N&gt;</code></td>
+<td><a href="../tail_size/">Bounding a value</a></td>
+</tr>
+<tr>
+<td>own a string or a list without an allocator</td>
+<td><code>ArrayString&lt;N&gt;</code>, <code>ArrayVec&lt;T, N&gt;</code></td>
+<td><a href="../array_types/">Strings and lists without an allocator</a></td>
+</tr>
+<tr>
+<td>write a list one element at a time, without storing it</td>
+<td><code>RefVecBuilder&lt;T&gt;</code></td>
+<td><a href="../in_place_lists/">Lists written in place</a></td>
+</tr>
+<tr>
+<td>send only some of many optional values</td>
+<td><code>OptionAnyVec</code>, <code>EitherAnyVec</code></td>
+<td><a href="../sparse_slots/">Sparse slots</a></td>
+</tr>
+<tr>
+<td>compress a long run of readings</td>
+<td><code>Series&lt;T&gt;</code></td>
+<td><a href="../series/">Series</a></td>
+</tr>
+</tbody>
+</table>
+<p>None of them changes how the plain types are encoded. <a href="../wire_format/#encodings-of-the-special-types">Wire format internals</a>
+describes their exact bits, for readers who implement the format.</p>
 
 
 
@@ -11174,7 +12281,7 @@ index.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../size_assumptions/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Size assumptions">
+          <a href="../../advanced/types_from_crates/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Types from other modules and crates">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -11184,20 +12291,20 @@ index.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Size assumptions
+                Types from other modules and crates
               </div>
             </div>
           </a>
         
         
           
-          <a href="../series/" class="md-footer__link md-footer__link--next" aria-label="Next: Series&amp;lt;T&amp;gt;: compressed sequences of any derived type">
+          <a href="../tail_size/" class="md-footer__link md-footer__link--next" aria-label="Next: Bounding a value with TailSize">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Series&lt;T&gt;: compressed sequences of any derived type
+                Bounding a value with TailSize
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -11223,7 +12330,7 @@ index.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795942960">wire_weaver 0.6.0 · 91b8126 · built 2026-11-29 09:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795949395">wire_weaver 0.6.0 · c44b36d · built 2026-11-29 10:49 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

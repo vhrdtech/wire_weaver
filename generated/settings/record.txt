@@ -1,0 +1,6 @@
+nothing set: 4 bytes
+  01 01 00 10
+meter_window 250 ms: 8 bytes
+  01 01 00 10 01 fa 00 02
+meter_window 250 ms, led_on_at_boot: 9 bytes
+  01 01 00 10 02 fa 00 80 12

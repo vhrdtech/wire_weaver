@@ -2633,6 +2633,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "motor_demo"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "book_outputs",
+ "clap",
+ "clap_complete",
+ "console",
+ "libm",
+ "motor_demo_api",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_client_server",
+ "ww_device",
+ "ww_si",
+ "ww_stream",
+]
+
+[[package]]
+name = "motor_demo_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "mount_backend_api"
 version = "0.1.0"
 dependencies = [

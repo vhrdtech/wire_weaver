@@ -2541,6 +2541,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "media_box"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "book_outputs",
+ "console",
+ "media_box_api",
+ "media_hub_api",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_cli",
+ "wire_weaver_client",
+ "wire_weaver_server",
+ "ww_client_server",
+ "ww_device",
+ "ww_keyed",
+ "ww_local_socket",
+ "ww_self",
+ "ww_si",
+ "ww_stream",
+]
+
+[[package]]
+name = "media_box_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_keyed",
+ "ww_si",
+]
+
+[[package]]
+name = "media_hub_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

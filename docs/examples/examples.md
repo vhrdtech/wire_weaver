@@ -27,6 +27,7 @@ New to WireWeaver: start with `blinky_api` and `blinky` (an API with two methods
 | `uart_api`, `uart`                                | USB/Ethernet/CAN to UART bridge                                             |
 | `settings_api`, `settings`                        | Two properties kept across a reboot by [`ww_settings`](../basic/settings.md), on a simulated flash |
 | `defmt_log_api`, `defmt_log`                      | The firmware's `defmt` log streamed to the host with [`ww_log`](../std_library/ww_log.md) (firmware: `rp2`) |
+| `media_hub_api`, `media_box_api`, `media_box`     | A TV box whose API has [mount slots](../advanced/mounts.md) served by a home hub, another process on the same PC |
 
 `minimal_shrink_wrap` writes a `bool` and a `u8` by hand:
 

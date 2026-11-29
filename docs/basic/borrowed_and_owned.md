@@ -20,7 +20,11 @@ An [[owned]] type copies its data out of the buffer into memory of its own: a `S
 instead of a list in the buffer. It needs an allocator, and in exchange it lives as long as you like. The frame's
 buffer can take the next message while the value stays.
 
-![A borrowed Reading points into the frame; ReadingOwned copies "roof" into a String on the heap](../figures/borrowed_owned.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/borrowed_owned.svg"
+<figcaption>The borrowed <code>Reading</code> points into the frame and copies nothing. <code>ReadingOwned</code> copies
+the station onto the heap, so the frame can take the next message.</figcaption>
+</figure>
 
 Both kinds write and read exactly the same bytes. A node can write a borrowed reading, and the gateway can read it as
 an owned one.

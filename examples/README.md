@@ -19,6 +19,7 @@ increasing complexity:
 * `uart_api`, `uart` - USB/Ethernet/CAN to UART bridge
 * `defmt_log_api`, `defmt_log` - the firmware's `defmt` log streamed to the host with `ww_log`
 * `settings_api`, `settings` - two properties kept across a reboot by `ww_settings`, on a simulated flash
+* `dissector_api`, `dissector` - arrays whose elements a host finds by a key instead of an index
 * `media_hub_api`, `media_box_api`, `media_box` - a TV box with mount slots: a home hub, another process, serves the
   `hub` slot and apps the `apps` slots
 * `motor_demo_api`, `motor_demo` - a field oriented motor controller on a simulated motor, its ~50 variables observed

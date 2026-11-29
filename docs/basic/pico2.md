@@ -24,7 +24,11 @@ The Pico 2 has a three-pin debug header at the short edge opposite its USB conne
 SWDIO and GND to it. SWD, the Serial Wire Debug protocol, is how the probe talks to the chip. The probe does not
 power the board: the USB cable does.
 
-![The Pico 2's micro-USB connector goes to the PC for power and WireWeaver; a debug probe's SWCLK, SWDIO and GND go to the debug header, and its cable goes to the PC for flashing and the log](../figures/pico2_usb.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/pico2_usb.svg"
+<figcaption>The Pico's own USB connector carries WireWeaver and power. The debug probe on the three-pin header flashes
+the firmware and shows its log.</figcaption>
+</figure>
 
 The user LED is on GPIO 25. The firmware drives it, so you see each call.
 

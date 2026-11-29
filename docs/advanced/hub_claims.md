@@ -21,7 +21,7 @@ The device's API says which resources may be claimed, in which mode, and what th
 
 `#[claim]` makes each bus a resource one program may hold exclusively. `#[shares]` names the pins and peripherals
 each bus uses, so a claim on another resource that drives the same pins overlaps it. `#[label]` names each bus to a
-person, and the hub shows the label with the claim. [Metadata](../api/metadata.md#claim-resources-one-program-can-have-to-itself)
+person, and the hub shows the label with the claim. [Metadata](../api/claims.md)
 is the reference of the three attributes. The root of a device may always be claimed, exclusively.
 
 ## Taking a claim

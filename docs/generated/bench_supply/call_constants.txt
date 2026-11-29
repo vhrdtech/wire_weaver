@@ -1,0 +1,4 @@
+$ ww --websocket ws://127.0.0.1:8081/ww call SERIAL
+"BS-0042"
+$ ww --websocket ws://127.0.0.1:8081/ww call 'channel[1].RATING'
+Limits { voltage: 30000 mV, current: 5000 mA }

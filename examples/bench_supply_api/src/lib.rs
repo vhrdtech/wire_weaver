@@ -20,13 +20,22 @@ pub type Current = Fixed<Ampere, Milli, u16, Range<0, 5_000>>;
 #[ww_api_root]
 #[effect(edit)]
 pub trait BenchSupply {
-    /// The output channels, 0-based on the wire.
+    /// The output channels, 0-based on the wire. A script claims one to drive it alone.
+    // --8<-- [start:claim]
+    #[claim(exclusive)]
     // --8<-- [start:label]
     #[label("CH1, left terminals", "CH2, right terminals")]
     ww_impl!(channel[]: Channel);
     // --8<-- [end:label]
+    // --8<-- [end:claim]
+    // --8<-- [end:root]
+    // --8<-- [start:serial]
+    /// Serial number, read from the instrument at boot.
+    const SERIAL: &'i str;
+    // --8<-- [end:serial]
+    // --8<-- [start:root_end]
 }
-// --8<-- [end:root]
+// --8<-- [end:root_end]
 
 // --8<-- [start:channel]
 /// One output channel.
@@ -45,8 +54,37 @@ pub trait Channel {
     fn set_output(on: bool) -> Result<(), OutputError>;
     /// Whether the output is on.
     property!(ro+observe output_on: bool);
+    // --8<-- [end:channel]
+    // --8<-- [start:set_limits]
+    /// Sets both limits in one call; refused with `WrongState` while the output is on.
+    #[effect(edit)]
+    fn set_limits(#[flatten] limits: Limits);
+    // --8<-- [end:set_limits]
+    // --8<-- [start:reset]
+    /// Turns the output off. `clear_limits` also sets both limits back to 0.
+    #[effect(actuate)]
+    fn reset(#[default = false] clear_limits: bool);
+    // --8<-- [end:reset]
+    // --8<-- [start:rating]
+    /// The highest limits the channel's hardware takes.
+    const RATING: Limits;
+    // --8<-- [end:rating]
+    // --8<-- [start:channel_end]
 }
-// --8<-- [end:channel]
+// --8<-- [end:channel_end]
+
+// --8<-- [start:limits]
+/// Both limits of a channel: the arguments of [Channel::set_limits].
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Debug, PartialEq, Clone, Copy)
+)]
+pub struct Limits {
+    pub voltage: Voltage,
+    pub current: Current,
+}
+// --8<-- [end:limits]
 
 /// One measurement at a channel's output terminals.
 #[derive_shrink_wrap(

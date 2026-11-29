@@ -6,6 +6,7 @@
 
 use ww_api::prelude::*;
 
+// --8<-- [start:root]
 #[ww_api_root]
 #[effect(edit)]
 trait SharedHandlers {
@@ -34,6 +35,7 @@ trait SharedHandlers {
     /// A trait also reached by a global path.
     ww_impl!(info: global_fixture_api::GlobalDemo);
 }
+// --8<-- [end:root]
 
 #[ww_trait]
 #[effect(edit)]

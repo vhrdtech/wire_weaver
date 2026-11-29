@@ -27,6 +27,7 @@ inputs in [Channels](channels.md):
 
 ```rust
 --8<-- "examples/bench_supply_api/src/lib.rs:root"
+--8<-- "examples/bench_supply_api/src/lib.rs:root_end"
 ```
 
 Each channel has a voltage limit and a current limit, what it measures at its terminals, and a switch for its
@@ -34,6 +35,7 @@ output:
 
 ```rust
 --8<-- "examples/bench_supply_api/src/lib.rs:channel"
+--8<-- "examples/bench_supply_api/src/lib.rs:channel_end"
 ```
 
 The simulated device loads each output with a fixed resistor: 10 Ω on the first channel and 2 Ω on the second. With

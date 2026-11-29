@@ -15,8 +15,14 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Book chapter 2.25 Streams that lose nothing: five pages on the capture example, Rust examples and a positions figure; see `docs/advanced/`.
 - Book chapters 2.27, 2.28: settings store and ECC-safe flash in seven pages; Nucleo G0B1RE settings firmware uses `EccSafeFlash`.
 - Book chapter 2.24 Stream compression on the new `console` example, a shell whose output streams LZ4-compressed (API-55); see `docs/advanced/`.
+- Book chapter 2.9, arguments that evolve; bench supply gains `set_limits` and `reset` (DOC-17, EX-19); see `examples/bench_supply`.
+- Book chapter 2.10, constants; bench supply reports its serial number and channel ratings (DOC-17, EX-19).
+- Book chapter 2.11, keyed arrays, with the new `dissector_api` and `dissector` examples; `ww call` takes keys in paths (DOC-17, CLT-72).
+- Book chapters 2.12 to 2.19: optional items, handlers, large messages, several requests, claims, tracks, dynamic client, JSON and errors (DOC-17).
+- Bench supply gains `#[claim(exclusive)]` on its channels, `multi_req = true`, and the examples `bench_supply_multi`, `bench_supply_dump` and `bench_supply_json` (EX-19).
 - Book chapters What a server costs in flash and What `Fixed` costs, rerun and recorded by `just book-budgets` (DOC-17); see `docs/nomicon`.
 - Book figures of the transport chapters, Your own project, Folder structure and For writers redrawn with the figure classes (DOC-17).
+- Book Introduction and home page after review: transports by kind, servers with many clients, exact struct length costs, ShrinkWrap against ASN.1 UPER evolution; the size bench's rows are named ShrinkWrap (plain) and (tuned).
 - Fix: a local trait with `ww_si` types compiles in its own API crate (CLT-57); see `wire_weaver_core`.
 - Example `door_lock` replaces `local_trait`: a door lock with typed numbers and doors by name, local and remote through one call site (CLT-57, CLT-58, SRV-49); see `examples/door_lock`.
 - Example `job_queue`: a print queue served on the PC to many programs at once, with who asked, observing, streams, holds and an authorization hook (SRV-49); see `examples/job_queue`.
@@ -31,6 +37,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - `ww api scaffold` writes unit types through `ww_si`, which a server depends on, not `exact_units` (TOOL-3); see `wire_weaver_core`.
 - Unit-suffix hints of `ww api check` and `ww api scaffold` suggest `ww_si` types (TOOL-22); see `wire_weaver_core`.
 - Book figures follow the page's light and dark scheme; the call path and the four generated figures are redrawn (DOC-21).
+- Book figures of the Introduction and Basic parts are redrawn in the kit's style, inlined next to the text that needs them, without waivers (DOC-21).
 - Book figures of the sensor, instrument and API-change chapters are redrawn in the page's scheme, each with a caption (DOC-21).
 - The book's frame is checked by the kit's `vz check`, figures included; `ww-book check` is gone (DOC-21); see `ww_book`.
 - Nucleo G0B1RE bins keep a crash record across a reset and log the reset cause at boot; `settings` resets on a fault instead of spinning (EX-27); see `examples_mcu/nucleo_g0b1re`.

@@ -1,5 +1,9 @@
 ## Unreleased
 
+### 🚀 Features
+
+- `ww call` takes a key in a path, `flow[FlowKey { .. }].bytes`, as `ww stream` does (CLT-72).
+
 ### 📚 Documentation
 
 - `ww api check --help` and `ww api line` messages link the book's new evolution pages (DOC-17).

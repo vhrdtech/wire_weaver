@@ -77,6 +77,7 @@ mod doc_trait {
     }
 }
 
+// --8<-- [start:i2c]
 /// Optional items (API-16): a server leaves them out with `ww_codegen!(.., omit = [..])`.
 #[ww_trait]
 #[effect(edit)]
@@ -94,7 +95,9 @@ trait I2c {
     #[optional]
     stream!(i2c_monitor: u8);
 }
+// --8<-- [end:i2c]
 
+// --8<-- [start:board]
 /// Optional trait attachments (API-54): a server leaves a whole `ww_impl!` out with `omit = [..]` or `omit_if`.
 #[ww_api_root]
 #[effect(edit)]
@@ -109,6 +112,7 @@ trait Board {
     #[optional(probes)]
     fn probe_count() -> u8;
 }
+// --8<-- [end:board]
 
 #[ww_trait]
 #[effect(edit)]

@@ -1,0 +1,5 @@
+$ cargo run -p bench_supply --example bench_supply_multi
+written: [Ok(()), Ok(())]
+channel 0: limit 5000 mV
+channel 1: limit 10000 mV
+channel 0: 5000 mV 0 mA output on: false

@@ -96,6 +96,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`customary_api`](tests/customary_api) | runtime | The Mars Climate Orbiter case (STD-72): an API reporting a customary unit a client must convert |
 | [`dispatch_golden`](tests/dispatch_golden) | runtime | TEST-31: golden reply bytes of the dispatcher, frozen like the wire-format conformance corpus. |
 | [`dispatch_golden_api`](tests/dispatch_golden_api) | runtime | Test API of TEST-31 (golden reply bytes of the dispatcher): one resource of every kind, used by tests/dispatch_golden. |
+| [`dissector`](examples/dissector) | runtime | Client of the packet dissector example, and the device simulated on a PC over WebSocket |
+| [`dissector_api`](examples/dissector_api) | runtime | API of the packet dissector example: flows a host finds by their key instead of their index |
 | [`dns_sd`](tests/dns_sd) | runtime | Tests ww_dns_sd's responders end to end (TR-32), against a second mdns-sd daemon and a fake Avahi over D-Bus |
 | [`docs_highlight`](tests/docs_highlight) | runtime | Checks the docs site's vendored WireWeaver highlighter (DOC-11) against the ww_lsp Cargo.lock pins. |
 | [`door_lock`](examples/door_lock) | runtime | One door lock API used through the generated client and by a plain local struct, with one call site |

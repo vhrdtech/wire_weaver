@@ -1,0 +1,4 @@
+$ cargo run -p bench_supply --example bench_supply_arguments
+after set_limits: 5000 mV 1000 mA
+after reset(false): 5000 mV 1000 mA
+after reset(true): 0 mV 0 mA

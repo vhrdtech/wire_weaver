@@ -56,6 +56,145 @@ async fn book_output_errors() {
     );
 }
 
+/// What `bench_supply_arguments` prints against a simulated device that just started.
+#[tokio::test(start_paused = true)]
+async fn book_output_arguments() {
+    let printed = Rc::new(Cell::new(Vec::new()));
+    let sink = printed.clone();
+    crate::with_device("bench_supply/book_arguments", |device| async move {
+        let mut out = Vec::new();
+        crate::arguments_example::run(&device, &mut out)
+            .await
+            .expect("runs");
+        sink.set(out);
+    })
+    .await;
+    let printed = String::from_utf8(printed.take()).expect("prints text");
+    book_outputs::check(
+        "bench_supply/arguments.txt",
+        &format!("$ cargo run -p bench_supply --example bench_supply_arguments\n{printed}"),
+    );
+}
+
+/// What `bench_supply_constants` prints against a simulated device that just started.
+#[tokio::test(start_paused = true)]
+async fn book_output_constants() {
+    let printed = Rc::new(Cell::new(Vec::new()));
+    let sink = printed.clone();
+    crate::with_device("bench_supply/book_constants", |device| async move {
+        let mut out = Vec::new();
+        crate::constants_example::run(&device, &mut out)
+            .await
+            .expect("runs");
+        sink.set(out);
+    })
+    .await;
+    let printed = String::from_utf8(printed.take()).expect("prints text");
+    book_outputs::check(
+        "bench_supply/constants.txt",
+        &format!("$ cargo run -p bench_supply --example bench_supply_constants\n{printed}"),
+    );
+}
+
+/// What `bench_supply_multi` prints against a simulated device that just started.
+#[tokio::test(start_paused = true)]
+async fn book_output_multi() {
+    let printed = Rc::new(Cell::new(Vec::new()));
+    let sink = printed.clone();
+    crate::with_device("bench_supply/book_multi", |device| async move {
+        let mut out = Vec::new();
+        crate::multi_example::run(&device, &mut out)
+            .await
+            .expect("runs");
+        sink.set(out);
+    })
+    .await;
+    let printed = String::from_utf8(printed.take()).expect("prints text");
+    book_outputs::check(
+        "bench_supply/multi.txt",
+        &format!("$ cargo run -p bench_supply --example bench_supply_multi\n{printed}"),
+    );
+}
+
+/// What `bench_supply_dump` prints: every property of the device, from its introspection data alone.
+#[tokio::test(start_paused = true)]
+async fn book_output_dump() {
+    with_dyn_device("bench_supply/book_dump", |dev| async move {
+        let mut out = Vec::new();
+        crate::dump_example::run(&dev, &mut out)
+            .await
+            .expect("runs");
+        let printed = String::from_utf8(out).expect("prints text");
+        book_outputs::check(
+            "bench_supply/dump.txt",
+            &format!("$ cargo run -p bench_supply --example bench_supply_dump\n{printed}"),
+        );
+    })
+    .await;
+}
+
+/// What `bench_supply_json` prints: a rating in the forms of `ww_json`.
+#[tokio::test(start_paused = true)]
+async fn book_output_json() {
+    with_dyn_device("bench_supply/book_json", |dev| async move {
+        let mut out = Vec::new();
+        crate::json_example::run(&dev, &mut out)
+            .await
+            .expect("runs");
+        let printed = String::from_utf8(out).expect("prints text");
+        book_outputs::check(
+            "bench_supply/json.txt",
+            &format!("$ cargo run -p bench_supply --example bench_supply_json\n{printed}"),
+        );
+    })
+    .await;
+}
+
+/// `ww call` with the flattened struct's fields as arguments, and with a trailing argument left out.
+#[tokio::test(start_paused = true)]
+async fn book_output_call_arguments() {
+    with_dyn_device("bench_supply/book_call_arguments", |dev| async move {
+        let transcript = transcript(
+            &dev,
+            &[
+                "'channel[0].set_limits(5000, 1000)'",
+                "'channel[0].reset'",
+                "'channel[0].voltage_limit'",
+                "'channel[0].reset(true)'",
+                "'channel[0].voltage_limit'",
+            ],
+        )
+        .await;
+        book_outputs::check("bench_supply/call_arguments.txt", &transcript);
+    })
+    .await;
+}
+
+/// `ww call` on a constant of the root and one of a channel.
+#[tokio::test(start_paused = true)]
+async fn book_output_call_constants() {
+    with_dyn_device("bench_supply/book_call_constants", |dev| async move {
+        let transcript = transcript(&dev, &["SERIAL", "'channel[1].RATING'"]).await;
+        book_outputs::check("bench_supply/call_constants.txt", &transcript);
+    })
+    .await;
+}
+
+/// The transcript of `ww call` on each of `calls`, quoted as a shell takes them.
+async fn transcript(dev: &DynClient, calls: &[&str]) -> String {
+    let mut transcript = String::new();
+    for what in calls {
+        let printed = match call(dev, what.trim_matches('\'')).await {
+            Ok(printed) => printed,
+            Err(e) => format!("Error: {e:?}"),
+        };
+        transcript.push_str(&format!(
+            "$ ww --websocket {SIM_URL} call {what}\n{printed}\n"
+        ));
+    }
+    transcript
+}
+
 /// `ww introspect -d` of the bench supply.
 #[tokio::test(start_paused = true)]
 async fn book_output_introspect() {
@@ -78,22 +217,17 @@ async fn book_output_introspect() {
 #[tokio::test(start_paused = true)]
 async fn book_output_call_errors() {
     with_dyn_device("bench_supply/book_call", |dev| async move {
-        let mut transcript = String::new();
-        for what in [
-            "'channel[0].set_output(true)'",
-            "'channel[0].voltage_limit = 5000'",
-            "'channel[0].current_limit = 1000'",
-            "'channel[0].set_output(true)'",
-            "'channel[0].voltage_limit = 6000'",
-        ] {
-            let printed = match call(&dev, what.trim_matches('\'')).await {
-                Ok(printed) => printed,
-                Err(e) => format!("Error: {e:?}"),
-            };
-            transcript.push_str(&format!(
-                "$ ww --websocket {SIM_URL} call {what}\n{printed}\n"
-            ));
-        }
+        let transcript = transcript(
+            &dev,
+            &[
+                "'channel[0].set_output(true)'",
+                "'channel[0].voltage_limit = 5000'",
+                "'channel[0].current_limit = 1000'",
+                "'channel[0].set_output(true)'",
+                "'channel[0].voltage_limit = 6000'",
+            ],
+        )
+        .await;
         book_outputs::check("bench_supply/call_errors.txt", &transcript);
     })
     .await;

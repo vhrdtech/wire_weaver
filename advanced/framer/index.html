@@ -5150,6 +5150,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -5690,14 +5704,203 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/hub/" class="md-nav__link">
+      <a href="../hub_sharing/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Local sockets and the hub
+  Sharing a device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hub_reaching/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reaching devices through the hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hub_python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python and notebooks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hub_tunnels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Device tunnels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hub_handover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Handover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hub_claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hub_clock_sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clock sync in the hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hub_captures/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Captures and who holds a device
 
     
   </span>
@@ -8838,6 +9041,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -8966,16 +9183,16 @@ messages of up to 16 MiB. A user kind of 3 or more, such as a link control messa
 therefore needs every frame exactly as it was sent; USB, <abbr title="Controller Area Network">CAN</abbr> and UDP keep frame lengths. The bytes of each head form
 are on <a href="../../transport/ww_framer_wire/">Framer wire format</a>.</p>
 <h2 id="writing-and-reading">Writing and reading<a class="headerlink" href="#writing-and-reading" title="Permanent link">&para;</a></h2>
-<p><a aria-describedby="vz-card-item-ww-framer-tx-write-ww-framer-src-tx-rs-169-1baa3e" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-tx-write-ww-framer-src-tx-rs-169-1baa3e" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L169-L276"><code>ww_framer::Tx::write</code></a> appends a message to the frame being filled. It returns <code>true</code> when the whole message is in,
+<p><a aria-describedby="vz-card-item-ww-framer-tx-write-ww-framer-src-tx-rs-169-1baa3e" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-tx-write-ww-framer-src-tx-rs-169-1baa3e" href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs#L169-L276"><code>ww_framer::Tx::write</code></a> appends a message to the frame being filled. It returns <code>true</code> when the whole message is in,
 and <code>false</code> when the frame is full: send the frame, then call <code>write</code> again with the same message. A message too
-large for any head is an error. <a aria-describedby="vz-card-item-ww-framer-tx-flush-ww-framer-src-tx-rs-329-a512f7" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-tx-flush-ww-framer-src-tx-rs-329-a512f7" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L329-L336"><code>ww_framer::Tx::flush</code></a> returns the frame's length and starts the next frame.</p>
+large for any head is an error. <a aria-describedby="vz-card-item-ww-framer-tx-flush-ww-framer-src-tx-rs-329-a512f7" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-tx-flush-ww-framer-src-tx-rs-329-a512f7" href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs#L329-L336"><code>ww_framer::Tx::flush</code></a> returns the frame's length and starts the next frame.</p>
 <p><code>Tx</code> never sends anything by itself, so the caller decides when a frame goes out. A frame doesn't have to be full: a
 message sent alone in a 64 byte packet costs a short packet, and arrives sooner.</p>
-<p><a aria-describedby="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs#L301-L313"><code>ww_framer::FramedRx::stage</code></a> copies a received frame in, and <code>reassemble</code> with <code>message</code> takes the messages out of
+<p><a aria-describedby="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/framed_rx.rs#L301-L313"><code>ww_framer::FramedRx::stage</code></a> copies a received frame in, and <code>reassemble</code> with <code>message</code> takes the messages out of
 it, one at a time, as the <a href="../link_layer/#receiving-messages">receive function</a> showed. Whole messages come out of the
 frame without a copy. A split message comes out once its last piece arrived, and a piece that doesn't follow the one
 before drops the message.</p>
-<p>Stream media, such as <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> or a <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, don't keep frame lengths. They use <a aria-describedby="vz-card-item-ww-framer-tx-write-full-ww-framer-src-tx-rs-fde0fe" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-tx-write-full-ww-framer-src-tx-rs-fde0fe" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L287-L316"><code>ww_framer::Tx::write_full</code></a>, which never
+<p>Stream media, such as <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> or a <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, don't keep frame lengths. They use <a aria-describedby="vz-card-item-ww-framer-tx-write-full-ww-framer-src-tx-rs-fde0fe" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-tx-write-full-ww-framer-src-tx-rs-fde0fe" href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs#L287-L316"><code>ww_framer::Tx::write_full</code></a>, which never
 splits a message: every message is <code>Full</code>, and the receiver cuts them out by length, wherever a read ends.</p>
 <h2 id="latency">Latency<a class="headerlink" href="#latency" title="Permanent link">&para;</a></h2>
 <p>The framer only fills frames. When a frame goes out is decided by the host's client and the device's server, by the
@@ -9185,7 +9402,7 @@ counter modulo 16 and the session's epoch modulo 4. UDP uses it, since datagrams
 </span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>frames 3, lost 1, duplicate 1
 </span></code></pre></div>
 <p>Each datagram starts with its counter, <code>00</code> to <code>03</code>, and ends with the <abbr title="cyclic redundancy check">CRC</abbr>-32 of its message.
-<a aria-describedby="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs#L301-L313"><code>ww_framer::FramedRx::stage</code></a> says what it found in a <code>FrameReport</code>:</p>
+<a aria-describedby="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/framed_rx.rs#L301-L313"><code>ww_framer::FramedRx::stage</code></a> says what it found in a <code>FrameReport</code>:</p>
 <table>
 <thead>
 <tr>
@@ -9245,7 +9462,7 @@ counter modulo 16 and the session's epoch modulo 4. UDP uses it, since datagrams
 <p>With a prefix, messages never come out twice or out of order, and a split message never mixes pieces of two sessions.
 <code>prefix_stats</code> counts each case. Losing 8 or more frames in a row costs two frames more, which the receiver needs to
 find its place again.</p>
-<p>USB doesn't lose or reorder packets, but <a aria-describedby="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_link/src/lib.rs#L119-L119"><code>ww_link::UsbSeqFraming</code></a> adds the same prefix to find a broken driver, as
+<p>USB doesn't lose or reorder packets, but <a aria-describedby="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_link/src/lib.rs#L119-L119"><code>ww_link::UsbSeqFraming</code></a> adds the same prefix to find a broken driver, as
 <a href="../usb_inside/#a-frame-counter-for-diagnostics">USB inside</a> explains.</p>
 <h2 id="api-summary">API summary<a class="headerlink" href="#api-summary" title="Permanent link">&para;</a></h2>
 <p><code>Tx&lt;H, C, T, P&gt;</code> and <code>FramedRx&lt;H, C, T, P&gt;</code> take the head, the checksum, the tail and the prefix as type parameters.
@@ -9340,10 +9557,10 @@ that were sent, in order unless a frame was corrupted.</p>
 <li><a href="../../transport/ww_framer_wire/">Framer wire format</a> has the bytes of every head form and of the prefix.</li>
 <li><a href="../follow_reboot/">Following a reboot</a> keeps a host connected while the device starts again.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-framer-tx-write-ww-framer-src-tx-rs-169-1baa3e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L169-L276">fn ww_framer::Tx::write</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">user_kind</span><span class="p">:</span><span class="w"> </span><span class="nc">H</span><span class="p">::</span><span class="n">UserKind</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-framer-tx-write-ww-framer-src-tx-rs-169-1baa3e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs#L169-L276">fn ww_framer::Tx::write</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">user_kind</span><span class="p">:</span><span class="w"> </span><span class="nc">H</span><span class="p">::</span><span class="n">UserKind</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span>
 </code></pre></div></div><div class="vz-card-doc"><p>Call repeatedly with the same message until Ok(true) is returned.
-While getting Ok(false), call <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L329-L336">Self::flush</a> and send out the frame, before calling write again.
-Err(()) means the message is too large.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_framer/src/tx.rs:169</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L169-L276">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-framer-tx-flush-ww-framer-src-tx-rs-329-a512f7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L329-L336">fn ww_framer::Tx::flush</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">flush</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="p">{</span>
+While getting Ok(false), call <a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs#L329-L336">Self::flush</a> and send out the frame, before calling write again.
+Err(()) means the message is too large.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_framer/src/tx.rs:169</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs#L169-L276">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-framer-tx-flush-ww-framer-src-tx-rs-329-a512f7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs#L329-L336">fn ww_framer::Tx::flush</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">flush</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">wr</span><span class="p">.</span><span class="n">pos</span><span class="p">().</span><span class="mi">0</span><span class="p">;</span>
 <span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">wr</span><span class="p">.</span><span class="n">reset</span><span class="p">();</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span>
@@ -9354,7 +9571,7 @@ Err(()) means the message is too large.</p></div><div class="vz-card-more">The d
 </code></pre></div></div><div class="vz-card-doc"><p>Get next assembled frame size or 0 if called again without writing new messages.
 Frame bytes can be obtained via <code>&amp;Self::buf()[..len]</code>.</p>
 <p>Note that frame can be shorter than the maximum, as at least head + length + 1 byte must fit.
-Or if called before whole frame is accumulated to lower delays.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_framer/src/tx.rs:329</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L329-L336">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs#L301-L313">fn ww_framer::FramedRx::stage</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">stage</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">frame</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">FrameReport</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+Or if called before whole frame is accumulated to lower delays.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_framer/src/tx.rs:329</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs#L329-L336">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/framed_rx.rs#L301-L313">fn ww_framer::FramedRx::stage</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">stage</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">frame</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">FrameReport</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">frame</span><span class="p">.</span><span class="n">len</span><span class="p">().</span><span class="n">saturating_sub</span><span class="p">(</span><span class="n">P</span><span class="p">::</span><span class="n">LEN</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">free</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(());</span>
 <span class="w">    </span><span class="p">}</span>
@@ -9367,11 +9584,11 @@ Or if called before whole frame is accumulated to lower delays.</p></div><div cl
 <span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">staging_end</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">body</span><span class="p">.</span><span class="n">len</span><span class="p">();</span>
 <span class="w">    </span><span class="nb">Ok</span><span class="p">(</span><span class="n">report</span><span class="p">)</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Call with a next received frame, then call <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs#L357-L381">Self::reassemble</a> and
-<a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs#L393-L396">Self::message</a> in a loop until getting None.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_framer/src/framed_rx.rs:301</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs#L301-L313">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-framer-tx-write-full-ww-framer-src-tx-rs-fde0fe" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L287-L316">fn ww_framer::Tx::write_full</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">write_full</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">user_kind</span><span class="p">:</span><span class="w"> </span><span class="nc">H</span><span class="p">::</span><span class="n">UserKind</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Write a message only if it fits fully into the current frame, never splitting it.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_framer/src/tx.rs:287</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L287-L316">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_link/src/lib.rs#L119-L119">struct ww_link::UsbSeqFraming</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">UsbSeqFraming</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-doc"><p><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_link/src/lib.rs#L100-L100">UsbFraming</a> with a <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/prefix.rs#L184-L184">SeqPrefix</a> frame counter, as a diagnostic: counts lost, duplicated or reordered packets
-(which a working USB stack never has).</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_link/src/lib.rs:119</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_link/src/lib.rs#L119-L119">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_link/src/lib.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-doc"><p>Call with a next received frame, then call <a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/framed_rx.rs#L357-L381">Self::reassemble</a> and
+<a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/framed_rx.rs#L393-L396">Self::message</a> in a loop until getting None.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_framer/src/framed_rx.rs:301</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/framed_rx.rs#L301-L313">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/framed_rx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-framer-tx-write-full-ww-framer-src-tx-rs-fde0fe" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs#L287-L316">fn ww_framer::Tx::write_full</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">write_full</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">user_kind</span><span class="p">:</span><span class="w"> </span><span class="nc">H</span><span class="p">::</span><span class="n">UserKind</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Write a message only if it fits fully into the current frame, never splitting it.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_framer/src/tx.rs:287</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs#L287-L316">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/tx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_link/src/lib.rs#L119-L119">struct ww_link::UsbSeqFraming</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">UsbSeqFraming</span><span class="p">;</span>
+</code></pre></div></div><div class="vz-card-doc"><p><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_link/src/lib.rs#L100-L100">UsbFraming</a> with a <a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_framer/src/prefix.rs#L184-L184">SeqPrefix</a> frame counter, as a diagnostic: counts lost, duplicated or reordered packets
+(which a working USB stack never has).</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_link/src/lib.rs:119</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_link/src/lib.rs#L119-L119">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/ww_link/src/lib.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -9464,7 +9681,7 @@ Or if called before whole frame is accumulated to lower delays.</p></div><div cl
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795931840">wire_weaver 0.6.0 · 84d9844 · built 2026-11-29 05:57 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932123">wire_weaver 0.6.0 · 6a50345 · built 2026-11-29 06:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

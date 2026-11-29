@@ -6,10 +6,10 @@
 mod tests {
     use quantities_api::{BoardTemp, DegreePerSecond, Mdps70, Rpm, Shaft};
     use std::fmt::Write as _;
-    use wire_weaver_cli::cmd::introspect::{IntrospectView, render};
     use std::sync::{Arc, Mutex};
     use tests_common::TestDevice;
     use wire_weaver::prelude::*;
+    use wire_weaver_cli::cmd::introspect::{IntrospectView, render};
     use wire_weaver_client::ww_self::{
         self, ApiItemKindOwned, FieldsValueOwned, GenericArgOwned, TypeOwned, ValueOwned,
     };
@@ -757,7 +757,13 @@ mod tests {
         };
         let tree = render(&client, view).await.expect("renders");
         let shown = [
-            "timeout", "window", "uptime", "buffer", "voltage", "damping", "board_temp",
+            "timeout",
+            "window",
+            "uptime",
+            "buffer",
+            "voltage",
+            "damping",
+            "board_temp",
         ];
         let lines: Vec<&str> = tree
             .lines()

@@ -91,9 +91,9 @@ fn matrix(messages: &[Message]) -> String {
     csv
 }
 
-/// Per message: the smallest format, and where each `WireWeaver` row stands.
+/// Per message: the smallest format, and where each ShrinkWrap row stands.
 fn winners(messages: &[Message]) -> String {
-    let mut csv = String::from("message,smallest,bytes,wireweaver_plain,wireweaver_tuned\n");
+    let mut csv = String::from("message,smallest,bytes,shrinkwrap_plain,shrinkwrap_tuned\n");
     for message in messages {
         let best = smallest(&message.rows);
         let names: Vec<&str> = message

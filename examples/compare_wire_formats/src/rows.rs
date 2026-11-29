@@ -90,8 +90,8 @@ pub struct Encodings<'a, T: Serialize> {
     /// The message as a plain Rust type: `shrink_wrap` without layout directives and every `serde` format
     pub plain: &'a T,
     /// `shrink_wrap` bytes of the same message with layout directives
-    pub ww_tuned: Vec<u8>,
-    pub ww_plain: Vec<u8>,
+    pub sw_tuned: Vec<u8>,
+    pub sw_plain: Vec<u8>,
     /// Postcard bytes of the message with `fixint` on the fields that use all of their bits; `None` where no field
     /// gains from it
     pub postcard_tuned: Option<Vec<u8>>,
@@ -104,8 +104,8 @@ pub struct Encodings<'a, T: Serialize> {
 impl<T: Serialize> Encodings<'_, T> {
     pub fn into_rows(self) -> Vec<Row> {
         let mut rows = vec![
-            row("WireWeaver (plain)", self.ww_plain, Evolution::SchemaRules),
-            row("WireWeaver (tuned)", self.ww_tuned, Evolution::SchemaRules),
+            row("ShrinkWrap (plain)", self.sw_plain, Evolution::SchemaRules),
+            row("ShrinkWrap (tuned)", self.sw_tuned, Evolution::SchemaRules),
         ];
         let mut serde = serde_rows(self.plain);
         let tuned = self

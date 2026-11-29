@@ -1,0 +1,38 @@
+[package]
+name = "job_queue"
+version = "0.1.0"
+description = "A print queue served on the PC to many programs at once, on wire_weaver_server"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.cargo-machete]
+# the server code ww_codegen! generates names ww_stream
+ignored = ["ww_stream"]
+
+[dependencies]
+futures-util.workspace = true
+job_queue_api = { workspace = true, features = ["std"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+wire_weaver = { workspace = true, features = ["std"] }
+wire_weaver_client = { workspace = true, features = ["clock_sync", "in_process", "usb"] }
+wire_weaver_server = { workspace = true, features = ["in_process", "local_socket", "tokio", "udp"] }
+ww_client_server.workspace = true
+ww_device.workspace = true
+ww_local_socket = { workspace = true, features = ["socket"] }
+ww_self = { workspace = true, features = ["std"] }
+ww_si = { workspace = true, features = ["counting"] }
+ww_stream = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+book_outputs.workspace = true
+futures-channel = { workspace = true, features = ["std"] }
+tests_common.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util", "time"] }
+wire_weaver_client = { workspace = true, features = ["clock_sync", "in_process", "local_socket", "udp", "usb"] }
+
+[lints]
+workspace = true

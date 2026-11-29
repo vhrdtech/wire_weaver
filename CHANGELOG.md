@@ -13,6 +13,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 - Fix: a local trait with `ww_si` types compiles in its own API crate (CLT-57); see `wire_weaver_core`.
 - Example `door_lock` replaces `local_trait`: a door lock with typed numbers and doors by name, local and remote through one call site (CLT-57, CLT-58, SRV-49); see `examples/door_lock`.
+- Example `job_queue`: a print queue served on the PC to many programs at once, with who asked, observing, streams, holds and an authorization hook (SRV-49); see `examples/job_queue`.
 - Book page "On a Pico 2" with the Pico 2's blinky firmware run once on a board; the firmware sets a product name and label (DOC-17); see `examples_mcu/rp2`.
 - Blinky after a change: `blinky_api` 0.1.1 beside 0.1.0, old and new hosts and firmware in one test (DOC-17); see `examples/blinky_evolved`.
 - Book chapter Changing your API on blinky: old and new hosts and firmware, the checker's verdict, a figure (DOC-17); replaces `evolution/overview.md`.

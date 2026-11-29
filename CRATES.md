@@ -129,6 +129,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`lean_server`](tests/lean_server) | runtime | SRV-60: a server built as a firmware is, ww_client_server without `multi` and `streams`, refusing those requests. |
 | [`door_lock`](examples/door_lock) | runtime | One door lock API used through the generated client and by a plain local struct, with one call site |
 | [`door_lock_api`](examples/door_lock_api) | runtime | API of the door_lock example and its local trait: a lock with doors by index or name |
+| [`job_queue`](examples/job_queue) | runtime | A print queue served on the PC to many programs at once: who asked, observing, streams, holds, an authorization hook |
+| [`job_queue_api`](examples/job_queue_api) | runtime | API of the job_queue example: jobs with typed page counts, a paused property, printed jobs as a stream |
 | [`methods`](tests/methods) | runtime | Tests of methods_api's client-server dispatch: one test per method shape |
 | [`methods_api`](tests/methods_api) | runtime | Test API of tests/methods: one method per dispatch shape, to test method dispatch end to end |
 | [`minimal_shrink_wrap`](examples/minimal_shrink_wrap) | runtime | WireWeaver is a wire format and API code generator for resource constrained systems. |

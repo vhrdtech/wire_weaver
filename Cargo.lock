@@ -2283,6 +2283,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "job_queue"
+version = "0.1.0"
+dependencies = [
+ "book_outputs",
+ "futures-channel",
+ "futures-util",
+ "job_queue_api",
+ "tests_common",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "wire_weaver_server",
+ "ww_client_server",
+ "ww_device",
+ "ww_local_socket",
+ "ww_self",
+ "ww_si",
+ "ww_stream",
+]
+
+[[package]]
+name = "job_queue_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "js-sys"
 version = "0.3.104"
 source = "registry+https://github.com/rust-lang/crates.io-index"

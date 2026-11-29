@@ -548,6 +548,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "capture"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "capture_api",
+ "clap",
+ "embassy-futures",
+ "futures-util",
+ "shrink_wrap",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "wire_weaver_server",
+ "ww_client_server",
+ "ww_device",
+ "ww_si",
+ "ww_stream",
+]
+
+[[package]]
+name = "capture_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver_core",
+ "wire_weaver_evolution",
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "cargo-platform"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

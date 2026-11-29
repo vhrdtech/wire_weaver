@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Example `capture_api` and `capture`: a simulated logic analyzer with reliable and counted streams and batched observing (DOC-17).
 - Book chapter Choosing a device: filters, `ww.toml`, probes, WebSocket; `cli.md` folds into the command reference (DOC-17).
 - Book page "On a Pico 2" with the Pico 2's blinky firmware run once on a board; the firmware sets a product name and label (DOC-17); see `examples_mcu/rp2`.
 - Blinky after a change: `blinky_api` 0.1.1 beside 0.1.0, old and new hosts and firmware in one test (DOC-17); see `examples/blinky_evolved`.

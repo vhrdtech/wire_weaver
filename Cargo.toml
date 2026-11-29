@@ -237,6 +237,7 @@ blinky_api_evolved = { package = "blinky_api", version = "0.1.1", path = "./exam
 blinky_device = { version = "0.1.0", path = "./examples/blinky_device", default-features = false }
 book_outputs = { version = "0.1.0", path = "./tests/book_outputs" }
 bounded_api = { version = "0.1.0", path = "./tests/bounded_api" }
+capture_api = { version = "0.1.0", path = "./examples/capture_api" }
 cfg_variants_api = { version = "0.1.0", path = "./tests/cfg_variants_api" }
 cfg_variants_narrow_api = { version = "0.1.0", path = "./tests/cfg_variants_narrow_api", default-features = false, features = ["std"] }
 common_error = { version = "0.1.0", path = "./tests/common_error" }

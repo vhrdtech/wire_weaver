@@ -124,7 +124,7 @@ and the holder saw no `ConnectionEvent`. The same board by release and reopen lo
 ## Version skew
 
 Programs on one PC are built at different times, with different WireWeaver releases, and share one hub. Three
-layers keep that working, each under the [evolution rules](../evolution/versions.md#the-ww-hub-and-version-skew):
+layers keep that working, each under the [evolution rules](../evolution/crate_layers.md#the-hub-and-version-skew):
 
 1. **The preamble** is frozen ([the bytes of a connection](hub_tunnels.md#the-bytes-of-a-connection)), so any program
    and any hub can exchange their versions and a clear refusal.

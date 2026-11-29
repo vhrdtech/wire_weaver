@@ -1,61 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="220" viewBox="0 0 720 220" font-family="Helvetica, Arial, sans-serif" font-size="13">
-  <title>Two temperatures as points on the Celsius scale, and the amount between them</title>
-  <desc>A horizontal temperature scale. Absolute zero is at the left, the Celsius origin 273.15 K to its right. Two points, 21.5 °C and 23.75 °C, sit further right; an arrow between them is the amount of 2.25 K. Subtracting the points gives the amount; adding the amount to the first point gives the second.</desc>
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
-    </marker>
-    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#1f5f99"/>
-    </marker>
-  </defs>
-  <rect x="0" y="0" width="720" height="220" rx="10" fill="#ffffff"/>
-
-  <!-- the scale, broken between absolute zero and the Celsius origin -->
-  <g stroke="#222" stroke-width="2">
-    <line x1="80" y1="110" x2="150" y2="110"/>
-    <line x1="175" y1="110" x2="690" y2="110" marker-end="url(#arrow)"/>
-  </g>
-  <g stroke="#222" stroke-width="1.5">
-    <line x1="152" y1="120" x2="160" y2="100"/>
-    <line x1="166" y1="120" x2="174" y2="100"/>
-  </g>
-  <text x="690" y="98" text-anchor="end" fill="#555">warmer</text>
-
-  <!-- origins -->
-  <g stroke="#222" stroke-width="2">
-    <line x1="80" y1="100" x2="80" y2="120"/>
-    <line x1="220" y1="100" x2="220" y2="120"/>
-  </g>
-  <g fill="#222" text-anchor="middle">
-    <text x="80" y="88">0 K</text>
-    <text x="80" y="140" fill="#555">absolute zero</text>
-    <text x="220" y="88">0 °C</text>
-    <text x="220" y="140" fill="#555">origin Celsius</text>
-    <text x="220" y="157" fill="#555">= 273.15 K</text>
-  </g>
-
+<svg class="vz-svg" viewBox="0 0 680 200" width="680" height="200" role="img" aria-labelledby="point_amount-title point_amount-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="point_amount-title">Two temperatures as points on the Celsius scale, and the amount between them</title>
+  <desc id="point_amount-desc">A temperature scale, with two breaks in it. Absolute zero is at the left, and the Celsius origin lies 273.15 K to its right. Two points sit further right: the morning's 21.5 °C, a count of 2150 steps, and noon's 23.75 °C, 2375 steps. The arrow between them is the amount noon minus morning, 2.25 K. A step is 0.01 K.</desc>
+  <!-- the scale, broken twice -->
+  <path d="M40 120 H112 M128 120 H312 M328 120 H652" class="line"/>
+  <path d="M660 120 l-8 -4 v8 Z" class="line head"/>
+  <path d="M108 128 l8 -16 M124 128 l8 -16 M308 128 l8 -16 M324 128 l8 -16" class="thin"/>
+  <text x="660" y="108" text-anchor="end" class="soft small">warmer</text>
+  <!-- the origins -->
+  <path d="M40.5 112 V128 M200.5 112 V128" class="line"/>
+  <text x="40" y="146" text-anchor="middle">0 K</text>
+  <text x="40" y="162" text-anchor="middle" class="soft small">absolute zero</text>
+  <text x="200" y="146" text-anchor="middle">0 °C</text>
+  <text x="200" y="162" text-anchor="middle" class="soft small">origin <tspan class="mono">Celsius</tspan></text>
+  <path d="M42 96 H192" class="thin"/>
+  <path d="M200 96 l-8 -4 v8 Z" class="thin head"/>
+  <text x="120" y="88" text-anchor="middle" class="small">273.15 K</text>
   <!-- the two points -->
-  <g fill="#b03a2e" stroke="#b03a2e">
-    <circle cx="460" cy="110" r="6"/>
-    <circle cx="610" cy="110" r="6"/>
-  </g>
-  <g fill="#b03a2e" text-anchor="middle" font-weight="bold">
-    <text x="460" y="70">morning 21.5 °C</text>
-    <text x="610" y="70">noon 23.75 °C</text>
-  </g>
-  <g fill="#555" text-anchor="middle">
-    <text x="460" y="88">2150 steps</text>
-    <text x="610" y="88">2375 steps</text>
-  </g>
-
+  <path d="M440.5 76 V114 M580.5 76 V114" class="thin dash"/>
+  <circle cx="440.5" cy="120" r="5" class="hollow"/>
+  <circle cx="580.5" cy="120" r="5" class="hollow"/>
+  <text x="440" y="146" text-anchor="middle" class="strong">21.5 °C</text>
+  <text x="440" y="162" text-anchor="middle" class="soft small">morning, 2150 steps</text>
+  <text x="580" y="146" text-anchor="middle" class="strong">23.75 °C</text>
+  <text x="580" y="162" text-anchor="middle" class="soft small">noon, 2375 steps</text>
   <!-- the amount between them -->
-  <line x1="466" y1="190" x2="604" y2="190" stroke="#1f5f99" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <line x1="460" y1="120" x2="460" y2="198" stroke="#1f5f99" stroke-dasharray="4 4"/>
-  <line x1="610" y1="120" x2="610" y2="198" stroke="#1f5f99" stroke-dasharray="4 4"/>
-  <g fill="#1f5f99" text-anchor="middle">
-    <text x="535" y="182" font-weight="bold">amount 2.25 K</text>
-    <text x="535" y="210">noon − morning, 225 steps</text>
-  </g>
-  <text x="340" y="140" fill="#555" text-anchor="middle">a step is 0.01 K</text>
+  <path d="M441 80 H571" class="accent-line"/>
+  <path d="M580 80 l-9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="510" y="70" text-anchor="middle" class="accent strong">2.25 K</text>
+  <text x="510" y="52" text-anchor="middle" class="soft small">noon − morning</text>
+  <text x="340" y="190" text-anchor="middle" class="soft small">a step is 0.01 K</text>
 </svg>

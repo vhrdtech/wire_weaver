@@ -18,7 +18,11 @@ A USB device describes itself in [[string descriptors]], short texts that the op
 plugged in. WireWeaver puts the API into one of them, so a host knows what a device does without opening it. Each
 filter of a client config looks at one descriptor, as the figure shows.
 
-![The descriptors of a USB device and the client config filters that read them](../figures/usb_filters.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/usb_filters.svg"
+<figcaption>Each filter reads one descriptor, so the host picks a device without opening it. The marked string is the
+one WireWeaver adds: it names the API.</figcaption>
+</figure>
 
 The filters combine: a device must pass all the filters of different kinds, and any one of several filters of the
 same kind. With no filter at all, `usb()` accepts any WireWeaver device. The thermometer's host program connects to

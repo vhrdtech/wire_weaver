@@ -4,7 +4,7 @@ level: advanced
 
 # The evolution checker
 
-Remembering every rule in [what can change](rules.md) is not a job for people. The evolution checker does it: it
+Remembering every rule in [what can change](rules_types.md) is not a job for people. The evolution checker does it: it
 compares a crate with a snapshot of its last release and says what changed, whether that is compatible, and which
 [wire and crate versions](versions.md#which-bump-a-change-needs) the change needs. It reads the crate from source,
 same as for `ww api save`, so nothing has to be built.
@@ -18,7 +18,7 @@ It runs three ways, all the same checker:
 ## A first check
 
 `ww api check <path>` compares the traits and types of a crate with the latest [snapshot](../cli_reference.md#ww-api)
-saved in `<path>/api_snapshots/`, and fails if the crate version or the [wire version](versions.md#the-wire-version)
+saved in `<path>/api_snapshots/`, and fails if the crate version or the [wire version](versions.md#declaring-the-wire-version)
 is not bumped enough for what changed:
 
 ```
@@ -75,10 +75,10 @@ $ ww api check examples/blinky_api
 blinky_api 0.1.0 (examples/blinky_api/api_snapshots/blinky_api_0_1_0.ron) -> 0.1.0 (source): breaking changes
   needs: no wire version declared (a new wire line if it were), crate 0.1.0 -> 0.2.0 or later (breaking position (minor before 1.0, major after))
   breaking: BlinkyApi::led_off removed
-      rule: traits, resources and types are never removed, clients and code using them break (docs/evolution/rules.md#api)
+      rule: traits, resources and types are never removed, clients and code using them break (docs/evolution/rules_api.md#adding-and-removing-resources)
 Error: blinky_api 0.1.0 -> 0.1.0 has breaking changes, which requires a bump of the breaking position (minor before 1.0, major after): 0.2.0 or later.
 blinky_api 0.1.0 has a snapshot (examples/blinky_api/api_snapshots/blinky_api_0_1_0.ron), so it is released and never changes: a change needs a new version.
-Bump `version` in examples/blinky_api/Cargo.toml to 0.2.0 or later (docs/evolution/versions.md#your-apis-version); once that version is released, record it with `ww api save examples/blinky_api` and commit api_snapshots/.
+Bump `version` in examples/blinky_api/Cargo.toml to 0.2.0 or later (docs/evolution/versions.md#which-bump-a-change-needs); once that version is released, record it with `ww api save examples/blinky_api` and commit api_snapshots/.
 ```
 
 `blinky_api`'s snapshot of 0.1.0 was saved before wire versions existed, so only the crate version is checked
@@ -97,11 +97,11 @@ $ ww api check my_device_api
 my_device_api 0.1.0 (my_device_api/api_snapshots/my_device_api_0_1_0.ron) -> 0.1.1 (source): breaking changes
   needs: wire w1.0 -> w1.1 or later (a new wire revision), crate 0.1.0 -> 0.2.0 or later (breaking position (minor before 1.0, major after))
   breaking (Rust only, the wire is compatible): MyDevice::led_on: takes 0 argument(s) on the old version, 1 on the new version: the same bytes on the wire, but other parameters for handlers and client calls
-      rule: arguments added at the end with a default, or promoted to a #[flatten] struct, keep the wire, but change the Rust signatures of handlers and client calls (docs/evolution/rules.md#arguments)
+      rule: arguments added at the end with a default, or promoted to a #[flatten] struct, keep the wire, but change the Rust signatures of handlers and client calls (docs/evolution/rules_api.md#arguments)
 Error: my_device_api 0.1.0 -> 0.1.1 has breaking changes, which requires a bump of the breaking position (minor before 1.0, major after): 0.2.0 or later.
-Bump `version` in my_device_api/Cargo.toml to 0.2.0 or later (docs/evolution/versions.md#your-apis-version); once that version is released, record it with `ww api save my_device_api` and commit api_snapshots/.
+Bump `version` in my_device_api/Cargo.toml to 0.2.0 or later (docs/evolution/versions.md#which-bump-a-change-needs); once that version is released, record it with `ww api save my_device_api` and commit api_snapshots/.
 my_device_api wire w1.0 -> w1.0 has MyDevice::led_on: arguments added or removed at the end, which needs a new wire revision: w1.1 or later.
-Bump the wire version in `[package.metadata.wire_weaver] wire` of my_device_api/Cargo.toml to w1.1 or later (docs/evolution/versions.md#the-wire-version).
+Bump the wire version in `[package.metadata.wire_weaver] wire` of my_device_api/Cargo.toml to w1.1 or later (docs/evolution/versions.md#declaring-the-wire-version).
 ```
 
 Which change needs which bump is in [versions](versions.md#which-bump-a-change-needs). In short:
@@ -135,7 +135,7 @@ $ ww api check my_board_api
 my_board_api 0.4.0 (my_board_api/api_snapshots/my_board_api_0_4_0.ron) -> 0.4.0 (source): breaking changes
   6 broken because type ww_board_info::Rework changed:
     breaking: BoardInfo::info: ...
-        rule: a type written by either version is read by the other one (docs/evolution/rules.md#data-types)
+        rule: a type written by either version is read by the other one (docs/evolution/rules_types.md)
     breaking: Indication::state: ...
         rule: ...
     breaking: Clock::now: ...
@@ -341,7 +341,7 @@ renamed type is removed and added.
 ## Several API roots in one crate
 
 A crate that holds several wire lines, one `#[ww_api_root]` per module with its wire version in
-`[package.metadata.wire_weaver.roots]` ([several lines in one crate](versions.md#several-lines-in-one-crate)), has a
+`[package.metadata.wire_weaver.roots]` ([several lines in one crate](multi_line_host.md#several-lines-in-one-crate)), has a
 snapshot per root, named after the crate version that saved it and the root's wire version,
 `<crate>_<major>_<minor>_<patch>.<module path>.<Trait>@w<line>.<revision>.ron`. Crates with one root, or none
 (`ww_stdlib`), keep their whole-crate files:
@@ -400,7 +400,7 @@ crate: 0.2.0 or later, the largest its roots need
 * With `require_current` (the evolution test), a root that changed since its latest snapshot needs a file of the
   current version. A root unchanged since an older version's snapshot needs none.
 * A root the `roots` table no longer lists while it has snapshots is a line leaving the crate, a breaking crate bump
-  ([several lines in one crate](versions.md#several-lines-in-one-crate)) of the last version that shipped it: the
+  ([several lines in one crate](multi_line_host.md#several-lines-in-one-crate)) of the last version that shipped it: the
   newest one saved before the current version while the root had a snapshot. A root only ever saved by the version
   being worked on was never shipped and needs no bump. `ww api save` records the removal in
   `<crate>_<major>_<minor>_<patch>.<module path>.<Trait>@w<line>.<revision>.removed`, a one-line text file, and
@@ -447,7 +447,7 @@ Doc comments are not on the wire, but a released version's snapshot never change
 
 Traits and types are matched by name. Resources are matched by their id inside each trait (their position, as the
 device sees them) while the old and the new version are on one wire line. Across a line break they are matched by
-their path, the trait and the name, and by [`#[moved_from]`](rules.md#moving-a-resource-to-another-place): a moved
+their path, the trait and the name, and by [`#[moved_from]`](rules_api.md#moving-a-resource-across-a-line-break): a moved
 resource with exactly the same signature is reported as a move, a resource of the same name elsewhere only as a
 proposal, a resource at another position as a wire change only. A change is breaking if:
 
@@ -462,15 +462,15 @@ proposal, a resource at another position as a wire change only. A change is brea
   `#[default]` at the end of an `Unsized` type, field added in between old ones outside of unused
   [padding bits](inside_the_checker.md#new-fields-in-padding-bits), field added at the end of a `final_structure`,
   `self_describing` or `sized` type, enum variant added or removed, `ww_repr` or size kind changed,
-* a [max length](rules.md#maximum-lengths-maxlent-n) is lowered or added (`T` -> `MaxLen<T, N>`): data the old version
+* a [max length](rules_types.md#maximum-lengths) is lowered or added (`T` -> `MaxLen<T, N>`): data the old version
   writes may no longer be read,
 * a marker argument changes although the bytes stay: the unit or prefix of a
-  [transparent wrapper](rules.md#transparent-wrappers-units-and-scales) (`Fixed<Second, Micro, u64>` -> `Fixed<Second,
+  [transparent wrapper](rules_types.md#units-scales-and-wrappers) (`Fixed<Second, Micro, u64>` -> `Fixed<Second,
   Milli, u64>`), any type argument no field uses, or one wrapper replaced by another of the same bytes (rule
   `Meaning`),
 * a `ww_si::Quantity` becomes a `ww_si::Fixed` or back: other bytes; the finding says it is the intended move, for a
   major version,
-* a [bound](rules.md#bounds) is narrowed or widened: values one side writes are refused by the other (rule `Bound`),
+* a [bound](rules_types.md#bounds) is narrowed or widened: values one side writes are refused by the other (rule `Bound`),
 * a trait or type from another crate is replaced by one from a wire-incompatible version of that crate (e.g. `ww_si
   0.1` -> `0.2`), or one from the same crate version with a different definition
   ([changed in place](inside_the_checker.md#a-dependency-changed-without-a-version-bump-evo-67)).
@@ -478,7 +478,7 @@ proposal, a resource at another position as a wire change only. A change is brea
 It also warns about additions without `#[since]`, or with a `#[since]` older than the new wire version (and about a
 wire revision that wasn't bumped for them), and fails on any resource, field or variant whose `#[since]` is newer than
 the API's own wire version (a host built with it would refuse that item on every device of this version, see
-[`#[since]`](versions.md#since)). A change of the root's wire version is listed too; whether it is bumped enough is
+[`#[since]`](versions.md#since-what-an-older-device-has)). A change of the root's wire version is listed too; whether it is bumped enough is
 [checked on its own](#two-bumps-the-wire-and-the-crate).
 
 The client uses the same rules when it compares its API with a device's at connect time, and so does `Check` in an

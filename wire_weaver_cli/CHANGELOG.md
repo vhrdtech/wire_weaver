@@ -1,5 +1,9 @@
 ## Unreleased
 
+### 📚 Documentation
+
+- `ww api check --help` and `ww api line` messages link the book's new evolution pages (DOC-17).
+
 ### ⚠️ Breaking
 
 - `ww monitor`, `ww stats`, `ww capture` and `ww explain FILE` are removed, with `cmd::tap` and the `test-support` feature (TOOL-14).

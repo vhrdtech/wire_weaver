@@ -161,7 +161,7 @@ fn breaking_change_is_caught_with_rule_and_bump() {
     for expected in [
         "Api::led_off removed",
         "rule: traits, resources and types are never removed",
-        "docs/evolution/rules.md#api",
+        "docs/evolution/rules_api.md#adding-and-removing-resources",
     ] {
         assert!(report.contains(expected), "'{expected}' not in:\n{report}");
     }
@@ -761,7 +761,7 @@ fn both_bumps_named_in_the_verdict() {
         "test_api wire w1.0 -> w1.0 has Api::led_on: arguments added or removed at the end, which needs a new wire \
          revision: w1.1 or later",
         "Bump the wire version in `#[ww_api_root(wire = ..)]` to w1.1 or later",
-        "docs/evolution/versions.md#the-wire-version",
+        "docs/evolution/versions.md#declaring-the-wire-version",
     ] {
         assert!(err.contains(expected), "'{expected}' not in:\n{err}");
     }
@@ -1765,7 +1765,7 @@ fn moved_from_is_read_from_the_source() {
         &text,
         &[
             "breaking: Api::self_test moved to Health::self_test (#[moved_from], the same signature)",
-            "rules.md#moving-a-resource-to-another-place",
+            "rules_api.md#moving-a-resource-across-a-line-break",
             "breaking: Api::uptime removed",
             "proposal: Health::uptime is named like Api::uptime of w2.1, removed, but its signature differs",
         ],

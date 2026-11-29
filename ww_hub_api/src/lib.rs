@@ -4,7 +4,7 @@
 //!
 //! The crate's version is the API's identity. [Hub::info] and [Hub::handover] are frozen: a client of any version
 //! uses them to find out what hub runs and to have an older one replaced (SRV-30). Everything else evolves by the
-//! usual rules (`docs/evolution/rules.md`), area by area in its own sub-trait.
+//! usual rules (`docs/evolution/rules_types.md`), area by area in its own sub-trait.
 #![cfg_attr(not(feature = "std"), no_std)]
 
 use ww_api::prelude::*;

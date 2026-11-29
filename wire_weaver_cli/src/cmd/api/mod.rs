@@ -162,7 +162,7 @@ pub enum ApiCommand {
     /// Check that the crate version is bumped enough for the changes made since the latest saved snapshot
     ///
     /// Traits and types defined in the crate are compared with the newest snapshot in `<path>/api_snapshots/` that is
-    /// not newer than the crate version (see docs/evolution/rules.md). Breaking changes require a bump of the
+    /// not newer than the crate version (see docs/evolution/versions.md). Breaking changes require a bump of the
     /// breaking position (minor before 1.0, major after), any other change, doc comments included, a bump of the
     /// compatible position (patch before 1.0, minor after).
     Check {

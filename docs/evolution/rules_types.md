@@ -1,0 +1,159 @@
+---
+level: advanced
+---
+
+# Rules for data types
+
+Every rule of this chapter answers two questions about a change of a type:
+
+1. Can each version still read what the other one writes? If not, the change breaks the **wire** and needs a new
+   [[wire line]].
+2. Does Rust code written against the old crate still compile? If not, the change breaks the **crate** and needs its
+   breaking position bumped.
+
+A change that passes both is an addition: a new wire revision and the crate's compatible bump, as
+[Versions and `#[since]`](versions.md#which-bump-a-change-needs) shows. The [[evolution checker]] applies every rule
+here for you. This chapter tells you why it says what it says, so that you can plan a change before making it.
+
+The short version: add at the end, with a default. Don't remove, reorder or retype what devices already have. A
+change of meaning is a break even when the bytes stay the same.
+
+## Unsized types
+
+A struct or an enum is **unsized** by default. Its size is written next to it on the wire, and that small overhead
+buys every kind of growth below. Stay with unsized types unless every byte counts; [Size
+assumptions](../serdes/size_assumptions.md) explains the others.
+
+**Fields can be appended.** A new field with `#[default = ..]` can go at the end of a struct or of an enum's struct
+variant. Old data reads as the default, and old readers skip the new field, as [Evolving
+types](../serdes/derive.md#evolving-types) shows byte by byte. Any field type works: `Option<T>` with
+`#[default = None]`, a `Vec<T>` or `String` with an empty default, or a bit-sized field that lands in the padding of
+the old data's last byte and so reads as zero.
+
+**Fields can fill padding.** A new fixed-size field can go between old ones when it fits into padding bits and moves
+no other field. [Inside the checker](inside_the_checker.md#new-fields-in-padding-bits) gives the exact conditions.
+
+**Variants can be appended.** A new enum variant can go at the end. An older reader takes it as the enum's
+catch-all, the [`#[future_version]` variant](../serdes/derive.md#enum-variants-from-a-newer-version), which every
+unsized enum has unless it says `no_future_version`. Without a catch-all, an older reader fails on the new variant,
+so the addition breaks the wire. A variant inserted before others, or a reordering, moves variants to other
+discriminants and always breaks.
+
+**Names can change, positions can't.** A field or variant can be renamed, since the wire knows it by position.
+Renaming still breaks Rust code, and Python and `ww` scripts that name it change with it.
+
+**Variants are never removed.** Rust code naming the variant breaks, so the crate takes a breaking bump. With a
+catch-all the wire stays readable: a reader of the new version takes an older writer's value as the catch-all. So
+the wire version needs no bump of its own. Without a catch-all the removal also breaks the wire.
+
+Three more kinds of field follow the same idea:
+
+* A **tuple struct** goes by position like any struct: new fields only at the end, with defaults. Naming the fields of
+  a tuple struct keeps every byte, but the model then describes another type, which the checker reports as breaking.
+* A **`TailSize<N>`** field is part of the layout. Adding, removing or moving it, or changing `N`, breaks the wire;
+  the fields after it evolve as usual.
+* A **[`Series<T>`](../serdes/series.md)** field is appended like a `Vec<T>`, with `#[default = Default::default()]`.
+  Swapping it for a `Vec<T>` changes the bytes and breaks.
+
+## Final, self-describing and sized types
+
+A `final_structure`, `self_describing` or `sized` type is packed tightly into its parent, without a size of its own,
+so it can't grow at the end. Three changes remain:
+
+* `sized` can become `self_describing` and back. Neither gets a size slot from its parent, so the bytes are the same.
+* A new fixed-size field can fill padding bits, under the same conditions as above.
+* A field or variant can be renamed, keeping its position.
+
+A `final_structure` enum can still take new variants when it has a catch-all written out. An older reader reads the
+newer variant's discriminant as the catch-all, but it can't step over that variant's fields. Everything after the
+enum in the same value is then unreadable, and the protocol has to recover around it. The stream codec in
+`ww_client_server` is such an enum. A host that reads an unknown codec closes the stream and opens it again asking
+for the raw codec, whose answer it can read whole.
+
+## Maximum lengths
+
+A [`MaxLen<T, N>`](../types.md#bounded-lists-and-strings-maxlent-n) has the same bytes as `T`, so a bound never
+changes the wire. It changes which values a reader accepts: a longer one is an error, never truncated. Whether a
+change is compatible depends on what the old version writes:
+
+* **Raising or removing a bound** (`MaxLen<T, 64>` to `MaxLen<T, 256>` or plain `T`) is compatible: everything the
+  old version writes is still read. The checker lists it as `max length raised`. A new host that sends a longer value
+  to an old device gets an error reply, the same as for any argument the device refuses.
+* **Lowering or adding a bound** breaks: values the old version may write no longer fit, and nothing on the wire tells
+  the old version so.
+
+## Units, scales and wrappers
+
+The trickiest changes keep every byte and still break. A [`transparent`](../serdes/derive_reference.md#transparent)
+struct is exactly its one field on the wire, and [[Fixed]] is one: a number `T` with its unit, scale and bounds in the
+type. The checker compares such a type by what it means, not only by its bytes:
+
+* **`T` to a wrapper of `T`, or back** keeps the bytes and is compatible. A field `shared_us: u64` that becomes
+  `shared: Fixed<Second, Micro, u64>` is reported as `u64 -> Fixed<Second, Micro, u64, Unbounded>, same bytes`.
+* **Another unit or scale** breaks, although the bytes stay. A reader of the old version would take milliseconds for
+  microseconds. Two names of the same scale are the same, so `Milli` to `Pow10<-3>` is compatible.
+* **Another `T`**, such as `u32` to `u64`, breaks as for plain numbers.
+* **`Quantity<U>` to `Fixed<U, ..>`** breaks: a `Quantity` sends its prefix and number type with every value, a
+  `Fixed` only the number. It is the intended move for values whose prefix never changes, so plan it for a new line.
+
+[Units by meaning](units_by_meaning.md) shows how the checker compares units, scales and origins by value. The rule
+holds for every generic type, not only `Fixed`: a type parameter that no field uses is a marker that gives the bytes
+a meaning. A marker with a definition in the model, such as a unit, is compared by that definition. Any other marker
+is compared by name, so `Count<Apples>` to `Count<Pears>` breaks.
+
+## Bounds
+
+A bound such as `Range<1, 16>` doesn't change the bytes either, but a reader refuses a value outside it before any
+handler runs. So a bound is part of the contract, and any change of it breaks one side:
+
+* **Narrowed**, as `Range<0, 300>` to `Range<0, 100>`: the new version refuses values that the old one writes.
+* **Widened**, as `Range<0, 100>` to `Range<0, 300>`: the old version refuses values that the new one writes.
+
+Both break the wire, unlike a raised maximum length. The temperature logger widened its gain from `1..=16` to
+`100..=1600` hundredths when it started line 2, and the checker names the side that refuses:
+
+```ww
+--8<-- "docs/generated/thermo/check_break.txt:11:12"
+```
+
+Bounds are compared by value: `RangeDec<-5, 25, -1>` and `RangeDec<-50, 250, -2>` are both `-0.5..=2.5`, the same
+bound. `Saturating` in the place of a bound accepts the same values as `Unbounded`, so a change between the two is
+compatible. `Wrapping` on one side only breaks: a wrapping number is a position modulo its storage, and a reader
+would take a wrap for a jump.
+
+## Generic types
+
+A generic struct or enum, such as `Timed<T>` or `Window<const N: usize>`, evolves like any other type. Its fields
+follow the rules of its size assumption, and its arguments follow their own. Its parameters are compared by position
+and kind:
+
+* Renaming a parameter changes nothing.
+* Adding, removing or reordering parameters breaks, also when a default keeps old code compiling: every use on the
+  wire carries one argument per parameter.
+* Turning a fixed length into a parameter, `[u16; 4]` to `[u16; N]`, breaks the definition. Uses that end up with the
+  same length, such as `Window<4>`, keep their bytes.
+* A use with other arguments, `Window<4>` to `Window<8>`, is another type.
+
+## Sparse structs and series
+
+A [`sparse` struct](../serdes/layouts.md#sparse-a-struct-of-optional-fields) has a slot per field, each an
+`Option<T>`. New fields can be appended after the last slot, without `#[default]`: older data reads them as `None`,
+and older readers ignore them. A field can't be inserted before the last slot, also not into a gap. A reader that
+doesn't know the slot can't step over a value in it. A field's slot and type stay as they are, while its name may
+change. Turning an ordinary struct into a sparse one, or back, changes every byte.
+
+A [`Series`](../serdes/series.md) has bytes of its own, so `Vec<T>` to `Series<T>`, or `Series<u32>` to
+`Series<u64>`, breaks. The codecs of its columns are not part of the type: each writer picks its own, and every reader
+reads them all. A struct or enum inside a series evolves as it does on its own.
+
+## Not decided yet
+
+Two changes of a return type are open questions rather than rules: `T` to a struct that contains `T`, other than a
+transparent wrapper of it, and `T` to `Vec<T>`. The checker reports both as breaking for now.
+
+## Where to go next
+
+* [Rules for APIs](rules_api.md) applies these rules to arguments, results and items, and adds the rules for
+  methods, properties, streams and traits.
+* [Rules for stored settings](rules_settings.md) covers values that outlive the firmware that wrote them.
+* [Units by meaning](units_by_meaning.md) shows how units, scales and origins compare.

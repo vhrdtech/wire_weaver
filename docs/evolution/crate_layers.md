@@ -5,7 +5,7 @@ level: advanced
 # Changing WireWeaver itself
 
 Your API sits on top of a stack of crates, and every byte it sends is shaped by all of them. This page is for changing
-WireWeaver itself or a `ww_stdlib` crate. An application only needs [what can change](rules.md) and
+WireWeaver itself or a `ww_stdlib` crate. An application only needs [what can change](rules_types.md) and
 [versions](versions.md) for its own API crate.
 
 Every crate in the stack has its own versioning rules, because a change travels differently depending on where it
@@ -69,7 +69,7 @@ Therefore:
 ## Layer 2: ww_stdlib
 
 `ww_stdlib` crates are meant to be shared between unrelated projects, so their types end up inside many
-different APIs. Like an API root, each one has a [wire version](versions.md#the-wire-version) of its own, apart from its
+different APIs. Like an API root, each one has a [wire version](versions.md#declaring-the-wire-version) of its own, apart from its
 crate version, declared in its `Cargo.toml`:
 
 ```toml
@@ -83,7 +83,7 @@ and `#[since]` in the crate names its revisions: `ww_board_info`'s `set_reworks`
 the device's wire version of `ww_board_info`, from its introspection data. The same works for any crate without an API
 root whose traits or types cross the wire, and API root crates declare theirs the same way (EVO-31).
 
-* Wire-compatible change (following the [data type](rules.md#data-types) and [API](rules.md#api) rules) -> bump the
+* Wire-compatible change (following the [data type](rules_types.md) and [API](rules_api.md#adding-and-removing-resources) rules) -> bump the
   wire revision (`w1.2` -> `w1.3`) and mark what was added with it; the crate version takes the compatible position
   (patch before 1.0, minor after) when the Rust API is compatible too.
 * Wire-incompatible change -> bump the wire line (`w2.0`) and the crate's breaking position. Every crate and user API
@@ -111,7 +111,7 @@ snapshots in the checkout `Cargo.lock` pins. `ww_version` and `ww_global` are sp
 
 `ww_client_server` is the API model: it defines the request/event encoding that every generated server and client
 speaks. Its version is sent to the host in `DeviceInfo::api_model_version`, and a wire break there is a wire break for
-every user API, so it is treated with almost the same care as `shrink_wrap` - see [API model](versions.md#api-model).
+every user API, so it is treated with almost the same care as `shrink_wrap` - see [API model](versions.md#the-api-model).
 
 ## Layer 3: framework
 
@@ -136,14 +136,14 @@ The exception is code that defines what goes on the wire:
   wrapped. Changing it changes the wire for every user API without any user version changing, so it must stay
   byte-identical for the same API definition.
 * The settings record format and store layout of `ww_settings` (see
-  [settings stored on a device](rules.md#settings-stored-on-a-device)).
+  [settings stored on a device](rules_settings.md)).
 
 These are wire changes even though they live in "free to break" crates, so they follow the layer 1 rules: avoid,
 batch, and mark as `Wire format:` in the changelog.
 
 ## Layer 4: user API
 
-See [your API's version](versions.md#your-apis-version).
+See [your API's version](versions.md#which-bump-a-change-needs).
 
 ## Generations from the wire line
 

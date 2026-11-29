@@ -9,7 +9,7 @@ A `Fixed<U, P, T, B>` or a `Point<O, Fixed<..>>` is its number on the wire: the 
 reader that the number means something else now. The evolution checker (`ww api check`, the client at connect time)
 does: since the API model carries the definition of every unit, scale and origin an API uses
 ([units in the model](../std_library/units_in_the_model.md), INT-13), it compares them by what they mean, not by
-their names (EVO-17). The [evolution rules](rules.md#transparent-wrappers-units-and-scales) have the short version.
+their names (EVO-17). The [evolution rules](rules_types.md#units-scales-and-wrappers) have the short version.
 
 ## One step of the number
 
@@ -114,7 +114,7 @@ another scale.
 
 ## Bounds, wrapping and saturating
 
-A [bound](rules.md#bounds) (`Range`, `RangeU64`, `RangeDec`) is compared by value, and any change of it is breaking
+A [bound](rules_types.md#bounds) (`Range`, `RangeU64`, `RangeDec`) is compared by value, and any change of it is breaking
 for the side that refuses. In the place of a bound, `Wrapping` and `Saturating`
 ([the policy of a type](https://exact.vhrd.tech/maths/overflow/#the-policy-of-a-type)) say what happens at the ends of the number:
 

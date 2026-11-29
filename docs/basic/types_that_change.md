@@ -85,7 +85,7 @@ its bits mean therefore breaks every reader of the other version:
 - reordering the variants of an enum, or adding one anywhere but at the end.
 
 Renaming a field or a variant leaves the bytes as they are, because names never go on the wire. The
-[evolution rules](../evolution/rules.md) list every change and what it does to old and new readers, and the
+[evolution rules](../evolution/rules_types.md) list every change and what it does to old and new readers, and the
 [evolution checker](../evolution/checker_tool.md) compares two versions of a type for you.
 
 ## Where to go next

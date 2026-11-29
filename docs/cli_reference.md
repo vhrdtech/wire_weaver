@@ -213,7 +213,7 @@ path; refused on a wire break unless `--accept-breaking`. See
 or re-exported from a module with `pub use` (each known by its path and name, `units::Volt`) into `<path>/api_snapshots/<crate>_<major>_<minor>_<patch>.ron`, for example
 `ww_gpio/api_snapshots/ww_gpio_0_1_0.ron` (in ww_stdlib). Commit the snapshot and never change it afterward.
 A crate with several API roots (a `[package.metadata.wire_weaver.roots]` table, [several lines in one
-crate](evolution/versions.md#several-lines-in-one-crate)) gets a snapshot per root instead,
+crate](evolution/multi_line_host.md#several-lines-in-one-crate)) gets a snapshot per root instead,
 `<path>/api_snapshots/<crate>_<major>_<minor>_<patch>.<module path>.<Trait>@w<line>.<revision>.ron`
 (`multi_root_api_0_1_0.wire_v2.Thermo@w2.1.ron`): the root and what it reaches, saved only when the root changed
 ([Several API roots in one crate](evolution/checker_tool.md#several-api-roots-in-one-crate)).

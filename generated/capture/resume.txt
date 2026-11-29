@@ -1,7 +1,0 @@
-$ cargo run -p capture --example capture_resume
-saved: session 1, position 64
-resumed at 64 in session 1
-block at 192: 64 samples, Live
-block at 64: 64 samples, Backfill
-block at 128: 64 samples, Backfill
-backfill done

@@ -12,14 +12,14 @@
         <meta name="author" content="Roman Isaikin">
       
       
-        <link rel="canonical" href="https://ww.vhrd.tech/advanced/lossless_host/">
+        <link rel="canonical" href="https://ww.vhrd.tech/api/counted_streams/">
       
       
       
-        <link rel="prev" href="../lossless_device/">
+        <link rel="prev" href="../stream_protocol/">
       
       
-        <link rel="next" href="../lossless_resume/">
+        <link rel="next" href="../stream_reliability/">
       
       
         
@@ -30,7 +30,7 @@
     
     
       
-        <title>Reading on the host - WireWeaver</title>
+        <title>Counted and reliable streams - WireWeaver</title>
       
     
     
@@ -127,7 +127,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Reading on the host
+              Counted and reliable streams
             
           </span>
         </div>
@@ -302,8 +302,6 @@
   
   
   
-    
-  
   
     
       
@@ -324,42 +322,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-    
-      <li class="md-tabs__item md-tabs__item--active">
-        <a href="../" class="md-tabs__link">
-          
-  
-  Advanced
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-      
-      
-        
-          
         
       
         
@@ -375,6 +337,44 @@
     
     
       <li class="md-tabs__item">
+        <a href="../../advanced/" class="md-tabs__link">
+          
+  
+  Advanced
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+      
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
         <a href="../../nomicon/" class="md-tabs__link">
           
   
@@ -1225,7 +1225,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/overview/" class="md-nav__link">
+      <a href="../overview/" class="md-nav__link">
         
   
   
@@ -1252,7 +1252,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/folder_structure/" class="md-nav__link">
+      <a href="../folder_structure/" class="md-nav__link">
         
   
   
@@ -2713,8 +2713,6 @@
       
   
   
-    
-  
   
   
     
@@ -2750,23 +2748,20 @@
     
     
       
-        
-        
-      
       
         
       
     
     
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../" class="md-nav__link ">
+            <a href="../../advanced/" class="md-nav__link ">
               
   
   
@@ -2783,14 +2778,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
             <label class="md-nav__title" for="__nav_3">
               <span class="md-nav__icon md-icon"></span>
               
@@ -2835,20 +2830,17 @@
       
       
         
-          
-          
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" >
         
           
-          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
             
   
   
@@ -3169,20 +3161,17 @@
       
       
         
-          
-          
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" >
         
           
-          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
             
   
   
@@ -3217,7 +3206,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/methods/" class="md-nav__link">
+      <a href="../methods/" class="md-nav__link">
         
   
   
@@ -3244,7 +3233,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/properties/" class="md-nav__link">
+      <a href="../properties/" class="md-nav__link">
         
   
   
@@ -3271,7 +3260,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/traits/" class="md-nav__link">
+      <a href="../traits/" class="md-nav__link">
         
   
   
@@ -3298,7 +3287,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/arrays/" class="md-nav__link">
+      <a href="../arrays/" class="md-nav__link">
         
   
   
@@ -3325,7 +3314,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/handlers/" class="md-nav__link">
+      <a href="../handlers/" class="md-nav__link">
         
   
   
@@ -3352,7 +3341,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/large_messages/" class="md-nav__link">
+      <a href="../large_messages/" class="md-nav__link">
         
   
   
@@ -3379,7 +3368,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/optional_items/" class="md-nav__link">
+      <a href="../optional_items/" class="md-nav__link">
         
   
   
@@ -3406,7 +3395,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/errors/" class="md-nav__link">
+      <a href="../errors/" class="md-nav__link">
         
   
   
@@ -3460,7 +3449,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/multi_requests/" class="md-nav__link">
+      <a href="../multi_requests/" class="md-nav__link">
         
   
   
@@ -3487,7 +3476,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/metadata/" class="md-nav__link">
+      <a href="../metadata/" class="md-nav__link">
         
   
   
@@ -3514,7 +3503,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/introspection/" class="md-nav__link">
+      <a href="../introspection/" class="md-nav__link">
         
   
   
@@ -3541,7 +3530,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/json/" class="md-nav__link">
+      <a href="../json/" class="md-nav__link">
         
   
   
@@ -3574,14 +3563,10 @@
                   
   
   
-    
   
   
-  
     
     
-      
-        
       
         
       
@@ -3600,21 +3585,18 @@
     
       
       
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4" >
         
           
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
             
   
   
@@ -3632,7 +3614,7 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="true">
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
             <label class="md-nav__title" for="__nav_3_4">
               <span class="md-nav__icon md-icon"></span>
               
@@ -3649,7 +3631,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/streams/" class="md-nav__link">
+      <a href="../streams/" class="md-nav__link">
         
   
   
@@ -3676,7 +3658,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/observing/" class="md-nav__link">
+      <a href="../observing/" class="md-nav__link">
         
   
   
@@ -3703,7 +3685,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/batching/" class="md-nav__link">
+      <a href="../batching/" class="md-nav__link">
         
   
   
@@ -3730,7 +3712,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/totals/" class="md-nav__link">
+      <a href="../totals/" class="md-nav__link">
         
   
   
@@ -3757,7 +3739,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/stream_compression/" class="md-nav__link">
+      <a href="../stream_compression/" class="md-nav__link">
         
   
   
@@ -3772,328 +3754,6 @@
   
 
       </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-    
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4_6" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_3_4_6" id="__nav_3_4_6_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Streams that lose nothing
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_4_6_label" aria-expanded="true">
-            <label class="md-nav__title" for="__nav_3_4_6">
-              <span class="md-nav__icon md-icon"></span>
-              
-  
-  Streams that lose nothing
-
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../lossless/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Streams that lose nothing
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../lossless_positions/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Positions, gaps and cursors
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../lossless_device/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The device side
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-    
-  
-  
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reading on the host
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="././" class="md-nav__link md-nav__link--active">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reading on the host
-
-    
-  </span>
-  
-  
-
-      </a>
-      
-        
-
-
-<nav class="md-nav md-nav--secondary" aria-label="On this page">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      On this page
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#opening-and-receiving" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Opening and receiving
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#acknowledging" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Acknowledging
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#where-you-are-and-what-happened" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Where you are, and what happened
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#a-gap-in-a-counted-stream" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        A gap in a counted stream
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#more-on-the-handle" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        More on the handle
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#where-to-go-next" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Where to go next
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../lossless_resume/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Resuming a stream
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-            </ul>
-          </nav>
-        
-      
     </li>
   
 
@@ -4154,20 +3814,17 @@
       
       
         
-          
-          
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_5" >
         
           
-          <label class="md-nav__link" for="__nav_3_5" id="__nav_3_5_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3_5" id="__nav_3_5_label" tabindex="0">
             
   
   
@@ -4202,7 +3859,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/settings/" class="md-nav__link">
+      <a href="../settings/" class="md-nav__link">
         
   
   
@@ -4229,7 +3886,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/ecc_flash/" class="md-nav__link">
+      <a href="../ecc_flash/" class="md-nav__link">
         
   
   
@@ -4281,20 +3938,17 @@
       
       
         
-          
-          
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6" >
         
           
-          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="0">
             
   
   
@@ -4388,7 +4042,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../in_process/" class="md-nav__link">
+      <a href="../../advanced/in_process/" class="md-nav__link">
         
   
   
@@ -4415,7 +4069,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../call_context/" class="md-nav__link">
+      <a href="../../advanced/call_context/" class="md-nav__link">
         
   
   
@@ -4442,7 +4096,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../in_process_levels/" class="md-nav__link">
+      <a href="../../advanced/in_process_levels/" class="md-nav__link">
         
   
   
@@ -4549,7 +4203,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../pc_service/" class="md-nav__link">
+      <a href="../../advanced/pc_service/" class="md-nav__link">
         
   
   
@@ -4576,7 +4230,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../service_listeners/" class="md-nav__link">
+      <a href="../../advanced/service_listeners/" class="md-nav__link">
         
   
   
@@ -4603,7 +4257,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../service_local_socket/" class="md-nav__link">
+      <a href="../../advanced/service_local_socket/" class="md-nav__link">
         
   
   
@@ -4630,7 +4284,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../service_udp_calloop/" class="md-nav__link">
+      <a href="../../advanced/service_udp_calloop/" class="md-nav__link">
         
   
   
@@ -4657,7 +4311,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../service_access/" class="md-nav__link">
+      <a href="../../advanced/service_access/" class="md-nav__link">
         
   
   
@@ -4684,7 +4338,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../service_requests/" class="md-nav__link">
+      <a href="../../advanced/service_requests/" class="md-nav__link">
         
   
   
@@ -4711,7 +4365,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../service_pushing/" class="md-nav__link">
+      <a href="../../advanced/service_pushing/" class="md-nav__link">
         
   
   
@@ -4738,7 +4392,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serve_trait/" class="md-nav__link">
+      <a href="../../advanced/serve_trait/" class="md-nav__link">
         
   
   
@@ -4765,7 +4419,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serve_not_send/" class="md-nav__link">
+      <a href="../../advanced/serve_not_send/" class="md-nav__link">
         
   
   
@@ -4864,7 +4518,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../mounts/" class="md-nav__link">
+      <a href="../../advanced/mounts/" class="md-nav__link">
         
   
   
@@ -4891,7 +4545,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../mount_server/" class="md-nav__link">
+      <a href="../../advanced/mount_server/" class="md-nav__link">
         
   
   
@@ -4918,7 +4572,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../forwarding/" class="md-nav__link">
+      <a href="../../advanced/forwarding/" class="md-nav__link">
         
   
   
@@ -4945,7 +4599,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../mount_access/" class="md-nav__link">
+      <a href="../../advanced/mount_access/" class="md-nav__link">
         
   
   
@@ -4972,7 +4626,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../mount_clients/" class="md-nav__link">
+      <a href="../../advanced/mount_clients/" class="md-nav__link">
         
   
   
@@ -5071,7 +4725,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../modules/" class="md-nav__link">
+      <a href="../../advanced/modules/" class="md-nav__link">
         
   
   
@@ -5098,7 +4752,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../module_slot/" class="md-nav__link">
+      <a href="../../advanced/module_slot/" class="md-nav__link">
         
   
   
@@ -5125,7 +4779,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../module_checks/" class="md-nav__link">
+      <a href="../../advanced/module_checks/" class="md-nav__link">
         
   
   
@@ -5152,7 +4806,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../wasm_slot/" class="md-nav__link">
+      <a href="../../advanced/wasm_slot/" class="md-nav__link">
         
   
   
@@ -5179,7 +4833,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../module_cost/" class="md-nav__link">
+      <a href="../../advanced/module_cost/" class="md-nav__link">
         
   
   
@@ -5294,20 +4948,17 @@
       
       
         
-          
-          
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
             
   
   
@@ -6216,20 +5867,17 @@
       
       
         
-          
-          
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8" >
         
           
-          <label class="md-nav__link" for="__nav_3_8" id="__nav_3_8_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3_8" id="__nav_3_8_label" tabindex="0">
             
   
   
@@ -6593,20 +6241,17 @@
       
       
         
-          
-          
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_9" >
         
           
-          <label class="md-nav__link" for="__nav_3_9" id="__nav_3_9_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3_9" id="__nav_3_9_label" tabindex="0">
             
   
   
@@ -6695,7 +6340,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../usb_inside/" class="md-nav__link">
+      <a href="../../advanced/usb_inside/" class="md-nav__link">
         
   
   
@@ -6857,7 +6502,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../link_layer/" class="md-nav__link">
+      <a href="../../advanced/link_layer/" class="md-nav__link">
         
   
   
@@ -6884,7 +6529,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../link_sessions/" class="md-nav__link">
+      <a href="../../advanced/link_sessions/" class="md-nav__link">
         
   
   
@@ -6911,7 +6556,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../framer/" class="md-nav__link">
+      <a href="../../advanced/framer/" class="md-nav__link">
         
   
   
@@ -6938,7 +6583,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../follow_reboot/" class="md-nav__link">
+      <a href="../../advanced/follow_reboot/" class="md-nav__link">
         
   
   
@@ -6965,7 +6610,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../tap/" class="md-nav__link">
+      <a href="../../advanced/tap/" class="md-nav__link">
         
   
   
@@ -6992,7 +6637,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../hub_sharing/" class="md-nav__link">
+      <a href="../../advanced/hub_sharing/" class="md-nav__link">
         
   
   
@@ -7019,7 +6664,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../hub_reaching/" class="md-nav__link">
+      <a href="../../advanced/hub_reaching/" class="md-nav__link">
         
   
   
@@ -7046,7 +6691,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../hub_python/" class="md-nav__link">
+      <a href="../../advanced/hub_python/" class="md-nav__link">
         
   
   
@@ -7073,7 +6718,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../hub_tunnels/" class="md-nav__link">
+      <a href="../../advanced/hub_tunnels/" class="md-nav__link">
         
   
   
@@ -7100,7 +6745,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../hub_handover/" class="md-nav__link">
+      <a href="../../advanced/hub_handover/" class="md-nav__link">
         
   
   
@@ -7127,7 +6772,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../hub_claims/" class="md-nav__link">
+      <a href="../../advanced/hub_claims/" class="md-nav__link">
         
   
   
@@ -7154,7 +6799,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../hub_clock_sync/" class="md-nav__link">
+      <a href="../../advanced/hub_clock_sync/" class="md-nav__link">
         
   
   
@@ -7181,7 +6826,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../hub_captures/" class="md-nav__link">
+      <a href="../../advanced/hub_captures/" class="md-nav__link">
         
   
   
@@ -7247,20 +6892,17 @@
       
       
         
-          
-          
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_10" >
         
           
-          <label class="md-nav__link" for="__nav_3_10" id="__nav_3_10_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3_10" id="__nav_3_10_label" tabindex="0">
             
   
   
@@ -7457,7 +7099,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../device_time/" class="md-nav__link">
+      <a href="../../advanced/device_time/" class="md-nav__link">
         
   
   
@@ -7623,20 +7265,17 @@
       
       
         
-          
-          
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_11" >
         
           
-          <label class="md-nav__link" for="__nav_3_11" id="__nav_3_11_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3_11" id="__nav_3_11_label" tabindex="0">
             
   
   
@@ -7671,7 +7310,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../choosing_a_device/" class="md-nav__link">
+      <a href="../../advanced/choosing_a_device/" class="md-nav__link">
         
   
   
@@ -7698,7 +7337,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_toml/" class="md-nav__link">
+      <a href="../../advanced/ww_toml/" class="md-nav__link">
         
   
   
@@ -7725,7 +7364,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../other_connections/" class="md-nav__link">
+      <a href="../../advanced/other_connections/" class="md-nav__link">
         
   
   
@@ -7752,7 +7391,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../python_streams/" class="md-nav__link">
+      <a href="../../advanced/python_streams/" class="md-nav__link">
         
   
   
@@ -7779,7 +7418,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../python_observing/" class="md-nav__link">
+      <a href="../../advanced/python_observing/" class="md-nav__link">
         
   
   
@@ -7806,7 +7445,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../python_offline/" class="md-nav__link">
+      <a href="../../advanced/python_offline/" class="md-nav__link">
         
   
   
@@ -7901,6 +7540,8 @@
       
   
   
+    
+  
   
   
     
@@ -7922,16 +7563,19 @@
     
     
       
+        
+        
+      
       
         
       
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -7952,14 +7596,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
             <label class="md-nav__title" for="__nav_4">
               <span class="md-nav__icon md-icon"></span>
               
@@ -7992,17 +7636,20 @@
       
       
         
+          
+          
+        
       
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
         
           
-          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="">
             
   
   
@@ -8133,23 +7780,38 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
       
       
         
+          
+          
+        
       
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
         
           
-          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="">
             
   
   
@@ -8211,6 +7873,141 @@
   
   
     <li class="md-nav__item">
+      <a href="../../nomicon/flash_harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How flash is measured
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_left_out/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Code a server leaves out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Smaller dispatcher arms
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_reply_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One copy of each reply path
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_plumbing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reader and writer code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../articles/units_budget/" class="md-nav__link">
         
   
@@ -8219,6 +8016,33 @@
     
   
   What Fixed costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/fixed_proof/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Proving Fixed free from the binaries
 
     
   </span>
@@ -8244,8 +8068,10 @@
                   
   
   
+    
   
   
+  
     
     
       
@@ -8267,23 +8093,28 @@
       
         
       
-    
-    
-    
-      
-      
         
       
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    
       
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_4" >
+      
         
           
-          <label class="md-nav__link" for="__nav_4_4" id="__nav_4_4_label" tabindex="0">
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4_4" id="__nav_4_4_label" tabindex="">
             
   
   
@@ -8301,7 +8132,7 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_4_label" aria-expanded="false">
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_4_label" aria-expanded="true">
             <label class="md-nav__title" for="__nav_4_4">
               <span class="md-nav__icon md-icon"></span>
               
@@ -8372,7 +8203,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/addressing/" class="md-nav__link">
+      <a href="../addressing/" class="md-nav__link">
         
   
   
@@ -8399,7 +8230,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/trait_attachments/" class="md-nav__link">
+      <a href="../trait_attachments/" class="md-nav__link">
         
   
   
@@ -8426,7 +8257,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/stream_protocol/" class="md-nav__link">
+      <a href="../stream_protocol/" class="md-nav__link">
         
   
   
@@ -8450,10 +8281,145 @@
                   
   
   
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Counted and reliable streams
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Counted and reliable streams
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#device-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Device side
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Device side">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#counted-streams" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Counted streams
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reliable-streams" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reliable streams
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#host-side-positionedstreamt" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Host side: <code>PositionedStream&lt;T&gt;</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resuming" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Resuming
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
   
   
     <li class="md-nav__item">
-      <a href="../../api/stream_reliability/" class="md-nav__link">
+      <a href="../stream_reliability/" class="md-nav__link">
         
   
   
@@ -8480,7 +8446,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/stream_stores/" class="md-nav__link">
+      <a href="../stream_stores/" class="md-nav__link">
         
   
   
@@ -8507,7 +8473,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/credit_sinks/" class="md-nav__link">
+      <a href="../credit_sinks/" class="md-nav__link">
         
   
   
@@ -8582,17 +8548,20 @@
       
       
         
+          
+          
+        
       
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5" >
         
           
-          <label class="md-nav__link" for="__nav_4_5" id="__nav_4_5_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_5" id="__nav_4_5_label" tabindex="">
             
   
   
@@ -10370,10 +10339,49 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#opening-and-receiving" class="md-nav__link">
+  <a href="#device-side" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Opening and receiving
+        Device side
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Device side">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#counted-streams" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Counted streams
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reliable-streams" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reliable streams
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#host-side-positionedstreamt" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Host side: <code>PositionedStream&lt;T&gt;</code>
       </span>
     </span>
   </a>
@@ -10381,54 +10389,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#acknowledging" class="md-nav__link">
+  <a href="#resuming" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Acknowledging
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#where-you-are-and-what-happened" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Where you are, and what happened
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#a-gap-in-a-counted-stream" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        A gap in a counted stream
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#more-on-the-handle" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        More on the handle
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#where-to-go-next" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Where to go next
+        Resuming
       </span>
     </span>
   </a>
@@ -10473,30 +10437,16 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
     
       <li class="md-path__item">
-        <a href="../" class="md-path__link">
+        <a href="../../nomicon/" class="md-path__link">
           
   
   <span class="md-ellipsis">
-    Advanced
+    Nomicon
   </span>
 
         </a>
@@ -10525,34 +10475,6 @@
       
         
       
-    
-    
-    
-    
-      <li class="md-path__item">
-        <a href="../../api/streams/" class="md-path__link">
-          
-  
-  <span class="md-ellipsis">
-    Streams and observing
-  </span>
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-    
-    
-      
-        
-      
-        
-      
         
       
         
@@ -10564,11 +10486,11 @@
     
     
       <li class="md-path__item">
-        <a href="../lossless/" class="md-path__link">
+        <a href="../../std_library/ww_client_server/" class="md-path__link">
           
   
   <span class="md-ellipsis">
-    Streams that lose nothing
+    Protocol and model
   </span>
 
         </a>
@@ -10590,13 +10512,13 @@
   
 
 
-  <a class="ww-level ww-level--advanced" href="../../intro/reading/" title="Reading level: Advanced. What the levels mean">
+  <a class="ww-level ww-level--nomicon" href="../../intro/reading/" title="Reading level: Nomicon. What the levels mean">
     <svg class="ww-level__icon" viewBox="0 0 14 12" aria-hidden="true">
       <rect x="0" y="7" width="3.2" height="5" rx="0.6"/>
       <rect x="5.4" y="3.5" width="3.2" height="8.5" rx="0.6"/>
-      <rect x="10.8" y="0" width="3.2" height="12" rx="0.6" class="ww-level__off"/>
+      <rect x="10.8" y="0" width="3.2" height="12" rx="0.6"/>
     </svg>
-    <span class="ww-level__label">Advanced</span>
+    <span class="ww-level__label">Nomicon</span>
   </a>
 
   
@@ -10607,231 +10529,163 @@
   
 
 
-<h1 id="reading-on-the-host">Reading on the host<a class="headerlink" href="#reading-on-the-host" title="Permanent link">&para;</a></h1>
-<p>The generated client opens a counted or reliable stream as it opens a plain one, and returns a
-<a aria-describedby="vz-card-item-wire-weaver-client-positionedstream-wire-we-964a6b" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-positionedstream-wire-we-964a6b" href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs#L600-L611"><code>PositionedStream</code></a> instead of a plain stream's handle. Its events carry the positions of the
-<a href="../lossless_positions/">previous page</a>, its gaps say what was lost, and for a reliable stream it decides when the
-device may forget what it sent. This page records a burst and reads the edges with two host programs, run against
-the simulated analyzer.</p>
-<h2 id="opening-and-receiving">Opening and receiving<a class="headerlink" href="#opening-and-receiving" title="Permanent link">&para;</a></h2>
-<p><a aria-describedby="vz-card-file-examples-capture-examples-record-rs-121021" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-examples-record-rs-121021" href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/examples/capture/examples/record.rs"><code>examples/capture/examples/record.rs</code></a> opens the recording, asks for a burst of 300 samples and receives the blocks.
-<code>samples(config)</code> takes the stream function's argument, and <code>.call()</code> returns its answer together with the stream's
-handle:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">StreamConfig</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">rate</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="p">::</span><span class="nf">try_new</span><span class="p">(</span><span class="mi">10_000_000</span><span class="p">)</span><span class="o">?</span><span class="p">,</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">trigger</span><span class="p">:</span><span class="w"> </span><span class="nc">Index</span><span class="p">::</span><span class="nf">try_new</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">?</span><span class="p">,</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="p">};</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="c1">// the call answers with what the device records at, and the stream&#39;s handle</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">actual</span><span class="p">,</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">samples</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="p">.</span><span class="nf">samples</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="p">.</span><span class="nf">ack_mode</span><span class="p">(</span><span class="nc">AckMode</span><span class="p">::</span><span class="nc">Explicit</span><span class="p">)</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="p">.</span><span class="nf">call</span><span class="p">()</span>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="o">??</span><span class="p">;</span>
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;rate: {} Hz&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">actual</span><span class="p">.</span><span class="n">rate</span><span class="p">.</span><span class="nf">get</span><span class="p">())</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="n">device</span><span class="p">.</span><span class="nf">record</span><span class="p">(</span><span class="nc">Fixed</span><span class="p">::</span><span class="nf">try_new</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">?</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+<h1 id="counted-and-reliable-streams">Counted and reliable streams<a class="headerlink" href="#counted-and-reliable-streams" title="Permanent link">&para;</a></h1>
+<p>A counted stream gives every item a position, so the host learns exactly what it missed; a reliable stream also
+keeps its items in a store on the device until the host acknowledges them, and sends them again after a loss or a
+reconnect. Both are declared in the API with <code>#[counted]</code> / <code>#[reliable]</code> (see <a href="../streams/">Streams</a>); what they
+guarantee and how is in <a href="../stream_reliability/">Stream delivery</a>. This page shows the device's and the host's code.</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_trait]</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Adc</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="sd">/// Sample sets at `config.rate`; unit: sample set</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="cp">#[stream(SampleBlock&lt;&#39;i&gt;, reliable)]</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">samples</span><span class="p">(</span><span class="n">config</span><span class="p">:</span><span class="w"> </span><span class="nc">StreamConfig</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">StreamActual</span><span class="p">,</span><span class="w"> </span><span class="nc">AdcError</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="sd">/// Bytes as they arrive on the line; unit: byte</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="cp">#[counted]</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="fm">stream!</span><span class="p">(</span><span class="n">rx</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">]);</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The first <code>?</code> is for a call that failed on its way, the second for the analyzer's refusal, <code>CaptureError</code>.
-<code>recv_event()</code> waits for the next <a aria-describedby="vz-card-item-wire-weaver-client-streamevent-wire-weaver--f26066" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-streamevent-wire-weaver--f26066" href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs#L35-L81"><code>StreamEvent</code></a>. An item comes as <code>StreamEvent::Item</code>, with the position of its
-first unit, its units, the device time of its first unit, its run and the value:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">received</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">t_first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">None</span><span class="p">;</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">while</span><span class="w"> </span><span class="n">received</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">300</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">samples</span><span class="p">.</span><span class="nf">recv_event</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">        </span><span class="nc">StreamEvent</span><span class="p">::</span><span class="nc">Item</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">            </span><span class="n">pos</span><span class="p">,</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">            </span><span class="n">units</span><span class="p">,</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">            </span><span class="n">t</span><span class="p">,</span>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">            </span><span class="n">run</span><span class="p">,</span>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">            </span><span class="n">value</span><span class="p">,</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">            </span><span class="o">..</span>
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="n">t_us</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="nf">map_or</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="o">|</span><span class="n">t</span><span class="o">|</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="nf">to_f64_in</span><span class="p">(</span><span class="nc">Prefix</span><span class="p">::</span><span class="nc">Micro</span><span class="p">));</span>
-</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="n">t_first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="n">t_first</span><span class="p">.</span><span class="nf">get_or_insert</span><span class="p">(</span><span class="n">t_us</span><span class="p">);</span>
-</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">            </span><span class="fm">writeln!</span><span class="p">(</span>
-</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">                </span><span class="n">out</span><span class="p">,</span>
-</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">                </span><span class="s">&quot;block at {pos}: {units} samples, +{} us, {run:?}, first byte {}&quot;</span><span class="p">,</span>
-</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">                </span><span class="n">t_us</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t_first</span><span class="p">,</span>
-</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">                </span><span class="n">value</span><span class="p">.</span><span class="mi">0</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">            </span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">            </span><span class="n">received</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">units</span><span class="p">;</span>
-</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">            </span><span class="c1">// written somewhere safe: the device may free the block now</span>
-</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">            </span><span class="n">samples</span><span class="p">.</span><span class="nf">ack</span><span class="p">(</span><span class="n">pos</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">units</span><span class="p">);</span>
-</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="w">        </span><span class="n">other</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">bail!</span><span class="p">(</span><span class="s">&quot;not an item: {other:?}&quot;</span><span class="p">),</span>
-</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="p">}</span>
+<h2 id="device-side">Device side<a class="headerlink" href="#device-side" title="Permanent link">&para;</a></h2>
+<p>Counted and reliable streams and credit sinks need the <code>streams</code> feature of <code>ww_client_server</code> and of <code>ww_stream</code>.
+Hosts have it through <code>std</code>; a firmware built with <code>default-features = false</code> turns it on in both:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">ww_client_server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;..&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">default-features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;streams&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">ww_stream</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;..&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">default-features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;streams&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div>
-<p>Run it while the simulated analyzer runs:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>capture<span class="w"> </span>--example<span class="w"> </span>capture_record
+<p>Without it a server with such a stream stops with a compile error that names the stream and the feature. A firmware
+with only plain streams leaves the feature off and saves the decoders of the sideband, the cursors and the codecs
+(see <a href="../stream_reliability/#cost-when-not-used">Stream delivery</a>).</p>
+<p>Besides the open and close handlers every stream has, a counted or reliable stream needs <code>stream_&lt;name&gt;()</code>, returning
+its state, and the server one <code>new_stream_session()</code> (see the handler table in
+<a href="../streams/#device-side">Streams</a>).</p>
+<h3 id="counted-streams">Counted streams<a class="headerlink" href="#counted-streams" title="Permanent link">&para;</a></h3>
+<p>A counted stream's state is a <code>ww_stream::tx::Counted</code>, usually a field of the server, handed to generated code by
+<code>stream_&lt;name&gt;()</code>. Generated code opens it (a new session, numbered by <code>new_stream_session()</code>), resumes it, closes it
+and answers a read on the stream with its <code>StreamStatus</code>. Producers send through it, naming the units of each item and
+the device time of its first unit, if any:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">ServerState</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="n">rx_stream</span><span class="p">:</span><span class="w"> </span><span class="nc">Counted</span><span class="p">,</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">sessions</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">}</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="k">impl</span><span class="w"> </span><span class="nc">ServerState</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">rx</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RpcResult</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="nc">Ready</span><span class="p">(())</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">close_rx</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">stream_rx</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Counted</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">        </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">rx_stream</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="sd">/// Put a boot counter into the high bits, so that a cursor from before a reboot never matches a new session.</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">new_stream_session</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">sessions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">sessions</span><span class="p">.</span><span class="nf">wrapping_add</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">sessions</span>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="p">}</span>
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>
+</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="kd">let</span><span class="w"> </span><span class="n">ser</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server_impl</span><span class="p">::</span><span class="nf">stream_data_ser</span><span class="p">();</span>
+</span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="c1">// sent right away; while no host has the stream open, the units are counted as lost instead</span>
+</span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="n">ser</span><span class="p">.</span><span class="nf">rx_send</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">state</span><span class="p">.</span><span class="n">rx_stream</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">chunk</span><span class="p">,</span><span class="w"> </span><span class="n">chunk</span><span class="p">.</span><span class="nf">len</span><span class="p">()</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u64</span><span class="p">,</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">t</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">sink</span><span class="p">()).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="c1">// the producer&#39;s own buffer overflowed: the next event reports it</span>
+</span><span id="__span-2-25"><a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="n">state</span><span class="p">.</span><span class="n">rx_stream</span><span class="p">.</span><span class="nf">lost</span><span class="p">(</span><span class="n">dropped_bytes</span><span class="p">);</span>
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>$ cargo run -p capture --example capture_record
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>rate: 8000000 Hz
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>block at 0: 64 samples, +0 us, Live, first byte 0
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>block at 64: 64 samples, +8 us, Live, first byte 64
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>block at 128: 64 samples, +16 us, Live, first byte 128
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>block at 192: 64 samples, +24 us, Live, first byte 192
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>block at 256: 44 samples, +32 us, Live, first byte 0
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>cursor: session 1, position 300
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>received: 300, lost: 0
+<p><code>stream_&lt;name&gt;()</code> may return anything that dereferences to the state, e.g. a mutex guard when a producer task shares
+it. Counted streams work in sync servers too (<code>&lt;name&gt;_send_blocking</code>).</p>
+<p>The state can also be a <code>ww_stream::codec::Compressed</code>, which sends the items LZ4-compressed to hosts that decode it
+(see <a href="../stream_compression/">Compressed streams</a>); anything implementing <code>ww_stream::codec::CountedState</code> will do.</p>
+<h3 id="reliable-streams">Reliable streams<a class="headerlink" href="#reliable-streams" title="Permanent link">&para;</a></h3>
+<p>A reliable stream's state is a <code>ww_stream::tx::Reliable&lt;S&gt;</code> with a store <code>S</code> that keeps every event until the host
+acknowledges it: <code>RamRing&lt;N&gt;</code> in RAM, <code>PersistentRamRing&lt;N&gt;</code> across a soft reset, or <code>LogStore</code> on an <abbr title="Secure Digital card">SD</abbr> card or flash
+(see <a href="../stream_stores/">Stream stores</a>). Stores are async, so reliable streams need an async server
+(<code>use_async = true</code>, a compile error otherwise).</p>
+<p>Producers push into the store and never wait for the link; the generated <code>poll_streams</code> sends what the stores have,
+called from the event loop between requests:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">ServerState</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="n">samples_stream</span><span class="p">:</span><span class="w"> </span><span class="nc">Reliable</span><span class="o">&lt;</span><span class="nc">RamRing</span><span class="o">&lt;</span><span class="p">{</span><span class="w"> </span><span class="mi">16</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024</span><span class="w"> </span><span class="p">}</span><span class="o">&gt;&gt;</span><span class="p">,</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="n">sessions</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">}</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="k">impl</span><span class="w"> </span><span class="nc">ServerState</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">stream_samples</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Reliable</span><span class="o">&lt;</span><span class="nc">RamRing</span><span class="o">&lt;</span><span class="p">{</span><span class="w"> </span><span class="mi">16</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024</span><span class="w"> </span><span class="p">}</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">        </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">samples_stream</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="c1">// samples(), close_samples() and new_stream_session() as above</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="p">}</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="c1">// producer: `scratch` holds the serialized item on its way into the store</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="kd">let</span><span class="w"> </span><span class="n">pushed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server_impl</span><span class="p">::</span><span class="nf">stream_data_ser</span><span class="p">()</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">    </span><span class="p">.</span><span class="nf">samples_push</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">state</span><span class="p">.</span><span class="n">samples_stream</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">block</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">t</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">scratch</span><span class="p">)</span>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="c1">// Pushed::Lost when the store was full: counted, reported to the host</span>
+</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>
+</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="c1">// event loop</span>
+</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nc">Either</span><span class="p">::</span><span class="nc">First</span><span class="p">(</span><span class="n">ready</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span><span class="n">server</span><span class="p">.</span><span class="nf">wait</span><span class="p">(),</span><span class="w"> </span><span class="nc">Timer</span><span class="p">::</span><span class="nf">after_millis</span><span class="p">(</span><span class="mi">5</span><span class="p">)).</span><span class="k">await</span>
+</span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="w">        </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">event</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">handle</span><span class="p">(</span><span class="n">ready</span><span class="p">,</span><span class="w"> </span><span class="n">state</span><span class="p">).</span><span class="k">await</span>
+</span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="w">        </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="fm">matches!</span><span class="p">(</span><span class="n">event</span><span class="p">,</span><span class="w"> </span><span class="nc">LinkEvent</span><span class="p">::</span><span class="nc">Down</span><span class="p">(</span><span class="n">_</span><span class="p">))</span>
+</span><span id="__span-3-23"><a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="w">    </span><span class="p">{</span>
+</span><span id="__span-3-24"><a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="w">        </span><span class="c1">// stop sending, keep the data for the host&#39;s resume</span>
+</span><span id="__span-3-25"><a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="w">        </span><span class="n">state</span><span class="p">.</span><span class="n">samples_stream</span><span class="p">.</span><span class="nf">detach</span><span class="p">();</span>
+</span><span id="__span-3-26"><a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-3-27"><a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">is_up</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-28"><a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">now_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Instant</span><span class="p">::</span><span class="nf">now</span><span class="p">().</span><span class="nf">as_millis</span><span class="p">();</span>
+</span><span id="__span-3-29"><a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a><span class="w">        </span><span class="c1">// by priority, live before backlog, up to 2048 bytes of items; `buf` holds the biggest item</span>
+</span><span id="__span-3-30"><a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a><span class="w">        </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">state</span><span class="p">.</span><span class="nf">poll_streams</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">sink</span><span class="p">(),</span><span class="w"> </span><span class="n">now_ms</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mi">2048</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-3-31"><a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-3-32"><a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The analyzer records at 8 MHz, the nearest rate below the 10 MHz asked for that its 24 MHz clock divides to. The
-blocks are 64 samples apart in position and 8 µs apart in device time, 64 samples at 8 MHz. Each sample reads as a
-counter of the samples, so the first byte of each block is its position modulo 256. <code>Live</code> is the block's run, which
-matters only for a resume (<a href="../lossless_resume/">Resuming a stream</a>).</p>
-<p><code>recv()</code> returns only the values, without positions, and skips the gaps. It suits a reader that needs the data but
-not where it is.</p>
-<h2 id="acknowledging">Acknowledging<a class="headerlink" href="#acknowledging" title="Permanent link">&para;</a></h2>
-<p>A reliable stream's device keeps each item until the host acknowledges it. By default the client acknowledges an
-item as soon as <code>recv_event()</code> or <code>recv()</code> hands it to the program. If the program crashes before it saved the item,
-the item is lost although the device had it.</p>
-<p><code>.ack_mode(AckMode::Explicit)</code> when opening changes that: an item counts as received only once <code>ack(pos)</code> confirms
-everything before <code>pos</code>. The record program acknowledges each block after printing it. A recorder would acknowledge
-after writing it to disk, so that a crash in between loses nothing: the device still has the block, and a resume
-fetches it.</p>
-<p>The client doesn't hold more of a reliable stream than its window, 4 MiB by default and set with <code>.window(bytes)</code>.
-When the program doesn't read, the device stops sending and keeps the rest in its store, so the host's memory stays
-bounded while nothing is lost.</p>
-<h2 id="where-you-are-and-what-happened">Where you are, and what happened<a class="headerlink" href="#where-you-are-and-what-happened" title="Permanent link">&para;</a></h2>
-<p><code>cursor()</code> is the <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a> to resume from: the session, and the position before which everything was received
-(counted) or acknowledged (reliable). <code>stats()</code> returns a <a aria-describedby="vz-card-item-wire-weaver-client-streamstats-wire-weaver--543e90" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-streamstats-wire-weaver--543e90" href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs#L85-L115"><code>StreamStats</code></a>, the units received and lost by cause:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">cursor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">samples</span><span class="p">.</span><span class="nf">cursor</span><span class="p">().</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;a cursor after an item&quot;</span><span class="p">);</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">stats</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">samples</span><span class="p">.</span><span class="nf">stats</span><span class="p">();</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="fm">writeln!</span><span class="p">(</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="n">out</span><span class="p">,</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="s">&quot;cursor: session {}, position {}&quot;</span><span class="p">,</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="n">cursor</span><span class="p">.</span><span class="n">session</span><span class="p">.</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">cursor</span><span class="p">.</span><span class="n">pos</span><span class="p">.</span><span class="mi">0</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="fm">writeln!</span><span class="p">(</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="n">out</span><span class="p">,</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="s">&quot;received: {}, lost: {}&quot;</span><span class="p">,</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="n">stats</span><span class="p">.</span><span class="n">received</span><span class="p">,</span><span class="w"> </span><span class="n">stats</span><span class="p">.</span><span class="n">lost_device</span>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+<p><code>poll_streams(out, now_ms, buf, budget_bytes)</code> is generated when the API has reliable streams. It also asks a host
+that went silent where it is, and the host's acknowledgements and resend requests reach the store through the
+dispatcher. Detaching on <code>LinkEvent::Down</code> is the firmware's job: a detached stream sends nothing and keeps its data
+for the host's resume.</p>
+<p>A reliable stream only stores once it has a session: from the first open by a host, or from boot on when the
+firmware starts one itself, so that a logger keeps what it records before any host connects:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// at boot, before the event loop</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">session</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">state</span><span class="p">.</span><span class="nf">new_stream_session</span><span class="p">();</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">state</span><span class="p">.</span><span class="n">samples_stream</span><span class="p">.</span><span class="nf">start_session</span><span class="p">(</span><span class="n">session</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="c1">// or, with a store that survives reboots: continue the session it holds</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">state</span><span class="p">.</span><span class="n">samples_stream</span><span class="p">.</span><span class="nf">continue_stored_session</span><span class="p">();</span>
 </span></code></pre></div>
-<p>A recorder saves the cursor with its data. The last two lines of the output above are these: the session is 1, the
-first the analyzer numbered, and all 300 samples arrived.</p>
-<h2 id="a-gap-in-a-counted-stream">A gap in a counted stream<a class="headerlink" href="#a-gap-in-a-counted-stream" title="Permanent link">&para;</a></h2>
-<p><a aria-describedby="vz-card-file-examples-capture-examples-edges-rs-6eae35" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-examples-edges-rs-6eae35" href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/examples/capture/examples/edges.rs"><code>examples/capture/examples/edges.rs</code></a> reads the <code>edges</code> stream. Input 0 changes at every sample, so a burst of 100
-samples has 99 edges, and the analyzer sends only the first 8 of a burst:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">edges</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">edges</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">StreamConfig</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="n">rate</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="p">::</span><span class="nf">try_new</span><span class="p">(</span><span class="mi">1_000_000</span><span class="p">)</span><span class="o">?</span><span class="p">,</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="n">trigger</span><span class="p">:</span><span class="w"> </span><span class="nc">Index</span><span class="p">::</span><span class="nf">try_new</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">?</span><span class="p">,</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">};</span>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">_samples</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">samples</span><span class="p">(</span><span class="n">config</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">??</span><span class="p">;</span>
-</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="c1">// input 0 is a counter&#39;s lowest bit: it changes at every one of the 100 samples</span>
-</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="n">device</span><span class="p">.</span><span class="nf">record</span><span class="p">(</span><span class="nc">Fixed</span><span class="p">::</span><span class="nf">try_new</span><span class="p">(</span><span class="mi">100</span><span class="p">)</span><span class="o">?</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="k">for</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">8</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="nf">print_event</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">edges</span><span class="p">.</span><span class="nf">recv_event</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="p">}</span>
-</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="c1">// the device sends at most 8 edges per burst and counts the other 91; the next burst&#39;s event says so</span>
-</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="n">device</span><span class="p">.</span><span class="nf">record</span><span class="p">(</span><span class="nc">Fixed</span><span class="p">::</span><span class="nf">try_new</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">?</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="k">for</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">2</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">    </span><span class="nf">print_event</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">edges</span><span class="p">.</span><span class="nf">recv_event</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="p">}</span>
+<p><code>Reliable::new(store).priority(Priority::High)</code> sets the stream's priority against other reliable streams, see
+<a href="../stream_protocol/#sending-producers-the-event-loop-and-priorities">Sending: producers, the event loop and priorities</a>.
+<code>examples_mcu/rp2/src/bin/usb_log.rs</code> is a complete firmware with a reliable log stream.</p>
+<h2 id="host-side-positionedstreamt">Host side: <code>PositionedStream&lt;T&gt;</code><a class="headerlink" href="#host-side-positionedstreamt" title="Permanent link">&para;</a></h2>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="n">ev</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">samples</span><span class="p">.</span><span class="nf">recv_event</span><span class="p">().</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">ev</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">        </span><span class="nc">StreamEvent</span><span class="p">::</span><span class="nc">Item</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="n">units</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">,</span><span class="w"> </span><span class="n">run</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* run: Live or Backfill */</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">        </span><span class="nc">StreamEvent</span><span class="p">::</span><span class="nc">Gap</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">at</span><span class="p">,</span><span class="w"> </span><span class="n">units</span><span class="p">,</span><span class="w"> </span><span class="n">cause</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* cause: Device, Link, Store, Host */</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">        </span><span class="nc">StreamEvent</span><span class="p">::</span><span class="nc">Resumed</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">cursor</span><span class="p">,</span><span class="w"> </span><span class="n">ended</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* ended: the old session, when the device has a new one */</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">        </span><span class="nc">StreamEvent</span><span class="p">::</span><span class="nc">BackfillDone</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nc">StreamEvent</span><span class="p">::</span><span class="nc">Disconnected</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nc">StreamEvent</span><span class="p">::</span><span class="nc">Closed</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{}</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A <code>StreamEvent::Gap</code> names the position where the loss starts, the units missing and the <a aria-describedby="vz-card-item-wire-weaver-client-cause-ww-stream-src-rx-r-0d50ea" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-cause-ww-stream-src-rx-r-0d50ea" href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/ww_stream/src/rx.rs#L37-L46"><code>wire_weaver_client::Cause</code></a>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">print_event</span><span class="p">(</span><span class="n">out</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">Write</span><span class="p">,</span><span class="w"> </span><span class="n">event</span><span class="p">:</span><span class="w"> </span><span class="nc">StreamEvent</span><span class="o">&lt;</span><span class="n">capture_api</span><span class="p">::</span><span class="nc">Edge</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="n">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">event</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">        </span><span class="nc">StreamEvent</span><span class="p">::</span><span class="nc">Item</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="n">direction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">value</span><span class="p">.</span><span class="n">rising</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s">&quot;rising&quot;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s">&quot;falling&quot;</span><span class="w"> </span><span class="p">};</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">            </span><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;edge {pos} at sample {}, {direction}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">.</span><span class="n">at</span><span class="p">.</span><span class="nf">get</span><span class="p">())</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">        </span><span class="nc">StreamEvent</span><span class="p">::</span><span class="nc">Gap</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">            </span><span class="n">at</span><span class="p">,</span><span class="w"> </span><span class="n">units</span><span class="p">,</span><span class="w"> </span><span class="n">cause</span><span class="p">,</span><span class="w"> </span><span class="o">..</span>
-</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">writeln!</span><span class="p">(</span>
-</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">            </span><span class="n">out</span><span class="p">,</span>
-</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">            </span><span class="s">&quot;gap: {units} edges lost at position {at}, cause {cause:?}&quot;</span>
-</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">        </span><span class="p">),</span>
-</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">        </span><span class="n">other</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;{other:?}&quot;</span><span class="p">),</span>
-</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="p">}</span>
-</span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>$ cargo run -p capture --example capture_edges
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>edge 0 at sample 1, rising
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>edge 1 at sample 2, falling
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>edge 2 at sample 3, rising
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>edge 3 at sample 4, falling
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>edge 4 at sample 5, rising
-</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>edge 5 at sample 6, falling
-</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>edge 6 at sample 7, rising
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>edge 7 at sample 8, falling
-</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>gap: 91 edges lost at position 8, cause Device
-</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>edge 99 at sample 100, falling
-</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>received: 10, lost on the device: 91
-</span></code></pre></div>
-<p>The 91 edges past the limit still took positions 8 to 98 on the device. The host learns of them with the next item,
-the first edge of the next burst, at position 99. A counted stream keeps no store, so they can't be fetched again, but
-the program knows exactly which part of the capture is missing.</p>
-<p>A counted stream's host side holds a queue of items the program hasn't read. When it is full, the client drops what
-comes and reports it as a gap of cause <code>Host</code>.</p>
-<h2 id="more-on-the-handle">More on the handle<a class="headerlink" href="#more-on-the-handle" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>split()</code> gives one handle per run, each in order: a dashboard reads the live run, a recorder both.</li>
+<li><code>recv()</code> (<code>_blocking</code>, <code>try_</code>) returns values only; gaps are logged and counted in <code>stats()</code> (<code>StreamStats</code>:
+  received, lost by cause, duplicates, late, out of order, resend requests, queued).</li>
+<li><code>cursor()</code> is where to resume from: everything before it was received (counted) or acknowledged (reliable). A
+  recorder saves it with its data. <code>session()</code> is the device's session number.</li>
+<li><code>.ack_mode(AckMode::Explicit)</code> when opening: a reliable stream's data counts as received only once <code>ack(pos)</code>
+  confirms it, e.g. after writing it to disk, so a crash in between loses nothing. By default (<code>AckMode::OnReceive</code>)
+  it counts when user code takes it.</li>
+<li><code>split()</code> gives one handle per run, each in order: a dashboard reads the live one, a recorder both.</li>
 <li><code>close()</code>, or dropping the last handle, closes the stream on the device.</li>
-<li><code>&lt;name&gt;_status()</code> reads whether the stream is open, its session and positions and how full its store is.</li>
-<li>The dynamic client opens these streams with <code>DynResource::positioned_stream</code>, Python with <code>open()</code> on the stream
-  (<a href="../python_streams/">Python: streams that lose nothing</a>).</li>
 </ul>
-<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
-<p><a href="../lossless_resume/">Resuming a stream</a> opens the recording again from a saved cursor.</p>
-<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-positionedstream-wire-we-964a6b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs#L600-L611">struct wire_weaver_client::PositionedStream</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">PositionedStream</span><span class="o">&lt;</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">Tf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Second</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="k">pub</span><span class="p">(</span><span class="k">crate</span><span class="p">)</span><span class="w"> </span><span class="n">shared</span><span class="p">:</span><span class="w"> </span><span class="nc">Arc</span><span class="o">&lt;</span><span class="n">Shared</span><span class="o">&gt;</span><span class="p">,</span>
-<span class="w">    </span><span class="k">pub</span><span class="p">(</span><span class="k">crate</span><span class="p">)</span><span class="w"> </span><span class="n">transport_cmd_tx</span><span class="p">:</span><span class="w"> </span><span class="nc">TransportCommander</span><span class="p">,</span>
-<span class="w">    </span><span class="k">pub</span><span class="p">(</span><span class="k">crate</span><span class="p">)</span><span class="w"> </span><span class="n">path_kind</span><span class="p">:</span><span class="w"> </span><span class="nc">PathKindOwned</span><span class="p">,</span>
-<span class="w">    </span><span class="sd">/// Some for a half of [Self::split]</span>
-<span class="w">    </span><span class="k">pub</span><span class="p">(</span><span class="k">crate</span><span class="p">)</span><span class="w"> </span><span class="n">run</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">Run</span><span class="o">&gt;</span><span class="p">,</span>
-<span class="w">    </span><span class="sd">/// Batched streams: how an event becomes items</span>
-<span class="w">    </span><span class="k">pub</span><span class="p">(</span><span class="k">crate</span><span class="p">)</span><span class="w"> </span><span class="n">unpacker</span><span class="p">:</span><span class="w"> </span><span class="nc">Unpacker</span><span class="o">&lt;</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">Tf</span><span class="o">&gt;</span><span class="p">,</span>
-<span class="w">    </span><span class="sd">/// Items of the last batch not taken yet</span>
-<span class="w">    </span><span class="k">pub</span><span class="p">(</span><span class="k">crate</span><span class="p">)</span><span class="w"> </span><span class="n">pending</span><span class="p">:</span><span class="w"> </span><span class="nc">VecDeque</span><span class="o">&lt;</span><span class="n">StreamEvent</span><span class="o">&lt;</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">Tf</span><span class="o">&gt;&gt;</span><span class="p">,</span>
-<span class="w">    </span><span class="k">pub</span><span class="p">(</span><span class="k">crate</span><span class="p">)</span><span class="w"> </span><span class="n">_phantom</span><span class="p">:</span><span class="w"> </span><span class="nc">PhantomData</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">,</span>
-<span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Handle of a counted or reliable stream, returned by opening it (<code>device.samples(config).call().await</code>), see
-<code>docs/api/stream_reliability.md</code>. Dropping it (both halves after <a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs#L828-L845">split</a>) closes the stream.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">wire_weaver_client/src/client/positioned.rs:600</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs#L600-L611">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-examples-record-rs-121021" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/examples/capture/examples/record.rs">examples/capture/examples/record.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Records a burst of 300 samples into the analyzer&#39;s reliable stream, and acknowledges each block once it is</span>
-<span class="sd">//! safe.</span>
-<span class="sd">//!</span>
-<span class="sd">//! `cargo run -p capture --example capture_record` against `capture_sim` on this PC, or `-- ws://ADDRESS:8082/ww`</span>
-<span class="sd">//! against another.</span>
-
-<span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">io</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">Write</span><span class="p">};</span>
-
-<span class="k">use</span><span class="w"> </span><span class="n">anyhow</span><span class="p">::{</span><span class="nb">Result</span><span class="p">,</span><span class="w"> </span><span class="n">bail</span><span class="p">};</span>
-<span class="k">use</span><span class="w"> </span><span class="n">capture</span><span class="p">::</span><span class="n">Analyzer</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">capture_api</span><span class="p">::</span><span class="n">StreamConfig</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::{</span><span class="n">AckMode</span><span class="p">,</span><span class="w"> </span><span class="n">StreamEvent</span><span class="p">};</span>
-<span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Fixed</span><span class="p">,</span><span class="w"> </span><span class="n">Index</span><span class="p">,</span><span class="w"> </span><span class="n">Prefix</span><span class="p">};</span>
-
-<span class="cp">#[tokio::main]</span>
-<span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">75 more lines in the source</div><div class="vz-card-where">examples/capture/examples/record.rs:1-91</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/examples/capture/examples/record.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-streamevent-wire-weaver--f26066" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs#L35-L81">enum wire_weaver_client::StreamEvent</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">StreamEvent</span><span class="o">&lt;</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">Tf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Second</span><span class="o">&gt;</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Event of a counted or reliable stream, see <a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs#L616-L626">PositionedStream::recv_event</a>.</p></div><div class="vz-card-where">wire_weaver_client/src/client/positioned.rs:35</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs#L35-L81">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-streamstats-wire-weaver--543e90" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs#L85-L115">struct wire_weaver_client::StreamStats</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">StreamStats</span>
-</code></pre></div></div><div class="vz-card-doc"><p>What happened to a stream's data on its way to user code, see <a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs#L872-L874">PositionedStream::stats</a>.</p></div><div class="vz-card-where">wire_weaver_client/src/client/positioned.rs:85</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs#L85-L115">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/wire_weaver_client/src/client/positioned.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-examples-edges-rs-6eae35" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/examples/capture/examples/edges.rs">examples/capture/examples/edges.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Reads the edges of the trigger input, a counted stream: the edges the device could not send arrive as a gap.</span>
-<span class="sd">//!</span>
-<span class="sd">//! `cargo run -p capture --example capture_edges` against `capture_sim` on this PC, or `-- ws://ADDRESS:8082/ww`</span>
-<span class="sd">//! against another.</span>
-
-<span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">io</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">Write</span><span class="p">};</span>
-
-<span class="k">use</span><span class="w"> </span><span class="n">anyhow</span><span class="p">::</span><span class="nb">Result</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">capture</span><span class="p">::</span><span class="n">Analyzer</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">capture_api</span><span class="p">::</span><span class="n">StreamConfig</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::</span><span class="n">StreamEvent</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Fixed</span><span class="p">,</span><span class="w"> </span><span class="n">Index</span><span class="p">};</span>
-
-<span class="cp">#[tokio::main]</span>
-<span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">env</span><span class="p">::</span><span class="n">args</span><span class="p">()</span>
-</code></pre></div></div><div class="vz-card-more">58 more lines in the source</div><div class="vz-card-where">examples/capture/examples/edges.rs:1-74</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/examples/capture/examples/edges.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-cause-ww-stream-src-rx-r-0d50ea" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/ww_stream/src/rx.rs#L37-L46">enum wire_weaver_client::Cause</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">Cause</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="sd">/// The device dropped the units (producer overflow, store full, no host): `lost` in a head.</span>
-<span class="w">    </span><span class="n">Device</span><span class="p">,</span>
-<span class="w">    </span><span class="sd">/// Lost on the link: a jump of the position that `lost` doesn&#39;t explain.</span>
-<span class="w">    </span><span class="n">Link</span><span class="p">,</span>
-<span class="w">    </span><span class="sd">/// The device&#39;s store didn&#39;t keep them for a resume.</span>
-<span class="w">    </span><span class="n">Store</span><span class="p">,</span>
-<span class="w">    </span><span class="sd">/// The host&#39;s own queue was full.</span>
-<span class="w">    </span><span class="n">Host</span><span class="p">,</span>
-<span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Whose loss a gap is.</p></div><div class="vz-card-where">ww_stream/src/rx.rs:37</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/ww_stream/src/rx.rs#L37-L46">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2a55ea1a546717c1f2168762b39174a845258746/ww_stream/src/rx.rs">File on GitHub</a></div></div></div>
+<p>The receiver runs in the client's event loop, so a program that doesn't read still answers the device, and its memory
+stays bounded: a reliable stream holds at most its window (<code>.window(bytes)</code>, 4 MiB by default) and the device keeps
+the rest in its store; a counted stream drops what goes beyond its queue and reports it as <code>Gap { cause: Host }</code>.</p>
+<h2 id="resuming">Resuming<a class="headerlink" href="#resuming" title="Permanent link">&para;</a></h2>
+<p>Counted and reliable streams also get <code>&lt;name&gt;_resume(cursor)</code> and <code>&lt;name&gt;_status()</code>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1">// after a restart: the backlog from the saved cursor, beside live data</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">samples_resume</span><span class="p">(</span><span class="n">saved_cursor</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="c1">// open or not, session, positions, store use</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">samples_status</span><span class="p">().</span><span class="nf">read</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span></code></pre></div>
+<p>A resume continues the session with the arguments it was opened with on the device, so it has no arguments and no
+result. A cursor of an older session (the device opened the stream again or lost its store) starts with the current
+session, and <code>Resumed { ended: Some(old) }</code> says so. Across a reconnect of the same program,
+<code>disconnect().keep_streams()</code> keeps the handles open (they see <code>Disconnected</code>, not the end), and
+<code>Commander::resume_streams()</code> on the next connection resumes each from its cursor: the same handle goes on with
+<code>Resumed</code> and whatever the device kept meanwhile.</p>
+<p>The dynamic client opens streams with <code>DynResource::positioned_stream</code> (<code>DynPositionedStream</code>, values as
+<code>ValueOwned</code>), Python with <code>open()</code> on the stream (<a href="../../advanced/python_streams/">Python</a>).</p>
 
 
 
@@ -10875,7 +10729,7 @@ comes and reports it as a gap of cause <code>Host</code>.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../lossless_device/" class="md-footer__link md-footer__link--prev" aria-label="Previous: The device side">
+          <a href="../stream_protocol/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Stream protocol">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -10885,20 +10739,20 @@ comes and reports it as a gap of cause <code>Host</code>.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                The device side
+                Stream protocol
               </div>
             </div>
           </a>
         
         
           
-          <a href="../lossless_resume/" class="md-footer__link md-footer__link--next" aria-label="Next: Resuming a stream">
+          <a href="../stream_reliability/" class="md-footer__link md-footer__link--next" aria-label="Next: Stream delivery">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Resuming a stream
+                Stream delivery
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -10924,7 +10778,7 @@ comes and reports it as a gap of cause <code>Host</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795938231">wire_weaver 0.6.0 · 2a55ea1 · built 2026-11-29 07:43 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795938298">wire_weaver 0.6.0 · b298f78 · built 2026-11-29 07:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

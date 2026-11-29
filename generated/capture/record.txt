@@ -1,9 +1,0 @@
-$ cargo run -p capture --example capture_record
-rate: 8000000 Hz
-block at 0: 64 samples, +0 us, Live, first byte 0
-block at 64: 64 samples, +8 us, Live, first byte 64
-block at 128: 64 samples, +16 us, Live, first byte 128
-block at 192: 64 samples, +24 us, Live, first byte 192
-block at 256: 44 samples, +32 us, Live, first byte 0
-cursor: session 1, position 300
-received: 300, lost: 0

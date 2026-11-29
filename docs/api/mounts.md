@@ -8,8 +8,8 @@ A mount slot is a place in an API whose own API is known only at run time: a TV 
 process, or extensions that any local program can register. The parent API declares the slot; whatever is mounted
 there brings its own introspection data, API hash and version.
 
-This differs from [`ww_impl!`](local_trait.md#nested-levels), whose nested level is a fixed type known at compile
-time, and from [`serve_trait`](local_trait.md#serving-a-local-implementation), which composes such levels in one
+This differs from [`ww_impl!`](../advanced/in_process_levels.md#nested-levels), whose nested level is a fixed type known at compile
+time, and from [`serve_trait`](../advanced/serve_trait.md), which composes such levels in one
 process: a mount slot's backend is a separate process, unknown until it connects, with its own hash and version.
 
 ```rust
@@ -395,7 +395,7 @@ stack. wasmi doesn't fit the 1 MB of flash at `opt-level = 3`, alone (524 B over
 
 ### Who calls and what it does
 
-A call into a mount is checked twice: by the front server's [authorization hook](host_server.md#who-may-call) before
+A call into a mount is checked twice: by the front server's [authorization hook](../advanced/service_access.md) before
 it is sent on, and by the backend's before it runs.
 
 The front's hook sees the whole way, also below the slot. The steps of `Resource::items` after the slot's `api` are

@@ -85,7 +85,7 @@ The receiving side copies each frame into the framer and takes messages out of i
 ```
 
 [`ww_link::FramingRx`] holds the pieces of a split message until its last one comes, so its buffer needs room for the largest
-message and one frame more. A message that doesn't decode is dropped and the link goes on. A kind that is not known
+message and one frame more. A message that doesn't decode is dropped and counted, and the link goes on. A kind that is not known
 gives [`ww_link::Error::UnknownKind`], and a payload that doesn't read gives [`ww_link::Error::Malformed`].
 
 ## Framing per medium

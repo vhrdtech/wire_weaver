@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Book Advanced transport chapters: USB inside, the link layer, link sessions, the framer, following a reboot and capturing traffic, on the new `link_tour` example and a thermometer tap test (DOC-17); they replace `transport/usb_internals.md`, `ww_link.md`, `ww_framer.md`, `follow_reboot.md` and `tap.md`.
 - Book page "On a Pico 2" with the Pico 2's blinky firmware run once on a board; the firmware sets a product name and label (DOC-17); see `examples_mcu/rp2`.
 - Blinky after a change: `blinky_api` 0.1.1 beside 0.1.0, old and new hosts and firmware in one test (DOC-17); see `examples/blinky_evolved`.
 - Book chapter Changing your API on blinky: old and new hosts and firmware, the checker's verdict, a figure (DOC-17); replaces `evolution/overview.md`.

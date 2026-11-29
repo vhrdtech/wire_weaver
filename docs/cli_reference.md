@@ -396,7 +396,7 @@ Checks the link to the selected device in three stages, each with a progress bar
 3. `rx_speed`: device → host, the device answers each request with 64 messages (at most 2 requests in
    flight); gaps in their numbering are lost.
 
-The device's link layer answers (`Loopback` in [ww_link](transport/ww_link.md)), so this works with any device,
+The device's link layer answers (`Loopback` in [ww_link](advanced/link_layer.md)), so this works with any device,
 whatever its API, without downloading its introspection. The command exits with an error when anything was lost or
 corrupted, or when the device stopped answering (3 timeouts in a row). The numbers above are defaults of the tuning
 options in the table below (`--help` lists them under "Test tuning"), e.g. for a slow transport or a device with
@@ -521,7 +521,7 @@ is taken by its `PT_LOAD` segments' physical (flash) address; a segment that isn
 an error.
 
 `--serial` selects the device as for other commands; part of it is enough when only one matches, `--wait` and
-`--follow` need the full one. See [following a reboot](transport/follow_reboot.md).
+`--follow` need the full one. See [following a reboot](advanced/follow_reboot.md).
 
 #### Checking the board's reworks
 
@@ -585,7 +585,7 @@ ww dfu stm32 erase --sectors 3..=5 -s 3A0B        # sectors by index (A..B exclu
 ```
 
 All options, and what the firmware does before the reboot:
-[STM32 system bootloader](transport/follow_reboot.md#stm32-system-bootloader-rom-dfu). `flash` checks the board's
+[STM32 system bootloader](advanced/follow_reboot.md#stm32-system-bootloader). `flash` checks the board's
 reworks against the image in the bootloader first, with the same `--allow-unknown-reworks`, `--yes` and `--board` as
 [`ww dfu rp flash`](#checking-the-boards-reworks).
 
@@ -757,7 +757,7 @@ Last reset Panic, crash data 2 boots old, boot 3 since cleared, ran 2.5 s
 ```
 
 `API`'s crate version is for display; `wire w2.3` ([`WireVersion`](std_library/ww_version.md)) is what link setup and `#[since]` decide on. `Hello` is the per-layer generations ([framer, link, shrink_wrap,
-API model](transport/ww_link.md#the-frozen-hello)) this connection agreed on; a device without a wire version omits
+API model](advanced/link_sessions.md#the-hello)) this connection agreed on; a device without a wire version omits
 the `(wire ..)` part.
 
 | Option            | Default | Description                                                                          |

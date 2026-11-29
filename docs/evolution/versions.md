@@ -235,7 +235,7 @@ and those have versions of their own:
 
 * **The foundation layers.** `shrink_wrap`, `ww_framer`, `ww_link` and `ww_client_server` declare a wire line in
   their `Cargo.toml` the same way your API does. Its line is the layer's **generation**, a byte in the
-  [frozen hello](../transport/ww_link.md#the-frozen-hello) that opens every link (EVO-71). Peers on different
+  [frozen hello](../advanced/link_sessions.md#the-hello) that opens every link (EVO-71). Peers on different
   generations of a layer fail with `Error::IncompatibleGeneration` naming the layer, before anything evolvable is
   read. See [crate layers](crate_layers.md#generations-from-the-wire-line).
 * **`ww_stdlib` crates** have wire lines of their own, and a dependency on a new line of one is a new line of your
@@ -251,7 +251,7 @@ different WireWeaver releases and the devices, so it adds rules of its own:
 * **The preamble is frozen.** Its bytes never change; new fields are new trailer entries (a new tag), which a reader
   that doesn't know them skips. That is what lets any client and any hub exchange their versions and a clear refusal.
 * **What the hub serves.** A client says its generations in the preamble (EVO-23, the bytes of its
-  [link hello](../transport/ww_link.md#the-frozen-hello)); the hub serves every client whose link, shrink_wrap and API
+  [link hello](../advanced/link_sessions.md#the-hello)); the hub serves every client whose link, shrink_wrap and API
   model generations are its own. A wire-compatible change of any of them is invisible to the hub. A breaking one bumps
   that layer's generation and means: the hub keeps the previous generation's code for a while and lists it in its
   window, the way a device keeps an old protocol, so programs built before the break keep working through a newer hub

@@ -18,7 +18,7 @@ codecs or their 64-bit position readers. The saving, together with the `multi` f
 | Instructions to decode and dispatch a plain call or read | about 12 % |
 | Cycles of the same on a Cortex-M7 | about 8 % |
 
-The full tables are in [Code size](../serdes/code_size.md#request-kinds-a-firmware-leaves-out-multi-and-streams).
+The full tables are in [Code size](../serdes/code_size_hot_paths.md#request-kinds-a-firmware-leaves-out-multi-and-streams).
 
 Such a firmware answers the requests it does not know with `OperationNotSupported`:
 

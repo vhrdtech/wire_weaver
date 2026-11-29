@@ -71,6 +71,9 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`bounded`](tests/bounded) | runtime | Tests bounded lists and strings (MaxLen, SW-19) through generated server and client code |
 | [`bounded_api`](tests/bounded_api) | runtime | Bounded lists and strings (MaxLen, SW-19) in every position of an API |
 | [`calloop_server`](tests/calloop_server) | runtime | Tests of ww_calloop (SRV-70): wire_weaver_server on a calloop loop, WebSocket and UDP clients, shutdown |
+| [`capture`](examples/capture) | runtime | The logic analyzer example simulated on a PC over WebSocket, and its host side |
+| [`capture_api`](examples/capture_api) | runtime | API of the logic analyzer example: a counted stream of edges, a reliable recording and batched observing |
+| [`capture_py`](examples/capture_py) | runtime | Python scripts of the logic analyzer example, with wire_weaver_py of this checkout as the `wire_weaver` module |
 | [`cfg_variants`](tests/cfg_variants) | runtime | Tests #[cfg] enum variants (DER-8) across a host and a firmware build with different features |
 | [`cfg_variants_api`](tests/cfg_variants_api) | runtime | An API with #[cfg] enum variants (DER-8); tests/cfg_variants_narrow_api has the firmware's narrower build |
 | [`cfg_variants_narrow_api`](tests/cfg_variants_narrow_api) | runtime | The firmware build of the #[cfg] enum variants API (DER-8): same source as cfg_variants_api, without wide/float |

@@ -4789,6 +4789,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4847,34 +4851,7 @@
   <span class="md-ellipsis">
     
   
-  Versions and wire lines
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api/versioning/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Versioning
+  Versions and #[since]
 
     
   </span>
@@ -4928,7 +4905,61 @@
   <span class="md-ellipsis">
     
   
-  What can change
+  Rules for data types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evolution/rules_api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules for APIs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evolution/rules_settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules for stored settings
 
     
   </span>
@@ -4955,7 +4986,34 @@
   <span class="md-ellipsis">
     
   
-  The evolution checker
+  The checker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evolution/checking_every_commit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Checking every commit
 
     
   </span>
@@ -4982,7 +5040,7 @@
   <span class="md-ellipsis">
     
   
-  Finding snapshots
+  Snapshots
 
     
   </span>
@@ -5036,7 +5094,7 @@
   <span class="md-ellipsis">
     
   
-  A host for several wire lines
+  Several wire lines
 
     
   </span>
@@ -9491,11 +9549,11 @@ path; refused on a wire break unless <code>--accept-breaking</code>. See
 <code>#[derive_shrink_wrap]</code> type and unit marker struct (<code>pub struct Volt;</code>) defined there, in a <code>pub mod</code> at any depth,
 or re-exported from a module with <code>pub use</code> (each known by its path and name, <code>units::Volt</code>) into <code>&lt;path&gt;/api_snapshots/&lt;crate&gt;_&lt;major&gt;_&lt;minor&gt;_&lt;patch&gt;.ron</code>, for example
 <code>ww_gpio/api_snapshots/ww_gpio_0_1_0.ron</code> (in ww_stdlib). Commit the snapshot and never change it afterward.
-A crate with several API roots (a <code>[package.metadata.wire_weaver.roots]</code> table, <a href="../evolution/versions/#several-lines-in-one-crate">several lines in one
+A crate with several API roots (a <code>[package.metadata.wire_weaver.roots]</code> table, <a href="../evolution/multi_line_host/#several-lines-in-one-crate">several lines in one
 crate</a>) gets a snapshot per root instead,
 <code>&lt;path&gt;/api_snapshots/&lt;crate&gt;_&lt;major&gt;_&lt;minor&gt;_&lt;patch&gt;.&lt;module path&gt;.&lt;Trait&gt;@w&lt;line&gt;.&lt;revision&gt;.ron</code>
 (<code>multi_root_api_0_1_0.wire_v2.Thermo@w2.1.ron</code>): the root and what it reaches, saved only when the root changed
-(<a href="../evolution/checker_tool/#several-api-roots-in-one-crate">Several API roots in one crate</a>).
+(<a href="../evolution/checking_every_commit/#a-crate-with-several-roots">Several API roots in one crate</a>).
 It is a regular API bundle in RON: the root is named after the crate and has one nested trait resource per trait,
 definitions from this crate are included, and traits and types from other crates are only referenced by crate
 version, path and name, and signature. Save a snapshot of each of those crates too.</p>
@@ -9530,10 +9588,10 @@ bumped enough since the previous version's snapshot (<code>--force</code> saves 
 snapshot and fails if the version is not bumped enough for what changed (breaking position for breaking changes,
 compatible position for anything else, doc comments included), naming the rule each breaking change breaks; with
 <code>--strict</code> a crate without a snapshot fails too. A crate with several API roots is checked root by root, each
-against its own latest snapshot, and <code>ww api save</code> records a root removed from the <code>roots</code> table (<a href="../evolution/checker_tool/#checking-each-root">checking each
+against its own latest snapshot, and <code>ww api save</code> records a root removed from the <code>roots</code> table (<a href="../evolution/checking_every_commit/#a-crate-with-several-roots">checking each
 root</a>). An API crate runs the same check from its own test, see
-<a href="../evolution/checker_tool/#checking-at-every-commit">checking at every commit</a>. <code>ww api diff &lt;path&gt;</code> compares the same versions and
-lists every change, doc comments included, see <a href="../evolution/checker_tool/#listing-all-changes">listing all changes</a>.</p>
+<a href="../evolution/checking_every_commit/">checking at every commit</a>. <code>ww api diff &lt;path&gt;</code> compares the same versions and
+lists every change, doc comments included, see <a href="../evolution/checker_tool/#listing-every-change">listing all changes</a>.</p>
 <p>Current limitations, same as for codegen: traits are only found in <code>src/lib.rs</code>, a dependency reached through another
 crate's re-export is only resolved for the ones <code>wire_weaver</code> re-exports (<code>ww_version</code>, <code>shrink_wrap</code>), and crates
 with a workspace-inherited version can't be loaded.</p>
@@ -10732,7 +10790,7 @@ is. <code>--json</code> output is not affected: JSON's own string escaping alrea
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932784">wire_weaver 0.6.0 · b0c54f4 · built 2026-11-29 06:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

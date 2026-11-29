@@ -19,7 +19,7 @@
         <link rel="prev" href="../../std_library/ww_numeric/">
       
       
-        <link rel="next" href="../../api/versioning/">
+        <link rel="next" href="../../std_library/ww_version/">
       
       
         
@@ -30,7 +30,7 @@
     
     
       
-        <title>Versions and wire lines - WireWeaver</title>
+        <title>Versions and #[since] - WireWeaver</title>
       
     
     
@@ -125,7 +125,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Versions and wire lines
+              Versions and #[since]
             
           </span>
         </div>
@@ -4814,6 +4814,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4884,7 +4888,7 @@
   <span class="md-ellipsis">
     
   
-  Versions and wire lines
+  Versions and #[since]
 
     
   </span>
@@ -4901,7 +4905,7 @@
   <span class="md-ellipsis">
     
   
-  Versions and wire lines
+  Versions and #[since]
 
     
   </span>
@@ -4927,18 +4931,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#your-apis-version" class="md-nav__link">
+  <a href="#two-versions-for-two-jobs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Your API's version
+        Two versions for two jobs
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Your API&#x27;s version">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-wire-version" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -4948,8 +4951,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#what-link-setup-decides" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -4959,20 +4962,32 @@
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
       
         <li class="md-nav__item">
-  <a href="#since" class="md-nav__link">
+  <a href="#since-what-an-older-device-has" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>#[since]</code>
+        <code>#[since]</code>: what an older device has
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="#[since]: what an older device has">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-markers-compare" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How markers compare
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -5000,10 +5015,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#api-model" class="md-nav__link">
+  <a href="#the-api-model" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        API model
+        The API model
       </span>
     </span>
   </a>
@@ -5027,41 +5042,13 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#several-lines-in-one-crate" class="md-nav__link">
+  <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Several lines in one crate
+        Where to go next
       </span>
     </span>
   </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#below-your-api" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Below your API
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Below your API">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#the-ww-hub-and-version-skew" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        The ww hub and version skew
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -5069,33 +5056,6 @@
   
 </nav>
       
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../api/versioning/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Versioning
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -5142,7 +5102,61 @@
   <span class="md-ellipsis">
     
   
-  What can change
+  Rules for data types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rules_api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules for APIs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rules_settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules for stored settings
 
     
   </span>
@@ -5169,7 +5183,34 @@
   <span class="md-ellipsis">
     
   
-  The evolution checker
+  The checker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../checking_every_commit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Checking every commit
 
     
   </span>
@@ -5196,7 +5237,7 @@
   <span class="md-ellipsis">
     
   
-  Finding snapshots
+  Snapshots
 
     
   </span>
@@ -5250,7 +5291,7 @@
   <span class="md-ellipsis">
     
   
-  A host for several wire lines
+  Several wire lines
 
     
   </span>
@@ -8669,18 +8710,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#your-apis-version" class="md-nav__link">
+  <a href="#two-versions-for-two-jobs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Your API's version
+        Two versions for two jobs
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Your API&#x27;s version">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-wire-version" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8690,8 +8730,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#what-link-setup-decides" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8701,20 +8741,32 @@
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
       
         <li class="md-nav__item">
-  <a href="#since" class="md-nav__link">
+  <a href="#since-what-an-older-device-has" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>#[since]</code>
+        <code>#[since]</code>: what an older device has
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="#[since]: what an older device has">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-markers-compare" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How markers compare
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -8742,10 +8794,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#api-model" class="md-nav__link">
+  <a href="#the-api-model" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        API model
+        The API model
       </span>
     </span>
   </a>
@@ -8769,41 +8821,13 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#several-lines-in-one-crate" class="md-nav__link">
+  <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Several lines in one crate
+        Where to go next
       </span>
     </span>
   </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#below-your-api" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Below your API
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Below your API">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#the-ww-hub-and-version-skew" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        The ww hub and version skew
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -8901,6 +8925,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -8949,102 +8977,127 @@
   
 
 
-<h1 id="versions-and-wire-lines">Versions and wire lines<a class="headerlink" href="#versions-and-wire-lines" title="Permanent link">&para;</a></h1>
-<p>A device and a host meet in link setup. Before either sends a single request, they have to decide whether they can
-understand each other at all. This page is about how WireWeaver makes that decision, and about the versions you
-write so that it can. <a href="../../basic/changing_your_api/">Changing your API</a> has the short version; <a href="../rules/">what can change</a> lists which
-change is compatible.</p>
-<h2 id="your-apis-version">Your API's version<a class="headerlink" href="#your-apis-version" title="Permanent link">&para;</a></h2>
-<p>An API has two versions, for two jobs:</p>
-<ul>
-<li>The <strong>crate version</strong> is Cargo's: SemVer for the Rust code built against the API crate. A Rust-only break (a
-  trailing argument with a default, a <code>#[flatten]</code> promotion, see <a href="../rules/#arguments">arguments</a>) bumps its breaking
-  position, a wire-compatible addition its compatible one (patch before 1.0, minor after).</li>
-<li>The <strong>wire version</strong> is what devices and hosts decide on: link setup connects a device and a host of the same API
-  on the same wire line, whatever their crate versions, and refuses another line.</li>
-</ul>
-<p>The two move apart on purpose. A new trailing argument with a default keeps every byte, so old and new talk, yet
-every handler and client call changes its signature. A field widened from <code>u8</code> to <code>u16</code> compiles everywhere, yet
-breaks the wire. One version could not say both.</p>
-<p>Name and version of the user API crate are still sent during link setup, for display (<code>DeviceApiInfo</code>, logs,
-<code>PeerVersion</code> on the device), and the crate name tells APIs apart: a host whose client was generated from another API
-crate is refused. Nothing decides on the crate version's numbers.</p>
-<h3 id="the-wire-version">The wire version<a class="headerlink" href="#the-wire-version" title="Permanent link">&para;</a></h3>
-<p>The API crate declares its wire version in its <code>Cargo.toml</code>, next to the crate version. It is said "wire 2.3": line
-2, revision 3.</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[package]</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;blinky_api&quot;</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.4.1&quot;</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="k">[package.metadata.wire_weaver]</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">wire</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;w2.3&quot;</span>
+<h1 id="versions-and-since">Versions and <code>#[since]</code><a class="headerlink" href="#versions-and-since" title="Permanent link">&para;</a></h1>
+<p><a href="../../basic/changing_your_api/">Changing your API</a> gave blinky one new method and two new versions. This chapter
+explains what those versions decide, and what <code>#[since]</code> tells a host that meets an older device. It also covers the
+design line, where an API lives before its first release.</p>
+<p>The chapters of this part follow one API through its whole life: a temperature logger in <a aria-describedby="vz-card-file-tests-thermo-api-src-lib-rs-28bc61" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-thermo-api-src-lib-rs-28bc61" href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/tests/thermo_api/src/lib.rs"><code>tests/thermo_api/src/lib.rs</code></a>. It
+went through three <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire lines</a> and seven released crate versions, and the repository keeps a
+<a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> of each. The simulated firmware of every line is in <a aria-describedby="vz-card-file-tests-thermo-devices-src-lib-rs-0ef589" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-thermo-devices-src-lib-rs-0ef589" href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/tests/thermo_devices/src/lib.rs"><code>tests/thermo_devices/src/lib.rs</code></a>, and a host driver that
+talks to all of them is in <a aria-describedby="vz-card-file-tests-thermo-src-lib-rs-ee4473" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-thermo-src-lib-rs-ee4473" href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/tests/thermo/src/lib.rs"><code>tests/thermo/src/lib.rs</code></a>. Run the driver's tests to see every line connect:</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span><span class="nf">cargo</span><span class="w"> </span><span class="nt">nextest</span><span class="w"> </span><span class="nt">run</span><span class="w"> </span><span class="na">-p</span><span class="w"> </span>thermo
 </span></code></pre></div>
-<ul>
-<li>A wire-compatible addition bumps the revision (<code>w2.3</code> -&gt; <code>w2.4</code>), a wire break the line (<code>w3.0</code>).</li>
-<li>A new API starts at <code>w0.0</code>, the <a href="#w0-the-design-line">design line</a>, and its first release at <code>w1.0</code>.</li>
-<li>The <code>w</code> is part of the notation everywhere, so a crate version can't be taken for one: <code>2.3</code>, <code>w2.3.0</code> and <code>0.2.0</code>
-  are refused.</li>
-<li>The <code>#[ww_api_root]</code> trait gets a <code>*_WIRE_VERSION: ww_version::WireVersion</code> const next to its <code>*_FULL_GID</code>.</li>
-<li>Every crate whose traits or types cross the wire declares its wire version the same way: <code>ww_stdlib</code> crates too,
-  and the foundation crates below them (<a href="../crate_layers/">crate layers</a>).</li>
-</ul>
-<p>A test crate (<code>publish = false</code>) may give the wire version in the attribute instead, <code>#[ww_api_root(wire = "w2.3")]</code>:
-several roots in one crate standing for different lines, as in a test of two lines talking (EVO-31). The attribute is
-refused in a crate that can be published, and when the crate's <code>Cargo.toml</code> declares a different one.</p>
-<p>A full client needs the wire version of its root: <code>ww_codegen!</code> stops with an error naming the fix when the root
-trait is a plain <code>#[ww_trait]</code>.</p>
-<h3 id="what-link-setup-decides">What link setup decides<a class="headerlink" href="#what-link-setup-decides" title="Permanent link">&para;</a></h3>
-<p>Link setup decides on the line (EVO-25): <code>DeviceInfo</code> carries the device's wire version, <code>LinkSetup</code> the host's.</p>
-<ul>
-<li>The same line connects, whatever the revisions: a <code>w2.4</code> host talks to a <code>w2.3</code> device and the other way round.
-  Items newer than the device's revision are refused by the host, see <a href="#since"><code>#[since]</code></a>.</li>
-<li>Another line is refused on both sides: the host with <code>Error::IncompatibleDeviceProtocol</code>, which names both lines and
-  who should update, the device with <code>Disconnect(IncompatibleVersion)</code>.</li>
-<li>A host without generated code (the dynamic client, <code>ww</code>, Python) works from the device's introspection data and
-  connects to any line.</li>
-<li>A device or host that doesn't say its wire version (built before it existed) is refused by a generated peer.</li>
-</ul>
-<p>A host that has to talk to devices of several lines bundles one client per line: see
-<a href="../multi_line_host/">a host for several wire lines</a>.</p>
-<h2 id="since"><code>#[since]</code><a class="headerlink" href="#since" title="Permanent link">&para;</a></h2>
-<p>Inside a line, a newer host meets older devices all the time. <code>#[since = "w2.4"]</code> is the wire revision that added a
-resource, field or variant, so the host can tell what an older device has:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[ww_api_root]</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">BlinkyApi</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="cp">#[effect(actuate)]</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">led_on</span><span class="p">();</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="cp">#[since = </span><span class="s">&quot;w2.4&quot;</span><span class="cp">]</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="cp">#[effect(actuate)]</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">led_toggle</span><span class="p">();</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">}</span>
+<h2 id="two-versions-for-two-jobs">Two versions for two jobs<a class="headerlink" href="#two-versions-for-two-jobs" title="Permanent link">&para;</a></h2>
+<p>An API crate carries two versions. The <strong>crate version</strong> is Cargo's: it follows SemVer for the Rust code built
+against the crate. The <strong><a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a></strong> is what devices and hosts compare when they connect. Link setup connects a
+device and a host on the same wire line, whatever their crate versions, and refuses another line.</p>
+<p>The two move apart on purpose. A new trailing argument with a default keeps every byte, so old and new devices still
+talk, yet every call and every handler changes its signature. A field widened from <code>u8</code> to <code>u16</code> compiles everywhere,
+yet breaks the wire. One version number could not say both.</p>
+<p>The crate's name and version still travel in link setup, for display in logs and tools. The name also tells APIs
+apart: a host whose client was generated from another API crate is refused. Nothing decides on the crate version's
+numbers.</p>
+<h2 id="the-wire-version">The wire version<a class="headerlink" href="#the-wire-version" title="Permanent link">&para;</a></h2>
+<p>An API crate with one root declares its wire version in its <code>Cargo.toml</code>. The thermometer of the Basic part is at the
+first revision of line 1:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">[package.metadata.wire_weaver]</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">wire</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;w1.0&quot;</span>
 </span></code></pre></div>
-<p>A host refuses to call a resource marked newer than the connected device's wire version, with
-<code>Error::OlderProtocol</code>, before sending anything (see <code>examples/blinky_api_evolved</code>). A crate version there
-(<code>#[since = "0.2.0"]</code>, the form before wire versions) is refused with a hint.</p>
-<p>Wire versions are compared by line, then revision: the device has the item when its wire version is at least the
-marker's.</p>
+<p>The notation is <code>wL.R</code>: line <code>L</code>, revision <code>R</code>. A wire-compatible addition bumps the revision, from <code>w1.0</code> to <code>w1.1</code>.
+A wire break starts the next line at <code>w2.0</code>. The <code>w</code> belongs to the notation, so a crate version can never be taken
+for a wire version: <code>1.0</code>, <code>w1.0.0</code> and <code>0.1.0</code> are refused.</p>
+<p>Codegen turns the declaration into a constant next to the API root, <code>THERMO_WIRE_VERSION</code>, beside <code>THERMO_FULL_GID</code>
+with the crate's name and version. Firmware passes both to its link configuration, as blinky's does in
+<a aria-describedby="vz-card-file-examples-blinky-device-src-lib-rs-24226c" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-device-src-lib-rs-24226c" href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/examples/blinky_device/src/lib.rs"><code>examples/blinky_device/src/lib.rs</code></a>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// The link configuration a transport needs to serve this API.</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">link_config</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">LinkConfig</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">LinkConfig</span><span class="p">::</span><span class="n">new</span><span class="p">(</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">        </span><span class="n">blinky_api</span><span class="p">::</span><span class="n">BLINKY_API_FULL_GID</span><span class="p">,</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="n">blinky_api</span><span class="p">::</span><span class="n">BLINKY_API_WIRE_VERSION</span><span class="p">,</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">        </span><span class="n">api_impl</span><span class="p">::</span><span class="n">api_hash</span><span class="p">(),</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="n">api_impl</span><span class="p">::</span><span class="n">image_facts</span><span class="p">(),</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="n">ww_client_server</span><span class="p">::</span><span class="n">COMPACT_VERSION</span><span class="p">,</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="p">)</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>A generated client takes its own pair from the same constants. A full client needs the root's wire version, so
+<code>ww_codegen!</code> stops with an error when the root trait is a plain <code>#[ww_trait]</code>.</p>
+<p>Every crate whose traits or types cross the wire declares a wire version the same way, standard library crates
+included. <a href="../crate_layers/">Crate layers</a> shows how those versions stack.</p>
+<h2 id="what-link-setup-decides">What link setup decides<a class="headerlink" href="#what-link-setup-decides" title="Permanent link">&para;</a></h2>
+<p>When a host connects, the device reports its wire version and the host sends its own. Link setup then decides on the
+line alone:</p>
 <ul>
-<li>On one line, that is the revision that added the item: a <code>w2.5</code> device has an item marked <code>w2.4</code> and not one marked
-  <code>w2.6</code>.</li>
-<li>A new line (<code>w2.5</code> -&gt; <code>w3.0</code>) counts every older marker as present: an item marked <code>w2.4</code> is callable on a <code>w3.0</code>
-  device. Keep the markers as they are on a new line, don't rewrite them. Whether an item survived the break is not
-  the marker's to say: an item the new line removed is reported from the device's introspection data
-  (<code>Error::NotImplementedByDevice</code>).</li>
+<li><strong>The same line connects, whatever the revisions.</strong> A <code>w2.4</code> host talks to a <code>w2.3</code> device and the other way
+  round. The host refuses items that are newer than the device, as the next section shows.</li>
+<li><strong>Another line is refused on both sides.</strong> The host fails with <code>Error::IncompatibleDeviceProtocol</code>, which names
+  both lines and who should update. The device answers <code>Disconnect(IncompatibleVersion)</code>.</li>
+<li><strong>A host without generated code connects to any line.</strong> The dynamic client, <code>ww</code> and Python work from the device's
+  <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data, so they need no wire version of their own.</li>
 </ul>
-<p>The host knows the device's wire version from link setup (<code>DeviceInfo</code>, EVO-25), and from its introspection data when
-the device says nothing there; only a device from before wire versions leaves <code>#[since]</code> unchecked.</p>
-<p>A marker names a revision of the crate that declares the item, not of the API root. A trait from a <code>ww_stdlib</code> crate
-(<code>ww_impl!(board: ww_board_info::BoardInfo)</code>) carries that crate's markers, compared with the device's wire version of
-that crate (<code>[package.metadata.wire_weaver] wire = ..</code> in its <code>Cargo.toml</code>, see
-<a href="../crate_layers/#layer-2-ww_stdlib">crate layers</a>). They need the device's introspection data; link setup carries only
-the root's wire version.</p>
-<p>A marker newer than the API's own wire version is a mistake (the item would be refused on every device of this
-version); the <a href="../checker_tool/">evolution checker</a> fails on it.</p>
+<p>A host that must talk to devices of several lines carries one client per line.
+<a href="../multi_line_host/">Several wire lines</a> builds such a host.</p>
+<h2 id="since-what-an-older-device-has"><code>#[since]</code>: what an older device has<a class="headerlink" href="#since-what-an-older-device-has" title="Permanent link">&para;</a></h2>
+<p>Inside a line, a newer host meets older devices all the time. <code>#[since = "w1.1"]</code> names the wire revision that added
+a resource, a field or a variant, so that the host can tell what an older device has. Line 1 of the temperature
+logger gained two resources after its first release, <code>calibrate</code> in w1.1 and <code>uptime</code> in w1.2:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#[ww_api_root]</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="cp">#[effect(edit)]</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Thermo</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="sd">/// How often the device samples while `mode` is `Continuous`. `Busy` while a triggered sample is running.</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_rate</span><span class="p">(</span><span class="n">rate</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="n">Hertz</span><span class="p">,</span><span class="w"> </span><span class="n">One</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1000</span><span class="o">&gt;&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">RateError</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="sd">/// Takes one sample now, whatever the mode.</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">read_once</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Sample</span><span class="p">;</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">mode</span><span class="p">:</span><span class="w"> </span><span class="nc">Mode</span><span class="p">);</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="sd">/// Amplifier gain, observable: the device changes it itself on overload.</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="o">+</span><span class="n">observe</span><span class="w"> </span><span class="n">gain</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="n">Ratio</span><span class="p">,</span><span class="w"> </span><span class="n">One</span><span class="p">,</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="o">&gt;&gt;</span><span class="p">);</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">    </span><span class="sd">/// Samples while `mode` is `Continuous`, one per trigger while `Triggered`.</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">    </span><span class="fm">stream!</span><span class="p">(</span><span class="n">samples</span><span class="p">:</span><span class="w"> </span><span class="nc">Sample</span><span class="p">);</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">    </span><span class="sd">/// Commands for the sampler, in order.</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">    </span><span class="fm">sink!</span><span class="p">(</span><span class="n">commands</span><span class="p">:</span><span class="w"> </span><span class="nc">Command</span><span class="p">);</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">    </span><span class="sd">/// Input channels, 0-based on the wire.</span>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">channel</span><span class="p">[]:</span><span class="w"> </span><span class="nc">Channel</span><span class="p">);</span>
+</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">    </span><span class="sd">/// The status LED, a stand-in for a `ww_stdlib` trait every line shares.</span>
+</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">indication</span><span class="p">:</span><span class="w"> </span><span class="nc">Indication</span><span class="p">);</span>
+</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w">    </span><span class="sd">/// Adds `offset` to every sample from now on. Added in w1.1.</span>
+</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="w">    </span><span class="cp">#[since = </span><span class="s">&quot;w1.1&quot;</span><span class="cp">]</span>
+</span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">calibrate</span><span class="p">(</span><span class="n">offset</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="n">Kelvin</span><span class="p">,</span><span class="w"> </span><span class="n">Centi</span><span class="p">,</span><span class="w"> </span><span class="kt">i16</span><span class="o">&gt;</span><span class="p">);</span>
+</span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="w">    </span><span class="sd">/// Time since boot. Added in w1.2.</span>
+</span><span id="__span-3-23"><a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="w">    </span><span class="cp">#[since = </span><span class="s">&quot;w1.2&quot;</span><span class="cp">]</span>
+</span><span id="__span-3-24"><a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">uptime</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="n">Second</span><span class="p">,</span><span class="w"> </span><span class="n">One</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">);</span>
+</span><span id="__span-3-25"><a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>A host refuses to call a resource that is newer than the connected device. The refusal happens before anything is
+sent, so the device never sees a request it can't decode. Here the line 1 client calls <code>calibrate</code> on firmware that
+is still at w1.0, in <a aria-describedby="vz-card-file-tests-thermo-tests-book-rs-477825" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-thermo-tests-book-rs-477825" href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/tests/thermo/tests/book.rs"><code>tests/thermo/tests/book.rs</code></a>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="p">::</span><span class="o">&lt;</span><span class="n">Kelvin</span><span class="p">,</span><span class="w"> </span><span class="n">Centi</span><span class="p">,</span><span class="w"> </span><span class="kt">i16</span><span class="o">&gt;</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="mi">250</span><span class="p">);</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="n">calibrate</span><span class="p">(</span><span class="n">offset</span><span class="p">).</span><span class="n">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="n">unwrap_err</span><span class="p">();</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;calibrate: {e}&quot;</span><span class="p">);</span>
+</span></code></pre></div>
+<div class="language-ww highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>calibrate: Connected device <span class="nn">thermo_api</span><span class="p">@</span><span class="m">2.0.0</span> has thermo_api at wire <span class="m">w1.0</span>, the operation needs <span class="m">w1.1</span> or newer
+</span></code></pre></div>
+<p>The error is <code>Error::OlderProtocol</code>. The same client calls <code>read_once</code> on that firmware without trouble, since that
+method was there from w1.0.</p>
+<h3 id="how-markers-compare">How markers compare<a class="headerlink" href="#how-markers-compare" title="Permanent link">&para;</a></h3>
+<p>A device has an item when its wire version is at least the item's marker. Wire versions compare by line first, then
+by revision:</p>
+<ul>
+<li><strong>On one line</strong>, the marker is the revision that added the item. A <code>w1.2</code> device has an item marked <code>w1.1</code>, and
+  not one marked <code>w1.3</code>.</li>
+<li><strong>On a later line</strong>, every older marker counts as present. An item marked <code>w1.1</code> is callable on a <code>w2.0</code> device.
+  Keep the markers as they are when you start a new line; don't rewrite them.</li>
+</ul>
+<p>Whether an item survived a break is not the marker's to say. When a new line removed an item, the host finds out from
+the device's introspection data and fails with <code>Error::NotImplementedByDevice</code>.</p>
+<p>A marker names a revision of the crate that declares the item, not of the API root. A trait from a standard library
+crate carries that crate's markers, which are compared with the device's wire version of that crate. Those versions
+come with the device's introspection data, since link setup carries only the root's.</p>
+<p>A marker newer than the API's own wire version is always a mistake: the item would be refused on every device of
+this version. The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> fails on it, and also on a crate version written as a marker
+(<code>#[since = "0.2.0"]</code>).</p>
 <h2 id="which-bump-a-change-needs">Which bump a change needs<a class="headerlink" href="#which-bump-a-change-needs" title="Permanent link">&para;</a></h2>
-<p>The wire version and the crate version are bumped apart, each for what it describes: the wire version for what
-devices and hosts of the two versions can still say to each other, the crate version for Rust code (Cargo SemVer).
-The <a href="../checker_tool/#two-bumps-the-wire-and-the-crate">evolution checker</a> derives both from one comparison and fails
-when either is not bumped enough:</p>
+<p>Each kind of change needs its own pair of bumps. The wire version follows what devices and hosts of the two versions
+can still say to each other. The crate version follows what Rust code can still compile against:</p>
 <table>
 <thead>
 <tr>
@@ -9055,7 +9108,7 @@ when either is not bumped enough:</p>
 </thead>
 <tbody>
 <tr>
-<td><a href="#doc-comments">doc comments</a> only</td>
+<td>doc comments only</td>
 <td>none</td>
 <td>compatible</td>
 </tr>
@@ -9075,138 +9128,143 @@ when either is not bumped enough:</p>
 <td>breaking</td>
 </tr>
 <tr>
-<td>a wire break (removed, moved, a type changed, a bound narrowed)</td>
+<td>a wire break: removed, moved, a type changed, a bound narrowed</td>
 <td><code>w2.3</code> -&gt; <code>w3.0</code></td>
 <td>breaking</td>
 </tr>
 <tr>
-<td>a dependency at a newer revision of its wire line</td>
+<td>a dependency at a newer revision of its line</td>
 <td><code>w2.3</code> -&gt; <code>w2.4</code></td>
-<td>as its changes</td>
+<td>as its change</td>
 </tr>
 <tr>
-<td>a dependency on a new wire line</td>
+<td>a dependency on a new line</td>
 <td><code>w2.3</code> -&gt; <code>w3.0</code></td>
 <td>breaking</td>
 </tr>
 </tbody>
 </table>
-<p>"Compatible" is the crate's patch before 1.0 and minor after, "breaking" minor before 1.0 and major after. A bigger
-bump than needed is always accepted, so a new line by hand for a change of meaning the checker can't see stays
-allowed. A wire version may not go back, and a crate that declared one keeps declaring it.</p>
-<p>The API crate's dependencies are part of this contract: upgrading a <code>ww_stdlib</code> crate or <code>shrink_wrap</code> to a
-wire-incompatible version, or <a href="#api-model">the API model</a>, is a breaking change of the user API too.</p>
+<p>"Compatible" is the crate's patch position before 1.0 and its minor position after. "Breaking" is the minor position
+before 1.0 and the major position after. A bigger bump than needed is always accepted, so you can start a new line by
+hand for a change of meaning that no checker can see. A wire version never goes back.</p>
+<p>The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> derives both bumps from one comparison, as <a href="../checker_tool/">The checker</a> shows. The rules
+behind each row are in <a href="../rules/">Rules for data types</a> and <a href="../rules_api/">Rules for APIs</a>.</p>
 <h3 id="doc-comments">Doc comments<a class="headerlink" href="#doc-comments" title="Permanent link">&para;</a></h3>
-<p>Doc comments on traits, resources and types are not part of the wire format, but they carry meaning the code can't
-express (what a value means, its limits, when to use what). They are shipped in introspection data and in
-<a href="../../cli_reference/#ww-api">crate snapshots</a>, so a <abbr title="graphical user interface">GUI</abbr> or CLI can show them. A released version's snapshot never
-changes, so a doc-only change is still a new version: bump the compatible position (patch before 1.0, minor after),
-as for a wire-compatible addition. Devices with the old version keep connecting, and tools can tell that improved
-docs are available. <code>ww api save</code> refuses to overwrite a snapshot with changed docs, and the
-<a href="../checker_tool/">evolution checker</a> requires the compatible bump.</p>
-<p>This is about an API's own doc comments. A trait or type of another crate that the API uses is named in its snapshot
-and in a device's introspection data by its shape signature, which leaves docs out (EVO-69,
-<a href="../inside_the_checker/#doc-comments-of-a-dependency-evo-69">shape and docs</a>). When only that dependency's docs
-change, the API is the same, and the checker says so in a <code>note:</code> line, never an error or a bump. A device rebuilt
-with other docs and the same API connects as the same API, and the client logs "documentation updated".</p>
-<h3 id="api-model">API model<a class="headerlink" href="#api-model" title="Permanent link">&para;</a></h3>
-<p>The API model (<code>ww_client_server</code>, the request and event encoding every generated server and client speaks) is part
-of the compatibility equation too: the API can't move to a new model version without a breaking change of its own.</p>
-<p>E.g., if <code>user_device_api</code> 0.1.0 depends on <code>ww_client_server</code> 0.4.0 and a new major version of <code>ww_client_server</code>
-comes out (0.5.0), then <code>user_device_api</code> must be bumped to 0.2.0 to use the newer API model. This should only happen
-to add new features though, and if the previous version does all it is supposed to, there might not be a need to
-upgrade.</p>
+<p>Doc comments don't change a byte on the wire, yet they carry meaning the code can't express: what a value means, its
+limits, when to use which method. They travel in introspection data and in snapshots, so that <code>ww</code> and other tools
+can show them. A released snapshot never changes, so a change of docs alone is still a new version with the
+compatible crate bump. Devices of the old version keep connecting, and tools can tell that better docs exist.</p>
+<p>This holds for the API's own doc comments. A trait or type of another crate is named in a snapshot by a signature
+that leaves its docs out. When only that dependency's docs change, the API is the same, and the checker says so in a
+<code>note:</code> line.</p>
+<h3 id="the-api-model">The API model<a class="headerlink" href="#the-api-model" title="Permanent link">&para;</a></h3>
+<p>Every generated server and client encodes requests and events the same way, as the <code>ww_client_server</code> crate defines.
+This <strong>API model</strong> is part of the contract too. Moving an API to a new major version of the model is a breaking change
+of the API. A device whose API does everything it should can stay on the model it has.</p>
 <h2 id="w0-the-design-line">w0, the design line<a class="headerlink" href="#w0-the-design-line" title="Permanent link">&para;</a></h2>
-<p>While an API is still being designed, every snapshot and every rule above would only get in the way. Line 0 is for
-that (EVO-41): breaks are accepted without a new line, and nothing is kept that would hold the API to its earlier
-shape. A first release moves it to <code>w1.0</code>, and from there every rule above applies.</p>
+<p>While an API is still being designed, snapshots and bump rules only get in the way. The <strong><a aria-describedby="vz-card-term-design-line-86ee5b" class="vz-ref vz-term" data-vz-card="vz-card-term-design-line-86ee5b" href="/glossary/#term-design-line">design line</a></strong>, line 0,
+is for that time. Breaks are accepted without a new line, and nothing is kept that would hold the API to an earlier
+shape. A new API starts at <code>w0.0</code>; its first release moves to <code>w1.0</code>, and from there every rule of this part applies.</p>
+<p>On the design line the tools behave differently:</p>
 <ul>
-<li><code>ww api save</code> keeps no snapshot of a crate or root on <code>w0.x</code> and says why. Moving to <code>w1.0</code> saves the first one.</li>
-<li><code>ww api check</code> and the crate's evolution test pass on w0, with <code>strict</code> and <code>require_current</code> too. Against a
-  snapshot that exists (one kept from before, or <code>--against</code>) they list what differs as information and ask for no
-  bump.</li>
-<li><code>#[since]</code> on w0 is a compile error: revisions mean nothing there. A type shared with released lines of one crate
-  (<a href="#several-lines-in-one-crate">several lines</a>) keeps their revisions; one naming line 0 is refused.</li>
-<li>Link setup takes a device of any w0 revision. A client then needs the device's introspection data whenever the API
-  hashes differ: it compares every resource, as on any line, and refuses per call what differs. Without that data it
-  refuses every call into its API with <code>Error::DesignLineUnchecked</code>, since a revision tells nothing on w0. Equal
-  hashes need nothing more: the hash is over the device's own introspection bytes.</li>
-<li><code>ww api check</code> and <code>ww api save</code> warn when a crate that can be published (no <code>publish = false</code>) has a root on w0:
-  others would build on an API that may still break. Move it to <code>w1.0</code> before publishing.</li>
+<li><code>ww api save</code> keeps no snapshot and says why. Moving to <code>w1.0</code> saves the first one.</li>
+<li><code>ww api check</code> and the crate's evolution test pass, also in their strict modes. Against a snapshot that exists,
+  they list the differences as information and ask for no bump.</li>
+<li><code>#[since]</code> is a compile error, since revisions mean nothing there.</li>
+<li>Link setup takes a device of any <code>w0</code> revision. When the API hashes differ, the client needs the device's
+  introspection data and refuses per call what differs. Without that data it refuses every call with
+  <code>Error::DesignLineUnchecked</code>.</li>
+<li><code>ww api check</code> and <code>ww api save</code> warn when a crate that can be published has a root on <code>w0</code>. Others would build on
+  an API that may still break, so move it to <code>w1.0</code> before publishing.</li>
 </ul>
-<p><code>ww api scaffold</code> suggests <code>w0.0</code> for an API that declares no wire version. Keep devices with a w0 API to the bench:
-any build of it may break any other.</p>
-<h2 id="several-lines-in-one-crate">Several lines in one crate<a class="headerlink" href="#several-lines-in-one-crate" title="Permanent link">&para;</a></h2>
-<p>A break starts a new line, but the devices on the old line are still out there. Rather than a crate per line, one
-API crate can hold every wire line still in use, one <code>#[ww_api_root]</code> per module, with the types and sub-traits the
-lines share unchanged in a module of their own (EVO-37, <code>tests/multi_root_api</code>):</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>src/lib.rs        pub mod common; pub mod wire_v1; pub mod wire_v2;
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>src/common.rs     types and #[ww_trait]s every line uses as they are
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>src/wire_v1.rs    #[ww_api_root] pub trait Thermo { .. }   // line 1
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>src/wire_v2.rs    #[ww_api_root] pub trait Thermo { .. }   // line 2
-</span></code></pre></div>
-<p>Each root's wire version is an entry of the <code>roots</code> table, by its module path:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">[package.metadata.wire_weaver.roots]</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="s2">&quot;wire_v1::Thermo&quot;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;w1.2&quot;</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="s2">&quot;wire_v2::Thermo&quot;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;w2.1&quot;</span>
-</span></code></pre></div>
+<p><code>ww api scaffold</code> suggests <code>w0.0</code> for an API that declares no wire version. Keep devices with a design-line API on the
+bench: any build of it may break any other.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A shared type is one Rust type on every line: a host of several lines converts nothing between them.</li>
-<li>The crate version is for Rust only, so one crate version serves firmware of every line it holds. A line leaves the
-  crate when no device runs it any more, a breaking crate bump (<a href="../multi_line_host/#retiring-a-line">retiring a line</a>).</li>
-<li><code>ww_codegen!</code> names a root by its module path, <code>ww_codegen!(thermo_api::wire_v2::Thermo for Client, ..)</code>; with
-  several roots, a bare <code>Thermo</code> or no name is an error listing them. Two roots of one name differ by their line; two
-  traits of one name in one root's tree are refused, since the API model names a trait by crate and name.</li>
-<li>A line's module names the shared types with <code>use super::common::Code;</code> and the shared sub-traits by path,
-  <code>ww_impl!(channel: super::common::Channel)</code>.</li>
-<li>An item of a shared type or trait was added in a revision of each line it is on: <code>#[since = "w1.2, w2.1"]</code> names
-  one revision per line, and each root takes its own line's.</li>
-<li>A host gets one client for a shared sub-trait for all lines, generated once with <code>client = "sub_level"</code> and named by
-  each line's client with <code>sub_levels = [..]</code> (<a href="../multi_line_host/#shared-sub-traits">shared sub-traits</a>, CLT-68).</li>
-<li>Every root needs an entry once the table exists; a crate-level <code>wire = ..</code> stays for a crate with one root and for
-  crates whose traits are reached by global paths (<code>ww_stdlib</code>).</li>
-<li><code>ww api save</code> saves a snapshot per root, and <code>ww api check</code> checks each root against its own latest one
-  (<a href="../checker_tool/#several-api-roots-in-one-crate">several API roots</a>,
-  <a href="../checker_tool/#checking-each-root">checking each root</a>): the crate version is bumped for the root that needs the
-  most, and a root removed from the table is a breaking crate bump, recorded by <code>ww api save</code>.</li>
+<li><a href="../rules/">Rules for data types</a> lists which changes of a type keep the wire.</li>
+<li><a href="../rules_api/">Rules for APIs</a> does the same for methods, properties, streams and traits.</li>
+<li><a href="../checker_tool/">The checker</a> reads both versions and tells you which bump a change needs.</li>
+<li><a href="../multi_line_host/">Several wire lines</a> keeps every line of the temperature logger in one crate and one host.</li>
 </ul>
-<p><code>ww api line new</code> (TOOL-33) adds a line to such a crate, and <a href="../multi_line_host/">a host for several wire lines</a>
-shows the whole shape on a worked example.</p>
-<h2 id="below-your-api">Below your API<a class="headerlink" href="#below-your-api" title="Permanent link">&para;</a></h2>
-<p>Your API's wire version covers your traits and types. Below them, the bytes are shaped by WireWeaver's own layers,
-and those have versions of their own:</p>
-<ul>
-<li><strong>The foundation layers.</strong> <code>shrink_wrap</code>, <code>ww_framer</code>, <code>ww_link</code> and <code>ww_client_server</code> declare a wire line in
-  their <code>Cargo.toml</code> the same way your API does. Its line is the layer's <strong>generation</strong>, a byte in the
-  <a href="../../transport/ww_link/#the-frozen-hello">frozen hello</a> that opens every link (EVO-71). Peers on different
-  generations of a layer fail with <code>Error::IncompatibleGeneration</code> naming the layer, before anything evolvable is
-  read. See <a href="../crate_layers/#generations-from-the-wire-line">crate layers</a>.</li>
-<li><strong><code>ww_stdlib</code> crates</strong> have wire lines of their own, and a dependency on a new line of one is a new line of your
-  API (<a href="#which-bump-a-change-needs">the table above</a>).</li>
-<li><strong>Choices of a firmware image</strong> that are not part of its API travel apart, in <code>ImageFacts</code>
-  (<a href="../rules/#choices-of-one-firmware-image">choices of one firmware image</a>).</li>
-</ul>
-<h3 id="the-ww-hub-and-version-skew">The ww hub and version skew<a class="headerlink" href="#the-ww-hub-and-version-skew" title="Permanent link">&para;</a></h3>
-<p>The <a href="../../transport/hub/#version-skew-and-handover-srv-30">ww hub</a> (SRV-30) sits between programs built with
-different WireWeaver releases and the devices, so it adds rules of its own:</p>
-<ul>
-<li><strong>The preamble is frozen.</strong> Its bytes never change; new fields are new trailer entries (a new tag), which a reader
-  that doesn't know them skips. That is what lets any client and any hub exchange their versions and a clear refusal.</li>
-<li><strong>What the hub serves.</strong> A client says its generations in the preamble (EVO-23, the bytes of its
-  <a href="../../transport/ww_link/#the-frozen-hello">link hello</a>); the hub serves every client whose link, shrink_wrap and API
-  model generations are its own. A wire-compatible change of any of them is invisible to the hub. A breaking one bumps
-  that layer's generation and means: the hub keeps the previous generation's code for a while and lists it in its
-  window, the way a device keeps an old protocol, so programs built before the break keep working through a newer hub
-  until they are rebuilt. A client outside the window is refused (status 4) with its versions and the fix, never
-  served half-way. A client from before the generations is judged by its <code>ww_link</code> and <code>ww_client_server</code> versions by
-  Cargo's SemVer rule (the same major, 0.x: the same minor).</li>
-<li><strong>The user API is end to end.</strong> The hub reads the envelope only, never a user API: a user API change is between the
-  client and the device as without a hub, and the hub doesn't need rebuilding for it.</li>
-<li><strong><code>ww_hub_api</code></strong> evolves like any API crate: additions are wire-compatible (an older hub answers <code>Unimplemented</code>),
-  <code>Hub::info</code> and <code>Hub::handover</code> are frozen.</li>
-<li><strong>Newer replaces older.</strong> A program that can host a newer hub than the running one has it hand over; only a strictly
-  newer <code>ww_hub</code> version replaces an older one, so a PC converges on its newest hub.</li>
-</ul>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-thermo-api-src-lib-rs-28bc61" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/tests/thermo_api/src/lib.rs">tests/thermo_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The API of the multi-line bench (EVO-28, EVO-42), a small temperature logger, with every wire line still in use in</span>
+<span class="sd">//! one crate: [wire_v2] at w2.1 and [wire_v3] at w3.0, one API root each, their wire versions in `Cargo.toml`&#39;s</span>
+<span class="sd">//! `[package.metadata.wire_weaver.roots]`. Line 1 (`wire_v1`, w1.2) is retired: its module stays behind the</span>
+<span class="sd">//! `retired_wire_v1` feature. What more than one line uses unchanged is in [common], one Rust type for every line</span>
+<span class="sd">//! that uses it.</span>
+<span class="sd">//!</span>
+<span class="sd">//! The history: 0.1.0 on `w0`, the design line, which keeps no snapshot; 1.0.0 the first release, line 1 at w1.0</span>
+<span class="sd">//! with its root at the crate root; 2.0.0 added line 2 (w2.0) beside it, one module per root; 2.1.0 and 2.2.0 gave</span>
+<span class="sd">//! line 1 `calibrate` (w1.1) and `uptime` (w1.2), 2.3.0 gave line 2 `self_test` (w2.1); 3.0.0 added line 3 (w3.0);</span>
+<span class="sd">//! 4.0.0 retired line 1 (`ww api line retire`). The snapshots are in `api_snapshots/`, and each root of this crate is</span>
+<span class="sd">//! checked against its own line&#39;s latest one (`tests/evolution.rs`). Firmware built from an older revision of a line</span>
+<span class="sd">//! keeps working with a host built from this one: `tests/thermo_api_old/2_0_0` keeps 2.0.0, the first revisions of</span>
+<span class="sd">//! lines 1 and 2, as such firmware.</span>
+<span class="sd">//!</span>
+<span class="sd">//! It touches every place a wire break can bite: methods with arguments, returns and errors, properties with get,</span>
+<span class="sd">//! set and observe, an enum, a stream up and a sink down, an array of sub-levels, items added within a line</span>
+</code></pre></div></div><div class="vz-card-more">9 more lines in the source</div><div class="vz-card-where">tests/thermo_api/src/lib.rs:1-25</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/tests/thermo_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-thermo-devices-src-lib-rs-0ef589" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/tests/thermo_devices/src/lib.rs">tests/thermo_devices/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Simulated firmware of every line of the `thermo_api` bench (EVO-28), on `tests_common`&#39;s in-process link: for</span>
+<span class="sd">//! `tests/thermo`&#39;s driver tests, the dynamic client&#39;s and Python&#39;s (`thermo_pytest_devices`, which hosts them behind a</span>
+<span class="sd">//! ww hub).</span>
+
+<span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">sync</span><span class="p">::{</span><span class="n">Arc</span><span class="p">,</span><span class="w"> </span><span class="n">Mutex</span><span class="p">};</span>
+<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="n">ww_version</span><span class="p">::</span><span class="n">WireVersion</span><span class="p">;</span>
+
+<span class="k">pub</span><span class="w"> </span><span class="k">mod</span><span class="w"> </span><span class="nn">w1</span><span class="p">;</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">mod</span><span class="w"> </span><span class="nn">w1_0</span><span class="p">;</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">mod</span><span class="w"> </span><span class="nn">w2</span><span class="p">;</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">mod</span><span class="w"> </span><span class="nn">w2_0</span><span class="p">;</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">mod</span><span class="w"> </span><span class="nn">w3</span><span class="p">;</span>
+
+<span class="sd">/// What a test reads back from a device.</span>
+<span class="cp">#[derive(Default, Debug)]</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">State</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div></div><div class="vz-card-more">24 more lines in the source</div><div class="vz-card-where">tests/thermo_devices/src/lib.rs:1-40</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/tests/thermo_devices/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-thermo-src-lib-rs-ee4473" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/tests/thermo/src/lib.rs">tests/thermo/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A host driver for every wire line of `thermo_api` (EVO-28, EVO-42): line 1 (`wire_v1`, w1.2), line 2 (`wire_v2`,</span>
+<span class="sd">//! w2.1, a wire break) and line 3 (`wire_v3`, w3.0, another break), one generated client each, behind one facade,</span>
+<span class="sd">//! [Thermo].</span>
+<span class="sd">//!</span>
+<span class="sd">//! - The lines are roots of one API crate, `thermo_api` 4.0.0, one module each (EVO-37); their clients are one module</span>
+<span class="sd">//!   each here (`v1.rs`, `v2.rs`, `v3.rs`). What lines share is one type in `thermo_api::common`, converted once</span>
+<span class="sd">//!   (`common.rs`).</span>
+<span class="sd">//! - Line 1 is retired in that crate (`ww api line retire`): its module stays behind the `retired_wire_v1` feature,</span>
+<span class="sd">//!   which this crate turns on to keep talking to line 1 devices still in the field.</span>
+<span class="sd">//! - [Thermo] is an enum over the three clients, made by `wire_weaver_client::facade!` (CLT-64) from the operations</span>
+<span class="sd">//!   below: each line implements its trait in [line](mod@line) for its client; `self_test`, which line 1 lacks, is</span>
+<span class="sd">//!   [Error::Unsupported] there.</span>
+<span class="sd">//! - The connection speaks every line (`ClientConfig::speaks`): link setup takes a device on any of them, and</span>
+<span class="sd">//!   `Thermo::try_from_cmd` picks the client of the line the device reported. After `disconnect().keep_streams()`</span>
+<span class="sd">//!   or a lost link, `Thermo::reconnect()` picks the client again (CLT-63): a DFU may bring the device back on</span>
+<span class="sd">//!   another line this facade also speaks.</span>
+</code></pre></div></div><div class="vz-card-more">75 more lines in the source</div><div class="vz-card-where">tests/thermo/src/lib.rs:1-91</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/tests/thermo/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-device-src-lib-rs-24226c" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/examples/blinky_device/src/lib.rs">examples/blinky_device/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device ([blinky_api]): the server and its handlers, written once.</span>
+<span class="sd">//!</span>
+<span class="sd">//! The same code runs in three places. A simulated device on a PC serves it over WebSocket; the firmware of a board</span>
+<span class="sd">//! serves it over USB; tests serve it in process. What differs between them is only the [Led] and the transport</span>
+<span class="sd">//! given to [serve].</span>
+<span class="sd">//!</span>
+<span class="sd">//! ```text</span>
+<span class="sd">//!              blinky_api (the trait)</span>
+<span class="sd">//!                     |</span>
+<span class="sd">//!          blinky_device (this crate: Blinky, serve)</span>
+<span class="sd">//!             /                    \</span>
+<span class="sd">//!   a printed LED over WebSocket    PA5 on the Nucleo G0B1RE over USB</span>
+<span class="sd">//!   (examples/blinky)               (examples_mcu/nucleo_g0b1re)</span>
+<span class="sd">//! ```</span>
+<span class="cp">#![cfg_attr(not(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), no_std)]</span>
+</code></pre></div></div><div class="vz-card-more">139 more lines in the source</div><div class="vz-card-where">examples/blinky_device/src/lib.rs:1-155</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/examples/blinky_device/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-thermo-tests-book-rs-477825" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/tests/thermo/tests/book.rs">tests/thermo/tests/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book&#39;s Evolution in depth chapters show of `thermo_api`, checked against `docs/generated/thermo/`: the</span>
+<span class="sd">//! checker&#39;s and the diff&#39;s transcripts over its snapshots, and the figure of its wire lines drawn from the snapshot</span>
+<span class="sd">//! files&#39; names.</span>
+
+<span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">collections</span><span class="p">::</span><span class="n">BTreeMap</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fmt</span><span class="p">::</span><span class="n">Write</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">path</span><span class="p">::</span><span class="n">Path</span><span class="p">;</span>
+
+<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="n">ww_version</span><span class="p">::</span><span class="n">WireVersion</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_cli</span><span class="p">::</span><span class="n">cmd</span><span class="p">::</span><span class="n">api</span><span class="p">::</span><span class="n">check</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">CheckOptions</span><span class="p">};</span>
+<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_cli</span><span class="p">::</span><span class="n">cmd</span><span class="p">::</span><span class="n">api</span><span class="p">::</span><span class="n">diff</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_evolution</span><span class="p">::</span><span class="n">snapshot_files</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">CrateFile</span><span class="p">};</span>
+<span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">Fixed</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">prefix</span><span class="p">::</span><span class="n">Centi</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">units</span><span class="p">::</span><span class="n">Kelvin</span><span class="p">;</span>
+</code></pre></div></div><div class="vz-card-more">248 more lines in the source</div><div class="vz-card-where">tests/thermo/tests/book.rs:1-264</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/tests/thermo/tests/book.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-design-line-86ee5b" role="tooltip"><strong>design line</strong>: Wire line 0, <code>w0</code>, where an API lives before its first release: breaks need no new line and no snapshot is kept.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div></div>
 
 
 
@@ -9267,13 +9325,13 @@ different WireWeaver releases and the devices, so it adds rules of its own:</p>
         
         
           
-          <a href="../../api/versioning/" class="md-footer__link md-footer__link--next" aria-label="Next: Versioning">
+          <a href="../../std_library/ww_version/" class="md-footer__link md-footer__link--next" aria-label="Next: ww_version">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Versioning
+                ww_version
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -9299,7 +9357,7 @@ different WireWeaver releases and the devices, so it adds rules of its own:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932784">wire_weaver 0.6.0 · b0c54f4 · built 2026-11-29 06:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

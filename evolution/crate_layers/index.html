@@ -4814,6 +4814,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4875,34 +4879,7 @@
   <span class="md-ellipsis">
     
   
-  Versions and wire lines
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../api/versioning/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Versioning
+  Versions and #[since]
 
     
   </span>
@@ -4956,7 +4933,61 @@
   <span class="md-ellipsis">
     
   
-  What can change
+  Rules for data types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rules_api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules for APIs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rules_settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules for stored settings
 
     
   </span>
@@ -4983,7 +5014,34 @@
   <span class="md-ellipsis">
     
   
-  The evolution checker
+  The checker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../checking_every_commit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Checking every commit
 
     
   </span>
@@ -5010,7 +5068,7 @@
   <span class="md-ellipsis">
     
   
-  Finding snapshots
+  Snapshots
 
     
   </span>
@@ -5064,7 +5122,7 @@
   <span class="md-ellipsis">
     
   
-  A host for several wire lines
+  Several wire lines
 
     
   </span>
@@ -5213,6 +5271,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Generations from the wire line
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-hub-and-version-skew" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The hub and version skew
       </span>
     </span>
   </a>
@@ -8683,6 +8752,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#the-hub-and-version-skew" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The hub and version skew
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -8777,6 +8857,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -8827,8 +8911,8 @@
 
 <h1 id="changing-wireweaver-itself">Changing WireWeaver itself<a class="headerlink" href="#changing-wireweaver-itself" title="Permanent link">&para;</a></h1>
 <p>Your API sits on top of a stack of crates, and every byte it sends is shaped by all of them. This page is for changing
-WireWeaver itself or a <code>ww_stdlib</code> crate. An application only needs <a href="../rules/">what can change</a> and
-<a href="../versions/">versions</a> for its own API crate.</p>
+WireWeaver itself or a <code>ww_stdlib</code> crate. An application only needs <a href="../versions/">Versions and <code>#[since]</code></a> and the rules for
+<a href="../rules/">data types</a> and <a href="../rules_api/">APIs</a> for its own API crate.</p>
 <p>Every crate in the stack has its own versioning rules, because a change travels differently depending on where it
 is made: a <code>shrink_wrap</code> break cascades to every other crate, a framework crate is free to break its Rust API, and
 some framework code defines bytes on the wire although it lives in a "free to break" crate.</p>
@@ -8918,7 +9002,7 @@ and <code>#[since]</code> in the crate names its revisions: <code>ww_board_info<
 the device's wire version of <code>ww_board_info</code>, from its introspection data. The same works for any crate without an API
 root whose traits or types cross the wire, and API root crates declare theirs the same way (EVO-31).</p>
 <ul>
-<li>Wire-compatible change (following the <a href="../rules/#data-types">data type</a> and <a href="../rules/#api">API</a> rules) -&gt; bump the
+<li>Wire-compatible change (following the <a href="../rules/">data type</a> and <a href="../rules_api/#adding-and-removing-resources">API</a> rules) -&gt; bump the
   wire revision (<code>w1.2</code> -&gt; <code>w1.3</code>) and mark what was added with it; the crate version takes the compatible position
   (patch before 1.0, minor after) when the Rust API is compatible too.</li>
 <li>Wire-incompatible change -&gt; bump the wire line (<code>w2.0</code>) and the crate's breaking position. Every crate and user API
@@ -8944,7 +9028,7 @@ snapshots in the checkout <code>Cargo.lock</code> pins. <code>ww_version</code> 
 <code>final_structure</code> and must not change on the wire at all.</p>
 <p><code>ww_client_server</code> is the API model: it defines the request/event encoding that every generated server and client
 speaks. Its version is sent to the host in <code>DeviceInfo::api_model_version</code>, and a wire break there is a wire break for
-every user API, so it is treated with almost the same care as <code>shrink_wrap</code> - see <a href="../versions/#api-model">API model</a>.</p>
+every user API, so it is treated with almost the same care as <code>shrink_wrap</code> - see <a href="../versions/#the-api-model">API model</a>.</p>
 <h2 id="layer-3-framework">Layer 3: framework<a class="headerlink" href="#layer-3-framework" title="Permanent link">&para;</a></h2>
 <p>The framework crates share one version and are free to break their Rust API: bump the minor version once per
 release cycle and describe what users must change in the changelog. A user API crate built against <code>wire_weaver 0.5</code>
@@ -8966,12 +9050,21 @@ keeps working with a host or firmware built against <code>wire_weaver 0.6</code>
   wrapped. Changing it changes the wire for every user API without any user version changing, so it must stay
   byte-identical for the same API definition.</li>
 <li>The settings record format and store layout of <code>ww_settings</code> (see
-  <a href="../rules/#settings-stored-on-a-device">settings stored on a device</a>).</li>
+  <a href="../rules_settings/">settings stored on a device</a>).</li>
 </ul>
 <p>These are wire changes even though they live in "free to break" crates, so they follow the layer 1 rules: avoid,
 batch, and mark as <code>Wire format:</code> in the changelog.</p>
 <h2 id="layer-4-user-api">Layer 4: user API<a class="headerlink" href="#layer-4-user-api" title="Permanent link">&para;</a></h2>
-<p>See <a href="../versions/#your-apis-version">your API's version</a>.</p>
+<p>Your API's versions follow <a href="../versions/#which-bump-a-change-needs">Versions and <code>#[since]</code></a>. Below your traits and
+types, the bytes are shaped by the layers above, and three of their versions reach your API:</p>
+<ul>
+<li><strong>The foundation layers</strong> declare a wire line the same way your API does. Their line is the layer's generation, as
+  the next section explains, and peers on different generations fail before anything evolvable is read.</li>
+<li><strong>Standard library crates</strong> have wire lines of their own. A dependency on a new line of one is a new line of your
+  API.</li>
+<li><strong>Choices of a firmware image</strong> that are not part of its API travel apart, in <code>ImageFacts</code>, as
+  <a href="../rules_api/#choices-of-one-firmware-image">Rules for APIs</a> describes.</li>
+</ul>
 <h2 id="generations-from-the-wire-line">Generations from the wire line<a class="headerlink" href="#generations-from-the-wire-line" title="Permanent link">&para;</a></h2>
 <p>Four crates are the foundation every link stands on: <code>shrink_wrap</code> (the encoding), <code>ww_framer</code> (frames), <code>ww_link</code>
 (link messages) and <code>ww_client_server</code> (the API model). A break in one of them would make the version exchange itself
@@ -9002,6 +9095,27 @@ like every other crate whose bytes cross the wire, and its generation is that ve
   <code>hello::tests::frozen_payload_bytes</code> holds the hello's bytes).</li>
 </ul>
 <p>All four are on <code>w1.0</code> today, generation 1.</p>
+<h2 id="the-hub-and-version-skew">The hub and version skew<a class="headerlink" href="#the-hub-and-version-skew" title="Permanent link">&para;</a></h2>
+<p>The <a href="../../transport/hub/#version-skew-and-handover-srv-30">ww hub</a> sits between the devices and programs built with
+different WireWeaver releases. A PC therefore runs programs of several releases against one hub, and the hub adds
+rules of its own:</p>
+<ul>
+<li><strong>The preamble is frozen.</strong> Its bytes never change. New fields are new trailer entries with a new tag, which a
+  reader that doesn't know them skips. So any client and any hub can exchange their versions and give a clear
+  refusal.</li>
+<li><strong>The hub serves its own generations.</strong> A client sends the generations of its link hello in the preamble. The hub
+  serves every client whose link, <code>shrink_wrap</code> and API model generations are its own, so a wire-compatible change of
+  any of them is invisible to it. After a breaking one, the hub keeps the previous generation's code for a while and
+  lists it in its window. Programs built before the break keep working through a newer hub until they are rebuilt.</li>
+<li><strong>A client outside the window is refused</strong> with its versions and the fix, never served half-way. A client from
+  before the generations is judged by its <code>ww_link</code> and <code>ww_client_server</code> versions, by Cargo's SemVer rule.</li>
+<li><strong>The user API is end to end.</strong> The hub reads only the envelope, never a user API. A change of your API is between
+  the client and the device, as without a hub, and the hub doesn't need rebuilding for it.</li>
+<li><strong><code>ww_hub_api</code> evolves like any API crate.</strong> Additions are compatible, since an older hub answers <code>Unimplemented</code>;
+  <code>Hub::info</code> and <code>Hub::handover</code> are frozen.</li>
+<li><strong>A newer hub replaces an older one.</strong> A program that can host a newer hub than the running one has it hand over.
+  Only a strictly newer <code>ww_hub</code> version replaces an older one, so a PC converges on its newest hub.</li>
+</ul>
 
 
 
@@ -9045,7 +9159,7 @@ like every other crate whose bytes cross the wire, and its generation is that ve
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../multi_line_host/" class="md-footer__link md-footer__link--prev" aria-label="Previous: A host for several wire lines">
+          <a href="../multi_line_host/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Several wire lines">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -9055,7 +9169,7 @@ like every other crate whose bytes cross the wire, and its generation is that ve
                 Previous
               </span>
               <div class="md-ellipsis">
-                A host for several wire lines
+                Several wire lines
               </div>
             </div>
           </a>
@@ -9094,7 +9208,7 @@ like every other crate whose bytes cross the wire, and its generation is that ve
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932784">wire_weaver 0.6.0 · b0c54f4 · built 2026-11-29 06:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

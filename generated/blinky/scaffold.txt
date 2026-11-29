@@ -32,14 +32,8 @@ impl Server {
     async fn blinks(
         &mut self,
         _cx: &mut Context<'_, impl EventOut>,
-    ) -> RpcResult<
-        exact_units::Fixed<
-            exact_units::units::Item,
-            exact_units::prefix::One,
-            u32,
-            exact_units::Unbounded,
-        >,
-    > {
+    ) -> RpcResult<ww_si::Fixed<ww_si::units::Item, ww_si::prefix::One, u32, ww_si::Unbounded>>
+    {
         Unimplemented.into()
     }
 }

@@ -4789,6 +4789,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4847,34 +4851,7 @@
   <span class="md-ellipsis">
     
   
-  Versions and wire lines
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api/versioning/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Versioning
+  Versions and #[since]
 
     
   </span>
@@ -4928,7 +4905,61 @@
   <span class="md-ellipsis">
     
   
-  What can change
+  Rules for data types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evolution/rules_api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules for APIs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evolution/rules_settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules for stored settings
 
     
   </span>
@@ -4955,7 +4986,34 @@
   <span class="md-ellipsis">
     
   
-  The evolution checker
+  The checker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evolution/checking_every_commit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Checking every commit
 
     
   </span>
@@ -4982,7 +5040,7 @@
   <span class="md-ellipsis">
     
   
-  Finding snapshots
+  Snapshots
 
     
   </span>
@@ -5036,7 +5094,7 @@
   <span class="md-ellipsis">
     
   
-  A host for several wire lines
+  Several wire lines
 
     
   </span>
@@ -8531,6 +8589,8 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-debug-probe"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log. <a href="../../basic/pico2/">More</a></p>
 
+<p class="vz-gloss" id="term-design-line"><strong>design line</strong>: Wire line 0, <code>w0</code>, where an API lives before its first release: breaks need no new line and no snapshot is kept. <a href="../../evolution/versions/">More</a></p>
+
 <p class="vz-gloss" id="term-device-contract"><strong>device contract</strong>: The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication. <a href="../../std_library/device_info/">More</a></p>
 
 <p class="vz-gloss" id="term-discriminant"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order. <a href="../../basic/structs_and_enums/">More</a></p>
@@ -8541,9 +8601,13 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-evolvable"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type. <a href="../../basic/types_that_change/">More</a></p>
 
+<p class="vz-gloss" id="term-facade"><strong>facade</strong>: An enum over a host's generated clients of several wire lines, which picks the one matching the connected device's line. <a href="../../evolution/multi_line_host/">More</a></p>
+
 <p class="vz-gloss" id="term-fixed"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer. <a href="../../basic/units/">More</a></p>
 
 <p class="vz-gloss" id="term-framer"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several. <a href="../../transport/ww_framer/">More</a></p>
+
+<p class="vz-gloss" id="term-generation"><strong>generation</strong>: The wire line of a foundation layer (<code>shrink_wrap</code>, <code>ww_framer</code>, <code>ww_link</code>, <code>ww_client_server</code>), one byte per layer in the frozen hello of every link. <a href="../../evolution/crate_layers/">More</a></p>
 
 <p class="vz-gloss" id="term-global-trait-path"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API. <a href="../../std_library/using/">More</a></p>
 
@@ -8708,7 +8772,7 @@ links here; "More" leads to the chapter that explains it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932784">wire_weaver 0.6.0 · b0c54f4 · built 2026-11-29 06:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

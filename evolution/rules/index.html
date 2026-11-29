@@ -19,7 +19,7 @@
         <link rel="prev" href="../../std_library/ww_version/">
       
       
-        <link rel="next" href="../checker_tool/">
+        <link rel="next" href="../rules_api/">
       
       
         
@@ -30,7 +30,7 @@
     
     
       
-        <title>What can change - WireWeaver</title>
+        <title>Rules for data types - WireWeaver</title>
       
     
     
@@ -125,7 +125,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              What can change
+              Rules for data types
             
           </span>
         </div>
@@ -4814,6 +4814,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4875,34 +4879,7 @@
   <span class="md-ellipsis">
     
   
-  Versions and wire lines
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../api/versioning/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Versioning
+  Versions and #[since]
 
     
   </span>
@@ -4965,7 +4942,7 @@
   <span class="md-ellipsis">
     
   
-  What can change
+  Rules for data types
 
     
   </span>
@@ -4982,7 +4959,7 @@
   <span class="md-ellipsis">
     
   
-  What can change
+  Rules for data types
 
     
   </span>
@@ -5008,18 +4985,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#data-types" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Data types
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Data types">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#unsized-types" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -5029,41 +4994,41 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#finalstructure-selfdescribing-and-sized-types" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#final-self-describing-and-sized-types" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        FinalStructure, SelfDescribing and Sized types
+        Final, self-describing and sized types
       </span>
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#maximum-lengths-maxlent-n" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#maximum-lengths" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Maximum lengths: <code>MaxLen&lt;T, N&gt;</code>
+        Maximum lengths
       </span>
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#transparent-wrappers-units-and-scales" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#units-scales-and-wrappers" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Transparent wrappers, units and scales
+        Units, scales and wrappers
       </span>
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#bounds" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -5073,19 +5038,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#overflow-policies-of-fixed" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Overflow policies of <code>Fixed</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#generic-types" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -5095,8 +5049,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#sparse-structs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -5106,124 +5060,19 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#compressed-sequences-seriest" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#series" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Compressed sequences: <code>Series&lt;T&gt;</code>
+        Series
       </span>
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#api" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        API
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="API">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#moving-a-resource-to-another-place" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Moving a resource to another place
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#arguments" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Arguments
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#streams-and-batched-properties" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Streams and batched properties
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#keyed-arrays" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Keyed arrays
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#optional-items" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Optional items
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#metadata-attributes" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Metadata attributes
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#recorded-streams" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Recorded streams
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#choices-of-one-firmware-image" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Choices of one firmware image
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#not-decided-yet" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -5233,17 +5082,12 @@
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
       
         <li class="md-nav__item">
-  <a href="#settings-stored-on-a-device" class="md-nav__link">
+  <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Settings stored on a device
+        Where to go next
       </span>
     </span>
   </a>
@@ -5266,6 +5110,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../rules_api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules for APIs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rules_settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules for stored settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../checker_tool/" class="md-nav__link">
         
   
@@ -5273,7 +5171,34 @@
   <span class="md-ellipsis">
     
   
-  The evolution checker
+  The checker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../checking_every_commit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Checking every commit
 
     
   </span>
@@ -5300,7 +5225,7 @@
   <span class="md-ellipsis">
     
   
-  Finding snapshots
+  Snapshots
 
     
   </span>
@@ -5354,7 +5279,7 @@
   <span class="md-ellipsis">
     
   
-  A host for several wire lines
+  Several wire lines
 
     
   </span>
@@ -8773,18 +8698,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#data-types" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Data types
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Data types">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#unsized-types" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8794,41 +8707,41 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#finalstructure-selfdescribing-and-sized-types" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#final-self-describing-and-sized-types" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        FinalStructure, SelfDescribing and Sized types
+        Final, self-describing and sized types
       </span>
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#maximum-lengths-maxlent-n" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#maximum-lengths" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Maximum lengths: <code>MaxLen&lt;T, N&gt;</code>
+        Maximum lengths
       </span>
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#transparent-wrappers-units-and-scales" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#units-scales-and-wrappers" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Transparent wrappers, units and scales
+        Units, scales and wrappers
       </span>
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#bounds" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8838,19 +8751,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#overflow-policies-of-fixed" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Overflow policies of <code>Fixed</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#generic-types" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8860,8 +8762,8 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
+      
+        <li class="md-nav__item">
   <a href="#sparse-structs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8871,124 +8773,19 @@
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#compressed-sequences-seriest" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#series" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Compressed sequences: <code>Series&lt;T&gt;</code>
+        Series
       </span>
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#api" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        API
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="API">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#moving-a-resource-to-another-place" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Moving a resource to another place
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#arguments" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Arguments
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#streams-and-batched-properties" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Streams and batched properties
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#keyed-arrays" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Keyed arrays
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#optional-items" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Optional items
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#metadata-attributes" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Metadata attributes
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#recorded-streams" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Recorded streams
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#choices-of-one-firmware-image" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Choices of one firmware image
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#not-decided-yet" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8998,17 +8795,12 @@
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
-  
-</li>
       
         <li class="md-nav__item">
-  <a href="#settings-stored-on-a-device" class="md-nav__link">
+  <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Settings stored on a device
+        Where to go next
       </span>
     </span>
   </a>
@@ -9109,6 +8901,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -9157,382 +8953,139 @@
   
 
 
-<h1 id="what-can-change">What can change<a class="headerlink" href="#what-can-change" title="Permanent link">&para;</a></h1>
-<p>Every rule on this page answers the same two questions about a change:</p>
+<h1 id="rules-for-data-types">Rules for data types<a class="headerlink" href="#rules-for-data-types" title="Permanent link">&para;</a></h1>
+<p>Every rule of this chapter answers two questions about a change of a type:</p>
 <ol>
-<li>Can each version still read what the other one writes? If not, the change breaks the <strong>wire</strong>: a new
-   <a href="../versions/#the-wire-version">wire line</a>.</li>
-<li>Does Rust code written against the old crate still compile? If not, the change breaks the <strong>crate</strong>: its breaking
-   version position.</li>
+<li>Can each version still read what the other one writes? If not, the change breaks the <strong>wire</strong> and needs a new
+   <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a>.</li>
+<li>Does Rust code written against the old crate still compile? If not, the change breaks the <strong>crate</strong> and needs its
+   breaking position bumped.</li>
 </ol>
-<p>A change that passes both is an addition: a new wire revision, the crate's compatible position. Which bump each
-outcome needs is in <a href="../versions/#which-bump-a-change-needs">which bump a change needs</a>, and the
-<a href="../checker_tool/">evolution checker</a> applies every rule here for you. This page is for knowing why it says what it
-says, and for planning a change before making it.</p>
-<p>The short version: add at the end, with a default; don't remove, reorder or retype what is out there; a change of
-meaning is a break even when the bytes stay. For changing WireWeaver itself or a <code>ww_stdlib</code> crate, see
-<a href="../crate_layers/">crate layers</a>.</p>
-<h2 id="data-types">Data types<a class="headerlink" href="#data-types" title="Permanent link">&para;</a></h2>
-<p>WireWeaver considers two root types for evolution - <code>struct</code> and <code>enum</code> (plain and with data variants). How a type
-may change depends on its <a href="../../serdes/size_assumptions/">size assumption</a>: <code>Unsized</code> (the default),
-<code>FinalStructure</code>, <code>SelfDescribing</code> or <code>Sized</code>. The first can grow, the others trade that away for bytes.</p>
-<h3 id="unsized-types">Unsized types<a class="headerlink" href="#unsized-types" title="Permanent link">&para;</a></h3>
-<p>By default, a struct or enum is <code>Unsized</code>. It can contain variable-size types: vectors, strings, other structs and
-enums. When serializing, its size is written next to it, and that is the only overhead: it buys all the backwards and
-forwards compatibility below. Stick with unsized types unless extreme space-saving is required.</p>
-<p><strong>Fields can be appended.</strong> New fields with <code>#[default = ..]</code> can be added to the end of structs and enum struct
-variants. Old data reads as the default (see <a href="../../serdes/derive/#evolving-types">derive</a>), and old readers skip the
-new field. <code>T</code> can be anything:</p>
+<p>A change that passes both is an addition: a new wire revision and the crate's compatible bump, as
+<a href="../versions/#which-bump-a-change-needs">Versions and <code>#[since]</code></a> shows. The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> applies every rule
+here for you. This chapter tells you why it says what it says, so that you can plan a change before making it.</p>
+<p>The short version: add at the end, with a default. Don't remove, reorder or retype what devices already have. A
+change of meaning is a break even when the bytes stay the same.</p>
+<h2 id="unsized-types">Unsized types<a class="headerlink" href="#unsized-types" title="Permanent link">&para;</a></h2>
+<p>A struct or an enum is <strong>unsized</strong> by default. Its size is written next to it on the wire, and that small overhead
+buys every kind of growth below. Stay with unsized types unless every byte counts; <a href="../../serdes/size_assumptions/">Size
+assumptions</a> explains the others.</p>
+<p><strong>Fields can be appended.</strong> A new field with <code>#[default = ..]</code> can go at the end of a struct or of an enum's struct
+variant. Old data reads as the default, and old readers skip the new field, as <a href="../../serdes/derive/#evolving-types">Evolving
+types</a> shows byte by byte. Any field type works: <code>Option&lt;T&gt;</code> with
+<code>#[default = None]</code>, a <code>Vec&lt;T&gt;</code> or <code>String</code> with an empty default, or a bit-sized field that lands in the padding of
+the old data's last byte and so reads as zero.</p>
+<p><strong>Fields can fill padding.</strong> A new fixed-size field can go between old ones when it fits into padding bits and moves
+no other field. <a href="../inside_the_checker/#new-fields-in-padding-bits">Inside the checker</a> gives the exact conditions.</p>
+<p><strong>Variants can be appended.</strong> A new enum variant can go at the end. An older reader takes it as the enum's
+catch-all, the <a href="../../serdes/derive/#enum-variants-from-a-newer-version"><code>#[future_version]</code> variant</a>, which every
+unsized enum has unless it says <code>no_future_version</code>. Without a catch-all, an older reader fails on the new variant,
+so the addition breaks the wire. A variant inserted before others, or a reordering, moves variants to other
+discriminants and always breaks.</p>
+<p><strong>Names can change, positions can't.</strong> A field or variant can be renamed, since the wire knows it by position.
+Renaming still breaks Rust code, and Python and <code>ww</code> scripts that name it change with it.</p>
+<p><strong>Variants are never removed.</strong> Rust code naming the variant breaks, so the crate takes a breaking bump. With a
+catch-all the wire stays readable: a reader of the new version takes an older writer's value as the catch-all. So
+the wire version needs no bump of its own. Without a catch-all the removal also breaks the wire.</p>
+<p>Three more kinds of field follow the same idea:</p>
 <ul>
-<li><code>Option&lt;T&gt;</code> - <code>#[default = None]</code>,</li>
-<li><code>Vec&lt;T&gt;</code>, <code>String</code> - <code>#[default = Vec::new()]</code>, <code>#[default = String::new()]</code>,</li>
-<li>a bit-sized field (<code>bool</code>, nibble, <code>Option</code> / <code>Result</code> flag) can land in padding bits of the old data's last byte,
-  which read as 0: give it its zero value as the default.</li>
+<li>A <strong>tuple struct</strong> goes by position like any struct: new fields only at the end, with defaults. Naming the fields of
+  a tuple struct keeps every byte, but the model then describes another type, which the checker reports as breaking.</li>
+<li>A <strong><code>TailSize&lt;N&gt;</code></strong> field is part of the layout. Adding, removing or moving it, or changing <code>N</code>, breaks the wire;
+  the fields after it evolve as usual.</li>
+<li>A <strong><a href="../../serdes/series/"><code>Series&lt;T&gt;</code></a></strong> field is appended like a <code>Vec&lt;T&gt;</code>, with <code>#[default = Default::default()]</code>.
+  Swapping it for a <code>Vec&lt;T&gt;</code> changes the bytes and breaks.</li>
 </ul>
-<p><strong>Fields can fill padding.</strong> New fixed-size fields can be added in between old ones, into previously unused padding
-bits, without moving any other field (the exact conditions are in
-<a href="../inside_the_checker/#new-fields-in-padding-bits">inside the checker</a>).</p>
-<p><strong>Variants can be appended.</strong> New enum variants can be added at the end. Readers of older versions fail on them
-unless the enum has a <a href="../../serdes/derive/#enum-variants-from-a-newer-version"><code>#[future_version]</code> variant</a>, the
-catch-all; with one, they get its discriminant. Every <code>Unsized</code> enum has one unless it says <code>no_future_version</code>
-(SW-47).</p>
+<h2 id="final-self-describing-and-sized-types">Final, self-describing and sized types<a class="headerlink" href="#final-self-describing-and-sized-types" title="Permanent link">&para;</a></h2>
+<p>A <code>final_structure</code>, <code>self_describing</code> or <code>sized</code> type is packed tightly into its parent, without a size of its own,
+so it can't grow at the end. Three changes remain:</p>
 <ul>
-<li>In an <code>Unsized</code> enum new variants may carry data. In a <code>sized</code> or <code>self_describing</code> one only new unit variants can
-  be read past by older readers.</li>
-<li>Adding or removing <code>no_future_version</code> changes the Rust type, not the wire: a Rust API break only.</li>
-<li>The checker knows the catch-all (EVO-10): a variant appended to an enum with one is a compatible change. One
-  inserted before others, or a reordering, moves a variant to another discriminant and stays breaking, as does any
-  new variant of an enum without the catch-all.</li>
-<li>The API model records the catch-all since EVO-10, so a snapshot saved before it counts as one without: save it
-  again (<code>ww api save</code>) for appended variants to pass.</li>
+<li><code>sized</code> can become <code>self_describing</code> and back. Neither gets a size slot from its parent, so the bytes are the same.</li>
+<li>A new fixed-size field can fill padding bits, under the same conditions as above.</li>
+<li>A field or variant can be renamed, keeping its position.</li>
 </ul>
-<p><strong>Names can change, positions can't.</strong> Struct fields and enum variants can be renamed, but their position must not
-change. Python and <code>ww</code> scripts that name them change with them.</p>
-<p><strong>Variants are never removed.</strong> Rust code naming one breaks, so the checker asks for a breaking crate bump. With a
-catch-all the wire keeps (a reader of the new version takes an older writer's value of it as the catch-all), so the
-wire version needs no bump of its own; without one it is a wire break too.</p>
-<p><strong>Tuple and unit structs</strong> follow the same rules. A tuple struct (<code>struct Pair(u8, u16);</code>) goes by position: new
-fields with <code>#[default = ..]</code> only at the end. Naming the fields of a tuple struct, or the other way round, keeps
-every byte, but the API model then describes a different type (named instead of unnamed fields), which the checker
-reports as breaking. A unit struct (<code>struct Marker;</code>) can get fields with defaults later, named or not.</p>
-<p><strong>Some fields are part of the layout.</strong> A <code>TailSize&lt;N&gt;</code> field (see
-<a href="../../serdes/special_types/#tailsizen-the-size-of-the-rest-of-a-value">wire format</a>) is part of the layout like a
-<code>Sized</code> field: adding, removing or moving it, or changing <code>N</code>, breaks compatibility; fields after it evolve as usual,
-and old readers skip what newer writers append.</p>
-<p>A <a href="../../serdes/series/"><code>Series&lt;T&gt;</code></a> field is like a <code>Vec&lt;T&gt;</code> field: it can be appended with
-<code>#[default = Default::default()]</code> (old data reads as an empty series), but swapping it for a <code>Vec&lt;T&gt;</code>, or changing
-<code>T</code> other than as <code>T</code>'s own rules allow, changes the bits and breaks compatibility.</p>
-<h3 id="finalstructure-selfdescribing-and-sized-types">FinalStructure, SelfDescribing and Sized types<a class="headerlink" href="#finalstructure-selfdescribing-and-sized-types" title="Permanent link">&para;</a></h3>
-<p>These types are packed tightly into their parent, with no size of their own, so they can't grow at the end. What is
-left:</p>
-<ul>
-<li><code>Sized</code> can become <code>SelfDescribing</code> and back (<code>sized</code> &lt;-&gt; <code>self_describing</code>): neither gets a size slot from its
-  parent, the bytes are the same, and the checker reports it as compatible. A <code>sized</code> enum must have variants of one
-  size (see <a href="../../serdes/size_assumptions/">size assumptions</a>).</li>
-<li>New fixed-size fields can be added in between old ones, into previously unused padding bits, without moving any
-  other field (see <a href="../inside_the_checker/#new-fields-in-padding-bits">inside the checker</a> for the exact conditions).</li>
-<li>Struct fields and enum variants can be renamed (but their position must not change).</li>
-</ul>
-<p>A <code>final_structure</code> enum can still take new variants, if it has a catch-all written out: an older reader reads a newer
-variant's discriminant as the catch-all, but it can't step over that variant's fields, so nothing after the enum in the
-same value is readable. The protocol then has to recover around it. <code>ww_client_server::StreamCodec</code>, the codec a device
-declares in <code>StreamOpened</code> (EVO-73, <a href="../../api/stream_compression/">stream compression</a>), is one: it stays
-<code>final_structure</code>, as <code>StreamOpened</code> writes it in place before the stream function's result, and has <code>#[future_version]
-Unknown(u8)</code>. A host that reads <code>Unknown(d)</code> doesn't need the rest of the answer: it closes the stream and opens it
-again asking for <code>raw</code>, whose answer it can read whole (<code>wire_weaver_client</code> does this). Making the enum <code>Unsized</code> would
-have let older hosts skip a newer codec's fields, but its size would then have shared a byte with the result's sizes and
-changed the answer's bytes.</p>
-<h3 id="maximum-lengths-maxlent-n">Maximum lengths: <code>MaxLen&lt;T, N&gt;</code><a class="headerlink" href="#maximum-lengths-maxlent-n" title="Permanent link">&para;</a></h3>
+<p>A <code>final_structure</code> enum can still take new variants when it has a catch-all written out. An older reader reads the
+newer variant's discriminant as the catch-all, but it can't step over that variant's fields. Everything after the
+enum in the same value is then unreadable, and the protocol has to recover around it. The stream codec in
+<code>ww_client_server</code> is such an enum. A host that reads an unknown codec closes the stream and opens it again asking
+for the raw codec, whose answer it can read whole.</p>
+<h2 id="maximum-lengths">Maximum lengths<a class="headerlink" href="#maximum-lengths" title="Permanent link">&para;</a></h2>
 <p>A <a href="../../types/#bounded-lists-and-strings-maxlent-n"><code>MaxLen&lt;T, N&gt;</code></a> has the same bytes as <code>T</code>, so a bound never
-changes the wire, only which values the reader accepts (a longer one is an error, never truncated). Whether a change
-is compatible depends on what the old version writes:</p>
+changes the wire. It changes which values a reader accepts: a longer one is an error, never truncated. Whether a
+change is compatible depends on what the old version writes:</p>
 <ul>
-<li><strong>Raising a bound or removing it</strong> (<code>MaxLen&lt;T, 64&gt;</code> -&gt; <code>MaxLen&lt;T, 256&gt;</code> or <code>T</code>): compatible. Everything the old
-  version writes is still read. The checker lists it as <code>max length raised</code>, because values the new version writes
-  beyond the old bound are rejected by the old version (with an error): a new client sending a long piece to an old
-  device gets an error reply, the same as any argument the device refuses.</li>
-<li><strong>Lowering a bound or adding one</strong> (<code>T</code> -&gt; <code>MaxLen&lt;T, 64&gt;</code>, <code>MaxLen&lt;T, 256&gt;</code> -&gt; <code>MaxLen&lt;T, 64&gt;</code>): breaking. Values
-  the old version is allowed to write no longer fit, and nothing on the wire tells the old version so.</li>
-<li>Changing <code>T</code> inside the bound follows the usual rules for <code>T</code>.</li>
+<li><strong>Raising or removing a bound</strong> (<code>MaxLen&lt;T, 64&gt;</code> to <code>MaxLen&lt;T, 256&gt;</code> or plain <code>T</code>) is compatible: everything the
+  old version writes is still read. The checker lists it as <code>max length raised</code>. A new host that sends a longer value
+  to an old device gets an error reply, the same as for any argument the device refuses.</li>
+<li><strong>Lowering or adding a bound</strong> breaks: values the old version may write no longer fit, and nothing on the wire tells
+  the old version so.</li>
 </ul>
-<p>At connect time the client does not refuse a device whose bounds differ from its own: a longer value is rejected when
-it is sent, by whichever side has the smaller bound.</p>
-<h3 id="transparent-wrappers-units-and-scales">Transparent wrappers, units and scales<a class="headerlink" href="#transparent-wrappers-units-and-scales" title="Permanent link">&para;</a></h3>
+<h2 id="units-scales-and-wrappers">Units, scales and wrappers<a class="headerlink" href="#units-scales-and-wrappers" title="Permanent link">&para;</a></h2>
 <p>The trickiest changes keep every byte and still break. A <a href="../../serdes/derive_reference/#transparent"><code>transparent</code></a>
-struct (DER-18) is exactly its one field on the wire, and <code>ww_si::Fixed&lt;U, P, T, B&gt;</code> (STD-55) is one: a <code>T</code> with its
-unit <code>U</code>, prefix or scale <code>P</code> and bound <code>B</code> in the type. The checker compares it by what it means, not only by its
-bytes:</p>
+struct is exactly its one field on the wire, and <a aria-describedby="vz-card-term-fixed-e907a5" class="vz-ref vz-term" data-vz-card="vz-card-term-fixed-e907a5" href="/glossary/#term-fixed">Fixed</a> is one: a number <code>T</code> with its unit, scale and bounds in the
+type. The checker compares such a type by what it means, not only by its bytes:</p>
 <ul>
-<li><strong><code>T</code> -&gt; a wrapper of <code>T</code>, or back</strong> (<code>shared_us: u64</code> -&gt; <code>shared: Fixed&lt;Second, Micro, u64&gt;</code>): compatible, the
-  bytes are the same. The checker lists it as <code>u64 -&gt; Fixed&lt;Second, Micro, u64, Unbounded&gt;, same bytes</code>. Renaming the
-  field with it (dropping the <code>_us</code>) is compatible as well (fields are matched by position), but Python and <code>ww</code>
-  scripts that name the field change with it.</li>
-<li><strong>Another unit, prefix or scale</strong> (<code>Fixed&lt;Second, Micro, u64&gt;</code> -&gt; <code>Fixed&lt;Second, Milli, u64&gt;</code>): breaking, although
-  the bytes are the same: a reader of the old version would take a value in ms for µs. Units and scales are compared
-  by value, so another name for the same one is compatible (<code>Milli</code> -&gt; <code>Pow10&lt;-3&gt;</code>, <code>Fixed&lt;Volt, Milli, ..&gt;</code> -&gt;
-  <code>Fixed&lt;MilliVolt, One, ..&gt;</code>), and lbf·s -&gt; N·s is breaking with the factor in the finding (EVO-17, see
-  <a href="../units_by_meaning/">units compared by meaning</a>). Origins of points are compared by where their zero lies. The
-  same for one wrapper replaced by another wrapper of the same bytes (<code>Fixed&lt;..&gt;</code> -&gt; a <code>Count&lt;u64&gt;</code> of your own).</li>
-<li><strong>Another <code>T</code></strong> (<code>u32</code> -&gt; <code>u64</code>, inside the wrapper or across it): breaking, as for plain numbers.</li>
-<li><strong><code>Quantity&lt;U&gt;</code> -&gt; <code>Fixed&lt;U, ..&gt;</code></strong>: breaking, a <code>Quantity</code> sends its prefix and number type with every value, a
-  <code>Fixed</code> only the number. It is the intended move for values whose prefix and type never change, so the checker says
-  so in the finding: plan it for a major version.</li>
+<li><strong><code>T</code> to a wrapper of <code>T</code>, or back</strong> keeps the bytes and is compatible. A field <code>shared_us: u64</code> that becomes
+  <code>shared: Fixed&lt;Second, Micro, u64&gt;</code> is reported as <code>u64 -&gt; Fixed&lt;Second, Micro, u64, Unbounded&gt;, same bytes</code>.</li>
+<li><strong>Another unit or scale</strong> breaks, although the bytes stay. A reader of the old version would take milliseconds for
+  microseconds. Two names of the same scale are the same, so <code>Milli</code> to <code>Pow10&lt;-3&gt;</code> is compatible.</li>
+<li><strong>Another <code>T</code></strong>, such as <code>u32</code> to <code>u64</code>, breaks as for plain numbers.</li>
+<li><strong><code>Quantity&lt;U&gt;</code> to <code>Fixed&lt;U, ..&gt;</code></strong> breaks: a <code>Quantity</code> sends its prefix and number type with every value, a
+  <code>Fixed</code> only the number. It is the intended move for values whose prefix never changes, so plan it for a new line.</li>
 </ul>
-<p><code>Fixed&lt;Second, Micro, u64&gt;</code> and <code>Fixed&lt;Second, Micro, u64, Unbounded&gt;</code> are the same type (the model always records
-<code>B</code>), and so is an alias of either (<code>Micros&lt;u64&gt;</code>). <code>Fixed</code> in your API is a <code>ww_si</code> type the API model skips; the
-checker reads its definition from the <code>ww_si</code> snapshot built into it, so a field changed from <code>u64</code> to <code>Fixed</code> is
-checked the same way as a wrapper of your own. The same for a wrapper of any other crate with a built-in snapshot
-(<code>ww_block::Lease</code>, a <code>u32</code>, as an argument of <code>ww_sd</code>). When that snapshot doesn't hold the wrapper (saved before it
-was added, for a version not published yet), the check stops with an error naming it: save that crate's snapshot
-again (<code>just save-snapshots</code> in its repository).</p>
-<p>This holds for every generic type, not only <code>Fixed</code>: a type parameter that no field uses (one only in <code>PhantomData</code>,
-which the model doesn't have) is a marker that gives the bytes a meaning. A marker with a definition in the model (a
-unit, scale or origin, INT-13) is compared by that definition; any other marker by name, with its own arguments
-(<code>Count&lt;Apples&gt;</code> -&gt; <code>Count&lt;Pears&gt;</code>). A marker's definition is not compared field by field, it has no fields.</p>
-<h3 id="bounds">Bounds<a class="headerlink" href="#bounds" title="Permanent link">&para;</a></h3>
-<p>A bound (<code>B</code> of <code>Fixed</code>: <code>Unbounded</code>, <code>Range&lt;MIN, MAX&gt;</code>, <code>RangeU64&lt;MIN, MAX&gt;</code>, <code>RangeDec&lt;MIN, MAX, EXP&gt;</code>) doesn't
-change the bytes, but a reader refuses a value outside its bound (on decode, before a handler runs). So a bound is
-part of the contract, and any change of it breaks one side, depending on who writes the item:</p>
+<p><a href="../units_by_meaning/">Units by meaning</a> shows how the checker compares units, scales and origins by value. The rule
+holds for every generic type, not only <code>Fixed</code>: a type parameter that no field uses is a marker that gives the bytes
+a meaning. A marker with a definition in the model, such as a unit, is compared by that definition. Any other marker
+is compared by name, so <code>Count&lt;Apples&gt;</code> to <code>Count&lt;Pears&gt;</code> breaks.</p>
+<h2 id="bounds">Bounds<a class="headerlink" href="#bounds" title="Permanent link">&para;</a></h2>
+<p>A bound such as <code>Range&lt;1, 16&gt;</code> doesn't change the bytes either, but a reader refuses a value outside it before any
+handler runs. So a bound is part of the contract, and any change of it breaks one side:</p>
 <ul>
-<li><strong>Narrowed</strong> (<code>Range&lt;0, 300&gt;</code> -&gt; <code>Range&lt;0, 100&gt;</code>, <code>Unbounded</code> or plain <code>T</code> -&gt; <code>Range&lt;..&gt;</code>): the new version refuses
-  values the old one writes. For a method argument or a writable property that is an old host's call refused by a new
-  device; for a property or stream the device writes, an old device's value refused by a new host.</li>
-<li><strong>Widened</strong> (<code>Range&lt;0, 100&gt;</code> -&gt; <code>Range&lt;0, 300&gt;</code>, <code>Range&lt;..&gt;</code> -&gt; <code>Unbounded</code> or plain <code>T</code>): the old version refuses
-  values the new one writes: a new host's argument refused by an old device, a new device's value refused by an old
-  host.</li>
+<li><strong>Narrowed</strong>, as <code>Range&lt;0, 300&gt;</code> to <code>Range&lt;0, 100&gt;</code>: the new version refuses values that the old one writes.</li>
+<li><strong>Widened</strong>, as <code>Range&lt;0, 100&gt;</code> to <code>Range&lt;0, 300&gt;</code>: the old version refuses values that the new one writes.</li>
 </ul>
-<p>Both are breaking, unlike a <a href="#maximum-lengths-maxlent-n">max length</a> raised, and the checker says which side writes
-and which refuses:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Api::uptime: B of Fixed: bound 0..=600 on the new version, 0..=300 on the old version: values the new version
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>writes outside 0..=300 are refused by the old version
+<p>Both break the wire, unlike a raised maximum length. The temperature logger widened its gain from <code>1..=16</code> to
+<code>100..=1600</code> hundredths when it started line 2, and the checker names the side that refuses:</p>
+<div class="language-ww highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>breaking: <span class="nc">Thermo::gain</span>: B of Fixed: bound <span class="m">100</span><span class="o">..=</span><span class="m">1600</span> on the new version, <span class="m">1</span><span class="o">..=</span><span class="m">16</span> on the old version: values the new version writes outside <span class="m">1</span><span class="o">..=</span><span class="m">16</span> are refused by the old version; argument <span class="m">2</span> of Fixed: u16 on the new version, u8 on the old version
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    rule: a bound is part of the contract: narrowed, the new version refuses what the old one writes; widened, the old version refuses what the new one writes (docs/evolution/rules.md#bounds)
 </span></code></pre></div>
 <p>Bounds are compared by value: <code>RangeDec&lt;-5, 25, -1&gt;</code> and <code>RangeDec&lt;-50, 250, -2&gt;</code> are both <code>-0.5..=2.5</code>, the same
-bound. They are recognised by name and arguments wherever they come from; a bound marker of your own with other names
-is compared as any marker, by name.</p>
-<p>In the place of a bound, <code>Saturating</code> is the same values as <code>Unbounded</code> (compatible), while <code>Wrapping</code> on one side
-only is breaking: a wrapping number is a position modulo its storage, the reader would take a wrap for a jump (see
-<a href="../units_by_meaning/#bounds-wrapping-and-saturating">units compared by meaning</a>).</p>
-<h3 id="overflow-policies-of-fixed">Overflow policies of <code>Fixed</code><a class="headerlink" href="#overflow-policies-of-fixed" title="Permanent link">&para;</a></h3>
-<p>The bounds marker <code>B</code> of an <code>exact_units::Fixed</code> that is <code>Unbounded</code>, <code>Wrapping</code> or <code>Saturating</code> (STD-63) has no
-bytes of its own: changing one into another keeps the bytes and the value they mean, and changes what arithmetic on
-the value does (a <code>Bam16</code> wraps at a turn, a <code>Q15</code> stops at its ends). Every reader still reads every value. Whether the
-checker reports such a change, and how, is open: EVO-17 (today <code>Wrapping</code> on one side only is reported as breaking,
-see <a href="#bounds">bounds</a>). A change of the unit or the scale is a change of meaning, not of policy.</p>
-<h3 id="generic-types">Generic types<a class="headerlink" href="#generic-types" title="Permanent link">&para;</a></h3>
-<p>A generic struct or enum (<code>Timed&lt;T&gt;</code>, <code>Window&lt;const N: usize&gt;</code>, API-43) evolves like any other: its fields by the
-rules for its size assumption, its arguments by their own rules (<code>Timed&lt;Ampere&gt;</code> changes when <code>Ampere</code> does). Its
-parameters are compared by position and kind:</p>
+bound. <code>Saturating</code> in the place of a bound accepts the same values as <code>Unbounded</code>, so a change between the two is
+compatible. <code>Wrapping</code> on one side only breaks: a wrapping number is a position modulo its storage, and a reader
+would take a wrap for a jump.</p>
+<h2 id="generic-types">Generic types<a class="headerlink" href="#generic-types" title="Permanent link">&para;</a></h2>
+<p>A generic struct or enum, such as <code>Timed&lt;T&gt;</code> or <code>Window&lt;const N: usize&gt;</code>, evolves like any other type. Its fields
+follow the rules of its size assumption, and its arguments follow their own. Its parameters are compared by position
+and kind:</p>
 <ul>
-<li>Renaming a parameter (<code>Timed&lt;T&gt;</code> -&gt; <code>Timed&lt;V&gt;</code>) changes nothing.</li>
-<li>Adding, removing or reordering parameters, turning a type parameter into a const one, or changing the type of a
-  const parameter (<code>usize</code> -&gt; <code>u8</code>) is breaking, also when a default keeps old code compiling: the uses on the wire
-  carry one argument per parameter.</li>
-<li>Making a fixed length a parameter (<code>[u16; 4]</code> -&gt; <code>[u16; N]</code>) or back is breaking for the definition; uses that end
-  up with the same length (<code>Window&lt;4&gt;</code>) have the same bytes.</li>
-<li>A use with other arguments (<code>Window&lt;4&gt;</code> -&gt; <code>Window&lt;8&gt;</code>, <code>Pair&lt;u8, u16&gt;</code> -&gt; <code>Pair&lt;u8, u32&gt;</code>) is another type, as
-  <code>[u16; 4]</code> -&gt; <code>[u16; 8]</code> is.</li>
+<li>Renaming a parameter changes nothing.</li>
+<li>Adding, removing or reordering parameters breaks, also when a default keeps old code compiling: every use on the
+  wire carries one argument per parameter.</li>
+<li>Turning a fixed length into a parameter, <code>[u16; 4]</code> to <code>[u16; N]</code>, breaks the definition. Uses that end up with the
+  same length, such as <code>Window&lt;4&gt;</code>, keep their bytes.</li>
+<li>A use with other arguments, <code>Window&lt;4&gt;</code> to <code>Window&lt;8&gt;</code>, is another type.</li>
 </ul>
-<h3 id="sparse-structs">Sparse structs<a class="headerlink" href="#sparse-structs" title="Permanent link">&para;</a></h3>
-<p>A <a href="../../serdes/layouts/#sparse-a-struct-of-optional-fields"><code>sparse</code> struct</a> (DER-13) has a slot per field, all of
-them <code>Option&lt;T&gt;</code>:</p>
+<h2 id="sparse-structs">Sparse structs<a class="headerlink" href="#sparse-structs" title="Permanent link">&para;</a></h2>
+<p>A <a href="../../serdes/layouts/#sparse-a-struct-of-optional-fields"><code>sparse</code> struct</a> has a slot per field, each an
+<code>Option&lt;T&gt;</code>. New fields can be appended after the last slot, without <code>#[default]</code>: older data reads them as <code>None</code>,
+and older readers ignore them. A field can't be inserted before the last slot, also not into a gap. A reader that
+doesn't know the slot can't step over a value in it. A field's slot and type stay as they are, while its name may
+change. Turning an ordinary struct into a sparse one, or back, changes every byte.</p>
+<h2 id="series">Series<a class="headerlink" href="#series" title="Permanent link">&para;</a></h2>
+<p>A <a href="../../serdes/series/"><code>Series</code></a> has bytes of its own, so <code>Vec&lt;T&gt;</code> to <code>Series&lt;T&gt;</code>, or <code>Series&lt;u32&gt;</code> to
+<code>Series&lt;u64&gt;</code>, breaks. The codecs of its columns are not part of the type: each writer picks its own, and every reader
+reads them all. A struct or enum inside a series evolves as it does on its own.</p>
+<h2 id="not-decided-yet">Not decided yet<a class="headerlink" href="#not-decided-yet" title="Permanent link">&para;</a></h2>
+<p>Two changes of a return type are open questions rather than rules: <code>T</code> to a struct that contains <code>T</code>, other than a
+transparent wrapper of it, and <code>T</code> to <code>Vec&lt;T&gt;</code>. The checker reports both as breaking for now.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li>New fields can be appended after the last slot, without <code>#[default]</code>: older data reads them as <code>None</code>, older
-  readers ignore them.</li>
-<li>A field can't be inserted before the last slot, also not into a gap left by <code>#[slot = N]</code>: a reader that doesn't
-  know the slot can't step over a present value in it and fails with <code>Error::OptionAnyVecUnknownSlot</code>. Removing a
-  field breaks too: data from an older writer can still have it present.</li>
-<li>A field's slot and its <code>T</code> can't change (<code>T</code> evolves by its own rules); fields can be renamed.</li>
-<li>Turning an ordinary struct into a <code>sparse</code> one or back changes every byte: breaking.</li>
+<li><a href="../rules_api/">Rules for APIs</a> applies these rules to arguments, results and items, and adds the rules for
+  methods, properties, streams and traits.</li>
+<li><a href="../rules_settings/">Rules for stored settings</a> covers values that outlive the firmware that wrote them.</li>
+<li><a href="../units_by_meaning/">Units by meaning</a> shows how units, scales and origins compare.</li>
 </ul>
-<h3 id="compressed-sequences-seriest">Compressed sequences: <code>Series&lt;T&gt;</code><a class="headerlink" href="#compressed-sequences-seriest" title="Permanent link">&para;</a></h3>
-<p>A <code>Series</code> has bytes of its own, so <code>Vec&lt;T&gt;</code> -&gt; <code>Series&lt;T&gt;</code> or <code>Series&lt;u32&gt;</code> -&gt; <code>Series&lt;u64&gt;</code> is breaking (<code>ww api
-check</code> reports it), unlike the borrowed / owned form (<code>Series&lt;'i, T&gt;</code> / <code>SeriesOwned&lt;T&gt;</code>), which is the same type.
-The codecs of its columns are not part of the type: each writer picks its own (<code>CodecPolicy</code>), every reader reads
-them all. A struct or enum <code>T</code> evolves inside a <code>Series</code> as it does on its own (see <a href="../../serdes/series/">Series</a>).</p>
-<h2 id="api">API<a class="headerlink" href="#api" title="Permanent link">&para;</a></h2>
-<p>Data types used in an API are part of its SemVer guarantee and follow the rules above: breaking compatibility of any
-data type used directly or indirectly needs a bump of the API's breaking version position as well (minor before 1.0,
-major after, see <a href="../versions/#your-apis-version">your API's version</a>). The API itself adds rules for its resources.</p>
-<h3 id="moving-a-resource-to-another-place">Moving a resource to another place<a class="headerlink" href="#moving-a-resource-to-another-place" title="Permanent link">&para;</a></h3>
-<p>Within a wire line, a resource is its position in its trait: that is its id on the wire. A new one goes at the end,
-and moving one (inserting another before it, or putting it into a sub-level) is a wire break that needs a new line.</p>
-<p>Across a line break the bytes are incompatible anyway, so position means nothing there. The
-<a href="../checker_tool/#what-is-checked">evolution checker</a> matches resources by their path instead, the trait and the
-name: <code>Thermo::read_once</code> on line 2 is <code>Thermo::read_once</code> on line 3, wherever it sits in the trait. A resource
-replaced in place reads as one removed and one added (<code>set_rate</code> removed, <code>configure</code> added), not as a rename with
-other arguments. A stream item or argument whose type was replaced by another type of the crate (<code>Sample</code> by
-<code>Batch</code>) is reported as replaced, not compared field by field.</p>
-<p>A resource that moved to another place on the new line is marked there with <code>#[moved_from]</code>, naming the wire version
-and the place it had on the line before:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[ww_api_root(wire = </span><span class="s">&quot;w3.0&quot;</span><span class="cp">)]</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Thermo</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="cp">#[effect(edit)]</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">configure</span><span class="p">(</span><span class="n">config</span><span class="p">:</span><span class="w"> </span><span class="nc">Config</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">RateError</span><span class="o">&gt;</span><span class="p">;</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">health</span><span class="p">:</span><span class="w"> </span><span class="nc">Health</span><span class="p">);</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="p">}</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="cp">#[ww_trait]</span>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Health</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="sd">/// Was `Thermo::self_test` on line 2.</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="cp">#[moved_from(w2.1, Thermo::self_test)]</span>
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="cp">#[effect(read)]</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">self_test</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">SelfTestError</span><span class="o">&gt;</span><span class="p">;</span>
-</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="p">}</span>
-</span></code></pre></div>
-<ul>
-<li>The place is the trait and the resource name, as the checker writes them (<code>Thermo::self_test</code>), and the version is
-  a revision of the line it had that place on (also as a string, <code>#[moved_from("w2.1", ..)]</code>).</li>
-<li>The checker verifies that the resource is exactly the same: it works with the old one both ways, with the same Rust
-  signature, max lengths and types (the crate's own by name). It then reports one move, <code>Thermo::self_test moved to
-  Health::self_test</code>, instead of a removal and an addition. A move breaks Rust code using the old path, so the crate
-  takes a breaking bump, as for any line break.</li>
-<li>A resource that also changed (<code>uptime</code> from seconds in a <code>u32</code> to milliseconds in a <code>u64</code>) is a new resource: the
-  attribute is refused, and the old one is reported removed.</li>
-<li>A resource that moved over several breaks keeps one attribute per earlier line, so the older link needn't be
-  deleted: <code>#[moved_from(w2.1, Thermo::self_test)]</code> and <code>#[moved_from(w1.0, Thermo::check)]</code>. Two naming one line are
-  refused.</li>
-<li>Each attribute is checked against the snapshot of the line it names: by the comparison itself for the line compared
-  with, against that line's latest snapshot for an older link of a chain and on every later revision of the new line.
-  One that can't be checked, as its line has no snapshot, is a warning.</li>
-<li>An attribute that doesn't hold fails the check: one naming a place the line doesn't have, a revision newer than that
-  line's latest snapshot or older than the resource's own <code>#[since]</code>, a version on the API's own line, its own place,
-  a place another attribute names too, or a resource still there on the new line (a resource that stayed can't have
-  moved too).</li>
-<li>A resource of the same name at another place is never taken for the same one by itself: its meaning may have
-  changed, as <code>on()</code> of a LED and <code>on()</code> of a motor. When a line break is first checked, the checker lists each
-  resource added with the name of one removed elsewhere as a proposal, suggesting <code>#[moved_from]</code> when the signature
-  is the same. It never adds the attribute.</li>
-<li>In a crate with <a href="../versions/#several-lines-in-one-crate">several lines</a>, the new line's root has no snapshot of its
-  own line yet. It is compared with the latest snapshot of the previous line's root of the same name, for its moves
-  and proposals only.</li>
-</ul>
-<p><code>#[moved_from]</code> is read from the source. The API model keeps one thing of it: a resource renamed on the way
-(<code>self_test</code> became <code>check_sensor</code>) carries its identity name, the name on the oldest line of its chain, in
-<code>ApiItem::identity</code> (INT-17). Recorders hash that name instead of the current one, so a renamed resource's tracks keep
-their ids. A resource that kept its name has <code>identity: None</code>. The rest of the chain stays out of a device's
-introspection data, so the dynamic client and the facade helpers don't see where a resource was.</p>
-<h3 id="arguments">Arguments<a class="headerlink" href="#arguments" title="Permanent link">&para;</a></h3>
-<p>The arguments of a method or stream function are the fields of an <code>Unsized</code> args struct on the wire, so they follow
-the rules for <a href="#unsized-types">unsized types</a> (EVO-22, <a href="../../api/methods/#arguments-that-evolve">methods</a>):</p>
-<ul>
-<li><strong>Adding an argument at the end with a default</strong> is wire-compatible. A device of the older version skips it, a
-  device of the newer version reads the default when an older client leaves it out. <code>Option&lt;T&gt;</code>, <code>Vec&lt;T&gt;</code> and
-  <code>String</code> arguments at the end have their natural default (<code>None</code>, empty) without an attribute, any other type needs
-  <code>#[default = expr]</code>. Removing a trailing argument that has a default is wire-compatible the same way.</li>
-<li><strong>Adding an argument without a default</strong> (or before others) breaks the wire: a device of the newer version can't
-  read a call from an older client. The checker names it: argument <code>brightness</code> is not sent by the old version and
-  has no <code>#[default]</code>.</li>
-<li><strong>Promoting arguments to a <code>#[flatten]</code> struct</strong> (<code>fn f(a: u8, b: u16)</code> to <code>fn f(#[flatten] c: C)</code> with
-  <code>struct C { a: u8, b: u16 }</code>) keeps every byte. The struct then grows by its own rules: fields appended with
-  <code>#[default]</code>.</li>
-<li>Changing an argument's type follows the rules for that type. Renaming an argument keeps the wire, but Python and
-  <code>ww</code> scripts that pass it by name change with it.</li>
-</ul>
-<p>Each of the compatible changes still gives the handler and the client call other parameters: a break of the API
-crate's Rust API. <code>ww api check</code> reports it with its own rule, <code>breaking (Rust only, the wire is compatible)</code>, and the
-breaking version position is bumped, as for a rename. The wire version gets a new revision at most, so devices and
-hosts of both versions keep talking: link setup decides on the wire line, not on the crate version.</p>
-<h3 id="streams-and-batched-properties">Streams and batched properties<a class="headerlink" href="#streams-and-batched-properties" title="Permanent link">&para;</a></h3>
-<p>The delivery kind of a stream is part of the API (API-30, API-31,
-<a href="../../api/stream_reliability/">stream reliability</a>). Turning a plain <code>stream!</code> into a <code>#[counted]</code> or <code>#[reliable]</code>
-one (or back, or one into the other), or giving a stream arguments or a result
-(<code>#[stream(T)] fn name(args) -&gt; Result&lt;A, E&gt;</code>), changes its events and how it is opened, so it is a break of the API
-crate: bump its breaking version position, as for a plain sink becoming a <code>#[credit]</code> one. A plain
-<code>#[stream(T)] fn name()</code> without arguments and result is the same as <code>stream!(name: T)</code>, the same bytes in
-introspection.</p>
-<p>Batching a stream (API-41: <code>batched</code> / <code>batched(untimed)</code> in <code>#[stream(..)]</code>, <code>#[batched]</code> next to <code>stream!</code>), or
-un-batching it, or switching between timed and untimed, changes its item type on the wire (one <code>Series&lt;Timed&lt;T&gt;&gt;</code> or
-<code>Series&lt;T&gt;</code> per event instead of one <code>T</code>): a break of the API crate too. The batch size is the device's (it is not in
-the API), so changing it is not a break.</p>
-<p>Making a property <code>+batched</code> (API-39) or not changes its observe slot (a <code>Batched&lt;T&gt;</code> instead of a <code>T</code>): a break of
-the API crate. The times of the samples travel in the <code>PropertyUpdate</code> event, not in a slot, so adding resources to a
-level with <code>+batched</code> properties follows the usual rules.</p>
-<h3 id="keyed-arrays">Keyed arrays<a class="headerlink" href="#keyed-arrays" title="Permanent link">&para;</a></h3>
-<p>A <code>keyed!(flow by FlowKey)</code> companion (<a href="../../api/arrays/">keyed arrays</a>, EVO-78) is a resource with an id of its own,
-checked as one:</p>
-<ul>
-<li>Adding it after the last resource is compatible, a new wire revision, as any new resource. Removing it is a break.</li>
-<li>The key travels both ways (<code>index_of</code> takes one, <code>key[]</code> and the <code>keys</code> stream return one), so a key type changes
-  only as a type read by both versions does: a field appended with <code>#[default]</code> to an unsized key is compatible,
-  another field type or another type is a break.</li>
-<li>Within a wire line it keys the array at the same position on both versions; keying another array is a break.</li>
-<li>Across a wire break it is matched by the array it keys, not by its name or position: it follows the array to a new
-  position or, with the array's <code>#[moved_from]</code>, to a new name (its own name follows, <code>conn_keys</code> for <code>conn</code>). The
-  companion of another array is another resource: the old one is removed.</li>
-</ul>
-<h3 id="optional-items">Optional items<a class="headerlink" href="#optional-items" title="Permanent link">&para;</a></h3>
-<p><code>#[optional]</code> / <code>#[optional(group)]</code> on a method, property, stream or <code>ww_impl!</code> (API-16, API-54) is not on the wire:
-an item keeps its id whether a device has it or not, and a device leaving it out answers <code>Unimplemented</code>, which a
-client already has to handle for any call. But servers name optional items and groups in <code>omit = [..]</code> / <code>omit_if</code>,
-so <code>ww api check</code> treats the marker by what it does to their Rust code:</p>
-<ul>
-<li>Making an item or a <code>ww_impl!</code> optional: compatible. Clients of the new version learn from a device's model that it
-  may leave it out; clients of the old version get <code>Unimplemented</code> from a device that does.</li>
-<li>Putting an <code>#[optional]</code> item into a group (<code>#[optional]</code> to <code>#[optional(group)]</code>): compatible, <code>omit</code> by the item's
-  name still works.</li>
-<li>Making an optional item required again, moving it to another group or out of its group: a break of the API crate.
-  A server leaving it out no longer compiles (no handler), or silently keeps an item it meant to leave out.</li>
-</ul>
-<h3 id="metadata-attributes">Metadata attributes<a class="headerlink" href="#metadata-attributes" title="Permanent link">&para;</a></h3>
-<p><code>#[claim(..)]</code>, <code>#[shares(..)]</code> and <code>#[label(..)]</code> (SRV-34, <a href="../../api/metadata/">metadata</a>) are not on the wire and a
-server doesn't use them: adding, changing or removing one is compatible, <code>ww api check</code> lists it. Only the
-introspection data (and so the API hash) changes. Removing a <code>#[claim]</code> does change what the hub lets a program do: a
-program that claims that resource is refused from then on, so say so in the changelog.</p>
-<h3 id="recorded-streams">Recorded streams<a class="headerlink" href="#recorded-streams" title="Permanent link">&para;</a></h3>
-<p><code>#[track(..)]</code> (API-71, <a href="../../api/metadata/#track-how-a-stream-is-recorded">metadata</a>) is not on the wire either, but
-it is the identity of a stream's tracks on a tape: a recorder of the old version and one of the new version must
-write tracks that a reader puts together. <code>ww api check</code> treats it by that:</p>
-<ul>
-<li>Adding a name to <code>dims(..)</code>: compatible. A writer of the old version never gives it, a track without it is still
-  one of the stream.</li>
-<li>Another layout (<code>points</code>, <code>spans</code>, <code>series</code>), adding or removing <code>flags</code>, or dropping a name from <code>dims(..)</code>: a break
-  of the API crate (rule "recorded streams"), the wire stays. A tape's track of the old layout and one of the new are
-  different tracks, and a writer still giving the dropped dimension is refused.</li>
-<li>No <code>#[track]</code> is <code>points</code> without dimensions and flags: writing <code>#[track(points)]</code> on such a stream changes nothing
-  a recorder sees.</li>
-</ul>
-<h3 id="choices-of-one-firmware-image">Choices of one firmware image<a class="headerlink" href="#choices-of-one-firmware-image" title="Permanent link">&para;</a></h3>
-<p>Some choices belong to a firmware image and not to its API: <code>ww_codegen!(.., observe_samples = false)</code> is one. Two
-images of one API have the same API hash, snapshot and introspection data, and a host that has the data cached by its
-hash doesn't download it again, so these choices can't travel there. They are in <code>ww_version::ImageFacts</code>, a field of
-the link's <code>DeviceInfo</code> outside its hash. A device sends it on every connection, also with introspection off, and a
-generated server has it as <code>image_facts()</code>, the third argument of <code>LinkConfig::new</code>.</p>
-<ul>
-<li>A new choice is a field appended to <code>ImageFacts</code> with <code>#[default]</code>, its zero value the ordinary case. It is
-  wire-compatible both ways: an old device reads as the ordinary case, an old host steps over the field.</li>
-<li>A fact only saves a host from asking. What a device answers still decides, for a host that doesn't read the fact.</li>
-<li>A choice that changes what a client may rely on is not a fact of the image: it belongs in the API.</li>
-</ul>
-<h3 id="not-decided-yet">Not decided yet<a class="headerlink" href="#not-decided-yet" title="Permanent link">&para;</a></h3>
-<p>Two changes of a return type are open questions, not rules yet: <code>T</code> -&gt; a struct containing <code>T</code> (other than a
-<a href="#transparent-wrappers-units-and-scales">transparent wrapper</a> of it, which is compatible), and <code>T</code> -&gt; <code>Vec&lt;T&gt;</code>.</p>
-<h2 id="settings-stored-on-a-device">Settings stored on a device<a class="headerlink" href="#settings-stored-on-a-device" title="Permanent link">&para;</a></h2>
-<p>A <a href="../../api/settings/">settings store</a> (<code>ww_settings</code>, STD-32) keeps a record per group in the device's flash, and
-the record outlives the firmware that wrote it: an update reads the old firmware's record, a downgrade the new one's.
-Each field has a slot, each stored field is a byte blob of its own, so every firmware can step over a slot it doesn't
-know. That makes the rules looser than for a <a href="#sparse-structs">sparse struct</a>:</p>
-<ul>
-<li><strong>Adding a field</strong>: any slot that was never used, also one in a gap between older slots. Older records read it as
-  its default. An older firmware keeps it unchanged when it writes its record.</li>
-<li><strong>Removing a field</strong>: put its slot into <code>#[settings(retired(..))]</code>; the derive then refuses to give it to another
-  field. A record that still holds it is read without it, and the slot is dropped on the next write, so a downgrade to
-  a firmware that still has the field finds it at its default.</li>
-<li><strong>Changing a field's type</strong>: only the way the type itself may evolve (a struct gets fields with <code>#[default]</code>
-  appended, an enum gets variants). An older firmware reads what it knows of the newer value (a struct's first
-  fields, an enum variant it doesn't know as <code>Unknown(n)</code>), and as long as it doesn't change the field, it writes the
-  newer bytes back unchanged; if it changes the field, the parts it doesn't know are gone. Bytes it can't decode at
-  all (an enum with <code>no_future_version</code>) are kept while the field stays at its default. Any other type change, or a
-  change of what the value means (units, scale): a new slot, and the old one retired.</li>
-<li><strong>Changing a default</strong>: a stored record holds only the fields that differ from their default, so every device that
-  never set the field takes the new default, and so does one that set it to exactly the old default. When that is
-  wrong, the field needs a new slot.</li>
-<li><strong>Renaming a field</strong> is fine; the slot is what is stored. Moving a field to another group (another <code>Key</code>) is a new
-  field there and a retired one here; copying the value over is the firmware's job on load.</li>
-<li>The <strong>record format</strong> (<code>ww_settings::record::FORMAT</code>) and the <strong>store layout</strong> (the page and item headers in
-  <code>ww_settings::store</code>) are defined by <code>ww_settings</code> itself: a change to either is a breaking change of <code>ww_settings</code>,
-  as for <code>ww_framer</code> in <a href="../crate_layers/#layer-3-framework">layer 3</a>. A firmware that finds a record in a format it
-  doesn't know leaves it alone (<code>is_read_only</code>) instead of overwriting it.</li>
-</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div></div>
 
 
 
@@ -9593,13 +9146,13 @@ know. That makes the rules looser than for a <a href="#sparse-structs">sparse st
         
         
           
-          <a href="../checker_tool/" class="md-footer__link md-footer__link--next" aria-label="Next: The evolution checker">
+          <a href="../rules_api/" class="md-footer__link md-footer__link--next" aria-label="Next: Rules for APIs">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                The evolution checker
+                Rules for APIs
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -9625,7 +9178,7 @@ know. That makes the rules looser than for a <a href="#sparse-structs">sparse st
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932784">wire_weaver 0.6.0 · b0c54f4 · built 2026-11-29 06:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

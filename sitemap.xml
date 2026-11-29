@@ -100,9 +100,6 @@
         <loc>https://ww.vhrd.tech/api/traits/</loc>
       </url>
       <url>
-        <loc>https://ww.vhrd.tech/api/versioning/</loc>
-      </url>
-      <url>
         <loc>https://ww.vhrd.tech/architecture/</loc>
       </url>
       <url>
@@ -229,6 +226,9 @@
         <loc>https://ww.vhrd.tech/evolution/checker_tool/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/evolution/checking_every_commit/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/evolution/crate_layers/</loc>
       </url>
       <url>
@@ -239,6 +239,12 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/evolution/rules/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/evolution/rules_api/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/evolution/rules_settings/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/evolution/snapshots/</loc>

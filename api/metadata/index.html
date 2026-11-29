@@ -4944,6 +4944,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -5005,34 +5009,7 @@
   <span class="md-ellipsis">
     
   
-  Versions and wire lines
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../versioning/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Versioning
+  Versions and #[since]
 
     
   </span>
@@ -5086,7 +5063,61 @@
   <span class="md-ellipsis">
     
   
-  What can change
+  Rules for data types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evolution/rules_api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules for APIs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evolution/rules_settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules for stored settings
 
     
   </span>
@@ -5113,7 +5144,34 @@
   <span class="md-ellipsis">
     
   
-  The evolution checker
+  The checker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evolution/checking_every_commit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Checking every commit
 
     
   </span>
@@ -5140,7 +5198,7 @@
   <span class="md-ellipsis">
     
   
-  Finding snapshots
+  Snapshots
 
     
   </span>
@@ -5194,7 +5252,7 @@
   <span class="md-ellipsis">
     
   
-  A host for several wire lines
+  Several wire lines
 
     
   </span>
@@ -9135,7 +9193,7 @@ without its own:</p>
 <p>The model names no tape type: a recorder maps <code>points</code> to <code>ww_tape</code>'s <code>EventsDef { ends: Instants }</code>, <code>spans</code> to
 <code>EventsDef { ends: Spans }</code> and <code>series</code> to a <code>SeriesDef</code>. Changing a stream's layout or <code>flags</code>, or dropping a name
 from <code>dims</code>, makes its tracks other tracks: <code>ww api check</code> reports a break of the API crate that keeps the wire,
-adding a name is compatible (<a href="../../evolution/rules/#recorded-streams">recorded streams</a>).</p>
+adding a name is compatible (<a href="../../evolution/rules_api/#attributes-that-only-describe">recorded streams</a>).</p>
 <h2 id="in-the-api-model">In the API model<a class="headerlink" href="#in-the-api-model" title="Permanent link">&para;</a></h2>
 <p><code>ww_self::Meta</code> holds the attributes: <code>claim: Option&lt;ClaimMode&gt;</code>, <code>shares: Vec&lt;Shares&gt;</code>, <code>labels: Vec&lt;String&gt;</code>,
 <code>effects: Effects</code>, <code>track: Option&lt;Track&gt;</code>. It sits on <code>ApiItem::meta</code> (the item's own attributes) and
@@ -9240,7 +9298,7 @@ tree</code> shows the attributes in front of the item, and rustdoc of a <code>#[
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932784">wire_weaver 0.6.0 · b0c54f4 · built 2026-11-29 06:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -51,7 +51,7 @@ apply to them:
 - **Slots** run from 0 to 255, are unique, and may come in any order. A slot belongs to its field for good. When a
   later firmware removes the field, the slot goes into `#[settings(retired(..))]` on the struct, and the derive
   refuses to give it to another field. [The rules for settings stored on a
-  device](../evolution/rules.md#settings-stored-on-a-device) cover groups that change between firmware versions.
+  device](../evolution/rules_settings.md) cover groups that change between firmware versions.
 - **Field types** are owned types with ShrinkWrap serialization and `PartialEq`: numbers and typed numbers such as
   `Fixed`, `bool`, enums and structs with `#[derive_shrink_wrap]`, arrays, and `ArrayString<N>` and `ArrayVec<T, N>`
   for text and lists without an allocator. These are the types a property takes, so a field and the property that

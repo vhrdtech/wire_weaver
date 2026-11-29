@@ -1,37 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="260" viewBox="0 0 720 260" font-family="Helvetica, Arial, sans-serif" font-size="13">
-  <title>Where the code and outputs of a page come from</title>
-  <desc>A compiled source with marked sections is included into a page with a snippet line. A golden test runs the example and writes its output into docs/generated, which the page includes the same way. The docs build fails on a missing section, just test fails on a stale output, and just book-check fails on a bare code fence or an output that no page includes.</desc>
-  <defs>
-    <marker id="bs-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#1f5f99"/>
-    </marker>
-  </defs>
-  <rect x="0" y="0" width="720" height="260" rx="10" fill="#ffffff"/>
-
-  <g text-anchor="middle">
-    <rect x="30" y="30" width="220" height="60" rx="8" fill="#eef2f7" stroke="#222"/>
-    <text x="140" y="55" font-weight="bold" fill="#222">compiled source</text>
-    <text x="140" y="75" fill="#555" font-family="monospace" font-size="12">// --8&lt;-- [start:NAME]</text>
-
-    <rect x="30" y="150" width="220" height="60" rx="8" fill="#eef2f7" stroke="#222"/>
-    <text x="140" y="175" font-weight="bold" fill="#222">golden test</text>
-    <text x="140" y="195" fill="#555" font-family="monospace" font-size="12">book_outputs::check</text>
-
-    <rect x="290" y="150" width="170" height="60" rx="8" fill="#eef2f7" stroke="#222"/>
-    <text x="375" y="175" font-weight="bold" fill="#222">docs/generated/</text>
-    <text x="375" y="195" fill="#555" font-size="12">transcripts, bytes, figures</text>
-
-    <rect x="510" y="80" width="180" height="70" rx="8" fill="#fbeee6" stroke="#b03a2e"/>
-    <text x="600" y="108" font-weight="bold" fill="#b03a2e">page</text>
-    <text x="600" y="128" fill="#555" font-family="monospace" font-size="12">--8&lt;-- "path:NAME"</text>
-  </g>
-
-  <path d="M250,60 L505,105" fill="none" stroke="#1f5f99" stroke-width="2" marker-end="url(#bs-arrow)"/>
-  <text x="380" y="70" text-anchor="middle" fill="#1f5f99" font-size="12">included section</text>
-  <line x1="250" y1="180" x2="286" y2="180" stroke="#1f5f99" stroke-width="2" marker-end="url(#bs-arrow)"/>
-  <path d="M460,170 L505,135" fill="none" stroke="#1f5f99" stroke-width="2" marker-end="url(#bs-arrow)"/>
-  <text x="150" y="125" fill="#1f5f99" font-size="12">runs the example</text>
-  <line x1="140" y1="92" x2="140" y2="146" stroke="#1f5f99" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#bs-arrow)"/>
-
-  <text x="30" y="242" fill="#222" font-size="12">A missing section fails the build; a stale output fails just test; a bare fence or an unused output fails just book-check.</text>
+<svg class="vz-svg" viewBox="0 0 680 226" width="680" height="226" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>Where the code, the outputs and the figures of a page come from</title>
+  <desc>Three sources on the left, what the page shows on the right. A marked section of a compiled test or example is included with a snippet line and becomes a rust block. What a program prints passes book_outputs::check into docs/generated and becomes a text block. A figure drawn from data with book_outputs::svg also goes into docs/generated, a figure drawn by hand sits in docs/figures, and both become a figure element. A stale output or figure fails just test, and a missing section fails the docs build.</desc>
+  <text x="16" y="20" class="soft small">source, compiled and tested</text>
+  <text x="664" y="20" text-anchor="end" class="soft small">on the page</text>
+  <!-- code -->
+  <rect x="16.5" y="32" width="270" height="40" rx="4" class="tint-blue"/>
+  <text x="28" y="49" class="small">a marked section of a test or example</text>
+  <text x="28" y="64" class="small mono soft">// --8&lt;-- [start:NAME]</text>
+  <path d="M288 52 H446" class="line"/>
+  <path d="M454 52 l-8 -4 v8 Z" class="line head"/>
+  <text x="370" y="44" text-anchor="middle" class="small mono soft">--8&lt;-- "path:NAME"</text>
+  <rect x="456.5" y="32" width="207" height="40" rx="4" class="tint-green"/>
+  <text x="468" y="56" class="small">a <tspan class="mono">rust</tspan> block</text>
+  <!-- outputs -->
+  <rect x="16.5" y="84" width="270" height="40" rx="4" class="tint-blue"/>
+  <text x="28" y="101" class="small">what a program prints, through</text>
+  <text x="28" y="116" class="small mono soft">book_outputs::check</text>
+  <path d="M288 104 H310" class="line"/>
+  <rect x="312.5" y="92" width="116" height="24" rx="3" class="faint"/>
+  <text x="370.5" y="108" text-anchor="middle" class="small mono">docs/generated</text>
+  <path d="M430 104 H446" class="line"/>
+  <path d="M454 104 l-8 -4 v8 Z" class="line head"/>
+  <rect x="456.5" y="84" width="207" height="40" rx="4" class="tint-green"/>
+  <text x="468" y="108" class="small">a <tspan class="mono">text</tspan> block</text>
+  <!-- figures, from data and by hand -->
+  <rect x="16.5" y="136" width="270" height="24" rx="4" class="tint-blue"/>
+  <text x="28" y="152" class="small">a figure from data, <tspan class="mono soft">book_outputs::svg</tspan></text>
+  <path d="M288 148 H310" class="line"/>
+  <rect x="312.5" y="136" width="116" height="24" rx="3" class="faint"/>
+  <text x="370.5" y="152" text-anchor="middle" class="small mono">docs/generated</text>
+  <path d="M430 148 C440 148 440 166 448 166" class="line"/>
+  <rect x="16.5" y="168" width="270" height="24" rx="4" class="tint-purple"/>
+  <text x="28" y="184" class="small">a drawing of a mechanism, by hand</text>
+  <path d="M288 180 H310" class="line"/>
+  <rect x="312.5" y="168" width="116" height="24" rx="3" class="faint"/>
+  <text x="370.5" y="184" text-anchor="middle" class="small mono">docs/figures</text>
+  <path d="M430 180 C440 180 440 168 448 168" class="line"/>
+  <path d="M456 167 l-8 -4 v8 Z" class="line head"/>
+  <rect x="456.5" y="146" width="207" height="40" rx="4" class="tint-green"/>
+  <text x="468" y="170" class="small">a <tspan class="mono">figure</tspan> element</text>
+  <text x="340" y="216" text-anchor="middle" class="small soft">a stale output or figure fails just test; a missing section fails the docs build</text>
 </svg>

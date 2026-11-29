@@ -6,7 +6,11 @@ level: basic
 
 An API is shared by the device and every host program that talks to it, so it lives in a crate of its own:
 
-![API crates diagram](../figures/api_crates.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/api_crates.svg"
+<figcaption>The API crate is the root that both sides depend on. Applications build on the Rust driver;
+<code>ww</code> and the Python module need no crate of the project.</figcaption>
+</figure>
 
 - **`my_device_api`**: the API trait and its data types, nothing else. Used by the firmware and the host, so it must
   build for `no_std`, with an optional `std` feature for owned types (see `examples/blinky_api`). Its one WireWeaver
@@ -45,4 +49,4 @@ A new API starts on `w0.0`, the [design line](../evolution/versions.md#w0-the-de
 and no snapshots are kept; its first release moves to `w1.0`.
 
 What counts as a breaking change for each is in the [evolution rules](../evolution/rules.md); `ww api check` says
-which bumps a change needs. More in [Versioning](versioning.md).
+which bumps a change needs. More in [Versions and `#[since]`](../evolution/versions.md).

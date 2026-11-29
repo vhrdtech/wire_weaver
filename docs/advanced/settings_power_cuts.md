@@ -70,5 +70,5 @@ sector erase doesn't promise.
 ## Where to go next
 
 - [ECC-safe flash](ecc_flash.md): the driver that turns a torn word into zeros.
-- [The rules for settings stored on a device](../evolution/rules.md#settings-stored-on-a-device): how a group may
+- [The rules for settings stored on a device](../evolution/rules_settings.md): how a group may
   change between firmware versions.

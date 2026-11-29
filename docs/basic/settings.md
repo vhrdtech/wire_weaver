@@ -92,7 +92,10 @@ The device's main loop asks the group to write when the debounce is over, also w
 `persist_if_due` writes only when the group changed. Setting a value and setting it back before the write costs
 nothing.
 
-![A host's write sets the field, the changed handler hands it to Settings in RAM, and after a second without a change persist_if_due writes a record to flash; at the next boot Settings loads the newest record and the fields start with its values](../figures/settings_flow.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/settings_flow.svg"
+<figcaption>Quick writes cost no flash: <code>Settings</code> holds the value in RAM until it was left alone for a second, then <code>persist_if_due</code> writes one record. After the reboot <code>Settings::load</code> starts the device from that record.</figcaption>
+</figure>
 
 ## A reboot on your PC
 

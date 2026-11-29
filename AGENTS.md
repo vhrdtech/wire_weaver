@@ -12,7 +12,7 @@ The dense wire format is useful on `std` too (many small objects without compres
 Read `docs/index.md` first, then `docs/serdes/shrink_wrap.md` and `wire_format.md`, `docs/serdes/derive.md` with
 `derive_reference.md`, `size_assumptions.md` and `layouts.md` (read before touching any type definition),
 `docs/serdes/showcase.md` (byte-verified tricks), `docs/api/overview.md`, `docs/types.md`, and
-`docs/basic/changing_your_api.md`, `docs/evolution/versions.md` and `rules.md`. The SerDes pages but the conformance ones live in the
+`docs/basic/changing_your_api.md`, `docs/evolution/versions.md`, `rules.md`, `rules_api.md` and `rules_settings.md`. The SerDes pages but the conformance ones live in the
 shrink_wrap repository, the pages of `ww_si`, `ww_numeric`, `ww_version`, `ww_error`, `ww_date_time` and the units in
 the ww_base repository, the standard library's API pages in the ww_stdlib repository: `just book-assemble` copies
 them into `docs/serdes/` and `docs/std_library/` (git-ignored) from the checkouts `Cargo.lock` pins, and
@@ -296,7 +296,7 @@ both); one without a `Result` returns `T` or `Result<T, CommonError<'_>>`; prope
 
 ## Compatibility
 
-Read `docs/evolution/versions.md`, `rules.md` and `crate_layers.md` before any breaking change, wire or Rust API, in
+Read `docs/evolution/versions.md`, `rules.md`, `rules_api.md`, `rules_settings.md` and `crate_layers.md` before any breaking change, wire or Rust API, in
 any crate: they explain the crate layers (`shrink_wrap` → ww_base → `ww_stdlib` → framework → user API), why a `shrink_wrap`
 break cascades, which framework code is wire-defining (`ww_framer`, `ww_link`, `ww_client_server`, codegen), and
 which version position to bump. Types default to unsized and evolvable (fields appended with `#[default = ..]`);
@@ -328,6 +328,7 @@ is 9 bits in 2 bytes): for byte counts, run a real `to_ww_bytes()`.
   bare `rust` fences, counted in `book_checks.toml`: lower the count as they go, never raise it. What a reader
   sees when running an example comes from a test calling `book_outputs::check` (name it `book_output_*`) into
   `docs/generated/`; `just book-outputs` writes them again.
+  Firmware budgets (`docs/generated/measured/`) come from `just book-budgets`, run on committed sources.
 - Figures (`docs/reference/for_writers.md` "Figures"): inlined SVGs in `<figure class="vz-figure" markdown="0">`
   with a caption, classes of the kit's `vz-figures.css` only; hand-drawn ones in `docs/figures/`, generated ones
   drawn with `book_outputs::svg::Svg`. `[figure_waivers]` in `book_checks.toml` only shrinks.

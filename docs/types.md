@@ -36,7 +36,7 @@ In a `#[ww_trait]`, `N` is an integer literal, `{literal}`, or the name of a `co
   any element is read. A server answers an over-long argument with an error, a client refuses to send one.
 - **Same bytes as the unbounded type.** The bound only exists in the code on both ends. That keeps it evolvable: a
   bound can be added, raised, lowered or removed without a new wire format, and the
-  [evolution rules](evolution/rules.md#maximum-lengths-maxlent-n) say which of those old peers accept.
+  [evolution rules](evolution/rules.md#maximum-lengths) say which of those old peers accept.
 - **Visible in introspection.** `ww_self` describes it as `Type::MaxLen { max_len, ty }`, so the dynamic client and
   the Python module check the bound too (Python raises `ValueError: ... at most N ...`).
 

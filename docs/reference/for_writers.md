@@ -5,10 +5,14 @@ level: basic
 # For writers
 
 This page is for people who write or change pages of this book. It describes the front matter, the links, the
-includes and the fences that every page uses, and the checks that keep them true. The figure shows where the code
-and the outputs on a page come from.
+includes and the fences that every page uses, and the checks that keep them true. The figure shows where the code,
+the outputs and the figures on a page come from.
 
-![A compiled source with marked sections is included into a page; a golden test writes outputs into docs/generated, which the page includes too; just book-check, just test and the docs build fail when either goes stale](../figures/book_sources.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/book_sources.svg"
+<figcaption>No code, output or figure is pasted into a page: each comes from a file that compiles or is checked, so a
+page can't go stale silently.</figcaption>
+</figure>
 
 ## Levels and parts
 
@@ -43,6 +47,9 @@ A path that names no file, such as a folder or a file that a reader creates, sta
 - What a reader would see when running an example, such as a transcript, bytes or a chart's data, is written by a
   golden test into `docs/generated/` through the `book_outputs` crate and included the same way.
   `just book-outputs` writes them again, and a stale one fails `just test`.
+- Firmware budgets take minutes, a cross compiler and QEMU, so no test makes them: `just book-budgets` records them
+  into `docs/generated/measured/` with the commit they were taken on. Commit the sources first, then run it and read
+  the pages that include them, as their prose names numbers.
 - A page of another repository (ww_base, ww_stdlib) includes a file of this one, such as an API crate, a `ww` transcript or a Python script, with the `@book/` prefix: `--8<-- "@book/tests/quantities_api/src/lib.rs:rpm"`.
 - A transcript of `ww` goes into a `ww` fence, which colours its commands, API trees, numbers, versions and errors
   ([`docs_ext/ww_docs_ext/ww_lexer.py`]). Other shell sessions go into a `console` fence.

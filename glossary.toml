@@ -28,6 +28,12 @@ short = "What serves a mount slot: another process reached over a byte stream, o
 chapter = "../advanced/mounts/"
 
 [[term]]
+name = "backfill"
+forms = ["backfills"]
+short = "The items a resumed reliable stream sends from its store, from the host's cursor up to where its newest items started; they arrive beside the live ones."
+chapter = "../advanced/lossless_resume/"
+
+[[term]]
 name = "backoff"
 short = "The wait between two connection attempts, doubled after each failure up to a limit, so that a long outage doesn't flood the network."
 chapter = "../basic/connection_loss/"
@@ -92,13 +98,19 @@ chapter = "../advanced/pc_service/"
 name = "counted stream"
 forms = ["counted streams"]
 short = "A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing."
-chapter = "../advanced/python_streams/"
+chapter = "../advanced/lossless/"
 
 [[term]]
 name = "credit sink"
 forms = ["credit sinks"]
 short = "A sink with flow control: the device grants credit, and the host sends no more than the credit allows."
 chapter = "../api/credit_sinks/"
+
+[[term]]
+name = "cursor"
+forms = ["cursors"]
+short = "A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it."
+chapter = "../advanced/lossless_positions/"
 
 [[term]]
 name = "datagram"
@@ -140,12 +152,6 @@ short = "The number of an enum's variant on the wire, in as many bits as the enu
 chapter = "../basic/structs_and_enums/"
 
 [[term]]
-name = "dispatcher"
-forms = ["dispatchers"]
-short = "The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler."
-chapter = "../articles/flash_budget/"
-
-[[term]]
 name = "effect"
 forms = ["effects"]
 short = "Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on."
@@ -182,6 +188,12 @@ chapter = "../advanced/forwarding/"
 name = "framer"
 short = "The layer (`ww_framer`) that packs small messages into one packet and splits a large message over several."
 chapter = "../advanced/framer/"
+
+[[term]]
+name = "gap"
+forms = ["gaps"]
+short = "A run of positions of a counted or reliable stream that the host did not receive, with its cause: the device, the link, the store or the host."
+chapter = "../advanced/lossless_positions/"
 
 [[term]]
 name = "generation"
@@ -372,7 +384,7 @@ chapter = "../std_library/ww_recorder/"
 name = "reliable stream"
 forms = ["reliable streams"]
 short = "A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect."
-chapter = "../advanced/python_streams/"
+chapter = "../advanced/lossless/"
 
 [[term]]
 name = "ring buffer"
@@ -385,11 +397,6 @@ name = "sequence number"
 forms = ["sequence numbers"]
 short = "A number that counts up by one per item and wraps, compared across the wrap: `Seq<Sample, u16>`."
 chapter = "../basic/temperatures/"
-
-[[term]]
-name = "serdes"
-short = "The code that serializes and deserializes a type: what writes it into bytes and reads it back."
-chapter = "../articles/flash_budget/"
 
 [[term]]
 name = "server"
@@ -443,6 +450,24 @@ name = "stream"
 forms = ["streams"]
 short = "An item of an API trait that carries a flow of data from the device to the host."
 chapter = "../basic/streams/"
+
+[[term]]
+name = "stream position"
+forms = ["stream positions"]
+short = "The number of units a counted or reliable stream sent before an item in its session; each item carries the position of its first unit."
+chapter = "../advanced/lossless_positions/"
+
+[[term]]
+name = "stream session"
+forms = ["stream sessions"]
+short = "One run of a counted or reliable stream with one meaning of its positions, numbered by the device; it starts when a host opens the stream."
+chapter = "../advanced/lossless_positions/"
+
+[[term]]
+name = "stream unit"
+forms = ["stream units"]
+short = "What a counted or reliable stream counts, as its documentation says: a byte, a sample, an edge; an item may hold several."
+chapter = "../advanced/lossless_positions/"
 
 [[term]]
 name = "sub-trait"

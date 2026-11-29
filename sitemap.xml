@@ -61,6 +61,21 @@
         <loc>https://ww.vhrd.tech/advanced/link_sessions/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/lossless/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/lossless_device/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/lossless_host/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/lossless_positions/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/lossless_resume/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/module_checks/</loc>
       </url>
       <url>
@@ -143,9 +158,6 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/batching/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/api/counted_streams/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/credit_sinks/</loc>
@@ -440,24 +452,6 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/nomicon/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/nomicon/fixed_proof/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/nomicon/flash_dispatcher/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/nomicon/flash_harness/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/nomicon/flash_left_out/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/nomicon/flash_plumbing/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/nomicon/flash_reply_paths/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/python/</loc>

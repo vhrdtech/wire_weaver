@@ -22,6 +22,7 @@
 
 ### 🐛 Fixes
 
+- A local trait generated in its API crate (`crate :: Api`) names crates reached through a re-export, so `ww_si::Fixed` items compile (CLT-57).
 - Async `no_alloc` servers compile with several borrowed observed getters: `poll_properties` reads each getter in place (SRV-83).
 - `poll_properties` keeps no value caches; async getters without a size bound are read twice, like sync ones (SRV-83).
 

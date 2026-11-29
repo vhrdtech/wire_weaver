@@ -12266,8 +12266,8 @@ the one before, which is often a few bits.</p>
 stream. Nothing changes for the host program: it still receives the items one by one, each with its own position and
 time, or a whole batch at once when it prefers. This chapter declares batched streams, feeds them on the device, and
 reads them on the host.</p>
-<p>The chapter's API is the test crate <code>streams_batched_api</code> in <a aria-describedby="vz-card-file-tests-streams-batched-api-src-lib-rs-f80e34" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-streams-batched-api-src-lib-rs-f80e34" href="https://github.com/vhrdtech/wire_weaver/blob/c44b36d1fc19cc6ee455c4e14a3c27a6bba70b66/tests/streams_batched_api/src/lib.rs"><code>tests/streams_batched_api/src/lib.rs</code></a>, and its
-device and host are in <a aria-describedby="vz-card-file-tests-streams-batched-src-lib-rs-1b9983" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-streams-batched-src-lib-rs-1b9983" href="https://github.com/vhrdtech/wire_weaver/blob/c44b36d1fc19cc6ee455c4e14a3c27a6bba70b66/tests/streams_batched/src/lib.rs"><code>tests/streams_batched/src/lib.rs</code></a>.</p>
+<p>The chapter's API is the test crate <code>streams_batched_api</code> in <a aria-describedby="vz-card-file-tests-streams-batched-api-src-lib-rs-f80e34" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-streams-batched-api-src-lib-rs-f80e34" href="https://github.com/vhrdtech/wire_weaver/blob/d641a567a52f58559776d24426d78a80bc37fa33/tests/streams_batched_api/src/lib.rs"><code>tests/streams_batched_api/src/lib.rs</code></a>, and its
+device and host are in <a aria-describedby="vz-card-file-tests-streams-batched-src-lib-rs-1b9983" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-streams-batched-src-lib-rs-1b9983" href="https://github.com/vhrdtech/wire_weaver/blob/d641a567a52f58559776d24426d78a80bc37fa33/tests/streams_batched/src/lib.rs"><code>tests/streams_batched/src/lib.rs</code></a>.</p>
 <h2 id="declaring-a-batched-stream">Declaring a batched stream<a class="headerlink" href="#declaring-a-batched-stream" title="Permanent link">&para;</a></h2>
 <p><code>#[batched]</code> next to a stream's other attributes batches it. It works for plain, counted and
 <a href="../../api/stream_reliability/">reliable</a> streams:</p>
@@ -12391,7 +12391,7 @@ is never a break.</p>
   microcontroller.</li>
 <li><a href="../totals/">Running totals</a>: small changes many times a second, over a sink that may lose some.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-streams-batched-api-src-lib-rs-f80e34" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c44b36d1fc19cc6ee455c4e14a3c27a6bba70b66/tests/streams_batched_api/src/lib.rs">tests/streams_batched_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the batched stream tests (API-41): plain, counted and reliable streams whose items go in batches, one</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-streams-batched-api-src-lib-rs-f80e34" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/d641a567a52f58559776d24426d78a80bc37fa33/tests/streams_batched_api/src/lib.rs">tests/streams_batched_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the batched stream tests (API-41): plain, counted and reliable streams whose items go in batches, one</span>
 <span class="sd">//! `Series` per event, timed and untimed, and methods that make the device produce.</span>
 <span class="cp">#![cfg_attr(not(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), no_std)]</span>
 
@@ -12407,7 +12407,7 @@ is never a break.</p>
 
 <span class="w">    </span><span class="sd">/// Counted batched stream; unit: sample</span>
 <span class="w">    </span><span class="cp">#[counted]</span>
-</code></pre></div></div><div class="vz-card-more">70 more lines in the source</div><div class="vz-card-where">tests/streams_batched_api/src/lib.rs:1-86</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c44b36d1fc19cc6ee455c4e14a3c27a6bba70b66/tests/streams_batched_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-streams-batched-src-lib-rs-1b9983" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c44b36d1fc19cc6ee455c4e14a3c27a6bba70b66/tests/streams_batched/src/lib.rs">tests/streams_batched/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Batched streams end to end (API-41): plain, counted and reliable streams whose items the device collects in a</span>
+</code></pre></div></div><div class="vz-card-more">70 more lines in the source</div><div class="vz-card-where">tests/streams_batched_api/src/lib.rs:1-86</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/d641a567a52f58559776d24426d78a80bc37fa33/tests/streams_batched_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-streams-batched-src-lib-rs-1b9983" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/d641a567a52f58559776d24426d78a80bc37fa33/tests/streams_batched/src/lib.rs">tests/streams_batched/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Batched streams end to end (API-41): plain, counted and reliable streams whose items the device collects in a</span>
 <span class="sd">//! `ww_stream::batch::Batcher` and `poll_streams` sends as one `Series` per event; the typed client gives one item</span>
 <span class="sd">//! per batch entry, each with its own time, or whole batches. The device runs the generated async server, the host</span>
 <span class="sd">//! the real event loop (`tests_common`).</span>
@@ -12423,7 +12423,7 @@ is never a break.</p>
 <span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::{</span><span class="n">Cause</span><span class="p">,</span><span class="w"> </span><span class="n">ItemTime</span><span class="p">,</span><span class="w"> </span><span class="n">Run</span><span class="p">,</span><span class="w"> </span><span class="n">StreamEvent</span><span class="p">};</span>
 <span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">origins</span><span class="p">::{</span><span class="n">DeviceMicros</span><span class="p">,</span><span class="w"> </span><span class="n">DeviceMillis</span><span class="p">};</span>
 <span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">TimeStep</span><span class="p">,</span><span class="w"> </span><span class="n">Timed</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">908 more lines in the source</div><div class="vz-card-where">tests/streams_batched/src/lib.rs:1-924</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c44b36d1fc19cc6ee455c4e14a3c27a6bba70b66/tests/streams_batched/src/lib.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">908 more lines in the source</div><div class="vz-card-where">tests/streams_batched/src/lib.rs:1-924</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/d641a567a52f58559776d24426d78a80bc37fa33/tests/streams_batched/src/lib.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -12516,7 +12516,7 @@ is never a break.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795949395">wire_weaver 0.6.0 · c44b36d · built 2026-11-29 10:49 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795949651">wire_weaver 0.6.0 · d641a56 · built 2026-11-29 10:54 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

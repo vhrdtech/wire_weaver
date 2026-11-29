@@ -9848,6 +9848,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cycles-on-silicon" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Cycles on silicon
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-first-result" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -12056,6 +12067,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cycles-on-silicon" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Cycles on silicon
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-first-result" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -12289,8 +12311,38 @@ pointer": the thing it points to is not compared. The tool is <code>examples_mcu
 twins are the same code, or one is folded into the other, so there <code>Fixed</code> is free on every core and nothing is left
 to measure.</p>
 <p>The proof covers code only. It says nothing about the cost of the memory a pointer leads to, or about cache and wait
-states, which can matter only where the code differs. Cycles for the pair that differs have not been measured on a
-board yet.</p>
+states, which can matter only where the code differs. Cycles for the pair that differs are measured on a board below.</p>
+<h2 id="cycles-on-silicon">Cycles on silicon<a class="headerlink" href="#cycles-on-silicon" title="Permanent link">&para;</a></h2>
+<p>The <code>Series</code> decoder at <code>fw-z</code> is the one pair whose code differs on the Cortex-M7 too, so it was run on an STM32H725IG
+at 540 MHz with the caches on, with the cycle counter (<abbr title="Data Watchpoint and Trace unit">DWT</abbr> <code>CYCCNT</code>), together with the other pairs. Warm run first,
+cold run in brackets, at <code>fw-z</code>:</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="go">DWT cycles per operation on the STM32H725 (540 MHz), warm run (cold in brackets)</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="go">case                                  plain                  Fixed Fixed/plain</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="go">struct encode                 299.1 (309.0)          297.3 (304.4)     0.99x</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="go">struct decode                 213.6 (222.8)          213.1 (215.8)     1.00x</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="go">Series encode                 154.1 (154.2)          154.0 (154.5)     1.00x</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="go">Series decode                 703.5 (721.8)          681.8 (684.9)     0.97x</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="go">range check                       8.8 (9.2)              8.8 (8.8)     1.01x</span>
+</span></code></pre></div>
+<p>At <code>fw-3</code>, where the proof found the code identical for <code>Series</code> and different for the structs:</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="go">DWT cycles per operation on the STM32H725 (540 MHz), warm run (cold in brackets)</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="go">case                                  plain                  Fixed Fixed/plain</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="go">struct encode                 150.0 (155.1)          149.0 (153.3)     0.99x</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="go">struct decode                 172.5 (193.1)          171.5 (177.6)     0.99x</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="go">Series encode                   93.7 (93.7)           93.9 (100.2)     1.00x</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="go">Series decode                 460.1 (484.0)          459.3 (466.9)     1.00x</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="go">range check                       5.7 (7.1)              5.7 (5.7)     1.00x</span>
+</span></code></pre></div>
+<ul>
+<li>The <code>Fixed</code> decoder is not slower: 681.8 cycles per item against 703.5, 3 % fewer, though its code is 24 bytes
+  longer. The instruction count is the same for both (660.8).</li>
+<li>No pair is slower than its twin by more than 1 % outside the cache effects of the first run. <code>Series</code> encode and the
+  range check are the same code and the same cycles. The struct pairs, whose code differs, are within 1 %.</li>
+<li>Layout moves a number more than <code>Fixed</code> does. The same sources linked with one more instruction after the measured
+  part gave 747.4 and 720.2 cycles for the two <code>Series</code> decoders, 6 % more, with the same 4 % gap. A pair of this size
+  does not show a cost of <code>Fixed</code>; it shows where the linker put the functions. The same <abbr title="Executable and Linkable Format">ELF</abbr> gives the same cycles on
+  every run.</li>
+</ul>
 <h2 id="the-first-result">The first result<a class="headerlink" href="#the-first-result" title="Permanent link">&para;</a></h2>
 <p>On 27 October 2026 the struct pairs differed too. The <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> and M33 gave the same table:</p>
 <table>
@@ -12444,7 +12496,7 @@ above shows both struct pairs identical.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795949395">wire_weaver 0.6.0 · c44b36d · built 2026-11-29 10:49 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795949651">wire_weaver 0.6.0 · d641a56 · built 2026-11-29 10:54 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

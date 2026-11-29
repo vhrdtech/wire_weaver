@@ -12322,7 +12322,7 @@ device. It then runs a <code>wire_weaver_client::clock_sync::ClockSync</code> on
 connection through the hub leaves it to the hub, and <code>ww sync</code> with a hub running only shows the hub's steering.</p>
 <h2 id="watching-it">Watching it<a class="headerlink" href="#watching-it" title="Permanent link">&para;</a></h2>
 <p>The hub's API has the group <code>sync</code>. <code>sync().devices()</code> returns a <code>SyncEntry</code> per steered device, here in the hub's
-test <a aria-describedby="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" href="https://github.com/vhrdtech/wire_weaver/blob/c44b36d1fc19cc6ee455c4e14a3c27a6bba70b66/tests/hub/src/clock_sync.rs"><code>tests/hub/src/clock_sync.rs</code></a>:</p>
+test <a aria-describedby="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" href="https://github.com/vhrdtech/wire_weaver/blob/d641a567a52f58559776d24426d78a80bc37fa33/tests/hub/src/clock_sync.rs"><code>tests/hub/src/clock_sync.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">entries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hub</span><span class="p">.</span><span class="nf">sync</span><span class="p">().</span><span class="nf">devices</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">entries</span><span class="p">.</span><span class="nf">into_iter</span><span class="p">().</span><span class="nf">find</span><span class="p">(</span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">key</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">key</span><span class="p">)</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span>
@@ -12400,7 +12400,7 @@ linger runs out. A single command, with no hub holding the device, opens it dire
 <li><a href="../hub_captures/">Captures and who holds a device</a>: recording a device's traffic through the hub, and the lock
   files that say who holds what.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c44b36d1fc19cc6ee455c4e14a3c27a6bba70b66/tests/hub/src/clock_sync.rs">tests/hub/src/clock_sync.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Clock sync in the hub (SRV-31): a device serving `ww_timebase::Clock` with host sync is steered by the hub as soon</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/d641a567a52f58559776d24426d78a80bc37fa33/tests/hub/src/clock_sync.rs">tests/hub/src/clock_sync.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Clock sync in the hub (SRV-31): a device serving `ww_timebase::Clock` with host sync is steered by the hub as soon</span>
 <span class="sd">//! as the hub opens it, stays open for the sync linger after its clients left, and programs see the steering through</span>
 <span class="sd">//! `ClockSync` instead of steering themselves.</span>
 
@@ -12416,7 +12416,7 @@ linger runs out. A single command, with no hub holding the device, opens it dire
 <span class="k">use</span><span class="w"> </span><span class="n">ww_hub_api</span><span class="p">::{</span><span class="n">DeviceStateOwned</span><span class="p">,</span><span class="w"> </span><span class="n">SyncEntryOwned</span><span class="p">,</span><span class="w"> </span><span class="n">SyncPhaseOwned</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">ww_numeric</span><span class="p">::</span><span class="n">NumericValue</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Prefix</span><span class="p">,</span><span class="w"> </span><span class="n">Second</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">495 more lines in the source</div><div class="vz-card-where">tests/hub/src/clock_sync.rs:1-511</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c44b36d1fc19cc6ee455c4e14a3c27a6bba70b66/tests/hub/src/clock_sync.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">495 more lines in the source</div><div class="vz-card-where">tests/hub/src/clock_sync.rs:1-511</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/d641a567a52f58559776d24426d78a80bc37fa33/tests/hub/src/clock_sync.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -12509,7 +12509,7 @@ linger runs out. A single command, with no hub holding the device, opens it dire
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795949395">wire_weaver 0.6.0 · c44b36d · built 2026-11-29 10:49 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795949651">wire_weaver 0.6.0 · d641a56 · built 2026-11-29 10:54 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -9843,6 +9843,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cycles-on-the-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Cycles on the board
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#since-the-first-baseline" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -12100,6 +12111,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cycles-on-the-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Cycles on the board
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#since-the-first-baseline" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -12372,7 +12394,8 @@ single library crates would not do, because generic code is compiled in the firm
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>just<span class="w"> </span>units-budget<span class="w">                          </span><span class="c1"># instructions, flash and stack at fw-z</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>just<span class="w"> </span>units-budget<span class="w"> </span>--profile<span class="w"> </span>fw-3
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>just<span class="w"> </span>units-budget<span class="w"> </span>--qemu-host<span class="w"> </span>&lt;other-pc&gt;<span class="w">   </span><span class="c1"># for a PC without qemu-system-arm</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>just<span class="w"> </span>units-budget<span class="w"> </span>--cycles<span class="w">                 </span><span class="c1"># also on the board; replaces its firmware</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>just<span class="w"> </span>units-budget<span class="w"> </span>--cycles<span class="w"> </span>--probe<span class="w"> </span>VID:PID<span class="w"> </span><span class="c1"># also on the board; replaces its firmware</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>just<span class="w"> </span>units-budget<span class="w"> </span>--cycles<span class="w"> </span>--no-qemu<span class="w"> </span>...<span class="w">   </span><span class="c1"># the board alone, on a PC without QEMU</span>
 </span></code></pre></div>
 <h2 id="the-recorded-numbers">The recorded numbers<a class="headerlink" href="#the-recorded-numbers" title="Permanent link">&para;</a></h2>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="go">commit 10df90887 of 29 Nov 2026</span>
@@ -12428,6 +12451,36 @@ single library crates would not do, because generic code is compiled in the firm
 <li>The image with the <code>Fixed</code> cases is 44 bytes larger at <code>fw-z</code> and 80 bytes larger at <code>fw-3</code>. At <code>fw-z</code> the
   <code>Fixed</code> decoder of the <code>Series</code> is 24 bytes longer than the plain one, though both take the same number of
   instructions here. <a href="../../nomicon/fixed_proof/">Proving <code>Fixed</code> free</a> compares the code itself.</li>
+</ul>
+<h2 id="cycles-on-the-board">Cycles on the board<a class="headerlink" href="#cycles-on-the-board" title="Permanent link">&para;</a></h2>
+<p>The same cases ran on an STM32H725IG (Cortex-M7 at 540 MHz, instruction and data caches on) and were counted with the
+cycle counter, on 29 November 2026, at both levels. Warm run first, cold run in brackets. The bytes and hashes match
+the <abbr title="Quick Emulator">QEMU</abbr> run.</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="go">DWT cycles per operation on the STM32H725 (540 MHz), warm run (cold in brackets)</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="go">case                                  plain                  Fixed Fixed/plain</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="go">struct encode                 299.1 (309.0)          297.3 (304.4)     0.99x</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="go">struct decode                 213.6 (222.8)          213.1 (215.8)     1.00x</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="go">Series encode                 154.1 (154.2)          154.0 (154.5)     1.00x</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="go">Series decode                 703.5 (721.8)          681.8 (684.9)     0.97x</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="go">range check                       8.8 (9.2)              8.8 (8.8)     1.01x</span>
+</span></code></pre></div>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="go">DWT cycles per operation on the STM32H725 (540 MHz), warm run (cold in brackets)</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="go">case                                  plain                  Fixed Fixed/plain</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="go">struct encode                 150.0 (155.1)          149.0 (153.3)     0.99x</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="go">struct decode                 172.5 (193.1)          171.5 (177.6)     0.99x</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="go">Series encode                   93.7 (93.7)           93.9 (100.2)     1.00x</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="go">Series decode                 460.1 (484.0)          459.3 (466.9)     1.00x</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="go">range check                       5.7 (7.1)              5.7 (5.7)     1.00x</span>
+</span></code></pre></div>
+<ul>
+<li><code>Fixed</code> costs no cycles either: every pair is within 1 % of its twin, except the <code>Series</code> decoder at <code>fw-z</code>, where
+  <code>Fixed</code> is 3 % faster (681.8 against 703.5). The decoders have the same instruction count, so the difference
+  comes from where the linker put the code. <a href="../../nomicon/fixed_proof/">Proving <code>Fixed</code> free</a> shows how much a
+  rebuild moves it.</li>
+<li>A cycle is not an instruction: at <code>fw-z</code> the struct encoder takes 297 to 299 cycles for 265 instructions, the
+  <code>Series</code> decoder 682 to 704 for 661, the range check 8.8 for 10.2. Only the range check, a few register
+  instructions, runs faster than one instruction a cycle.</li>
+<li><code>fw-3</code> takes 0.5 to 0.8 times the cycles of <code>fw-z</code> for the struct and <code>Series</code> cases.</li>
 </ul>
 <h2 id="since-the-first-baseline">Since the first baseline<a class="headerlink" href="#since-the-first-baseline" title="Permanent link">&para;</a></h2>
 <p>The first measurement, on 27 October 2026, gave these instructions per operation:</p>
@@ -12496,8 +12549,6 @@ grown since, for plain integers and <code>Fixed</code> alike:</p>
 </ul>
 <h2 id="not-measured-yet">Not measured yet<a class="headerlink" href="#not-measured-yet" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Cycles on silicon.</strong> No STM32H725 was connected when these numbers were recorded. Instructions are not cycles, and
-  <abbr title="Quick Emulator">QEMU</abbr> models neither the cache nor wait states.</li>
 <li><strong>The rest of the units.</strong> The program has cases for <code>Fixed</code> alone. Points, rounding conversions and levels have
   none yet.</li>
 </ul>
@@ -12599,7 +12650,7 @@ grown since, for plain integers and <code>Fixed</code> alike:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795949395">wire_weaver 0.6.0 · c44b36d · built 2026-11-29 10:49 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795949651">wire_weaver 0.6.0 · d641a56 · built 2026-11-29 10:54 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -12,31 +12,13 @@ device leaves out.
 
 ## Declaring errors in an API
 
-A method that can fail returns `Result<T, E>`, where `E` is the error enum of its crate:
+A method that can fail returns `Result<T, E>`, where `E` is the error enum of its crate. The bench supply's `set_output` returns an `OutputError`:
 
 ```rust
-#[ww_trait]
-pub trait I2c {
-    /// Writes `data` to the device at `addr`.
-    #[errors(CommonError, Nack, Arbitration, Timeout, BufferTooBig)]
-    #[effect(outbound)]
-    fn i2c_write(addr: u8, data: MaxLen<RefVec<'i, u8>, MAX_WRITE_LEN>) -> Result<(), I2cError>;
-}
-
-#[derive_shrink_wrap(borrowed, owned(feature = "std"), derive(Debug, PartialEq, Eq, Clone), display, ww_repr = unib32)]
-pub enum I2cError {
-    /// The address or a data byte was not acknowledged.
-    Nack,
-    /// Arbitration lost to another master.
-    Arbitration,
-    /// The bus stayed busy longer than the timeout.
-    Timeout,
-    /// The transfer is longer than the device can buffer ({max} bytes).
-    BufferTooBig { max: u16 },
-}
-
-ww_api::api_error!(I2cError);
+--8<-- "examples/bench_supply_api/src/lib.rs:error"
 ```
+
+The `display` directive writes the messages from each variant's doc line, and `{would_draw}` inserts the field. A trait lists the variants a method can return with `#[errors(NoVoltageSet, OverCurrent)]` above it, see [Which errors a method returns](#which-errors-a-method-returns).
 
 Use **one error enum per crate** (or per group of traits, when a crate's traits really fail for unrelated reasons).
 The same type is used on the wire, in the device's handlers and in the client, so device code can share helpers and

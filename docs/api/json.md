@@ -4,15 +4,33 @@ level: advanced
 
 # JSON and TOML for any API
 
-`ww_json` turns the values of any API into JSON and back, and describes both with a JSON Schema. The same walk reads and writes [TOML](#toml), for settings files. It works from the API model (introspection data or an API crate), so nothing is written per command: an MCP server, a web client or a script gets arguments as a JSON object, results as JSON, and a schema per method, property and stream item.
+A program that reads a device it doesn't know, such as [the one in the previous chapter](dynamic_client.md), needs the values in a form other tools take. `ww_json` turns the values of any API into JSON and back, and describes both with a JSON Schema. The same walk reads and writes [TOML](#toml), for settings files.
+
+It works from the API model, which comes from introspection data or an API crate, so nothing is written per command. An MCP server, a web client or a script gets arguments as a JSON object, results as JSON, and a schema per method, property and stream item.
+
+The example program reads channel 1's rating of the bench supply, a `Limits` struct, and writes it in each form:
 
 ```rust
-let codec = ww_json::Codec::new(&bundle).root("args");
-let values = codec.args_from_json(&serde_json::json!({"delay": "2 s"}), args)?; // Vec<ValueOwned>
-let json = codec.args_to_json(&values, args)?;                                   // {"delay": "2000000 µs"}
+--8<-- "examples/bench_supply/examples/json.rs:forms"
 ```
 
-`bundle` is a [prepared](../std_library/ww_self.md) `ApiBundleOwned`, the same one the dynamic client and Python use. The codec is `ValueOwned` ⇄ `serde_json::Value`: serializing to bytes is the dynamic client's.
+The JSON codec is a `Codec` over the model. It converts `ValueOwned`, the dynamic client's value, to `serde_json::Value` and back. Serializing to bytes is the dynamic client's job. A rating comes out like this:
+
+```console
+--8<-- "docs/generated/bench_supply/json.txt"
+```
+
+The numbers carry their units, as text. Writing a value back goes through the same codec, and accepts the text in any unit that converts exactly:
+
+```rust
+--8<-- "examples/bench_supply/examples/json.rs:back"
+```
+
+The JSON Schema of a type is a complete document, which a tool can use to validate input before it sends anything:
+
+```rust
+--8<-- "examples/bench_supply/examples/json.rs:schema"
+```
 
 ## The model in a program
 

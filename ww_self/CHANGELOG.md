@@ -6,6 +6,7 @@
 
 ### 🚀 Features
 
+- `expr::parse_call` keeps a bracket that holds a key, not a number, as a key step of the path (CLT-72).
 - `ApiBundle::visit_traits`, `TraitAt`, `TraitWalk`: find the traits of a borrowed model without `std` (SRV-82).
 - Feature `hash`: `hash::api_hash` without `std`, so a firmware hashes a module's model (SRV-81).
 - `mount::slot_level`, `PRESENCE`, `API` and `item_name`: the fixed level of a mount slot (SRV-76).

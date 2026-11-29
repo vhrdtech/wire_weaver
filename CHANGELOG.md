@@ -11,6 +11,11 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Book chapter 2.9, arguments that evolve; bench supply gains `set_limits` and `reset` (DOC-17, EX-19); see `examples/bench_supply`.
+- Book chapter 2.10, constants; bench supply reports its serial number and channel ratings (DOC-17, EX-19).
+- Book chapter 2.11, keyed arrays, with the new `dissector_api` and `dissector` examples; `ww call` takes keys in paths (DOC-17, CLT-72).
+- Book chapters 2.12 to 2.19: optional items, handlers, large messages, several requests, claims, tracks, dynamic client, JSON and errors (DOC-17).
+- Bench supply gains `#[claim(exclusive)]` on its channels, `multi_req = true`, and the examples `bench_supply_multi`, `bench_supply_dump` and `bench_supply_json` (EX-19).
 - Book chapters What a server costs in flash and What `Fixed` costs, rerun and recorded by `just book-budgets` (DOC-17); see `docs/nomicon`.
 - Book figures of the transport chapters, Your own project, Folder structure and For writers redrawn with the figure classes (DOC-17).
 - Book Introduction and home page after review: transports by kind, servers with many clients, exact struct length costs, ShrinkWrap against ASN.1 UPER evolution; the size bench's rows are named ShrinkWrap (plain) and (tuned).

@@ -122,7 +122,7 @@ api hash: 6e87e4113afd0168
 
 `impl name[]: crate::Trait` is a nested trait (`[]` marking an array of them), properties show their access
 (`const`, `ro`, `rw`, `wo`) and whether they are observable, `stream` is device-to-host and `sink` host-to-device.
-The values of [`const` items](api/properties.md#const-items) outside of arrays of traits are read from the device
+The values of [`const` items](api/constants.md) outside of arrays of traits are read from the device
 and shown after their type, `const property SERIAL: String = "E661A410"` (byte vectors as hex, struct and enum names
 left out); `--no-values` skips the reads.
 
@@ -192,11 +192,11 @@ options, so pass the same ones the `ww_codegen!` call uses:
 | `--server <Struct>`        | `Server`        | Name of the server struct                                                   |
 | `--use-async`              |                 | Async handlers                                                              |
 | `--handler-model <M>`      |                 | With `--use-async`: which handlers are `async fn`, the rest plain `fn`, see [sync and async handlers](api/handlers.md) |
-| `--receiver-model <M>`     |                 | Which items run side by side through `&self` handlers, the rest `&mut self`, see [shared and exclusive handlers](api/handlers.md#shared-and-exclusive-handlers) |
+| `--receiver-model <M>`     |                 | Which items run side by side through `&self` handlers, the rest `&mut self`, see [shared and exclusive handlers](api/shared_handlers.md) |
 | `--alloc`                  |                 | Handlers for `no_alloc = false`, taking and returning owned types (`String` instead of `&str`, see [the ww hub](advanced/hub_sharing.md#servers-on-a-pc)) |
 | `--method-model <M>`       | `_=immediate`   | As `method_model` in `ww_codegen!`, see [methods](api/methods.md)           |
 | `--property-model <M>`     | `_=get_set`     | As `property_model`, see [properties](api/properties.md)                    |
-| `--const-model <M>`        |                 | `BOARD=fn` and the like: `const` items fixed at boot or link time, see [const items](api/properties.md#const-items) |
+| `--const-model <M>`        |                 | `BOARD=fn` and the like: `const` items fixed at boot or link time, see [constants](api/constants.md)            |
 | `--medium <Type>`          | `()`            | Medium type handlers get in their `Context`                                 |
 | `--omit <items>`           |                 | [Optional items](api/optional_items.md) to leave out, e.g. `i2c.pullups,reset` |
 | `-o`, `--output <file>`    | stdout          | Write to a file; an existing file is not overwritten                        |

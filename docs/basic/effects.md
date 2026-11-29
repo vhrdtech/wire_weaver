@@ -20,6 +20,7 @@ bench supply's `Channel` trait marks itself `#[effect(edit)]`, and its switch `#
 
 ```rust
 --8<-- "examples/bench_supply_api/src/lib.rs:channel"
+--8<-- "examples/bench_supply_api/src/lib.rs:channel_end"
 ```
 
 The mark on the trait is the default for every item of that trait. The mark on an item replaces it. Writing the
@@ -98,5 +99,5 @@ so old hosts and old firmware keep working together. Only the API's hash changes
 ## Where to go next
 
 - [A test bench in Python](test_bench.md) drives the bench supply from pytest.
-- [Metadata](../api/metadata.md) covers the rest: claims that give one program a resource to itself, the
-  pins a resource uses, and how effects map to the annotations of the Model Context Protocol.
+- [Claims, pins and labels](../api/claims.md) covers claims that give one program a resource to itself, and the pins a resource uses.
+- [Effects and the API model](../api/metadata.md) maps effects to the annotations of the Model Context Protocol.

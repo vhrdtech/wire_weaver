@@ -93,7 +93,7 @@ kinds.
 
 ## Keyed arrays
 
-A `keyed!` companion of an [array](../api/arrays.md) is a resource of its own. Adding it at the end is a new revision, and removing it is
+A `keyed!` companion of an [array](../api/keyed_arrays.md) is a resource of its own. Adding it at the end is a new revision, and removing it is
 a break. Its key type travels both ways, so the key changes only as a type read by both versions may change. Across a
 line break the companion follows the array it keys, also through the array's `#[moved_from]`.
 
@@ -109,7 +109,7 @@ marker by what it does to their Rust code:
 
 ## Attributes that only describe
 
-[`#[claim(..)]`, `#[shares(..)]` and `#[label(..)]`](../api/metadata.md) are not on the wire, and a server doesn't use them. Adding,
+[`#[claim(..)]`, `#[shares(..)]` and `#[label(..)]`](../api/claims.md) are not on the wire, and a server doesn't use them. Adding,
 changing or removing one is compatible; only the introspection data and the API hash change. Removing a `#[claim]`
 does change what the hub lets a program do, so say so in the changelog.
 

@@ -6,6 +6,7 @@ use ww_si::prefix::{Milli, One};
 use ww_si::units::{Item, Volt};
 use ww_si::{Fixed, Range};
 
+// --8<-- [start:root]
 /// A device that detects things in an input and samples its levels.
 #[ww_api_root]
 #[track(points, dims(input, producer))]
@@ -33,7 +34,9 @@ pub trait Track {
     /// The detector's own streams.
     ww_impl!(detector: Detector);
 }
+// --8<-- [end:root]
 
+// --8<-- [start:detector]
 /// A detector with a default of its own: spans.
 #[ww_trait]
 #[track(spans)]
@@ -41,6 +44,7 @@ pub trait Detector {
     /// Hits, spans by the trait's default.
     stream!(hits: Event);
 }
+// --8<-- [end:detector]
 
 /// What was seen.
 #[derive_shrink_wrap(borrowed, derive(Debug, Clone, PartialEq))]

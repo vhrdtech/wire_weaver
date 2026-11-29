@@ -353,9 +353,14 @@ nav = [
             },
             { "Inside shrink_wrap" = [
                     "serdes/wire_format.md",
+                    "serdes/wire_format_encodings.md",
                     "serdes/conformance.md",
                     "serdes/code_size.md",
-                    "serdes/series_cost.md"
+                    "serdes/code_size_bytes.md",
+                    "serdes/code_size_hot_paths.md",
+                    "serdes/code_size_left.md",
+                    "serdes/series_cost.md",
+                    "nomicon/series_bits_and_cycles.md"
                 ]
             },
             { "What it costs" = [

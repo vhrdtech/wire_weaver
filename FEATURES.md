@@ -3008,7 +3008,12 @@ Unicast Data0 to one node over the same bus is TR-6.
   controller (`docs/examples/motor_demo.md`), on the motor demo (EX-26), with `observe_tiers.svg` and `batched.svg`
   drawn by `examples/motor_demo/tests/it/book_tiers.rs` and `book_samples.rs`; they replace `api/observing.md`,
   `api/batching.md` and `api/totals.md`. Advanced 2.27 and 2.28, the settings store and ECC-safe flash, replace
-  `api/settings.md` and `api/ecc_flash.md`. Missing: the other chapters of the outline.
+  `api/settings.md` and `api/ecc_flash.md`. Nomicon 3.2 to 3.8, inside shrink_wrap and code size (shrink_wrap's
+  `wire_format.md` split into internals and encodings, `code_size.md` split into the bench, where the bytes went,
+  hot paths and build settings, and what is left, each a Nomicon page; `serdes/conformance.md` kept), and 3.21,
+  Series: the bits and the cycles (`docs/nomicon/series_bits_and_cycles.md`), the encoder speedup, shared clock,
+  observe cells and SW-68 bit writer material from `articles/series.md` not already covered by
+  `wire_format_encodings.md` or shrink_wrap's `series_cost.md`. Missing: the other chapters of the outline.
 
 ## Testing, CI and performance (`TEST`)
 

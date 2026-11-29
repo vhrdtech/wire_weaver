@@ -11,6 +11,9 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Book Nomicon: Inside shrink_wrap and code size split into eight pages (wire format internals and encodings,
+  conformance, the code size bench, where the bytes went, hot paths and build settings, what is left) plus a new
+  page on `Series`' CPU and flash story, with two generated figures (DOC-17); see `docs/nomicon/series_bits_and_cycles.md`.
 - Book Nomicon: how the code is laid out, requests and events with tested bytes, and the API model are small pages (`docs/nomicon/`, `tests/dispatch_golden`, `examples/thermometer`).
 - Book Nomicon: 3.17 where stream data gets lost and stream stores, 3.18 the framer on the wire with tested bits; see `docs/nomicon/`, `examples/link_tour`, `examples/capture`.
 - Book Nomicon: addressing, trait attachments, the stream protocol and credit sinks are small pages with tested bytes and a stream figure (`docs/nomicon/`, `tests/book_protocol`).

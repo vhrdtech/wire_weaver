@@ -1,4 +1,4 @@
-<svg class="ww-svg" viewBox="0 0 680 190" width="680" height="190" role="img" xmlns="http://www.w3.org/2000/svg">
+<svg class="vz-svg" viewBox="0 0 680 190" width="680" height="190" role="img" xmlns="http://www.w3.org/2000/svg">
   <title>From a dispatcher arm to the shared reply path</title>
   <desc>Each arm of the dispatcher decodes its argument, calls its handler and passes the whole result on. An inlined generic entry matches the result and turns the value into an erased value: a pointer and a function pointer to a thunk that serializes this type. One reply path, compiled once for the server, writes the reply and calls the thunk.</desc>
   <text x="20" y="20" class="soft small">one per resource</text>

@@ -118,6 +118,7 @@ inventory = { version = "0.3", default-features = false }
 # validates the values of the JSON codec against its schemas in tests (ww_json), no remote or file references
 jsonschema = { version = "0.63", default-features = false }
 libc = { version = "0.2", default-features = false, features = ["std"] }
+libm = { version = "0.2", default-features = false }
 log = { version = "0.4", default-features = false }
 # exact: ww_tape pins it, its lz4 payload columns must compress to the same bytes
 lz4_flex = { version = "=0.14.0", default-features = false, features = ["safe-decode", "checked-decode"] }
@@ -269,6 +270,7 @@ large_messages_api = { version = "0.1.0", path = "./tests/large_messages_api" }
 local_trait_api = { version = "0.1.0", path = "./examples/local_trait_api" }
 methods_api = { version = "0.1.0", path = "./tests/methods_api" }
 module_paths_api = { version = "0.1.0", path = "./tests/module_paths_api" }
+motor_demo_api = { version = "0.1.0", path = "./examples/motor_demo_api" }
 mount_backend_api = { version = "0.1.0", path = "./tests/mount_backend_api" }
 mounts_api = { version = "0.1.0", path = "./tests/mounts_api" }
 multi_req_api = { version = "0.1.0", path = "./tests/multi_req_api" }
@@ -287,6 +289,7 @@ serve_trait_api = { version = "0.1.0", path = "./tests/serve_trait_api" }
 serve_trait_gauge_api = { version = "0.1.0", path = "./tests/serve_trait_gauge_api" }
 serve_trait_levels_api = { version = "0.1.0", path = "./tests/serve_trait_levels_api" }
 settings_api = { version = "0.1.0", path = "./examples/settings_api" }
+shared_bench_api = { version = "1.0.0", path = "./examples/shared_bench_api" }
 shared_handlers_api = { version = "0.1.0", path = "./tests/shared_handlers_api" }
 shared_sub_level_api = { version = "0.1.0", path = "./tests/shared_sub_level_api" }
 shrink_wrap_c = { version = "0.1.0", path = "./shrink_wrap_c" }

@@ -1,0 +1,8 @@
+$ ww introspect -d | rg 'timeout|window|uptime|buffer|voltage|damping|board_temp'
+├─ 0 #[effect(edit)] rw property voltage: Quantity<Volt, Unbounded>
+├─ 4 #[effect(edit)] rw property damping: Quantity<Per<Torque, AngularVelocity>, Unbounded>
+├─ 8 #[effect(edit)] rw property timeout: Fixed<Second, Milli, u16, Unbounded> [ms]
+├─ 10 #[effect(edit)] rw property window: Fixed<Second, Milli, u16, Range<1, 5000>> [ms, 1..=5000]
+├─ 18 ro property board_temp: Point<BoardTemp, Fixed<Kelvin, Rational<1, 256>, i16, Unbounded>>
+├─ 23 #[effect(edit)] rw property uptime: Fixed<Second, Micro, u64, Unbounded> [µs]
+├─ 24 #[effect(edit)] rw property buffer: Fixed<Byte, Kibi, u16, Unbounded> [KiB]

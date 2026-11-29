@@ -7,8 +7,6 @@
 #![no_main]
 #![feature(impl_trait_in_assoc_type)]
 
-use core::sync::atomic::{AtomicI16, Ordering};
-
 use blinky_device::{Blinky, Led};
 use cnt as _; // the linker script cnt.x that .cargo/config.toml names comes with it
 use cortex_m_rt::exception;
@@ -17,7 +15,6 @@ use embassy_stm32::{
     Config,
     gpio::{Level, Output, Speed},
 };
-use panic_probe as _;
 use rtt_target::{ChannelMode::NoBlockSkip, rtt_init};
 use static_cell::StaticCell;
 use ww_device::EmbassyClock;
@@ -71,6 +68,7 @@ async fn main(_spawner: embassy_executor::Spawner) {
     rtt_target::set_defmt_channel(channels.up.0);
     // --8<-- [end:channels]
     info!("WireWeaver over RTT on STM32G0B1 starting...");
+    nucleo_board::boot(); // logs the reset cause and a crash saved before it
 
     let p = embassy_stm32::init(Config::default());
 
@@ -94,17 +92,17 @@ async fn main(_spawner: embassy_executor::Spawner) {
     blinky_device::serve(&mut server, &mut blinky, core::future::pending()).await
 }
 
-/// The last interrupt that has no handler, as its raw IRQ number, for a debugger to read. A handler of an
-/// exception can't log or count: that may fault again.
-static UNHANDLED_IRQ: AtomicI16 = AtomicI16::new(0);
-
 #[exception]
 unsafe fn DefaultHandler(irqn: i16) {
-    UNHANDLED_IRQ.store(irqn, Ordering::Relaxed);
+    nucleo_board::unhandled_irq(irqn);
 }
 
-/// A fault resets the chip instead of spinning, so the device comes back on USB.
+// --8<-- [start:hard_fault]
+/// A fault saves a crash record and resets instead of spinning, so the device comes back; the next boot logs it.
 #[exception]
-unsafe fn HardFault(_ef: &cortex_m_rt::ExceptionFrame) -> ! {
-    cortex_m::peripheral::SCB::sys_reset()
+unsafe fn HardFault(ef: &cortex_m_rt::ExceptionFrame) -> ! {
+    let exc_return = bedrock_crash::exc_return!(); // first: lr still holds EXC_RETURN here
+    // SAFETY: the HardFault handler, with cortex-m-rt's frame
+    unsafe { nucleo_board::hard_fault(ef, exc_return) }
 }
+// --8<-- [end:hard_fault]

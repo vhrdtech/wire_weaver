@@ -1,0 +1,37 @@
+<svg class="ww-svg" viewBox="0 0 622 294" width="622" height="294" role="img" aria-labelledby="frames-title frames-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="frames-title">Messages packed into 64 byte USB packets</title>
+  <desc id="frames-desc">Four link messages sent over full-speed USB: a 12 byte request and a 20 byte event share the first packet, a 150 byte answer starts in the rest of it, fills the next packet and ends in a third one, which also carries a ping of a head alone. Each message and each piece starts with its head.</desc>
+  <text x="90" y="22" class="small soft">one cell per byte; a short box before each payload is its head</text>
+  <text x="80" y="58" text-anchor="end" class="small">packet 1</text>
+  <rect x="90.5" y="40.5" width="512" height="26" class="hollow dash"/>
+  <rect x="90.5" y="40.5" width="16" height="26" class="tint-ink"/>
+  <rect x="106.5" y="40.5" width="96" height="26" class="tint-blue"/>
+  <text x="154" y="58" text-anchor="middle" class="small">12 bytes</text>
+  <rect x="202.5" y="40.5" width="16" height="26" class="tint-ink"/>
+  <rect x="218.5" y="40.5" width="160" height="26" class="tint-blue"/>
+  <text x="298" y="58" text-anchor="middle" class="small">20 bytes</text>
+  <rect x="378.5" y="40.5" width="16" height="26" class="tint-ink"/>
+  <rect x="394.5" y="40.5" width="208" height="26" class="tint-amber"/>
+  <text x="498" y="58" text-anchor="middle" class="small">Start: 26</text>
+  <text x="90" y="82" class="small soft">64 of 64 bytes</text>
+  <text x="80" y="114" text-anchor="end" class="small">packet 2</text>
+  <rect x="90.5" y="96.5" width="512" height="26" class="hollow dash"/>
+  <rect x="90.5" y="96.5" width="16" height="26" class="tint-ink"/>
+  <rect x="106.5" y="96.5" width="496" height="26" class="tint-amber"/>
+  <text x="354" y="114" text-anchor="middle" class="small">Continue: 62</text>
+  <text x="90" y="138" class="small soft">64 of 64 bytes</text>
+  <text x="80" y="170" text-anchor="end" class="small">packet 3</text>
+  <rect x="90.5" y="152.5" width="512" height="26" class="hollow dash"/>
+  <rect x="90.5" y="152.5" width="16" height="26" class="tint-ink"/>
+  <rect x="106.5" y="152.5" width="496" height="26" class="tint-amber"/>
+  <text x="354" y="170" text-anchor="middle" class="small">End: 62</text>
+  <text x="90" y="194" class="small soft">64 of 64 bytes</text>
+  <text x="80" y="226" text-anchor="end" class="small">packet 4</text>
+  <rect x="90.5" y="208.5" width="512" height="26" class="hollow dash"/>
+  <rect x="90.5" y="208.5" width="16" height="26" class="tint-ink"/>
+  <text x="90" y="250" class="small soft">2 of 64 bytes</text>
+  <rect x="90.5" y="272.5" width="14" height="14" class="tint-blue"/>
+  <text x="110" y="284" class="small">whole message</text>
+  <rect x="240.5" y="272.5" width="14" height="14" class="tint-amber"/>
+  <text x="260" y="284" class="small">piece of a split message</text>
+</svg>

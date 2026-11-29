@@ -11,7 +11,7 @@ trait, serve the trait from a device simulated on your PC, and call it from a ho
 The device is called blinky. Its code lives in four crates of the repository's `examples/` directory, and each
 crate has one job. The figure shows them and who uses each.
 
-![blinky_api is used by blinky_device and by blinky; blinky_device runs in the simulated device and in the firmware; blinky is the host side](../assets/blinky_crates.svg)
+![blinky_api is used by blinky_device and by blinky; blinky_device runs in the simulated device and in the firmware; blinky is the host side](../figures/blinky_crates.svg)
 
 | Crate | What it holds | Who uses it |
 |---|---|---|

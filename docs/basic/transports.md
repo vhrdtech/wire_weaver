@@ -16,7 +16,7 @@ chapters after it cover each transport on its own.
 A call from your program passes through four layers on its way to the device, and through the same four on the way
 back. The figure shows them for each transport.
 
-![The generated client and the link layer are the same for every transport; the framer and the medium differ](../assets/transports.svg)
+![The generated client and the link layer are the same for every transport; the framer and the medium differ](../figures/transports.svg)
 
 - The generated client and server turn a call into a message and a message into a call. They are the same for every
   transport.

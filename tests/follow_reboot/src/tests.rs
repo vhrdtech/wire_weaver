@@ -96,9 +96,12 @@ async fn update_through_rp2350_bootsel() {
     let app = connect(&serial).await;
     let node = app.node().node().call().await.unwrap();
     assert_eq!(node.app.map(|a| a.version.0), Some(1));
+    // --8<-- [start:reboot]
     app.boot().reboot(BootTarget::Updater).call().await.unwrap();
     drop(app);
+    // --8<-- [end:reboot]
 
+    // --8<-- [start:update]
     let image = Image::from_uf2(&uf2(&app_image(2, 30_000)), &[family::RP2350_ARM_S]).unwrap();
     assert_eq!(image.len(), 30_000);
     let mut stages = vec![];
@@ -117,6 +120,7 @@ async fn update_through_rp2350_bootsel() {
     )
     .await
     .unwrap();
+    // --8<-- [end:update]
     assert_eq!(stages, [Stage::Erase, Stage::Write, Stage::Verify]);
     assert_eq!(back.serials, std::slice::from_ref(&serial));
     assert_eq!(back.api.as_ref().unwrap().gid, "follow_reboot_api");

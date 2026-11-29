@@ -8,6 +8,7 @@ use ww_si::prefix::Milli;
 use ww_si::units::{PoundForce, Second, Times};
 use ww_si::{AnyQuantity, Fixed, Quantity};
 
+// --8<-- [start:api]
 /// Impulse in pound-force seconds, in steps of a thousandth.
 pub type LbfSeconds = Fixed<Times<PoundForce, Second>, Milli, i32>;
 
@@ -21,3 +22,4 @@ trait SmallForces {
     /// The same impulse with its unit sent along
     property!(rw impulse_any: AnyQuantity<'i>);
 }
+// --8<-- [end:api]

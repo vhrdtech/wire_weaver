@@ -16,7 +16,7 @@ After SRV-51 and SRV-52 the shared reply paths (`reply_call`, `reply_value`, `re
 2. `MaxLen<T, N>` decodes through `des_bounded::<T>(rd, N)` (`#[inline(never)]` in `shrink_wrap`), one copy per `T` instead of one per bound: a `&str` decoder used to be inlined into each `N`'s `des`.
 3. `ww_device::Server::handle` polls its state machine in a function of its own (`PollOutOfLine`). Once the dispatcher got smaller, LLVM inlined `handle` into Portwright's server task, and with it what both call (`poll_properties`, `observe_request`, the writers): the task went from 24.6 KB to 45.0 KB while `handle`'s 14.2 KB went away, 6.2 KB more in all.
 
-<figure class="ww-figure" markdown="0">
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/reply_paths.svg"
 <figcaption>The path of a method's reply. Only the arm and the small thunk exist more than once.</figcaption>
 </figure>

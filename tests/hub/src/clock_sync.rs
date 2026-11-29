@@ -346,12 +346,14 @@ async fn sync_entry(
     f: impl Fn(&SyncEntryOwned) -> bool,
 ) -> SyncEntryOwned {
     loop {
+        // --8<-- [start:devices]
         let entries = hub.sync().devices().call().await.unwrap();
         if let Some(e) = entries.into_iter().find(|e| e.key == key)
             && f(&e)
         {
             return e;
         }
+        // --8<-- [end:devices]
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
 }
@@ -418,7 +420,9 @@ async fn the_hub_steers_and_keeps_the_device_open() {
     until(|| bench.clock.lock().unwrap().steers > steers).await;
 
     // linger 0: only while clients are connected, so the plain linger closes it
+    // --8<-- [start:linger]
     hub.sync().write_linger(Some(0)).write().await.unwrap();
+    // --8<-- [end:linger]
     assert_eq!(hub.sync().read_linger().read().await.unwrap(), Some(0));
     while is_open(&hub, &bench.key).await {
         // nextest's hang detector ends a device that never closes
@@ -439,11 +443,13 @@ async fn steering_switched_off_and_on() {
     assert_eq!(client.add(1, 2).call().await.unwrap(), 3);
     sync_entry(&hub, &bench.key, |e| e.steers > 0).await;
 
+    // --8<-- [start:set_enabled]
     hub.sync()
         .set_enabled(Some(bench.key.clone()), false)
         .call()
         .await
         .unwrap();
+    // --8<-- [end:set_enabled]
     sync_entry(&hub, &bench.key, |e| e.phase == SyncPhaseOwned::Off).await;
     let steers = bench.clock.lock().unwrap().steers;
     tokio::time::sleep(Duration::from_millis(300)).await;

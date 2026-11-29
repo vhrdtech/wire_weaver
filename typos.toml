@@ -35,5 +35,11 @@ uper = "uper"
 # signatures in the conformance matrix (`7f0a980582914d0b`)
 # a short git commit hash in prose (docs/articles/flash_budget.md): "commit 15ba3c20" tokenizes as "ba", a false
 # positive for "by"/"be"
-extend-ignore-re = ["\"(bytes|shape|with_docs)\": \"[0-9a-f ]*\"", "`[0-9a-f]{16}`", "commit [0-9a-f]{6,40}\\b"]
+# frames printed as hex bytes in the book's generated outputs (docs/generated/link_tour/): "00 ba 02 03"
+extend-ignore-re = [
+    "\"(bytes|shape|with_docs)\": \"[0-9a-f ]*\"",
+    "`[0-9a-f]{16}`",
+    "commit [0-9a-f]{6,40}\\b",
+    "\\b(?:[0-9a-f]{2} ){3,}[0-9a-f]{2}\\b",
+]
 extend-ignore-identifiers-re = []

@@ -124,7 +124,7 @@ The exception is code that defines what goes on the wire:
 
 * `ww_framer` (frame layout, heads, checksums, frame prefixes) and `ww_link` (message kinds, `DeviceInfo`,
   `LinkSetup`, each medium's `Framing`) - changing these breaks every device from every host. Such a break bumps the
-  layer's generation in the [frozen hello](../transport/ww_link.md#the-frozen-hello), the line of the crate's wire
+  layer's generation in the [frozen hello](../advanced/link_sessions.md#the-hello), the line of the crate's wire
   version ([below](#generations-from-the-wire-line)), so peers on both sides of it fail with
   `Error::IncompatibleGeneration`, naming the layer, instead of a setup timeout. Only add new message kinds that old
   peers ignore; never change existing ones. The hello itself (EVO-23, 0.5) was such a break: `GetDeviceInfo` became
@@ -149,7 +149,7 @@ See [your API's version](versions.md#your-apis-version).
 
 Four crates are the foundation every link stands on: `shrink_wrap` (the encoding), `ww_framer` (frames), `ww_link`
 (link messages) and `ww_client_server` (the API model). A break in one of them would make the version exchange itself
-unreadable, so link setup opens with the [frozen hello](../transport/ww_link.md#the-frozen-hello), plain bytes at
+unreadable, so link setup opens with the [frozen hello](../advanced/link_sessions.md#the-hello), plain bytes at
 fixed positions with one **generation** byte per layer. Two peers whose generation of a layer differs stop right
 there, with `Error::IncompatibleGeneration` naming the layer.
 

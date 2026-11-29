@@ -34,7 +34,7 @@ The figure shows what travels between the host and the device. A host opens the 
 answers it. After that, each sample goes up as an event of its own, and nothing comes back for it. Each command goes
 down as a write of its own, also without a reply.
 
-![The host opens the samples stream with a call; then samples flow up as events, and commands flow down as writes, neither with a reply](../assets/stream_sink.svg)
+![The host opens the samples stream with a call; then samples flow up as events, and commands flow down as writes, neither with a reply](../figures/stream_sink.svg)
 
 Each value arrives as the one value it was sent as, in the order it was sent. A stream or sink of this plain kind
 promises nothing more: a value lost on the way is gone, and nobody is told. Kinds of streams that count or resend

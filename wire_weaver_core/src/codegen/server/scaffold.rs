@@ -1239,6 +1239,23 @@ mod tests {
         );
     }
 
+    /// Unit types are written as API crates write them, through `ww_si`'s re-exports of `exact_units`, which a
+    /// server doesn't depend on.
+    #[test]
+    fn units_through_ww_si() {
+        let crate_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/quantities_api");
+        let (bundle, _hints, _unreasoned, crate_paths) =
+            crate::load_with_hints(&crate_path, None, false).unwrap();
+        let code = gen_server_scaffold(&bundle, &config(&[]), &crate_paths).unwrap();
+        // `quote!` output before rustfmt
+        let code = code.replace(' ', "");
+        // doc comments may name the crate
+        assert!(!code.contains("exact_units::"), "{code}");
+        assert!(code.contains("ww_si::Fixed<ww_si::units::"), "{code}");
+        assert!(code.contains("ww_si::prefix::Milli"), "{code}");
+        assert!(code.contains("ww_si::Unbounded"), "{code}");
+    }
+
     /// `handler_model` (SRV-21): each item's handlers are `async fn` or `fn` as the model says, the rest follow
     /// `use_async`, and the model goes into the `ww_codegen!` call.
     #[test]

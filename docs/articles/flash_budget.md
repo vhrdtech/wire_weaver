@@ -11,7 +11,7 @@ yourself, and the pages after this one show how it works and what each change to
 
 ## Three costs
 
-<figure class="ww-figure" markdown="0">
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/flash_parts.svg"
 <figcaption>The floor, the dispatcher's arms and the serdes of the types, each measured with servers of its
 own.</figcaption>

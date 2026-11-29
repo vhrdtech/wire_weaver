@@ -116,6 +116,7 @@ mod tests {
                 micros(LOCAL_START + (self.epoch.elapsed().as_micros() * 101 / 100) as u32)
             }
 
+            // --8<-- [start:send_point]
             fn send_point(
                 &self,
                 cx: &mut Context<'_, impl BlockingEventOut>,
@@ -126,6 +127,7 @@ mod tests {
                     .time_map_send_blocking(point, cx)
                     .unwrap();
             }
+            // --8<-- [end:send_point]
 
             fn clock_now(
                 &mut self,
@@ -573,6 +575,7 @@ mod tests {
     async fn configure_sync_master_locks_immediately_and_publishes_time_map() {
         let (device, _m) = start("timebase/master");
         let client = connect(&device).await;
+        // --8<-- [start:master]
         let mut time_map = client.clock().time_map().call().await.unwrap();
 
         client
@@ -586,6 +589,7 @@ mod tests {
 
         let point = time_map.recv().await.unwrap();
         assert_eq!(point.state, SyncState::Locked);
+        // --8<-- [end:master]
 
         let status = client.clock().sync_status().call().await.unwrap();
         assert_eq!(status.state, SyncState::Locked);
@@ -742,6 +746,7 @@ mod tests {
         use wire_weaver_client::clock_sync::Phase;
         let (device, m) = start("timebase/own_steering");
         let client = connect_steering(&device).await;
+        // --8<-- [start:steering]
         let steering = client.cmd.clock_sync().expect("on");
         let mut watch = steering.watch();
         let s = tokio::time::timeout(
@@ -758,6 +763,7 @@ mod tests {
         .unwrap()
         .clone();
         assert_eq!(steering.phase(), Phase::Steering);
+        // --8<-- [end:steering]
         assert_eq!(s.source, Some(SyncSource::Host));
         let steerer = s
             .device
@@ -946,6 +952,7 @@ mod tests {
         let irig = SyncSource::Line {
             format: SyncFormat::IrigB,
         };
+        // --8<-- [start:only_line]
         // "never let a PC steer me": noted, nothing followed
         client
             .clock()
@@ -962,6 +969,7 @@ mod tests {
             None
         );
         assert!(m.lock().unwrap().steer.is_none());
+        // --8<-- [end:only_line]
 
         // the host before the line: followed even while the line is locked
         client

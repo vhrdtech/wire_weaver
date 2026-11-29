@@ -1,0 +1,6 @@
+$ python monitor.py KEY
+bus 0 bitrate: 500 kbit/s
+bus 0 frames sent: 0
+bus 0 send refused: InUse
+bus 1 frames sent: 1
+claim on CAN1, front: bitrate sweep by sweep

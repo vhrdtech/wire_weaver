@@ -1,4 +1,4 @@
-<svg class="ww-svg" viewBox="0 0 680 232" width="680" height="232" role="img" xmlns="http://www.w3.org/2000/svg">
+<svg class="vz-svg" viewBox="0 0 680 232" width="680" height="232" role="img" xmlns="http://www.w3.org/2000/svg">
   <title>What a server costs in flash</title>
   <desc>A server's flash in three parts. The floor, paid once by any server: decoding a request, the reply envelope, the link. The dispatcher, one arm for each resource of the API. The serdes, one decoder and one encoder for each type, shared by all resources that use it. The floor is measured with a server of one method, an arm by adding resources that share their types, and serdes by adding calls with types of their own.</desc>
   <text x="20" y="20" class="soft small">one server in flash</text>

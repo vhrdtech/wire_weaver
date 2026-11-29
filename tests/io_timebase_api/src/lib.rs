@@ -3,7 +3,9 @@
 
 use ww_api::prelude::*;
 
+// --8<-- [start:api]
 #[ww_api_root]
 pub trait IoTimebaseTest {
     ww_impl!(clock: ww_timebase::Clock);
 }
+// --8<-- [end:api]

@@ -1,0 +1,28 @@
+[package]
+name = "motor_demo_api"
+version = "0.1.0"
+description = "API of the motor controller demo: about 50 variables in three rate tiers, observed while it runs"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Wire version of the API (EVO-31): link setup decides on its line, `#[since]` names its revisions
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+# build against std instead of no_std
+std = ["ww_api/std", "ww_si/std"]
+# defmt formatting for the API's types
+defmt = ["ww_api/defmt", "ww_si/defmt"]
+
+[dependencies]
+ww_api.workspace = true
+# the quantity groups the API uses, and the number types its device stores them in
+ww_si = { workspace = true, features = ["angle", "dimensionless", "electrical", "f32", "i32", "mechanical", "time", "u32"] }
+
+[lints]
+workspace = true

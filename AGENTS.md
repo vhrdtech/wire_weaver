@@ -329,6 +329,9 @@ is 9 bits in 2 bytes): for byte counts, run a real `to_ww_bytes()`.
   sees when running an example comes from a test calling `book_outputs::check` (name it `book_output_*`) into
   `docs/generated/`; `just book-outputs` writes them again.
   Firmware budgets (`docs/generated/measured/`) come from `just book-budgets`, run on committed sources.
+- Figures (`docs/reference/for_writers.md` "Figures"): inlined SVGs in `<figure class="vz-figure" markdown="0">`
+  with a caption, classes of the kit's `vz-figures.css` only; hand-drawn ones in `docs/figures/`, generated ones
+  drawn with `book_outputs::svg::Svg`. `[figure_waivers]` in `book_checks.toml` only shrinks.
 - A term a page defines goes into `docs/glossary.toml` (`[[term]]` in prose), an abbreviation into
   `docs/abbreviations.toml`.
 - Claims about bytes or bit layout are never hand-derived: run a temporary `examples/scratch_*.rs`

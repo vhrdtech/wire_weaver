@@ -1,5 +1,6 @@
 """The scripts against the simulated thermometer: what each prints is what the book shows."""
 
+import pytest
 from conftest import check_output
 
 import channels
@@ -7,6 +8,7 @@ import errors
 import explore
 import observe
 import properties
+import quantities
 import streams
 import units
 import values
@@ -42,3 +44,9 @@ def test_values_prints_what_the_book_shows(still_sim_url):
 
 def test_errors_prints_what_the_book_shows(still_sim_url):
     check_output("errors.py", errors.main, still_sim_url, "errors_py.txt")
+
+
+@pytest.mark.parametrize("section", ["text", "mars", "requantize"])
+def test_quantities_prints_what_the_book_shows(section):
+    run = getattr(quantities, section)
+    check_output("quantities.py", lambda _url: run(), None, f"quantities_{section}_py.txt")

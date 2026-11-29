@@ -1,0 +1,7 @@
+$ cargo run -p shared_bench --example shared_bench_viewer
+supply: 3300 mV
+supply: 3302 mV
+supply: 3301 mV
+program: shared_bench_sweep (Cli)
+program: shared_bench_viewer (Cli)
+claim 1 on CAN1, front: bitrate sweep by shared_bench_sweep

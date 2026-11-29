@@ -7956,6 +7956,18 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -8034,6 +8046,141 @@
   
   
     <li class="md-nav__item">
+      <a href="../../nomicon/flash_harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How flash is measured
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_left_out/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Code a server leaves out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Smaller dispatcher arms
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_reply_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One copy of each reply path
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_plumbing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reader and writer code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../articles/units_budget/" class="md-nav__link">
         
   
@@ -8042,6 +8189,33 @@
     
   
   What Fixed costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/fixed_proof/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Proving Fixed free from the binaries
 
     
   </span>
@@ -10402,51 +10576,7 @@ for and lists the chapters that teach it. Read it to see what is there before yo
 to find the chapter for a task.</p>
 <p>The figure follows one call from a host program to a device and back. Each layer of the call is one area of this
 chapter.</p>
-<figure class="vz-figure" markdown="0">
-<svg class="vz-svg" viewBox="0 0 680 262" width="680" height="262" role="img" xmlns="http://www.w3.org/2000/svg">
-  <title>The layers of one call, each an area of WireWeaver</title>
-  <desc>A request goes down the host's layers: your program, ww or Python; the generated client; the framer and the link layer; a transport. It crosses USB, UDP, WebSocket or RTT, and goes up the device's layers: the transport, the framer and the link layer, the generated server, your handlers. Between the two stacks, each row names the area of WireWeaver it belongs to. Below both, ShrinkWrap encodes every message.</desc>
-  <!-- your code -->
-  <rect x="16.5" y="22" width="200" height="30" rx="4" class="tint-amber"/>
-  <text x="116.5" y="41.5" text-anchor="middle" class="strong">your program, ww, Python</text>
-  <rect x="463.5" y="22" width="200" height="30" rx="4" class="tint-amber"/>
-  <text x="563.5" y="41.5" text-anchor="middle" class="strong">your handlers</text>
-  <text x="340" y="41.5" text-anchor="middle" class="soft small">An API as a Rust trait</text>
-  <!-- generated code -->
-  <rect x="16.5" y="68" width="200" height="30" rx="4" class="tint-blue"/>
-  <text x="116.5" y="87.5" text-anchor="middle" class="strong">generated client</text>
-  <rect x="463.5" y="68" width="200" height="30" rx="4" class="tint-blue"/>
-  <text x="563.5" y="87.5" text-anchor="middle" class="strong">generated server</text>
-  <text x="340" y="87.5" text-anchor="middle" class="soft small">Server and client from one source</text>
-  <!-- the framework under every transport -->
-  <rect x="16.5" y="114" width="200" height="30" rx="4" class="tint-ink"/>
-  <text x="116.5" y="133.5" text-anchor="middle" class="strong">framer and link layer</text>
-  <rect x="463.5" y="114" width="200" height="30" rx="4" class="tint-ink"/>
-  <text x="563.5" y="133.5" text-anchor="middle" class="strong">framer and link layer</text>
-  <text x="340" y="133.5" text-anchor="middle" class="soft small">Getting connected</text>
-  <rect x="16.5" y="160" width="200" height="30" rx="4" class="tint-ink"/>
-  <text x="116.5" y="179.5" text-anchor="middle" class="strong">transport</text>
-  <rect x="463.5" y="160" width="200" height="30" rx="4" class="tint-ink"/>
-  <text x="563.5" y="179.5" text-anchor="middle" class="strong">transport</text>
-  <!-- the request: down the host, across, up the device -->
-  <path d="M116.5 52 V60 M116.5 98 V106 M116.5 144 V152" class="line"/>
-  <path d="M116.5 68 l-4 -8 h8 Z M116.5 114 l-4 -8 h8 Z M116.5 160 l-4 -8 h8 Z" class="line head"/>
-  <path d="M563.5 68 V60 M563.5 114 V106 M563.5 160 V152" class="line"/>
-  <path d="M563.5 52 l-4 8 h8 Z M563.5 98 l-4 8 h8 Z M563.5 144 l-4 8 h8 Z" class="line head"/>
-  <path d="M217 175 H454" class="accent-line"/>
-  <path d="M463 175 l-9 -4.5 v9 Z" class="accent-line head"/>
-  <text x="340" y="167" text-anchor="middle" class="accent small">USB, UDP, WebSocket, RTT</text>
-  <text x="116.5" y="208" text-anchor="middle" class="soft small">host</text>
-  <text x="563.5" y="208" text-anchor="middle" class="soft small">device</text>
-  <!-- the wire format under all of it -->
-  <rect x="16.5" y="222" width="647" height="30" rx="4" class="faint"/>
-  <text x="340" y="241.5" text-anchor="middle" class="small">Your data on the wire: ShrinkWrap encodes every message</text>
-</svg>
-
-<figcaption>A request goes down the host's layers, across a transport and up the device's. Each row is one area of this
-chapter, and ShrinkWrap encodes the bytes at every step.</figcaption>
-</figure>
-
+<p><img alt="A call goes down the host's layers (your program, ww or Python; the generated client; framer and link; a transport) and up the device's (transport, framer and link, the generated server, your handlers); ShrinkWrap encodes every message, and the evolution checker compares the API's versions" src="../../figures/what_it_does.svg" /></p>
 <h2 id="your-data-on-the-wire">Your data on the wire<a class="headerlink" href="#your-data-on-the-wire" title="Permanent link">&para;</a></h2>
 <p><a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> is the wire format: it turns your structs and enums into bytes and back. A <code>bool</code> takes one bit,
 small numbers take a nibble, and the format stores no field names. It reads in place, without copying and without an
@@ -10463,54 +10593,7 @@ bytes.</p>
 <h2 id="an-api-as-a-rust-trait">An API as a Rust trait<a class="headerlink" href="#an-api-as-a-rust-trait" title="Permanent link">&para;</a></h2>
 <p>An <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a> lists what a device offers. It has four kinds of items, and the figure shows which way each one
 goes:</p>
-<figure class="vz-figure" markdown="0">
-<svg class="vz-svg" viewBox="0 0 680 280" width="680" height="280" role="img" xmlns="http://www.w3.org/2000/svg">
-  <title>The four kinds of items of an API trait</title>
-  <desc>A host on the left, a device on the right, and one row per kind of item. A method: the host sends a request, set_led(true), and the device replies, false. A property: the host reads it or writes a value, and the device answers with the value or a confirmation. A stream: values go from the device to the host, one after another. A sink: values go from the host to the device, one after another.</desc>
-  <!-- the two ends -->
-  <rect x="90.5" y="10" width="120" height="30" rx="4" class="faint"/>
-  <text x="150.5" y="29.5" text-anchor="middle" class="strong">host</text>
-  <rect x="540.5" y="10" width="120" height="30" rx="4" class="faint"/>
-  <text x="600.5" y="29.5" text-anchor="middle" class="strong">device</text>
-  <path d="M150.5 40 V270 M600.5 40 V270" class="thin dash"/>
-  <!-- method: a request and its reply -->
-  <text x="16" y="80.5" class="strong">method</text>
-  <path d="M151 76 H592" class="line"/>
-  <path d="M600 76 l-8 -4 v8 Z" class="line head"/>
-  <text x="375.5" y="68" text-anchor="middle" class="mono small">set_led(true)</text>
-  <path d="M600 104 H159" class="line dash"/>
-  <path d="M151 104 l8 -4 v8 Z" class="line head"/>
-  <text x="375.5" y="96" text-anchor="middle" class="mono small">false</text>
-  <!-- property: read or written by the host -->
-  <text x="16" y="148.5" class="strong">property</text>
-  <path d="M151 144 H592" class="line"/>
-  <path d="M600 144 l-8 -4 v8 Z" class="line head"/>
-  <text x="375.5" y="136" text-anchor="middle" class="small">read, or write a value</text>
-  <path d="M600 172 H159" class="line dash"/>
-  <path d="M151 172 l8 -4 v8 Z" class="line head"/>
-  <text x="375.5" y="164" text-anchor="middle" class="small">the value, or done</text>
-  <!-- stream: values up from the device -->
-  <text x="16" y="216.5" class="strong">stream</text>
-  <path d="M600 212 H159" class="accent-line"/>
-  <path d="M151 212 l9 -4.5 v9 Z" class="accent-line head"/>
-  <circle cx="300.5" cy="212" r="4" class="accent"/>
-  <circle cx="375.5" cy="212" r="4" class="accent"/>
-  <circle cx="450.5" cy="212" r="4" class="accent"/>
-  <text x="375.5" y="202" text-anchor="middle" class="accent small">readings, one after another</text>
-  <!-- sink: values down to the device -->
-  <text x="16" y="256.5" class="strong">sink</text>
-  <path d="M151 252 H591" class="accent-line"/>
-  <path d="M600 252 l-9 -4.5 v9 Z" class="accent-line head"/>
-  <circle cx="300.5" cy="252" r="4" class="accent"/>
-  <circle cx="375.5" cy="252" r="4" class="accent"/>
-  <circle cx="450.5" cy="252" r="4" class="accent"/>
-  <text x="375.5" y="242" text-anchor="middle" class="accent small">commands, one after another</text>
-</svg>
-
-<figcaption>The four kinds of items. A method and a property are a request and an answer; a stream and a sink carry
-values one way, one after another.</figcaption>
-</figure>
-
+<p><img alt="A method is a request from the host and a reply from the device; a property is read or written by the host; a stream carries values up from the device; a sink carries them down to it" src="../../figures/api_items.svg" /></p>
 <ul>
 <li>A <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> is a call with arguments and a return value: <code>fn set_led(on: bool) -&gt; bool</code>.</li>
 <li>A <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> is a value a host reads, writes or both, such as a mode or a gain.</li>
@@ -10710,7 +10793,7 @@ WireWeaver and of the repositories it uses list every item with its status, and 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795939711">wire_weaver 0.6.0 · 9da587d · built 2026-11-29 08:08 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795940384">wire_weaver 0.6.0 · edd8468 · built 2026-11-29 08:19 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

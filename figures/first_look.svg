@@ -1,28 +1,50 @@
-<svg class="vz-svg" viewBox="0 0 680 222" width="680" height="222" role="img" xmlns="http://www.w3.org/2000/svg">
-  <title>Three hosts and one simulated device</title>
-  <desc>Three hosts on the left, each started in a terminal of its own: the Rust program blinky_host, the ww tool calling led_on, and the Python script blinky.py. All three connect to the same WebSocket address, ws://127.0.0.1:8080/ww, where the simulated device blinky_sim runs in terminal 1. When a host calls led_on, the device prints LED on.</desc>
-  <text x="126.5" y="22" text-anchor="middle" class="soft small">hosts, in other terminals</text>
-  <text x="547.5" y="22" text-anchor="middle" class="soft small">terminal 1</text>
-  <!-- the hosts -->
-  <rect x="16.5" y="34" width="220" height="44" rx="4" class="faint"/>
-  <text x="30" y="52" class="strong">Rust program</text>
-  <text x="30" y="70" class="mono small">blinky_host</text>
-  <rect x="16.5" y="94" width="220" height="44" rx="4" class="faint"/>
-  <text x="30" y="112" class="strong">ww</text>
-  <text x="30" y="130" class="mono small">call led_on</text>
-  <rect x="16.5" y="154" width="220" height="44" rx="4" class="faint"/>
-  <text x="30" y="172" class="strong">Python</text>
-  <text x="30" y="190" class="mono small">python blinky.py</text>
-  <!-- one address for all of them -->
-  <path d="M237 56 H260.5 M237 116 H260.5 M237 176 H260.5 M260.5 56 V176" class="line"/>
-  <path d="M261 116 H421" class="accent-line"/>
-  <path d="M430 116 l-9 -4.5 v9 Z" class="accent-line head"/>
-  <text x="345" y="108" text-anchor="middle" class="accent mono small">ws://127.0.0.1:8080/ww</text>
-  <!-- the simulated device -->
-  <rect x="430.5" y="34" width="234" height="118" rx="4" class="faint"/>
-  <text x="444" y="52" class="strong">the device</text>
-  <text x="444" y="70" class="mono small">blinky_sim</text>
-  <rect x="444.5" y="94" width="206" height="44" rx="4" class="tint-amber"/>
-  <text x="456" y="112" class="small soft">the LED is a printed line</text>
-  <text x="456" y="130" class="mono small">LED on</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="360" viewBox="0 0 720 360" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <title>Three terminals and one simulated device</title>
+  <desc>Terminal 1 runs the simulated blinky device, listening at ws://127.0.0.1:8080/ww. Terminal 2 runs ww call led_on: the request goes over WebSocket to the device's generated server, which calls the led_on handler, and the device prints LED on. The reply () goes back to terminal 2. Terminal 3 runs a Python script against the same address.</desc>
+  <defs>
+    <marker id="fl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f5f99"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="720" height="360" rx="10" fill="#ffffff"/>
+
+  <!-- terminal 1: the device -->
+  <rect x="30" y="30" width="300" height="300" rx="8" fill="#ffffff" stroke="#222"/>
+  <rect x="30" y="30" width="300" height="26" rx="8" fill="#eef2f7" stroke="#222"/>
+  <text x="180" y="48" text-anchor="middle" font-weight="bold" fill="#222">Terminal 1: the simulated device</text>
+  <text x="44" y="78" font-family="monospace" font-size="12" fill="#222">$ cargo run -p blinky --example blinky_sim</text>
+  <text x="44" y="96" font-family="monospace" font-size="12" fill="#555">blinky at ws://127.0.0.1:8080/ww</text>
+  <rect x="60" y="124" width="240" height="40" rx="6" fill="#eef2f7" stroke="#222"/>
+  <text x="180" y="149" text-anchor="middle" fill="#222">generated server</text>
+  <rect x="60" y="196" width="240" height="40" rx="6" fill="#fbeee6" stroke="#b03a2e"/>
+  <text x="180" y="221" text-anchor="middle" fill="#b03a2e" font-family="monospace">led_on handler</text>
+  <line x1="180" y1="164" x2="180" y2="194" stroke="#1f5f99" stroke-width="2" marker-end="url(#fl-arrow)"/>
+  <rect x="60" y="268" width="240" height="40" rx="6" fill="#ffffff" stroke="#999" stroke-dasharray="4 3"/>
+  <text x="180" y="293" text-anchor="middle" fill="#222" font-family="monospace">LED on</text>
+  <line x1="180" y1="236" x2="180" y2="266" stroke="#1f5f99" stroke-width="2" marker-end="url(#fl-arrow)"/>
+  <text x="196" y="256" fill="#555" font-size="12">the simulated LED prints</text>
+
+  <!-- terminal 2: ww -->
+  <rect x="420" y="30" width="270" height="130" rx="8" fill="#ffffff" stroke="#222"/>
+  <rect x="420" y="30" width="270" height="26" rx="8" fill="#eef2f7" stroke="#222"/>
+  <text x="555" y="48" text-anchor="middle" font-weight="bold" fill="#222">Terminal 2: ww or a Rust program</text>
+  <text x="434" y="84" font-family="monospace" font-size="12" fill="#222">$ ww --websocket ws://.. \</text>
+  <text x="434" y="102" font-family="monospace" font-size="12" fill="#222">    call led_on</text>
+  <text x="434" y="128" font-family="monospace" font-size="12" fill="#555">()</text>
+
+  <!-- terminal 3: Python -->
+  <rect x="420" y="200" width="270" height="130" rx="8" fill="#ffffff" stroke="#222"/>
+  <rect x="420" y="200" width="270" height="26" rx="8" fill="#eef2f7" stroke="#222"/>
+  <text x="555" y="218" text-anchor="middle" font-weight="bold" fill="#222">Terminal 3: Python</text>
+  <text x="434" y="254" font-family="monospace" font-size="12" fill="#222">$ python blinky.py</text>
+  <text x="434" y="272" font-family="monospace" font-size="12" fill="#555">BlinkyApi</text>
+  <text x="434" y="290" font-family="monospace" font-size="12" fill="#555">  led_on() ..</text>
+
+  <!-- request and reply -->
+  <line x1="418" y1="94" x2="302" y2="138" stroke="#1f5f99" stroke-width="2" marker-end="url(#fl-arrow)"/>
+  <text x="372" y="102" text-anchor="middle" fill="#1f5f99" font-size="12">request</text>
+  <line x1="302" y1="150" x2="418" y2="124" stroke="#1f5f99" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#fl-arrow)"/>
+  <text x="372" y="160" text-anchor="middle" fill="#1f5f99" font-size="12">reply</text>
+  <line x1="418" y1="262" x2="302" y2="156" stroke="#999" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="372" y="230" text-anchor="middle" fill="#555" font-size="12">same address</text>
 </svg>

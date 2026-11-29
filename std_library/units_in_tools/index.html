@@ -7911,6 +7911,18 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7989,6 +8001,141 @@
   
   
     <li class="md-nav__item">
+      <a href="../../nomicon/flash_harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How flash is measured
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_left_out/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Code a server leaves out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Smaller dispatcher arms
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_reply_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One copy of each reply path
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_plumbing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reader and writer code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../articles/units_budget/" class="md-nav__link">
         
   
@@ -7997,6 +8144,33 @@
     
   
   What Fixed costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/fixed_proof/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Proving Fixed free from the binaries
 
     
   </span>
@@ -10485,7 +10659,7 @@
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>1.5
 </span></code></pre></div>
 <p><code>q.value</code> is the stored number and <code>q.prefix</code> the scale, and <code>to_si()</code> converts into coherent SI. A number read from a device also has <code>storage</code>, <code>bounds</code>, <code>unit</code> (the unit's name) and <code>fixed</code>. A write takes a <code>ww.Quantity</code> of a unit of the same dimension, converted exactly, or the stored number, or a plain float in the unit. Writing a quantity read from one property into another converts it too. Anything else is a <code>ValueError</code> with the same text as above.</p>
-<p>With the simulated thermometer running, the same module writes a rate and reads the gain's bounds (<a aria-describedby="vz-card-file-examples-thermometer-py-units-py-54c5ec" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-py-units-py-54c5ec" href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/thermometer_py/units.py"><code>examples/thermometer_py/units.py</code></a>):</p>
+<p>With the simulated thermometer running, the same module writes a rate and reads the gain's bounds (<a aria-describedby="vz-card-file-examples-thermometer-py-units-py-54c5ec" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-py-units-py-54c5ec" href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/thermometer_py/units.py"><code>examples/thermometer_py/units.py</code></a>):</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># a quantity in any prefix of the unit: 0.5 kHz is stored as 500 steps of 1 Hz</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">dev</span><span class="o">.</span><span class="n">set_rate</span><span class="p">(</span><span class="n">ww</span><span class="o">.</span><span class="n">Quantity</span><span class="p">(</span><span class="s2">&quot;0.5 kHz&quot;</span><span class="p">))</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">try</span><span class="p">:</span>
@@ -10498,7 +10672,7 @@
 </span></code></pre></div>
 <p>A NaN written into a NaN-free float <code>Fixed</code> is refused like the rest, and bytes holding NaN raise <code>ww.WireWeaverError</code> on decode. A script writes the same quantity to firmware that stores it in another scale, as a <a href="../../evolution/multi_line_host/">host for several wire lines</a> does. See <code>wire_weaver_py/README.md</code> for the rest of the Python side.</p>
 <p>The C consumer of the <a href="../../serdes/conformance/">conformance matrix</a> reads a <code>Fixed</code> as its <code>T</code>.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-py-units-py-54c5ec" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/thermometer_py/units.py">examples/thermometer_py/units.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Numbers with units from Python: the sampling rate as a quantity, the gain&#39;s bounds, and a temperature.</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-py-units-py-54c5ec" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/thermometer_py/units.py">examples/thermometer_py/units.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Numbers with units from Python: the sampling rate as a quantity, the gain&#39;s bounds, and a temperature.</span>
 
 <span class="sd">Run the simulated device first (`cargo run -p thermometer --example thermometer_sim`), then</span>
 <span class="sd">`python units.py`, or `python units.py ws://ADDRESS:PORT/ww` for another address.</span>
@@ -10514,7 +10688,7 @@
 
     <span class="c1"># --8&lt;-- [start:rate]</span>
     <span class="c1"># a quantity in any prefix of the unit: 0.5 kHz is stored as 500 steps of 1 Hz</span>
-</code></pre></div></div><div class="vz-card-more">25 more lines in the source</div><div class="vz-card-where">examples/thermometer_py/units.py:1-41</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/thermometer_py/units.py">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">25 more lines in the source</div><div class="vz-card-where">examples/thermometer_py/units.py:1-41</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/thermometer_py/units.py">File on GitHub</a></div></div></div>
 
 
 
@@ -10607,7 +10781,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795939711">wire_weaver 0.6.0 · 9da587d · built 2026-11-29 08:08 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795940384">wire_weaver 0.6.0 · edd8468 · built 2026-11-29 08:19 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

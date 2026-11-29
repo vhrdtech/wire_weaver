@@ -8072,6 +8072,18 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -8150,6 +8162,141 @@
   
   
     <li class="md-nav__item">
+      <a href="../../nomicon/flash_harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How flash is measured
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_left_out/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Code a server leaves out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Smaller dispatcher arms
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_reply_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One copy of each reply path
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_plumbing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reader and writer code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../articles/units_budget/" class="md-nav__link">
         
   
@@ -8158,6 +8305,33 @@
     
   
   What Fixed costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/fixed_proof/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Proving Fixed free from the binaries
 
     
   </span>
@@ -10775,7 +10949,7 @@ through <code>Event</code>'s serializer, which covers every <code>EventKind</cod
 <code>RefBox&lt;ObserveRequest&gt;</code>, decoded only by the generated observe code, so a server without <code>+observe</code> properties has
 no <code>ObserveRequest</code> decoder either. No feature to turn on or off, and the bytes on the wire are the same: on a
 Cortex-M0+ this took the floor of a one-method server from 26.3 KB to 14.5 KB at <code>opt-level = "z"</code>
-(<a href="../../articles/flash_budget/#observe-left-out-srv-54">flash budget</a>, SRV-54).</p>
+(<a href="../../nomicon/flash_left_out/#observe-left-out-srv-54">flash budget</a>, SRV-54).</p>
 <h2 id="the-device-side">The device side<a class="headerlink" href="#the-device-side" title="Permanent link">&para;</a></h2>
 <p>Three things the user adds, for an API with any <code>+observe</code> properties: an <code>ObserveState</code> field, handed out by
 <code>observe_state()</code>, a <code>poll_properties</code> call in the event loop, and <code>mark_changed_&lt;name&gt;()</code> where the device changes
@@ -11189,7 +11363,7 @@ turns it off with <code>ww_codegen!(.., observe_samples = false)</code>:</p>
   the device's other choices about batches are made (<code>observe_cells</code>, <code>observe_batch</code>), and it is fixed at build time.</li>
 <li><strong>Cost</strong>: on a Cortex-M0+ at <code>opt-level = "z"</code> the switch saves about 20 KB of flash on a level of four properties,
   and the <code>Batched</code> slots cost 72-80 B over plain ones
-  (<a href="../../articles/flash_budget/#no-samples-no-encoder-srv-56">flash budget</a>).</li>
+  (<a href="../../nomicon/flash_left_out/#no-samples-no-encoder-srv-56">flash budget</a>).</li>
 </ul>
 <p><code>ww api scaffold --no-observe-samples</code> writes the argument and the state without batches.</p>
 <h3 id="host-side">Host side<a class="headerlink" href="#host-side" title="Permanent link">&para;</a></h3>
@@ -11370,7 +11544,7 @@ per level with any generated-client observers of the same level.
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795939711">wire_weaver 0.6.0 · 9da587d · built 2026-11-29 08:08 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795940384">wire_weaver 0.6.0 · edd8468 · built 2026-11-29 08:19 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

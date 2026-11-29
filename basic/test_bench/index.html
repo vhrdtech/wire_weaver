@@ -7930,6 +7930,18 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -8008,6 +8020,141 @@
   
   
     <li class="md-nav__item">
+      <a href="../../nomicon/flash_harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How flash is measured
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_left_out/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Code a server leaves out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Smaller dispatcher arms
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_reply_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One copy of each reply path
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_plumbing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reader and writer code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../articles/units_budget/" class="md-nav__link">
         
   
@@ -8016,6 +8163,33 @@
     
   
   What Fixed costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/fixed_proof/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Proving Fixed free from the binaries
 
     
   </span>
@@ -10409,7 +10583,7 @@
 does that for every case, every time the firmware changes. This chapter builds such a bench for the bench supply with
 pytest, the usual Python test runner, against the simulated device. No board is needed, so the bench runs on any PC
 and in continuous integration.</p>
-<p>The bench is <a aria-describedby="vz-card-file-examples-bench-supply-py-tests-test-bench-s-ad13da" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-py-tests-test-bench-s-ad13da" href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/bench_supply_py/tests/test_bench_supply.py"><code>examples/bench_supply_py/tests/test_bench_supply.py</code></a>. The <code>wire_weaver</code> Python module of
+<p>The bench is <a aria-describedby="vz-card-file-examples-bench-supply-py-tests-test-bench-s-ad13da" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-py-tests-test-bench-s-ad13da" href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/bench_supply_py/tests/test_bench_supply.py"><code>examples/bench_supply_py/tests/test_bench_supply.py</code></a>. The <code>wire_weaver</code> Python module of
 <a href="../python/">From Python</a> drives the device, and learns its API from the device itself. The tests therefore need no
 code generated for the bench supply.</p>
 <h2 id="how-the-bench-is-built">How the bench is built<a class="headerlink" href="#how-the-bench-is-built" title="Permanent link">&para;</a></h2>
@@ -10459,7 +10633,7 @@ Each test then connects to it, sets up what it needs, and checks the answers.</p
 <figcaption>The device runs once, in a process of its own; each test gets a fresh <code>dev</code> that connects through the hub. The tests never start or stop the device themselves.</figcaption>
 </figure>
 
-<p>The device process is <code>bench_supply_hub_device</code>, in <a aria-describedby="vz-card-file-examples-bench-supply-src-bin-hub-device-rs-90bf40" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-src-bin-hub-device-rs-90bf40" href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/bench_supply/src/bin/hub_device.rs"><code>examples/bench_supply/src/bin/hub_device.rs</code></a>. It holds the
+<p>The device process is <code>bench_supply_hub_device</code>, in <a aria-describedby="vz-card-file-examples-bench-supply-src-bin-hub-device-rs-90bf40" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-src-bin-hub-device-rs-90bf40" href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/bench_supply/src/bin/hub_device.rs"><code>examples/bench_supply/src/bin/hub_device.rs</code></a>. It holds the
 simulated bench supply and the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> together. The hub is the program that shares devices between the programs of
 one user: every client connects to it through a socket, and it passes the calls on to the device. Several tests, a
 script and a <abbr title="graphical user interface">GUI</abbr> can then talk to one device at the same time.</p>
@@ -10558,7 +10732,7 @@ the output is on, and the old limit stays:</p>
 </span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    <span class="k">assert</span> <span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">voltage_limit</span><span class="o">.</span><span class="n">read</span><span class="p">()</span><span class="o">.</span><span class="n">value</span> <span class="o">==</span> <span class="mi">5_000</span>
 </span></code></pre></div>
 <h2 id="running-the-bench">Running the bench<a class="headerlink" href="#running-the-bench" title="Permanent link">&para;</a></h2>
-<p>The Python module and pytest come from the project in <a aria-describedby="vz-card-file-examples-bench-supply-py-pyproject-toml-395e70" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-py-pyproject-toml-395e70" href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/bench_supply_py/pyproject.toml"><code>examples/bench_supply_py/pyproject.toml</code></a>, managed with
+<p>The Python module and pytest come from the project in <a aria-describedby="vz-card-file-examples-bench-supply-py-pyproject-toml-395e70" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-py-pyproject-toml-395e70" href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/bench_supply_py/pyproject.toml"><code>examples/bench_supply_py/pyproject.toml</code></a>, managed with
 <a href="https://docs.astral.sh/uv/">uv</a>. uv builds the module from the repository's Rust sources the first time, and
 again only when they change. Run the bench from the repository's root:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>just<span class="w"> </span>test-bench-supply-py
@@ -10584,7 +10758,7 @@ bench always runs against the simulated device.</p>
 <li><a href="../settings/">Settings that survive a reboot</a> keeps a device's settings in flash.</li>
 <li><a href="../../python/">Python</a> covers the module in full: every type's Python value, streams and the interactive console.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-py-tests-test-bench-s-ad13da" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/bench_supply_py/tests/test_bench_supply.py">examples/bench_supply_py/tests/test_bench_supply.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;The bench supply example&#39;s pytest bench (EX-19): drives the simulated device like a lab test script would,</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-py-tests-test-bench-s-ad13da" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/bench_supply_py/tests/test_bench_supply.py">examples/bench_supply_py/tests/test_bench_supply.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;The bench supply example&#39;s pytest bench (EX-19): drives the simulated device like a lab test script would,</span>
 <span class="sd">through the ww hub, with no real hardware (TOOL-18, SRV-29, same pattern as `tests/hub_pytest_device`).</span>
 
 <span class="sd">`bench_supply_hub_device` (`examples/bench_supply/src/bin/hub_device.rs`) hosts the ww hub and an in-process</span>
@@ -10599,7 +10773,7 @@ bench always runs against the simulated device.</p>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pytest</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">wire_weaver</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ww</span>
-</code></pre></div></div><div class="vz-card-more">110 more lines in the source</div><div class="vz-card-where">examples/bench_supply_py/tests/test_bench_supply.py:1-126</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/bench_supply_py/tests/test_bench_supply.py">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-src-bin-hub-device-rs-90bf40" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/bench_supply/src/bin/hub_device.rs">examples/bench_supply/src/bin/hub_device.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Hosts the ww hub and a simulated bench supply in one process, for `wire_weaver_py`&#39;s pytest tests</span>
+</code></pre></div></div><div class="vz-card-more">110 more lines in the source</div><div class="vz-card-where">examples/bench_supply_py/tests/test_bench_supply.py:1-126</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/bench_supply_py/tests/test_bench_supply.py">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-src-bin-hub-device-rs-90bf40" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/bench_supply/src/bin/hub_device.rs">examples/bench_supply/src/bin/hub_device.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Hosts the ww hub and a simulated bench supply in one process, for `wire_weaver_py`&#39;s pytest tests</span>
 <span class="sd">//! (`examples/bench_supply_py`): no real hardware needed (TOOL-18, SRV-29, same pattern as</span>
 <span class="sd">//! `tests/hub_pytest_device`).</span>
 <span class="sd">//!</span>
@@ -10615,7 +10789,7 @@ bench always runs against the simulated device.</p>
 <span class="w">        </span><span class="n">Server</span><span class="p">::</span><span class="n">new</span><span class="p">(),</span>
 <span class="w">        </span><span class="n">bench_supply_api</span><span class="p">::</span><span class="n">BENCH_SUPPLY_FULL_GID</span><span class="p">,</span>
 <span class="w">        </span><span class="n">bench_supply_api</span><span class="p">::</span><span class="n">BENCH_SUPPLY_WIRE_VERSION</span><span class="p">,</span>
-</code></pre></div></div><div class="vz-card-more">16 more lines in the source</div><div class="vz-card-where">examples/bench_supply/src/bin/hub_device.rs:1-32</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/bench_supply/src/bin/hub_device.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-py-pyproject-toml-395e70" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/bench_supply_py/pyproject.toml">examples/bench_supply_py/pyproject.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="k">[build-system]</span>
+</code></pre></div></div><div class="vz-card-more">16 more lines in the source</div><div class="vz-card-where">examples/bench_supply/src/bin/hub_device.rs:1-32</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/bench_supply/src/bin/hub_device.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-py-pyproject-toml-395e70" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/bench_supply_py/pyproject.toml">examples/bench_supply_py/pyproject.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="k">[build-system]</span>
 <span class="n">requires</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;maturin&gt;=1.11,&lt;2.0&quot;</span><span class="p">]</span>
 <span class="n">build-backend</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;maturin&quot;</span>
 
@@ -10631,7 +10805,7 @@ bench always runs against the simulated device.</p>
 
 <span class="k">[tool.maturin]</span>
 <span class="n">module-name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;wire_weaver&quot;</span>
-</code></pre></div></div><div class="vz-card-more">9 more lines in the source</div><div class="vz-card-where">examples/bench_supply_py/pyproject.toml:1-25</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/bench_supply_py/pyproject.toml">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">9 more lines in the source</div><div class="vz-card-where">examples/bench_supply_py/pyproject.toml:1-25</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/bench_supply_py/pyproject.toml">File on GitHub</a></div></div></div>
 
 
 
@@ -10724,7 +10898,7 @@ bench always runs against the simulated device.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795939711">wire_weaver 0.6.0 · 9da587d · built 2026-11-29 08:08 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795940384">wire_weaver 0.6.0 · edd8468 · built 2026-11-29 08:19 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

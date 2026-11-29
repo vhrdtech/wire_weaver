@@ -6,7 +6,11 @@ level: basic
 
 An API is shared by the device and every host program that talks to it, so it lives in a crate of its own:
 
-![API crates diagram](../figures/api_crates.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/api_crates.svg"
+<figcaption>The API crate is the root that both sides depend on. Applications build on the Rust driver;
+<code>ww</code> and the Python module need no crate of the project.</figcaption>
+</figure>
 
 - **`my_device_api`**: the API trait and its data types, nothing else. Used by the firmware and the host, so it must
   build for `no_std`, with an optional `std` feature for owned types (see `examples/blinky_api`). Its one WireWeaver

@@ -51,7 +51,11 @@ The command's error output goes to the client's, so the server's logs and the pr
 The client connects first, and the server answers at once, so a refusal is an error immediately and not a timeout. The
 figure shows the three steps.
 
-![The client names a service in a preamble, the server accepts or refuses, and then both send length-prefixed messages](../figures/byte_stream.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/byte_stream.svg"
+<figcaption>The server answers the preamble at once, so a wrong service is an error right away, not a timeout. After
+that the stream carries only length-prefixed messages.</figcaption>
+</figure>
 
 After the preamble, every message of the [link layer](../advanced/link_layer.md) has its length in front. The stream is trusted to be reliable, so there is no checksum. One lost or changed byte puts the reader out of step,
 and the connection ends. That is right for TCP, pipes and QUIC, which never lose a byte. The server's side of this is

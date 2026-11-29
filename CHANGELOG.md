@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Book figures of the transport chapters, Your own project, Folder structure and For writers redrawn with the figure classes (DOC-17).
 - Motor controller demo in `examples/`: its own motor model, book numbers written by tests (EX-26).
 - Book chapter Firmware update, with the update chapters after it: nav titles and glossary terms (DOC-17).
 - Book chapters on the device recorder, counters, device time and the rest of the standard library: nav titles and glossary terms (DOC-17).

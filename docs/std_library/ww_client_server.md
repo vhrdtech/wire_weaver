@@ -22,7 +22,7 @@ Two features add request kinds a firmware may not serve, both on with `std`: `mu
 `Query` sideband of [counted and reliable streams](../advanced/lossless.md) and credit sinks). Plain
 streams, observe and introspection are in every build. The discriminants are fixed, so a build without a feature
 reads such a request as `RequestKind::Unknown` (`StreamSideband::Unknown`) and the generated server answers it with
-`OperationNotSupported`. What leaving them out saves: [Code size](../serdes/code_size.md#request-kinds-a-firmware-leaves-out-multi-and-streams).
+`OperationNotSupported`. What leaving them out saves: [Code size](../serdes/code_size_hot_paths.md#request-kinds-a-firmware-leaves-out-multi-and-streams).
 
 ## Request and Event
 

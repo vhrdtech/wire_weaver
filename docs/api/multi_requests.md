@@ -32,7 +32,7 @@ ww_client_server = { version = "..", default-features = false, features = ["mult
 A server generated with `multi_req = true` in a firmware without the feature stops with a compile error that says
 so. A firmware built without it doesn't link the decoders of `MultiIndex` and `MultiArgs` (about 1.6 KB at
 `opt-level = "z"` on a Cortex-M0+, together with `streams`, and about 12 % fewer instructions per plain request:
-[the tables](../serdes/code_size.md#request-kinds-a-firmware-leaves-out-multi-and-streams)). Such a firmware reads
+[the tables](../serdes/code_size_hot_paths.md#request-kinds-a-firmware-leaves-out-multi-and-streams)). Such a firmware reads
 a multi request as `RequestKind::Unknown` (the discriminants are fixed, so nothing past them is misread) and answers
 it with `OperationNotSupported`, at the error site `err_seq::REQUEST_KIND_UNKNOWN` (61).
 

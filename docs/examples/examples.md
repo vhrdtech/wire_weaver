@@ -63,6 +63,6 @@ the repository's Cargo workspace, and built from its own directory.
 
 A firmware short of flash or RAM for code: linker relaxation on RISC-V saves about 10 %, and on very small
 targets a byte-wise `memcpy` about 320 bytes, with downsides, see
-[code size on small CPUs](../serdes/code_size.md#build-settings).
+[code size on small CPUs](../serdes/code_size_hot_paths.md#build-settings).
 
 A connected device can be inspected with the [command line tool](../basic/command_line.md): `ww list`, then `ww introspect`.

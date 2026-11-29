@@ -11,6 +11,9 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Book Nomicon: Inside shrink_wrap and code size split into eight pages (wire format internals and encodings,
+  conformance, the code size bench, where the bytes went, hot paths and build settings, what is left) plus a new
+  page on `Series`' CPU and flash story, with two generated figures (DOC-17); see `docs/nomicon/series_bits_and_cycles.md`.
 - Book Advanced: Types in depth is split into small pages with tested code: types in an API, special types, layouts, series, showcase, use cases and C (`docs/advanced/`, `shrink_wrap_c/tests/book.rs`); `docs/types.md` is gone.
 - Fix: `ww-book assemble` runs at the same time wait for each other on a shared book checkout; see `ww_book`.
 - Book chapters 2.20 to 2.23 and 2.26: observing at rate, every sample, batching and running totals (DOC-17); see `docs/advanced/`.

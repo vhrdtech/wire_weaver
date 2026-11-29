@@ -642,7 +642,7 @@ bytes 42 11 14 33 90 51 91 8a 00 04 a3 80 1c b0
 ```
 
 The first values and the 4.5 bytes of count, runs and headers are paid once per batch: that is why 4 items are 2.4x
-smaller and 100 items 7.7x. The full reference is [`Series<T>` in the wire format](../serdes/wire_format.md#seriest).
+smaller and 100 items 7.7x. The full reference is [`Series<T>` in the wire format](../serdes/wire_format_encodings.md#seriest).
 
 ### Predictors
 

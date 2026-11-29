@@ -127,6 +127,7 @@ impl TestProcessEventsAsync for Server {
         let Some((from, to)) = self.scan.take() else {
             return;
         };
+        // --8<-- [start:send_rows]
         let send = api_impl::stream_data_ser();
         for id in from..to {
             send.scan_send(&row(id), out).await.expect("row sent");
@@ -134,6 +135,7 @@ impl TestProcessEventsAsync for Server {
         send.scan_sideband_send(StreamSideband::Close, out)
             .await
             .expect("close sent");
+        // --8<-- [end:send_rows]
     }
 }
 
@@ -192,6 +194,7 @@ fn start(name: &str, device_limit: usize) -> TestDevice {
 }
 
 async fn connect(device: &TestDevice, host_limit: usize) -> Client {
+    // --8<-- [start:limit]
     Client::config(|c| {
         c.in_process_path(device.path())
             .resolver(tests_common::resolver())
@@ -200,6 +203,7 @@ async fn connect(device: &TestDevice, host_limit: usize) -> Client {
     .connect()
     .await
     .expect("connect")
+    // --8<-- [end:limit]
 }
 
 fn rows(n: u32) -> RowCount {
@@ -262,6 +266,7 @@ async fn reply_over_the_host_limit() {
     );
 }
 
+// --8<-- [start:over_limit]
 #[track_caller]
 fn assert_over_limit(error: Error, side: MessageKind, set_by: &str, device: usize, host: usize) {
     let text = error.to_string();
@@ -281,6 +286,7 @@ fn assert_over_limit(error: Error, side: MessageKind, set_by: &str, device: usiz
     assert!(text.contains(&host.to_string()), "{text}");
     assert!(text.contains(set_by), "{text}");
 }
+// --8<-- [end:over_limit]
 
 /// A local implementation of the result-set forms: the call site below works with it and with the client.
 struct LocalArchive;
@@ -327,6 +333,7 @@ impl Results for LocalArchive {
 }
 
 /// How many rows a scan gives, in order, ending by itself when the stream closes.
+// --8<-- [start:scan_all]
 async fn scan_all(results: &impl Results, n: u32) -> u32 {
     let mut stream = results.scan(&CallContext::local(), rows(n)).await.unwrap();
     let mut seen = 0;
@@ -336,7 +343,9 @@ async fn scan_all(results: &impl Results, n: u32) -> u32 {
     }
     seen
 }
+// --8<-- [end:scan_all]
 
+// --8<-- [start:page_all]
 /// All rows through pages of 50, each fits the smallest limit here.
 async fn page_all(results: &impl Results, n: u32) -> Vec<ReadingOwned> {
     let (mut all, mut cursor) = (vec![], None);
@@ -352,6 +361,7 @@ async fn page_all(results: &impl Results, n: u32) -> Vec<ReadingOwned> {
         }
     }
 }
+// --8<-- [end:page_all]
 
 /// 10 000 rows don't fit a message at any sensible limit, they go as a stream, at the default limit.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

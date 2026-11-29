@@ -3,6 +3,7 @@
 
 use ww_api::prelude::*;
 
+// --8<-- [start:root]
 #[ww_api_root]
 pub trait ConstsTest {
     /// Known at compile time: a Rust const on the server.
@@ -18,7 +19,9 @@ pub trait ConstsTest {
     ww_impl!(info: Info);
     ww_impl!(channel[]: Channel);
 }
+// --8<-- [end:root]
 
+// --8<-- [start:levels]
 #[ww_trait]
 pub trait Info {
     const NAME: &'i str;
@@ -31,6 +34,7 @@ pub trait Channel {
     /// Same for all channels.
     const KIND: &'i str;
 }
+// --8<-- [end:levels]
 
 #[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq))]
 pub struct Limits<'i> {

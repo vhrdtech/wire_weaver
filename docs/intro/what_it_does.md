@@ -11,7 +11,11 @@ to find the chapter for a task.
 The figure follows one call from a host program to a device and back. Each layer of the call is one area of this
 chapter.
 
-![A call goes down the host's layers (your program, ww or Python; the generated client; framer and link; a transport) and up the device's (transport, framer and link, the generated server, your handlers); ShrinkWrap encodes every message, and the evolution checker compares the API's versions](../figures/what_it_does.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/what_it_does.svg"
+<figcaption>A request goes down the host's layers, across a transport and up the device's. Each row is one area of this
+chapter, and ShrinkWrap encodes the bytes at every step.</figcaption>
+</figure>
 
 ## Your data on the wire
 
@@ -33,7 +37,11 @@ bytes.
 An [[API trait]] lists what a device offers. It has four kinds of items, and the figure shows which way each one
 goes:
 
-![A method is a request from the host and a reply from the device; a property is read or written by the host; a stream carries values up from the device; a sink carries them down to it](../figures/api_items.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/api_items.svg"
+<figcaption>The four kinds of items. A method and a property are a request and an answer; a stream and a sink carry
+values one way, one after another.</figcaption>
+</figure>
 
 - A [[method]] is a call with arguments and a return value: `fn set_led(on: bool) -> bool`.
 - A [[property]] is a value a host reads, writes or both, such as a mode or a gain.
@@ -72,10 +80,18 @@ the host handles both with one `?`.
 
 ## Getting connected
 
-A transport carries the bytes between host and device. WireWeaver has USB, UDP, WebSocket and RTT, the debug
-probe's channel, and it runs over any byte stream, such as a UART. Two layers sit between the API and every
-transport. The [[framer]] packs small messages into one packet and splits large ones across several. The
-[[link layer]] checks that the two ends speak compatible versions of the API before the first call.
+A transport carries the bytes between host and device, and transports come in two kinds. A packet transport
+delivers whole packets with their boundaries: USB, UDP and WebSocket are of this kind. A byte stream delivers bytes
+without boundaries, so WireWeaver marks where each message starts and ends. RTT, the debug probe's channel, is a
+byte stream, and so are a TCP connection and the input and output of a command. A UART is a byte stream that loses
+bytes, and WireWeaver does not support it yet.
+
+A client and a server on the same computer need no device between them. The in-process transport connects them
+inside one program, and a local socket connects two programs, as the [[hub]] does.
+
+Two layers sit between the API and every transport. The [[framer]] packs small messages into one packet and splits
+large ones across several. The [[link layer]] checks that the two ends speak compatible versions of the API before
+the first call.
 
 - [Choosing a transport](../basic/transports.md) compares the transports, and the chapters after it cover each one.
 - [When the device goes away](../basic/connection_loss.md) keeps a host trying while a device resets or is
@@ -131,7 +147,10 @@ The same API can be served by more than a device:
 
 - A program can use the API as a plain Rust trait in the same process, and switch to a remote device without changing
   its calls ([local trait](../advanced/in_process.md)).
-- A service on a computer can serve its API to many clients at once ([A service on the PC](../advanced/pc_service.md)).
+- A server can have many clients at once, on a device as well as on a computer. A program on a PC serves its API to
+  many clients ([A service on the PC](../advanced/pc_service.md)), and a firmware serves several hosts over UDP
+  ([several hosts on one port](../transport/udp.md#several-hosts-on-one-port)). Several hosts on a WebSocket device
+  and nodes on a CAN bus are planned (`SRV-88` and `TR-6` in [`FEATURES.md`](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md)).
 - A slot in an API can hold an API known only at run time, such as an extension served by another process or a
   WebAssembly module loaded onto the device ([mounts](../advanced/mounts.md), [wasm modules](../advanced/modules.md)).
 - The per-user [[hub]] holds the devices of a computer and shares each of them between several programs

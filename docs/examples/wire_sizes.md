@@ -22,8 +22,8 @@ settings that a project which cares about size would pick, and every table row n
 
 | Row | Setting |
 |---|---|
-| WireWeaver (plain) | `#[derive_shrink_wrap]` on the plain type, without layout directives |
-| WireWeaver (tuned) | The same fields with [layout directives](../serdes/derive_reference.md): `#[wire(..)]` for narrower or variable-length numbers, smaller discriminants, `#[flag]`, `sparse`, and [size assumptions](../serdes/size_assumptions.md) on nested types |
+| ShrinkWrap (plain) | `#[derive_shrink_wrap]` on the plain type, without layout directives |
+| ShrinkWrap (tuned) | The same fields with [layout directives](../serdes/derive_reference.md): `#[wire(..)]` for narrower or variable-length numbers, smaller discriminants, `#[flag]`, `sparse`, and [size assumptions](../serdes/size_assumptions.md) on nested types |
 | Postcard | The default: integers have a variable length |
 | Postcard (tuned) | `postcard::fixint` on the firmware checksum and on latitude and longitude; the same bytes as Postcard elsewhere |
 | MessagePack (array) | `rmp_serde::to_vec`: fields by position, without names |

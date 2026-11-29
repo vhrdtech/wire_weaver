@@ -1,0 +1,44 @@
+[package]
+name = "dissector"
+version = "0.1.0"
+description = "Client of the packet dissector example, and the device simulated on a PC over WebSocket"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names ww_si (and exact_units through it)
+ignored = ["ww_si"]
+
+[dependencies]
+dissector_api = { workspace = true, features = ["std"] }
+embassy-futures.workspace = true
+futures-util.workspace = true
+wire_weaver.workspace = true
+wire_weaver_client = { workspace = true, features = ["in_process", "usb", "ws"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_device = { workspace = true, features = ["futures-io"] }
+ww_keyed = { workspace = true, features = ["std"] }
+ww_si = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+anyhow.workspace = true
+book_outputs.workspace = true
+clap = { workspace = true, features = ["derive"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "signal", "sync", "test-util", "time"] }
+tokio-util = { workspace = true, features = ["compat"] }
+wire_weaver_cli.workspace = true
+
+[[example]]
+name = "dissector_sim"
+path = "examples/sim.rs"
+
+[[example]]
+name = "dissector_flows"
+path = "examples/flows.rs"
+
+[lints]
+workspace = true

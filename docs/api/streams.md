@@ -28,7 +28,7 @@ on `uart_rx` gives the same three slices on the other end. A byte item (`[u8]`, 
 length prefix.
 
 How a recorder lays a stream out on a tape (events at instants, spans with an end, or samples of a series) is
-`#[track(..)]` on the stream, see [Metadata](metadata.md#track-how-a-stream-is-recorded).
+`#[track(..)]` on the stream, see [Tracks](tracks.md).
 
 Streams and sinks come in kinds that differ in what they promise about delivery:
 

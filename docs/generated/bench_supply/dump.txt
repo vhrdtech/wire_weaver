@@ -1,0 +1,12 @@
+$ cargo run -p bench_supply --example bench_supply_dump
+channel[0].voltage_limit = "0 mV"
+channel[0].current_limit = "0 mA"
+channel[0].measured = {"voltage":"0 mV","current":"0 mA"}
+channel[0].output_on = false
+channel[0].RATING = {"voltage":"30000 mV","current":"5000 mA"}
+channel[1].voltage_limit = "0 mV"
+channel[1].current_limit = "0 mA"
+channel[1].measured = {"voltage":"0 mV","current":"0 mA"}
+channel[1].output_on = false
+channel[1].RATING = {"voltage":"30000 mV","current":"5000 mA"}
+SERIAL = "BS-0042"

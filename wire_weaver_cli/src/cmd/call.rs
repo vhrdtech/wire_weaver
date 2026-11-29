@@ -29,14 +29,18 @@ pub async fn call(device: &DynClient, what: &str) -> Result<String> {
         .api_bundle;
     let root = DynResource::root(bundle.clone());
     let cmd = device.cmd();
-    let walk = |path: &str| {
-        root.walk(path)
-            .with_context(|| format!("'{}'", display_path(path)))
+    // a key step (`flow[FlowKey { .. }]`) asks the device for the element's index
+    let walk = async |path: &str| {
+        let walked = root
+            .walk_mounted(cmd, path)
+            .await
+            .with_context(|| format!("'{}'", display_path(path)))?;
+        anyhow::Ok(walked.resource)
     };
     let (resource, args) = match expr::parse_call(what)? {
-        Call::Method { path, args } => (walk(&path)?, Some(args)),
+        Call::Method { path, args } => (walk(&path).await?, Some(args)),
         Call::Write { path, value } => {
-            let resource = walk(&path)?;
+            let resource = walk(&path).await?;
             let DynResourceKind::Property { ty, .. } = resource.kind()? else {
                 bail!("'{}' is not a property", display_path(&path));
             };
@@ -44,7 +48,7 @@ pub async fn call(device: &DynClient, what: &str) -> Result<String> {
             resource.write(cmd, &value).await?;
             return Ok("()".to_owned());
         }
-        Call::Path { path } => (walk(&path)?, None),
+        Call::Path { path } => (walk(&path).await?, None),
     };
     let path = display_path(resource.path());
     match resource.kind()? {

@@ -4,25 +4,22 @@ level: advanced
 
 # Multi requests
 
-A multi request (CLT-15) answers several resources in one request/response pair instead of one round trip per
-resource: several different properties or methods at the same level, or the same property/method across a whole
-array. Each index is answered on its own, so one bad index never fails the others. Use them to cut round trips on
-a slow or high-latency link - reading a dashboard's worth of properties, writing several settings at once,
-backing up or restoring a whole array - not for a single resource, where a plain read/write/call is simpler and
-already one round trip.
+A multi request (CLT-15) answers several resources in one request and one reply, instead of one round trip per resource. It reads or writes several different properties or methods at the same level, or the same property or method across a whole array. Each index is answered on its own, so one bad index never fails the others.
+
+Use a multi request to cut round trips on a slow or high-latency link: reading a dashboard's worth of properties, setting every channel of an instrument, or backing up and restoring a whole array. For a single resource a plain read, write or call is simpler and is already one round trip.
+
+The example is the [bench supply](../basic/errors.md#the-bench-supply). The program `bench_supply_multi` sets the voltage limit of both channels in one request, reads both back in another, and then reads two different properties in a third. Start the simulated device with `cargo run -p bench_supply --example bench_supply_sim` first, then run the program:
+
+```console
+--8<-- "docs/generated/bench_supply/multi.txt"
+```
 
 ## Server side: `multi_req = true`
 
-A server only answers `MultiRead`, `MultiCall` and `MultiWrite` when it opts in:
+A server only answers `MultiRead`, `MultiCall` and `MultiWrite` when it opts in with `multi_req = true`, as the bench supply does:
 
 ```rust
-mod server_impl {
-    wire_weaver::ww_codegen!(
-        my_device_api :: MyDevice for super::Server,
-        server = true, no_alloc = true, use_async = false,
-        multi_req = true,
-    );
-}
+--8<-- "examples/bench_supply/src/lib.rs:codegen"
 ```
 
 The request kinds themselves are behind the `multi` feature of `ww_client_server`. Hosts have it through `std`; a
@@ -115,23 +112,7 @@ any depth - any resources that share a common path prefix and diverge at exactly
 by one more shared element (e.g. the same property across two array elements):
 
 ```rust
-// N > 2, any depth, not just a root 2-tuple
-let (x, y, mode) = (client.read_x(), client.read_y(), client.read_mode())
-    .multi_read()
-    .await
-    .unwrap();
-
-let (wx, wy, wcustom) = (
-    client.write_x(1),
-    client.write_y(2),
-    client.write_custom(custom),
-)
-    .multi_write()
-    .await
-    .unwrap();
-wx.unwrap();
-wy.unwrap();
-wcustom.unwrap();
+--8<-- "examples/bench_supply/examples/multi.rs:tuple"
 ```
 
 Each item comes back as `Result<T, ErrorOwned>` in the same order the tuple was given. `MultiArgs::Same`/
@@ -150,23 +131,13 @@ selector and the existing generated per-index accessor as a closure, called once
 traffic) just to find the common path:
 
 ```rust
-use wire_weaver_client::multi::{read_array, write_array};
-use ww_client_server::MultiIndexOwned;
+--8<-- "examples/bench_supply/examples/multi.rs:write_array"
+```
 
-// write different: one value per channel, in list order
-let r = write_array(
-    MultiIndexOwned::List(ww_client_server::resource_path([0, 1, 2, 3]).to_vec()),
-    |i| client.ch(i).write_level((i as u8 + 1) * 10),
-)
-.await
-.unwrap();
+The closure runs once per index on the host, with no network traffic, only to find the path the indices share. Reading back works the same way:
 
-// read range: same order back
-let r = read_array(MultiIndexOwned::Range(UNib32(0)..UNib32(4)), |i| {
-    client.ch(i).read_level()
-})
-.await
-.unwrap();
+```rust
+--8<-- "examples/bench_supply/examples/multi.rs:read_array"
 ```
 
 ### Methods returning `Result`
@@ -234,7 +205,7 @@ deferred method called inside a multi request answers `OperationNotSupported` in
 [Limits](#limits)) - the rest of the request still goes through.
 
 The whole request fails instead (no `EitherAnyVec` at all) only for something that isn't about one index: the path
-is deeper than the depth limit (`BadPath`), `MultiArgs::Different`/`MultiArgs::Different` itself doesn't deserialize
+is deeper than the depth limit (`BadPath`), `MultiArgs::Different` itself doesn't deserialize
 as a list (`ArgsDesFailed`), or the answer doesn't fit the reply buffer (`ResponseSerFailed`) - which is also why a
 huge `Range` (e.g. `0..u32::MAX`) fails outright rather than running for billions of indices.
 

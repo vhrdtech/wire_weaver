@@ -36,9 +36,12 @@ anyhow.workspace = true
 book_outputs.workspace = true
 clap = { workspace = true, features = ["derive"] }
 console.workspace = true
+serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "signal", "test-util"] }
 tokio-util = { workspace = true, features = ["compat"] }
 wire_weaver_cli.workspace = true
+ww_json.workspace = true
+ww_self = { workspace = true, features = ["std"] }
 
 [[example]]
 name = "bench_supply_sim"
@@ -51,6 +54,26 @@ path = "examples/bench.rs"
 [[example]]
 name = "bench_supply_errors"
 path = "examples/errors.rs"
+
+[[example]]
+name = "bench_supply_arguments"
+path = "examples/arguments.rs"
+
+[[example]]
+name = "bench_supply_dump"
+path = "examples/dump.rs"
+
+[[example]]
+name = "bench_supply_json"
+path = "examples/json.rs"
+
+[[example]]
+name = "bench_supply_multi"
+path = "examples/multi.rs"
+
+[[example]]
+name = "bench_supply_constants"
+path = "examples/constants.rs"
 
 [lints]
 workspace = true

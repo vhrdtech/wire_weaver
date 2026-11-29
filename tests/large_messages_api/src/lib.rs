@@ -5,6 +5,7 @@ use ww_si::{Fixed, prefix::One, units::Row};
 /// How many rows to answer with.
 pub type RowCount = Fixed<Row, One, u32>;
 
+// --8<-- [start:archive]
 #[ww_api_root]
 #[effect(edit)]
 pub trait Archive {
@@ -20,6 +21,7 @@ pub trait Archive {
     /// Up to `limit` of `rows` rows from `cursor` on, from the start without one.
     fn page(rows: RowCount, cursor: Option<Cursor>, limit: RowCount) -> Page<'i>;
 }
+// --8<-- [end:archive]
 
 /// One row of a result set.
 #[derive_shrink_wrap(owned(feature = "std"), derive(Debug, PartialEq, Eq, Clone))]
@@ -36,12 +38,14 @@ pub struct Reading<'i> {
 )]
 pub struct ReadingId(pub u32);
 
+// --8<-- [start:page]
 /// A part of a result set: `next` is where the next page starts, None on the last one.
 #[derive_shrink_wrap(owned(feature = "std"), derive(Debug, PartialEq, Eq, Clone))]
 pub struct Page<'i> {
     pub rows: RefVec<'i, Reading<'i>>,
     pub next: Option<Cursor>,
 }
+// --8<-- [end:page]
 
 /// Where a [Page] starts.
 #[derive_shrink_wrap(

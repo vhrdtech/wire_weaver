@@ -87,11 +87,13 @@ async fn main(spawner: embassy_executor::Spawner) {
     // --8<-- [start:usb]
     let driver = Driver::new(p.USB, Irqs, p.PA12, p.PA11);
     let buffers = USB_BUFFERS.init(UsbBuffers::default());
+    // --8<-- [start:api_id]
     // API id without a label is a constant: pass Blinky::API_ID directly.
     // User label would normally be loaded from flash, it is shown in device listings without opening the device.
     let label = "Nucleo on the desk";
     let api_id =
         wire_weaver::api_id::with_label(Blinky::API_ID, label, API_ID_BUF.init([0; 126]));
+    // --8<-- [end:api_id]
     info!("API id: {}", api_id);
     let (usb, server) = usb_init(
         driver,

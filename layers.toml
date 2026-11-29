@@ -123,6 +123,7 @@ large_messages = { layer = "runtime" }
 large_messages_api = { layer = "runtime" }
 layers_lint = { layer = "runtime" }
 lean_server = { layer = "runtime", no_std = true }
+link_tour = { layer = "runtime" }
 local_trait = { layer = "runtime" }
 local_trait_api = { layer = "runtime", no_std = true }
 methods = { layer = "runtime" }

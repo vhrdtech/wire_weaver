@@ -26,7 +26,7 @@ The shape in short:
 The logger went through three lines and seven released crate versions. The figure is drawn from the names of its
 snapshot files, a column per crate version and a row per line:
 
-<figure class="ww-figure" markdown="0">
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/generated/thermo/wire_lines.svg"
 <figcaption>Each cell is the wire version that a crate version speaks on a line. A blue cell starts a new line or
 revision; a dashed one records that the line was retired.</figcaption>

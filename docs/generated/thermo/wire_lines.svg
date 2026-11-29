@@ -1,55 +1,48 @@
-<svg class="ww-svg" viewBox="0 0 632 210" width="632" height="210" role="img" xmlns="http://www.w3.org/2000/svg">
-  <title>The temperature logger's wire lines over its versions</title>
-  <desc>A table of thermo_api's crate versions, left to right, against its wire lines, top to bottom. Each cell holds the wire version that crate version speaks on that line, as its snapshot files name it. Marked cells start a new revision or a new line; the last cell of line 1 records its retirement.</desc>
-  <!-- crate versions -->
-  <text x="118" y="24" text-anchor="middle" class="small mono">1.0.0</text>
-  <text x="194" y="24" text-anchor="middle" class="small mono">2.0.0</text>
-  <text x="270" y="24" text-anchor="middle" class="small mono">2.1.0</text>
-  <text x="346" y="24" text-anchor="middle" class="small mono">2.2.0</text>
-  <text x="422" y="24" text-anchor="middle" class="small mono">2.3.0</text>
-  <text x="498" y="24" text-anchor="middle" class="small mono">3.0.0</text>
-  <text x="574" y="24" text-anchor="middle" class="small mono">4.0.0</text>
-  <!-- line 1 -->
-  <text x="10" y="58" class="small strong">line 1</text>
-  <rect x="84.5" y="40.5" width="68" height="28" rx="2" class="tint-blue"/>
-  <text x="118" y="58" text-anchor="middle" class="small mono">w1.0</text>
-  <rect x="160.5" y="40.5" width="68" height="28" rx="2" class="faint"/>
-  <text x="194" y="58" text-anchor="middle" class="small mono">w1.0</text>
-  <rect x="236.5" y="40.5" width="68" height="28" rx="2" class="tint-blue"/>
-  <text x="270" y="58" text-anchor="middle" class="small mono">w1.1</text>
-  <rect x="312.5" y="40.5" width="68" height="28" rx="2" class="tint-blue"/>
-  <text x="346" y="58" text-anchor="middle" class="small mono">w1.2</text>
-  <rect x="388.5" y="40.5" width="68" height="28" rx="2" class="faint"/>
-  <text x="422" y="58" text-anchor="middle" class="small mono">w1.2</text>
-  <rect x="464.5" y="40.5" width="68" height="28" rx="2" class="faint"/>
-  <text x="498" y="58" text-anchor="middle" class="small mono">w1.2</text>
-  <rect x="540.5" y="40.5" width="68" height="28" rx="2" class="faint hatch"/>
-  <text x="574" y="58" text-anchor="middle" class="small mono">retired</text>
-  <!-- line 2 -->
-  <text x="10" y="98" class="small strong">line 2</text>
-  <rect x="160.5" y="80.5" width="68" height="28" rx="2" class="tint-blue"/>
-  <text x="194" y="98" text-anchor="middle" class="small mono">w2.0</text>
-  <rect x="236.5" y="80.5" width="68" height="28" rx="2" class="faint"/>
-  <text x="270" y="98" text-anchor="middle" class="small mono">w2.0</text>
-  <rect x="312.5" y="80.5" width="68" height="28" rx="2" class="faint"/>
-  <text x="346" y="98" text-anchor="middle" class="small mono">w2.0</text>
-  <rect x="388.5" y="80.5" width="68" height="28" rx="2" class="tint-blue"/>
-  <text x="422" y="98" text-anchor="middle" class="small mono">w2.1</text>
-  <rect x="464.5" y="80.5" width="68" height="28" rx="2" class="faint"/>
-  <text x="498" y="98" text-anchor="middle" class="small mono">w2.1</text>
-  <rect x="540.5" y="80.5" width="68" height="28" rx="2" class="faint"/>
-  <text x="574" y="98" text-anchor="middle" class="small mono">w2.1</text>
-  <!-- line 3 -->
-  <text x="10" y="138" class="small strong">line 3</text>
-  <rect x="464.5" y="120.5" width="68" height="28" rx="2" class="tint-blue"/>
-  <text x="498" y="138" text-anchor="middle" class="small mono">w3.0</text>
-  <rect x="540.5" y="120.5" width="68" height="28" rx="2" class="faint"/>
-  <text x="574" y="138" text-anchor="middle" class="small mono">w3.0</text>
-  <!-- legend -->
-  <rect x="10.5" y="174.5" width="20" height="14" rx="2" class="tint-blue"/>
-  <text x="38" y="185" class="small">a new line or revision</text>
-  <rect x="210.5" y="174.5" width="20" height="14" rx="2" class="faint"/>
-  <text x="238" y="185" class="small">the same wire as before</text>
-  <rect x="410.5" y="174.5" width="20" height="14" rx="2" class="faint hatch"/>
-  <text x="438" y="185" class="small">the line retired</text>
+<svg class="vz-svg" viewBox="0 0 632 210" width="632" height="210" role="img" aria-label="A table of thermo_api's crate versions, left to right, against its wire lines, top to bottom. Each cell holds the wire version that crate version speaks on that line, as its snapshot files name it. Tinted cells start a new revision or a new line; the last cell of line 1 records its retirement." xmlns="http://www.w3.org/2000/svg">
+<text x="118.0" y="24.0" text-anchor="middle" class="small mono">1.0.0</text>
+<text x="194.0" y="24.0" text-anchor="middle" class="small mono">2.0.0</text>
+<text x="270.0" y="24.0" text-anchor="middle" class="small mono">2.1.0</text>
+<text x="346.0" y="24.0" text-anchor="middle" class="small mono">2.2.0</text>
+<text x="422.0" y="24.0" text-anchor="middle" class="small mono">2.3.0</text>
+<text x="498.0" y="24.0" text-anchor="middle" class="small mono">3.0.0</text>
+<text x="574.0" y="24.0" text-anchor="middle" class="small mono">4.0.0</text>
+<text x="10.0" y="58.0" text-anchor="start" class="small strong">line 1</text>
+<rect x="84.5" y="40.5" width="68.0" height="28.0" rx="2" class="tint-blue"/>
+<text x="118.0" y="58.0" text-anchor="middle" class="small mono">w1.0</text>
+<rect x="160.5" y="40.5" width="68.0" height="28.0" rx="2" class="faint"/>
+<text x="194.0" y="58.0" text-anchor="middle" class="small mono">w1.0</text>
+<rect x="236.5" y="40.5" width="68.0" height="28.0" rx="2" class="tint-blue"/>
+<text x="270.0" y="58.0" text-anchor="middle" class="small mono">w1.1</text>
+<rect x="312.5" y="40.5" width="68.0" height="28.0" rx="2" class="tint-blue"/>
+<text x="346.0" y="58.0" text-anchor="middle" class="small mono">w1.2</text>
+<rect x="388.5" y="40.5" width="68.0" height="28.0" rx="2" class="faint"/>
+<text x="422.0" y="58.0" text-anchor="middle" class="small mono">w1.2</text>
+<rect x="464.5" y="40.5" width="68.0" height="28.0" rx="2" class="faint"/>
+<text x="498.0" y="58.0" text-anchor="middle" class="small mono">w1.2</text>
+<rect x="540.5" y="40.5" width="68.0" height="28.0" rx="2" class="faint hatch"/>
+<text x="574.0" y="58.0" text-anchor="middle" class="small mono">retired</text>
+<text x="10.0" y="98.0" text-anchor="start" class="small strong">line 2</text>
+<rect x="160.5" y="80.5" width="68.0" height="28.0" rx="2" class="tint-blue"/>
+<text x="194.0" y="98.0" text-anchor="middle" class="small mono">w2.0</text>
+<rect x="236.5" y="80.5" width="68.0" height="28.0" rx="2" class="faint"/>
+<text x="270.0" y="98.0" text-anchor="middle" class="small mono">w2.0</text>
+<rect x="312.5" y="80.5" width="68.0" height="28.0" rx="2" class="faint"/>
+<text x="346.0" y="98.0" text-anchor="middle" class="small mono">w2.0</text>
+<rect x="388.5" y="80.5" width="68.0" height="28.0" rx="2" class="tint-blue"/>
+<text x="422.0" y="98.0" text-anchor="middle" class="small mono">w2.1</text>
+<rect x="464.5" y="80.5" width="68.0" height="28.0" rx="2" class="faint"/>
+<text x="498.0" y="98.0" text-anchor="middle" class="small mono">w2.1</text>
+<rect x="540.5" y="80.5" width="68.0" height="28.0" rx="2" class="faint"/>
+<text x="574.0" y="98.0" text-anchor="middle" class="small mono">w2.1</text>
+<text x="10.0" y="138.0" text-anchor="start" class="small strong">line 3</text>
+<rect x="464.5" y="120.5" width="68.0" height="28.0" rx="2" class="tint-blue"/>
+<text x="498.0" y="138.0" text-anchor="middle" class="small mono">w3.0</text>
+<rect x="540.5" y="120.5" width="68.0" height="28.0" rx="2" class="faint"/>
+<text x="574.0" y="138.0" text-anchor="middle" class="small mono">w3.0</text>
+<rect x="10.5" y="174.5" width="20.0" height="14.0" rx="2" class="tint-blue"/>
+<text x="38.0" y="185.0" text-anchor="start" class="small">a new line or revision</text>
+<rect x="210.5" y="174.5" width="20.0" height="14.0" rx="2" class="faint"/>
+<text x="238.0" y="185.0" text-anchor="start" class="small">the same wire as before</text>
+<rect x="410.5" y="174.5" width="20.0" height="14.0" rx="2" class="faint hatch"/>
+<text x="438.0" y="185.0" text-anchor="start" class="small">the line retired</text>
 </svg>

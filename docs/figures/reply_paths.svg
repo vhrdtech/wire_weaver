@@ -1,0 +1,35 @@
+<svg class="ww-svg" viewBox="0 0 680 190" width="680" height="190" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>From a dispatcher arm to the shared reply path</title>
+  <desc>Each arm of the dispatcher decodes its argument, calls its handler and passes the whole result on. An inlined generic entry matches the result and turns the value into an erased value: a pointer and a function pointer to a thunk that serializes this type. One reply path, compiled once for the server, writes the reply and calls the thunk.</desc>
+  <text x="20" y="20" class="soft small">one per resource</text>
+  <text x="280" y="20" class="soft small">inlined</text>
+  <text x="480" y="20" class="soft small">one per server mode</text>
+
+  <rect x="20.5" y="32" width="200" height="40" rx="4" class="tint-green"/>
+  <text x="32" y="49" class="small mono">arm a0</text>
+  <text x="32" y="64" class="small soft">decode, call</text>
+  <rect x="20.5" y="82" width="200" height="40" rx="4" class="tint-green"/>
+  <text x="32" y="99" class="small mono">arm a1</text>
+  <text x="32" y="114" class="small soft">decode, call</text>
+
+  <path d="M222 52 C250 52 250 77 274 77" class="line"/>
+  <path d="M222 102 C250 102 250 77 274 77" class="line"/>
+  <path d="M278 77 l-8 -4 v8 Z" class="line head"/>
+
+  <rect x="280.5" y="52" width="150" height="50" rx="4" class="faint"/>
+  <text x="292" y="72" class="small mono">reply_call</text>
+  <text x="292" y="90" class="small soft">value to pointer + fn</text>
+
+  <path d="M432 77 H472" class="line"/>
+  <path d="M478 77 l-8 -4 v8 Z" class="line head"/>
+
+  <rect x="480.5" y="52" width="180" height="50" rx="4" class="tint-blue"/>
+  <text x="492" y="72" class="small mono">reply_output</text>
+  <text x="492" y="90" class="small soft">writes the event</text>
+
+  <path d="M570 104 V134" class="line dash"/>
+  <path d="M570 140 l-4 -8 h8 Z" class="line head"/>
+  <rect x="480.5" y="142" width="180" height="36" rx="4" class="tint-amber"/>
+  <text x="492" y="158" class="small">thunk, one per type</text>
+  <text x="492" y="172" class="small mono soft">Reading::ser_shrink_wrap</text>
+</svg>

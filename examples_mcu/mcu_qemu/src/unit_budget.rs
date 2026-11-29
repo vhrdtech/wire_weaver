@@ -355,7 +355,6 @@ fn plain_check(values: &[u32]) -> u32 {
     }
     sum
 }
-// --8<-- [end:check]
 
 #[inline(never)]
 fn fixed_check(values: &[u32]) -> u32 {
@@ -366,3 +365,4 @@ fn fixed_check(values: &[u32]) -> u32 {
     }
     sum
 }
+// --8<-- [end:check]

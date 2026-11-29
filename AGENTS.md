@@ -328,6 +328,7 @@ is 9 bits in 2 bytes): for byte counts, run a real `to_ww_bytes()`.
   bare `rust` fences, counted in `book_checks.toml`: lower the count as they go, never raise it. What a reader
   sees when running an example comes from a test calling `book_outputs::check` (name it `book_output_*`) into
   `docs/generated/`; `just book-outputs` writes them again.
+  Firmware budgets (`docs/generated/measured/`) come from `just book-budgets`, run on committed sources.
 - A term a page defines goes into `docs/glossary.toml` (`[[term]]` in prose), an abbreviation into
   `docs/abbreviations.toml`.
 - Claims about bytes or bit layout are never hand-derived: run a temporary `examples/scratch_*.rs`

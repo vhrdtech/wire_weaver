@@ -1,0 +1,39 @@
+<svg class="ww-svg" viewBox="0 0 680 232" width="680" height="232" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>What a server costs in flash</title>
+  <desc>A server's flash in three parts. The floor, paid once by any server: decoding a request, the reply envelope, the link. The dispatcher, one arm for each resource of the API. The serdes, one decoder and one encoder for each type, shared by all resources that use it. The floor is measured with a server of one method, an arm by adding resources that share their types, and serdes by adding calls with types of their own.</desc>
+  <text x="20" y="20" class="soft small">one server in flash</text>
+  <text x="660" y="20" text-anchor="end" class="soft small">measured by</text>
+
+  <rect x="20.5" y="32" width="360" height="52" rx="4" class="tint-blue"/>
+  <text x="32" y="54" class="strong">floor</text>
+  <text x="32" y="72" class="small">request decoding, reply envelope, link</text>
+  <path d="M388 58 H430" class="thin dash"/>
+  <text x="440" y="54" class="small mono">Floor</text>
+  <text x="440" y="70" class="small soft">a server of one method</text>
+
+  <text x="20" y="104" class="small soft">dispatcher: one arm per resource</text>
+  <rect x="20.5" y="112" width="68" height="32" rx="3" class="tint-green"/>
+  <rect x="93.5" y="112" width="68" height="32" rx="3" class="tint-green"/>
+  <rect x="166.5" y="112" width="68" height="32" rx="3" class="tint-green"/>
+  <rect x="239.5" y="112" width="68" height="32" rx="3" class="tint-green"/>
+  <rect x="312.5" y="112" width="68" height="32" rx="3" class="tint-green"/>
+  <text x="54" y="132" text-anchor="middle" class="small mono">ping</text>
+  <text x="127" y="132" text-anchor="middle" class="small mono">set</text>
+  <text x="200" y="132" text-anchor="middle" class="small mono">get</text>
+  <text x="273" y="132" text-anchor="middle" class="small mono">stream</text>
+  <text x="346" y="132" text-anchor="middle" class="small mono">..</text>
+  <path d="M388 128 H430" class="thin dash"/>
+  <text x="440" y="124" class="small">8 more against 16 more,</text>
+  <text x="440" y="140" class="small soft">all with the same types</text>
+
+  <text x="20" y="168" class="small soft">serdes: once per type</text>
+  <rect x="20.5" y="176" width="117" height="36" rx="3" class="tint-amber"/>
+  <rect x="142.5" y="176" width="117" height="36" rx="3" class="tint-amber"/>
+  <rect x="264.5" y="176" width="116" height="36" rx="3" class="tint-amber"/>
+  <text x="79" y="198" text-anchor="middle" class="small mono">Code</text>
+  <text x="201" y="198" text-anchor="middle" class="small mono">Reading</text>
+  <text x="322" y="198" text-anchor="middle" class="small mono">..</text>
+  <path d="M388 194 H430" class="thin dash"/>
+  <text x="440" y="190" class="small">calls with types of their own</text>
+  <text x="440" y="206" class="small soft mono">Typed8, Typed16</text>
+</svg>

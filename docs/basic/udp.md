@@ -61,7 +61,7 @@ and timeouts. Two things differ.
 
 A network drops datagrams now and then, and UDP doesn't resend them. What a drop costs depends on what it carried.
 
-![A lost request makes a call time out; a lost stream event is gone, and the next event arrives as usual](../assets/udp_loss.svg)
+![A lost request makes a call time out; a lost stream event is gone, and the next event arrives as usual](../figures/udp_loss.svg)
 
 - A lost request or reply makes the call fail with a timeout. The program decides whether to call again.
 - A lost event of a stream is gone. The host sees the events before and after it, and nothing resends the missing one.

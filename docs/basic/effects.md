@@ -67,7 +67,7 @@ or reply. Tools show it beside the item, and an error that names a resource name
 Effects and labels travel to the host in the device's [[introspection]] data, beside each item's name, types and
 doc comment. Every tool reads them from there, without knowing the API in advance.
 
-![The effect mark goes into the firmware's introspection data; ww, a GUI, the hub and a tool for a language model read it from there](../assets/effect_readers.svg)
+![The effect mark goes into the firmware's introspection data; ww, a GUI, the hub and a tool for a language model read it from there](../figures/effect_readers.svg)
 
 `ww introspect` shows them in front of each item:
 

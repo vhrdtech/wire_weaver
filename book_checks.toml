@@ -1,10 +1,19 @@
-# The book's frame, checked by `ww-book check` (`just book-check`, and ww_book's tests in `just test`).
+# The book's frame, checked by the kit's `vz check` (`just book-check`, also in `just test`) over the assembled pages.
 # `[[part]]`: the reading ramp, in nav order; every page of a part has its level, so next/next never steps down.
 # `outside`: the top-level nav sections after the ramp, whose pages may have any level.
+# `logos`: SVGs pages show as drawn, from the repository root; no figure rule applies to them.
 # `[bare_fences]`: pages still holding `rust` fences that are not includes of a compiled source, with their count,
 # which may only go down. A chapter rewritten for the book drops its line.
+# `[figure_waivers]`: figures not yet drawn with the classes of vz-figures.css, from the repository root, with the
+# task that redraws them. A figure redrawn drops its line; the list may only shrink.
 
 outside = ["Reference", "Articles"]
+logos = [
+    "docs/assets/wire_weaver_logo.svg",
+    "docs/assets/wire_weaver_logo-dark.svg",
+    "docs/assets/shrink_wrap_logo.svg",
+    "docs/assets/shrink_wrap_logo-dark.svg",
+]
 
 [[part]]
 title = "Introduction"
@@ -129,3 +138,47 @@ level = "nomicon"
 "transport/ww_framer_wire.md" = 1
 "transport/ww_link.md" = 4
 "types.md" = 8
+
+[figure_waivers]
+"docs/figures/api_items.svg" = "P2401#29nov-1006b"
+"docs/figures/bit_packing.svg" = "P2401#29nov-1006b"
+"docs/figures/blinky_crates.svg" = "P2401#29nov-1006b"
+"docs/figures/borrowed_owned.svg" = "P2401#29nov-1006b"
+"docs/figures/first_look.svg" = "P2401#29nov-1006b"
+"docs/figures/lengths_at_back.svg" = "P2401#29nov-1006b"
+"docs/figures/message_layout.svg" = "P2401#29nov-1006b"
+"docs/figures/nucleo_usb.svg" = "P2401#29nov-1006b"
+"docs/figures/old_new_reader.svg" = "P2401#29nov-1006b"
+"docs/figures/overview.svg" = "P2401#29nov-1006b"
+"docs/figures/pico2_usb.svg" = "P2401#29nov-1006b"
+"docs/figures/sensor_link.svg" = "P2401#29nov-1006b"
+"docs/figures/what_it_does.svg" = "P2401#29nov-1006b"
+"docs/figures/api_change_loop.svg" = "P2401#29nov-1006c"
+"docs/figures/effect_readers.svg" = "P2401#29nov-1006c"
+"docs/figures/error_flow.svg" = "P2401#29nov-1006c"
+"docs/figures/introspection.svg" = "P2401#29nov-1006c"
+"docs/figures/point_amount.svg" = "P2401#29nov-1006c"
+"docs/figures/property_timeline.svg" = "P2401#29nov-1006c"
+"docs/figures/settings_flow.svg" = "P2401#29nov-1006c"
+"docs/figures/stream_sink.svg" = "P2401#29nov-1006c"
+"docs/figures/test_bench.svg" = "P2401#29nov-1006c"
+"docs/figures/versions_matrix.svg" = "P2401#29nov-1006c"
+"docs/figures/api_crates.svg" = "P2401#29nov-1006d"
+"docs/figures/book_sources.svg" = "P2401#29nov-1006d"
+"docs/figures/byte_stream.svg" = "P2401#29nov-1006d"
+"docs/figures/lan_discovery.svg" = "P2401#29nov-1006d"
+"docs/figures/project_crates.svg" = "P2401#29nov-1006d"
+"docs/figures/rtt_channels.svg" = "P2401#29nov-1006d"
+"docs/figures/transports.svg" = "P2401#29nov-1006d"
+"docs/figures/udp_loss.svg" = "P2401#29nov-1006d"
+"docs/figures/usb_filters.svg" = "P2401#29nov-1006d"
+"target/ww_book/snippets/ww_base/docs/assets/bounds_line.svg" = "ww_base's, redrawn there"
+"target/ww_book/snippets/ww_base/docs/assets/clock_wrap.svg" = "ww_base's, redrawn there"
+"target/ww_book/snippets/ww_base/docs/assets/error_paths.svg" = "ww_base's, redrawn there"
+"target/ww_book/snippets/ww_base/docs/assets/numbers_pick.svg" = "ww_base's, redrawn there"
+"target/ww_book/snippets/ww_base/docs/assets/point_amount.svg" = "ww_base's, redrawn there"
+"target/ww_book/snippets/ww_base/docs/assets/quantity_bytes.svg" = "ww_base's, redrawn there"
+"target/ww_book/snippets/ww_base/docs/assets/same_bytes.svg" = "ww_base's, redrawn there"
+"docs/std_library/assets/device_contract.svg" = "ww_stdlib's, redrawn there"
+"docs/std_library/assets/std_compose.svg" = "ww_stdlib's, redrawn there"
+"docs/std_library/assets/uart_bridge.svg" = "ww_stdlib's, redrawn there"

@@ -5,9 +5,10 @@ jobs := ""
 export CARGO_BUILD_JOBS := if jobs != "" { jobs } else { env_var_or_default('CARGO_BUILD_JOBS', num_cpus()) }
 export NEXTEST_TEST_THREADS := if jobs != "" { jobs } else { env_var_or_default('NEXTEST_TEST_THREADS', 'num-cpus') }
 
-# The book kit: cards, glossary, abbreviations, lexers, the footer stamp and the `vz` command, with its tested
-# Zensical pinned as an extra, so this one pin covers both. The PyPI wheel: CI installs it without compiling Rust.
-kit := "vhrd-zensical[zensical]==0.3.0"
+# The book kit: cards, glossary, abbreviations, lexers, figures, the footer stamp and the `vz` command, with its
+# tested Zensical pinned as an extra, so this one pin covers both. A commit not yet released, taken by git: uv builds
+# its Rust part once per commit (vhrd_zensical's README, "Use in a book").
+kit := "vhrd-zensical[zensical] @ git+https://github.com/vhrdtech/vhrd_zensical@6ddb79ffef906224f1da414d36f5c5cd36038d21"
 
 # List all available targets
 default:
@@ -52,6 +53,8 @@ test-all:
     just no-float-guard
     # docs/generated/compare_wire_formats/ not stale (EX-20); excluded workspace, so not covered by the nextest run above
     just test-wire-sizes
+    # the book's frame and figures (book_checks.toml), by the kit's vz check over the assembled pages
+    just book-check
 
 # A server with ww_client_server built without `multi` and `streams`, as in a firmware, refusing the corpus's multi,
 # credit sink and Ack requests as not supported (SRV-60); alone, since a workspace build turns the features on
@@ -309,11 +312,12 @@ pre-commit:
 book-assemble:
     cargo run -q -p ww_book -- assemble
 
-# The book's frame (book_checks.toml): the nav in level order, a level on every page, no page twice, no bare `rust`
-# fence beyond the waived ones, no generated file that no page includes (ww_book; also in `just test`)
+# The book's frame (book_checks.toml), by the kit's `vz check` over the assembled pages: the nav in level order, a
+# level on every page, no page twice, no bare `rust` fence beyond the waived ones, no generated file that no page
+# includes, figures inlined with classes only and labelled, beyond the waived ones (also in `just test`)
 [group('docs')]
-book-check:
-    cargo run -q -p ww_book -- check
+book-check: book-assemble
+    uv run --with "{{ kit }}" vz check
 
 # Write the book's generated outputs (docs/generated/) again: every test named `book_output*`, through the
 # book_outputs crate; a stale file fails `just test`. Transcripts recorded on a board (`*/board/`) stay: no test
@@ -328,8 +332,8 @@ book-outputs:
     WW_BOOK_OUTPUTS=write just test-bench-supply-py
 
 # docs/generated/compare_wire_formats/ (EX-20): compare_wire_formats is excluded from the workspace (its own
-# Cargo.lock, so ciborium/prost/wincode/planus/rasn stay out of every other build's lockfile), so it keeps its own
-# copy of book_outputs' stale check and is driven from its own directory instead of through nextest
+# Cargo.lock, so ciborium/prost/wincode/planus/rasn stay out of every other build's lockfile), so it takes
+# book_outputs by path and is driven from its own directory instead of through nextest
 [working-directory('examples/compare_wire_formats')]
 book-outputs-wire-sizes:
     WW_BOOK_OUTPUTS=write cargo run --quiet

@@ -15,7 +15,7 @@ An API is shared by the firmware and by every program that talks to the device. 
 its own, and the code on each side lives in crates that depend on it. The thermometer has three such crates and the
 firmware of two boards:
 
-![thermometer_api at the top; thermometer_device and thermometer depend on it; the firmware depends on thermometer_device; ww and Python depend on no crate of the project](../assets/project_crates.svg)
+![thermometer_api at the top; thermometer_device and thermometer depend on it; the firmware depends on thermometer_device; ww and Python depend on no crate of the project](../figures/project_crates.svg)
 
 | Crate | Holds | Builds for |
 |---|---|---|

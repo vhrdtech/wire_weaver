@@ -6,8 +6,6 @@
 //! `.gitignore` naming the copies, so they never enter this repository. Files a page includes as snippets go to
 //! [SNIPPETS_DIR].
 
-pub mod check;
-
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 use std::fs;
@@ -404,30 +402,14 @@ fn files(dir: &Path, keep: impl Fn(&str) -> bool) -> Result<Vec<String>> {
     Ok(names)
 }
 
-/// Where `page` (a path under `docs/`, as the book links it) is: in `root/docs/`, or in a source's pages. `None`
-/// when neither has it.
-pub fn find_page(root: &Path, sources: &[Located], page: &Path) -> Option<PathBuf> {
-    let own = root.join("docs").join(page);
-    if own.is_file() {
-        return Some(own);
-    }
-    sources.iter().find_map(|located| {
-        if located.source.book.is_some() {
-            return None;
-        }
-        let rest = page.strip_prefix(&located.source.into).ok()?;
-        let path = located.pages_dir().join(rest);
-        path.is_file().then_some(path)
-    })
-}
-
 /// Where [write_sources_file] writes, relative to the repository root: what the code link extension's `sources`
 /// setting in `zensical.toml` names.
 pub const CODE_SOURCES_FILE: &str = "target/vz/sources.toml";
 
 /// Writes `root/`[CODE_SOURCES_FILE]: the repositories the book copied pages from, for the book kit's code links
 /// (a link on a copied page resolves against its repository). Lists the sources that have a repository and pages
-/// (the tracker's page counts), each page as a path under `docs/`.
+/// (the tracker's page counts), each page as a path under `docs/`; a package's source is `pinned`, as `Cargo.lock`
+/// pins its commit, so the book's frame check holds its pages' waived fence counts.
 pub fn write_sources_file(root: &Path, sources: &[Located]) -> Result<PathBuf> {
     let mut text = String::from(
         "# Written by ww-book assemble: the repositories the book copies pages from (vhrd_zensical sources file)\nformat = 1\n",
@@ -467,6 +449,10 @@ pub fn write_sources_file(root: &Path, sources: &[Located]) -> Result<PathBuf> {
             .map(|page| toml_string(&format!("{into}/{page}")))
             .collect();
         text.push_str(&format!("pages = [{}]\n", pages.join(", ")));
+        // a package's commit is the one Cargo.lock pins; a git source's is its branch's latest
+        if located.source.git.is_none() {
+            text.push_str("pinned = true\n");
+        }
     }
     let path = root.join(CODE_SOURCES_FILE);
     if let Some(dir) = path.parent() {
@@ -791,6 +777,23 @@ fn pages_from_tracker(source: &Source) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Where `page` (a path under `docs/`, as the book links it) is: in `root/docs/`, or in a source's pages. `None`
+    /// when neither has it.
+    fn find_page(root: &Path, sources: &[Located], page: &Path) -> Option<PathBuf> {
+        let own = root.join("docs").join(page);
+        if own.is_file() {
+            return Some(own);
+        }
+        sources.iter().find_map(|located| {
+            if located.source.book.is_some() {
+                return None;
+            }
+            let rest = page.strip_prefix(&located.source.into).ok()?;
+            let path = located.pages_dir().join(rest);
+            path.is_file().then_some(path)
+        })
+    }
 
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("ww_book_{name}_{}", std::process::id()));
@@ -1160,6 +1163,7 @@ mod tests {
                 "repository = \"https://github.com/o/fmt\"",
                 &format!("commit = \"{commit}\""),
                 "pages = [\"serdes/wire.md\", \"serdes/features.md\"]",
+                "pinned = true",
             ]
         );
     }

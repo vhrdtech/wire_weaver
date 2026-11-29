@@ -12,6 +12,18 @@ mod arguments_example;
 #[expect(dead_code, reason = "main runs from cargo run, not here")]
 mod constants_example;
 
+#[path = "../../examples/dump.rs"]
+#[expect(dead_code, reason = "main runs from cargo run, not here")]
+mod dump_example;
+
+#[path = "../../examples/json.rs"]
+#[expect(dead_code, reason = "main runs from cargo run, not here")]
+mod json_example;
+
+#[path = "../../examples/multi.rs"]
+#[expect(dead_code, reason = "main runs from cargo run, not here")]
+mod multi_example;
+
 #[path = "../../examples/errors.rs"]
 #[expect(dead_code, reason = "main runs from cargo run, not here")]
 mod errors_example;

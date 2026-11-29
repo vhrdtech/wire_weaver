@@ -388,7 +388,7 @@ nested level and array against a local implementation, through `serve_trait` and
 
 ## Keyed arrays
 
-A [keyed array](arrays.md#keyed-arrays) addresses its elements by a key: `keyed!(unit by Tag)` follows `unit[]`. Its trait gets
+A [keyed array](keyed_arrays.md) addresses its elements by a key: `keyed!(unit by Tag)` follows `unit[]`. Its trait gets
 three functions, and an array of levels a fourth one that the trait provides:
 
 | Function | What it gives |

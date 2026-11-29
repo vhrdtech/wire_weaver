@@ -100,6 +100,7 @@ mod tests {
             }
         }
 
+        // --8<-- [start:omit]
         pub mod api_impl {
             wire_weaver::ww_codegen!(
                 traits_api :: Traits for super::NoStdSyncServer,
@@ -111,6 +112,7 @@ mod tests {
                 omit = ["reset", "i2c.i2c_wiggle_clock", "i2c.pullups", "i2c.i2c_monitor"],
             );
         }
+        // --8<-- [end:omit]
 
         impl tests_common::TestProcessEvents for NoStdSyncServer {
             type Medium = ();
@@ -204,6 +206,7 @@ mod tests {
             }
         }
 
+        // --8<-- [start:omit_if]
         pub mod api_impl {
             wire_weaver::ww_codegen!(
                 traits_api :: Traits for super::CfgServer,
@@ -214,6 +217,7 @@ mod tests {
                 omit_if(any()) = ["i2c.i2c_wiggle_clock"],
             );
         }
+        // --8<-- [end:omit_if]
 
         impl tests_common::TestProcessEvents for CfgServer {
             type Medium = ();

@@ -4,32 +4,18 @@ level: advanced
 
 # Optional items
 
-A method, property, stream or whole `ww_impl!` of a trait can be marked optional. A device's server may then leave it out when it is
-built: no dispatch arm, no handler to write, no stub answering "not implemented". A client calling it gets
-`Unimplemented`, and a client with the device's introspection data knows it without asking.
-`tests/traits` has a worked example; [Errors](errors.md#unsupported-is-not-unimplemented) tells `Unimplemented`
-apart from a device's own errors.
+Not every device that implements a trait can do everything the trait describes. An I2C bridge may lack switchable pull-ups, and a board may serve pin diagnostics only in a debug build. The API author marks such items `#[optional]`, and a device's server may leave them out when it is built. The server then has no dispatch arm and no handler for them, and no stub that answers "not implemented".
+
+A client that calls an omitted item gets `Unimplemented`, and a client with the device's introspection data knows beforehand and doesn't ask. [Errors](errors.md#unsupported-is-not-unimplemented) tells `Unimplemented` apart from a device's own errors. A method, property, stream or whole `ww_impl!` can be optional. The I2C trait of `tests/traits_api` has four optional items:
 
 ```rust
-#[ww_trait]
-pub trait I2c {
-    #[effect(edit)]
-    fn i2c_configure(config: I2cConfig) -> Result<I2cConfig, I2cError>;
-    // ...
-    /// Clocks SCL until SDA is released, then a stop.
-    #[optional]
-    #[effect(outbound)]
-    fn i2c_wiggle_clock(count: u8) -> Result<I2cLinesState, I2cError>;
-    /// Switchable pull-ups: both items or neither.
-    #[optional(pullups)]
-    #[effect(actuate)]
-    fn i2c_set_pullups(enabled: bool) -> Result<(), I2cError>;
-    #[optional(pullups)]
-    property!(ro i2c_pullups: bool);
-}
+--8<-- "tests/traits_api/src/lib.rs:i2c"
+```
 
-// a device without these: no handlers to write
-ww_codegen!(nucleo_api::Nucleo for Server, server = true, omit = ["i2c.i2c_wiggle_clock", "i2c.pullups"]);
+A device that has none of the optional items leaves them out when it generates its server code:
+
+```rust
+--8<-- "tests/traits/src/lib.rs:omit"
 ```
 
 ## Marking items optional
@@ -52,14 +38,10 @@ without array indices: `"periph.channel.run"` leaves `run` out of every `periph[
 itself are named directly (`omit = ["reset"]`). A group may not share a name with an item of the same trait (group `format` and method `format`): `#[ww_trait]` refuses it with an error naming both, rename the group. Naming an item
 twice (by name and through its group, or in `omit` and `omit_if`) is a compile error, as is an unknown name.
 
-`omit_if(<cfg>) = [..]` ties optional items to the device crate's own Cargo features:
+`omit_if(<cfg>) = [..]` ties optional items to a condition of the device crate, normally one of its Cargo features. The test uses the always-true `all()` and the never-true `any()` to show both outcomes:
 
 ```rust
-ww_codegen!(
-    nucleo_api::Nucleo for Server,
-    server = true,
-    omit_if(not(feature = "pullups")) = ["i2c.pullups"]
-);
+--8<-- "tests/traits/src/lib.rs:omit_if"
 ```
 
 The dispatch arm gets `#[cfg(not(<cfg>))]`; the handlers are the device crate's to `cfg` out. The introspection data
@@ -76,27 +58,7 @@ nested traits, its consts. It is for a block a firmware has only with one of its
 served only in a debug build:
 
 ```rust
-#[ww_api_root]
-trait Board {
-    #[effect(read)]
-    fn ping() -> u8;
-    /// Pin diagnostics, the firmware's `pin-diag` feature.
-    #[optional]
-    ww_impl!(diag: ww_pin_diag::PinDiag);
-    /// Probes and their count: both or neither.
-    #[optional(probes)]
-    ww_impl!(probe[]: Probe);
-    #[optional(probes)]
-    #[effect(read)]
-    fn probe_count() -> u8;
-}
-
-ww_codegen!(
-    board_api::Board for Server,
-    server = true,
-    omit_if(not(feature = "pin-diag")) = ["diag"],
-    omit = ["probes"]
-);
+--8<-- "tests/traits_api/src/lib.rs:board"
 ```
 
 - Leaving the trait out leaves out every handler below it (`diag_set`, `diag_read`, ..), the `valid_indices` of a

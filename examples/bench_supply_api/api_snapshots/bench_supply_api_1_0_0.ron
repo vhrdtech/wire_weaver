@@ -1,6 +1,6 @@
 // bench_supply_api 1.0.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: dfd150b6e60ce766c7fa3df6709219e897148302d8656088f1519c4f263a2fd8
+// shrink_wrap sha256: 7782b73f864517a09299d19304df8f3b3ee7ed43758a64907c16f5783f9c85ea
 (magic: 2837124336, ww_self_version: (major: 0, minor: 7, patch: 0), root: (docs: [
     "API of the bench supply example device: a lab instrument with independent output channels, each with a",
     "voltage and current limit, and an output switch that refuses instead of overloading the load (EX-19).",
@@ -170,8 +170,8 @@
         "The bench supply.",
     ], crate_idx: 0, trait_name: "BenchSupply", items: [
         (id: 0, kind: Trait(trait_idx: 1, omitted: None), multiplicity: Array(index_type_idx: None), since: None, ident: "channel", docs: [
-            "The output channels, 0-based on the wire.",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [
+            "The output channels, 0-based on the wire. A script claims one to drive it alone.",
+        ], optional: None, meta: Some((claim: Some(Exclusive), shares: [], labels: [
             "CH1, left terminals",
             "CH2, right terminals",
         ], effects: (0), track: None)), identity: None),

@@ -27,7 +27,7 @@ trait Tv {
 - `mount!(hub)` is one slot. `mount!(hub: hub_api)` also names the API crate a backend is expected to serve: a hint
   for tools, not checked on the wire.
 - `mounts!(ext)` is an array of slots keyed by name (`ww_api::mount::MountName`, at most 64 bytes), as
-  [`keyed!`](arrays.md#keyed-arrays) keys an array: it takes two ids, the array `ext` and its key companion
+  [`keyed!`](keyed_arrays.md) keys an array: it takes two ids, the array `ext` and its key companion
   `ext_keys` (`index_of`, `key[i]` and the `keys` stream of `ww_keyed::KeyEvent` that announces `Added` and
   `Removed` slots). The API crate depends on `ww_keyed` for it.
 - `#[optional]` and `#[errors(..)]` are refused on a slot: a slot is always there, only empty, and the mounted API's

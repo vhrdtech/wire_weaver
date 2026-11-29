@@ -45,10 +45,12 @@ fn index(index_chain: [ResourceIndex; 1]) -> usize {
 }
 
 impl AsyncServer {
+    // --8<-- [start:handlers]
     fn add(&self, cx: &mut Context<'_, impl EventOut>, a: u32, b: u32) -> RpcResult<u32> {
         *crate::locked(&self.add_call) = Some(*cx.call());
         Ready(a + b)
     }
+    // --8<-- [end:handlers]
 
     async fn add_later(
         &self,
@@ -260,6 +262,7 @@ impl WireWeaverSharedApiBackend for AsyncServer {
     }
 }
 
+// --8<-- [start:codegen]
 pub mod api_impl {
     wire_weaver::ww_codegen!(
         shared_handlers_api :: SharedHandlers for super::AsyncServer,
@@ -271,3 +274,4 @@ pub mod api_impl {
         global_paths = "full",
     );
 }
+// --8<-- [end:codegen]

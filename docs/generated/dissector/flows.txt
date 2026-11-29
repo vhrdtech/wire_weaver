@@ -1,0 +1,12 @@
+$ cargo run -p dissector --example dissector_flows
+web flow: 48213 B in 61 packet
+web flow is at index Some(0)
+flow 0 is tcp 10.0.0.1:50000 -> 10.0.0.2:443
+removed 0
+removed 1
+removed 2
+added 0 tcp 10.0.0.3:50002 -> 10.0.0.2:22
+added 1 udp 10.0.0.1:50001 -> 10.0.0.9:53
+added 2 tcp 10.0.0.1:50000 -> 10.0.0.2:443
+web flow is now at index Some(2)
+detector uplink saw 57425 B

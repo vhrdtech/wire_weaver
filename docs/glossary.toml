@@ -40,7 +40,7 @@ chapter = "../basic/properties/"
 name = "claim"
 forms = ["claims"]
 short = "A host's exclusive hold on a resource of a device, so that only one script drives it at a time."
-chapter = "../api/metadata/"
+chapter = "../api/claims/"
 
 [[term]]
 name = "client"
@@ -97,7 +97,7 @@ chapter = "../basic/structs_and_enums/"
 [[term]]
 name = "dynamic client"
 short = "A client that learns a device's API from its introspection data at run time, instead of from code generated at build time."
-chapter = "../api/introspection/"
+chapter = "../api/dynamic_client/"
 
 [[term]]
 name = "effect"
@@ -337,3 +337,15 @@ name = "wire line"
 forms = ["wire lines"]
 short = "A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several."
 chapter = "../evolution/versions/"
+
+[[term]]
+name = "key"
+forms = ["keys"]
+short = "A value that identifies an element of a keyed array whatever index the device gave it, such as a flow's protocol and endpoints."
+chapter = "../api/keyed_arrays/"
+
+[[term]]
+name = "keyed array"
+forms = ["keyed arrays"]
+short = "An array of resources whose elements a host also finds by a key, declared with `keyed!` after the array."
+chapter = "../api/keyed_arrays/"

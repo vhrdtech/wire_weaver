@@ -96,6 +96,60 @@ async fn book_output_constants() {
     );
 }
 
+/// What `bench_supply_multi` prints against a simulated device that just started.
+#[tokio::test(start_paused = true)]
+async fn book_output_multi() {
+    let printed = Rc::new(Cell::new(Vec::new()));
+    let sink = printed.clone();
+    crate::with_device("bench_supply/book_multi", |device| async move {
+        let mut out = Vec::new();
+        crate::multi_example::run(&device, &mut out)
+            .await
+            .expect("runs");
+        sink.set(out);
+    })
+    .await;
+    let printed = String::from_utf8(printed.take()).expect("prints text");
+    book_outputs::check(
+        "bench_supply/multi.txt",
+        &format!("$ cargo run -p bench_supply --example bench_supply_multi\n{printed}"),
+    );
+}
+
+/// What `bench_supply_dump` prints: every property of the device, from its introspection data alone.
+#[tokio::test(start_paused = true)]
+async fn book_output_dump() {
+    with_dyn_device("bench_supply/book_dump", |dev| async move {
+        let mut out = Vec::new();
+        crate::dump_example::run(&dev, &mut out)
+            .await
+            .expect("runs");
+        let printed = String::from_utf8(out).expect("prints text");
+        book_outputs::check(
+            "bench_supply/dump.txt",
+            &format!("$ cargo run -p bench_supply --example bench_supply_dump\n{printed}"),
+        );
+    })
+    .await;
+}
+
+/// What `bench_supply_json` prints: a rating in the forms of `ww_json`.
+#[tokio::test(start_paused = true)]
+async fn book_output_json() {
+    with_dyn_device("bench_supply/book_json", |dev| async move {
+        let mut out = Vec::new();
+        crate::json_example::run(&dev, &mut out)
+            .await
+            .expect("runs");
+        let printed = String::from_utf8(out).expect("prints text");
+        book_outputs::check(
+            "bench_supply/json.txt",
+            &format!("$ cargo run -p bench_supply --example bench_supply_json\n{printed}"),
+        );
+    })
+    .await;
+}
+
 /// `ww call` with the flattened struct's fields as arguments, and with a trailing argument left out.
 #[tokio::test(start_paused = true)]
 async fn book_output_call_arguments() {

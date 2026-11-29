@@ -368,14 +368,14 @@ so `ww api check` treats the marker by what it does to their Rust code:
 
 ### Metadata attributes
 
-`#[claim(..)]`, `#[shares(..)]` and `#[label(..)]` (SRV-34, [metadata](../api/metadata.md)) are not on the wire and a
+`#[claim(..)]`, `#[shares(..)]` and `#[label(..)]` (SRV-34, [claims](../api/claims.md)) are not on the wire and a
 server doesn't use them: adding, changing or removing one is compatible, `ww api check` lists it. Only the
 introspection data (and so the API hash) changes. Removing a `#[claim]` does change what the hub lets a program do: a
 program that claims that resource is refused from then on, so say so in the changelog.
 
 ### Recorded streams
 
-`#[track(..)]` (API-71, [metadata](../api/metadata.md#track-how-a-stream-is-recorded)) is not on the wire either, but
+`#[track(..)]` (API-71, [tracks](../api/tracks.md)) is not on the wire either, but
 it is the identity of a stream's tracks on a tape: a recorder of the old version and one of the new version must
 write tracks that a reader puts together. `ww api check` treats it by that:
 

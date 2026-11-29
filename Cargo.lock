@@ -209,6 +209,7 @@ dependencies = [
  "console",
  "embassy-futures",
  "futures-util",
+ "serde_json",
  "tests_common",
  "tokio",
  "tokio-util",
@@ -218,6 +219,8 @@ dependencies = [
  "ww_client_server",
  "ww_device",
  "ww_hub",
+ "ww_json",
+ "ww_self",
  "ww_si",
  "ww_stream",
 ]
@@ -1205,6 +1208,36 @@ version = "0.1.0"
 dependencies = [
  "global_fixture_api",
  "ww_api",
+]
+
+[[package]]
+name = "dissector"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "book_outputs",
+ "clap",
+ "dissector_api",
+ "embassy-futures",
+ "futures-util",
+ "tokio",
+ "tokio-util",
+ "wire_weaver",
+ "wire_weaver_cli",
+ "wire_weaver_client",
+ "ww_client_server",
+ "ww_device",
+ "ww_keyed",
+ "ww_si",
+]
+
+[[package]]
+name = "dissector_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_keyed",
+ "ww_si",
 ]
 
 [[package]]

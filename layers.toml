@@ -87,6 +87,8 @@ customary = { layer = "runtime" }
 customary_api = { layer = "runtime", no_std = true }
 dispatch_golden = { layer = "runtime" }
 dispatch_golden_api = { layer = "runtime", no_std = true }
+dissector = { layer = "runtime" }
+dissector_api = { layer = "runtime", no_std = true }
 dns_sd = { layer = "runtime" }
 docs_highlight = { layer = "runtime" }
 dynamic = { layer = "runtime" }

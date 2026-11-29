@@ -644,7 +644,7 @@ Several programs share a device through the hub; sometimes one of them needs a p
 test sequence that reconfigures a CAN bus, a firmware update). It *claims* that resource through the hub's
 `claims` group, and until it lets go, the hub answers other programs' calls and property writes there itself, with
 `CommonError::InUse` naming the holder, without reaching the device. Which resources can be claimed, and in which mode,
-is in the device's API (`#[claim(..)]`, `#[shares(..)]`, `#[label(..)]`, see [Metadata](../api/metadata.md)); the
+is in the device's API (`#[claim(..)]`, `#[shares(..)]`, `#[label(..)]`, see [Claims, pins and labels](../api/claims.md)); the
 root of a device always can, exclusively.
 
 ```rust

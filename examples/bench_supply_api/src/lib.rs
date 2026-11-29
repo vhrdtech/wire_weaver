@@ -20,11 +20,14 @@ pub type Current = Fixed<Ampere, Milli, u16, Range<0, 5_000>>;
 #[ww_api_root]
 #[effect(edit)]
 pub trait BenchSupply {
-    /// The output channels, 0-based on the wire.
+    /// The output channels, 0-based on the wire. A script claims one to drive it alone.
+    // --8<-- [start:claim]
+    #[claim(exclusive)]
     // --8<-- [start:label]
     #[label("CH1, left terminals", "CH2, right terminals")]
     ww_impl!(channel[]: Channel);
     // --8<-- [end:label]
+    // --8<-- [end:claim]
     // --8<-- [end:root]
     // --8<-- [start:serial]
     /// Serial number, read from the instrument at boot.

@@ -1,0 +1,8 @@
+$ cargo run -p bench_supply --example bench_supply_json
+json: {"voltage":"30000 mV","current":"5000 mA"}
+toml:
+voltage = "30000 mV"
+current = "5000 mA"
+
+schema definitions: 1
+read back: {"voltage":"12000 mV","current":"2000 mA"}

@@ -248,6 +248,7 @@ cross_version_api = { version = "0.4.0", path = "./tests/cross_version_api" }
 cross_version_old_api = { version = "0.3.0", path = "./tests/cross_version_old_api" }
 customary_api = { version = "0.1.0", path = "./tests/customary_api" }
 dispatch_golden_api = { version = "0.1.0", path = "./tests/dispatch_golden_api" }
+dissector_api = { version = "0.1.0", path = "./examples/dissector_api" }
 dynamic_api = { version = "0.1.0", path = "./tests/dynamic_api" }
 fan_api = { version = "0.1.0", path = "./tests/fan_api" }
 flash_budget_api = { version = "0.1.0", path = "./tests/flash_budget_api", default-features = false }

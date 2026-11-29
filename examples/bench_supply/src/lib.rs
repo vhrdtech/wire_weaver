@@ -306,6 +306,7 @@ pub mod api_impl {
         method_model = "_=immediate",
         property_model = "_=get_set",
         const_model = "SERIAL=fn",
+        multi_req = true,
         introspect = "with_docs",
     );
 }

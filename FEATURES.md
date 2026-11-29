@@ -201,7 +201,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     another layout or flags word, or a dimension dropped, breaks (rule `Track`, the wire keeps); a dimension added
     is compatible. `ww_tap`'s `LinkTap` streams are points with the link's dimensions. Recorders: `ww_tape_bundle`
     reads the layout beside the name path, `ww_tap_decoder` lays tap tracks out by it (vhrdtech/ww_tools).
-    Docs: `docs/api/metadata.md#track-how-a-stream-is-recorded`. Tests: `tests/track`, `wire_weaver_core`
+    Docs: `docs/api/tracks.md`. Tests: `tests/track`, `wire_weaver_core`
     (`transform::track`), `wire_weaver_evolution` (`track_changes`), `ww_snapshots`
     (`an_older_format_with_metas_reads_by_its_body`).
 - 📋 **API-12 Calculate max path depth in server codegen** · `v0.5` — `MAX_DEPTH` is hardcoded to 16 in
@@ -273,7 +273,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   the owned `DetectorNameOwned`. A key type with a lifetime and no `owned` in its `derive_shrink_wrap` is refused
   with that hint. Both forms write the same bytes, the input of a tape's `Segment::Key`. `tests/keyed` (both
   servers, the client, the local trait, a `serve_trait` server forwarding to a client, the scaffold, pinned key
-  bytes), [docs](docs/api/arrays.md#keys-that-borrow).
+  bytes), [docs](docs/api/keyed_arrays.md#keys-that-borrow).
 - ✅ **API-73 The model of an API root in a program** · `v0.5.x` — `ww_codegen!(crate :: Settings, bundle =
   "no_docs" | "with_docs")` emits `pub const SETTINGS_BUNDLE: [u8; N]`, the root's `ApiBundleOwned` in shrink_wrap
   bytes with every dependency type inline, so a program decodes it with no source or snapshot at hand (`ww_json`'s
@@ -626,7 +626,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     with the common error event `InUse { by }` (STD-16), whatever the item's own error type, without
     reaching the device; reads, streams and observe stay open (taken too for `observe`); a claim belongs to the
     client instance (CLT-41) as its principal and drops with its last connection or at the ttl; overlap by path and by
-    `#[shares]`, nesting within one instance. `docs/api/metadata.md`, `docs/transport/hub.md` (with how hub and
+    `#[shares]`, nesting within one instance. `docs/api/claims.md`, `docs/transport/hub.md` (with how hub and
     device-side claims combine); tests `tests/traits` (`meta_in_introspection`), `wire_weaver_core` (`meta_*`),
     `ww_hub` (`claims`), `tests/hub` (`claim*`). Later attributes: API-58 (effects), API-57.
 - 🧪 **SRV-19 ECC-safe STM32 flash for stores** — `mcu/ww_ecc_flash`: `EccSafeFlash` wraps any `NorFlash` (embassy-stm32's
@@ -1116,7 +1116,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   scaffold` prints the handlers. An item named like a companion handler is refused. Flash of one `keyed!` (TEST-30,
   `qemu-flash-keyed` against `qemu-flash-arrayed`): 316 B on thumbv6m at `fw-z`, sync; 276-784 B on thumbv6m and
   thumbv7m at `fw-z` and `fw-3`, sync and `use_async`. `tests/keyed` (blocking `no_alloc` and async servers:
-  `index_of`, `key[i]`, a multi read of all keys, the `keys` stream), [docs](docs/api/arrays.md#keyed-arrays).
+  `index_of`, `key[i]`, a multi read of all keys, the `keys` stream), [docs](docs/api/keyed_arrays.md).
 - ✅ **SRV-63 Handlers answer common errors beside the API's error** · `v0.5` — a handler of `fn x() -> Result<T, E>`
   returns `RpcResult<Result<T, wire_weaver::Error<'_, E>>>` (`Common(CommonError)` or `Api(E)`), one of a plain
   `fn x() -> T` returns `T` or `Result<T, CommonError<'_>>` through `wire_weaver::IntoOutput`, properties
@@ -1142,7 +1142,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   flash-budget` (thumbv6m, `fw-z` and `fw-3`, sync and `use_async`) prints the same bytes as master 6ff8717b.
   `tests/shared_handlers` (blocking `no_alloc` and async allocating servers, every request through both entries,
   side-by-side calls, origins; a trybuild case for a `&mut self` handler of a shared item),
-  [docs](docs/api/handlers.md#shared-and-exclusive-handlers).
+  [docs](docs/api/shared_handlers.md).
 - 📋 **SRV-59 Marking an element's change from another task** — `ObserveSignal` (SRV-25) has a bit per observable
   property of the flat levels; a property of a level under resource arrays (API-63) is marked on the server,
   `mark_changed_<name>(index_chain)`, so an interrupt or another task can't mark it without the server state. Needs a
@@ -1249,7 +1249,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   reconnect. Keys in dynamic client and `ww` paths as a Rust expression of the key type
   (`DynResource::walk_on`, `flow[FlowKey { .. }].packets`), in Python `dev.flow[key]`, `dev.flow.by(key)`. Tests in
   `tests/keyed` (a device that met its flows in shuffled order) and `wire_weaver_py/tests/test_keyed.py`.
-  Partial keys are CLT-73. [Docs](docs/api/arrays.md#keyed-arrays-on-the-client).
+  Partial keys are CLT-73. [Docs](docs/api/keyed_arrays.md#keyed-arrays-on-the-client).
 - ✅ **CLT-55 Large messages** — the client's message size limit from `ClientConfig` instead of a 16 KiB constant,
   the agreed limit from link setup used by both sides with an error naming both, growable reply buffers for
   `no_alloc = false` servers, and a documented idiom for result sets bigger than a message (a stream of rows, or
@@ -2843,7 +2843,10 @@ Unicast Data0 to one node over the same bus is TR-6.
   `set_output` is `#[effect(actuate)]`, the channels carry labels, `bench_supply_errors` shows each refusal, and
   `examples/bench_supply_py/errors.py` the same from Python; `tests/it/book.rs` writes their outputs. For the
   chapters 2.9 and 2.10: `set_limits(#[flatten] limits)`, `reset(#[default = false] clear_limits)` and the
-  constants `SERIAL` and `RATING`, with the examples `bench_supply_arguments` and `bench_supply_constants`.
+  constants `SERIAL` and `RATING`, with the examples `bench_supply_arguments` and `bench_supply_constants`. For the chapters 2.15 to 2.18: `multi_req = true`, `#[claim(exclusive)]` on the channels, and the examples `bench_supply_multi`, `bench_supply_dump` and `bench_supply_json`.
+- ✅ **EX-28 dissector-example Packet dissector example**: `examples/dissector_api` (`flow[]` keyed by `FlowKey`, `detector[]`
+  keyed by a borrowed `DetectorName`) and `examples/dissector` (simulated device `dissector_sim`, client
+  `dissector_flows`, `tests/it/book.rs` writing their outputs) for the book's chapter 2.11. Grows `tests/keyed_api`.
 - ✅ **EX-21 Sensor packet example**: `examples/sensor_packet`, a weather station's sensor node and its gateway on
   `shrink_wrap` alone (no API, no framework): a `Reading` with typed numbers, a `Message` enum, the next firmware's
   `v2` with a field and a variant more, the example `sensor_packet_radio`, and `tests/it/book.rs` writing the bytes,

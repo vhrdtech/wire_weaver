@@ -1,0 +1,6 @@
+$ ww --websocket ws://127.0.0.1:8081/ww call 'flow_keys.key[0]'
+FlowKey { proto: Tcp, src: Endpoint { addr: 0x0a000001, port: Port(50000) }, dst: Endpoint { addr: 0x0a000002, port: Port(443) }, first_seen: 0.0001 s since boot }
+$ ww --websocket ws://127.0.0.1:8081/ww call 'flow[FlowKey { proto: Proto::Tcp, src: Endpoint { addr: [10, 0, 0, 1], port: Port(50000) }, dst: Endpoint { addr: [10, 0, 0, 2], port: Port(443) }, first_seen: Point { coord: 100 } }].bytes'
+48213 B
+$ ww --websocket ws://127.0.0.1:8081/ww call 'detector[DetectorName("uplink")]'
+57425 B

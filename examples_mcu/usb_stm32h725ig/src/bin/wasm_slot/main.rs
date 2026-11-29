@@ -44,8 +44,10 @@ const CPU_CLOCK_HZ: u32 = 540_000_000;
 /// The server task's turn for the slots and observed presences when nothing comes from the host.
 const POLL_EVERY_US: u64 = 10_000;
 
+// --8<-- [start:slots]
 static WASEFIRE_SLOT: StaticCell<ModuleSlot<WasefireModule, MSG, OUT>> = StaticCell::new();
 static WASMI_SLOT: StaticCell<ModuleSlot<WasmiModule, MSG, OUT>> = StaticCell::new();
+// --8<-- [end:slots]
 
 #[embassy_executor::task]
 async fn usb_task(mut usb: UsbDevice<'static, Driver<'static, USB_OTG_HS>>) {
@@ -69,10 +71,12 @@ async fn ww_server_task(mut server: UsbServer<'static, Driver<'static, USB_OTG_H
         if !server.is_up() {
             continue;
         }
+        // --8<-- [start:turn]
         let out = &mut server.sink();
         state.wasefire.slot.poll(out).await;
         state.wasmi.slot.poll(out).await;
         state.presence_changed();
+        // --8<-- [end:turn]
         let now_us = embassy_time::Instant::now().as_micros();
         if state.poll_properties(out, (), now_us, &mut buf).await.is_err() {
             cnt::cnt!(observe_send_failed: u32, warn);
@@ -97,12 +101,14 @@ impl WireWeaverAsyncApiBackend for ServerState {
         wasm_slot_api::WASM_SLOT_FULL_GID
     }
 
+    // --8<-- [start:global]
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
         ModuleTraits::<2>::new()
             .slot(&server_impl::WASEFIRE_API_PATH, self.wasefire.slot)
             .slot(&server_impl::WASMI_API_PATH, self.wasmi.slot)
             .request_into_mount(request, server_impl::has_global_trait, buf)
     }
+    // --8<-- [end:global]
 }
 
 struct ServerState {
@@ -169,6 +175,7 @@ impl ServerState {
         }
     }
 
+    // --8<-- [start:handlers]
     async fn get_wasefire_presence(
         &mut self,
         _cx: &mut Context<'_, impl EventOut>,
@@ -185,6 +192,7 @@ impl ServerState {
         self.presence_changed();
         answer
     }
+    // --8<-- [end:handlers]
 
     async fn get_wasmi_presence(
         &mut self,
@@ -334,6 +342,7 @@ impl TimedProcess for slot::NotBuilt {
     }
 }
 
+// --8<-- [start:wasefire]
 #[cfg(feature = "wasefire")]
 fn new_wasefire(wasm: &'static [u8]) -> Result<WasefireModule, LoadRefused> {
     let module = ww_wasm::wasefire::WasefireModule::new(wasm, slot::WASEFIRE_MEMORY).map_err(|e| {
@@ -342,12 +351,14 @@ fn new_wasefire(wasm: &'static [u8]) -> Result<WasefireModule, LoadRefused> {
     })?;
     Ok(slot::Timed { module, process: 0 })
 }
+// --8<-- [end:wasefire]
 
 #[cfg(not(feature = "wasefire"))]
 fn new_wasefire(_: &'static [u8]) -> Result<WasefireModule, LoadRefused> {
     Err(LoadRefused::NotBuilt)
 }
 
+// --8<-- [start:wasmi]
 #[cfg(feature = "wasmi")]
 fn new_wasmi(wasm: &'static [u8]) -> Result<WasmiModule, LoadRefused> {
     let limits = ww_wasm::wasmi::Limits {
@@ -362,6 +373,7 @@ fn new_wasmi(wasm: &'static [u8]) -> Result<WasmiModule, LoadRefused> {
     })?;
     Ok(slot::Timed { module, process: 0 })
 }
+// --8<-- [end:wasmi]
 
 #[cfg(not(feature = "wasmi"))]
 fn new_wasmi(_: &'static [u8]) -> Result<WasmiModule, LoadRefused> {
@@ -459,12 +471,14 @@ async fn main(spawner: embassy_executor::Spawner) {
     }
 
     let state = ServerState {
+        // --8<-- [start:init]
         wasefire: Slot {
             slot: ModuleSlot::init(WASEFIRE_SLOT.uninit()),
             measured: Measured::default(),
         },
         wasmi: Slot {
             slot: ModuleSlot::init(WASMI_SLOT.uninit()),
+        // --8<-- [end:init]
             measured: Measured::default(),
         },
         observe: server_impl::ObserveState::new(Default::default()),

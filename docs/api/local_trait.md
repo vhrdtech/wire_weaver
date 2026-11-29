@@ -352,7 +352,7 @@ and re-exports it at its root, next to the `#[ww_trait]` it belongs to: `pub use
 root's trait finds it there, in the same `Send` form as its own.
 
 A level whose own API is known only at run time — another process's, present or absent — is not `ww_impl!`'s
-business: it is a [mount slot](mounts.md), served by `wire_weaver_server::mount` rather than `serve_trait`.
+business: it is a [mount slot](../advanced/mounts.md), served by `wire_weaver_server::mount` rather than `serve_trait`.
 
 ## Resource arrays
 

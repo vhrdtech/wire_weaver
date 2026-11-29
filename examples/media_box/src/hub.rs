@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use media_hub_api::Brightness;
 use wire_weaver::prelude::*;
-use wire_weaver::{EventWriter, MessageSink};
+use wire_weaver::{EventWriter, MessageSink, Peer};
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_server::Server;
 use wire_weaver_server::byte_stream::{PreambleFraming, listen};
@@ -116,7 +116,6 @@ mod api_impl {
     );
 }
 
-// --8<-- [start:serve]
 /// Serves the hub on the local socket at `socket` until `shutdown` completes.
 ///
 /// # Errors
@@ -143,9 +142,11 @@ pub async fn serve(socket: &Path, shutdown: impl Future<Output = ()>) -> anyhow:
         lamp: lamp.clone(),
         observe: api_impl::ObserveState::new(Default::default()),
     };
-    Server::new(TokioClock::new())
-        .serve(link, listener, make, shutdown)
-        .await?;
+    // --8<-- [start:trust]
+    // the socket lets in only this user, and the box runs as this user: it may say whom it forwards for
+    let server =
+        Server::new(TokioClock::new()).trust_forwarders(|peer| matches!(peer, Peer::Unix { .. }));
+    // --8<-- [end:trust]
+    server.serve(link, listener, make, shutdown).await?;
     Ok(())
 }
-// --8<-- [end:serve]

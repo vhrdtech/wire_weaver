@@ -5,16 +5,17 @@ use std::sync::Arc;
 
 use media_box_api::{InputNumber, Volume};
 use tokio::sync::watch;
+use wire_weaver::authorize::{Authorize, Denied, Resource, from_fn};
 use wire_weaver::prelude::*;
 use wire_weaver::ww_api::mount::{MountNameOwned, MountPresenceOwned};
-use wire_weaver::{EventWriter, MessageSink};
+use wire_weaver::{CallContext, EventWriter, MessageSink};
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_server::mount::{Forwarder, LocalSocket, MountEvent, MountOptions, Mounts};
 use wire_weaver_server::{Connection, Listener, Server};
 use ww_client_server::ResourceIndex;
 use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_device::Instant;
-use ww_self::ApiBundleOwned;
+use ww_self::{ApiBundleOwned, Effects};
 
 /// What the box serves its slots from: the hub's socket, and each app's name and socket.
 #[derive(Clone, Debug, Default)]
@@ -224,7 +225,6 @@ mod api_impl {
     );
 }
 
-// --8<-- [start:serve]
 /// Serves the box on `listener` with the slots of `config`, until `shutdown` completes.
 ///
 /// # Errors
@@ -238,10 +238,11 @@ pub async fn serve<L: Listener>(
 where
     L::Error: std::error::Error + Send + Sync + 'static,
 {
+    // --8<-- [start:table]
     let clock = TokioClock::new();
     let own = ww_self::compressed::bundle_bytes(&api_impl::WW_SELF_BYTES)?;
     let own = Arc::new(ApiBundleOwned::from_ww_bytes_owned(&own)?);
-    let mounts = Mounts::<LocalSocket>::new(own);
+    let mounts = Mounts::<LocalSocket>::new(own.clone());
     if let Some(socket) = &config.hub {
         mounts.mount(
             &api_impl::HUB_API_PATH,
@@ -259,6 +260,7 @@ where
     }
     let table = mounts.clone();
     tokio::spawn(async move { table.run(clock).await });
+    // --8<-- [end:table]
 
     let apps: Arc<[MountNameOwned]> = config
         .apps
@@ -276,6 +278,7 @@ where
         api_impl::image_facts(),
         ww_client_server::COMPACT_VERSION,
     );
+    // --8<-- [start:connection]
     let routes = mounts.routes();
     let make = move |connection: &Connection| MediaBox {
         mounts: mounts.clone(),
@@ -288,8 +291,22 @@ where
     };
     Server::new(clock)
         .mounts(routes)
+        .authorize(policy(), Some(own))
         .serve(link, listener, make, shutdown)
         .await?;
+    // --8<-- [end:connection]
     Ok(())
 }
-// --8<-- [end:serve]
+
+// --8<-- [start:policy]
+/// Who may do what through the box: nothing destructive, also in the slots, judged by the effects their backends
+/// declare.
+fn policy() -> impl Authorize + Send + Sync + 'static {
+    from_fn(|_cx: &CallContext, resource: &Resource<'_>| {
+        if resource.effects().contains(Effects::DESTRUCTIVE) {
+            return Err(Denied);
+        }
+        Ok(())
+    })
+}
+// --8<-- [end:policy]

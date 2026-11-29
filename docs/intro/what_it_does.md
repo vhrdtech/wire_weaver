@@ -133,7 +133,7 @@ The same API can be served by more than a device:
   its calls ([local trait](../api/local_trait.md)).
 - A service on a computer can serve its API to many clients at once ([host server](../api/host_server.md)).
 - A slot in an API can hold an API known only at run time, such as an extension served by another process or a
-  WebAssembly module loaded onto the device ([mounts](../api/mounts.md)).
+  WebAssembly module loaded onto the device ([mounts](../advanced/mounts.md), [wasm modules](../advanced/modules.md)).
 - The per-user [[hub]] holds the devices of a computer and shares each of them between several programs
   ([local sockets and the hub](../transport/hub.md)).
 

@@ -404,7 +404,7 @@ The peer each listener gives its connections:
 | in process | `Local`, or any peer given with `with_peer` (tests) |
 
 A request a trusted mount forwarder sent on is its client's: `Server::trust_forwarders` names the peers whose word on
-that is taken, and `cx.call().forwarded` is set ([mounts](mounts.md#who-calls-and-what-it-does)).
+that is taken, and `cx.call().forwarded` is set ([Who calls through a slot](../advanced/mount_access.md)).
 
 Two places decide: the socket keeps out who must not connect at all, and a hook decides each request.
 

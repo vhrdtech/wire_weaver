@@ -113,6 +113,7 @@ mod hub_impl {
     );
 }
 
+// --8<-- [start:module]
 impl Module for HubModule {
     fn model(&self) -> &[u8] {
         &hub_impl::WW_SELF_BYTES_NO_DOCS
@@ -136,6 +137,7 @@ impl Module for HubModule {
         Ok(())
     }
 }
+// --8<-- [end:module]
 
 /// The slot, set up in place by `ModuleSlot::init`: in `.bss`, never on the stack.
 static SLOT: StaticCell<ModuleSlot<HubModule, MSG, OUT>> = StaticCell::new();

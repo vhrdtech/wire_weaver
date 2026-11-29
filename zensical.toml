@@ -147,8 +147,18 @@ nav = [
                 ]
             },
             { "In a process, a service, a slot" = [
-                    { "Local trait" = "api/local_trait.md" },
-                    { "Host server" = "api/host_server.md" },
+                    "advanced/in_process.md",
+                    "advanced/call_context.md",
+                    "advanced/in_process_levels.md",
+                    "advanced/pc_service.md",
+                    "advanced/service_listeners.md",
+                    "advanced/service_local_socket.md",
+                    "advanced/service_udp_calloop.md",
+                    "advanced/service_access.md",
+                    "advanced/service_requests.md",
+                    "advanced/service_pushing.md",
+                    "advanced/serve_trait.md",
+                    "advanced/serve_not_send.md",
                     "api/mounts.md"
                 ]
             },
@@ -483,4 +493,4 @@ pymdownx.tilde = {}
 # [`Name`], [`file.rs`], [`file.rs:section`]: an item of these crates or any file git tracks, its code on hover,
 # its lines on GitHub on click; a name that matches nothing fails the build. The crates are the framework's and
 # the book's examples' (the thermometer's three)
-"vhrd_zensical.code_refs" = { crates = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive", "ww_api", "wire_weaver_client", "wire_weaver_cli", "wire_weaver_evolution", "thermometer_api", "thermometer_device", "thermometer", "bench_supply_api", "bench_supply", "settings_api", "settings"], on_crates_io = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive"], sources = "target/vz/sources.toml" }
+"vhrd_zensical.code_refs" = { crates = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive", "ww_api", "wire_weaver_client", "wire_weaver_cli", "wire_weaver_evolution", "thermometer_api", "thermometer_device", "thermometer", "bench_supply_api", "bench_supply", "settings_api", "settings", "door_lock_api", "door_lock", "job_queue_api", "job_queue", "wire_weaver_server"], on_crates_io = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive"], sources = "target/vz/sources.toml" }

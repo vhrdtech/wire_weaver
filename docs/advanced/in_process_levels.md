@@ -17,7 +17,7 @@ root's trait, so each level names its own on its definition, with `#[ww_trait(lo
 --8<-- "examples/door_lock_api/src/lib.rs:door"
 ```
 
-The root's `ww_codegen!` then generates [`DoorLock`] and [`Door`], each with its `Dyn` companion. The parent's trait
+The root's `ww_codegen!` then generates `DoorLock` and `Door`, each with its `Dyn` companion. The parent's trait
 hands out the level through an accessor, and the level's own trait has the level's functions: `open`, `close` and
 `read_is_open`.
 

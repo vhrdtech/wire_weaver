@@ -10,15 +10,16 @@ under which terms. This page explains both with the door lock of [The same API i
 
 ## Errors
 
-[`wire_weaver::call`] has the errors of the trait, the same for a local implementation and for the client. There are
+`wire_weaver::call` has the errors of the trait, the same for a local implementation and for the client. There are
 two types:
 
-- [`Error`] is what went wrong on the way: an [`ErrorKind`] and an optional cause. The kinds are `Unimplemented`,
-  `Denied`, `Unavailable`, `DeadlineExceeded`, `Cancelled`, `Overloaded`, `BadIndex`, `MessageTooBig` and `Internal`.
-  `error.kind()` reads the kind. `Error::denied("why")` and `ErrorKind::Overloaded.into()` make an error.
-- [`CallError<E>`] is the error of a method with an error type of its own. `CallError::Api(e)` is the API's `Err(e)`,
-  and the other variants carry the kinds above with their cause. `?` turns an `Error` into a `CallError<E>`, and
-  `into_api()` gives the API's error or the `Error` back.
+- [`wire_weaver::call::Error`] is what went wrong on the way: a [`wire_weaver::call::ErrorKind`] and an optional
+  cause. The kinds are `Unimplemented`, `Denied`, `Unavailable`, `DeadlineExceeded`, `Cancelled`, `Overloaded`,
+  `BadIndex`, `MessageTooBig` and `Internal`. `error.kind()` reads the kind. `Error::denied("why")` and
+  `ErrorKind::Overloaded.into()` make an error.
+- [`wire_weaver::call::CallError`] is the error of a method with an error type of its own. `CallError::Api(e)` is
+  the API's `Err(e)`, and the other variants carry the kinds above with their cause. `?` turns an `Error` into a
+  `CallError<E>`, and `into_api()` gives the API's error or the `Error` back.
 
 `MessageTooBig` names which message was too long, its length and the link's limit ([Large
 messages](../api/large_messages.md#over-the-limit)).

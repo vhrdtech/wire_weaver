@@ -26,7 +26,7 @@ mod ww_trait;
 ///     * "raw" - no_std client, currently not working (FEATURES CLT-14)
 /// * server = true/false - whether to generate server code or not.
 /// * local_trait = "Name" - emit the API as an async Rust trait `Name` (with `NameDyn` for trait objects) that the
-///   generated client and plain local types implement (CLT-57, `docs/api/local_trait.md`). Usually called in the
+///   generated client and plain local types implement (CLT-57, `docs/advanced/in_process.md`). Usually called in the
 ///   API crate itself as `ww_codegen!(crate :: Api, local_trait = "Name")`: `crate ::` and no `for <struct>`.
 /// * impl_local_trait = "api_crate::Name" - with `client = "std_client"`, implement that trait on the client.
 /// * local_trait_send = false - with `local_trait` or `impl_local_trait`: the trait without `Send` (SRV-73), for
@@ -34,7 +34,7 @@ mod ww_trait;
 ///   `Rc<dyn NameDyn>`, `LocalItemStream`s. `serve_trait` serves both forms.
 /// * serve_trait = "api_crate::Name" - with `server = true`, generate the handler of every item that local trait
 ///   expresses, each forwarding to the service of `wire_weaver_server::Serves`, and the server's
-///   `WireWeaverAsyncApiBackend` / `WireWeaverSharedApiBackend` (SRV-49, `docs/api/local_trait.md`). Sets the
+///   `WireWeaverAsyncApiBackend` / `WireWeaverSharedApiBackend` (SRV-49, `docs/advanced/serve_trait.md`). Sets the
 ///   handlers' shape: `use_async`, owned arguments, calls and reads shared; leave out `no_alloc`, `handler_model`,
 ///   `receiver_model`, `method_model` and `property_model`. Items the trait leaves out are handlers written by hand.
 /// * no_alloc = true/false - whether to use std types or RefVec for strings, vectors. Lifetime will be added automatically if no_alloc = true.

@@ -83,8 +83,8 @@ any host is heard, and serves the first host whose datagrams reach it (`UdpConne
 takes it, so hosts that connect at the same time don't push each other out.
 
 A program on a computer instead takes a connection per host, with a backend of its own, as a WebSocket server
-accepts clients. `wire_weaver_server`'s `UdpListener` (feature `udp`) does it all, see the
-[host server](../api/host_server.md#hosts-on-udp). By hand: `peers.accept(&mut buf)` hands out the slot of each new
+accepts clients. `wire_weaver_server`'s `UdpListener` (feature `udp`) does it all, see
+[Hosts on UDP](../advanced/service_udp_calloop.md#hosts-on-udp). By hand: `peers.accept(&mut buf)` hands out the slot of each new
 host and its address, the program makes that slot's server and drops it when its link goes down, which frees the
 slot. With every slot taken, a new host ends the connection heard from least recently and gets the slot from its
 next hello, once that connection is dropped.

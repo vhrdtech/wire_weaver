@@ -113,7 +113,7 @@ and answers later with `<method>_send_return`, as before.
 `process_request_from` and `process_shared_from` take the connection's `origin: &CallContext` (its peer and
 connection id) before the bytes; handlers read it from `cx.call()`, with the request's own `seq` and `priority`. The
 plain entries pass a peer the transport doesn't identify. A host runtime calls them through
-`wire_weaver::WireWeaverSharedApiBackend` ([host server](host_server.md#the-backends-entries)).
+`wire_weaver::WireWeaverSharedApiBackend` ([The backend's entries](../advanced/pc_service.md#the-backends-entries)).
 
 A server without a model has the same entries, so a host runtime serves it the same way: its `is_shared` says no to
 every request, and its shared entries answer anything with `OperationNotSupported` at `err_seq::REQUEST_NOT_SHARED`.

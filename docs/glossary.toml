@@ -60,6 +60,12 @@ short = "The set of wire-format cases with their exact bytes that every implemen
 chapter = "../serdes/conformance/"
 
 [[term]]
+name = "connection"
+forms = ["connections"]
+short = "One client's link to a service on the PC, from its link setup until the link goes down, with a backend of its own."
+chapter = "../advanced/pc_service/"
+
+[[term]]
 name = "credit sink"
 forms = ["credit sinks"]
 short = "A sink with flow control: the device grants credit, and the host sends no more than the credit allows."
@@ -145,6 +151,12 @@ chapter = "../basic/effects/"
 name = "link layer"
 short = "The layer (`ww_link`) under the framer that opens a session with a device, checks versions and carries packets."
 chapter = "../transport/ww_link/"
+
+[[term]]
+name = "local trait"
+forms = ["local traits"]
+short = "A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process."
+chapter = "../advanced/in_process/"
 
 [[term]]
 name = "medium"

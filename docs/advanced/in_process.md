@@ -42,7 +42,7 @@ The local trait belongs where both sides can name it: in the API crate. The crat
 --8<-- "examples/door_lock_api/src/lib.rs:local"
 ```
 
-The feature turns on `std` and nothing else. The trait's errors and streams come from [`wire_weaver::call`], so the
+The feature turns on `std` and nothing else. The trait's errors and streams come from `wire_weaver::call`, so the
 API crate doesn't depend on the client runtime and its transports:
 
 ```toml
@@ -56,7 +56,7 @@ that rustdoc shows for the API.
 
 Each function has the name and the result of the client's own call. The first argument is always the call's
 context, a [`CallContext`] that says who asked; [Errors and who asked](call_context.md) explains it. For the door
-lock's root, the trait [`DoorLock`] has these functions:
+lock's root, the trait `DoorLock` has these functions:
 
 | Item in the API | Function of `DoorLock` | Its result |
 |---|---|---|
@@ -85,7 +85,7 @@ events on a tokio `broadcast` channel. Each door shares the lock's `locked` flag
 --8<-- "examples/door_lock/src/lib.rs:local_struct"
 ```
 
-Its functions are `async fn`s. A door implements the level's trait, [`Door`], and returns the API's own error as
+Its functions are `async fn`s. A door implements the level's trait, `Door`, and returns the API's own error as
 `CallError::Api`, exactly as a device answers it:
 
 ```rust
@@ -137,7 +137,7 @@ Only the names differ, `local` and `served`, because the two locks are different
 ## Picking at run time: trait objects
 
 A trait with `async fn`s doesn't make a trait object. The local trait therefore comes with a companion,
-[`DoorLockDyn`], whose functions return boxed futures. Every implementor of `DoorLock` implements `DoorLockDyn`, and
+`DoorLockDyn`, whose functions return boxed futures. Every implementor of `DoorLock` implements `DoorLockDyn`, and
 `Box<dyn DoorLockDyn>` and `Arc<dyn DoorLockDyn>` implement `DoorLock`. A program can then pick the local lock or the
 client at run time and pass either to the same call site:
 

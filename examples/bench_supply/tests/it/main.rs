@@ -4,6 +4,14 @@
 
 mod book;
 
+#[path = "../../examples/arguments.rs"]
+#[expect(dead_code, reason = "main runs from cargo run, not here")]
+mod arguments_example;
+
+#[path = "../../examples/constants.rs"]
+#[expect(dead_code, reason = "main runs from cargo run, not here")]
+mod constants_example;
+
 #[path = "../../examples/errors.rs"]
 #[expect(dead_code, reason = "main runs from cargo run, not here")]
 mod errors_example;

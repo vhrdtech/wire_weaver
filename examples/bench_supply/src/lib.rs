@@ -11,7 +11,7 @@
 //! ```
 use std::future::Future;
 
-use bench_supply_api::{Current, Measurement, OutputError, Voltage};
+use bench_supply_api::{Current, Limits, Measurement, OutputError, Voltage};
 use embassy_futures::select::{Either, select};
 use futures_util::Stream;
 use futures_util::io::{AsyncRead, AsyncWrite};
@@ -103,6 +103,7 @@ impl Channel {
 
 /// The bench supply: the server state the generated code dispatches to.
 pub struct Server {
+    serial: &'static str,
     channels: [Channel; CHANNELS],
     observe: api_impl::ObserveState,
 }
@@ -111,6 +112,7 @@ impl Server {
     /// A bench supply with every channel's output off and both limits at 0.
     pub fn new() -> Self {
         Server {
+            serial: "BS-0042",
             channels: [Channel::default(); CHANNELS],
             observe: api_impl::ObserveState::new(Default::default()),
         }
@@ -132,6 +134,18 @@ impl Server {
     /// [Self::valid_indices_root_channel].
     fn channel(index_chain: [ww_client_server::ResourceIndex; 1]) -> usize {
         index_chain[0].get().0 as usize
+    }
+
+    /// Turns a channel's output off and tells the observers.
+    fn switch_off(&mut self, index_chain: [ww_client_server::ResourceIndex; 1]) {
+        let channel = &mut self.channels[Self::channel(index_chain)];
+        channel.output_on = false;
+        channel.measured = Measurement {
+            voltage: Voltage::bounded(0),
+            current: Current::bounded(0),
+        };
+        self.mark_changed_channel_output_on(index_chain);
+        self.mark_changed_channel_measured(index_chain);
     }
 
     // --8<-- [start:voltage_limit]
@@ -201,13 +215,7 @@ impl Server {
     ) -> RpcResult<Result<(), wire_weaver::Error<'_, OutputError>>> {
         let i = Self::channel(index_chain);
         if !on {
-            self.channels[i].output_on = false;
-            self.channels[i].measured = Measurement {
-                voltage: Voltage::bounded(0),
-                current: Current::bounded(0),
-            };
-            self.mark_changed_channel_output_on(index_chain);
-            self.mark_changed_channel_measured(index_chain);
+            self.switch_off(index_chain);
             return Ready(Ok(()));
         }
         let channel = self.channels[i];
@@ -229,6 +237,40 @@ impl Server {
     }
     // --8<-- [end:set_output]
 
+    // --8<-- [start:handlers]
+    async fn channel_set_limits(
+        &mut self,
+        _cx: &mut Context<'_, impl EventOut>,
+        index_chain: [ww_client_server::ResourceIndex; 1],
+        limits: Limits,
+    ) -> RpcResult<Result<(), CommonError<'_>>> {
+        let channel = &mut self.channels[Self::channel(index_chain)];
+        if channel.output_on {
+            return Ready(Err(CommonError::WrongState {
+                reason: OUTPUT_IS_ON,
+            }));
+        }
+        channel.voltage_limit = limits.voltage;
+        channel.current_limit = limits.current;
+        Ready(Ok(()))
+    }
+
+    async fn channel_reset(
+        &mut self,
+        _cx: &mut Context<'_, impl EventOut>,
+        index_chain: [ww_client_server::ResourceIndex; 1],
+        clear_limits: bool,
+    ) -> RpcResult<()> {
+        self.switch_off(index_chain);
+        if clear_limits {
+            let channel = &mut self.channels[Self::channel(index_chain)];
+            channel.voltage_limit = Voltage::bounded(0);
+            channel.current_limit = Current::bounded(0);
+        }
+        Ready(())
+    }
+    // --8<-- [end:handlers]
+
     async fn get_channel_output_on(
         &mut self,
         _cx: &mut Context<'_, impl EventOut>,
@@ -242,15 +284,32 @@ impl Server {
     }
 }
 
+// --8<-- [start:constants]
+impl api_impl::BenchSupplyConsts for Server {
+    /// A real instrument reads it from its chip when it starts.
+    fn serial(&self) -> &str {
+        self.serial
+    }
+
+    const CHANNEL_RATING: Limits = Limits {
+        voltage: Voltage::bounded(30_000),
+        current: Current::bounded(5_000),
+    };
+}
+// --8<-- [end:constants]
+
+// --8<-- [start:codegen]
 pub mod api_impl {
     wire_weaver::ww_codegen!(
         bench_supply_api :: BenchSupply for super::Server,
         server = true, no_alloc = true, use_async = true,
         method_model = "_=immediate",
         property_model = "_=get_set",
+        const_model = "SERIAL=fn",
         introspect = "with_docs",
     );
 }
+// --8<-- [end:codegen]
 
 impl WireWeaverAsyncApiBackend for Server {
     type Medium = ();

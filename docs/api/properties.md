@@ -6,8 +6,8 @@ level: advanced
 
 [Properties](../basic/properties.md) declares a property, serves it with `get_set` handlers and reads and writes it
 from a host. This page covers the rest: a property with an error type of its own, a property served as a plain
-field, `const` items, and the host's options for each read and write. The example trait below has one property of
-each access, one with an error type, and a `const`:
+field, and the host's options for each read and write. The example trait below has one property of each access,
+and one with an error type:
 
 ```rust
 #[ww_trait]
@@ -20,13 +20,10 @@ trait MyDevice {
     #[errors(TooBig, NotSet)]
     #[effect(edit)]
     property!(rw mode: u8, ModeError);
-    /// Known at compile time, never changes while the firmware runs.
-    const LIMITS: Limits<'i>;
 }
 ```
 
 `+observe` lets hosts observe a property, see [Observing changes](#observing-changes).
-A `const` never changes while the firmware runs, see [Const items](#const-items).
 
 Any type the SerDes system supports can be a property. A second type after the value's, `property!(rw mode: u8,
 ModeError)`, is the property's error type: reads and writes may fail with it. `#[errors(..)]` above such a property
@@ -181,59 +178,4 @@ dynamic-client/CLI/Python equivalent that needs no generated code at all.
 
 ## Const items
 
-A `const` item of a trait is a value that doesn't change while the firmware runs: a firmware name and version, a
-board record, chip ids, limits of an implementation.
-
-```rust
-#[ww_api_root]
-trait Device {
-    /// Known at compile time.
-    const LIMITS: Limits<'i>;
-    /// Read from the chip at boot.
-    const SERIAL: &'i str;
-    ww_impl!(board: ww_board_info::BoardInfo);
-}
-```
-
-On the server, no handler is called for it. The value comes from the generated trait `<RootTrait>Consts`, which the
-server struct implements, in one of two forms, picked per item with the `const_model` argument of `ww_codegen!`:
-
-- `const` (the default): a Rust const, `const LIMITS: Limits<'static> = ..;`.
-- `fn`: a value fixed at boot or link time (OTP, a chip id register, the build id in flash), `fn serial(&self) ->
-  &str`. Items in an array of traits get the index chain: `fn channel_gain(&self, index_chain: [ww_client_server::ResourceIndex; 1]) -> u8`.
-
-Names carry the trait item chain prefix, as handler names do: `BOARD` of `board: BoardInfo` is `BOARD_BOARD` as a
-const and `board_board` as a `fn`. `const_model` is a comma separated list of `regex=const|fn`, the regex matching
-the whole name of the item as written in its trait (`BOARD`, not `board_BOARD`); `_=fn` changes the default.
-
-```rust
-impl api_impl::DeviceConsts for Server {
-    const LIMITS: Limits<'static> = Limits { max_len: 64, names: RefVec::Slice { slice: &["a", "b"] } };
-
-    fn serial(&self) -> &str {
-        &self.serial
-    }
-
-    fn board_board(&self) -> BoardSummary<'_> {
-        self.board.summary()
-    }
-}
-
-mod api_impl {
-    wire_weaver::ww_codegen!(
-        device_api :: Device for super::Server,
-        server = true, no_alloc = true, use_async = false,
-        const_model = "SERIAL|BOARD=fn",
-    );
-}
-```
-
-`ww api scaffold --const-model "SERIAL|BOARD=fn" <api_crate>` prints this impl with a `todo!()` for every value. An
-`#[optional]` const left out with `omit = [..]` has no item in the trait. A trait without `const` items has no
-`<RootTrait>Consts`. A const can't fail, so it has no error type and no `#[errors(..)]`.
-
-Clients read a const from the device once per connection and keep the value: later reads of it (generated
-`read_<NAME>()`, async, blocking or as a promise, the dynamic client and Python) return it without a request. A new
-connection, or a `disconnect()` through the same `Commander`, reads it again; `Commander::clear_const_cache()` does
-too. Errors are not kept. `ww introspect` reads the consts that are not in an array of traits and shows their values
-in the tree (`--no-values` to skip them).
+[Constants](constants.md) have a chapter of their own.

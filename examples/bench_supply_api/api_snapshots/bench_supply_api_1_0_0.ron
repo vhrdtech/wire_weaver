@@ -1,6 +1,6 @@
 // bench_supply_api 1.0.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 977964be45b2402075edb7df6f5640735afdc42b59cdb9dd37d893a4fb84b4dd
+// shrink_wrap sha256: dfd150b6e60ce766c7fa3df6709219e897148302d8656088f1519c4f263a2fd8
 (magic: 2837124336, ww_self_version: (major: 0, minor: 7, patch: 0), root: (docs: [
     "API of the bench supply example device: a lab instrument with independent output channels, each with a",
     "voltage and current limit, and an output switch that refuses instead of overloading the load (EX-19).",
@@ -143,6 +143,28 @@
             ]), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 1, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "Both limits of a channel: the arguments of [Channel::set_limits].",
+    ], ident: "Limits", generics: [], fields: Named([
+        (ident: Some("voltage"), default: None, since: None, ty: Instance(type_idx: 0, args: [
+            Type(OutOfLine(type_idx: 1)),
+            Type(OutOfLine(type_idx: 2)),
+            Type(NumericAny(Base(U16))),
+            Type(Instance(type_idx: 3, args: [
+                Const(Numeric(I64(0))),
+                Const(Numeric(I64(30000))),
+            ])),
+        ]), docs: [], slot: None, series_opaque: false),
+        (ident: Some("current"), default: None, since: None, ty: Instance(type_idx: 0, args: [
+            Type(OutOfLine(type_idx: 4)),
+            Type(OutOfLine(type_idx: 2)),
+            Type(NumericAny(Base(U16))),
+            Type(Instance(type_idx: 3, args: [
+                Const(Numeric(I64(0))),
+                Const(Numeric(I64(5000))),
+            ])),
+        ]), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
 ], traits: [
     InLine(level: (docs: [
         "The bench supply.",
@@ -153,6 +175,9 @@
             "CH1, left terminals",
             "CH2, right terminals",
         ], effects: (0), track: None)), identity: None),
+        (id: 1, kind: Property(ty: String, access: Const, write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "SERIAL", docs: [
+            "Serial number, read from the instrument at boot.",
+        ], optional: None, meta: None, identity: None),
     ], compact_id: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None))), crate_idx: 0),
     InLine(level: (docs: [
         "One output channel.",
@@ -190,6 +215,19 @@
         ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (64), track: None)), identity: None),
         (id: 4, kind: Property(ty: Bool, access: ReadOnly(observe: true), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "output_on", docs: [
             "Whether the output is on.",
+        ], optional: None, meta: None, identity: None),
+        (id: 5, kind: Method(args: [
+            (ident: "limits", ty: OutOfLine(type_idx: 7), default: None, flatten: true),
+        ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "set_limits", docs: [
+            "Sets both limits in one call; refused with `WrongState` while the output is on.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None)), identity: None),
+        (id: 6, kind: Method(args: [
+            (ident: "clear_limits", ty: Bool, default: Some("false"), flatten: false),
+        ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "reset", docs: [
+            "Turns the output off. `clear_limits` also sets both limits back to 0.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (64), track: None)), identity: None),
+        (id: 7, kind: Property(ty: OutOfLine(type_idx: 7), access: Const, write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "RATING", docs: [
+            "The highest limits the channel\'s hardware takes.",
         ], optional: None, meta: None, identity: None),
     ], compact_id: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None))), crate_idx: 0),
 ], ext_crates: [

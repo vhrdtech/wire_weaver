@@ -118,6 +118,8 @@ nav = [
             },
             { "The API in depth" = [
                     "api/methods.md",
+                    "api/arguments.md",
+                    "api/constants.md",
                     "api/properties.md",
                     "api/traits.md",
                     "api/arrays.md",

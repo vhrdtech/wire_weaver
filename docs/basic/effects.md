@@ -20,6 +20,7 @@ bench supply's `Channel` trait marks itself `#[effect(edit)]`, and its switch `#
 
 ```rust
 --8<-- "examples/bench_supply_api/src/lib.rs:channel"
+--8<-- "examples/bench_supply_api/src/lib.rs:channel_end"
 ```
 
 The mark on the trait is the default for every item of that trait. The mark on an item replaces it. Writing the

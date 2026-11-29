@@ -52,5 +52,13 @@ path = "examples/bench.rs"
 name = "bench_supply_errors"
 path = "examples/errors.rs"
 
+[[example]]
+name = "bench_supply_arguments"
+path = "examples/arguments.rs"
+
+[[example]]
+name = "bench_supply_constants"
+path = "examples/constants.rs"
+
 [lints]
 workspace = true

@@ -364,6 +364,7 @@ mod tests {
             let r = root.child(method).unwrap().call(cmd, &args).await.unwrap();
             assert_eq!(r, Some(ValueOwned::Numeric(N::U32(503))), "{method}");
         }
+        // --8<-- [start:same_bytes]
         let bytes = |method: &str| {
             let root = DynResource::root(bundle());
             let res = root.child(method).unwrap();
@@ -375,5 +376,6 @@ mod tests {
         };
         assert_eq!(bytes("configure"), bytes("configure_flat"));
         assert_eq!(bytes("configure"), [3, 0xF4, 0x01]);
+        // --8<-- [end:same_bytes]
     }
 }

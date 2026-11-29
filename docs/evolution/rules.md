@@ -299,7 +299,7 @@ introspection data, so the dynamic client and the facade helpers don't see where
 ### Arguments
 
 The arguments of a method or stream function are the fields of an `Unsized` args struct on the wire, so they follow
-the rules for [unsized types](#unsized-types) (EVO-22, [methods](../api/methods.md#arguments-that-evolve)):
+the rules for [unsized types](#unsized-types) (EVO-22, [arguments that evolve](../api/arguments.md)):
 
 * **Adding an argument at the end with a default** is wire-compatible. A device of the older version skips it, a
   device of the newer version reads the default when an older client leaves it out. `Option<T>`, `Vec<T>` and

@@ -227,7 +227,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   time (OTP, chip id, build id); names carry the trait item chain prefix (`BOARD_BOARD` / `board_board`).
   `ww api scaffold --const-model` prints the impl. Clients read a const once per connection, then answer from a
   cache (generated, dynamic and Python clients, promises too); `ww introspect` shows const values
-  (`tests/consts`, `docs/api/properties.md`). `ww_firmware_info`, `ww_board_info`, `ww_uid`
+  (`tests/consts`, `docs/api/constants.md`). `ww_firmware_info`, `ww_board_info`, `ww_uid`
   and `ww_user_info` servers use it.
 - ✅ **API-38 Observe requests** · `v0.5.x` — `RequestKind::Observe` on a trait level: per property `Off`, `OnChange`,
   `Periodic` or `OnChangeOrBeat` and a byte budget, the device answers with what it granted; updates arrive as one
@@ -2122,7 +2122,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   puts the defaults on the args struct, the dynamic client, Python and `ww explain` see a flattened struct's fields
   as the arguments and may leave out trailing defaults. The checker compares argument lists like struct fields
   and reports an added or promoted argument with the wire intact as `Rule::Signature`, a Rust-only break
-  (`docs/api/methods.md#arguments-that-evolve`, `docs/evolution/rules.md#arguments`; tests `tests/args_evolution`,
+  (`docs/api/arguments.md`, `docs/evolution/rules.md#arguments`; tests `tests/args_evolution`,
   `wire_weaver_evolution` `tests::args`, conformance `args.*`).
 - ✅ **EVO-23 Frozen hello in link setup** · `v0.5` — link setup opens with a hello of plain bytes at fixed
   positions, read before any evolvable layer: magic `WW`, role, one generation byte per foundation layer (framer,
@@ -2841,7 +2841,9 @@ Unicast Data0 to one node over the same bus is TR-6.
   driving the device through the hub with no real hardware, `just test-bench-supply-py`). For the book's
   chapters 1.16 and 1.17: the limits refuse a write with `CommonError::WrongState` while the output is on,
   `set_output` is `#[effect(actuate)]`, the channels carry labels, `bench_supply_errors` shows each refusal, and
-  `examples/bench_supply_py/errors.py` the same from Python; `tests/it/book.rs` writes their outputs.
+  `examples/bench_supply_py/errors.py` the same from Python; `tests/it/book.rs` writes their outputs. For the
+  chapters 2.9 and 2.10: `set_limits(#[flatten] limits)`, `reset(#[default = false] clear_limits)` and the
+  constants `SERIAL` and `RATING`, with the examples `bench_supply_arguments` and `bench_supply_constants`.
 - ✅ **EX-21 Sensor packet example**: `examples/sensor_packet`, a weather station's sensor node and its gateway on
   `shrink_wrap` alone (no API, no framework): a `Reading` with typed numbers, a `Message` enum, the next firmware's
   `v2` with a field and a variant more, the example `sensor_packet_radio`, and `tests/it/book.rs` writing the bytes,

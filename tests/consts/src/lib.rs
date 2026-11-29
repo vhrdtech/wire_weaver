@@ -38,6 +38,7 @@ mod tests {
             }
         }
 
+        // --8<-- [start:impl]
         /// No handlers for consts: Rust consts, and `fn`s for `SERIAL` and `GAIN` (`const_model`).
         impl api_impl::ConstsTestConsts for Server {
             const LIMITS: Limits<'static> = Limits {
@@ -59,7 +60,9 @@ mod tests {
 
             const CHANNEL_KIND: &'static str = "adc";
         }
+        // --8<-- [end:impl]
 
+        // --8<-- [start:codegen]
         pub mod api_impl {
             wire_weaver::ww_codegen!(
                 consts_api :: ConstsTest for super::Server,
@@ -70,6 +73,7 @@ mod tests {
                 introspect = "no_docs",
             );
         }
+        // --8<-- [end:codegen]
 
         impl TestProcessEvents for Server {
             type Medium = ();
@@ -108,6 +112,7 @@ mod tests {
             }
         }
 
+        // --8<-- [start:omitted]
         impl api_impl::ConstsTestConsts for Server {
             const LIMITS: Limits<'static> = Limits {
                 max_len: 8,
@@ -118,6 +123,7 @@ mod tests {
             const CHANNEL_GAIN: u8 = 1;
             const CHANNEL_KIND: &'static str = "dac";
         }
+        // --8<-- [end:omitted]
 
         pub mod api_impl {
             wire_weaver::ww_codegen!(
@@ -216,6 +222,7 @@ mod tests {
     async fn values_of_both_forms() {
         let (device, _) = start("consts/values");
         let client = connect(&device).await;
+        // --8<-- [start:read]
         let limits = client.read_LIMITS().read().await.unwrap();
         assert_eq!(limits.max_len, 64);
         assert_eq!(limits.names, vec!["a".to_string(), "b".to_string()]);
@@ -225,6 +232,7 @@ mod tests {
         assert_eq!(client.channel(0).read_GAIN().read().await.unwrap(), 3);
         assert_eq!(client.channel(1).read_GAIN().read().await.unwrap(), 5);
         assert_eq!(client.channel(1).read_KIND().read().await.unwrap(), "adc");
+        // --8<-- [end:read]
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -233,10 +241,12 @@ mod tests {
         let client = connect(&device).await;
         let before = reads.load(Ordering::Relaxed);
 
+        // --8<-- [start:cached]
         assert_eq!(client.read_SERIAL().read().await.unwrap(), "E661A410");
         assert_eq!(reads.load(Ordering::Relaxed), before + 1);
         assert_eq!(client.read_SERIAL().read().await.unwrap(), "E661A410");
         assert_eq!(reads.load(Ordering::Relaxed), before + 1);
+        // --8<-- [end:cached]
 
         // each const and each index of an array is its own entry
         assert_eq!(client.channel(0).read_GAIN().read().await.unwrap(), 3);

@@ -1,0 +1,4 @@
+$ cargo run -p bench_supply --example bench_supply_constants
+serial BS-0042
+channel 0: up to 30000 mV 5000 mA
+channel 1: up to 30000 mV 5000 mA

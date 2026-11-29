@@ -86,7 +86,7 @@ api hash: 6e87e4113afd0168
 
 `impl name[]: crate::Trait` is a nested trait (`[]` marking an array of them), properties show their access
 (`const`, `ro`, `rw`, `wo`) and whether they are observable, `stream` is device-to-host and `sink` host-to-device.
-The values of [`const` items](api/properties.md#const-items) outside of arrays of traits are read from the device
+The values of [`const` items](api/constants.md) outside of arrays of traits are read from the device
 and shown after their type, `const property SERIAL: String = "E661A410"` (byte vectors as hex, struct and enum names
 left out); `--no-values` skips the reads.
 
@@ -160,7 +160,7 @@ options, so pass the same ones the `ww_codegen!` call uses:
 | `--alloc`                  |                 | Handlers for `no_alloc = false`, taking and returning owned types (`String` instead of `&str`, see [the ww hub](transport/hub.md#servers-on-std-no_alloc-false)) |
 | `--method-model <M>`       | `_=immediate`   | As `method_model` in `ww_codegen!`, see [methods](api/methods.md)           |
 | `--property-model <M>`     | `_=get_set`     | As `property_model`, see [properties](api/properties.md)                    |
-| `--const-model <M>`        |                 | `BOARD=fn` and the like: `const` items fixed at boot or link time, see [const items](api/properties.md#const-items) |
+| `--const-model <M>`        |                 | `BOARD=fn` and the like: `const` items fixed at boot or link time, see [constants](api/constants.md)            |
 | `--medium <Type>`          | `()`            | Medium type handlers get in their `Context`                                 |
 | `--omit <items>`           |                 | [Optional items](api/optional_items.md) to leave out, e.g. `i2c.pullups,reset` |
 | `-o`, `--output <file>`    | stdout          | Write to a file; an existing file is not overwritten                        |

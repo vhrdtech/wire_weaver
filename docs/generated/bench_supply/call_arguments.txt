@@ -1,0 +1,10 @@
+$ ww --websocket ws://127.0.0.1:8081/ww call 'channel[0].set_limits(5000, 1000)'
+()
+$ ww --websocket ws://127.0.0.1:8081/ww call 'channel[0].reset'
+()
+$ ww --websocket ws://127.0.0.1:8081/ww call 'channel[0].voltage_limit'
+5000 mV
+$ ww --websocket ws://127.0.0.1:8081/ww call 'channel[0].reset(true)'
+()
+$ ww --websocket ws://127.0.0.1:8081/ww call 'channel[0].voltage_limit'
+0 mV

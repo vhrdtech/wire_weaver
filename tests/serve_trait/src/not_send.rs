@@ -56,6 +56,7 @@ impl LocalServed for LocalService {
         Ok(())
     }
 
+    // --8<-- [start:ticks]
     async fn ticks(
         &self,
         _cx: &CallContext,
@@ -71,6 +72,7 @@ impl LocalServed for LocalService {
         });
         Ok(Ok((count, local_item_stream(items))))
     }
+    // --8<-- [end:ticks]
 }
 
 /// The server: every handler generated, forwarding to the shared [LocalService].
@@ -79,6 +81,7 @@ pub mod server {
     use std::rc::Rc;
     use wire_weaver_server::{Backend, LocalConnection, LocalPumps, Serves};
 
+    // --8<-- [start:server]
     /// One connection's server.
     pub struct Server {
         service: Rc<LocalService>,
@@ -109,6 +112,7 @@ pub mod server {
     }
 
     impl Backend for Server {}
+    // --8<-- [end:server]
 
     pub mod api_impl {
         wire_weaver::ww_codegen!(
@@ -138,11 +142,13 @@ pub mod client {
     }
 
     mod api_client {
+        // --8<-- [start:client]
         wire_weaver::ww_codegen!(
             serve_trait_api :: ServeTrait for super::Client,
             client = "std_client",
             impl_local_trait = "serve_trait_api::LocalServed",
             local_trait_send = false,
         );
+        // --8<-- [end:client]
     }
 }

@@ -138,10 +138,10 @@ compress series of samples. Counted streams tell the host when an item was lost.
 The same API can be served by more than a device:
 
 - A program can use the API as a plain Rust trait in the same process, and switch to a remote device without changing
-  its calls ([local trait](../api/local_trait.md)).
-- A service on a computer can serve its API to many clients at once ([host server](../api/host_server.md)).
+  its calls ([local trait](../advanced/in_process.md)).
+- A service on a computer can serve its API to many clients at once ([A service on the PC](../advanced/pc_service.md)).
 - A slot in an API can hold an API known only at run time, such as an extension served by another process or a
-  WebAssembly module loaded onto the device ([mounts](../api/mounts.md)).
+  WebAssembly module loaded onto the device ([mounts](../advanced/mounts.md), [wasm modules](../advanced/modules.md)).
 - The per-user [[hub]] holds the devices of a computer and shares each of them between several programs
   ([local sockets and the hub](../advanced/hub_sharing.md)).
 

@@ -20,6 +20,7 @@ The host's client takes a [`wire_weaver_client::tap::TapSource`] in its config a
 
 ```rust
 --8<-- "examples/thermometer/tests/it/tap.rs:config"
+--8<-- "examples/thermometer/tests/it/tap.rs:config_rest"
 ```
 
 One read of `gain` from the simulated thermometer records this:

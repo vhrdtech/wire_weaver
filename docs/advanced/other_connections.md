@@ -1,0 +1,94 @@
+---
+level: advanced
+---
+
+# Devices that are not on USB
+
+`ww` searches USB unless you tell it otherwise. Two settings make it connect another way: `--websocket` takes the
+address of a device, and `--rtt` reaches a board through a [[debug probe]]. Both work with every command that
+connects, and both can be kept in [`ww.toml`](ww_toml.md).
+
+## Over WebSocket
+
+`--websocket` connects to one `ws://` address. The simulated devices of this book listen on one:
+
+```sh
+ww --websocket ws://127.0.0.1:8080/ww info
+```
+
+The address names the device, so there is nothing to search for. `--api` still works, but `ww` can check it only after
+it has connected:
+
+```ww
+--8<-- "docs/generated/thermometer/wrong_api.txt"
+```
+
+## Through a debug probe
+
+A board without its own USB connector is reached over RTT through the debug probe, with
+[probe-rs](https://probe.rs). `--rtt` takes the name of the chip. The firmware serves the API as
+[RTT](../basic/rtt.md) shows, and `ww` attaches to it as it runs, without a reset.
+
+```sh
+ww --rtt STM32G0B1RETx info                          # the only probe
+ww --rtt STM32G0B1RETx --probe 066D counters read    # one of several probes, by a part of its serial number
+ww list --probes                                     # the probes, and which program holds each
+```
+
+Three settings go with `--rtt`:
+
+| Flag                | Environment variable | `ww.toml` key     | What it sets                                           |
+|---------------------|----------------------|-------------------|--------------------------------------------------------|
+| `--probe`           | `WW_PROBE`           | `probe`           | the probe: a part of its serial number, `VID:PID` or `VID:PID:SERIAL` |
+| `--elf`             | `WW_ELF`             | `elf`             | the firmware's ELF file                                |
+| `--probe-speed-khz` | `WW_PROBE_SPEED_KHZ` | `probe_speed_khz` | the clock of the debug wires, in kHz                   |
+
+Without `--elf`, `ww` scans the chip's memory for the place where the two sides meet. The scan takes about 1.5 s for
+144 KiB through an ST-LINK. With the ELF file, `ww` reads the address from the file instead. If the running firmware
+doesn't match the file, `ww` warns you and scans. `ww counters` and `ww report` also decode with the file, when you
+give it as a flag.
+
+`--probe` and `--probe-speed-khz` mean nothing without `--rtt`, so `ww` refuses them:
+
+```ww
+--8<-- "docs/generated/thermometer/probe_without_rtt.txt"
+```
+
+A board project keeps its probe settings in `ww.toml`. A relative `elf` path there starts at the directory of the
+file:
+
+```toml
+--8<-- "examples/thermometer/book/probe.toml:device"
+```
+
+The shell completes `--rtt` with the chip names that probe-rs knows, and `--probe` with the serial numbers of the
+connected probes.
+
+### When a probe is busy
+
+Only one program at a time can use a probe. If another WireWeaver program has it, the error names that program and its
+process ID. On Linux, the error also names other programs, such as `probe-rs run` or OpenOCD. The
+[[hub]] lets several programs share one probe: see [`ww hub take`](../cli_reference.md#ww-hub).
+
+## What happens to the USB filters
+
+The filters `serial`, `label`, `product`, `manufacturer`, `vid_pid` and `usb_path` describe a USB device. A device
+behind a probe or at an address has none of these. What `ww` does with such a filter depends on where it comes from:
+
+| The filter comes from                                  | Example                                  | Result                  |
+|--------------------------------------------------------|------------------------------------------|-------------------------|
+| a weaker place than `--rtt` or `--websocket`           | a label in `ww.toml`, `--rtt` on the command line | left out, and `ww` names it in its messages |
+| the same place, or a stronger one                      | both on the command line                 | refused                 |
+
+A refused filter looks like this:
+
+```ww
+--8<-- "docs/generated/thermometer/usb_filter_with_websocket.txt"
+```
+
+For the same reason, `--rtt` and `--websocket` together are refused.
+
+## Where to go next
+
+- [RTT](../basic/rtt.md) shows the firmware side of a probe connection.
+- [Choosing a device](choosing_a_device.md) lists the filters.

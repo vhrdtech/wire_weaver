@@ -1,4 +1,4 @@
-<svg class="ww-svg" viewBox="0 0 680 260" width="680" height="260" role="img" aria-labelledby="usb-queues-title usb-queues-desc" xmlns="http://www.w3.org/2000/svg">
+<svg class="vz-svg" viewBox="0 0 680 260" width="680" height="260" role="img" aria-labelledby="usb-queues-title usb-queues-desc" xmlns="http://www.w3.org/2000/svg">
   <title id="usb-queues-title">The host keeps transfers in flight both ways</title>
   <desc id="usb-queues-desc">On the host, the framer packs messages into packets. Up to 4 OUT transfers are on the bus at once towards endpoint 0x01 of the device. In the other direction the host keeps 64 read transfers submitted, so the device can send up to 64 packets from endpoint 0x81 before the host has to catch up. Each completed read is resubmitted once its packet is handed to the framer.</desc>
   <text x="90" y="24" text-anchor="middle" class="strong small">host</text>

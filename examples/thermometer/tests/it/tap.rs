@@ -74,11 +74,16 @@ async fn book_output_tap() {
                 c.in_process_path(path.to_owned())
                     .no_ww_usb()
                     .tap(print_tap(&out))
+                    // --8<-- [end:config]
+                    // The link setup then holds the same bytes on every PC: without it, it carries this PC's host
+                    // and user names, the process id and a random instance id.
+                    .no_client_meta()
+                // --8<-- [start:config_rest]
             })
             .connect()
             .await
             .expect("connects");
-            // --8<-- [end:config]
+            // --8<-- [end:config_rest]
             host.read_gain().read().await.expect("reads");
             host.disconnect().asynch().await.expect("disconnects");
             _ = stop_tx.send(());

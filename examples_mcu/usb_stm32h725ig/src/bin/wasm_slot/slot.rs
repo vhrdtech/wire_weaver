@@ -39,7 +39,12 @@ impl Module for NotBuilt {
         match *self {}
     }
 
-    fn process<'r>(&mut self, _: &[u8], _: &mut Outbox<'_>, _: &'r mut [u8]) -> Result<&'r [u8], ModuleError> {
+    fn process<'r>(
+        &mut self,
+        _: &[u8],
+        _: &mut Outbox<'_>,
+        _: &'r mut [u8],
+    ) -> Result<&'r [u8], ModuleError> {
         match *self {}
     }
 }
@@ -112,7 +117,10 @@ impl Heap {
     pub fn init(&self) {
         static mut MEMORY: [u8; HEAP_SIZE] = [0; HEAP_SIZE];
         // SAFETY: called once at boot, before any allocation; MEMORY is used by the heap only
-        unsafe { self.heap.init(core::ptr::addr_of_mut!(MEMORY) as usize, HEAP_SIZE) }
+        unsafe {
+            self.heap
+                .init(core::ptr::addr_of_mut!(MEMORY) as usize, HEAP_SIZE)
+        }
     }
 
     pub fn used(&self) -> usize {
@@ -176,5 +184,9 @@ pub fn stack_used(top: usize) -> u32 {
     while addr < top && unsafe { core::ptr::read_volatile(addr as *const u32) } == PAINT_WORD {
         addr += 4;
     }
-    if addr == top { 0 } else { (top + MARGIN - addr) as u32 }
+    if addr == top {
+        0
+    } else {
+        (top + MARGIN - addr) as u32
+    }
 }

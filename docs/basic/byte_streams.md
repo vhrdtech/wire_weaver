@@ -55,7 +55,7 @@ figure shows the three steps.
 
 After the preamble, every message of the [link layer](../advanced/link_layer.md) has its length in front. The stream is trusted to be reliable, so there is no checksum. One lost or changed byte puts the reader out of step,
 and the connection ends. That is right for TCP, pipes and QUIC, which never lose a byte. The server's side of this is
-described in [Host server](../api/host_server.md#byte-streams).
+described in [Where clients come from](../advanced/service_listeners.md#byte-streams).
 
 ## Why a serial line is different
 

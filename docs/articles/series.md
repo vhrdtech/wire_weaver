@@ -420,7 +420,7 @@ with m.observe({"current": {"samples": 5}}) as obs:  # every sample, batches at 
     b["batches"]["current"]               # {"t": array of seconds, "": array of the values}
 ```
 
-[Python: observing](../python_advanced.md#observing) and [values](../python.md#values) have the rest.
+[Python: observing](../advanced/python_observing.md) and [values](../python.md#values) have the rest.
 
 ### CPU and flash on a microcontroller
 

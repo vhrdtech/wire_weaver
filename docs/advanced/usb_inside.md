@@ -112,7 +112,7 @@ A USB transfer is asynchronous: the host submits a buffer and learns later that 
 several transfers must be in flight at once. That matters most for IN, where the host must be listening before the
 device can send anything. The host keeps a queue of transfers for each direction, as the figure shows.
 
-<figure class="ww-figure" markdown="0">
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/usb_queues.svg"
 <figcaption>The host keeps 4 OUT transfers and 64 IN transfers in flight. The device can send up to 64 packets before
 the host has to catch up.</figcaption>

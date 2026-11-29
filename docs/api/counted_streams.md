@@ -192,4 +192,4 @@ session, and `Resumed { ended: Some(old) }` says so. Across a reconnect of the s
 `Resumed` and whatever the device kept meanwhile.
 
 The dynamic client opens streams with `DynResource::positioned_stream` (`DynPositionedStream`, values as
-`ValueOwned`), Python with `open()` on the stream ([Python](../python_advanced.md#counted-and-reliable-streams)).
+`ValueOwned`), Python with `open()` on the stream ([Python](../advanced/python_streams.md)).

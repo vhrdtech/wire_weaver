@@ -13,7 +13,7 @@ hello that opens it, and how the host and the device run a session. It builds on
 The host opens every session. It sends a hello, the device answers with its own, and three more messages exchange
 the versions. The figure shows the whole session.
 
-<figure class="ww-figure" markdown="0">
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/link_session.svg"
 <figcaption>Link setup takes four messages each way. After it, data and pings go both ways until either side sends a
 disconnect.</figcaption>

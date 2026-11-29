@@ -4,9 +4,45 @@ level: advanced
 
 # Command reference
 
-Every `ww` command with its options. Start with the [command line tool](cli.md) page: installation, the first
-session with a device, and the device selection flags all commands share. `ww help <command>` or
-`ww <command> --help` prints the options of the installed version.
+Every `ww` command with its options. [From the command line](basic/command_line.md) installs `ww` and runs its
+first commands, and [Choosing a device](advanced/choosing_a_device.md) describes the flags that the commands share.
+`ww help <command>` or `ww <command> --help` prints the options of the installed version.
+
+## Where `ww` comes from
+
+The `ww` program lives in the [vhrdtech/ww_tools](https://github.com/vhrdtech/ww_tools) repository, with its recipes.
+It links the generic commands, the commands of the standard library (`ww_std_cli`), `ww logring` and `ww chunky`.
+The wire_weaver repository holds the library of the generic commands, `wire_weaver_cli`. In a checkout of it,
+`cargo ww <args>` runs the generic commands only, which is useful when you change that library.
+
+!!! note "Linux permissions"
+    Listing devices works without any setup. Opening one, as `introspect` or `info` does, needs read and write access
+    to its file under `/dev/bus/usb`, usually granted to your user with a udev rule. See [USB](basic/usb.md#limits).
+
+## Commands at a glance
+
+| Command                                  | Needs a device      | What it does                                                        |
+|------------------------------------------|---------------------|---------------------------------------------------------------------|
+| [`ww list`](#ww-list)                    | no (not opened)     | Lists the connected devices that fit the device selection           |
+| [`ww introspect`](#ww-introspect)        | yes                 | Prints the device's resource tree from its introspection data       |
+| [`ww call`](#ww-call)                    | yes                 | Calls a method, reads a property or writes one                      |
+| [`ww api`](#ww-api)                      | no                  | Works from an API crate's source: tree, AST, server scaffold, snapshots |
+| [`ww observe`](#ww-observe)              | yes                 | Observes the `+observe` properties of a trait level                 |
+| [`ww explain`](#ww-explain)              | no                  | Shows which bits of a buffer hold which value                       |
+| [`ww usb-loopback`](#ww-usb-loopback)    | yes, any API        | Runs link loopback and throughput tests                             |
+| [`ww dfu`](#ww-dfu)                      | yes, any API        | Updates firmware through the `ww_dfu` traits                        |
+| [`ww dfu rp`](#ww-dfu-rp)                | a boot ROM          | RP2040 and RP2350 in BOOTSEL mode: list, flash, reboot              |
+| [`ww dfu stm32`](#ww-dfu-stm32)          | a boot ROM          | The STM32 system bootloader: list, layout, flash, read, erase       |
+| [`ww counters`](#ww-counters)            | yes, any API        | Reads, watches and resets the device's counters                     |
+| [`ww sync`](#ww-sync)                    | yes, with `Clock`   | Keeps the clocks of several devices on the host's time              |
+| [`ww hub`](#ww-hub)                      | no                  | Shows and steers the hub, and says who holds a device               |
+| [`ww info`](#ww-info)                    | yes, any API        | Shows what the device is: firmware, board, ids, label, last reset   |
+| [`ww report`](#ww-report)                | yes, any API        | Writes a bug report: information, counters, stored log, crash       |
+| [`ww board`](#ww-board)                  | yes, with `BoardInfo` | Records the rework done on a board                                |
+| [`ww pins`](#ww-pins)                    | yes, with `PinDiag` | Tests pins for shorts and pulls                                     |
+| [`ww elf`](#ww-elf)                      | no                  | Keeps the directory of firmware ELF files                           |
+| [`ww settings`](#ww-settings)            | no                  | Decodes a flash dump of a settings store                            |
+| [`ww config`](#ww-config)                | no                  | Shows or saves the device selection of a project's `ww.toml`        |
 
 ## `ww list`
 
@@ -25,7 +61,7 @@ usb 003-1 c0de:cafe  WireWeaver Generic  09000F000251313438333634  all_gpio_api@
   show it without connecting; `ww info` does, once the link is set up.
 - `LABEL`: user label set by the firmware, if any.
 
-Only devices matching the [device selection](cli.md#device-selection) are shown, so `ww list` is also the way to check
+Only devices matching the [device selection](advanced/choosing_a_device.md#the-filters) are shown, so `ww list` is also the way to check
 what a set of filters (or a `ww.toml`) selects. When some of the filters come from `ww.toml`, a note saying so is
 printed to stderr.
 
@@ -33,7 +69,7 @@ printed to stderr.
 |---------------|---------------------------------------------------------------------------|
 | `-a`, `--all` | Also list USB devices not reporting a WireWeaver API id                   |
 | `--plain`     | One device per line with `key=value` fields, without table formatting     |
-| `--probes`    | List debug probes for [`--rtt`](cli.md#through-a-debug-probe-rtt) instead, with who holds each (also when `--rtt` is given) |
+| `--probes`    | List debug probes for [`--rtt`](advanced/other_connections.md#through-a-debug-probe) instead, with who holds each (also when `--rtt` is given) |
 
 ```
 $ ww list --plain
@@ -269,7 +305,7 @@ with a workspace-inherited version can't be loaded.
 ## `ww observe`
 
 Observes a trait level's `+observe` properties ([Observing properties](api/observing.md)) from introspection
-alone, no generated code needed (TOOL-11, the same dynamic client [Python](python_advanced.md#observing) uses):
+alone, no generated code needed (TOOL-11, the same dynamic client [Python](advanced/python_observing.md) uses):
 
 ```
 $ ww observe motor --rate 10
@@ -960,7 +996,7 @@ A device without `PinDiag` but with [`ww_gpio`](std_library/ww_gpio.md) banks is
 every bank (arrays by their valid indices) is a point, named as its capabilities name it or by bank and index
 (`PA3`), with the bank as its group. A pin's mode and pull are saved when it is first set and put back on release;
 the device's GPIO has no board rules, so nothing stops a drive the board can't take: that is what `PinDiag` is for.
-Both work over whatever link `ww` connects through: USB, UDP, WebSocket, or RTT through a debug probe ([`--rtt CHIP`](cli.md#through-a-debug-probe-rtt)), as on the Nucleo-64 boards, whose only USB is the ST-LINK.
+Both work over whatever link `ww` connects through: USB, UDP, WebSocket, or RTT through a debug probe ([`--rtt CHIP`](advanced/other_connections.md#through-a-debug-probe)), as on the Nucleo-64 boards, whose only USB is the ST-LINK.
 
 The preset is a board description of boardmap (embedded_bedrock's `bedrock_board`), read as it is: from it `ww`
 takes `[board] name` and `geometry`, the connectors of `[[view.connector]]` (`ref`, `label`), `[aliases]` and
@@ -1045,7 +1081,7 @@ with an error saying so. Until then write the rule by hand, see [USB](transport/
 
 ## `ww config`
 
-Manages the [project config file](cli.md#project-config-wwtoml):
+Manages the [project config file](advanced/ww_toml.md):
 
 ```sh
 ww config save --api blinky_api@^0.1 --serial 4B333720  # write flags into ww.toml (comments are kept)

@@ -192,6 +192,8 @@ example into pandas. The [logring](../logring.md) page links to logring's own bo
 
 ## Where to go next
 
-- [Python: streams, observing, offline](../python_advanced.md) covers counted and reliable streams, observing a group
-  of properties, and an API read from its source without a device.
+- [Python: streams that lose nothing](../advanced/python_streams.md) reads counted and reliable streams, and resumes
+  them from a cursor.
+- [Python: observing every sample](../advanced/python_observing.md) observes a group of properties, sample by sample.
+- [Python: working without a device](../advanced/python_offline.md) reads an API from its source and rescales numbers.
 - [Python](../python.md) lists every argument of `ww.connect()` and every value conversion.

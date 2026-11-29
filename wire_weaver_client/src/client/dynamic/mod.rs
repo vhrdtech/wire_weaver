@@ -829,7 +829,8 @@ impl DynResource {
                 self.stream_fn_args(args),
             ),
         };
-        open.raw_fallible = fallible;
+        // a resume answers with nothing, not with the stream function's result
+        open.raw_fallible = fallible && resume.is_none();
         Ok(open.ack_mode(ack_mode))
     }
 

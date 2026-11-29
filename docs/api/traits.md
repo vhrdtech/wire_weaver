@@ -56,7 +56,7 @@ trait LedControl {
 
 On the server, handlers of nested items carry the trait item's name as a prefix (`motor_control_turn_on`), and the
 generated client reaches them through it (`device.motor_control().turn_on()`). On the wire, each level adds one
-index to an item's path ([Resources addressing](addressing.md)), so there are 4 paths here:
+index to an item's path ([Resources addressing](../nomicon/addressing_paths.md)), so there are 4 paths here:
 
 1. [0, 0] - `turn_on`
 2. [0, 1] - `turn_off`
@@ -111,9 +111,9 @@ check`, the evolution checker) that reads a crate where Cargo put it for that wo
 `Cargo.lock`, not the one in the crate's checkout.
 
 Host code written for `ww_gpio::Bank` then works with any device that has a bank somewhere in its API, whatever the
-device, the path or the transport: see [Trait attachments](trait_attachments.md). A host can also call a trait by
+device, the path or the transport: see [Trait attachments](../nomicon/attachments.md). A host can also call a trait by
 its crate's name and version instead of its path, on a device whose API it doesn't know, for example to reboot any
-device into its updater: see [global trait addressing](addressing.md#global-trait-addressing-fullversion).
+device into its updater: see [global trait addressing](../nomicon/addressing_global_full.md).
 
 ## Resource attributes for evolution
 
@@ -172,4 +172,4 @@ Because it is a real trait, the compiler checks it in the API crate: every type 
 &'i str>`, not `RefVec<'i, str>`, lifetimes written out), and a trait used from another crate through `ww_impl!` must
 be `pub`.
 
-More: [Trait attachments](trait_attachments.md), host code for a reusable trait on any device.
+More: [Trait attachments](../nomicon/attachments.md), host code for a reusable trait on any device.

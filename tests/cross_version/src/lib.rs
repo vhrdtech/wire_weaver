@@ -370,8 +370,10 @@ mod tests {
             "cross_version_api"
         );
 
+        // --8<-- [start:global_attachment]
         let boot =
             BootControl::new(client.global_attachment(global_boot_api::BOOT_FULL_GID, "Boot"));
+        // --8<-- [end:global_attachment]
         let state = boot.boot_state().call().await.unwrap();
         assert_eq!(state, BootState::Confirmed);
         boot.reboot(BootTarget::Updater).call().await.unwrap();

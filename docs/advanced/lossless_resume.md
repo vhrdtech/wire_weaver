@@ -76,4 +76,5 @@ A program that keeps running while its connection drops doesn't need to save the
 ## Where to go next
 
 - [Python: streams that lose nothing](python_streams.md) records and resumes the same analyzer from Python.
-- [Stream delivery](../api/stream_reliability.md) explains acknowledgements, resends and stores on the wire.
+- [Stream stores](../nomicon/stream_stores.md) explains what a device keeps for a resume, and
+  [where stream data gets lost](../nomicon/stream_loss.md) why a resend is per stream.

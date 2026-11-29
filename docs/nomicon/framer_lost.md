@@ -1,0 +1,30 @@
+---
+level: nomicon
+---
+
+# Lost and broken frames
+
+A link can lose, repeat or corrupt frames, and a device can restart in the middle of a message. `FramedRx` reads
+every case without losing its place. After each of the cases below, the framer is back in a clean state, and the next
+valid message is decoded normally.
+
+| What the receiver sees | What it does |
+|---|---|
+| A `Continue` with no `Start` in progress | Skips the rest of the frame, which the `Continue` spans anyway. |
+| An `End` with no `Start` in progress | Skips as many bytes as its remaining length says. Only that message is lost; the rest of the frame is decoded. |
+| A `Continue` or `End` whose remaining length is not the expected one | A frame in between was lost. The partial message is dropped. |
+| A `Full` or `Start` while a message is assembled | An `End` was lost. The partial message is dropped, the new one is processed. |
+| The user kind changes inside a message | The partial message is dropped. |
+| A `Start` or `Continue` that does not extend to the frame's end, an `End` that does not fit its frame with the checksum and tail, or a message larger than the receive buffer | Skipped. |
+| A checksum mismatch | Only that message is dropped, the rest of the frame is decoded. |
+| A bad tail | The frame cannot be trusted: the message is dropped and the rest of the frame is skipped. |
+| A head or payload of a `Full` message cut between two `stage` calls | Kept and completed by the next `stage`. This is a stream medium, such as a UART read byte by byte. |
+
+A checksum mismatch on a split message means that a frame of it was lost or reordered, or that bytes were corrupted.
+The heads that follow still say where the next message starts, and a corrupted head fails its own checksum.
+
+With a [frame prefix](framer_prefix.md), duplicated, late and stale frames are dropped before any of this, and a gap
+in the frame counter drops a split message in progress at once.
+
+[The framer chapter](../advanced/framer.md#checksum-and-tail) shows a 20 byte message over CAN received whole and with
+one frame lost.

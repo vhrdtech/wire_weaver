@@ -99,6 +99,7 @@ pub const VERSION: VersionTriplet = VersionTriplet::new(0, 7, 0);
     cfg_attr_owned(feature = "serde", derive(serde::Deserialize, serde::Serialize)),
     derive(Clone, Debug)
 )]
+// --8<-- [start:api_bundle]
 pub struct ApiBundle<'i> {
     /// [MAGIC] value
     pub magic: u32,
@@ -131,6 +132,7 @@ pub struct ApiBundle<'i> {
     // Hash of ApiBundle with docs present (for a bundle with no docs) and vice versa.
     // pub toggle_doc_hash: ApiHash<'i>,
 }
+// --8<-- [end:api_bundle]
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
@@ -163,6 +165,7 @@ pub enum ApiLevelLocation<'i> {
     ww_repr = u2,
     no_future_version
 )]
+// --8<-- [start:type_location]
 pub enum TypeLocation<'i> {
     InLine {
         ty: Type<'i>,
@@ -179,12 +182,14 @@ pub enum TypeLocation<'i> {
     //     signature: RefVec<'i, u8>,
     // },
 }
+// --8<-- [end:type_location]
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
     cfg_attr_owned(feature = "serde", derive(serde::Deserialize, serde::Serialize)),
     derive(Clone, Debug)
 )]
+// --8<-- [start:api_level]
 pub struct ApiLevel<'i> {
     pub docs: RefVec<'i, &'i str>,
     pub crate_idx: UNib32,
@@ -199,12 +204,14 @@ pub struct ApiLevel<'i> {
     #[default = None]
     pub meta: Option<Meta<'i>>,
 }
+// --8<-- [end:api_level]
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
     cfg_attr_owned(feature = "serde", derive(serde::Deserialize, serde::Serialize)),
     derive(Clone, Debug)
 )]
+// --8<-- [start:api_item]
 pub struct ApiItem<'i> {
     pub id: UNib32,
     pub kind: ApiItemKind<'i>,
@@ -226,6 +233,7 @@ pub struct ApiItem<'i> {
     #[default = None]
     pub identity: Option<&'i str>,
 }
+// --8<-- [end:api_item]
 
 /// One entry of a method's error list (`#[errors(CommonError(InUse, Refused), Nack)]`, API-32): a variant of the
 /// method's error enum, and for a variant holding one enum (`Common(CommonError)`), the variants of that one.
@@ -331,10 +339,12 @@ pub struct Optional<'i> {
     ww_repr = u2,
     no_future_version
 )]
+// --8<-- [start:multiplicity]
 pub enum Multiplicity {
     Flat,
     Array { index_type_idx: Option<UNib32> },
 }
+// --8<-- [end:multiplicity]
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
@@ -1037,6 +1047,7 @@ pub enum TimeZero {
     cfg_attr_owned(feature = "serde", derive(serde::Deserialize, serde::Serialize)),
     derive(Clone, Debug, PartialEq)
 )]
+// --8<-- [start:field]
 pub struct Field<'i> {
     #[flag]
     since: bool,
@@ -1058,6 +1069,7 @@ pub struct Field<'i> {
     #[default = false]
     pub series_opaque: bool,
 }
+// --8<-- [end:field]
 
 #[derive_shrink_wrap(
     owned(feature = "std"),

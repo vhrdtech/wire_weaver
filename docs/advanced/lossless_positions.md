@@ -81,5 +81,5 @@ reports what the host missed as a gap, as in the run above. A reliable stream se
 ## Where to go next
 
 - [The device side](lossless_device.md) shows the state that does this numbering on the device.
-- [Stream delivery](../api/stream_reliability.md) explains where on the way data gets lost, per transport, and the
-  device's timestamps in each item's head.
+- [Where stream data gets lost](../nomicon/stream_loss.md) explains where on the way data goes, per transport, and
+  [timestamps of stream events](../nomicon/stream_timestamps.md) the device's times in each item's head.

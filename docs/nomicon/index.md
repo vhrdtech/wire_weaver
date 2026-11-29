@@ -14,9 +14,10 @@ The part assumes the Basic and Advanced parts. Every page in this part has the N
 
 | Chapter | What it teaches |
 |---|---|
+| [How the code is laid out](layers.md) | The layers of the stack, the repositories and the crates of this one. |
 | [Inside shrink_wrap](../serdes/wire_format.md) | How values are laid out in bytes, the corpus that keeps every implementation identical, and code size. |
 | [What it costs](../articles/flash_budget.md) | The flash a server takes and what each change to it saved, and what `Fixed` costs on a microcontroller, measured and proved. |
-| [Protocol and model](../std_library/ww_client_server.md) | Requests and events, the API model, addressing, the stream protocol and the framer's bytes. |
+| [Protocol and model](wire_request.md) | Requests and events, the API model, addressing, the stream protocol and the framer's bytes. |
 | [Inside the tools](../evolution/inside_the_checker.md) | How the evolution checker decides, and how a firmware update works inside. |
 
 After the Nomicon, the [Reference](../reference/index.md) holds the pages you look things up in.

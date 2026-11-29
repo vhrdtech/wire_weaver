@@ -24,6 +24,7 @@ use crate::ResourceIndex;
 /// session. The next event's `pos` is `pos + units` of this one plus its own `lost`, so the host tells device drops
 /// (`lost`), link losses (a jump `lost` doesn't explain) and duplicates (`pos` lower than expected) apart without
 /// knowing anything about the items.
+// --8<-- [start:head]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StreamHead {
     /// Position of the event's first unit since the session started. Below 2⁵⁷, see [StreamHead::MAX_POS].
@@ -37,6 +38,7 @@ pub struct StreamHead {
     /// Rare markers.
     pub ext: Option<HeadExt>,
 }
+// --8<-- [end:head]
 
 impl StreamHead {
     /// Largest position the head can carry: 1 bit in the first byte and up to 7 more bytes.

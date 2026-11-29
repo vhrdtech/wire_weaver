@@ -23,7 +23,7 @@ To a program, its hub going away looks like an unplugged device: the socket ends
   hub again, starting one when none runs, with link setup and the version checks as on the first connect. A device
   on another wire line than before ends it.
 - **Streams.** Counted and reliable streams wait and resume from their cursor, observed levels are subscribed again,
-  and sinks are registered again, as [stream delivery](../api/stream_reliability.md) describes. The device keeps its
+  and sinks are registered again, as [resuming a stream](lossless_resume.md) describes. The device keeps its
   streams' sessions while the hub is gone, so only what didn't fit its store is lost. Plain streams end with the link,
   as on an unplug: open them again after `Reconnected`.
 - **Giving up.** After `ClientConfig::hub_reconnect(Some(give_up))` without a link, 60 s by default, the client stops.

@@ -1,0 +1,8 @@
+head  11  kind End
+head  00  user kind 0
+run   0  length form: 3 bits follow
+value 010  length 2
+value 00010011 00010100  payload, 2 bytes
+delta 10101000  CRC-8 of the head and message
+delta 01111110  tail
+bytes c2 13 14 a8 7e

@@ -38,7 +38,7 @@ waits until it accepted everything (lost values are sent again), `close()` flush
 `(session, pos)`, where the device is: save it with what the program sent, and after a restart
 `pos = sink.resume(cursor)` (instead of `open()`) continues the session from where the device is; a device that lost
 the session (it rebooted) raises `ww.SessionLost`. `open(session=n)` names the session itself. See
-`docs/api/credit_sinks.md`.
+`docs/nomicon/sink_credit.md`.
 
 A method returning `Result<T, E>` returns `T`, or raises `ww.RemoteError` with `E` in its `value` attribute and the
 errors every API shares (`ww_error::CommonError`, e.g. `{"InUse": {"by": "USART2"}}`) in `common` (`None` for an error

@@ -159,6 +159,7 @@ pub const fn model_reads(client: Option<WireVersion>, since: WireVersion) -> boo
 ///
 /// The priority (3 bits) and the flag of `context` right after `seq` share a byte with `path_kind`'s discriminant.
 #[derive_shrink_wrap(owned(feature = "std"), derive(Debug, Clone))]
+// --8<-- [start:request]
 pub struct Request<'i> {
     /// Request ID, starting from 1 and wrapping back to 1 that allows to map responses to requests.
     /// 0 means no answer is expected.
@@ -180,6 +181,7 @@ pub struct Request<'i> {
     /// Action being requested
     pub kind: RequestKind<'i>,
 }
+// --8<-- [end:request]
 
 /// [Request::context]: the [RequestContext], decoded when it is read ([RefBox::read]). `None` is the bytes of the bit
 /// that was reserved there, at `false` (EVO-84).
@@ -438,6 +440,7 @@ pub enum MultiArgs<'i> {
 
 /// Asynchronous result with a request ID, sent back from server to client, as a response to a Request or on stream or properties updates.
 #[derive_shrink_wrap(owned(feature = "std"), derive(Debug))]
+// --8<-- [start:event]
 pub struct Event<'i> {
     /// Same event ID from Request.
     /// 0 for stream data updates.
@@ -446,6 +449,7 @@ pub struct Event<'i> {
     /// Request can be wrong or unsupported, in which case an error is sent back.
     pub result: Result<EventKind<'i>, Error<'i>>,
 }
+// --8<-- [end:event]
 
 /// Asynchronous event, sent back from server to client, as a response to a Request or on stream or properties updates.
 #[derive_shrink_wrap(

@@ -22,7 +22,7 @@ ww_stream = { version = "..", default-features = false, features = ["streams"] }
 
 Without it, a server with such a stream stops with a compile error that names the stream and the feature. A firmware
 with only plain streams leaves it off, and saves the flash and cycles that
-[Stream delivery](../api/stream_reliability.md#cost-when-not-used) measures.
+[what streams cost](../nomicon/stream_cost.md) measures.
 
 ## The state of each stream
 
@@ -35,7 +35,7 @@ numbers:
 
 A [`ww_stream::tx::Counted`] only numbers what it sends and counts what it drops. A [`ww_stream::tx::Reliable`] also owns a store, here a
 [`RamRing`] of 8 KiB in RAM. A firmware picks the store per stream: `PersistentRamRing` survives a soft reset,
-and `LogStore` keeps data on an SD card or flash across power cuts ([Stream stores](../api/stream_stores.md)). Stores
+and `LogStore` keeps data on an SD card or flash across power cuts ([Stream stores](../nomicon/stream_stores.md)). Stores
 are async, so a reliable stream needs an async server (`use_async = true`).
 
 ## The handlers
@@ -112,9 +112,9 @@ What the firmware does do is tell the streams when the link goes down:
 
 A detached stream sends nothing. A reliable stream keeps its data for the host's resume, and a counted stream counts
 what it would have sent. With several reliable streams, `Reliable::new(store).priority(..)` puts one before the
-others ([Stream protocol](../api/stream_protocol.md#sending-producers-the-event-loop-and-priorities)).
+others ([Stream protocol](../nomicon/stream_sending.md#sending-producers-the-event-loop-and-priorities)).
 
 ## Where to go next
 
 - [Reading on the host](lossless_host.md) receives these streams.
-- [Stream stores](../api/stream_stores.md) covers the stores and what happens when one is full.
+- [Stream stores](../nomicon/stream_stores.md) covers the stores and what happens when one is full.

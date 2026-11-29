@@ -199,7 +199,7 @@ Each datagram is one [ww_framer](../advanced/framer.md) frame, with `ww_link::Ud
 then the messages with `UdpHead` (`U2Head`) heads and `UdpChecksum`, a CRC-32/ISO-HDLC (the CRC-32 of zip and
 Ethernet, `ww_crc`'s `CRC32_ISO_HDLC`) after every message, covering the prefix, the head and the message, and `UdpTail`
 (none). Same as over USB, small messages accumulated by the event loop share a datagram and big ones are split across
-several. Byte examples are on [framer wire format](ww_framer_wire.md#with-a-crc-32-on-every-message-udp). The hello is
+several. Byte examples are on [the framer on the wire](../nomicon/framer_prefix.md#a-crc-32-on-every-message). The hello is
 the one datagram outside the framer: no frame prefix, its own CRC, and it is not counted
 ([the frozen hello](../advanced/link_sessions.md#the-hello)).
 

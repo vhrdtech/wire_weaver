@@ -1,0 +1,7 @@
+head  00  kind Full
+head  11  extended user kind follows
+value 00000111  user kind 7
+run   0  length form: 3 bits follow
+value 100  length 4
+value 00000001 00000010 00000011 00000100  payload, 4 bytes
+bytes 30 74 01 02 03 04

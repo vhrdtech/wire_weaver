@@ -1,0 +1,6 @@
+value 00000001  `seq`: 1
+head  1         `Ok`
+pad   000       padding
+head  0000      `EventKind::Value`
+value 00000000  the value: 0
+bytes 01 80 00

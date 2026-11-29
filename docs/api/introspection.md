@@ -5,7 +5,7 @@ level: advanced
 # Introspection data
 
 A device built with `introspect = "no_docs"` or `"with_docs"` keeps its whole API in flash, as a serialized
-`ww_self` bundle (`WW_SELF_BYTES`, see [ww_self](../std_library/ww_self.md)). A client asks for it with
+`ww_self` bundle (`WW_SELF_BYTES`, see [ww_self](../nomicon/model_bundle.md)). A client asks for it with
 `RequestKind::Introspect` and gets every method, property, stream and type the device serves, with doc comments
 when the device kept them. The dynamic client, `ww`, Python and the hub work from it, so they talk to a device
 without its API crate.

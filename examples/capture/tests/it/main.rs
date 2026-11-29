@@ -4,6 +4,7 @@
 
 mod book;
 mod positions;
+mod stores;
 
 #[path = "../../examples/edges.rs"]
 #[expect(dead_code, reason = "main runs from cargo run, not here")]

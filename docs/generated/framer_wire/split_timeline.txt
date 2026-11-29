@@ -1,0 +1,4 @@
+write 0: Ok(false), frame 0: 48 14 01 02 03 04 05 06
+write 1: Ok(false), frame 1: 88 0e 07 08 09 0a 0b 0c
+write 2: Ok(false), frame 2: 88 08 0d 0e 0f 10 11 12
+write 3: Ok(true), frame 3: c2 13 14

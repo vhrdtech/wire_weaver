@@ -63,7 +63,7 @@ mod ww_trait;
 ///   id, build id). Names carry the trait item chain prefix: `BOARD` of `board: BoardInfo` is `BOARD_BOARD` /
 ///   `board_board`.
 /// * global_paths = "full" | "compact" | "none" - which global trait paths (`PathKind::GlobalFull`, `GlobalCompact`) the
-///   server resolves itself (SRV-53, `docs/api/addressing.md`). Absent: "full" without introspection (a `const` table
+///   server resolves itself (SRV-53, `docs/nomicon/addressing_resolving.md`). Absent: "full" without introspection (a `const` table
 ///   of 32-bit hashes of crate and trait name, no names in flash, plus the traits' `ww_global` ids), "none" with it
 ///   (the client resolves them from the introspection data). "compact": only `ww_global` ids. A path the server
 ///   doesn't resolve is answered with `TraitNotFound`.

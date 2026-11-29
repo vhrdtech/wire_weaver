@@ -42,7 +42,7 @@ WireWeaver is split by layer over several repositories, all taken by git:
 | [ww_stdlib](https://github.com/vhrdtech/ww_stdlib) | the standard library: GPIO, I2C, SPI, UART, CAN, DFU, logs and more |
 | [ww_tools](https://github.com/vhrdtech/ww_tools) | the `ww` binary and the `wire_weaver` Python wheel, with the tap decoder |
 
-[Architecture](https://ww.vhrd.tech/architecture/) explains the layers and groups the crates of this repository by what they do. [CRATES.md](./CRATES.md) is the generated table of every crate.
+[Architecture](https://ww.vhrd.tech/nomicon/layers/) explains the layers, the repositories and the crates of this repository. [CRATES.md](./CRATES.md) is the generated table of every crate.
 
 ## Crate naming
 

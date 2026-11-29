@@ -88,7 +88,7 @@ or a result, and for batching or un-batching it, which changes its item type on 
 the device and is not part of the API, so changing it breaks nothing.
 
 Making a property `+batched`, or taking that away, changes the slot that observing it fills, which also breaks the
-API crate. [Stream reliability](../api/stream_reliability.md) and [Batching streams](../advanced/batched_streams.md) describe these
+API crate. [Streams that lose nothing](../advanced/lossless.md) and [Batching streams](../advanced/batched_streams.md) describe these
 kinds.
 
 ## Keyed arrays

@@ -14,6 +14,11 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Book Nomicon: Inside shrink_wrap and code size split into eight pages (wire format internals and encodings,
   conformance, the code size bench, where the bytes went, hot paths and build settings, what is left) plus a new
   page on `Series`' CPU and flash story, with two generated figures (DOC-17); see `docs/nomicon/series_bits_and_cycles.md`.
+- Book Nomicon: how the code is laid out, requests and events with tested bytes, and the API model are small pages (`docs/nomicon/`, `tests/dispatch_golden`, `examples/thermometer`).
+- Book Nomicon: 3.17 where stream data gets lost and stream stores, 3.18 the framer on the wire with tested bits; see `docs/nomicon/`, `examples/link_tour`, `examples/capture`.
+- Book Nomicon: addressing, trait attachments, the stream protocol and credit sinks are small pages with tested bytes and a stream figure (`docs/nomicon/`, `tests/book_protocol`).
+- Book Nomicon: Inside the checker is four pages with a tested padding example (`docs/nomicon/checker_*.md`, `tests/checker_padding`); Inside ww_dfu is three pages in ww_stdlib.
+- Fix: decoding a `Series` takes 464.2 instructions per item at `fw-z`, was 660.8 since SW-87, via shrink_wrap's `SeriesColumns::open`; see `docs/articles/units_budget.md`.
 - Book Advanced: Types in depth is split into small pages with tested code: types in an API, special types, layouts, series, showcase, use cases and C (`docs/advanced/`, `shrink_wrap_c/tests/book.rs`); `docs/types.md` is gone.
 - Fix: `ww-book assemble` runs at the same time wait for each other on a shared book checkout; see `ww_book`.
 - Book chapters 2.20 to 2.23 and 2.26: observing at rate, every sample, batching and running totals (DOC-17); see `docs/advanced/`.
@@ -26,6 +31,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Book chapters 2.12 to 2.19: optional items, handlers, large messages, several requests, claims, tracks, dynamic client, JSON and errors (DOC-17).
 - Bench supply gains `#[claim(exclusive)]` on its channels, `multi_req = true`, and the examples `bench_supply_multi`, `bench_supply_dump` and `bench_supply_json` (EX-19).
 - Book chapters What a server costs in flash and What `Fixed` costs, rerun and recorded by `just book-budgets` (DOC-17); see `docs/nomicon`.
+- DWT cycles of the dispatcher and of `Fixed` measured on an STM32H725 (`just book-cycles`); `fw_budget` gains `--probe` and `--no-qemu` (TEST-27, TEST-30); see `docs/nomicon`.
 - Book figures of the transport chapters, Your own project, Folder structure and For writers redrawn with the figure classes (DOC-17).
 - Book Introduction and home page after review: transports by kind, servers with many clients, exact struct length costs, ShrinkWrap against ASN.1 UPER evolution; the size bench's rows are named ShrinkWrap (plain) and (tuned).
 - Fix: a local trait with `ww_si` types compiles in its own API crate (CLT-57); see `wire_weaver_core`.

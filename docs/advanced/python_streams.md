@@ -108,5 +108,5 @@ events. The edge after the gap has position 99, because the 91 edges the device 
 ## Where to go next
 
 - [The device side](lossless_device.md) shows the device side of this example.
-- [Stream delivery](../api/stream_reliability.md) explains the protocol: positions, acknowledgements and resends.
+- [Where stream data gets lost](../nomicon/stream_loss.md) explains what each medium loses and what a stream repairs.
 - [Python: observing every sample](python_observing.md) reads a value the device measures at each sample.

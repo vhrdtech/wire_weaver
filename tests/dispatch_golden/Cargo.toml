@@ -20,5 +20,8 @@ tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros
 wire_weaver = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["std"] }
 
+[dev-dependencies]
+book_outputs.workspace = true
+
 [lints]
 workspace = true

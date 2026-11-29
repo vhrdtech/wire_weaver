@@ -1,0 +1,32 @@
+<svg class="vz-svg" viewBox="0 0 680 310" width="680" height="310" role="img" aria-label="Eight layers stacked from the wire format at the bottom to the shipped tools at the top; layers 4 and 5, API description and runtime and host, are this repository; an arrow points down: a crate uses only layers below its own" xmlns="http://www.w3.org/2000/svg">
+  <title>The eight layers</title>
+  <desc>Layer 0 wire format in shrink_wrap, 1 units in exact_units, 2 base types in ww_base, 3 storage in ww_tape, 4 API description and 5 runtime and host in this repository, 6 standard library in ww_stdlib, 7 shipped tools in ww_tools. Dependencies point down.</desc>
+  <rect x="16.5" y="262" width="460" height="30" rx="4" class="faint"/>
+  <text x="30" y="282" class="strong">0  Wire format</text>
+  <text x="466" y="282" text-anchor="end" class="small mono">shrink_wrap</text>
+  <rect x="16.5" y="226" width="460" height="30" rx="4" class="faint"/>
+  <text x="30" y="246" class="strong">1  Units</text>
+  <text x="466" y="246" text-anchor="end" class="small mono">exact_units</text>
+  <rect x="16.5" y="190" width="460" height="30" rx="4" class="faint"/>
+  <text x="30" y="210" class="strong">2  Base types</text>
+  <text x="466" y="210" text-anchor="end" class="small mono">ww_base</text>
+  <rect x="16.5" y="154" width="460" height="30" rx="4" class="faint"/>
+  <text x="30" y="174" class="strong">3  Storage</text>
+  <text x="466" y="174" text-anchor="end" class="small mono">ww_tape</text>
+  <rect x="16.5" y="118" width="460" height="30" rx="4" class="tint-blue"/>
+  <text x="30" y="138" class="strong">4  API description</text>
+  <text x="466" y="138" text-anchor="end" class="small mono">this repository</text>
+  <rect x="16.5" y="82" width="460" height="30" rx="4" class="tint-blue"/>
+  <text x="30" y="102" class="strong">5  Runtime and host</text>
+  <text x="466" y="102" text-anchor="end" class="small mono">this repository</text>
+  <rect x="16.5" y="46" width="460" height="30" rx="4" class="faint"/>
+  <text x="30" y="66" class="strong">6  Standard library</text>
+  <text x="466" y="66" text-anchor="end" class="small mono">ww_stdlib</text>
+  <rect x="16.5" y="10" width="460" height="30" rx="4" class="faint"/>
+  <text x="30" y="30" class="strong">7  Shipped tools</text>
+  <text x="466" y="30" text-anchor="end" class="small mono">ww_tools</text>
+  <path d="M560 30 V282" class="accent-line"/>
+  <path d="M560 292 l-5 -10 h10 Z" class="accent-line head"/>
+  <text x="574" y="150" class="accent small">depends on</text>
+  <text x="574" y="166" class="accent small">the layers below</text>
+</svg>

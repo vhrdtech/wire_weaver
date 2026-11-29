@@ -1,0 +1,6 @@
+power-on: RamRecovery { formatted: true, truncated_bytes: 0, clock_epoch: 0 }
+pushed 4: oldest Some(0), next 40, dropped units 0
+soft reset: RamRecovery { formatted: false, truncated_bytes: 0, clock_epoch: 1 }
+kept: oldest Some(0), next 40, dropped units 0
+first event after the reset carries clock epoch Some(1) (boot epoch 1)
+garbage: RamRecovery { formatted: true, truncated_bytes: 0, clock_epoch: 0 }

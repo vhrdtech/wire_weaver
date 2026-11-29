@@ -998,7 +998,7 @@ impl Commander {
         self.sink_blocking(path, false)
     }
 
-    /// Sink with credit-based flow control (`#[credit] sink!(..)`), see `docs/api/credit_sinks.md`.
+    /// Sink with credit-based flow control (`#[credit] sink!(..)`), see `docs/nomicon/sink_credit.md`.
     pub async fn prepare_credit_sink<T: DeserializeShrinkWrapOwned>(
         &self,
         path: PathKind<'_>,
@@ -1006,7 +1006,7 @@ impl Commander {
         self.sink(path, true).await
     }
 
-    /// Sink with credit-based flow control (`#[credit] sink!(..)`), see `docs/api/credit_sinks.md`.
+    /// Sink with credit-based flow control (`#[credit] sink!(..)`), see `docs/nomicon/sink_credit.md`.
     pub fn prepare_credit_sink_blocking<T: DeserializeShrinkWrapOwned>(
         &self,
         path: PathKind<'_>,

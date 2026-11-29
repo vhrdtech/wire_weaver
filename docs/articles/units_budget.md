@@ -53,7 +53,8 @@ A function listed as *folded* has no code of its own: the linker found it identi
 just units-budget                          # instructions, flash and stack at fw-z
 just units-budget --profile fw-3
 just units-budget --qemu-host <other-pc>   # for a PC without qemu-system-arm
-just units-budget --cycles                 # also on the board; replaces its firmware
+just units-budget --cycles --probe VID:PID # also on the board; replaces its firmware
+just units-budget --cycles --no-qemu ...   # the board alone, on a PC without QEMU
 ```
 
 ## The recorded numbers
@@ -79,6 +80,29 @@ just units-budget --cycles                 # also on the board; replaces its fir
   `Fixed` decoder of the `Series` is 24 bytes longer than the plain one, though both take the same number of
   instructions here. [Proving `Fixed` free](../nomicon/fixed_proof.md) compares the code itself.
 
+## Cycles on the board
+
+The same cases ran on an STM32H725IG (Cortex-M7 at 540 MHz, instruction and data caches on) and were counted with the
+cycle counter, on 29 November 2026, at both levels. Warm run first, cold run in brackets. The bytes and hashes match
+the QEMU run.
+
+```console
+--8<-- "docs/generated/measured/units_cycles_fw_z.txt"
+```
+
+```console
+--8<-- "docs/generated/measured/units_cycles_fw_3.txt"
+```
+
+- `Fixed` costs no cycles either: every pair is within 1 % of its twin, except the `Series` decoder at `fw-z`, where
+  `Fixed` is 3 % faster (681.8 against 703.5). The decoders have the same instruction count, so the difference
+  comes from where the linker put the code. [Proving `Fixed` free](../nomicon/fixed_proof.md) shows how much a
+  rebuild moves it.
+- A cycle is not an instruction: at `fw-z` the struct encoder takes 297 to 299 cycles for 265 instructions, the
+  `Series` decoder 682 to 704 for 661, the range check 8.8 for 10.2. Only the range check, a few register
+  instructions, runs faster than one instruction a cycle.
+- `fw-3` takes 0.5 to 0.8 times the cycles of `fw-z` for the struct and `Series` cases.
+
 ## Since the first baseline
 
 The first measurement, on 27 October 2026, gave these instructions per operation:
@@ -99,18 +123,19 @@ Flash of the whole image was 13 714 bytes with the plain cases only and 13 714 w
 The struct twins then differed by 5 to 7 % and their code was not the same. Today both twins match. Two costs have
 grown since, for plain integers and `Fixed` alike:
 
-- Decoding a `Series` went from 424.0 to 660.8 instructions per item at `fw-z`, and from 324.0 to 477.6 at `fw-3`.
-  Most of it comes from SW-87 in `shrink_wrap`, which stopped keeping column cursors in a decoded `Series`. Built one
-  commit before that change and with it, on 29 November 2026, `fw-z` took 450.9 and 660.8 instructions per item and
-  `fw-3` 323.9 and 477.6. At `fw-z` the change shrank the plain decoder's stack frame from 256 to 224 bytes and made
-  the whole image 228 bytes larger.
+- Decoding a `Series` went from 424.0 to 464.2 instructions per item at `fw-z`, and from 324.0 to 329.2 at `fw-3`.
+  SW-87 in `shrink_wrap` stopped keeping column cursors in a decoded `Series`, and `iter()` then walked every column
+  again to find them. On 29 November 2026 that took 660.8 instructions per item at `fw-z` and 477.6 at `fw-3`, against
+  450.9 and 323.9 one commit before. Now `iter()` doesn't check the columns a second time and doesn't walk the last
+  one. The loops per item are the same instructions as before SW-87. The 13.3 and 5.3 instructions per item left are
+  a cost per `Series`, spread over its 32 items: the column header is read again and the cursors are built. The plain
+  decoder's stack frame is 224 bytes at `fw-z` (256 before SW-87) and 192 at `fw-3` (280). The whole image is 272
+  bytes larger at `fw-z` than before SW-87 and 128 at `fw-3`.
 - Encoding the struct went from 212.8 to 264.8 instructions at `fw-z`. At `fw-3` it didn't grow. The cause has not
   been traced.
 
 ## Not measured yet
 
-- **Cycles on silicon.** No STM32H725 was connected when these numbers were recorded. Instructions are not cycles, and
-  QEMU models neither the cache nor wait states.
 - **The rest of the units.** The program has cases for `Fixed` alone. Points, rounding conversions and levels have
   none yet.
 

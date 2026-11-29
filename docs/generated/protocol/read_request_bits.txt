@@ -1,0 +1,9 @@
+value 00000001  `seq`: 1
+head  010       `priority`: 2, normal
+head  0         no `context`
+head  0000      `PathKind::Absolute`
+value 0101      path: resource 5
+head  0010      `RequestKind::Read`
+pad   0000      padding
+head  0001      length of the path: 1
+bytes 01 40 52 01

@@ -25,6 +25,7 @@ pub mod log;
 #[cfg(any(test, feature = "log-store"))]
 pub use log::{LogConfig, LogError, LogMedium, LogStore, Recovery};
 
+// --8<-- [start:stream_store]
 /// Storage of the events of one reliable stream, see the [module docs](self).
 ///
 /// Methods are `async` because a store may sit on an SD card or flash; RAM stores never wait.
@@ -68,6 +69,7 @@ pub trait StreamStore {
     /// A new session: drop everything, positions from 0.
     async fn reset(&mut self, session: u32) -> Result<(), Self::Error>;
 }
+// --8<-- [end:stream_store]
 
 /// An event read back from a [StreamStore].
 #[derive(Debug, Clone, Copy, PartialEq)]

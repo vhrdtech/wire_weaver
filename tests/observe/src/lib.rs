@@ -232,6 +232,7 @@ mod tests {
                 let d = self.driven.as_ref()?;
                 let now = d.clock.now();
                 let timer = self.observe.next_wake(now).map(|at| d.clock.until(at));
+                // --8<-- [start:wait]
                 let signal = self.observe.signal().expect("with_signal");
                 Some(Box::pin(async move {
                     let timer = async {
@@ -245,6 +246,7 @@ mod tests {
                         _ = signal.wait() => {}
                     }
                 }))
+                // --8<-- [end:wait]
             }
         }
     }
@@ -435,7 +437,9 @@ mod tests {
             let polled = Arc::new(AtomicU64::new(0));
             let mut observe = server::api_impl::ObserveState::new(limits);
             let driven = signal.map(|signal| {
+                // --8<-- [start:with_signal]
                 observe.with_signal(signal);
+                // --8<-- [end:with_signal]
                 server::Driven {
                     clock: FakeClock::default(),
                     polls: Arc::default(),
@@ -1522,7 +1526,9 @@ mod tests {
     /// for it, one wake.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn event_driven_change_from_another_task() {
+        // --8<-- [start:signal]
         static SIGNAL: server::api_impl::ObserveSignal = server::api_impl::ObserveSignal::new();
+        // --8<-- [end:signal]
         let mut b = Bench::start_driven("observe/event_driven_change", limits(), &SIGNAL).await;
         b.fake().set(50_000);
         b.observe(&[], &[on_change(TEMP, 5_000)], false, None)
@@ -1534,10 +1540,12 @@ mod tests {
         assert_eq!(b.polls(), [50_000]);
         let change = |value: f32| {
             let temp = b.shared_temp.clone();
+            // --8<-- [start:mark]
             std::thread::spawn(move || {
                 temp.store(value.to_bits(), Ordering::Relaxed);
                 SIGNAL.mark_changed_temp();
             })
+            // --8<-- [end:mark]
             .join()
             .unwrap();
         };

@@ -304,7 +304,7 @@ with a workspace-inherited version can't be loaded.
 
 ## `ww observe`
 
-Observes a trait level's `+observe` properties ([Observing properties](api/observing.md)) from introspection
+Observes a trait level's `+observe` properties ([Observing properties](advanced/observe_levels.md)) from introspection
 alone, no generated code needed (TOOL-11, the same dynamic client [Python](advanced/python_observing.md) uses):
 
 ```
@@ -318,10 +318,10 @@ Ctrl+C to stop
 `<path>` is dotted/indexed (`motor`, `bank[0]`), empty for the API root. Without `--rate` every observable property
 is asked for on-change; with it, all of them periodically at that rate (milliseconds). Prints each update's present
 values, the measured update rate and the link bytes/s it costs, until Ctrl+C. See
-[Observing properties](api/observing.md#the-host-side) for the host-side model this reuses.
+[Observing properties](advanced/observe_levels.md) for the host-side model this reuses.
 
 `--samples MS` observes every sample of the level's `+batched` properties, in batches at most `MS` old
-([Every sample](api/observing.md#every-sample-batched)): one line per sample with its device time in seconds, the
+([Every sample](advanced/every_sample.md)): one line per sample with its device time in seconds, the
 other properties as before.
 
 ```

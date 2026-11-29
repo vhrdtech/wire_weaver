@@ -43,7 +43,7 @@ reads such a request as `RequestKind::Unknown` (`StreamSideband::Unknown`) and t
   (send the `ww_self::ApiBundle` of the addressed resource), `StreamOpen { resume, args }` (open a
   [counted or reliable stream](../api/stream_reliability.md), optionally resuming a `StreamCursor`),
   `Observe { cfg }` (how a trait level's properties are sent, see [below](#observing-properties) and
-  [Observing properties](../api/observing.md)). Arguments and written values travel as `TailBytes<'i>` - already
+  [Observing properties](../advanced/observe_levels.md)). Arguments and written values travel as `TailBytes<'i>` - already
   ShrinkWrap-serialized by the generated code on either end, opaque to this crate.
 * `MultiIndex<'i>` / `MultiArgs<'i>` - which resources a multi-request covers (`Range`, a `List` of
   `ResourceIndex`es, or `Mask32`; `Range` holds plain `UNib32`s, as a range in the API model holds only plain
@@ -95,7 +95,7 @@ the value up front and calling `.to_ww_bytes()`.
 The `observe` module (API-38) is the protocol for sending a trait level's properties at the rates a host asks for,
 any subset of them in one event. A level is one trait (the root API or a `ww_impl!` trait), addressed by its path;
 its properties are named by their resource index within the level, as in the introspection data. Only properties
-declared with `+observe` can be observed. See [Observing properties](../api/observing.md) for the device/host APIs
+declared with `+observe` can be observed. See [Observing properties](../advanced/observe_levels.md) for the device/host APIs
 built on this protocol and the full wire-format picture; this section is the raw types.
 
 * `ObserveRequest<'i>` - body of `RequestKind::Observe`: `entries` (an `ObserveEntry { index, mode }` per

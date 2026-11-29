@@ -64,9 +64,11 @@ mod tests {
             ) -> RpcResult<()> {
                 if let Some((_, t)) = self.players.iter_mut().find(|(id, _)| *id == player) {
                     *t = title;
+                    // --8<-- [start:mark]
                     self.mark_changed_media_players_playback_title(
                         ww_client_server::resource_path([player]),
                     );
+                    // --8<-- [end:mark]
                 }
                 RpcResult::Ready(())
             }
@@ -88,7 +90,9 @@ mod tests {
             ) -> RpcResult<()> {
                 self.players.retain(|(id, _)| *id != player);
                 self.player_ids.retain(|id| id.0 != player);
+                // --8<-- [start:removed]
                 self.element_removed_media_players(ww_client_server::resource_path([player]));
+                // --8<-- [end:removed]
                 RpcResult::Ready(())
             }
 
@@ -171,8 +175,10 @@ mod tests {
                 server = true, no_alloc = false, use_async = true,
                 method_model = "_=immediate",
                 property_model = "zoom=value_on_changed, _=get_set",
+                // --8<-- [start:elements]
                 // two elements of a level observed at a time
                 observe_elements = 2,
+                // --8<-- [end:elements]
             );
         }
 
@@ -417,6 +423,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn removed_element_ends_its_observers() {
         let b = start("observe_arrays/removed").await;
+        // --8<-- [start:host]
         let mut five = b
             .client
             .media()
@@ -442,6 +449,7 @@ mod tests {
         assert_eq!(recv(&mut five).await, ObserveEvent::Ended);
         let closed = tokio::time::timeout(WAIT, five.recv_event()).await.unwrap();
         assert!(matches!(closed, Err(StreamError::Closed)), "{closed:?}");
+        // --8<-- [end:host]
         let e = five.configure(Default::default()).await.expect_err("ended");
         assert!(matches!(e, Error::User(_)), "{e:?}");
         // the other element goes on

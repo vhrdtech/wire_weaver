@@ -527,3 +527,38 @@ name = "capture"
 forms = ["captures"]
 short = "A recording of a device's link traffic that the hub makes while programs ask it to."
 chapter = "../advanced/hub_captures/"
+
+[[term]]
+name = "trait level"
+forms = ["trait levels"]
+short = "The root trait of an API, or one trait nested in it with `ww_impl!`: what one observe request names and one update carries."
+chapter = "../advanced/observe_levels/"
+
+[[term]]
+name = "observe budget"
+forms = ["observe budgets"]
+short = "The bytes per second an observed level's updates may take, granted by the device and kept with a token bucket."
+chapter = "../advanced/observe_budget/"
+
+[[term]]
+name = "batched property"
+forms = ["batched properties"]
+short = "A property marked `+observe+batched`, whose every sample a host may ask for, sent in batches instead of one update per value."
+chapter = "../advanced/every_sample/"
+
+[[term]]
+name = "batch"
+forms = ["batches"]
+short = "Samples or stream items a device collects and sends together in one event, as a compressed `Series`."
+chapter = "../advanced/every_sample/"
+
+[[term]]
+name = "observe cells"
+short = "A ring of atomics an interrupt writes a level's samples into value by value, read later by `poll_properties`."
+chapter = "../advanced/observe_cells/"
+
+[[term]]
+name = "running totals"
+forms = ["running total"]
+short = "Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had."
+chapter = "../advanced/totals/"

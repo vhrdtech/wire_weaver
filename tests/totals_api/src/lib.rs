@@ -5,6 +5,7 @@
 use ww_api::prelude::*;
 use ww_si::{Fixed, prefix::One};
 
+// --8<-- [start:api]
 #[ww_api_root]
 #[effect(edit)]
 trait Pointer {
@@ -13,6 +14,7 @@ trait Pointer {
     /// Scrolls by the change of the totals since the last write applied.
     sink!(scroll: Totals<Detents>);
 }
+// --8<-- [end:api]
 
 ww_si::unit! {
     /// A logical pixel, a counted base of this crate.
@@ -27,6 +29,7 @@ pub type Px = Fixed<Pixel, One, i32>;
 /// A number of scroll wheel notches.
 pub type Detents = Fixed<Detent, One, i32>;
 
+// --8<-- [start:delta]
 /// A pointer move: how far right and down.
 #[derive_shrink_wrap(
     borrowed,
@@ -54,3 +57,4 @@ impl Accumulate for Delta {
         }
     }
 }
+// --8<-- [end:delta]

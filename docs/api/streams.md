@@ -189,7 +189,7 @@ A plain sink's writes are sent without a request id: the device sends nothing ba
 plain sink needs no opening, `send()` works right away; `open()` and `close()` send the `Open` and `Close` sideband,
 which reach the device's `sideband_<name>` handler, for devices that want to know.
 
-A plain sink of [running totals](totals.md) (`sink!(motion: Totals<Delta>)`) loses no change on a lossy link: each
+A plain sink of [running totals](../advanced/totals.md) (`sink!(motion: Totals<Delta>)`) loses no change on a lossy link: each
 write carries the sum of all changes so far, so the next write brings what a lost one had.
 
 ## Flow control
@@ -239,7 +239,7 @@ Reliable streams can't be in arrays yet: `poll_streams` refuses them with a comp
 
 An `ro` or `rw` property sends its changes as stream data on its own path:
 `stream_data_ser().<property>_send(&value, out)` on the device, `observe_<property>()` on the host, a plain
-`Stream<T>`. See [Observing properties](observing.md), superseded by `+observe` for properties that have it.
+`Stream<T>`. See [Observing properties](../advanced/observe_levels.md), superseded by `+observe` for properties that have it.
 
 ## More on streams
 
@@ -247,7 +247,7 @@ An `ro` or `rw` property sends its changes as stream data on its own path:
 - [Stream delivery](stream_reliability.md): what counted and reliable streams guarantee, sessions, timestamps.
 - [Stream stores](stream_stores.md): where a reliable stream keeps its data (RAM, SD card, flash).
 - [Credit sinks and sideband](credit_sinks.md): flow control into the device, the sideband channel.
-- [Running totals](totals.md): pointer, scroll or jog dial changes over a lossy link, without resends.
+- [Running totals](../advanced/totals.md): pointer, scroll or jog dial changes over a lossy link, without resends.
 - [Stream protocol](stream_protocol.md): the bytes on the wire, acknowledgements, the `ww_stream` crate.
-- [Batching](batching.md): a plain, counted or reliable stream of a `series` type can opt into sending samples in
+- [Batching](../advanced/batched_streams.md): a plain, counted or reliable stream of a `series` type can opt into sending samples in
   `Series` batches instead of one item per event.

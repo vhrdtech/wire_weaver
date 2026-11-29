@@ -132,9 +132,15 @@ nav = [
             },
             { "Streams and observing" = [
                     "api/streams.md",
-                    "api/observing.md",
-                    "api/batching.md",
-                    { "Running totals" = "api/totals.md" },
+                    "advanced/observe_levels.md",
+                    "advanced/observe_budget.md",
+                    "advanced/observe_device.md",
+                    "advanced/observe_arrays.md",
+                    "advanced/every_sample.md",
+                    "advanced/observe_cells.md",
+                    "advanced/batched_streams.md",
+                    "advanced/batching_inside.md",
+                    "advanced/totals.md",
                     "api/stream_compression.md",
                     "examples/motor_demo.md"
                 ]

@@ -1,0 +1,7 @@
+one update: 21 samples of speed, 72 B
+   589.000 ms  129056 mrad/s
+   590.000 ms  128788 mrad/s
+   591.000 ms  128565 mrad/s
+   592.000 ms  128279 mrad/s
+  ...
+60 ms: 3 updates, 63 samples of each value, 210 B

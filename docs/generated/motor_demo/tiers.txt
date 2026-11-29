@@ -1,0 +1,22 @@
+foc: 40000 B/s granted
+control: 20000 B/s granted
+
+ 600.000 ms  telemetry  16 B  time 0.6 s
+ 600.040 ms  foc        25 B  i_q 0.072 A, phase 1.404358 rad
+ 600.040 ms  control    19 B  speed 1214.3 rpm
+ 601.040 ms  foc        25 B  i_q 0 A, phase 2.295601 rad
+ 602.040 ms  foc        25 B  i_q 0.093 A, phase 3.186844 rad
+ 603.040 ms  foc        25 B  i_q 0.037 A, phase 4.07272 rad
+ 604.040 ms  foc        25 B  i_q -0.045 A, phase 4.958592 rad
+ 605.040 ms  foc        25 B  i_q -0.153 A, phase 5.844468 rad
+ 606.040 ms  foc        25 B  i_q 0.091 A, phase 0.447154 rad
+ 607.040 ms  foc        25 B  i_q -0.067 A, phase 1.327663 rad
+ 608.040 ms  foc        25 B  i_q -0.148 A, phase 2.213534 rad
+ 609.040 ms  foc        25 B  i_q -0.043 A, phase 3.099406 rad
+ 610.040 ms  foc        25 B  i_q 0.005 A, phase 3.979911 rad
+ 610.040 ms  control    19 B  speed 1204.6 rpm
+...
+
+foc        1000 updates/s   25000 B/s  missed 0
+control     100 updates/s    1910 B/s  missed 0
+telemetry    50 updates/s     800 B/s  missed 0

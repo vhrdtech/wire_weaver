@@ -2988,7 +2988,12 @@ Unicast Data0 to one node over the same bus is TR-6.
   (`docs/basic/errors.md`, `effects.md`, `test_bench.md`, `settings.md`), on the bench supply (EX-19) and the
   settings example (EX-15), with four hand-drawn figures, outputs from `examples/bench_supply/tests/it/book.rs`,
   `examples/bench_supply_py` (its scripts and its pytest bench's outcomes) and `settings_reboot`; `api/errors.md`,
-  `api/metadata.md` and `api/settings.md` are the Advanced halves. Missing: the other chapters of the outline.
+  `api/metadata.md` and `api/settings.md` are the Advanced halves. Advanced 2.20 to 2.23, observing and batching
+  (`docs/advanced/observe_levels.md`, `observe_budget.md`, `observe_device.md`, `observe_arrays.md`,
+  `every_sample.md`, `observe_cells.md`, `batched_streams.md`, `batching_inside.md`, `totals.md`), and 2.26 the motor
+  controller (`docs/examples/motor_demo.md`), on the motor demo (EX-26), with `observe_tiers.svg` and `batched.svg`
+  drawn by `examples/motor_demo/tests/it/book_tiers.rs` and `book_samples.rs`; they replace `api/observing.md`,
+  `api/batching.md` and `api/totals.md`. Missing: the other chapters of the outline.
 
 ## Testing, CI and performance (`TEST`)
 

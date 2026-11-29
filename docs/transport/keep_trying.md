@@ -83,7 +83,7 @@ The ping finds a link whose other end is gone when the medium fails on it (a TCP
 silent one (a phone that left the Wi-Fi without a word) goes at the peer timeout, 10 s without a word from the
 device, as before. Either way the lost link is then reconnected as usual. A stopped attempt is not an
 `AttemptFailed`; the new one comes as `Connecting { attempt }` with the next number.
-`TotalsSender::retry_now()` reaches the connection its `run` sends on ([running totals](../api/totals.md)).
+`TotalsSender::retry_now()` reaches the connection its `run` sends on ([running totals](../advanced/totals.md)).
 
 ## Events and state
 

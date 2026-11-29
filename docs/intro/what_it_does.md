@@ -122,7 +122,7 @@ budget of bytes per second that the device grants. Streams can send values in ba
 compress series of samples. Counted streams tell the host when an item was lost.
 
 - [Watching a value](../basic/observing.md) is the Basic chapter.
-- [Observing in depth](../api/observing.md), [batching](../api/batching.md) and the
+- [Observing in depth](../advanced/observe_levels.md), [batching](../advanced/batched_streams.md) and the
   [motor controller](../examples/motor_demo.md) cover the rest.
 
 ## Beyond one device and one host

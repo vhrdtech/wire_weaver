@@ -17,7 +17,7 @@ their own than the Basic ones, so you can read the one you need. Every page in t
 |---|---|
 | [Types in depth](../serdes/size_assumptions.md) | Size assumptions, special types, `Series`, layouts, and reading the wire format from C. |
 | [The API in depth](../api/arrays.md) | Arrays, handlers, large messages, optional items, several requests at once, metadata and introspection. |
-| [Streams and observing](../api/observing.md) | Observing values at rate, batching, running totals and compression, shown on a motor controller. |
+| [Streams and observing](observe_levels.md) | Observing values at rate, batching, running totals and compression, shown on a motor controller. |
 | [Settings and flash](../api/settings.md) | Settings kept across a reboot, and flash that survives a power cut. |
 | [In a process, a service, a slot](in_process.md) | The same API as a plain Rust trait, as a service on the PC, and mounted from elsewhere. |
 | [Units in depth](../std_library/units_in_the_model.md) | Units in the API model, points, indices, rounding, magnitudes, run-time units, numbers, dates and versions. |

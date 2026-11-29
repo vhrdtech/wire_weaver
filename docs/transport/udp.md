@@ -189,7 +189,7 @@ Nothing is retransmitted:
 - if the device goes away silently, the peer timeout ends the session.
 
 Keep messages that must not be lost small enough to fit in one datagram, or use [WebSocket](websocket.md) if the
-device can run TCP. Changes that add up (a pointer, a scroll wheel) go as [running totals](../api/totals.md): a lost write
+device can run TCP. Changes that add up (a pointer, a scroll wheel) go as [running totals](../advanced/totals.md): a lost write
 loses nothing.
 
 ## Wire format

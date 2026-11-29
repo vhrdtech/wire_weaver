@@ -105,15 +105,54 @@ nav = [
     { "Advanced" = [
             "advanced/index.md",
             { "Types in depth" = [
-                    "types.md",
                     "serdes/derive.md",
                     { "Size assumptions" = "serdes/size_assumptions.md" },
-                    "serdes/special_types.md",
-                    "serdes/series.md",
-                    "serdes/layouts.md",
-                    "serdes/showcase.md",
-                    "serdes/use_cases.md",
-                    "c.md"
+                    { "Types in an API" = [
+                            "advanced/generic_types.md",
+                            "advanced/bounded_values.md",
+                            "advanced/recursive_types.md",
+                            "advanced/types_from_crates.md"
+                        ]
+                    },
+                    { "Special types" = [
+                            "serdes/special_types.md",
+                            "serdes/tail_size.md",
+                            "serdes/array_types.md",
+                            "serdes/in_place_lists.md",
+                            "serdes/sparse_slots.md"
+                        ]
+                    },
+                    { "Layouts" = [
+                            "serdes/layouts.md",
+                            "serdes/fixed_layout.md",
+                            "serdes/head_tail.md",
+                            "serdes/sparse.md"
+                        ]
+                    },
+                    { "Series" = [
+                            "serdes/series.md",
+                            "serdes/series_sizes.md",
+                            "serdes/series_store.md"
+                        ]
+                    },
+                    { "Showcase" = [
+                            "serdes/showcase.md",
+                            "serdes/showcase_flags.md",
+                            "serdes/showcase_borrow.md"
+                        ]
+                    },
+                    { "Use cases" = [
+                            "serdes/use_cases.md",
+                            "serdes/use_cases_frames.md",
+                            "serdes/use_cases_gossip.md"
+                        ]
+                    },
+                    { "ShrinkWrap in C" = [
+                            "c.md",
+                            "advanced/c_readers.md",
+                            "advanced/c_requantize.md"
+                        ]
+                    }
                 ]
             },
             { "The API in depth" = [
@@ -235,7 +274,8 @@ nav = [
             { "Inside shrink_wrap" = [
                     "serdes/wire_format.md",
                     "serdes/conformance.md",
-                    "serdes/code_size.md"
+                    "serdes/code_size.md",
+                    "serdes/series_cost.md"
                 ]
             },
             { "What it costs" = [

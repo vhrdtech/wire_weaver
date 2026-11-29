@@ -72,7 +72,7 @@ every byte, but the API model then describes a different type (named instead of 
 reports as breaking. A unit struct (`struct Marker;`) can get fields with defaults later, named or not.
 
 **Some fields are part of the layout.** A `TailSize<N>` field (see
-[wire format](../serdes/special_types.md#tailsizen-the-size-of-the-rest-of-a-value)) is part of the layout like a
+[wire format](../serdes/tail_size.md)) is part of the layout like a
 `Sized` field: adding, removing or moving it, or changing `N`, breaks compatibility; fields after it evolve as usual,
 and old readers skip what newer writers append.
 
@@ -104,7 +104,7 @@ changed the answer's bytes.
 
 ### Maximum lengths: `MaxLen<T, N>`
 
-A [`MaxLen<T, N>`](../types.md#bounded-lists-and-strings-maxlent-n) has the same bytes as `T`, so a bound never
+A [`MaxLen<T, N>`](../advanced/bounded_values.md#bounded-lists-and-strings-maxlent-n) has the same bytes as `T`, so a bound never
 changes the wire, only which values the reader accepts (a longer one is an error, never truncated). Whether a change
 is compatible depends on what the old version writes:
 
@@ -208,7 +208,7 @@ parameters are compared by position and kind:
 
 ### Sparse structs
 
-A [`sparse` struct](../serdes/layouts.md#sparse-a-struct-of-optional-fields) (DER-13) has a slot per field, all of
+A [`sparse` struct](../serdes/sparse.md) (DER-13) has a slot per field, all of
 them `Option<T>`:
 
 * New fields can be appended after the last slot, without `#[default]`: older data reads them as `None`, older

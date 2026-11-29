@@ -193,11 +193,13 @@ mod tests {
     use server::api_impl;
     use std_client::StdClient;
 
+    // --8<-- [start:request_fits]
     // The largest `write` request fits the device's message buffer, checked at compile time.
     const _: () = assert!(matches!(
         api_impl::WRITE_REQUEST_MAX_LEN,
         Some(len) if len <= tests_common::MAX_MESSAGE_LEN
     ));
+    // --8<-- [end:request_fits]
 
     fn new_server() -> (server::Server, Arc<Mutex<SharedTestData>>) {
         let data = Arc::new(Mutex::new(SharedTestData::default()));

@@ -15,7 +15,7 @@ their own than the Basic ones, so you can read the one you need. Every page in t
 
 | Chapter | What it teaches |
 |---|---|
-| [Types in depth](../serdes/size_assumptions.md) | Size assumptions, special types, `Series`, layouts, and reading the wire format from C. |
+| [Types in depth](../serdes/derive.md) | Derive in depth, size assumptions, types in an API, special types, layouts, `Series`, the showcase, use cases, and reading the wire format from C. |
 | [The API in depth](../api/arrays.md) | Arrays, handlers, large messages, optional items, several requests at once, metadata and introspection. |
 | [Streams and observing](../api/observing.md) | Observing values at rate, batching, running totals and compression, shown on a motor controller. |
 | [Settings and flash](../api/settings.md) | Settings kept across a reboot, and flash that survives a power cut. |

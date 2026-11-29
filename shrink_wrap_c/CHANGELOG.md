@@ -3,6 +3,7 @@
 ### 📚 Documentation
 
 - A README.
+- The C examples of the book are built and run by `tests/book.rs`, which writes their output for the pages.
 
 ### 🐛 Fixes
 

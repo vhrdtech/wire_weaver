@@ -4,6 +4,7 @@
 
 use ww_api::prelude::*;
 
+// --8<-- [start:recursive_trait]
 #[ww_api_root]
 #[effect(edit)]
 trait Recursive {
@@ -14,7 +15,9 @@ trait Recursive {
     property!(rw tree: Tree<'i>);
     stream!(exprs: Expr<'i>);
 }
+// --8<-- [end:recursive_trait]
 
+// --8<-- [start:recursive_expr]
 /// An integer expression
 #[derive_shrink_wrap(
     borrowed,
@@ -31,10 +34,13 @@ pub enum Expr<'i> {
     Neg(RefBox<'i, Expr<'i>>),
     Lit(i32),
 }
+// --8<-- [end:recursive_expr]
 
+// --8<-- [start:recursive_tree]
 /// A labelled tree, children in a list
 #[derive_shrink_wrap(borrowed, owned(feature = "std"), derive(Debug, PartialEq, Clone))]
 pub struct Tree<'i> {
     pub label: &'i str,
     pub children: RefVec<'i, Tree<'i>>,
 }
+// --8<-- [end:recursive_tree]

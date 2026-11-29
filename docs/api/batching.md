@@ -34,7 +34,7 @@ trait Sensors {
 
 `batched` goes next to `reliable`/`counted` in `#[stream(..)]`'s argument list, or as its own `#[batched]`
 attribute above a plain or `#[counted]` `stream!`. `Sample`/`Frame` need `#[derive_shrink_wrap(.., series)]` (see
-[which `T`](../serdes/series.md#which-t)); a timed stream's item becomes `ww_si::Timed<Sample>` on the wire, so the
+[which `T`](../serdes/series.md#which-types-can-be-items)); a timed stream's item becomes `ww_si::Timed<Sample>` on the wire, so the
 API crate needs `ww_si`. A type without a series size bound (a string, a byte list, an opaque field) is a compile
 error on `batched`.
 
@@ -58,7 +58,7 @@ The item is then `Timed<Sample, DeviceMillis<u32>>`, and the time point is part 
 The stream field's type becomes `ww_stream::batch::Batched<Sink, Timed<Sample>, N>` (or `Batched<Sink, Frame, N>`
 untimed), built as `Batched::new(sink, policy)` from the same `Sink` an unbatched stream would use - `Plain`,
 `Counted`, or `Reliable<Store>` (see [Counted and reliable streams](counted_streams.md)) - and a
-[`SeriesPolicy`](../serdes/series.md#cpu-and-flash-on-an-mcu), `ww_stream::batch::DEFAULT_POLICY` usually. `N` is
+[`SeriesPolicy`](../serdes/series_cost.md), `ww_stream::batch::DEFAULT_POLICY` usually. `N` is
 the batch size (`DEFAULT_BATCH` = 32), a compile-time constant of the server, not part of the API.
 
 ```rust
@@ -136,7 +136,7 @@ batch would seal, its items are lost instead (`Seal::Lost`) and the store starts
 
 The event loop gives the batcher a byte budget per event (`set_budget`); the producer seals at the most items that
 estimate allows, so the batch it hands over always fits. Two estimates, the bigger one wins: the worst case
-(`Series::max_bytes`, from the type's [size bounds](../serdes/series.md#size-bounds) - always safe, but usually far
+(`Series::max_bytes`, from the type's [size bounds](../serdes/series_sizes.md#the-most-a-batch-can-take) - always safe, but usually far
 from what real data takes) before anything has been encoded, and after that, the last batch's measured bytes per
 item with a margin (aimed at 80% of the budget) - real data is almost always much smaller than the worst case, so
 this measured limit quickly lets through far more than `N` would need. A sealed batch that still turns out bigger
@@ -150,7 +150,7 @@ doesn't fit the level's [`Outbox`](#the-store) is dropped, oldest first, and cou
 
 ### The store
 
-A `Batcher<T, N>`'s two stores are `T::Store<N>` ([`SeriesStore`](../serdes/series.md#collecting-items-on-a-device-seriesstore),
+A `Batcher<T, N>`'s two stores are `T::Store<N>` ([`SeriesStore`](../serdes/series_store.md),
 SW-62): a struct of arrays, one per leaf field, with no padding between items - usually less RAM than `[T; N]`
 twice over (`SeriesStore`'s own page has the exact per-item sizes). Encoding writes a sealed batch column by
 column straight from the store's arrays (`write_store_series`, SW-64), and counts its bytes the same way when it has
@@ -180,7 +180,7 @@ one that seals a due batch about 143. No interrupt is masked either way (`LDREX`
 without compare-exchange).
 
 Encoding is where the cost scales with batch size - see [`Series`: CPU and flash on an
-MCU](../serdes/series.md#cpu-and-flash-on-an-mcu) for the measured table (per-item instructions and flash by
+MCU](../serdes/series_cost.md) for the measured table (per-item instructions and flash by
 codec, Cortex-M3/M4F/M7, after SW-63's rework of the column writers: a fixed codec at n = 32 costs about 341
 instructions per item on a Cortex-M3, 2.4-6.9x less than before it, and `DeltaPacked` (the `no_std` default,
 delta-packed residuals and XOR floats, chosen at compile time) links only its own codecs - about 15 KB of flash on
@@ -261,7 +261,7 @@ level also seals the level's properties together: `control` sends 48 updates/s, 
 The flip side: an unbatched `ww_si` quantity (prefix + storage tag + the integer) is bigger on the wire than a bare
 `f32`, and with no series to amortize it across, every value pays that cost alone - a single update of one
 quantity already costs more than the same `f32` would. Quantities only pay off once they're batched into a
-`Series`; see [`Series`: integer storage](../serdes/series.md#integer-storage-beats-floats) for the general case,
+`Series`; see [`Series`: integer storage](../serdes/series_sizes.md#integers-beat-floats) for the general case,
 and the gain above for what it looks like once they are.
 
 ## Compatibility

@@ -172,7 +172,7 @@ under its name (`status.Fault.code`), tuple and array elements under their posit
 numbers is under `""`. An enum also gives the variant of each item under its own path, an `Option` is transparent.
 Numbers and bools get their dtype, other leaves (strings, lists, `#[series(opaque)]` fields) are object arrays. A
 leaf some items don't have (in another variant, or `None`) is a masked array (`numpy.ma`). See
-[`Series<T>`](serdes/series.md#introspection-and-dynamic-clients).
+[`Series<T>`](serdes/series.md#reading-it-without-the-type).
 
 ## Log files: `wire_weaver.logring`
 

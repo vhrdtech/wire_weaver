@@ -28,15 +28,17 @@ trait Generics {
     property!(rw voltage: Volt);
     property!(rw timed_voltage: Timed<Volt>);
     property!(rw sample: Sample<u8>);
+// --8<-- [start:niched]
     /// A ratio with 0xFF as its niche, the storage left to the default
     property!(rw niched: Niched<Fixed<Ratio, One, u8, Range<0, 100>>, Null<0xFF>>);
     /// The same value back, the storage written out
     fn niched_spelled(
         n: Niched<Fixed<Ratio, One, u8, Range<0, 100>>, Null<0xFF>, u8>,
     ) -> Niched<Fixed<Ratio, One, u8, Range<0, 100>>, Null<0xFF>>;
+// --8<-- [end:niched]
 }
 
-/// A value of the unit `U`, a stand-in for `ww_si::Quantity<U>`: the unit is only in the type (`PhantomData`, DER-15)
+/// A value of the unit `U`, a stand-in for `ww_si::Quantity<U>`: the unit is only in the type
 #[derive_shrink_wrap(
     borrowed,
     owned(feature = "std"),
@@ -56,7 +58,8 @@ impl<U> Quantity<U> {
     }
 }
 
-/// Unit markers, as `ww_si::units` has them: a marker and the alias of its quantity share a name (API-46)
+// --8<-- [start:aliases]
+/// Unit markers, as `ww_si::units` has them: a marker and the alias of its quantity share a name
 pub mod units {
     /// Volts, a marker without serdes impls
     #[derive(Debug, PartialEq, Clone, Copy)]
@@ -68,7 +71,9 @@ pub type Volt = Quantity<units::Volt>;
 
 /// A generic alias: its parameter goes into the types it names
 pub type Sample<T> = Pair<Window<2>, Reading<T>>;
+// --8<-- [end:aliases]
 
+// --8<-- [start:generic_types]
 #[derive_shrink_wrap(
     borrowed,
     owned(feature = "std"),
@@ -116,3 +121,4 @@ pub struct Outer<const N: usize> {
     pub id: u8,
     pub window: Window<N>,
 }
+// --8<-- [end:generic_types]

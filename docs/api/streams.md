@@ -24,7 +24,7 @@ trait MyDevice {
 Any type the SerDes system supports works as a stream item. Items keep their boundaries: each value sent arrives as
 one value, in order, even when several are packed into one packet on the way. Sending `[1, 2, 3]`, `[4]`, `[5, 6]`
 on `uart_rx` gives the same three slices on the other end. A byte item (`[u8]`, `Vec<u8>`, or
-[`MaxLen<RefVec<'i, u8>, N>`](../types.md#bounded-lists-and-strings-maxlent-n) to bound it) is sent as is, without a
+[`MaxLen<RefVec<'i, u8>, N>`](../advanced/bounded_values.md#bounded-lists-and-strings-maxlent-n) to bound it) is sent as is, without a
 length prefix.
 
 How a recorder lays a stream out on a tape (events at instants, spans with an end, or samples of a series) is

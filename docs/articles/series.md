@@ -78,7 +78,7 @@ trait Sequences {
 ```
 
 Structs, enums with or without data, `Option`, all integers, floats, `bool`, tuples and arrays are in, nested to any
-depth, and so are strings and byte lists, written as runs; [which `T`](../serdes/series.md#which-t) has the exact
+depth, and so are strings and byte lists, written as runs; [which `T`](../serdes/series.md#which-types-can-be-items) has the exact
 list and the few types that aren't yet. One limit for strings: a `Series` carries them anywhere a `Vec` would, but a
 batched stream or observed property needs a size bound per item, and observe cells a fixed-size cell per value,
 which a string doesn't have (see [strings and byte lists](#when-not-to-batch) below).
@@ -310,7 +310,7 @@ loop) fills one while the event loop encodes the other, and sealing swaps them b
 Cortex-M3 a push is about 75 instructions, the push that seals a batch 77, a poll that seals nothing 95. If the spare
 store isn't back from encoding when the next batch seals, that batch is lost and counted, it never blocks the
 producer. RAM for the motor demo's whole `foc` level at 32 samples: 8.4 KB.
-[SeriesStore](../serdes/series.md#collecting-items-on-a-device-seriesstore) and
+[SeriesStore](../serdes/series_store.md) and
 [the store](../api/batching.md#the-store) have the per-type layouts.
 
 When the batch is encoded, each column is written straight from its array in the store, one pass per column, with
@@ -676,7 +676,7 @@ A float column is plain, or the XOR code known from Gorilla: each value XORed wi
 meaningful bits between the leading and trailing zeros, reusing the previous window when it fits. A repeated value is
 one bit. It does what it can, but a noisy float changes most of its mantissa every sample: on the motor demo,
 batching `f32` values only went from 4.57 to 3.42 bytes per value, while the same values as `I32` with a prefix went
-to 1.74. Integers with a prefix were about 60 % of the whole gain. The [showcase](../serdes/showcase.md#compressed-sequences-of-numbers-series)
+to 1.74. Integers with a prefix were about 60 % of the whole gain. The [showcase](../serdes/series.md)
 walks through XOR-coded temperatures bit by bit.
 
 ### How the encoder got 6x faster and 6x smaller

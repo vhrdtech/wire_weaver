@@ -23,7 +23,11 @@ The STM32G0B1's USB pins are PA11 (D-) and PA12 (D+). The Nucleo brings every pi
 morpho headers, CN7 and CN10; the pinout figure of the board's user manual, UM2324, shows where PA11 and PA12 are.
 Connect the breakout's D-, D+ and GND to them, and leave its 5 V unconnected: the ST-LINK cable powers the board.
 
-![The ST-LINK USB connector of the Nucleo goes to the PC for flashing and power; a USB breakout's D-, D+ and GND go to PA11, PA12 and GND, and its cable to the PC for WireWeaver](../figures/nucleo_usb.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/nucleo_usb.svg"
+<figcaption>Two cables to the PC. The ST-LINK flashes and powers the board; the USB breakout on PA11 and PA12 carries
+WireWeaver.</figcaption>
+</figure>
 
 The green user LED LD4 is on PA5. The firmware drives it, so you see each call.
 

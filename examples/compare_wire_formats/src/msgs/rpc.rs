@@ -257,10 +257,10 @@ pub fn message() -> Message {
     let encodings = Encodings {
         plain: &value,
         postcard_tuned: None,
-        ww_plain: value
+        sw_plain: value
             .to_ww_bytes_owned()
             .expect("shrink_wrap encodes the example"),
-        ww_tuned: tuned_value
+        sw_tuned: tuned_value
             .to_ww_bytes_owned()
             .expect("shrink_wrap encodes the example"),
         protobuf: proto_value.encode_to_vec(),

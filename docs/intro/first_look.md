@@ -26,7 +26,11 @@ cd wire_weaver
 The device runs in one terminal and the hosts in others. They meet at a WebSocket address on your PC, as the figure
 shows for one call.
 
-![Terminal 1 runs the simulated device at ws://127.0.0.1:8080/ww; terminal 2 runs ww call led_on, which reaches the led_on handler, and the device prints LED on; terminal 3 runs a Python script against the same address](../figures/first_look.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/first_look.svg"
+<figcaption>Three hosts, one device. Each host runs in a terminal of its own and connects to the same WebSocket address;
+the simulated device prints <code>LED on</code> when one of them calls <code>led_on</code>.</figcaption>
+</figure>
 
 Start the simulated device in the first terminal, and leave it running:
 

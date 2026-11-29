@@ -539,6 +539,9 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `StdUdpSocket` (feature `std`) is the socket for a program on any event loop.
   One-host firmware keeps its size (`UdpConnection`: +120 B code, +88 B rodata on `ww_udp_ncm`)
   (`docs/transport/udp.md#several-hosts-on-one-port`).
+- 📋 **SRV-88 Several hosts on a WebSocket device** — `ww_device::ws` accepts one client at a time, so a firmware
+  on `embassy-net` serves one host over WebSocket while SRV-68 lets it serve several over UDP. A link per accepted
+  TCP socket, up to a count chosen at build time, as `UdpPeers` has a slot per host address.
 - ✅ **SRV-15 Stream stores and backfill** — `ww_stream::store`: what a reliable stream (API-30) keeps until the
   host acknowledges it: `RamRing` (API-30) and `LogStore`, a power-cut safe log on a block device (feature
   `log-store`; `SdMedium` on an `embedded-sdmmc` `BlockDevice` with `sdmmc`, `NorMedium` on an
@@ -1290,6 +1293,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   commented out in `tests/traits`. Its generated code serializes arguments into a fixed 128 byte scratch and
   then calls `.to_vec()`, which isn't `no_std`; it should write into a caller-provided buffer instead. The std
   clients (`std_client`, `trait_client`) already serialize with `to_ww_bytes_owned()` and have no size limit.
+  First users: nodes on a CAN bus that call each other (TR-6, TR-28).
 - ✅ **CLT-15 Multi read/write/call** · `v0.5.x` — servers with `multi_req = true` dispatch `MultiRead`, `MultiCall`
   and `MultiWrite` (`Same` or `Different` args), each index answered on its own (`Either<Error, value>`), and answer
   malformed multi requests with errors instead of panicking (`tests/multi_req`). Client side: generic `MultiRead`/

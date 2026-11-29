@@ -222,8 +222,8 @@ pub fn message() -> Message {
         rows: Encodings {
             plain: &value,
             postcard_tuned: Some(postcard_bytes(&postcard_value)),
-            ww_plain: ww_bytes(&value),
-            ww_tuned: ww_bytes(&tuned_value),
+            sw_plain: ww_bytes(&value),
+            sw_tuned: ww_bytes(&tuned_value),
             protobuf: proto_value.encode_to_vec(),
             flatbuffers: planus::Builder::new().finish(&fb_value, None).to_vec(),
             asn1_closed: uper(&asn1_value),

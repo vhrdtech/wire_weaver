@@ -1,0 +1,7 @@
+DWT cycles per operation on the STM32H725 (540 MHz), warm run (cold in brackets)
+case                                  plain                  Fixed Fixed/plain
+struct encode                 299.1 (309.0)          297.3 (304.4)     0.99x
+struct decode                 213.6 (222.8)          213.1 (215.8)     1.00x
+Series encode                 154.1 (154.2)          154.0 (154.5)     1.00x
+Series decode                 703.5 (721.8)          681.8 (684.9)     0.97x
+range check                       8.8 (9.2)              8.8 (8.8)     1.01x

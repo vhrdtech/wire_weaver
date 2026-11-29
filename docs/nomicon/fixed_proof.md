@@ -38,8 +38,32 @@ twins are the same code, or one is folded into the other, so there `Fixed` is fr
 to measure.
 
 The proof covers code only. It says nothing about the cost of the memory a pointer leads to, or about cache and wait
-states, which can matter only where the code differs. Cycles for the pair that differs have not been measured on a
-board yet.
+states, which can matter only where the code differs. Cycles for the pair that differs are measured on a board below.
+
+## Cycles on silicon
+
+The `Series` decoder at `fw-z` is the one pair whose code differs on the Cortex-M7 too, so it was run on an STM32H725IG
+at 540 MHz with the caches on, with the cycle counter (DWT `CYCCNT`), together with the other pairs. Warm run first,
+cold run in brackets, at `fw-z`:
+
+```console
+--8<-- "docs/generated/measured/units_cycles_fw_z.txt"
+```
+
+At `fw-3`, where the proof found the code identical for `Series` and different for the structs:
+
+```console
+--8<-- "docs/generated/measured/units_cycles_fw_3.txt"
+```
+
+- The `Fixed` decoder is not slower: 681.8 cycles per item against 703.5, 3 % fewer, though its code is 24 bytes
+  longer. The instruction count is the same for both (660.8).
+- No pair is slower than its twin by more than 1 % outside the cache effects of the first run. `Series` encode and the
+  range check are the same code and the same cycles. The struct pairs, whose code differs, are within 1 %.
+- Layout moves a number more than `Fixed` does. The same sources linked with one more instruction after the measured
+  part gave 747.4 and 720.2 cycles for the two `Series` decoders, 6 % more, with the same 4 % gap. A pair of this size
+  does not show a cost of `Fixed`; it shows where the linker put the functions. The same ELF gives the same cycles on
+  every run.
 
 ## The first result
 

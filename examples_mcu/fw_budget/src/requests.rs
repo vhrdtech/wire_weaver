@@ -19,6 +19,8 @@ const CYCLES_BIN: &str = "stm32h725ig-dispatch-cycles";
 pub struct Probe<'a> {
     pub chip: &'a str,
     pub host: Option<&'a str>,
+    /// `VID:PID` of the debug probe.
+    pub probe: Option<&'a str>,
 }
 
 pub fn run(
@@ -26,54 +28,25 @@ pub fn run(
     filter: &Filter,
     qemu_dir: &Path,
     qemu_host: Option<&str>,
+    qemu: bool,
     probe: Option<Probe>,
 ) -> Res<()> {
     for (profile, async_) in filter.pairs(&PROFILES) {
         let mode = if async_ { "use_async" } else { "sync" };
-        eprintln!("building {BIN} for {TARGET} at {profile}, {mode}");
-        let mut cmd = cargo(qemu_dir);
-        cmd.args([
-            "build",
-            "--profile",
-            profile,
-            "--target",
-            TARGET,
-            "--bin",
-            BIN,
-        ]);
-        if async_ {
-            cmd.args(["--features", "flash-async"]);
-        }
-        if !cmd.status()?.success() {
-            return Err(format!("cargo build of {BIN} failed").into());
-        }
-        let elf = qemu_dir.join("target").join(TARGET).join(profile).join(BIN);
-        eprintln!("running {BIN} under QEMU");
-        let text = qemu_icount(root, &elf, qemu_host)?;
-        let costs = parse_icount(&text)?;
-        println!(
-            "\n{TARGET} (Cortex-M3 under QEMU), {profile}, {mode}: instructions per request, warm run (cold in brackets)"
-        );
-        if let Some(bytes) = text.lines().find_map(|l| l.strip_prefix("future bytes=")) {
-            println!("  the future of process_request_bytes: {bytes} B");
-        }
-        for c in &costs {
-            let reply = text
-                .lines()
-                .find_map(|l| l.strip_prefix(&format!("{} | ", c.label)))
-                .and_then(|l| l.split_once(" reply=").map(|(head, _)| head))
-                .unwrap_or("");
-            println!(
-                "  {:<34} {:>6} ({:>6})  {reply}",
-                c.label,
-                c.warm / c.ops,
-                c.cold / c.ops
-            );
+        if qemu {
+            qemu_requests(root, qemu_dir, qemu_host, profile, async_)?;
         }
         if let (Some(probe), false) = (&probe, async_) {
             // the board's release profile is `fw-z`'s; the others change only its opt-level
             let opt_level = profile.strip_prefix("fw-").filter(|o| *o != "z");
-            let cycles = board_cycles_of(root, probe.chip, CYCLES_BIN, opt_level, probe.host)?;
+            let cycles = board_cycles_of(
+                root,
+                probe.chip,
+                CYCLES_BIN,
+                opt_level,
+                probe.host,
+                probe.probe,
+            )?;
             println!(
                 "\nthumbv7em-none-eabihf (STM32H725, Cortex-M7 at 540 MHz, caches on), {profile}, {mode}: DWT cycles per request, warm run (cold in brackets)"
             );
@@ -81,6 +54,58 @@ pub fn run(
                 println!("  {:<34} {:>6} ({:>6})", c.label, c.warm, c.cold);
             }
         }
+    }
+    Ok(())
+}
+
+/// Builds the server at `profile`, runs it under QEMU and prints the instructions of each request.
+fn qemu_requests(
+    root: &Path,
+    qemu_dir: &Path,
+    qemu_host: Option<&str>,
+    profile: &str,
+    async_: bool,
+) -> Res<()> {
+    let mode = if async_ { "use_async" } else { "sync" };
+    eprintln!("building {BIN} for {TARGET} at {profile}, {mode}");
+    let mut cmd = cargo(qemu_dir);
+    cmd.args([
+        "build",
+        "--profile",
+        profile,
+        "--target",
+        TARGET,
+        "--bin",
+        BIN,
+    ]);
+    if async_ {
+        cmd.args(["--features", "flash-async"]);
+    }
+    if !cmd.status()?.success() {
+        return Err(format!("cargo build of {BIN} failed").into());
+    }
+    let elf = qemu_dir.join("target").join(TARGET).join(profile).join(BIN);
+    eprintln!("running {BIN} under QEMU");
+    let text = qemu_icount(root, &elf, qemu_host)?;
+    let costs = parse_icount(&text)?;
+    println!(
+        "\n{TARGET} (Cortex-M3 under QEMU), {profile}, {mode}: instructions per request, warm run (cold in brackets)"
+    );
+    if let Some(bytes) = text.lines().find_map(|l| l.strip_prefix("future bytes=")) {
+        println!("  the future of process_request_bytes: {bytes} B");
+    }
+    for c in &costs {
+        let reply = text
+            .lines()
+            .find_map(|l| l.strip_prefix(&format!("{} | ", c.label)))
+            .and_then(|l| l.split_once(" reply=").map(|(head, _)| head))
+            .unwrap_or("");
+        println!(
+            "  {:<34} {:>6} ({:>6})  {reply}",
+            c.label,
+            c.warm / c.ops,
+            c.cold / c.ops
+        );
     }
     Ok(())
 }

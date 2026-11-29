@@ -7897,18 +7897,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -7987,141 +7975,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../nomicon/flash_harness/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  How flash is measured
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/flash_left_out/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Code a server leaves out
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/flash_dispatcher/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Smaller dispatcher arms
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/flash_reply_paths/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  One copy of each reply path
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/flash_plumbing/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reader and writer code
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../articles/units_budget/" class="md-nav__link">
         
   
@@ -8130,33 +7983,6 @@
     
   
   What Fixed costs on a microcontroller
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/fixed_proof/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Proving Fixed free from the binaries
 
     
   </span>
@@ -10525,7 +10351,7 @@ of its own:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>thermometer<span class="w"> </span>--example<span class="w"> </span>thermometer_sim<span class="w"> </span>--<span class="w"> </span>--udp<span class="w"> </span><span class="m">9000</span>
 </span></code></pre></div>
 <p>It prints <code>thermometer at udp://127.0.0.1:9000</code>. The serving code is <code>simulated_udp()</code> in
-<a aria-describedby="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/examples/thermometer/src/lib.rs"><code>examples/thermometer/src/lib.rs</code></a>:</p>
+<a aria-describedby="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples/thermometer/src/lib.rs"><code>examples/thermometer/src/lib.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// Serves a thermometer on `board` to the one UDP host that talks to `socket` at a time, until `stop` resolves;</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="sd">/// returns what it dropped or refused. A host that starts link setup takes the slot over from the one before it.</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="sd">/// Not `Send`, like [simulated].</span>
@@ -10577,41 +10403,7 @@ and timeouts. Two things differ.</p>
 </ul>
 <h2 id="what-a-lost-datagram-costs">What a lost datagram costs<a class="headerlink" href="#what-a-lost-datagram-costs" title="Permanent link">&para;</a></h2>
 <p>A network drops datagrams now and then, and UDP doesn't resend them. What a drop costs depends on what it carried.</p>
-<figure class="vz-figure" markdown="0">
-<svg class="vz-svg" viewBox="0 0 680 306" width="680" height="306" role="img" xmlns="http://www.w3.org/2000/svg">
-  <title>What a lost UDP datagram costs</title>
-  <desc>Two lanes, the host program and the device. In the first case a request is lost on the way to the device: no reply comes, and the call on the host fails with a timeout. In the second case the device sends three events of a stream and the second is lost: the host gets events 1 and 3, and nothing resends event 2.</desc>
-  <!-- the lanes -->
-  <rect x="110.5" y="10" width="120" height="30" rx="4" class="faint"/>
-  <text x="170.5" y="29.5" text-anchor="middle" class="strong">host program</text>
-  <rect x="450.5" y="10" width="120" height="30" rx="4" class="faint"/>
-  <text x="510.5" y="29.5" text-anchor="middle" class="strong">device</text>
-  <path d="M170.5 40 V276 M510.5 40 V276" class="thin dash"/>
-  <!-- a lost request -->
-  <text x="340" y="62" text-anchor="middle" class="small soft">a request is lost</text>
-  <path d="M171 92 H328" class="accent-line"/>
-  <path d="M333 85 l14 14 M347 85 l-14 14" class="accent-line"/>
-  <text x="250" y="84" text-anchor="middle" class="mono small">request</text>
-  <path d="M170.5 96 V136" class="accent-line"/>
-  <text x="182" y="132" class="accent small">no reply: the call fails with a timeout</text>
-  <!-- a lost stream event -->
-  <text x="340" y="170" text-anchor="middle" class="small soft">a stream event is lost</text>
-  <path d="M510 204 H179" class="line"/>
-  <path d="M171 204 l8 -4 v8 Z" class="line head"/>
-  <text x="340" y="196" text-anchor="middle" class="mono small">event 1</text>
-  <path d="M510 234 H352" class="accent-line"/>
-  <path d="M333 227 l14 14 M347 227 l-14 14" class="accent-line"/>
-  <text x="430" y="226" text-anchor="middle" class="mono small accent">event 2</text>
-  <path d="M510 264 H179" class="line"/>
-  <path d="M171 264 l8 -4 v8 Z" class="line head"/>
-  <text x="340" y="256" text-anchor="middle" class="mono small">event 3</text>
-  <text x="340" y="296" text-anchor="middle" class="small soft">the host gets events 1 and 3; nothing resends event 2</text>
-</svg>
-
-<figcaption>A lost request costs a timeout, which the program sees. A lost stream event is simply missing: nothing
-resends it.</figcaption>
-</figure>
-
+<p><img alt="A lost request makes a call time out; a lost stream event is gone, and the next event arrives as usual" src="../../figures/udp_loss.svg" /></p>
 <ul>
 <li>A lost request or reply makes the call fail with a timeout. The program decides whether to call again.</li>
 <li>A lost event of a stream is gone. The host sees the events before and after it, and nothing resends the missing one.</li>
@@ -10621,7 +10413,7 @@ resends it.</figcaption>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <p><a href="../../transport/udp/">UDP in depth</a> lets several hosts share one device port, and shows how the tests drop datagrams on
 purpose.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/examples/thermometer/src/lib.rs">examples/thermometer/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Client of the thermometer example device ([thermometer_api]), and the device simulated on a PC.</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples/thermometer/src/lib.rs">examples/thermometer/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Client of the thermometer example device ([thermometer_api]), and the device simulated on a PC.</span>
 <span class="sd">//!</span>
 <span class="sd">//! [Thermometer] is the host side: the generated calls, `read_once()`, `write_mode()`, `observe_gain()`,</span>
 <span class="sd">//! `samples()` and the rest. [simulated] runs the device itself, `thermometer_device` on its [SimBoard], over</span>
@@ -10637,7 +10429,7 @@ purpose.</p>
 <span class="k">use</span><span class="w"> </span><span class="n">futures_util</span><span class="p">::</span><span class="n">io</span><span class="p">::{</span><span class="n">AsyncRead</span><span class="p">,</span><span class="w"> </span><span class="n">AsyncWrite</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">thermometer_device</span><span class="p">::</span><span class="n">Thermometer</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">Device</span><span class="p">;</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">use</span><span class="w"> </span><span class="n">thermometer_device</span><span class="p">::{</span><span class="n">Counters</span><span class="p">,</span><span class="w"> </span><span class="n">SimBoard</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">98 more lines in the source</div><div class="vz-card-where">examples/thermometer/src/lib.rs:1-114</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/examples/thermometer/src/lib.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">98 more lines in the source</div><div class="vz-card-where">examples/thermometer/src/lib.rs:1-114</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples/thermometer/src/lib.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10730,7 +10522,7 @@ purpose.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795938298">wire_weaver 0.6.0 · b298f78 · built 2026-11-29 07:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795938854">wire_weaver 0.6.0 · 21518db · built 2026-11-29 07:54 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

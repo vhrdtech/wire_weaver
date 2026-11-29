@@ -7775,18 +7775,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -7865,141 +7853,6 @@
   
   
     <li class="md-nav__item">
-      <a href="./nomicon/flash_harness/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  How flash is measured
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="./nomicon/flash_left_out/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Code a server leaves out
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="./nomicon/flash_dispatcher/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Smaller dispatcher arms
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="./nomicon/flash_reply_paths/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  One copy of each reply path
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="./nomicon/flash_plumbing/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reader and writer code
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="./articles/units_budget/" class="md-nav__link">
         
   
@@ -8008,33 +7861,6 @@
     
   
   What Fixed costs on a microcontroller
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="./nomicon/fixed_proof/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Proving Fixed free from the binaries
 
     
   </span>
@@ -10339,8 +10165,9 @@ instrument, a board on a test bench. It assumes that the firmware is written in 
 <ul>
 <li><strong>APIs written in other languages.</strong> The API is a Rust trait. A C program can read and write the wire format, and
   Python can call any device, but neither can declare an API.</li>
-<li><strong>A device that calls another device.</strong> The client needs the standard library, so it runs on a computer, not in
-  firmware.</li>
+<li><strong>A device that calls another device.</strong> Today the client needs the standard library, so it runs on a computer,
+  not in firmware. A <code>no_std</code> client without an allocator is planned, for example for nodes on a <abbr title="Controller Area Network">CAN</abbr> bus that call
+  each other (<code>CLT-14</code> in <a href="https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md"><code>FEATURES.md</code></a>).</li>
 <li><strong>Data that any tool must read without its type.</strong> ShrinkWrap stores no field names, so a reader needs the type.
   JSON or CBOR suit data that strangers read.</li>
 <li><strong>A stable 1.0.</strong> The crates and the wire format can still change between releases. Each change that breaks
@@ -10430,7 +10257,7 @@ instrument, a board on a test bench. It assumes that the firmware is written in 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795938298">wire_weaver 0.6.0 · b298f78 · built 2026-11-29 07:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795938854">wire_weaver 0.6.0 · 21518db · built 2026-11-29 07:54 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

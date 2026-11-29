@@ -7922,18 +7922,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -8012,141 +8000,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../nomicon/flash_harness/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  How flash is measured
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/flash_left_out/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Code a server leaves out
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/flash_dispatcher/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Smaller dispatcher arms
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/flash_reply_paths/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  One copy of each reply path
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/flash_plumbing/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reader and writer code
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../articles/units_budget/" class="md-nav__link">
         
   
@@ -8155,33 +8008,6 @@
     
   
   What Fixed costs on a microcontroller
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/fixed_proof/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Proving Fixed free from the binaries
 
     
   </span>
@@ -10746,10 +10572,10 @@ frame outside the framer, so a peer with a framer of another generation still re
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>framer generation differs: ours 1, the device&#39;s 2
 </span></code></pre></div>
-<p>The client returns this as <a aria-describedby="vz-card-item-wire-weaver-client-error-incompatiblegenera-f1fc99" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-incompatiblegenera-f1fc99" href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/wire_weaver_client/src/error.rs#L76-L81"><code>wire_weaver_client::Error::IncompatibleGeneration</code></a>, with advice for the host: a device in the field is
+<p>The client returns this as <a aria-describedby="vz-card-item-wire-weaver-client-error-incompatiblegenera-f1fc99" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-incompatiblegenera-f1fc99" href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/error.rs#L76-L81"><code>wire_weaver_client::Error::IncompatibleGeneration</code></a>, with advice for the host: a device in the field is
 stuck with its firmware, a host can be updated. A <code>Hello</code> or <code>DeviceInfo</code> the host can't read at all is
-<a aria-describedby="vz-card-item-wire-weaver-client-error-unknownpeerformat--e6b0be" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-unknownpeerformat--e6b0be" href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/wire_weaver_client/src/error.rs#L89-L89"><code>wire_weaver_client::Error::UnknownPeerFormat</code></a>, with its bytes. A device built before the hello existed gives
-<a aria-describedby="vz-card-item-wire-weaver-client-error-incompatiblelinkve-ae719f" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-incompatiblelinkve-ae719f" href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/wire_weaver_client/src/error.rs#L56-L56"><code>wire_weaver_client::Error::IncompatibleLinkVersion</code></a>.</p>
+<a aria-describedby="vz-card-item-wire-weaver-client-error-unknownpeerformat--e6b0be" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-unknownpeerformat--e6b0be" href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/error.rs#L89-L89"><code>wire_weaver_client::Error::UnknownPeerFormat</code></a>, with its bytes. A device built before the hello existed gives
+<a aria-describedby="vz-card-item-wire-weaver-client-error-incompatiblelinkve-ae719f" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-incompatiblelinkve-ae719f" href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/error.rs#L56-L56"><code>wire_weaver_client::Error::IncompatibleLinkVersion</code></a>.</p>
 <h2 id="how-the-host-runs-a-session">How the host runs a session<a class="headerlink" href="#how-the-host-runs-a-session" title="Permanent link">&para;</a></h2>
 <p>The host's client runs each session as two tasks, one per direction. The sending task drives link setup, decides when
 to send a frame, and sends pings. The receiving task decodes messages, checks the versions, hands replies and stream
@@ -10800,7 +10626,7 @@ link is up means the host program started again without disconnecting: the old s
 <li><a href="../framer/">The framer</a> explains the frames the link messages travel in.</li>
 <li><a href="../follow_reboot/">Following a reboot</a> keeps a host connected while the device starts again.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-link-session-73b3fb" role="tooltip"><strong>link session</strong>: One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout.</div><div class="vz-card vz-card-term" id="vz-card-term-setup-token-1f3c46" role="tooltip"><strong>setup token</strong>: A random, non-zero 64 bit number a host picks per connection and the device echoes in link setup, so that nothing left of a previous session is taken for the new one.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-incompatiblegenera-f1fc99" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/wire_weaver_client/src/error.rs#L76-L81">variant wire_weaver_client::Error::IncompatibleGeneration</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">IncompatibleGeneration</span><span class="w"> </span><span class="p">{</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-link-session-73b3fb" role="tooltip"><strong>link session</strong>: One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout.</div><div class="vz-card vz-card-term" id="vz-card-term-setup-token-1f3c46" role="tooltip"><strong>setup token</strong>: A random, non-zero 64 bit number a host picks per connection and the device echoes in link setup, so that nothing left of a previous session is taken for the new one.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-incompatiblegenera-f1fc99" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/error.rs#L76-L81">variant wire_weaver_client::Error::IncompatibleGeneration</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">IncompatibleGeneration</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sd">/// `framer`, `link`, `shrink_wrap` or `API model`</span>
 <span class="w">    </span><span class="n">layer</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">&#39;</span><span class="nb">static</span><span class="w"> </span><span class="kt">str</span><span class="p">,</span>
 <span class="w">    </span><span class="n">device</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span>
@@ -10808,10 +10634,10 @@ link is up means the host program started again without disconnecting: the old s
 <span class="p">},</span>
 </code></pre></div></div><div class="vz-card-doc"><p>The device's hello (EVO-23) names another generation of a foundation layer: link setup stops there, neither
 side can read the other's messages after it. The device in the field is stuck and the host is not, so the
-advice is always about the host.</p></div><div class="vz-card-where">wire_weaver_client/src/error.rs:76</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/wire_weaver_client/src/error.rs#L76-L81">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-unknownpeerformat--e6b0be" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/wire_weaver_client/src/error.rs#L89-L89">variant wire_weaver_client::Error::UnknownPeerFormat</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">UnknownPeerFormat</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">kind</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">},</span>
+advice is always about the host.</p></div><div class="vz-card-where">wire_weaver_client/src/error.rs:76</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/error.rs#L76-L81">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-unknownpeerformat--e6b0be" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/error.rs#L89-L89">variant wire_weaver_client::Error::UnknownPeerFormat</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">UnknownPeerFormat</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">kind</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">},</span>
 </code></pre></div></div><div class="vz-card-doc"><p>The device answered link setup with bytes this host can't read as a hello or <code>DeviceInfo</code>: firmware of a
-WireWeaver this host doesn't know, or not WireWeaver at all.</p></div><div class="vz-card-where">wire_weaver_client/src/error.rs:89</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/wire_weaver_client/src/error.rs#L89-L89">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-incompatiblelinkve-ae719f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/wire_weaver_client/src/error.rs#L56-L56">variant wire_weaver_client::Error::IncompatibleLinkVersion</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">IncompatibleLinkVersion</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">device</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span><span class="w"> </span><span class="n">host</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">},</span>
-</code></pre></div></div><div class="vz-card-where">wire_weaver_client/src/error.rs:56</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/wire_weaver_client/src/error.rs#L56-L56">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b298f7812e6056f65b16f946055e3ed759f4ba8d/wire_weaver_client/src/error.rs">File on GitHub</a></div></div></div>
+WireWeaver this host doesn't know, or not WireWeaver at all.</p></div><div class="vz-card-where">wire_weaver_client/src/error.rs:89</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/error.rs#L89-L89">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-incompatiblelinkve-ae719f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/error.rs#L56-L56">variant wire_weaver_client::Error::IncompatibleLinkVersion</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">IncompatibleLinkVersion</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">device</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span><span class="w"> </span><span class="n">host</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">},</span>
+</code></pre></div></div><div class="vz-card-where">wire_weaver_client/src/error.rs:56</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/error.rs#L56-L56">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/error.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10904,7 +10730,7 @@ WireWeaver this host doesn't know, or not WireWeaver at all.</p></div><div class
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795938298">wire_weaver 0.6.0 · b298f78 · built 2026-11-29 07:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795938854">wire_weaver 0.6.0 · 21518db · built 2026-11-29 07:54 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -7766,18 +7766,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -7856,141 +7844,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../nomicon/flash_harness/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  How flash is measured
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../nomicon/flash_left_out/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Code a server leaves out
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../nomicon/flash_dispatcher/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Smaller dispatcher arms
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../nomicon/flash_reply_paths/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  One copy of each reply path
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../nomicon/flash_plumbing/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reader and writer code
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../articles/units_budget/" class="md-nav__link">
         
   
@@ -7999,33 +7852,6 @@
     
   
   What Fixed costs on a microcontroller
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../nomicon/fixed_proof/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Proving Fixed free from the binaries
 
     
   </span>
@@ -10921,6 +10747,9 @@ there, with a pointer each under <a href="#dropped-and-superseded">Dropped and s
   <code>StdUdpSocket</code> (feature <code>std</code>) is the socket for a program on any event loop.
   One-host firmware keeps its size (<code>UdpConnection</code>: +120 B code, +88 B rodata on <code>ww_udp_ncm</code>)
   (<code>docs/transport/udp.md#several-hosts-on-one-port</code>).
+- 📋 <strong>SRV-88 Several hosts on a WebSocket device</strong> — <code>ww_device::ws</code> accepts one client at a time, so a firmware
+  on <code>embassy-net</code> serves one host over WebSocket while SRV-68 lets it serve several over UDP. A link per accepted
+  TCP socket, up to a count chosen at build time, as <code>UdpPeers</code> has a slot per host address.
 - ✅ <strong>SRV-15 Stream stores and backfill</strong> — <code>ww_stream::store</code>: what a reliable stream (API-30) keeps until the
   host acknowledges it: <code>RamRing</code> (API-30) and <code>LogStore</code>, a power-cut safe log on a block device (feature
   <code>log-store</code>; <code>SdMedium</code> on an <code>embedded-sdmmc</code> <code>BlockDevice</code> with <code>sdmmc</code>, <code>NorMedium</code> on an
@@ -11678,6 +11507,7 @@ observing), SRV-46 (peer identity).
   commented out in <code>tests/traits</code>. Its generated code serializes arguments into a fixed 128 byte scratch and
   then calls <code>.to_vec()</code>, which isn't <code>no_std</code>; it should write into a caller-provided buffer instead. The std
   clients (<code>std_client</code>, <code>trait_client</code>) already serialize with <code>to_ww_bytes_owned()</code> and have no size limit.
+  First users: nodes on a <abbr title="Controller Area Network">CAN</abbr> bus that call each other (TR-6, TR-28).
 - ✅ <strong>CLT-15 Multi read/write/call</strong> · <code>v0.5.x</code> — servers with <code>multi_req = true</code> dispatch <code>MultiRead</code>, <code>MultiCall</code>
   and <code>MultiWrite</code> (<code>Same</code> or <code>Different</code> args), each index answered on its own (<code>Either&lt;Error, value&gt;</code>), and answer
   malformed multi requests with errors instead of panicking (<code>tests/multi_req</code>). Client side: generic <code>MultiRead</code>/
@@ -13874,7 +13704,7 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795938298">wire_weaver 0.6.0 · b298f78 · built 2026-11-29 07:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795938854">wire_weaver 0.6.0 · 21518db · built 2026-11-29 07:54 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

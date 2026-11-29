@@ -1,5 +1,5 @@
-WireWeaver (plain): len: 29: [40, CA, 99, B6, 9A, 01, 00, 00, C2, EA, 4D, 1F, 04, 6F, FD, 07, C4, 86, 00, 00, 6C, 05, 00, 00, 5F, 00, 0B, 02, 01]
-WireWeaver (tuned): len: 22: [B3, AB, B4, E7, 94, 40, C2, EA, 4D, 1F, 04, 6F, FD, 07, 84, 9B, 08, 8A, 6C, FB, 12, E0]
+ShrinkWrap (plain): len: 29: [40, CA, 99, B6, 9A, 01, 00, 00, C2, EA, 4D, 1F, 04, 6F, FD, 07, C4, 86, 00, 00, 6C, 05, 00, 00, 5F, 00, 0B, 02, 01]
+ShrinkWrap (tuned): len: 22: [B3, AB, B4, E7, 94, 40, C2, EA, 4D, 1F, 04, 6F, FD, 07, 84, 9B, 08, 8A, 6C, FB, 12, E0]
 Postcard: len: 23: [C0, 94, E7, B4, AB, 33, 84, AB, EF, F4, 03, 88, BC, EB, 7F, 88, 9B, 04, EC, 0A, 5F, 0B, 02]
 Postcard (tuned): len: 22: [C0, 94, E7, B4, AB, 33, C2, EA, 4D, 1F, 04, 6F, FD, 07, 88, 9B, 04, EC, 0A, 5F, 0B, 02]
 MessagePack (array): len: 34: [98, CF, 00, 00, 01, 9A, B6, 99, CA, 40, CE, 1F, 4D, EA, C2, CE, 07, FD, 6F, 04, CD, 86, C4, CD, 05, 6C, 5F, 0B, A5, 46, 69, 78, 33, 64]

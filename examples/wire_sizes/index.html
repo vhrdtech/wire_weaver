@@ -7772,18 +7772,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -7862,141 +7850,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../nomicon/flash_harness/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  How flash is measured
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/flash_left_out/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Code a server leaves out
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/flash_dispatcher/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Smaller dispatcher arms
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/flash_reply_paths/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  One copy of each reply path
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/flash_plumbing/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reader and writer code
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../articles/units_budget/" class="md-nav__link">
         
   
@@ -8005,33 +7858,6 @@
     
   
   What Fixed costs on a microcontroller
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../nomicon/fixed_proof/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Proving Fixed free from the binaries
 
     
   </span>
@@ -10703,11 +10529,11 @@ settings that a project which cares about size would pick, and every table row n
 </thead>
 <tbody>
 <tr>
-<td>WireWeaver (plain)</td>
+<td>ShrinkWrap (plain)</td>
 <td><code>#[derive_shrink_wrap]</code> on the plain type, without layout directives</td>
 </tr>
 <tr>
-<td>WireWeaver (tuned)</td>
+<td>ShrinkWrap (tuned)</td>
 <td>The same fields with <a href="../../serdes/derive_reference/">layout directives</a>: <code>#[wire(..)]</code> for narrower or variable-length numbers, smaller discriminants, <code>#[flag]</code>, <code>sparse</code>, and <a href="../../serdes/size_assumptions/">size assumptions</a> on nested types</td>
 </tr>
 <tr>
@@ -10789,10 +10615,10 @@ averaged over the eight messages, with each bar coloured by the format's <code>e
 <text x="40.0" y="77.0" text-anchor="start" class="strong">Schema rules: a later revision adds fields</text>
 <path d="M220.0 82.0 L220.0 170.0" class="thin"/>
 <path d="M279.0 82.0 L279.0 170.0" class="thin dash"/>
-<text x="210.0" y="98.0" text-anchor="end">WireWeaver (tuned)</text>
+<text x="210.0" y="98.0" text-anchor="end">ShrinkWrap (tuned)</text>
 <rect x="220.0" y="86.0" width="59.0" height="14.0" rx="3" class="blue"/>
 <text x="285.0" y="98.0" text-anchor="start">1.00</text>
-<text x="210.0" y="120.0" text-anchor="end">WireWeaver (plain)</text>
+<text x="210.0" y="120.0" text-anchor="end">ShrinkWrap (plain)</text>
 <rect x="220.0" y="108.0" width="76.0" height="14.0" rx="3" class="blue"/>
 <text x="302.0" y="120.0" text-anchor="start">1.29</text>
 <text x="210.0" y="142.0" text-anchor="end">Protobuf</text>
@@ -10851,8 +10677,8 @@ averaged over the eight messages, with each bar coloured by the format's <code>e
 
 <p>The first table lists the bytes per format (rows) and per message (columns):</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>format,rpc_request,telemetry,log_record,firmware_chunk,device_config,gps_fix,can_batch,state_report
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>WireWeaver (plain),30,40,70,271,17,29,80,15
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>WireWeaver (tuned),18,37,65,269,16,22,64,8
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>ShrinkWrap (plain),30,40,70,271,17,29,80,15
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>ShrinkWrap (tuned),18,37,65,269,16,22,64,8
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>Postcard,27,37,65,270,22,23,65,12
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>Postcard (tuned),27,37,65,269,22,22,65,12
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>MessagePack (array),47,49,75,276,21,34,85,43
@@ -10867,15 +10693,15 @@ averaged over the eight messages, with each bar coloured by the format's <code>e
 </span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>ASN.1 UPER (extensible),22,37,67,271,16,26,64,10
 </span></code></pre></div>
 <p>The second table names the smallest encodings of each message and shows the two <code>shrink_wrap</code> rows next to them:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>message,smallest,bytes,wireweaver_plain,wireweaver_tuned
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>rpc_request,WireWeaver (tuned),18,30,18
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>telemetry,WireWeaver (tuned) / Postcard / Postcard (tuned) / ASN.1 UPER (closed) / ASN.1 UPER (extensible),37,40,37
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>log_record,WireWeaver (tuned) / Postcard / Postcard (tuned),65,70,65
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>firmware_chunk,WireWeaver (tuned) / Postcard (tuned),269,271,269
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>device_config,WireWeaver (tuned) / ASN.1 UPER (closed) / ASN.1 UPER (extensible),16,17,16
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>gps_fix,WireWeaver (tuned) / Postcard (tuned),22,29,22
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>can_batch,WireWeaver (tuned) / ASN.1 UPER (closed) / ASN.1 UPER (extensible),64,80,64
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>state_report,WireWeaver (tuned),8,15,8
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>message,smallest,bytes,shrinkwrap_plain,shrinkwrap_tuned
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>rpc_request,ShrinkWrap (tuned),18,30,18
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>telemetry,ShrinkWrap (tuned) / Postcard / Postcard (tuned) / ASN.1 UPER (closed) / ASN.1 UPER (extensible),37,40,37
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>log_record,ShrinkWrap (tuned) / Postcard / Postcard (tuned),65,70,65
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>firmware_chunk,ShrinkWrap (tuned) / Postcard (tuned),269,271,269
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>device_config,ShrinkWrap (tuned) / ASN.1 UPER (closed) / ASN.1 UPER (extensible),16,17,16
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>gps_fix,ShrinkWrap (tuned) / Postcard (tuned),22,29,22
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>can_batch,ShrinkWrap (tuned) / ASN.1 UPER (closed) / ASN.1 UPER (extensible),64,80,64
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>state_report,ShrinkWrap (tuned),8,15,8
 </span></code></pre></div>
 <p>With layout directives, <code>shrink_wrap</code> is the smallest or tied for smallest on all eight messages. It is alone on the
 <abbr title="remote procedure call">RPC</abbr> (remote procedure call) request and on the state report, which consist of small numbers, enums and flags. On the
@@ -10892,8 +10718,8 @@ built for reading in place, with offsets and tables of field positions instead o
 <p>The header of a call in WireWeaver's own protocol: an address (<code>Absolute</code> path, or one of two global forms), a request kind with optional bytes, a sequence number, five flags, three optional bytes and two short strings. It is the one message here designed around <code>shrink_wrap</code>'s strengths: small enums, nibble-sized numbers and flags packed into bits.</p>
 <p>The tuned type uses <code>ww_repr = nib</code> discriminants, <code>UNib32</code> path elements and <code>#[flag]</code> to move the three presence bits next to the five flags. The plain type uses byte discriminants and <code>u32</code> path elements.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>format,bytes,evolution,smallest
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>WireWeaver (plain),30,schema_rules,
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>WireWeaver (tuned),18,schema_rules,yes
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>ShrinkWrap (plain),30,schema_rules,
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>ShrinkWrap (tuned),18,schema_rules,yes
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>Postcard,27,none,
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>Postcard (tuned),27,none,
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>MessagePack (array),47,none,
@@ -10908,8 +10734,8 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>ASN.1 UPER (extensible),22,extension_markers,
 </span></code></pre></div>
 <p>The first 48 bytes of each encoding:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>WireWeaver (plain): len: 30: [D2, 04, 00, 00, 00, 00, 00, 01, 00, 00, 00, 02, 00, 00, 00, 03, 00, AA, BB, CC, 03, 54, CC, 00, 61, 62, 63, 12, 25, 69]
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>WireWeaver (tuned): len: 18: [D2, 04, 00, 12, 03, 00, AA, BB, CC, 03, 2A, CC, 61, 62, 63, 01, 22, 53]
+<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>ShrinkWrap (plain): len: 30: [D2, 04, 00, 00, 00, 00, 00, 01, 00, 00, 00, 02, 00, 00, 00, 03, 00, AA, BB, CC, 03, 54, CC, 00, 61, 62, 63, 12, 25, 69]
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>ShrinkWrap (tuned): len: 18: [D2, 04, 00, 12, 03, 00, AA, BB, CC, 03, 2A, CC, 61, 62, 63, 01, 22, 53]
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>Postcard: len: 27: [D2, 09, 00, 03, 00, 01, 02, 00, 03, AA, BB, CC, 00, 01, 00, 01, 00, 01, CC, 00, 00, 02, 02, 61, 62, 01, 63]
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>Postcard (tuned): len: 27: [D2, 09, 00, 03, 00, 01, 02, 00, 03, AA, BB, CC, 00, 01, 00, 01, 00, 01, CC, 00, 00, 02, 02, 61, 62, 01, 63]
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>MessagePack (array): len: 47: [98, CD, 04, D2, 81, A8, 41, 62, 73, 6F, 6C, 75, 74, 65, 91, 93, 00, 01, 02, 81, A4, 43, 61, 6C, 6C, 91, C4, 03, AA, BB, CC, 95, C2, C3, C2, C3, C2, CC, CC, C0, C0, 92, A2, 61, 62, A1, 63]
@@ -10927,8 +10753,8 @@ built for reading in place, with offsets and tables of field positions instead o
 <p>An inertial sensor sample: a sequence number, a microsecond timestamp, three accelerations, three angular rates, a temperature and a battery voltage. Seven of its values are <code>f32</code>, which no format can make smaller than four bytes.</p>
 <p>The tuned type writes the timestamp as <code>UVlq64</code> and the battery voltage in 12 bits with <code>U12</code>. The sequence number stays a <code>u16</code>, because a counter uses its whole range. The floats stay <code>f32</code> in every format.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>format,bytes,evolution,smallest
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>WireWeaver (plain),40,schema_rules,
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>WireWeaver (tuned),37,schema_rules,yes
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>ShrinkWrap (plain),40,schema_rules,
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>ShrinkWrap (tuned),37,schema_rules,yes
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>Postcard,37,none,yes
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>Postcard (tuned),37,none,yes
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>MessagePack (array),49,none,
@@ -10943,8 +10769,8 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>ASN.1 UPER (extensible),37,extension_markers,yes
 </span></code></pre></div>
 <p>The first 48 bytes of each encoding:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>WireWeaver (plain): len: 40: [D5, 12, D2, 02, 96, 49, 00, 00, 00, 00, A6, 9B, 44, 3C, 96, 43, 0B, BD, 60, E5, 1C, 41, 52, 49, 9D, 3A, 17, B7, D1, 39, 5F, 29, 4B, BB, 00, 00, FA, 41, 80, 0E]
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>WireWeaver (tuned): len: 37: [D5, 12, 84, CC, D8, 85, 52, A6, 9B, 44, 3C, 96, 43, 0B, BD, 60, E5, 1C, 41, 52, 49, 9D, 3A, 17, B7, D1, 39, 5F, 29, 4B, BB, 00, 00, FA, 41, E8, 00]
+<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>ShrinkWrap (plain): len: 40: [D5, 12, D2, 02, 96, 49, 00, 00, 00, 00, A6, 9B, 44, 3C, 96, 43, 0B, BD, 60, E5, 1C, 41, 52, 49, 9D, 3A, 17, B7, D1, 39, 5F, 29, 4B, BB, 00, 00, FA, 41, 80, 0E]
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>ShrinkWrap (tuned): len: 37: [D5, 12, 84, CC, D8, 85, 52, A6, 9B, 44, 3C, 96, 43, 0B, BD, 60, E5, 1C, 41, 52, 49, 9D, 3A, 17, B7, D1, 39, 5F, 29, 4B, BB, 00, 00, FA, 41, E8, 00]
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>Postcard: len: 37: [D5, 25, D2, 85, D8, CC, 04, A6, 9B, 44, 3C, 96, 43, 0B, BD, 60, E5, 1C, 41, 52, 49, 9D, 3A, 17, B7, D1, 39, 5F, 29, 4B, BB, 00, 00, FA, 41, 80, 1D]
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>Postcard (tuned): len: 37: [D5, 25, D2, 85, D8, CC, 04, A6, 9B, 44, 3C, 96, 43, 0B, BD, 60, E5, 1C, 41, 52, 49, 9D, 3A, 17, B7, D1, 39, 5F, 29, 4B, BB, 00, 00, FA, 41, 80, 1D]
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>MessagePack (array): len: 49: [96, CD, 12, D5, CE, 49, 96, 02, D2, 93, CA, 3C, 44, 9B, A6, CA, BD, 0B, 43, 96, CA, 41, 1C, E5, 60, 93, CA, 3A, 9D, 49, 52, CA, 39, D1, B7, 17, CA, BB, 4B, 29, 5F, CA, 41, FA, 00, 00, CD, 0E] ..
@@ -10962,8 +10788,8 @@ built for reading in place, with offsets and tables of field positions instead o
 <p>A log record: a timestamp, a level, a target path, a message of 37 characters and a line number. Text dominates, and no format compresses it.</p>
 <p>The tuned type writes the timestamp as <code>UVlq64</code>, the line number as <code>UNib32</code> and the level in 3 bits (<code>ww_repr = u3</code>, <code>sized</code>).</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>format,bytes,evolution,smallest
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>WireWeaver (plain),70,schema_rules,
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>WireWeaver (tuned),65,schema_rules,yes
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>ShrinkWrap (plain),70,schema_rules,
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>ShrinkWrap (tuned),65,schema_rules,yes
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>Postcard,65,none,yes
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>Postcard (tuned),65,none,yes
 </span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>MessagePack (array),75,none,
@@ -10978,8 +10804,8 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a>ASN.1 UPER (extensible),67,extension_markers,
 </span></code></pre></div>
 <p>The first 48 bytes of each encoding:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>WireWeaver (plain): len: 70: [40, CA, 99, B6, 9A, 01, 00, 00, 02, 77, 77, 5F, 64, 65, 76, 69, 63, 65, 3A, 3A, 73, 65, 72, 76, 65, 72, 6C, 69, 6E, 6B, 20, 75, 70, 3A, 20, 75, 73, 62, 2C, 20, 34, 38, 30, 20, 4D, 62, 69, 74] ..
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>WireWeaver (tuned): len: 65: [B3, AB, B4, E7, 94, 40, 40, 77, 77, 5F, 64, 65, 76, 69, 63, 65, 3A, 3A, 73, 65, 72, 76, 65, 72, 6C, 69, 6E, 6B, 20, 75, 70, 3A, 20, 75, 73, 62, 2C, 20, 34, 38, 30, 20, 4D, 62, 69, 74, 2F, 73] ..
+<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>ShrinkWrap (plain): len: 70: [40, CA, 99, B6, 9A, 01, 00, 00, 02, 77, 77, 5F, 64, 65, 76, 69, 63, 65, 3A, 3A, 73, 65, 72, 76, 65, 72, 6C, 69, 6E, 6B, 20, 75, 70, 3A, 20, 75, 73, 62, 2C, 20, 34, 38, 30, 20, 4D, 62, 69, 74] ..
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>ShrinkWrap (tuned): len: 65: [B3, AB, B4, E7, 94, 40, 40, 77, 77, 5F, 64, 65, 76, 69, 63, 65, 3A, 3A, 73, 65, 72, 76, 65, 72, 6C, 69, 6E, 6B, 20, 75, 70, 3A, 20, 75, 73, 62, 2C, 20, 34, 38, 30, 20, 4D, 62, 69, 74, 2F, 73] ..
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>Postcard: len: 65: [C0, 94, E7, B4, AB, 33, 02, 11, 77, 77, 5F, 64, 65, 76, 69, 63, 65, 3A, 3A, 73, 65, 72, 76, 65, 72, 25, 6C, 69, 6E, 6B, 20, 75, 70, 3A, 20, 75, 73, 62, 2C, 20, 34, 38, 30, 20, 4D, 62, 69, 74] ..
 </span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>Postcard (tuned): len: 65: [C0, 94, E7, B4, AB, 33, 02, 11, 77, 77, 5F, 64, 65, 76, 69, 63, 65, 3A, 3A, 73, 65, 72, 76, 65, 72, 25, 6C, 69, 6E, 6B, 20, 75, 70, 3A, 20, 75, 73, 62, 2C, 20, 34, 38, 30, 20, 4D, 62, 69, 74] ..
 </span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>MessagePack (array): len: 75: [95, CF, 00, 00, 01, 9A, B6, 99, CA, 40, A4, 49, 6E, 66, 6F, B1, 77, 77, 5F, 64, 65, 76, 69, 63, 65, 3A, 3A, 73, 65, 72, 76, 65, 72, D9, 25, 6C, 69, 6E, 6B, 20, 75, 70, 3A, 20, 75, 73, 62, 2C] ..
@@ -10997,8 +10823,8 @@ built for reading in place, with offsets and tables of field positions instead o
 <p>One chunk of a firmware update: an offset, the total size, a checksum, a last-chunk flag and a 256-byte blob. The blob dominates, so the interesting number is the overhead each format adds around it.</p>
 <p>The tuned type writes the offset and the total as <code>UVlq32</code>. The checksum stays a fixed <code>u32</code>, because its values are uniformly distributed and a variable-length number adds a byte. Protobuf (<code>fixed32</code>) and the tuned postcard type do the same.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>format,bytes,evolution,smallest
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>WireWeaver (plain),271,schema_rules,
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>WireWeaver (tuned),269,schema_rules,yes
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>ShrinkWrap (plain),271,schema_rules,
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>ShrinkWrap (tuned),269,schema_rules,yes
 </span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>Postcard,270,none,
 </span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>Postcard (tuned),269,none,yes
 </span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>MessagePack (array),276,none,
@@ -11013,8 +10839,8 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-8-15"><a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a>ASN.1 UPER (extensible),271,extension_markers,
 </span></code></pre></div>
 <p>The first 48 bytes of each encoding:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>WireWeaver (plain): len: 271: [00, 00, 01, 00, 00, 00, 04, 00, B9, 79, 37, 9E, 00, 0B, 30, 55, 7A, 9F, C4, E9, 0E, 33, 58, 7D, A2, C7, EC, 11, 36, 5B, 80, A5, CA, EF, 14, 39, 5E, 83, A8, CD, F2, 17, 3C, 61, 86, AB, D0, F5] ..
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>WireWeaver (tuned): len: 269: [84, 80, 00, 90, 80, 00, B9, 79, 37, 9E, 00, 0B, 30, 55, 7A, 9F, C4, E9, 0E, 33, 58, 7D, A2, C7, EC, 11, 36, 5B, 80, A5, CA, EF, 14, 39, 5E, 83, A8, CD, F2, 17, 3C, 61, 86, AB, D0, F5, 1A, 3F] ..
+<div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>ShrinkWrap (plain): len: 271: [00, 00, 01, 00, 00, 00, 04, 00, B9, 79, 37, 9E, 00, 0B, 30, 55, 7A, 9F, C4, E9, 0E, 33, 58, 7D, A2, C7, EC, 11, 36, 5B, 80, A5, CA, EF, 14, 39, 5E, 83, A8, CD, F2, 17, 3C, 61, 86, AB, D0, F5] ..
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>ShrinkWrap (tuned): len: 269: [84, 80, 00, 90, 80, 00, B9, 79, 37, 9E, 00, 0B, 30, 55, 7A, 9F, C4, E9, 0E, 33, 58, 7D, A2, C7, EC, 11, 36, 5B, 80, A5, CA, EF, 14, 39, 5E, 83, A8, CD, F2, 17, 3C, 61, 86, AB, D0, F5, 1A, 3F] ..
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>Postcard: len: 270: [80, 80, 04, 80, 80, 10, B9, F3, DD, F1, 09, 00, 80, 02, 0B, 30, 55, 7A, 9F, C4, E9, 0E, 33, 58, 7D, A2, C7, EC, 11, 36, 5B, 80, A5, CA, EF, 14, 39, 5E, 83, A8, CD, F2, 17, 3C, 61, 86, AB, D0] ..
 </span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>Postcard (tuned): len: 269: [80, 80, 04, 80, 80, 10, B9, 79, 37, 9E, 00, 80, 02, 0B, 30, 55, 7A, 9F, C4, E9, 0E, 33, 58, 7D, A2, C7, EC, 11, 36, 5B, 80, A5, CA, EF, 14, 39, 5E, 83, A8, CD, F2, 17, 3C, 61, 86, AB, D0, F5] ..
 </span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>MessagePack (array): len: 276: [95, CE, 00, 01, 00, 00, CE, 00, 04, 00, 00, CE, 9E, 37, 79, B9, C2, C5, 01, 00, 0B, 30, 55, 7A, 9F, C4, E9, 0E, 33, 58, 7D, A2, C7, EC, 11, 36, 5B, 80, A5, CA, EF, 14, 39, 5E, 83, A8, CD, F2] ..
@@ -11032,8 +10858,8 @@ built for reading in place, with offsets and tables of field positions instead o
 <p>A configuration with eight optional fields, four of them set: a name, a baud rate, a timeout and an enable flag. This is where formats that store absent fields as a bit or not at all do well.</p>
 <p>The tuned type is <code>sparse</code>: a presence header, then only the fields that are set. The plain type is a struct of <code>Option</code> fields, each with its own presence bit.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>format,bytes,evolution,smallest
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>WireWeaver (plain),17,schema_rules,
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>WireWeaver (tuned),16,schema_rules,yes
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>ShrinkWrap (plain),17,schema_rules,
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>ShrinkWrap (tuned),16,schema_rules,yes
 </span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>Postcard,22,none,
 </span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>Postcard (tuned),22,none,
 </span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>MessagePack (array),21,none,
@@ -11048,8 +10874,8 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a>ASN.1 UPER (extensible),16,extension_markers,yes
 </span></code></pre></div>
 <p>The first 48 bytes of each encoding:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>WireWeaver (plain): len: 17: [80, 62, 65, 6E, 63, 68, 2D, 33, 80, 00, C2, 01, 00, 20, FA, 00, C7]
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>WireWeaver (tuned): len: 16: [16, CC, 62, 65, 6E, 63, 68, 2D, 33, 00, C2, 01, 00, FA, 00, 87]
+<div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>ShrinkWrap (plain): len: 17: [80, 62, 65, 6E, 63, 68, 2D, 33, 80, 00, C2, 01, 00, 20, FA, 00, C7]
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>ShrinkWrap (tuned): len: 16: [16, CC, 62, 65, 6E, 63, 68, 2D, 33, 00, C2, 01, 00, FA, 00, 87]
 </span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>Postcard: len: 22: [01, 07, 62, 65, 6E, 63, 68, 2D, 33, 01, 80, 84, 07, 00, 00, 01, FA, 01, 01, 01, 00, 00]
 </span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>Postcard (tuned): len: 22: [01, 07, 62, 65, 6E, 63, 68, 2D, 33, 01, 80, 84, 07, 00, 00, 01, FA, 01, 01, 01, 00, 00]
 </span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>MessagePack (array): len: 21: [98, A7, 62, 65, 6E, 63, 68, 2D, 33, CE, 00, 01, C2, 00, C0, C0, CC, FA, C3, C0, C0]
@@ -11067,8 +10893,8 @@ built for reading in place, with offsets and tables of field positions instead o
 <p>A position fix: a millisecond timestamp, latitude and longitude in degrees times 10 million, an altitude in millimetres, a speed, a horizontal dilution of precision, a satellite count and a four-way fix kind. Latitude and longitude use most of their 32 bits, so a variable-length integer can take five bytes where a fixed one takes four.</p>
 <p>The tuned type writes the timestamp as <code>UVlq64</code>, the altitude as <code>IVlq32</code>, the speed as <code>UVlq32</code>, the dilution as <code>UNib32</code>, the satellite count in 6 bits (<code>U6</code>) and the fix kind in 2 bits (<code>ww_repr = u2</code>, <code>sized</code>). Protobuf (<code>sfixed32</code>) and the tuned postcard type keep latitude and longitude at a fixed width.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>format,bytes,evolution,smallest
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>WireWeaver (plain),29,schema_rules,
-</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>WireWeaver (tuned),22,schema_rules,yes
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>ShrinkWrap (plain),29,schema_rules,
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>ShrinkWrap (tuned),22,schema_rules,yes
 </span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>Postcard,23,none,
 </span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>Postcard (tuned),22,none,yes
 </span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>MessagePack (array),34,none,
@@ -11083,8 +10909,8 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-12-15"><a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a>ASN.1 UPER (extensible),26,extension_markers,
 </span></code></pre></div>
 <p>The first 48 bytes of each encoding:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>WireWeaver (plain): len: 29: [40, CA, 99, B6, 9A, 01, 00, 00, C2, EA, 4D, 1F, 04, 6F, FD, 07, C4, 86, 00, 00, 6C, 05, 00, 00, 5F, 00, 0B, 02, 01]
-</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>WireWeaver (tuned): len: 22: [B3, AB, B4, E7, 94, 40, C2, EA, 4D, 1F, 04, 6F, FD, 07, 84, 9B, 08, 8A, 6C, FB, 12, E0]
+<div class="language-text highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>ShrinkWrap (plain): len: 29: [40, CA, 99, B6, 9A, 01, 00, 00, C2, EA, 4D, 1F, 04, 6F, FD, 07, C4, 86, 00, 00, 6C, 05, 00, 00, 5F, 00, 0B, 02, 01]
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>ShrinkWrap (tuned): len: 22: [B3, AB, B4, E7, 94, 40, C2, EA, 4D, 1F, 04, 6F, FD, 07, 84, 9B, 08, 8A, 6C, FB, 12, E0]
 </span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>Postcard: len: 23: [C0, 94, E7, B4, AB, 33, 84, AB, EF, F4, 03, 88, BC, EB, 7F, 88, 9B, 04, EC, 0A, 5F, 0B, 02]
 </span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>Postcard (tuned): len: 22: [C0, 94, E7, B4, AB, 33, C2, EA, 4D, 1F, 04, 6F, FD, 07, 88, 9B, 04, EC, 0A, 5F, 0B, 02]
 </span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>MessagePack (array): len: 34: [98, CF, 00, 00, 01, 9A, B6, 99, CA, 40, CE, 1F, 4D, EA, C2, CE, 07, FD, 6F, 04, CD, 86, C4, CD, 05, 6C, 5F, 0B, A5, 46, 69, 78, 33, 64]
@@ -11102,8 +10928,8 @@ built for reading in place, with offsets and tables of field positions instead o
 <p>A bus number and six <abbr title="Controller Area Network">CAN</abbr> frames, each with an identifier (standard or extended), a gap to the previous frame and up to eight bytes of data. It is a list of small structs, the case where per-element overhead decides.</p>
 <p>The tuned type writes each identifier in 29 bits (<code>U29</code>) and the gap as <code>UNib32</code>. Each frame is a <code>final_structure</code>, which drops the per-frame size marker.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>format,bytes,evolution,smallest
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>WireWeaver (plain),80,schema_rules,
-</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>WireWeaver (tuned),64,schema_rules,yes
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>ShrinkWrap (plain),80,schema_rules,
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>ShrinkWrap (tuned),64,schema_rules,yes
 </span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>Postcard,65,none,
 </span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>Postcard (tuned),65,none,
 </span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>MessagePack (array),85,none,
@@ -11118,8 +10944,8 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-14-15"><a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a>ASN.1 UPER (extensible),64,extension_markers,yes
 </span></code></pre></div>
 <p>The first 48 bytes of each encoding:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>WireWeaver (plain): len: 80: [01, E5, 50, FF, 18, 80, 00, 00, 01, 02, 03, 04, 05, 06, 07, 08, 09, 23, 01, 00, 00, 00, 78, 00, DE, AD, BE, 03, 23, 01, 00, 00, 00, E8, 03, DE, AD, BF, 03, DF, 07, 00, 00, 00, 54, 01, 02, 01] ..
-</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>WireWeaver (tuned): len: 64: [01, C7, FA, 87, 2C, 00, 01, 02, 03, 04, 05, 06, 07, 08, 00, 00, 09, 18, 8F, 10, DE, AD, BE, 00, 00, 09, 18, 8D, F1, DE, AD, BF, 00, 00, 3E, F8, CA, 50, 02, 01, 0C, C6, D7, 88, 84, DA, 10, 10] ..
+<div class="language-text highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>ShrinkWrap (plain): len: 80: [01, E5, 50, FF, 18, 80, 00, 00, 01, 02, 03, 04, 05, 06, 07, 08, 09, 23, 01, 00, 00, 00, 78, 00, DE, AD, BE, 03, 23, 01, 00, 00, 00, E8, 03, DE, AD, BF, 03, DF, 07, 00, 00, 00, 54, 01, 02, 01] ..
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>ShrinkWrap (tuned): len: 64: [01, C7, FA, 87, 2C, 00, 01, 02, 03, 04, 05, 06, 07, 08, 00, 00, 09, 18, 8F, 10, DE, AD, BE, 00, 00, 09, 18, 8D, F1, DE, AD, BF, 00, 00, 3E, F8, CA, 50, 02, 01, 0C, C6, D7, 88, 84, DA, 10, 10] ..
 </span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>Postcard: len: 65: [01, 06, E5, A1, FD, C7, 01, 01, 00, 08, 01, 02, 03, 04, 05, 06, 07, 08, A3, 02, 00, 78, 03, DE, AD, BE, A3, 02, 00, E8, 07, 03, DE, AD, BF, DF, 0F, 00, D4, 02, 03, 02, 01, 0C, 90, E2, EB, C6] ..
 </span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>Postcard (tuned): len: 65: [01, 06, E5, A1, FD, C7, 01, 01, 00, 08, 01, 02, 03, 04, 05, 06, 07, 08, A3, 02, 00, 78, 03, DE, AD, BE, A3, 02, 00, E8, 07, 03, DE, AD, BF, DF, 0F, 00, D4, 02, 03, 02, 01, 0C, 90, E2, EB, C6] ..
 </span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>MessagePack (array): len: 85: [92, 01, 96, 94, CE, 18, FF, 50, E5, C3, 00, C4, 08, 01, 02, 03, 04, 05, 06, 07, 08, 94, CD, 01, 23, C2, 78, C4, 03, DE, AD, BE, 94, CD, 01, 23, C2, CD, 03, E8, C4, 03, DE, AD, BF, 94, CD, 07] ..
@@ -11137,8 +10963,8 @@ built for reading in place, with offsets and tables of field positions instead o
 <p>A report made almost entirely of enums: a mode with five values, a link state with a payload in two of its three variants, a list of two faults out of eight, a battery percentage, a charging flag and an uptime.</p>
 <p>The tuned types use discriminants of 2 and 3 bits (<code>ww_repr = u2</code>, <code>u3</code>), a 7-bit percentage (<code>U7</code>), and a <code>UNib32</code> uptime and link speed. The mode and the faults are <code>sized</code> enums, and the link state is <code>self_describing</code>, so none of them stores a size.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>format,bytes,evolution,smallest
-</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>WireWeaver (plain),15,schema_rules,
-</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>WireWeaver (tuned),8,schema_rules,yes
+</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>ShrinkWrap (plain),15,schema_rules,
+</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>ShrinkWrap (tuned),8,schema_rules,yes
 </span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>Postcard,12,none,
 </span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>Postcard (tuned),12,none,
 </span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>MessagePack (array),43,none,
@@ -11153,8 +10979,8 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-16-15"><a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a>ASN.1 UPER (extensible),10,extension_markers,
 </span></code></pre></div>
 <p>The first 48 bytes of each encoding:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>WireWeaver (plain): len: 15: [02, 01, E0, 01, 02, 05, 57, 80, 58, 6E, 01, 00, 01, 12, 31]
-</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>WireWeaver (tuned): len: 8: [48, 8C, 75, 6B, C8, B9, FE, 22]
+<div class="language-text highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>ShrinkWrap (plain): len: 15: [02, 01, E0, 01, 02, 05, 57, 80, 58, 6E, 01, 00, 01, 12, 31]
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>ShrinkWrap (tuned): len: 8: [48, 8C, 75, 6B, C8, B9, FE, 22]
 </span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>Postcard: len: 12: [02, 01, E0, 03, 02, 02, 05, 57, 01, D8, DC, 05]
 </span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>Postcard (tuned): len: 12: [02, 01, E0, 03, 02, 02, 05, 57, 01, D8, DC, 05]
 </span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>MessagePack (array): len: 43: [96, A7, 52, 75, 6E, 6E, 69, 6E, 67, 81, A2, 55, 70, 91, CD, 01, E0, 92, A8, 4F, 76, 65, 72, 74, 65, 6D, 70, A8, 4C, 69, 6E, 6B, 4C, 6F, 73, 74, 57, C3, CE, 00, 01, 6E, 58]
@@ -11266,7 +11092,7 @@ committed.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795938298">wire_weaver 0.6.0 · b298f78 · built 2026-11-29 07:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795938854">wire_weaver 0.6.0 · 21518db · built 2026-11-29 07:54 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

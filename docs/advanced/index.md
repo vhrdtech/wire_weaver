@@ -21,7 +21,7 @@ their own than the Basic ones, so you can read the one you need. Every page in t
 | [Settings and flash](../api/settings.md) | Settings kept across a reboot, and flash that survives a power cut. |
 | [In a process, a service, a slot](in_process.md) | The same API as a plain Rust trait, as a service on the PC, and mounted from elsewhere. |
 | [Units in depth](../std_library/units_in_the_model.md) | Units in the API model, points, indices, rounding, magnitudes, run-time units, numbers, dates and versions. |
-| [Evolution in depth](../evolution/versions.md) | Versions, the compatibility rules, the checker, snapshots and hosts that talk to several wire lines. |
+| [Evolution in depth](../evolution/versions.md) | Versions and `#[since]`, the rules for types, APIs and settings, the checker at every commit, snapshots, hosts of several wire lines and the crate layers. |
 | [Transport in depth](usb_inside.md) | The link layer, the framer, following a reboot, capturing traffic, and the hub that shares a device. |
 | [Standard library in depth](../std_library/ww_dfu.md) | Firmware updates, recording, counters, device time, analog signals, block devices and bus slaves. |
 | [Tools in depth](choosing_a_device.md) | Choosing a device, a project's `ww.toml`, more of the Python package, and the viewer. |

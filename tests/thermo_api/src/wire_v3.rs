@@ -16,6 +16,7 @@ use ww_si::prefix::{Centi, Milli};
 use ww_si::units::{Item, Kelvin, Ratio, Sample as SampleUnit, Second};
 use ww_si::{Fixed, IndexFrom1, Point, Range, Seq};
 
+// --8<-- [start:root]
 #[ww_api_root]
 #[effect(edit)]
 pub trait Thermo {
@@ -40,7 +41,9 @@ pub trait Thermo {
     /// Uptime and the sensor check, moved here from the root.
     ww_impl!(health: Health);
 }
+// --8<-- [end:root]
 
+// --8<-- [start:health]
 #[ww_trait]
 #[effect(edit)]
 pub trait Health {
@@ -50,6 +53,7 @@ pub trait Health {
     #[moved_from(w2.1, Thermo::self_test)]
     fn check_sensor() -> Result<(), SelfTestError>;
 }
+// --8<-- [end:health]
 
 /// Consecutive readings of one input: `temps[i]` is sample number `first + i`.
 #[derive_shrink_wrap(owned(feature = "std"), derive(Debug, PartialEq, Eq, Clone))]

@@ -1,30 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="330" viewBox="0 0 720 330" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<svg class="vz-svg" viewBox="0 0 680 306" width="680" height="306" role="img" xmlns="http://www.w3.org/2000/svg">
   <title>What a lost UDP datagram costs</title>
-  <desc>Two lanes, the host and the device. A request that is lost makes the call time out on the host. An event of a stream that is lost is gone, and the next event arrives as usual.</desc>
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#222"/></marker>
-    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b03a2e"/></marker>
-  </defs>
-  <rect x="0" y="0" width="720" height="330" rx="10" fill="#ffffff"/>
-  <rect x="100" y="15" width="160" height="32" rx="6" fill="#eef2f7" stroke="#222"/>
-  <text x="180.0" y="36.0" text-anchor="middle" fill="#222" font-weight="bold">Host program</text>
-  <rect x="460" y="15" width="160" height="32" rx="6" fill="#eef2f7" stroke="#222"/>
-  <text x="540.0" y="36.0" text-anchor="middle" fill="#222" font-weight="bold">Device</text>
-  <g stroke="#999" stroke-dasharray="4 4"><line x1="180" y1="47" x2="180" y2="310"/><line x1="540" y1="47" x2="540" y2="310"/></g>
-  <text x="20" y="82" fill="#222" font-weight="bold" font-size="12">A request is lost</text>
-  <line x1="180" y1="100" x2="350" y2="100" stroke="#b03a2e" marker-end="url(#arrow-red)"/>
-  <line x1="351" y1="91" x2="369" y2="109" stroke="#b03a2e" stroke-width="3"/>
-  <line x1="351" y1="109" x2="369" y2="91" stroke="#b03a2e" stroke-width="3"/>
-  <text x="270" y="94" fill="#222" text-anchor="middle" font-size="12">request</text>
-  <text x="200" y="128" fill="#b03a2e" font-size="12">no reply: the call fails with a timeout</text>
-  <text x="20" y="172" fill="#222" font-weight="bold" font-size="12">A stream event is lost</text>
-  <line x1="540" y1="192" x2="190" y2="192" stroke="#222" marker-end="url(#arrow)"/>
-  <text x="365" y="186" fill="#222" text-anchor="middle" font-size="12">event 1</text>
-  <line x1="540" y1="220" x2="400" y2="220" stroke="#b03a2e" marker-end="url(#arrow-red)"/>
-  <line x1="381" y1="211" x2="399" y2="229" stroke="#b03a2e" stroke-width="3"/>
-  <line x1="381" y1="229" x2="399" y2="211" stroke="#b03a2e" stroke-width="3"/>
-  <text x="470" y="214" fill="#222" text-anchor="middle" font-size="12">event 2</text>
-  <line x1="540" y1="248" x2="190" y2="248" stroke="#222" marker-end="url(#arrow)"/>
-  <text x="365" y="242" fill="#222" text-anchor="middle" font-size="12">event 3</text>
-  <text x="200" y="282" fill="#b03a2e" font-size="12">the host sees events 1 and 3: nothing resends event 2</text>
+  <desc>Two lanes, the host program and the device. In the first case a request is lost on the way to the device: no reply comes, and the call on the host fails with a timeout. In the second case the device sends three events of a stream and the second is lost: the host gets events 1 and 3, and nothing resends event 2.</desc>
+  <!-- the lanes -->
+  <rect x="110.5" y="10" width="120" height="30" rx="4" class="faint"/>
+  <text x="170.5" y="29.5" text-anchor="middle" class="strong">host program</text>
+  <rect x="450.5" y="10" width="120" height="30" rx="4" class="faint"/>
+  <text x="510.5" y="29.5" text-anchor="middle" class="strong">device</text>
+  <path d="M170.5 40 V276 M510.5 40 V276" class="thin dash"/>
+  <!-- a lost request -->
+  <text x="340" y="62" text-anchor="middle" class="small soft">a request is lost</text>
+  <path d="M171 92 H328" class="accent-line"/>
+  <path d="M333 85 l14 14 M347 85 l-14 14" class="accent-line"/>
+  <text x="250" y="84" text-anchor="middle" class="mono small">request</text>
+  <path d="M170.5 96 V136" class="accent-line"/>
+  <text x="182" y="132" class="accent small">no reply: the call fails with a timeout</text>
+  <!-- a lost stream event -->
+  <text x="340" y="170" text-anchor="middle" class="small soft">a stream event is lost</text>
+  <path d="M510 204 H179" class="line"/>
+  <path d="M171 204 l8 -4 v8 Z" class="line head"/>
+  <text x="340" y="196" text-anchor="middle" class="mono small">event 1</text>
+  <path d="M510 234 H352" class="accent-line"/>
+  <path d="M333 227 l14 14 M347 227 l-14 14" class="accent-line"/>
+  <text x="430" y="226" text-anchor="middle" class="mono small accent">event 2</text>
+  <path d="M510 264 H179" class="line"/>
+  <path d="M171 264 l8 -4 v8 Z" class="line head"/>
+  <text x="340" y="256" text-anchor="middle" class="mono small">event 3</text>
+  <text x="340" y="296" text-anchor="middle" class="small soft">the host gets events 1 and 3; nothing resends event 2</text>
 </svg>

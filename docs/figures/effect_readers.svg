@@ -1,49 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="360" viewBox="0 0 720 360" font-family="Helvetica, Arial, sans-serif" font-size="13">
-  <title>Who reads an item's effects</title>
-  <desc>The API crate marks set_output with effect actuate. The mark travels to the host in the device's introspection data, beside the item's name and types. ww shows it in front of the item, a GUI can ask before it presses the switch, the hub tells calls that only read from calls that change, and a tool for a language model marks the call as one to confirm.</desc>
-  <defs>
-    <marker id="er-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
-    </marker>
-  </defs>
-  <rect x="0" y="0" width="720" height="360" rx="10" fill="#ffffff"/>
-
-  <!-- the API crate -->
-  <rect x="20" y="40" width="220" height="96" rx="6" fill="#eef2f7" stroke="#222"/>
-  <text x="130" y="62" text-anchor="middle" font-weight="bold" fill="#222">API crate</text>
-  <text x="34" y="90" font-family="monospace" font-size="12" fill="#1f5f99">#[effect(actuate)]</text>
-  <text x="34" y="110" font-family="monospace" font-size="12" fill="#222">fn set_output(on: bool)</text>
-  <text x="34" y="126" font-family="monospace" font-size="12" fill="#222">  -&gt; Result&lt;(), OutputError&gt;;</text>
-
-  <!-- introspection data -->
-  <line x1="130" y1="136" x2="130" y2="186" stroke="#222" marker-end="url(#er-arrow)"/>
-  <text x="140" y="166" fill="#555">built into the firmware</text>
-  <rect x="20" y="190" width="220" height="70" rx="6" fill="#ffffff" stroke="#222"/>
-  <text x="130" y="214" text-anchor="middle" font-weight="bold" fill="#222">Introspection data</text>
-  <text x="130" y="234" text-anchor="middle" fill="#222">name, types, docs,</text>
-  <text x="130" y="251" text-anchor="middle" fill="#1f5f99">effects and labels</text>
-
-  <!-- readers -->
-  <g fill="#ffffff" stroke="#1f5f99">
-    <rect x="330" y="20" width="370" height="60" rx="6"/>
-    <rect x="330" y="100" width="370" height="60" rx="6"/>
-    <rect x="330" y="180" width="370" height="60" rx="6"/>
-    <rect x="330" y="260" width="370" height="60" rx="6"/>
-  </g>
-  <g fill="#222">
-    <text x="344" y="44" font-weight="bold">ww</text>
-    <text x="344" y="64">shows #[effect(actuate)] in front of the item</text>
-    <text x="344" y="124" font-weight="bold">A GUI</text>
-    <text x="344" y="144">can ask before it presses the switch</text>
-    <text x="344" y="204" font-weight="bold">The hub</text>
-    <text x="344" y="224">tells calls that only read from calls that change</text>
-    <text x="344" y="284" font-weight="bold">A tool for a language model</text>
-    <text x="344" y="304">marks the call as one a person confirms</text>
-  </g>
-  <g stroke="#222" fill="none">
-    <path d="M240,225 H285 V50 H326" marker-end="url(#er-arrow)"/>
-    <path d="M285,130 H326" marker-end="url(#er-arrow)"/>
-    <path d="M285,210 H326" marker-end="url(#er-arrow)"/>
-    <path d="M285,225 V290 H326" marker-end="url(#er-arrow)"/>
-  </g>
+<svg class="vz-svg" viewBox="0 0 680 268" width="680" height="268" role="img" aria-labelledby="effect_readers-title effect_readers-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="effect_readers-title">Who reads an item's effects</title>
+  <desc id="effect_readers-desc">The API crate marks set_output with effect actuate. The mark is built into the firmware's introspection data, beside the item's name, types and docs. Four readers take it from there: ww shows actuate in front of the item, a GUI asks before it presses, the hub lets read items through while another program holds a claim, and a tool for a language model marks the call as one a person confirms.</desc>
+  <!-- the mark in the API crate -->
+  <rect x="20.5" y="104" width="180" height="60" rx="4" class="tint-amber"/>
+  <text x="32" y="126" class="accent mono small">#[effect(actuate)]</text>
+  <text x="32" y="146" class="mono small">fn set_output(..)</text>
+  <text x="110" y="92" text-anchor="middle" class="soft small">API crate</text>
+  <path d="M201 134 H240" class="accent-line"/>
+  <path d="M249 134 l-9 -4.5 v9 Z" class="accent-line head"/>
+  <!-- the introspection data -->
+  <rect x="250.5" y="104" width="150" height="60" rx="4" class="tint-blue"/>
+  <text x="325.5" y="128" text-anchor="middle" class="strong">introspection</text>
+  <text x="325.5" y="148" text-anchor="middle" class="soft small">names, types, effects</text>
+  <text x="325.5" y="92" text-anchor="middle" class="soft small">in the firmware</text>
+  <!-- the readers -->
+  <path d="M401 134 C428 134 424 42 444 42 M401 134 C428 134 424 102 444 102 M401 134 C428 134 424 166 444 166 M401 134 C428 134 424 226 444 226" class="line"/>
+  <path d="M452 42 l-8 -4 v8 Z M452 102 l-8 -4 v8 Z M452 166 l-8 -4 v8 Z M452 226 l-8 -4 v8 Z" class="line head"/>
+  <rect x="452.5" y="20" width="208" height="44" rx="4" class="faint"/>
+  <text x="464" y="38" class="strong mono">ww</text>
+  <text x="464" y="55" class="soft small">shows actuate in front of the item</text>
+  <rect x="452.5" y="80" width="208" height="44" rx="4" class="faint"/>
+  <text x="464" y="98" class="strong">a GUI</text>
+  <text x="464" y="115" class="soft small">asks before it presses</text>
+  <rect x="452.5" y="144" width="208" height="44" rx="4" class="faint"/>
+  <text x="464" y="162" class="strong">the hub</text>
+  <text x="464" y="179" class="soft small">lets read items through a claim</text>
+  <rect x="452.5" y="204" width="208" height="44" rx="4" class="faint"/>
+  <text x="464" y="222" class="strong">a language model's tool</text>
+  <text x="464" y="239" class="soft small">has a person confirm the call</text>
 </svg>

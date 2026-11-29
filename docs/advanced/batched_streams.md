@@ -99,7 +99,7 @@ numpy columns ([Streams from Python](python_streams.md)), and `ww stream PATH --
 
 Adding or removing `batched`, or switching between timed and untimed, changes the stream's item type on the wire:
 one `Series` per event instead of one item. That breaks the API crate as any change of an item type does
-([the rules](../evolution/rules.md#api)). The batch size `N` is the device's own and not in the API, so changing it
+([the rules](../evolution/rules_api.md#streams-and-properties)). The batch size `N` is the device's own and not in the API, so changing it
 is never a break.
 
 ## Where to go next

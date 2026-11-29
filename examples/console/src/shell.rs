@@ -26,7 +26,15 @@ const MESSAGES: [&str; 12] = [
 
 /// Names of the tasks `top` shows.
 const TASKS: [&str; 9] = [
-    "systemd", "kworker/0:1", "sshd", "bash", "ww-console", "journald", "udevd", "rcu_sched", "top",
+    "systemd",
+    "kworker/0:1",
+    "sshd",
+    "bash",
+    "ww-console",
+    "journald",
+    "udevd",
+    "rcu_sched",
+    "top",
 ];
 
 /// A small linear congruential generator: the same numbers on every run, no dependency.
@@ -91,7 +99,9 @@ pub fn top(frames: u16) -> String {
             f64::from(1800 + rng.next(100)) / 10.0
         );
         out.push('\n');
-        out.push_str("  PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND\n");
+        out.push_str(
+            "  PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND\n",
+        );
         for row in 0..TOP_ROWS {
             let task = TASKS[(row as usize) % TASKS.len()];
             _ = writeln!(

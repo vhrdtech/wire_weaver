@@ -56,7 +56,10 @@ pub async fn run(path: &str, out: &mut impl Write) -> Result<()> {
     )?;
     for (name, command) in [("dmesg", Command::Dmesg), ("top, 20 frames", top)] {
         for chunk in [512, 64] {
-            console.write_chunk(ChunkLen::bounded(chunk)).write().await?;
+            console
+                .write_chunk(ChunkLen::bounded(chunk))
+                .write()
+                .await?;
             for compressed in [true, false] {
                 let (stats, text) = read_output(&console, command, compressed).await?;
                 let expected = match command {

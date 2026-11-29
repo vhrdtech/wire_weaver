@@ -18,9 +18,9 @@ use wire_weaver::{EventWriter, MessageSink, WireWeaverAsyncApiBackend};
 use wire_weaver_client::in_process::{DeviceRx, DeviceTx, TokioClock};
 use wire_weaver_client::{ClientConfig, Commander, WwClient};
 use ww_device::LinkEvent;
+use ww_si::Fixed;
 use ww_si::prefix::One;
 use ww_si::units::Byte;
-use ww_si::Fixed;
 use ww_stream::codec::{Compressed, CountedState};
 
 pub use shell::{dmesg, top};

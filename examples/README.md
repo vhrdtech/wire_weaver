@@ -10,6 +10,7 @@ increasing complexity:
 * `thermometer_api`, `thermometer_device`, `thermometer` - a sensor device written once: simulated on the PC over
   WebSocket, and firmware for the Nucleo G0B1RE and the Pico 2 (`examples_mcu`)
 * `capture_api`, `capture` - a logic analyzer: a reliable recording, counted edges and batched observing, simulated on the PC over WebSocket
+* `console_api`, `console` - a shell's text output as a compressed counted stream, read compressed and raw
 * `shared_bench_api`, `shared_bench`, `shared_bench_py` - a test fixture shared through the ww hub: a bit rate sweep
   claims one bus, a viewer and a Python monitor run beside it
 * `blinky_api_evolved`, `blinky_evolved` - the same API evolved with a new method, used with old firmware

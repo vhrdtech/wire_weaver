@@ -31,9 +31,9 @@ const STREAM_BUDGET_LEN: usize = 2048;
 /// Room for one event of a stream or an observed level.
 const EVENT_BUF_LEN: usize = 512;
 /// The clock the sample rate is divided from, in Hz.
-const SAMPLE_CLOCK_HZ: u32 = 24_000_000;
+const SAMPLE_CLOCK: Fixed<Hertz, One, u32> = Fixed::new(24_000_000);
 /// Supply voltage of the simulated target, in mV.
-const VIO_MV: u16 = 3300;
+const VIO: Millivolts = Millivolts::new(3300);
 /// Threshold after reset, in mV.
 const THRESHOLD_AT_RESET_MV: u16 = 1650;
 /// Scratch for one column of a batch of observed samples: the times are the widest.
@@ -84,12 +84,12 @@ impl SimAnalyzer {
                 ObserveLimits::DEFAULT,
                 api_impl::ObserveBatches::new(DEFAULT_POLICY),
             ),
-            rate_hz: SAMPLE_CLOCK_HZ,
+            rate_hz: SAMPLE_CLOCK.get(),
             trigger: 0,
             recorded: 0,
             threshold: Threshold::bounded(THRESHOLD_AT_RESET_MV),
             vio_reads: 0,
-            vio_mv: VIO_MV,
+            vio_mv: VIO.get(),
             now: Instant::from_micros(0),
             buf: [0; EVENT_BUF_LEN],
             scratch: Scratch::new(),
@@ -109,7 +109,7 @@ impl SimAnalyzer {
 
     /// The inputs at sample `at`: the bits of a counter, all low while the threshold is not below the supply.
     fn inputs(&self, at: u32) -> u8 {
-        if self.threshold.get() < VIO_MV {
+        if self.threshold.get() < VIO.get() {
             at.to_le_bytes()[0]
         } else {
             0
@@ -125,7 +125,7 @@ impl SimAnalyzer {
     /// Measures the supply: 3.3 V with a ripple of up to 15 mV.
     fn measure_vio(&mut self, t: Second) {
         let ripple_mv = u16::from(self.vio_reads.to_le_bytes()[0] % 4) * 5;
-        self.vio_mv = VIO_MV - ripple_mv;
+        self.vio_mv = VIO.get() - ripple_mv;
         self.vio_reads = self.vio_reads.wrapping_add(1);
         self.observe.samplers().root.sample(
             t,
@@ -141,12 +141,12 @@ impl SimAnalyzer {
         _cx: &mut Context<'_, impl EventOut>,
         config: StreamConfig,
     ) -> RpcResult<Result<StreamActual, wire_weaver::Error<'_, CaptureError>>> {
-        if config.rate.get() > SAMPLE_CLOCK_HZ {
+        if config.rate.get() > SAMPLE_CLOCK.get() {
             return Ready(Err(CaptureError::RateTooHigh.into()));
         }
         // the sample clock divided by a whole number: the nearest rate that is not above the one asked for
-        let divider = SAMPLE_CLOCK_HZ.div_ceil(config.rate.get());
-        self.rate_hz = SAMPLE_CLOCK_HZ / divider;
+        let divider = SAMPLE_CLOCK.get().div_ceil(config.rate.get());
+        self.rate_hz = SAMPLE_CLOCK.get() / divider;
         self.trigger = config.trigger.get();
         self.recorded = 0;
         Ready(Ok(StreamActual {

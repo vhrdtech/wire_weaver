@@ -31,7 +31,10 @@ origin exists only in the type.
 The difference between a point and an amount shows on a scale. Two temperatures are two points. The distance
 between them is an amount in kelvin, which can be added to a point to move it.
 
-![Two temperatures on the Celsius scale, 21.5 °C and 23.75 °C, with the amount of 2.25 K between them; the Celsius zero lies 273.15 K above absolute zero](../figures/point_amount.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/point_amount.svg"
+<figcaption>A temperature is a point: a count of 0.01 K steps from the origin <code>Celsius</code>. The difference of two points is an amount, 2.25 K here, and it does not depend on where the origin lies.</figcaption>
+</figure>
 
 ## Points and amounts
 

@@ -1,5 +1,19 @@
 //! The analyzer as a host sees it: the simulated device served over the in-process WebSocket, on tokio's paused
-//! clock, so time moves only when both ends wait.
+//! clock, so time moves only when both ends wait. The `*_example` modules are the examples whose output the book
+//! shows; their `main` only runs from `cargo run`.
+
+mod book;
+mod positions;
+
+#[path = "../../examples/edges.rs"]
+#[expect(dead_code, reason = "main runs from cargo run, not here")]
+mod edges_example;
+#[path = "../../examples/record.rs"]
+#[expect(dead_code, reason = "main runs from cargo run, not here")]
+mod record_example;
+#[path = "../../examples/resume.rs"]
+#[expect(dead_code, reason = "main runs from cargo run, not here")]
+mod resume_example;
 
 use capture::Analyzer;
 use capture_api::{Edge, StreamConfig};

@@ -21,7 +21,8 @@
 //! `--profile` is a profile of `mcu_qemu/Cargo.toml` (`fw-z` is the shipped firmware's: fat LTO, one codegen unit,
 //! `opt-level = "z"`; `fw-3` the same at 3). `--qemu-host HOST` runs QEMU there over ssh (this PC has no
 //! `qemu-system-arm`): the ELF and `qemu_icount` are copied to `/tmp/ww-units-budget` on HOST, which needs cargo.
-//! `--cycles` flashes the board behind the probe (`PROBE_RS_PROBE=VID:PID` picks one), replacing its firmware.
+//! `--cycles` flashes the board behind the probe (`--probe VID:PID` or `PROBE_RS_PROBE` picks one), replacing its
+//! firmware; `--no-qemu` skips the QEMU run on a PC without it.
 
 mod attribute;
 mod elf_diff;
@@ -56,6 +57,10 @@ struct Args {
     cycles: bool,
     /// `--cycles`: the PC the board's probe is on, reached over ssh; this PC when not given.
     probe_host: Option<String>,
+    /// `--probe VID:PID`: the debug probe to use (probe-rs `--probe`); `PROBE_RS_PROBE` when not given.
+    probe: Option<String>,
+    /// `--no-qemu`: skip the QEMU instruction run (a PC without `qemu-system-arm`, for the board's cycles alone).
+    no_qemu: bool,
     chip: String,
     /// Compare the plain and Fixed code in the ELFs of these targets and both profiles instead of running anything.
     elf: bool,
@@ -97,6 +102,8 @@ fn parse_args() -> Res<Args> {
         qemu_host: None,
         cycles: false,
         probe_host: None,
+        probe: None,
+        no_qemu: false,
         chip: "STM32H725IGKx".into(),
         elf: false,
         flash: false,
@@ -125,6 +132,8 @@ fn parse_args() -> Res<Args> {
             "--chip" => args.chip = value("--chip")?,
             "--cycles" => args.cycles = true,
             "--probe-host" => args.probe_host = Some(value("--probe-host")?),
+            "--probe" => args.probe = Some(value("--probe")?),
+            "--no-qemu" => args.no_qemu = true,
             "--elf" => args.elf = true,
             "--flash" => {
                 args.flash = true;
@@ -324,12 +333,14 @@ fn run(args: &Args) -> Res<()> {
         let probe = args.cycles.then(|| requests::Probe {
             chip: &args.chip,
             host: args.probe_host.as_deref(),
+            probe: args.probe.as_deref(),
         });
         return requests::run(
             &root,
             &args.filter(),
             &qemu_dir,
             args.qemu_host.as_deref(),
+            !args.no_qemu,
             probe,
         );
     }
@@ -346,12 +357,21 @@ fn run(args: &Args) -> Res<()> {
     }
     let funcs = functions(&elf)?;
 
-    eprintln!("running {QEMU_BIN} under QEMU");
-    let icount = qemu_icount(&root, &elf, args.qemu_host.as_deref())?;
-    let instr = parse_icount(&icount)?;
+    let instr = if args.no_qemu {
+        Vec::new()
+    } else {
+        eprintln!("running {QEMU_BIN} under QEMU");
+        let icount = qemu_icount(&root, &elf, args.qemu_host.as_deref())?;
+        parse_icount(&icount)?
+    };
 
     let cycles = if args.cycles {
-        Some(board_cycles(&root, &args.chip)?)
+        Some(board_cycles(
+            &root,
+            &args.chip,
+            &args.profile,
+            args.probe.as_deref(),
+        )?)
     } else {
         None
     };
@@ -511,8 +531,10 @@ pub(crate) fn qemu_icount(root: &Path, elf: &Path, host: Option<&str>) -> Res<St
 }
 
 /// Cycles from the board: builds the cycles bin and runs it with probe-rs until it prints `done`.
-fn board_cycles(root: &Path, chip: &str) -> Res<Vec<Cost>> {
-    board_cycles_of(root, chip, CYCLES_BIN, None, None)
+fn board_cycles(root: &Path, chip: &str, profile: &str, probe: Option<&str>) -> Res<Vec<Cost>> {
+    // the board's release profile is `fw-z`'s; the others change only its opt-level
+    let opt_level = profile.strip_prefix("fw-").filter(|o| *o != "z");
+    board_cycles_of(root, chip, CYCLES_BIN, opt_level, None, probe)
 }
 
 /// Cycles from the board, of `bin` of `usb_stm32h725ig` at its release profile (fat LTO, `opt-level = "z"`, the
@@ -524,6 +546,7 @@ pub(crate) fn board_cycles_of(
     bin: &str,
     opt_level: Option<&str>,
     probe_host: Option<&str>,
+    probe: Option<&str>,
 ) -> Res<Vec<Cost>> {
     let dir = root.join("usb_stm32h725ig");
     let target_dir = match opt_level {
@@ -543,11 +566,15 @@ pub(crate) fn board_cycles_of(
     let elf = target_dir.join("thumbv7em-none-eabihf/release").join(bin);
     eprintln!("running it on {chip}");
     let timeout = format!("{TIMEOUT_S}s");
+    let probe_args: Vec<&str> = probe.map_or_else(Vec::new, |p| vec!["--probe", p]);
     let mut cmd = match probe_host {
         None => {
             let mut cmd = Command::new("timeout");
-            cmd.args([&timeout, "probe-rs", "run", "--chip", chip])
-                .arg(elf);
+            // probe-rs installed with cargo lives in `~/.cargo/bin`, which a non-login shell may not have on PATH
+            cmd.env("PATH", path_with_cargo_bin());
+            cmd.args([&timeout, "probe-rs", "run", "--chip", chip]);
+            cmd.args(probe_args);
+            cmd.arg(elf);
             cmd
         }
         Some(host) => {
@@ -562,7 +589,8 @@ pub(crate) fn board_cycles_of(
             // ssh runs without the login profile: cargo's bin dir, where probe-rs is installed, isn't on PATH
             let mut cmd = Command::new("ssh");
             cmd.arg(host).arg(format!(
-                "PATH=$HOME/.cargo/bin:$PATH timeout {timeout} probe-rs run --chip {chip} {remote}/{bin}"
+                "PATH=$HOME/.cargo/bin:$PATH timeout {timeout} probe-rs run --chip {chip} {} {remote}/{bin}",
+                probe_args.join(" ")
             ));
             cmd
         }
@@ -581,6 +609,18 @@ pub(crate) fn board_cycles_of(
         .into());
     }
     parse_cycles(&text)
+}
+
+/// `PATH` with `~/.cargo/bin` in front.
+fn path_with_cargo_bin() -> std::ffi::OsString {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(home) = std::env::var_os("HOME") {
+        dirs.push(PathBuf::from(home).join(".cargo/bin"));
+    }
+    dirs.extend(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    ));
+    std::env::join_paths(dirs).unwrap_or_default()
 }
 
 /// The defmt lines `<label> | ops=K cycles cold=C warm=W ..` of the cycles bin.
@@ -620,8 +660,10 @@ fn split_label(label: &str) -> (&str, &str) {
 }
 
 fn print_cases(instr: &[Cost], cycles: Option<&[Cost]>) {
-    println!("\ninstructions per operation, warm run (the cold run in brackets)");
-    print_table(instr);
+    if !instr.is_empty() {
+        println!("\ninstructions per operation, warm run (the cold run in brackets)");
+        print_table(instr);
+    }
     if let Some(cycles) = cycles {
         println!(
             "\nDWT cycles per operation on the STM32H725 (540 MHz), warm run (cold in brackets)"

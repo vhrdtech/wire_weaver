@@ -489,7 +489,7 @@ API crate's test: the checks live in one place, `wire_weaver_evolution::compat`.
 A number whose unit lives only in its name is a change of meaning waiting to happen: nothing stops the next version
 from sending milliseconds in `timeout_us`. So `ww api check` also notes a plain integer field, method argument or
 property whose name ends in a known unit suffix (`_us`, `_ms`, `_ns`, `_s`, `_hz`, `_khz`, `_ppb`, `_ppm`, `_bytes`,
-`_bits`, `_kib`), with the [`exact_units::Fixed<U, P, T>`](../std_library/exact_units.md) it could become instead: a
+`_bits`, `_kib`), with the [`ww_si::Fixed<U, P, T>`](../std_library/exact_units.md) it could become instead: a
 note, never an error, printed after the verdict and never affecting it, even when there is no snapshot to compare
 with yet:
 
@@ -497,7 +497,7 @@ with yet:
 $ ww api check my_device_api
 my_device_api 0.1.0 (my_device_api/api_snapshots/my_device_api_0_1_0.ron) -> 0.1.0 (source): no changes
 no changes
-  note: shared_us: u64 could be exact_units::Fixed<Second, Micro, u64> (exact_units::Micros<u64>), renamed to
+  note: shared_us: u64 could be ww_si::Fixed<Second, Micro, u64> (ww_si::Micros<u64>), renamed to
   `shared`; silence with #[no_unit_hint]
 ```
 

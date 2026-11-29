@@ -471,7 +471,7 @@ fn any_field_a_snapshot_lacks_is_not_recorded() {
 }
 
 /// TOOL-22: a plain integer field whose name ends in a known unit suffix is noted, never an error, and the note
-/// names the `exact_units::Fixed` it could become and the name without its suffix; silenced per field by
+/// names the `ww_si::Fixed` it could become and the name without its suffix; silenced per field by
 /// `#[no_unit_hint]`.
 #[test]
 fn unit_suffix_hint_is_noted_and_silenced() {
@@ -489,8 +489,8 @@ pub struct SteerPoint {
     let hint = hints[0].to_string();
     for expected in [
         "SteerPoint::shared_us",
-        "exact_units::Fixed<Second, Micro, u64>",
-        "exact_units::Micros<u64>",
+        "ww_si::Fixed<Second, Micro, u64>",
+        "ww_si::Micros<u64>",
         "renamed to `shared`",
         "#[no_unit_hint]",
     ] {

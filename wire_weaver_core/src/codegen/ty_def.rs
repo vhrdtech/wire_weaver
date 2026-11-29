@@ -227,41 +227,38 @@ fn user_ty_path(
     owned: bool,
     api_bundle: &CodegenBundle,
 ) -> Result<TokenStream> {
-    let source_crate = source_crate(crate_idx, path, api_bundle)?;
     let ty_name = if owned {
         Ident::new(&format!("{ty_name}Owned"), Span::call_site())
     } else {
         Ident::new(ty_name, Span::call_site())
     };
-    Ok(quote! { #source_crate::#ty_name })
+    source_path(crate_idx, path, &ty_name, api_bundle)
 }
 
-/// The crate of a definition, followed by the modules other crates name it through. A crate the generating crate
-/// doesn't depend on is named through the crate re-exporting it (API-60).
-fn source_crate(
+/// The path of the definition `ty_name`: its crate, the modules other crates name it through, and its name. A crate
+/// the generating crate doesn't depend on is named through the crate re-exporting it (API-60).
+fn source_path(
     crate_idx: Option<u32>,
     path: &Option<Vec<String>>,
+    ty_name: &Ident,
     api_bundle: &CodegenBundle,
 ) -> Result<TokenStream> {
-    let modules = path
-        .iter()
-        .flatten()
-        .map(|m| Ident::new(m, Span::call_site()));
+    let modules = path.as_deref().unwrap_or_default();
+    let idents = modules.iter().map(|m| Ident::new(m, Span::call_site()));
     Ok(if let Some(crate_idx) = crate_idx {
         let name = api_bundle.crate_name(crate_idx)?;
         if name == "ww_api" {
             // `Totals` without a dependency on `ww_api`, through the runtime's re-export of it
-            quote! { wire_weaver::ww_api #(::#modules)* }
+            quote! { wire_weaver::ww_api #(::#idents)* :: #ty_name }
         } else if PRELUDE_REEXPORTS.contains(&name) {
             // `CommonError` without a dependency on `ww_error`, through the runtime's `ww_api` re-export
             let name = Ident::new(name, Span::call_site());
-            quote! { wire_weaver::ww_api::#name #(::#modules)* }
+            quote! { wire_weaver::ww_api::#name #(::#idents)* :: #ty_name }
         } else {
-            let crate_path = api_bundle.crate_path(name);
-            quote! { #crate_path #(::#modules)* }
+            api_bundle.item_path(name, modules, ty_name)
         }
     } else {
-        quote! {}
+        quote! { :: #ty_name }
     })
 }
 
@@ -274,24 +271,18 @@ fn user_ty_def(
     ty_pos: TyPos,
     api_bundle: &CodegenBundle,
 ) -> Result<TokenStream> {
-    let source_crate = source_crate(crate_idx, path, api_bundle)?;
     let maybe_turbofish = maybe_quote_cl(matches!(ty_pos, TyPos::Expr), || quote! { :: });
 
     if alloc {
-        let ty_name = if is_lifetime {
-            Ident::new(&format!("{ty_name}Owned"), Span::call_site())
-        } else {
-            Ident::new(ty_name, Span::call_site())
-        };
-        Ok(quote! { #source_crate::#ty_name })
+        user_ty_path(crate_idx, path, ty_name, is_lifetime, api_bundle)
     } else {
         // no_std
-        let ty_name = Ident::new(ty_name, Span::call_site());
+        let path = user_ty_path(crate_idx, path, ty_name, false, api_bundle)?;
         if is_lifetime {
             let l = lifetime(ty_pos);
-            Ok(quote! { #source_crate::#ty_name #maybe_turbofish <#l> })
+            Ok(quote! { #path #maybe_turbofish <#l> })
         } else {
-            Ok(quote! { #source_crate::#ty_name })
+            Ok(path)
         }
     }
 }

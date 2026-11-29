@@ -8,7 +8,7 @@ export NEXTEST_TEST_THREADS := if jobs != "" { jobs } else { env_var_or_default(
 # The book kit: cards, glossary, abbreviations, lexers, figures, the footer stamp and the `vz` command, with its
 # tested Zensical pinned as an extra, so this one pin covers both. A commit not yet released, taken by git: uv builds
 # its Rust part once per commit (vhrd_zensical's README, "Use in a book").
-kit := "vhrd-zensical[zensical] @ git+https://github.com/vhrdtech/vhrd_zensical@6ddb79ffef906224f1da414d36f5c5cd36038d21"
+kit := "vhrd-zensical[zensical]==0.5.0"
 
 # List all available targets
 default:

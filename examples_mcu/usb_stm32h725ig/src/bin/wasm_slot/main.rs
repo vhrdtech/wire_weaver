@@ -18,7 +18,10 @@ use cortex_m_rt::exception;
 use defmt::*;
 use defmt_rtt as _;
 use embassy_stm32::time::mhz;
-use embassy_stm32::{Config, bind_interrupts, gpio::Level, gpio::Output, gpio::Speed, peripherals::USB_OTG_HS, usb, usb::Driver};
+use embassy_stm32::{
+    Config, bind_interrupts, gpio::Level, gpio::Output, gpio::Speed, peripherals::USB_OTG_HS, usb,
+    usb::Driver,
+};
 use panic_probe as _;
 use static_cell::StaticCell;
 use wasm_slot_api::{HeapUse, Image, Interpreter, LoadRefused, SlotCounters, Timing};
@@ -29,7 +32,9 @@ use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_device::mount::{Module, ModuleSlot, ModuleTraits};
 use ww_si::Fixed;
 
-use crate::slot::{HEAP, HEAP_SIZE, MSG, Measured, OUT, Slot, WasefireModule, WasmiModule, paint_stack, stack_used};
+use crate::slot::{
+    HEAP, HEAP_SIZE, MSG, Measured, OUT, Slot, WasefireModule, WasmiModule, paint_stack, stack_used,
+};
 
 bind_interrupts!(struct Irqs {
     OTG_HS => usb::InterruptHandler<USB_OTG_HS>;
@@ -55,7 +60,10 @@ async fn usb_task(mut usb: UsbDevice<'static, Driver<'static, USB_OTG_HS>>) {
 }
 
 #[embassy_executor::task]
-async fn ww_server_task(mut server: UsbServer<'static, Driver<'static, USB_OTG_HS>>, mut state: ServerState) {
+async fn ww_server_task(
+    mut server: UsbServer<'static, Driver<'static, USB_OTG_HS>>,
+    mut state: ServerState,
+) {
     let mut buf = [0u8; 256];
     loop {
         let now = ww_device::Instant::from_micros(embassy_time::Instant::now().as_micros());
@@ -78,7 +86,11 @@ async fn ww_server_task(mut server: UsbServer<'static, Driver<'static, USB_OTG_H
         state.presence_changed();
         // --8<-- [end:turn]
         let now_us = embassy_time::Instant::now().as_micros();
-        if state.poll_properties(out, (), now_us, &mut buf).await.is_err() {
+        if state
+            .poll_properties(out, (), now_us, &mut buf)
+            .await
+            .is_err()
+        {
             cnt::cnt!(observe_send_failed: u32, warn);
         }
     }
@@ -230,7 +242,11 @@ impl ServerState {
         Ready(loaded.map_err(wire_weaver::Error::Api))
     }
 
-    async fn unload(&mut self, _cx: &mut Context<'_, impl EventOut>, interpreter: Interpreter) -> RpcResult<()> {
+    async fn unload(
+        &mut self,
+        _cx: &mut Context<'_, impl EventOut>,
+        interpreter: Interpreter,
+    ) -> RpcResult<()> {
         match interpreter {
             Interpreter::Wasefire => drop(self.wasefire.slot.unload()),
             Interpreter::Wasmi => drop(self.wasmi.slot.unload()),
@@ -345,10 +361,11 @@ impl TimedProcess for slot::NotBuilt {
 // --8<-- [start:wasefire]
 #[cfg(feature = "wasefire")]
 fn new_wasefire(wasm: &'static [u8]) -> Result<WasefireModule, LoadRefused> {
-    let module = ww_wasm::wasefire::WasefireModule::new(wasm, slot::WASEFIRE_MEMORY).map_err(|e| {
-        warn!("wasefire-interpreter refused the module: {}", e);
-        LoadRefused::Instantiate
-    })?;
+    let module =
+        ww_wasm::wasefire::WasefireModule::new(wasm, slot::WASEFIRE_MEMORY).map_err(|e| {
+            warn!("wasefire-interpreter refused the module: {}", e);
+            LoadRefused::Instantiate
+        })?;
     Ok(slot::Timed { module, process: 0 })
 }
 // --8<-- [end:wasefire]
@@ -466,7 +483,11 @@ async fn main(spawner: embassy_executor::Spawner) {
             khz(1),
             CountingMode::EdgeAlignedUp,
         );
-        let (red, green, blue) = (Pwm::active_low(red), Pwm::active_low(green), led::Blue::new(blue));
+        let (red, green, blue) = (
+            Pwm::active_low(red),
+            Pwm::active_low(green),
+            led::Blue::new(blue),
+        );
         spawner.spawn(unwrap!(led::led_task(red, green, blue)));
     }
 
@@ -478,7 +499,7 @@ async fn main(spawner: embassy_executor::Spawner) {
         },
         wasmi: Slot {
             slot: ModuleSlot::init(WASMI_SLOT.uninit()),
-        // --8<-- [end:init]
+            // --8<-- [end:init]
             measured: Measured::default(),
         },
         observe: server_impl::ObserveState::new(Default::default()),

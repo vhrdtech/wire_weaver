@@ -22,8 +22,8 @@ use static_cell::StaticCell;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UVlq32Backfill;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
-use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_client_server::dispatch::{GlobalTrait, global_full_path};
+use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_client_server::{PathKind, Priority, Request, RequestKind, ResourceIndex, resource_path};
 use ww_device::mount::{Module, ModuleError, ModuleSlot, ModuleTraits, Outbox};
 
@@ -353,16 +353,22 @@ fn main() -> ! {
     let absolute = into_mount(slot, black_box(add_bytes), &mut buf).is_some();
     mark_end();
     let stack = high_water(top);
-    writeln!(stdout, "global hook, absolute: rewritten {absolute}, stack {stack} B")
-        .expect("semihosting write");
+    writeln!(
+        stdout,
+        "global hook, absolute: rewritten {absolute}, stack {stack} B"
+    )
+    .expect("semihosting write");
 
     let top = paint();
     mark_start();
     let rewritten = into_mount(slot, black_box(lamp_bytes), &mut buf).map(<[u8]>::len);
     mark_end();
     let stack = high_water(top);
-    writeln!(stdout, "global hook, Lamp: rewritten {rewritten:?} B, stack {stack} B")
-        .expect("semihosting write");
+    writeln!(
+        stdout,
+        "global hook, Lamp: rewritten {rewritten:?} B, stack {stack} B"
+    )
+    .expect("semihosting write");
 
     let rewritten = into_mount(slot, lamp_bytes, &mut buf).expect("rewritten");
     let rewritten = Request::from_ww_bytes(rewritten).expect("a request");

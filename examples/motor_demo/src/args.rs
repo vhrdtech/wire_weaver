@@ -54,7 +54,7 @@ pub fn mode(s: &str) -> anyhow::Result<ObserveMode> {
 }
 
 /// A mode the way [mode] reads it.
-pub fn mode_str(m: &ObserveMode) -> String {
+pub(crate) fn mode_str(m: &ObserveMode) -> String {
     let d = |us: u32| -> String {
         match us {
             us if us >= 1_000_000 && us % 1_000_000 == 0 => format!("{}s", us / 1_000_000),

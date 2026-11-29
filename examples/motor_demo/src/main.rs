@@ -45,11 +45,18 @@ enum Color {
 #[derive(Subcommand)]
 enum Command {
     /// Run the device on a UDP socket until stopped.
+    #[command(
+        after_help = "Examples:\n  motor_demo device\n  motor_demo device --listen 127.0.0.1:9000 --motor ipm --load fan:0.0002"
+    )]
     Device(DeviceArgs),
     /// Observe properties and show per property the rate they arrive at, per level updates, bytes against the
     /// budget and missed sends.
+    #[command(
+        after_help = "Examples:\n  motor_demo observe --compare\n  motor_demo observe --udp 127.0.0.1:9000 --duration 10s\n  motor_demo observe --prop i_q=every:1ms,speed_electrical"
+    )]
     Observe(ObserveArgs),
     /// List the observable properties.
+    #[command(after_help = "Example:\n  motor_demo list")]
     List,
 }
 

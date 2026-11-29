@@ -44,7 +44,7 @@ use ww_si::{
 };
 
 /// One PWM period, simulated µs.
-pub const STEP_US: u64 = 1_000_000 / PWM_HZ as u64;
+pub(crate) const STEP_US: u64 = 1_000_000 / PWM_HZ as u64;
 /// Longest message the device takes or sends: room for an update of the whole `foc` level batched (a `Series` of 32
 /// values of each of its 21 properties is about 1.3 kB).
 pub const MAX_MESSAGE_LEN: usize = 4096;

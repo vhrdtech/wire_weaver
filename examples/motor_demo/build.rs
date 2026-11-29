@@ -4,7 +4,11 @@ use std::path::Path;
 use std::process::Command;
 
 fn git(args: &[&str]) -> Option<String> {
-    let out = Command::new("git").args(args).output().ok()?;
+    let out = Command::new("git")
+        .env("TZ", "UTC")
+        .args(args)
+        .output()
+        .ok()?;
     out.status
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
@@ -31,7 +35,12 @@ fn main() {
     let version = env!("CARGO_PKG_VERSION");
     let long = match (
         git(&["rev-parse", "--short", "HEAD"]),
-        git(&["log", "-1", "--format=%cd", "--date=format:%-d %b %Y %H:%M"]),
+        git(&[
+            "log",
+            "-1",
+            "--format=%cd",
+            "--date=format-local:%-d %b %Y %H:%M UTC",
+        ]),
     ) {
         (Some(sha), Some(time)) => {
             let dirty = git(&["status", "--porcelain"]).is_some_and(|s| !s.is_empty());

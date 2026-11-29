@@ -273,7 +273,7 @@ pub fn stream_data_len(level: Level, index: u32, value_len: usize) -> usize {
 }
 
 /// Device time of an update, µs.
-pub fn t_us(t: Option<&Second>) -> Option<u64> {
+pub(crate) fn t_us(t: Option<&Second>) -> Option<u64> {
     match t?.value {
         NumericValue::U64(t) => Some(t),
         NumericValue::U32(t) => Some(t as u64),

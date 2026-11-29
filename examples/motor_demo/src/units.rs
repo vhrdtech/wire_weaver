@@ -6,7 +6,7 @@ use motor_demo_api::Sector;
 use ww_si::prefix::One;
 use ww_si::{Fixed, Quantity, Unit};
 
-pub const SECONDS_PER_HOUR: f32 = 3600.0;
+pub(crate) const SECONDS_PER_HOUR: f32 = 3600.0;
 
 /// Revolutions per minute (electrical or mechanical) as rad/s.
 pub fn rad_per_s(rpm: f32) -> f32 {

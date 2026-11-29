@@ -17,13 +17,13 @@ use crate::plant::{Drive, MotorParams, Sensors, Truth};
 /// PWM frequency, Hz.
 pub const PWM_HZ: u32 = 25_000;
 /// PWM periods per control loop run (1 kHz).
-pub const CONTROL_DIV: u32 = 25;
+pub(crate) const CONTROL_DIV: u32 = 25;
 /// PWM periods per telemetry run (50 Hz).
-pub const TELEMETRY_DIV: u32 = 500;
+pub(crate) const TELEMETRY_DIV: u32 = 500;
 /// PWM periods spent measuring the current offsets after a reset, with the inverter off (0.1 s).
-pub const CALIBRATION_PERIODS: u32 = 2_500;
+pub(crate) const CALIBRATION_PERIODS: u32 = 2_500;
 /// Hybrid sensor mode: observer above this speed, electrical rpm.
-pub const HYBRID_ERPM: f32 = 2_000.0;
+pub(crate) const HYBRID_ERPM: f32 = 2_000.0;
 
 const SQRT3: f32 = 1.732_050_8;
 const ONE_BY_SQRT3: f32 = 0.577_350_26;
@@ -498,13 +498,13 @@ fn svpwm(v_alpha: f32, v_beta: f32, vdc: f32) -> [f32; 3] {
 }
 
 /// `x` in [0, 2π).
-pub fn wrap_tau(x: f32) -> f32 {
+pub(crate) fn wrap_tau(x: f32) -> f32 {
     let r = x % TAU;
     if r < 0.0 { r + TAU } else { r }
 }
 
 /// `x` in (-π, π].
-pub fn wrap_pi(x: f32) -> f32 {
+pub(crate) fn wrap_pi(x: f32) -> f32 {
     let r = wrap_tau(x);
     if r > PI { r - TAU } else { r }
 }

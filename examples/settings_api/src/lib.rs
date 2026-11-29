@@ -1,9 +1,11 @@
-//! API of the settings example: two properties kept across a reboot by `ww_settings`, see `examples/settings`.
+//! API of the settings example: two properties kept across a reboot by `ww_settings`, see `examples/settings`, and
+//! the groups of settings the device keeps: [UserSettings] behind the properties, [FactorySettings] from production.
 #![no_std]
 
 use ww_api::prelude::*;
-use ww_si::prefix::Milli;
-use ww_si::units::Second;
+use ww_api::shrink_wrap::ArrayString;
+use ww_si::prefix::{Micro, Milli};
+use ww_si::units::{Second, Volt};
 use ww_si::{Fixed, Range};
 
 /// Averaging window of a sensor reading: 10 ms to 10 s in steps of 1 ms.
@@ -35,3 +37,28 @@ pub struct UserSettings {
     pub led_on_at_boot: bool,
 }
 // --8<-- [end:settings]
+
+// --8<-- [start:factory]
+/// Offset added to every reading of the sensor, measured at calibration, in steps of 1 µV.
+pub type MeterOffset = Fixed<Volt, Micro, i32>;
+
+/// Which sensor a board carries.
+#[derive_shrink_wrap(borrowed, owned(feature = "std"), derive(Debug, PartialEq, Eq, Clone, Copy), ww_repr = u4)]
+pub enum Sensor {
+    /// The sensor on the board itself.
+    OnBoard,
+    /// A probe on the board's connector.
+    Probe,
+}
+
+/// Production data, written once at the factory and kept by a factory reset: the group of `Key::FACTORY`.
+#[derive(ww_settings::Settings, Clone, Debug, PartialEq)]
+pub struct FactorySettings {
+    #[setting(slot = 0, default = ArrayString::new())]
+    pub serial: ArrayString<16>,
+    #[setting(slot = 1, default = Sensor::OnBoard)]
+    pub sensor: Sensor,
+    #[setting(slot = 2, default = MeterOffset::new(0))]
+    pub offset: MeterOffset,
+}
+// --8<-- [end:factory]

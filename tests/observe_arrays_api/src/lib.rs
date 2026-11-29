@@ -3,6 +3,7 @@
 //! Next to them a flat level, observed as before.
 use ww_api::prelude::*;
 
+// --8<-- [start:api]
 #[ww_api_root]
 #[effect(edit)]
 trait Arrays {
@@ -46,3 +47,4 @@ trait Playback {
     property!(ro+observe title: &'i str);
     fn play();
 }
+// --8<-- [end:api]

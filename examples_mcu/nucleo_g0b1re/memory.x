@@ -1,3 +1,4 @@
+/* --8<-- [start:settings] */
 MEMORY
 {
   /* FLASH and RAM are mandatory memory regions */
@@ -13,6 +14,7 @@ MEMORY
 
 __settings_start = ORIGIN(FLASH) + LENGTH(FLASH);
 __settings_end = __settings_start + 8K;
+/* --8<-- [end:settings] */
 
 /* Helper constants to access FLASH regions */
 __flash_start = ORIGIN(FLASH);

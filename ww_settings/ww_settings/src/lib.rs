@@ -9,8 +9,9 @@
 //!   per group, a small log that survives a power cut at any point.
 //! - [record]: the stored format.
 //!
-//! See `docs/api/settings.md` for how many pages to give it, what an erase stalls on STM32G0 / F4 / H7,
-//! and how fields may change between firmware versions.
+//! See `docs/advanced/settings_store.md` and the chapters after it for how many pages to give it, what an erase
+//! stalls on STM32G0 / F4 / H7, and `docs/evolution/rules_settings.md` for how fields may change between firmware
+//! versions.
 //!
 //! ```
 //! use ww_settings::{Settings, SettingsGroup};

@@ -1,0 +1,204 @@
+<svg class="vz-svg" viewBox="0 0 704.4 256" width="704.4" height="256" role="img" aria-label="A settings store's three flash pages of 2 KiB, each a row of the items in it. Page 0 holds only old records: the factory group's first record and old user records. Page 1 is full of old user records. Page 2 is the current page: it starts with a copy of the factory record, moved off page 0 so that page 0 can be erased, then the newest user records, the current one last, then a short write cut by a power loss, then erased space." xmlns="http://www.w3.org/2000/svg">
+<text x="70.0" y="18.0" text-anchor="start" class="small soft">one row per 2 KiB page, one box per item; a box is as wide as the item's bytes</text>
+<text x="60.0" y="46.0" text-anchor="end" class="small">page 0</text>
+<rect x="70.0" y="30.0" width="614.4" height="24.0" rx="0" class="hollow dash"/>
+<rect x="70.0" y="30.0" width="4.8" height="24.0" rx="0" class="ink"/>
+<rect x="74.8" y="30.0" width="11.0" height="24.0" rx="0" class="tint-amber"/>
+<rect x="86.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="94.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="101.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="108.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="115.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="122.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="130.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="137.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="144.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="151.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="158.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="166.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="173.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="180.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="187.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="194.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="202.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="209.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="216.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="223.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="230.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="238.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="245.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="252.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="259.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="266.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="274.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="281.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="288.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="295.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="302.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="310.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="317.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="324.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="331.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="338.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="346.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="353.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="360.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="367.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="374.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="382.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="389.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="396.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="403.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="410.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="418.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="425.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="432.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="439.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="446.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="454.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="461.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="468.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="475.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="482.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="490.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="497.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="504.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="511.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="518.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="526.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="533.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="540.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="547.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="554.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="562.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="569.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="576.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="583.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="590.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="598.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="605.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="612.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="619.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="626.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="634.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="641.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="648.4" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="655.6" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="662.8" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="670.0" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="677.2" y="30.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<text x="70.0" y="70.0" text-anchor="start" class="small soft">page_seq 1: no current record, erased before it is used again</text>
+<text x="60.0" y="108.0" text-anchor="end" class="small">page 1</text>
+<rect x="70.0" y="92.0" width="614.4" height="24.0" rx="0" class="hollow dash"/>
+<rect x="70.0" y="92.0" width="4.8" height="24.0" rx="0" class="ink"/>
+<rect x="74.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="82.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="89.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="96.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="103.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="110.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="118.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="125.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="132.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="139.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="146.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="154.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="161.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="168.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="175.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="182.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="190.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="197.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="204.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="211.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="218.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="226.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="233.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="240.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="247.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="254.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="262.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="269.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="276.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="283.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="290.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="298.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="305.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="312.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="319.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="326.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="334.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="341.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="348.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="355.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="362.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="370.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="377.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="384.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="391.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="398.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="406.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="413.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="420.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="427.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="434.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="442.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="449.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="456.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="463.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="470.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="478.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="485.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="492.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="499.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="506.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="514.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="521.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="528.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="535.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="542.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="550.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="557.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="564.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="571.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="578.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="586.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="593.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="600.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="607.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="614.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="622.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="629.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="636.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="643.6" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="650.8" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="658.0" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="665.2" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="672.4" y="92.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<text x="70.0" y="132.0" text-anchor="start" class="small soft">page_seq 2: no current record, erased before it is used again</text>
+<text x="60.0" y="170.0" text-anchor="end" class="small">page 2</text>
+<rect x="70.0" y="154.0" width="614.4" height="24.0" rx="0" class="hollow dash"/>
+<rect x="70.0" y="154.0" width="4.8" height="24.0" rx="0" class="ink"/>
+<rect x="74.8" y="154.0" width="11.0" height="24.0" rx="0" class="amber"/>
+<rect x="86.8" y="154.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="94.0" y="154.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="101.2" y="154.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="108.4" y="154.0" width="6.2" height="24.0" rx="0" class="tint-blue"/>
+<rect x="115.6" y="154.0" width="6.2" height="24.0" rx="0" class="blue"/>
+<rect x="122.8" y="154.0" width="1.4" height="24.0" rx="0" class="purple"/>
+<rect x="125.2" y="154.0" width="1.4" height="24.0" rx="0" class="purple"/>
+<text x="70.0" y="194.0" text-anchor="start" class="small soft">page_seq 3: the current page</text>
+<text x="134.6" y="170.0" text-anchor="start" class="small">← a write cut by a power loss</text>
+<rect x="70.0" y="224.0" width="14.0" height="14.0" rx="0" class="ink"/>
+<text x="90.0" y="236.0" text-anchor="start" class="small">page header</text>
+<rect x="172.0" y="224.0" width="14.0" height="14.0" rx="0" class="blue"/>
+<text x="192.0" y="236.0" text-anchor="start" class="small">user, current</text>
+<rect x="286.0" y="224.0" width="14.0" height="14.0" rx="0" class="tint-blue"/>
+<text x="306.0" y="236.0" text-anchor="start" class="small">user, old</text>
+<rect x="376.0" y="224.0" width="14.0" height="14.0" rx="0" class="amber"/>
+<text x="396.0" y="236.0" text-anchor="start" class="small">factory, current</text>
+<rect x="508.0" y="224.0" width="14.0" height="14.0" rx="0" class="tint-amber"/>
+<text x="528.0" y="236.0" text-anchor="start" class="small">factory, old</text>
+<rect x="616.0" y="224.0" width="14.0" height="14.0" rx="0" class="purple"/>
+<text x="636.0" y="236.0" text-anchor="start" class="small">cut write</text>
+</svg>

@@ -2,6 +2,8 @@
 //! line, and what the book shows of them, checked against `docs/generated/motor_demo/`.
 
 mod book;
+mod book_samples;
+mod book_tiers;
 mod cli;
 mod controller;
 mod observe;

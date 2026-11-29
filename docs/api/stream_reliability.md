@@ -4,39 +4,21 @@ level: nomicon
 
 # Stream delivery: counted and reliable streams
 
-A plain `stream!` sends each item once and forgets it: nothing tells the host that an item is missing, and nothing is
-kept for a host that is slow or gone. That is right for a latest-value stream (a motor controller's state at 1 kHz,
-where an old value is worthless), and wrong for measured data, logs and monitors, where the host must know exactly
-what it didn't get, or must get everything.
-
-WireWeaver has three delivery kinds for device → host streams:
-
-| | plain | counted | reliable |
-|---|---|---|---|
-| Position in each event | – | yes | yes |
-| Data the device dropped reported exactly | – | yes | yes |
-| Link losses, duplicates, reordering detected | – | yes | yes, and repaired |
-| Device timestamp per event | – | optional | optional |
-| Acknowledged, resent on loss | – | – | yes |
-| Kept while the host is slow or gone, sent when it is back | – | – | while the device's store has room |
-| Latest values first after a reconnect, the backlog beside them | – | – | yes |
-| Extra bytes per event | 0 | 1-8, plus `units`, `lost`, `t` when present | the same |
-| Device state | none | a few counters | counters and a store |
+[Streams that lose nothing](../advanced/lossless.md) shows counted and reliable streams from the outside: declaring
+them, the device's state and producers, the host's events, gaps and resumes. This page is about what happens
+underneath: what the streams cost a firmware that doesn't use them, where on the way from a producer to user code
+data gets lost, and how sessions, runs, acknowledgements, stores and timestamps work. The bytes on the wire and the
+messages of the acknowledgement protocol are in [Stream protocol](stream_protocol.md).
 
 Item types carry none of this: positions, loss counts and the time of the first unit are in a small head the framework
 puts in front of every event, so a `SampleBlock` stays pure data (an item may add a time of its own, such as when a
 UART chunk's last byte arrived).
 
-This page explains what counted and reliable streams guarantee. How to declare them is in [Streams](streams.md),
-the device's handlers and producers and the host's `PositionedStream` in
-[Counted and reliable streams](counted_streams.md), the bytes on the wire and the acknowledgement protocol in
-[Stream protocol](stream_protocol.md).
-
 ## Cost when not used
 
 Counted and reliable streams are behind the `streams` feature of `ww_client_server` and `ww_stream`, on for hosts,
 off in a firmware built with `default-features = false` (how to turn it on:
-[Counted and reliable streams](counted_streams.md#device-side)). A firmware with only plain streams then doesn't link
+[The device side](../advanced/lossless_device.md#the-streams-feature)). A firmware with only plain streams then doesn't link
 the `Ack` / `Resend` / `Query` sideband, the resume cursors, the codecs or their 64-bit position readers. Together with
 `multi`, on a Cortex-M0+ at `opt-level = "z"`, that is 1652 B of 14238 B for a server with one method, and about 12 %
 fewer instructions to decode and dispatch a plain call or read (8 % fewer cycles on a Cortex-M7); the full tables are
@@ -73,16 +55,8 @@ From a producer on the device to user code on the host:
 Counted streams make every one of these losses visible, with its size and place. Reliable streams also repair link
 losses and keep data on the device while it has room.
 
-Choose by what a missing piece costs:
-
-- **plain**: the latest value is all that matters, and counting costs more than it tells;
-- **counted**: measured data, telemetry over UDP: gaps are acceptable, but must be shown where they are;
-- **reliable**: logs, monitors whose protocol decoders can't recover from a gap, data loggers that collect while no
-  host is connected.
-
 The kind is part of the API, visible in introspection (`ApiItemKind::StreamFn { delivery, .. }`), so it is
-chosen in the API crate. How much a reliable stream keeps, and where, is the device's choice: one device keeps 256 KB
-in RAM, another days of data on an SD card, behind the same API.
+chosen in the API crate ([Choosing a kind](../advanced/lossless.md#choosing-a-kind)).
 
 ## Positions and units
 

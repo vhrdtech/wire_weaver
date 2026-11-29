@@ -13,6 +13,7 @@ use static_cell::StaticCell;
 use wire_weaver::prelude::*;
 use ww_stream::observe::ObserveLimits;
 
+// --8<-- [start:no_samples]
 static STATE: StaticCell<api_impl::ObserveState> = StaticCell::new();
 
 flash_budget_observe_server!(
@@ -21,6 +22,7 @@ flash_budget_observe_server!(
     state: api_impl::ObserveState,
     init: api_impl::ObserveState::init(STATE.uninit(), ObserveLimits::DEFAULT)
 );
+// --8<-- [end:no_samples]
 
 impl ServerState {
     base_handlers!();

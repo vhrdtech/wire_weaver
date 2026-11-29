@@ -26,4 +26,4 @@ PROBE_RS_PROBE=1366:0105 cargo run --release
 ```
 
 It replaces the board's firmware (and a bootloader at `0x0800_0000`) and erases `0x080E_0000..0x0810_0000`. See
-`docs/api/ecc_flash.md`.
+`docs/advanced/ecc_flash.md`.

@@ -59,6 +59,7 @@ const FOC_RING: usize = api_impl::OBSERVE_BATCH;
 
 /// Observe limits of the demo, in simulated time: one PWM period is the shortest period, so the 25 kHz tier can be
 /// observed at its full rate (when the link keeps up), 20 kB/s per level when the host doesn't ask for a budget.
+// --8<-- [start:limits]
 pub const LIMITS: ObserveLimits = ObserveLimits {
     min_period_us: STEP_US as u32,
     default_budget: 20_000,
@@ -68,6 +69,7 @@ pub const LIMITS: ObserveLimits = ObserveLimits {
     samples_max_age_us: ObserveLimits::DEFAULT.samples_max_age_us,
     samples_min_every_us: ObserveLimits::DEFAULT.samples_min_every_us,
 };
+// --8<-- [end:limits]
 
 /// q current limit for each motor, A.
 /// A setter's refusal of its one argument.
@@ -216,6 +218,7 @@ impl Device {
         }
     }
 
+    // --8<-- [start:mark]
     fn mark_changes(&mut self, ran: Ran) {
         self.mark_foc();
         if ran.control {
@@ -229,6 +232,8 @@ impl Device {
             }
         }
     }
+
+    // --8<-- [end:mark]
 
     /// Back to rest with the current motor and settings; the device clock goes on.
     fn restart(&mut self) {
@@ -449,9 +454,11 @@ tier!(telemetry: TelemetryValues => TelemetryQuantities, mark_telemetry;
 
 /// Setpoints, sim settings and methods
 impl Device {
+    // --8<-- [start:observe_state]
     fn observe_state(&mut self) -> &mut api_impl::ObserveState<api_impl::ObserveBatches<'static>> {
         &mut self.observe
     }
+    // --8<-- [end:observe_state]
 
     async fn get_telemetry_real_time_factor(
         &mut self,
@@ -946,12 +953,14 @@ async fn run<Tx: MessageTx, Rx: MessageRx>(
                 let target = pace.target(now);
                 let mut n = 0u32;
                 while device.steps < target {
+                    // --8<-- [start:poll]
                     device.step();
                     if server.is_up() {
                         _ = device
                             .poll_properties(&mut server.sink(), (), device.now_us(), &mut buf, &mut scratch)
                             .await;
                     }
+                    // --8<-- [end:poll]
                     n += 1;
                     if n.is_multiple_of(64) && now.elapsed() > TICK_BUDGET {
                         // can't keep up: fall behind for good rather than catch up in a burst later

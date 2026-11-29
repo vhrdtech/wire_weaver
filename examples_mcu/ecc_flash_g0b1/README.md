@@ -10,4 +10,4 @@ Hardware test TEST-21 for `mcu/ww_ecc_flash` on any STM32G0B1 board (no pins use
   power cut.
 
 Pick the probe with `PROBE_RS_PROBE=VID:PID[:SERIAL]` when more than one is connected. Both replace the board's
-firmware. See `docs/api/ecc_flash.md`.
+firmware. See `docs/advanced/ecc_flash.md`.

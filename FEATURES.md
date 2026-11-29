@@ -328,7 +328,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   it as a link gap (`StreamStats::lost_codec`, `codec_bytes_in` / `_out`). The API doesn't change: the device opts
   in per stream with its state, `ww_stream::codec::Compressed` (feature `lz4`) instead of `Counted`, through
   `ww_stream::codec::CountedState`; `ClientConfig::stream_compression(false)` sets `raw`. Typed and
-  dynamic clients and Python decode alike (`docs/api/stream_compression.md`; tests `ww_stream` `tests::codec`,
+  dynamic clients and Python decode alike (`docs/advanced/stream_compression.md`, example `examples/console`; tests `ww_stream` `tests::codec`,
   `wire_weaver_client` `compressed_stream_decodes_and_heals` and `unknown_codec_reopens_raw`, `tests/io_uart`
   `rx_compressed`). To check on
   hardware: Portwright's UART rx at 6 Mbaud (portwright FW-42). Not yet: a restart the host asks for, batched and
@@ -636,8 +636,9 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `Flash`) and reads it one ECC word at a time; a word with an uncorrectable ECC error (power cut while programming
   or erasing) reads as zeros instead of an NMI (STM32G0, `FLASH_ECCR.ECCD`, through `on_nmi()` or feature
   `nmi-handler`) or a bus error (STM32H7, `DBECCERR`, ignored under FAULTMASK + `BFHFNMIGN`), so sequential-storage
-  skips it. Never `MultiwriteNorFlash`. Blocking and async. `docs/api/ecc_flash.md`. Strict mode for bootloaders
-  and image checks: `EccSafeFlash::new_strict` → `EccStrictFlash`, whose read fails with `Error::Ecc { offset }`
+  skips it. Never `MultiwriteNorFlash`. Blocking and async. `docs/advanced/ecc_flash.md`, `ecc_flash_hardware.md`.
+  The `nucleo_g0b1re` settings bin reads its `ww_settings` store through it. Strict mode for bootloaders and image
+  checks: `EccSafeFlash::new_strict` → `EccStrictFlash`, whose read fails with `Error::Ecc { offset }`
   (`is_ecc()`) instead of zeros; chunky's feature `ww-ecc-flash` implements `chunky::ecc::EccError` for it (chunky
   ECC-2), for the B135 bootloader and app. Both modes host-tested on a simulated flash (`just test-ecc-flash`).
   On hardware: a G0B1 (B153A) store survives 3000 resets in the middle of its programs and erases (TEST-21), but a
@@ -2746,12 +2747,12 @@ Unicast Data0 to one node over the same bus is TR-6.
   served through `value_on_changed` properties. Its own `Store` over an `embedded-storage-async` `NorFlash` (per-key
   seq in every item, page headers with crc, current records copied off a page before it is erased, loads never
   write, `maintain()` to erase ahead): power-cut safe at every word written and byte erased in any erase order, which
-  `sequential-storage` 8 isn't. Docs `docs/api/settings.md` (pages, erase stalls on G0 / F4 / H7, big-sector
-  options) and `docs/evolution/rules_settings.md`, tests `ww_settings/tests` (`just
+  `sequential-storage` 8 isn't. Docs `docs/advanced/settings_store.md` and the four chapters after it (pages, erase
+  stalls on G0 / F4 / H7, big-sector options) and `docs/evolution/rules_settings.md`, tests `ww_settings/tests` (`just
   test-power-cut`). Hardware check open: real power cuts on a G0B1 (TEST-21), dump decoder (TOOL-12), demo (EX).
 - 💡 **STD-33 `ww_settings` single-sector mode** — a store in one sector with a RAM copy, for a part with exactly
   one sector to spare; a power cut during its erase loses every group (the window is the whole erase, 1 to 4 s on a
-  128 KiB sector, see `docs/api/settings.md#parts-with-big-sectors`). Only if a device needs it.
+  128 KiB sector, see `docs/advanced/settings_flash.md#parts-with-big-sectors`). Only if a device needs it.
 - 💡 **STD-11 Register description registry** — WireWeaver for describing device registers.
 - 💡 **STD-51 Automatic sync master election** — boards that share a two-way link (CAN, Ethernet, USB through one
   host) choose the master of their sync line themselves, PTP-BMCA style: the best source wins (a GPS or a
@@ -2817,11 +2818,14 @@ Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **EX-14 cnt counters in MCU examples**: `cnt` dependency, `-Tcnt.x` and `runner = "cnt run --chip ..."` on every probe-rs board (rp2, nucleo_g0b1re, nucleo_h743zi2, usb_stm32h725ig); `unhandled_exceptions` counter in `DefaultHandler` (nucleo_g0b1re records the raw IRQ number instead: a handler of an exception neither logs nor counts, EX-27). `mcu_qemu` has no probe, so no counters.
 - ✅ **EX-15 `ww_settings` demo**: `examples/settings_api` (`SettingsDemo`, two `value_on_changed` properties) +
   `examples/settings` (host, a simulated flash over the real client/server codepath, `tests/reboot.rs` checks
-  values survive a reboot) + a `settings` bin in `examples_mcu/nucleo_g0b1re` (RTT, last 4 pages of bank 2) and
+  values survive a reboot) + a `settings` bin in `examples_mcu/nucleo_g0b1re` (RTT, last 4 pages of bank 2, read
+  through `EccSafeFlash`) and
   `examples_mcu/nucleo_h743zi2` (USB, last 2 sectors of bank 2), both behind a `settings` cargo feature.
   `UserSettings` lives in `settings_api` so every implementation shares the same record shape. `meter_window` is
   a `Fixed<Second, Milli, u16, Range<10, 10_000>>`; `settings_reboot` boots the device twice from one flash, and
   `tests/reboot.rs` runs it on tokio's paused clock for the book's chapter 1.19.
+  `FactorySettings` (`Key::FACTORY`), `Device::factory_reset` and `tests/store.rs` (load reports, record bytes,
+  records per page, the pages figure) serve chapters 2.27 and 2.28.
 - ✅ **EX-18 Thermometer example and the simulated-device pattern**: `examples/thermometer_api` (line 1 of
   `tests/thermo_api` at w1.0, kept equal to its 1.0.0 snapshot by `tests/it/same_as_thermo_bench.rs`),
   `examples/thermometer_device` (the `no_std` server and one `serve` loop over a `Board`: `SimBoard` on the PC, the
@@ -2998,7 +3002,13 @@ Unicast Data0 to one node over the same bus is TR-6.
   (`docs/basic/errors.md`, `effects.md`, `test_bench.md`, `settings.md`), on the bench supply (EX-19) and the
   settings example (EX-15), with four hand-drawn figures, outputs from `examples/bench_supply/tests/it/book.rs`,
   `examples/bench_supply_py` (its scripts and its pytest bench's outcomes) and `settings_reboot`; `api/errors.md`,
-  `api/metadata.md` and `api/settings.md` are the Advanced halves. Missing: the other chapters of the outline.
+  `api/metadata.md` and `advanced/settings_store.md` are the Advanced halves. Advanced 2.20 to 2.23, observing and
+  batching (`docs/advanced/observe_levels.md`, `observe_budget.md`, `observe_device.md`, `observe_arrays.md`,
+  `every_sample.md`, `observe_cells.md`, `batched_streams.md`, `batching_inside.md`, `totals.md`), and 2.26 the motor
+  controller (`docs/examples/motor_demo.md`), on the motor demo (EX-26), with `observe_tiers.svg` and `batched.svg`
+  drawn by `examples/motor_demo/tests/it/book_tiers.rs` and `book_samples.rs`; they replace `api/observing.md`,
+  `api/batching.md` and `api/totals.md`. Advanced 2.27 and 2.28, the settings store and ECC-safe flash, replace
+  `api/settings.md` and `api/ecc_flash.md`. Missing: the other chapters of the outline.
 
 ## Testing, CI and performance (`TEST`)
 

@@ -148,11 +148,11 @@ ser.readings_push_many(&mut self.readings_stream, t0, dt, block); // a DMA block
 On the host, items arrive one at a time, each with its own time, exactly as from a stream that isn't batched, or a
 whole batch at once with `recv_batch()`. The API has **no batch size**: the device owns it (32 by default), and the
 host picks only the latency, `.max_age(duration)`, how long a batch may wait before it goes. Details:
-[Batching streams and properties](../api/batching.md).
+[Batching streams and properties](../advanced/batched_streams.md).
 
 ### Observing every sample
 
-[Observing](../api/observing.md) a property sends its *current* value at the rate a host asks for. A value that
+[Observing](../advanced/observe_levels.md) a property sends its *current* value at the rate a host asks for. A value that
 changes faster than that, a current sampled in a 25 kHz control loop, loses everything in between. Add `+batched`
 and a host can ask for every sample:
 
@@ -312,7 +312,7 @@ Cortex-M3 a push is about 75 instructions, the push that seals a batch 77, a pol
 store isn't back from encoding when the next batch seals, that batch is lost and counted, it never blocks the
 producer. RAM for the motor demo's whole `foc` level at 32 samples: 8.4 KB.
 [SeriesStore](../serdes/series.md#collecting-items-on-a-device-seriesstore) and
-[the store](../api/batching.md#the-store) have the per-type layouts.
+[the store](../advanced/batching_inside.md#the-store) have the per-type layouts.
 
 When the batch is encoded, each column is written straight from its array in the store, one pass per column, with
 the same bytes as walking the items. A batch in which a prefix or another tag changes falls back to the item walk,
@@ -347,7 +347,7 @@ STM32H725 a row of the 21 FOC values takes 342 cycles at `opt-level = 3` against
 against 1 400 at `opt-level = "z"`; its stack drops from 116-388 B to 44-52 B. RAM is the same, 8.6 KB for the FOC
 level with a ring of 32 rows. The copy moves to the event loop, so total CPU stays about the same; what changes is
 that the interrupt is short and predictable. Under backpressure cells even lose fewer samples: rows wait in the ring
-while a sealed batch waits for budget. [Observing: cells](../api/observing.md#cells-sampling-from-an-interrupt) has
+while a sealed batch waits for budget. [Observing: cells](../advanced/observe_cells.md) has
 the setup, the Nomicon [the numbers](#observe-cells-the-interrupt-side).
 
 ### Sealing and budgets
@@ -360,7 +360,7 @@ under any policy, every column at its longest code and every run changing at eve
 data: the 32 currents above are 34 B against a bound of 1 272 B (with every number type of `NumericValue` enabled).
 So the batcher starts from the bound and then seals by the last batch's measured bytes per item, aiming at 80 % of the
 budget. A batch that still turns out too big is split, the largest prefix that fits goes now and the rest next time:
-nothing lost, nothing sent twice. See [sealing](../api/batching.md#sealing) and [budget](../api/batching.md#budget).
+nothing lost, nothing sent twice. See [sealing](../advanced/batching_inside.md#two-stores-and-a-seal) and [budget](../advanced/batching_inside.md#keeping-a-batch-within-one-event).
 
 ### One clock per observe level
 

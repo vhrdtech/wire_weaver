@@ -1,0 +1,10 @@
+$ cargo run -p console --example console_ratio
+command        chunk        open     items  on the link  ratio
+dmesg          512 B  compressed     17797         4780   3.7x
+dmesg          512 B         raw     17797        17797   1.0x
+dmesg           64 B  compressed     17797         6659   2.7x
+dmesg           64 B         raw     17797        17797   1.0x
+top, 20 frames 512 B  compressed     35120        12153   2.9x
+top, 20 frames 512 B         raw     35120        35120   1.0x
+top, 20 frames  64 B  compressed     35120        15981   2.2x
+top, 20 frames  64 B         raw     35120        35120   1.0x

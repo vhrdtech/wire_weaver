@@ -208,6 +208,7 @@ macro_rules! stage {
         pub mod $m {
             use super::*;
 
+            // --8<-- [start:statics]
             pub static ROOT: api_impl::RootCells<RING> = api_impl::RootCells::new();
 
             pub static BATCHES: StaticCell<api_impl::ObserveBatches<'static>> = StaticCell::new();
@@ -215,6 +216,7 @@ macro_rules! stage {
             pub type State = api_impl::ObserveState<&'static mut api_impl::ObserveBatches<'static>>;
 
             pub static STATE: StaticCell<State> = StaticCell::new();
+            // --8<-- [end:statics]
 
             pub struct Server {
                 pub observe: &'static mut State,
@@ -232,6 +234,7 @@ macro_rules! stage {
                 }
             }
 
+            // --8<-- [start:setup]
             /// The batches (the cells' reader in them) and the state built in place in their statics: the writer
             /// for the interrupt, the server.
             #[inline(never)]
@@ -244,7 +247,9 @@ macro_rules! stage {
                 let observe = State::init(STATE.uninit(), LIMITS, batches);
                 (ROOT.writer().unwrap(), Server { observe })
             }
+            // --8<-- [end:setup]
 
+            // --8<-- [start:codegen]
             pub mod api_impl {
                 wire_weaver::ww_codegen!(
                     power_stage_api :: $api for super::Server,
@@ -256,6 +261,7 @@ macro_rules! stage {
                     observe_cells = "root",
                 );
             }
+            // --8<-- [end:codegen]
         }
     };
 }
@@ -277,6 +283,7 @@ fn now_us(run: Run, i: usize) -> u64 {
     (t_ns(run, i) / 1000) as u64
 }
 
+// --8<-- [start:row]
 /// One row of three on observe cells: what a 400 kHz or 1 MHz interrupt does once its values are computed.
 #[inline(never)]
 fn row_three(w: &mut three::api_impl::RootWriter<'_, RING>, run: Run, i: usize) -> bool {
@@ -287,6 +294,7 @@ fn row_three(w: &mut three::api_impl::RootWriter<'_, RING>, run: Run, i: usize) 
     w.v_in(Volt::milli(sig::V_IN[k]));
     w.commit(Second::nano(t_ns(run, i)))
 }
+// --8<-- [end:row]
 
 /// One row of two on observe cells.
 #[inline(never)]

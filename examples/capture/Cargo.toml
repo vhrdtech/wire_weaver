@@ -20,7 +20,7 @@ futures-util.workspace = true
 shrink_wrap = { workspace = true, features = ["std"] }
 tokio = { workspace = true, features = ["sync", "rt", "time", "macros"] }
 wire_weaver = { workspace = true, features = ["std"] }
-wire_weaver_client = { workspace = true, features = ["in_process", "ws"] }
+wire_weaver_client = { workspace = true, features = ["in_process", "udp", "ws"] }
 ww_client_server = { workspace = true, features = ["std"] }
 ww_device = { workspace = true, features = ["futures-io", "std"] }
 ww_si = { workspace = true, features = ["std"] }
@@ -28,6 +28,7 @@ ww_stream = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 anyhow.workspace = true
+book_outputs.workspace = true
 clap = { workspace = true, features = ["derive"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "signal", "test-util"] }
 wire_weaver_server = { workspace = true, features = ["tokio"] }
@@ -35,6 +36,18 @@ wire_weaver_server = { workspace = true, features = ["tokio"] }
 [[example]]
 name = "capture_sim"
 path = "examples/sim.rs"
+
+[[example]]
+name = "capture_record"
+path = "examples/record.rs"
+
+[[example]]
+name = "capture_edges"
+path = "examples/edges.rs"
+
+[[example]]
+name = "capture_resume"
+path = "examples/resume.rs"
 
 [lints]
 workspace = true

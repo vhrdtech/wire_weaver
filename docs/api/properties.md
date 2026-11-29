@@ -117,7 +117,7 @@ does.
 ### Observing changes
 
 A host can watch a trait level's `+observe` properties instead of polling them, one subset per update instead of
-a message per value - see [Observing properties](observing.md) for the full picture (device side, host side, the
+a message per value - see [Observing properties](../advanced/observe_levels.md) for the full picture (device side, host side, the
 wire format, cost vs plain streams). Declaring one is just the property flag:
 
 ```rust
@@ -173,7 +173,7 @@ The dynamic client and Python have the same per property: `dev.speed.read()`, `d
 
 The host side of [observing changes](#observing-changes) (CLT-28): `observe(cfg)` per trait level,
 `observe_<name>(mode)` per property, `.subscribe()` returning an `Observer` with a latest-value cache, reconnect
-support and more - see [Observing properties: the host side](observing.md#the-host-side) for the full API and a
+support and more - see [Observing properties: the host side](../advanced/observe_levels.md) for the full API and a
 dynamic-client/CLI/Python equivalent that needs no generated code at all.
 
 ## Const items

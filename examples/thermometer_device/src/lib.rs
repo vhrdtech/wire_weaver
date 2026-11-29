@@ -148,6 +148,7 @@ impl Thermometer {
     /// The API id a USB device names itself by.
     pub const API_ID: &'static str = api_impl::API_ID;
 
+    // --8<-- [start:next_wake]
     /// The next time the thermometer has work of its own: a sample, the end of a conversion or an observer due.
     fn next_wake(&mut self) -> Option<Instant> {
         let observe = self
@@ -159,6 +160,7 @@ impl Thermometer {
             .flatten()
             .min()
     }
+    // --8<-- [end:next_wake]
 
     fn period(&self) -> Duration {
         Duration::from_micros(1_000_000 / u64::from(self.rate.get()))

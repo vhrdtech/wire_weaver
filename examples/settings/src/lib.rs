@@ -31,6 +31,8 @@ pub const RANGE: core::ops::Range<u32> = 0..(PAGES * 4096) as u32;
 /// Longest message either side sends or receives.
 const MAX_MESSAGE_LEN: usize = 256;
 
+pub mod factory;
+
 // --8<-- [start:device]
 /// Server side: a plain field per `value_on_changed` property, backed by a [struct@Settings] group written to a
 /// [Store].
@@ -92,6 +94,22 @@ impl Device {
         self.settings.set(now, |s| s.led_on_at_boot = value);
     }
     // --8<-- [end:changed]
+
+    // --8<-- [start:factory_reset]
+    /// Every user setting back to its default, written before this returns: a factory reset. The factory group
+    /// ([settings_api::FactorySettings], [Key::FACTORY]) is not touched.
+    pub async fn factory_reset(&mut self) {
+        let now = self.now_ms();
+        self.settings.reset_to_defaults(now);
+        self.settings
+            .persist(&mut self.store)
+            .await
+            .expect("fake flash write does not fail");
+        let value = self.settings.get().clone();
+        self.meter_window = value.meter_window;
+        self.led_on_at_boot = value.led_on_at_boot;
+    }
+    // --8<-- [end:factory_reset]
 
     /// The flash, to reopen with [Device::new] after a simulated reboot.
     pub fn into_flash(self) -> Flash {

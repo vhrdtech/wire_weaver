@@ -4,7 +4,7 @@ level: advanced
 
 # Rules for stored settings
 
-A [settings store](../api/settings.md) keeps a record per group of settings in the device's flash. That record
+A [settings store](../advanced/settings_store.md) keeps a record per group of settings in the device's flash. That record
 outlives the firmware that wrote it: an update reads the old firmware's record, and a downgrade reads the new one's.
 So a settings group has to evolve as carefully as an API, with one difference that makes its rules looser.
 
@@ -60,4 +60,4 @@ leaves it alone instead of overwriting it, and the store reports itself as read-
 ## Where to go next
 
 * [The checker](checker_tool.md) compares two versions of an API and says which bumps a change needs.
-* [Settings that survive a reboot](../api/settings.md) builds the store these rules apply to.
+* [The settings store](../advanced/settings_store.md) builds the store these rules apply to.

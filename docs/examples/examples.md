@@ -21,6 +21,7 @@ New to WireWeaver: start with `blinky_api` and `blinky` (an API with two methods
 | `blinky_api`, `blinky`                            | Smallest API with two methods, and its client                               |
 | `thermometer_api`, `thermometer_device`, `thermometer` | A sensor with units, properties, an observed value, a stream and a sink; one server for the simulated device and the firmware |
 | `capture_api`, `capture`                          | A logic analyzer: a reliable recording that loses nothing, counted edges that say what was missed, and a supply voltage observed sample by sample |
+| `console_api`, `console`                          | A shell's text output as a [compressed counted stream](../advanced/stream_compression.md), read compressed and raw |
 | `bench_supply_api`, `bench_supply`                | Output channels with voltage and current limits, an output switch that refuses, and a [pytest bench](https://github.com/vhrdtech/wire_weaver/tree/master/examples/bench_supply_py) through the ww hub |
 | `shared_bench_api`, `shared_bench`, `shared_bench_py` | A test fixture [shared through the ww hub](../advanced/hub_sharing.md): a bit rate sweep claims one bus, a viewer and a Python monitor run beside it |
 | `blinky_api_evolved`, `blinky_evolved`            | The same API [evolved](../evolution/rules.md) with a new method, used with old firmware|
@@ -30,7 +31,7 @@ New to WireWeaver: start with `blinky_api` and `blinky` (an API with two methods
 | `settings_api`, `settings`                        | Two properties kept across a reboot by [`ww_settings`](../basic/settings.md), on a simulated flash |
 | `defmt_log_api`, `defmt_log`                      | The firmware's `defmt` log streamed to the host with [`ww_log`](../std_library/ww_log.md) (firmware: `rp2`) |
 | `media_hub_api`, `media_box_api`, `media_box`     | A TV box whose API has [mount slots](../advanced/mounts.md) served by a home hub, another process on the same PC |
-| `motor_demo_api`, `motor_demo`                    | [Motor controller demo](motor_demo.md): about 50 properties observed in three rate tiers, on a simulated motor |
+| `motor_demo_api`, `motor_demo`                    | [The motor controller](motor_demo.md): about 50 properties observed in three rate tiers, on a simulated motor |
 
 `minimal_shrink_wrap` writes a `bool` and a `u8` by hand:
 
@@ -57,7 +58,7 @@ the repository's Cargo workspace, and built from its own directory.
 | `nucleo_h743zi2`                                  | STM32H743ZI, Nucleo board                                                   |
 | `usb_stm32h725ig`                                 | STM32H725IG with a USB ULPI PHY (480 Mbit/s)                                |
 | `rp2`                                             | Raspberry Pi RP2350                                                         |
-| `ecc_flash_g0b1`                                  | STM32G0B1, hardware test of [ECC-safe flash](../api/ecc_flash.md)            |
+| `ecc_flash_g0b1`                                  | STM32G0B1, hardware test of [ECC-safe flash](../advanced/ecc_flash.md)            |
 | `mcu_qemu`                                        | Cortex-M3 emulated in QEMU (`all_gpio_api`)                                 |
 
 A firmware short of flash or RAM for code: linker relaxation on RISC-V saves about 10 %, and on very small

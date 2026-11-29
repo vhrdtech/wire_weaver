@@ -74,7 +74,7 @@ The same servers at `opt-level = 3`:
 |---|---|
 | `opt-level = 3` instead of `"z"` | floor 13 206 → 17 618 B; a server with batched observing 48 858 → 74 902 B |
 | `+batched` on four observed properties | +20 080 B at `z`, +35 428 B at `3` |
-| [`observe_samples = false`](../api/observing.md#a-firmware-that-takes-no-samples) | takes the batching code out again: 48 858 → 28 854 B at `z`, the API unchanged |
+| [`observe_samples = false`](../advanced/observe_cells.md#a-firmware-that-takes-no-samples) | takes the batching code out again: 48 858 → 28 854 B at `z`, the API unchanged |
 | A type of its own for each call | 106 B per call at `z`, against 26 B with shared types |
 | A different bound `N` on each `MaxLen<&str, N>` | 252 B per property at `z` |
 | One `keyed!` on an array | 492 B at `z` |

@@ -14,6 +14,7 @@ repository.workspace = true
 ignored = ["ww_si"]
 
 [dependencies]
+embedded-storage-async.workspace = true
 settings_api.workspace = true
 tokio = { workspace = true, features = ["sync", "rt", "time", "macros"] }
 wire_weaver.workspace = true
@@ -26,7 +27,10 @@ ww_si = { workspace = true, features = ["std"] }
 [dev-dependencies]
 anyhow.workspace = true
 book_outputs.workspace = true
+embassy-futures.workspace = true
 tokio = { workspace = true, features = ["macros", "test-util"] }
+# the store's pages as a dump decodes them, for the book's figure
+ww_settings = { workspace = true, features = ["dump"] }
 
 [[example]]
 name = "settings_reboot"

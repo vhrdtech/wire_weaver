@@ -4,6 +4,7 @@
 
 use ww_api::prelude::*;
 
+// --8<-- [start:api]
 #[ww_api_root]
 #[effect(edit)]
 trait StreamsBatched {
@@ -27,6 +28,7 @@ trait StreamsBatched {
     /// Timed in ms in a u16 (API-61): wraps every 65.5 s on the device; unit: sample
     #[batched(time = ww_si::origins::DeviceMillis<u16>)]
     stream!(slow: Sample);
+    // --8<-- [end:api]
 
     /// Device pushes `count` samples into `slow`, values counting from 0, `t` 1 ms apart from `t0`, and seals them
     fn produce_slow(count: u32, t0: ww_si::origins::DeviceMillis<u16>);

@@ -1,0 +1,82 @@
+<svg class="vz-svg" viewBox="0 0 740 250" width="740" height="250" role="img" aria-label="Every sample of the speed, taken once a millisecond, in the top lane, and the updates that carried them in the bottom lane. The samples of 20 ms go out together in one update, so the host receives one update for about twenty samples." xmlns="http://www.w3.org/2000/svg">
+<text x="20.0" y="74.0" text-anchor="start" class="strong">Samples taken</text>
+<text x="20.0" y="194.0" text-anchor="start" class="strong">Updates sent</text>
+<path d="M150.0 70.0 L700.0 70.0" class="thin dash"/>
+<path d="M150.0 190.0 L700.0 190.0" class="thin"/>
+<circle cx="150.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="150.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="150.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="150.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="150.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="150.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="150.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="150.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="150.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="150.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="150.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="150.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="159.2" cy="70.0" r="2.5" class="blue"/>
+<circle cx="168.3" cy="70.0" r="2.5" class="blue"/>
+<circle cx="177.5" cy="70.0" r="2.5" class="blue"/>
+<circle cx="186.7" cy="70.0" r="2.5" class="blue"/>
+<circle cx="195.8" cy="70.0" r="2.5" class="blue"/>
+<circle cx="205.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="214.2" cy="70.0" r="2.5" class="blue"/>
+<circle cx="223.3" cy="70.0" r="2.5" class="blue"/>
+<circle cx="232.5" cy="70.0" r="2.5" class="blue"/>
+<path d="M150.0 78.0 L232.5 78.0 L232.5 126.0" class="thin"/>
+<rect x="228.5" y="130.0" width="8.0" height="60.0" rx="1" class="blue"/>
+<text x="232.5" y="208.0" text-anchor="middle" class="soft small">72 B</text>
+<circle cx="241.7" cy="70.0" r="2.5" class="amber"/>
+<circle cx="250.8" cy="70.0" r="2.5" class="amber"/>
+<circle cx="260.0" cy="70.0" r="2.5" class="amber"/>
+<circle cx="269.2" cy="70.0" r="2.5" class="amber"/>
+<circle cx="278.3" cy="70.0" r="2.5" class="amber"/>
+<circle cx="287.5" cy="70.0" r="2.5" class="amber"/>
+<circle cx="296.7" cy="70.0" r="2.5" class="amber"/>
+<circle cx="305.8" cy="70.0" r="2.5" class="amber"/>
+<circle cx="315.0" cy="70.0" r="2.5" class="amber"/>
+<circle cx="324.2" cy="70.0" r="2.5" class="amber"/>
+<circle cx="333.3" cy="70.0" r="2.5" class="amber"/>
+<circle cx="342.5" cy="70.0" r="2.5" class="amber"/>
+<circle cx="351.7" cy="70.0" r="2.5" class="amber"/>
+<circle cx="360.8" cy="70.0" r="2.5" class="amber"/>
+<circle cx="370.0" cy="70.0" r="2.5" class="amber"/>
+<circle cx="379.2" cy="70.0" r="2.5" class="amber"/>
+<circle cx="388.3" cy="70.0" r="2.5" class="amber"/>
+<circle cx="397.5" cy="70.0" r="2.5" class="amber"/>
+<circle cx="406.7" cy="70.0" r="2.5" class="amber"/>
+<circle cx="415.8" cy="70.0" r="2.5" class="amber"/>
+<circle cx="425.0" cy="70.0" r="2.5" class="amber"/>
+<path d="M241.7 78.0 L425.0 78.0 L425.0 127.7" class="thin"/>
+<rect x="421.0" y="131.7" width="8.0" height="58.3" rx="1" class="amber"/>
+<text x="425.0" y="208.0" text-anchor="middle" class="soft small">70 B</text>
+<circle cx="434.2" cy="70.0" r="2.5" class="blue"/>
+<circle cx="443.3" cy="70.0" r="2.5" class="blue"/>
+<circle cx="452.5" cy="70.0" r="2.5" class="blue"/>
+<circle cx="461.7" cy="70.0" r="2.5" class="blue"/>
+<circle cx="470.8" cy="70.0" r="2.5" class="blue"/>
+<circle cx="480.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="489.2" cy="70.0" r="2.5" class="blue"/>
+<circle cx="498.3" cy="70.0" r="2.5" class="blue"/>
+<circle cx="507.5" cy="70.0" r="2.5" class="blue"/>
+<circle cx="516.7" cy="70.0" r="2.5" class="blue"/>
+<circle cx="525.8" cy="70.0" r="2.5" class="blue"/>
+<circle cx="535.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="544.2" cy="70.0" r="2.5" class="blue"/>
+<circle cx="553.3" cy="70.0" r="2.5" class="blue"/>
+<circle cx="562.5" cy="70.0" r="2.5" class="blue"/>
+<circle cx="571.7" cy="70.0" r="2.5" class="blue"/>
+<circle cx="580.8" cy="70.0" r="2.5" class="blue"/>
+<circle cx="590.0" cy="70.0" r="2.5" class="blue"/>
+<circle cx="599.2" cy="70.0" r="2.5" class="blue"/>
+<circle cx="608.3" cy="70.0" r="2.5" class="blue"/>
+<circle cx="617.5" cy="70.0" r="2.5" class="blue"/>
+<path d="M434.2 78.0 L617.5 78.0 L617.5 129.3" class="thin"/>
+<rect x="613.5" y="133.3" width="8.0" height="56.7" rx="1" class="blue"/>
+<text x="617.5" y="208.0" text-anchor="middle" class="soft small">68 B</text>
+<text x="150.0" y="238.0" text-anchor="middle" class="soft small">0 ms</text>
+<text x="333.3" y="238.0" text-anchor="middle" class="soft small">20 ms</text>
+<text x="516.7" y="238.0" text-anchor="middle" class="soft small">40 ms</text>
+<text x="700.0" y="238.0" text-anchor="middle" class="soft small">60 ms</text>
+</svg>

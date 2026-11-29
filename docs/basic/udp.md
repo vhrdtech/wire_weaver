@@ -71,7 +71,7 @@ resends it.</figcaption>
 - A lost event of a stream is gone. The host sees the events before and after it, and nothing resends the missing one.
 
 If a lost event is not acceptable, use a transport that resends, such as [WebSocket](websocket.md). A
-[counted stream](../api/counted_streams.md) is the other choice: it tells the host what it missed.
+[counted stream](../advanced/lossless.md) is the other choice: it tells the host what it missed.
 
 ## Where to go next
 

@@ -1,0 +1,68 @@
+<svg class="vz-svg" viewBox="0 0 740 360" width="740" height="360" role="img" aria-label="Updates of the motor demo's three observed levels over 40 ms of device time, one lane per level. The foc level sends an update every millisecond, the control level every 10 ms, and the telemetry level every 20 ms. Each bar is one update, as high as its bytes." xmlns="http://www.w3.org/2000/svg">
+<text x="20.0" y="90.0" text-anchor="start" class="strong">foc</text>
+<text x="20.0" y="106.0" text-anchor="start" class="soft small">25000 Hz tier</text>
+<path d="M120.0 110.0 L700.0 110.0" class="thin"/>
+<rect x="117.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="132.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="146.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="161.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="175.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="190.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="204.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="219.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="233.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="248.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="262.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="277.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="291.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="306.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="320.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="335.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="349.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="364.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="378.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="393.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="407.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="422.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="436.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="451.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="465.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="480.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="494.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="509.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="523.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="538.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="552.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="567.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="581.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="596.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="610.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="625.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="639.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="654.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="668.6" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<rect x="683.1" y="50.0" width="6.0" height="60.0" rx="1" class="blue"/>
+<text x="20.0" y="180.0" text-anchor="start" class="strong">control</text>
+<text x="20.0" y="196.0" text-anchor="start" class="soft small">1000 Hz tier</text>
+<path d="M120.0 200.0 L700.0 200.0" class="thin"/>
+<rect x="117.6" y="154.4" width="6.0" height="45.6" rx="1" class="blue"/>
+<rect x="262.6" y="154.4" width="6.0" height="45.6" rx="1" class="blue"/>
+<rect x="407.6" y="154.4" width="6.0" height="45.6" rx="1" class="blue"/>
+<rect x="552.6" y="154.4" width="6.0" height="45.6" rx="1" class="blue"/>
+<text x="20.0" y="270.0" text-anchor="start" class="strong">telemetry</text>
+<text x="20.0" y="286.0" text-anchor="start" class="soft small">50 Hz tier</text>
+<path d="M120.0 290.0 L700.0 290.0" class="thin"/>
+<rect x="117.0" y="251.6" width="6.0" height="38.4" rx="1" class="blue"/>
+<rect x="407.0" y="251.6" width="6.0" height="38.4" rx="1" class="blue"/>
+<path d="M120.0 296.0 L120.0 302.0" class="thin"/>
+<text x="120.0" y="316.0" text-anchor="middle" class="soft small">0 ms</text>
+<path d="M265.0 296.0 L265.0 302.0" class="thin"/>
+<text x="265.0" y="316.0" text-anchor="middle" class="soft small">10 ms</text>
+<path d="M410.0 296.0 L410.0 302.0" class="thin"/>
+<text x="410.0" y="316.0" text-anchor="middle" class="soft small">20 ms</text>
+<path d="M555.0 296.0 L555.0 302.0" class="thin"/>
+<text x="555.0" y="316.0" text-anchor="middle" class="soft small">30 ms</text>
+<path d="M700.0 296.0 L700.0 302.0" class="thin"/>
+<text x="700.0" y="316.0" text-anchor="middle" class="soft small">40 ms</text>
+<text x="700.0" y="340.0" text-anchor="end" class="soft small">bar height: bytes of the update, the tallest 25 B</text>
+</svg>

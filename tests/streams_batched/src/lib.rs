@@ -26,12 +26,14 @@ mod tests {
         use tests_common::TestProcessEventsAsync;
         use ww_stream::batch::DEFAULT_POLICY;
 
+        // --8<-- [start:fields]
         pub struct Server {
             pub plain_stream: Batched<Plain, Timed<Sample>, N>,
             pub counted_stream: Batched<Counted, Timed<Sample>, N>,
             pub reliable_stream: Batched<Reliable<RamRing<16384>>, Timed<Sample>, N>,
             pub frames_stream: Batched<Counted, Frame, N>,
             pub slow_stream: Batched<Plain, Timed<Sample, DeviceMillis<u16>>, N>,
+            // --8<-- [end:fields]
             pub gain: i32,
             pub next_value: i32,
             pub stream_sessions: u32,
@@ -40,11 +42,13 @@ mod tests {
         impl Server {
             pub fn new() -> Self {
                 Server {
+                    // --8<-- [start:new]
                     plain_stream: Batched::new(Plain::new(), DEFAULT_POLICY),
                     counted_stream: Batched::new(Counted::new(), DEFAULT_POLICY),
                     reliable_stream: Batched::new(Reliable::new(RamRing::new()), DEFAULT_POLICY),
                     frames_stream: Batched::new(Counted::new(), DEFAULT_POLICY),
                     slow_stream: Batched::new(Plain::new(), DEFAULT_POLICY),
+                    // --8<-- [end:new]
                     gain: 1,
                     next_value: 0,
                     stream_sessions: 0,
@@ -156,6 +160,7 @@ mod tests {
                 let ser = api_impl::stream_data_ser();
                 // plain and counted as one block of regularly sampled values (t0 + k * dt, wrapping at 2^32 µs),
                 // reliable and frames item by item
+                // --8<-- [start:push]
                 let t0 = DeviceMicros::from_raw(t0_us);
                 let dt = TimeStep::<DeviceMicros<u32>>::new(40);
                 let first = self.next_value;
@@ -176,6 +181,7 @@ mod tests {
                     };
                     ser.frames_push(&mut self.frames_stream, frame);
                 }
+                // --8<-- [end:push]
                 RpcResult::Ready(())
             }
 
@@ -217,12 +223,14 @@ mod tests {
             }
 
             async fn poll(&mut self, out: &mut impl EventOut, now_ms: u64) {
+                // --8<-- [start:poll]
                 let mut buf = [0u8; 256];
                 // where a batch's items are rebuilt while it is encoded, as big as the biggest batch
                 let mut scratch = Scratch::<{ scratch_bytes::<Timed<Sample>>(N) }>::new();
                 _ = self
                     .poll_streams(out, now_ms, &mut buf, 4096, &mut scratch)
                     .await;
+                // --8<-- [end:poll]
             }
         }
     }
@@ -312,12 +320,14 @@ mod tests {
     async fn counted_items_with_their_times() {
         let device = start("streams_batched/counted");
         let client = connect(&device).await;
+        // --8<-- [start:open]
         let mut counted = client
             .counted()
             .max_age(Duration::from_millis(5))
             .call()
             .await
             .unwrap();
+        // --8<-- [end:open]
         let t0 = u32::MAX - 200;
         // one full batch of 8, the other 2 go out once they are 5 ms old
         client.produce(10, t0).call().await.unwrap();
@@ -346,11 +356,13 @@ mod tests {
             .call()
             .await
             .unwrap();
+        // --8<-- [start:recv_batch]
         let batch = tokio::time::timeout(WAIT, counted.recv_batch())
             .await
             .unwrap()
             .unwrap();
         assert_eq!((batch.pos, batch.items.len()), (10, 8));
+        // --8<-- [end:recv_batch]
         assert_eq!(batch.items[0].value, Sample { value: 10 });
         assert_eq!(batch.items[7].t, t_of(t0, 17));
         // a batch taken in part: the rest of it

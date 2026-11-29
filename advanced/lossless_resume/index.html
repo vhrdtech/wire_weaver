@@ -9602,6 +9602,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9680,6 +9690,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9734,6 +9771,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9742,6 +9860,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13775,7 +13920,7 @@ stream's device keeps recording into its store meanwhile. Resuming opens the str
 and the device sends what it kept since. This page closes the recording after its first block, records more, and
 resumes.</p>
 <h2 id="saving-the-cursor-and-closing">Saving the cursor and closing<a class="headerlink" href="#saving-the-cursor-and-closing" title="Permanent link">&para;</a></h2>
-<p><a aria-describedby="vz-card-file-examples-capture-examples-resume-rs-438b8d" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-examples-resume-rs-438b8d" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/capture/examples/resume.rs"><code>examples/capture/examples/resume.rs</code></a> opens the recording with explicit acknowledgements, receives the first block
+<p><a aria-describedby="vz-card-file-examples-capture-examples-resume-rs-438b8d" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-examples-resume-rs-438b8d" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/capture/examples/resume.rs"><code>examples/capture/examples/resume.rs</code></a> opens the recording with explicit acknowledgements, receives the first block
 of a burst and saves the cursor:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">samples</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">samples</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
@@ -13868,7 +14013,7 @@ exactly which part of its recording the device could no longer give.</p>
 <li><a href="../../nomicon/stream_stores/">Stream stores</a> explains what a device keeps for a resume, and
   <a href="../../nomicon/stream_loss/">where stream data gets lost</a> why a resend is per stream.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-examples-resume-rs-438b8d" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/capture/examples/resume.rs">examples/capture/examples/resume.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Closes a recording after its first block and resumes it from the saved cursor: the blocks the device kept in</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-examples-resume-rs-438b8d" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/capture/examples/resume.rs">examples/capture/examples/resume.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Closes a recording after its first block and resumes it from the saved cursor: the blocks the device kept in</span>
 <span class="sd">//! its store meanwhile arrive, the newest first.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p capture --example capture_resume` against `capture_sim` on this PC, or `-- ws://ADDRESS:8082/ww`</span>
@@ -13884,7 +14029,7 @@ exactly which part of its recording the device could no longer give.</p>
 
 <span class="cp">#[tokio::main]</span>
 <span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">67 more lines in the source</div><div class="vz-card-where">examples/capture/examples/resume.rs:1-83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/capture/examples/resume.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-backfill-424122" role="tooltip"><strong>backfill</strong>: The items a resumed reliable stream sends from its store, from the host's cursor up to where its newest items started; they arrive beside the live ones.</div></div>
+</code></pre></div></div><div class="vz-card-more">67 more lines in the source</div><div class="vz-card-where">examples/capture/examples/resume.rs:1-83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/capture/examples/resume.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-backfill-424122" role="tooltip"><strong>backfill</strong>: The items a resumed reliable stream sends from its store, from the host's cursor up to where its newest items started; they arrive beside the live ones.</div></div>
 
 
 
@@ -13977,7 +14122,7 @@ exactly which part of its recording the device could no longer give.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

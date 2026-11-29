@@ -9458,6 +9458,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9539,6 +9549,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9593,6 +9630,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9601,6 +9719,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13683,7 +13828,7 @@
 <p>Generated server code does the bookkeeping. User code says how many bytes it can buffer, and when it frees some.</p>
 <h2 id="the-handlers">The handlers<a class="headerlink" href="#the-handlers" title="Permanent link">&para;</a></h2>
 <p>A credit sink has one more handler than a plain one, <code>credit_&lt;name&gt;()</code>. It returns the sink's state, a
-<a aria-describedby="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_stream/src/sink/credit.rs#L19-L47"><code>SinkCredit</code></a>, so the firmware crate depends on <code>ww_stream</code>. The state is usually a field of the server. An array of
+<a aria-describedby="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_stream/src/sink/credit.rs#L19-L47"><code>SinkCredit</code></a>, so the firmware crate depends on <code>ww_stream</code>. The state is usually a field of the server. An array of
 sinks gets the index chain and needs one state per index.</p>
 <div class="language-rust highlight"><span class="filename">sketch: a server with a plan sink</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">const</span><span class="w"> </span><span class="no">BUF</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4096</span><span class="p">;</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">/// Some(1024), from the API&#39;s MaxLen bound</span>
@@ -13749,8 +13894,8 @@ called with, to <code>free()</code> once that value is consumed, and <code>last_
 <p>If that is skipped, the host's next <code>Query</code> picks it up after its query interval.</p>
 <p><code>SinkCredit::overruns()</code> counts bytes the host sent beyond its credit. It should stay 0; such writes still reach the
 handler.</p>
-<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_stream/src/sink/credit.rs#L19-L47">struct ww_stream::sink::SinkCredit</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">SinkCredit</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Flow control state of one credit sink on the device, the receiver.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_stream/src/sink/credit.rs:19</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_stream/src/sink/credit.rs#L19-L47">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_stream/src/sink/credit.rs">File on GitHub</a></div></div></div>
+<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_stream/src/sink/credit.rs#L19-L47">struct ww_stream::sink::SinkCredit</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">SinkCredit</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Flow control state of one credit sink on the device, the receiver.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_stream/src/sink/credit.rs:19</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_stream/src/sink/credit.rs#L19-L47">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_stream/src/sink/credit.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -13843,7 +13988,7 @@ handler.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

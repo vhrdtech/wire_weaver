@@ -9458,6 +9458,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9539,6 +9549,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9593,6 +9630,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9601,6 +9719,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13741,7 +13886,7 @@ Underneath, and for a device without generated code, it is:</p>
 <p>A device puts its log stream above a bulk <abbr title="analog-to-digital converter">ADC</abbr> stream, a logger the other way round. Plain streams write directly and
 are not scheduled: data that needs a priority is counted or reliable.</p>
 <h2 id="the-hosts-receiver">The host's receiver<a class="headerlink" href="#the-hosts-receiver" title="Permanent link">&para;</a></h2>
-<p>On the host, <a aria-describedby="vz-card-item-ww-stream-rx-receiver-ww-stream-src-rx-rs-2-a7f1fe" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-stream-rx-receiver-ww-stream-src-rx-rs-2-a7f1fe" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_stream/src/rx.rs#L280-L303"><code>Receiver</code></a> takes each event's head (<code>on_item</code>) and returns a <code>Verdict</code>:</p>
+<p>On the host, <a aria-describedby="vz-card-item-ww-stream-rx-receiver-ww-stream-src-rx-rs-2-a7f1fe" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-stream-rx-receiver-ww-stream-src-rx-rs-2-a7f1fe" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_stream/src/rx.rs#L280-L303"><code>Receiver</code></a> takes each event's head (<code>on_item</code>) and returns a <code>Verdict</code>:</p>
 <ul>
 <li>accept, with the gaps before it, each with its run, position, size and cause: <code>Device</code>, <code>Link</code>, <code>Store</code> or <code>Host</code>;</li>
 <li>duplicate, already had, late or out of order.</li>
@@ -13788,9 +13933,9 @@ return, and passes the time in milliseconds where timing matters. The wire types
 </tbody>
 </table>
 <p>The protocol is tested with a seeded simulation of a lossy, duplicating and reordering link, with reconnects and
-resumes: <a aria-describedby="vz-card-file-ww-stream-src-tests-sim-rs-06a023" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-stream-src-tests-sim-rs-06a023" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_stream/src/tests/sim.rs"><code>ww_stream/src/tests/sim.rs</code></a>. <code>SIM_SEEDS=20000</code> runs more seeds.</p>
-<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-ww-stream-rx-receiver-ww-stream-src-rx-rs-2-a7f1fe" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_stream/src/rx.rs#L280-L303">struct ww_stream::rx::Receiver</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Receiver</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Receiving state of one counted or reliable stream, see the module docs.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_stream/src/rx.rs:280</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_stream/src/rx.rs#L280-L303">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_stream/src/rx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-ww-stream-src-tests-sim-rs-06a023" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_stream/src/tests/sim.rs">ww_stream/src/tests/sim.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Device and host state machines connected through a link that drops, duplicates and reorders on a seeded</span>
+resumes: <a aria-describedby="vz-card-file-ww-stream-src-tests-sim-rs-06a023" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-stream-src-tests-sim-rs-06a023" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_stream/src/tests/sim.rs"><code>ww_stream/src/tests/sim.rs</code></a>. <code>SIM_SEEDS=20000</code> runs more seeds.</p>
+<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-ww-stream-rx-receiver-ww-stream-src-rx-rs-2-a7f1fe" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_stream/src/rx.rs#L280-L303">struct ww_stream::rx::Receiver</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Receiver</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Receiving state of one counted or reliable stream, see the module docs.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_stream/src/rx.rs:280</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_stream/src/rx.rs#L280-L303">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_stream/src/rx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-ww-stream-src-tests-sim-rs-06a023" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_stream/src/tests/sim.rs">ww_stream/src/tests/sim.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Device and host state machines connected through a link that drops, duplicates and reorders on a seeded</span>
 <span class="sd">//! schedule; every unit the producer made must arrive exactly once or be reported in a gap at its exact place.</span>
 
 <span class="k">use</span><span class="w"> </span><span class="k">super</span><span class="p">::{</span><span class="n">Rng</span><span class="p">,</span><span class="w"> </span><span class="n">block_on</span><span class="p">};</span>
@@ -13806,7 +13951,7 @@ resumes: <a aria-describedby="vz-card-file-ww-stream-src-tests-sim-rs-06a023" cl
 <span class="cp">#[derive(Debug, Clone, Copy, Default)]</span>
 <span class="k">struct</span><span class="w"> </span><span class="nc">Faults</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nb">drop</span><span class="p">:</span><span class="w"> </span><span class="kt">u64</span><span class="p">,</span>
-</code></pre></div></div><div class="vz-card-more">1050 more lines in the source</div><div class="vz-card-where">ww_stream/src/tests/sim.rs:1-1066</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_stream/src/tests/sim.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">1050 more lines in the source</div><div class="vz-card-where">ww_stream/src/tests/sim.rs:1-1066</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_stream/src/tests/sim.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -13899,7 +14044,7 @@ resumes: <a aria-describedby="vz-card-file-ww-stream-src-tests-sim-rs-06a023" cl
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

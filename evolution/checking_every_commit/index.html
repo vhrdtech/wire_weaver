@@ -9600,6 +9600,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9678,6 +9688,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9732,6 +9769,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9740,6 +9858,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13738,7 +13883,7 @@ needs neither a client nor a device. Add it to the API crate as a dev-dependency
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dev-dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">wire_weaver_evolution</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.6&quot;</span>
 </span></code></pre></div>
-<p>Then add <code>tests/evolution.rs</code>. Blinky's API crate has this test in <a aria-describedby="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/blinky_api/tests/evolution.rs"><code>examples/blinky_api/tests/evolution.rs</code></a>:</p>
+<p>Then add <code>tests/evolution.rs</code>. Blinky's API crate has this test in <a aria-describedby="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/blinky_api/tests/evolution.rs"><code>examples/blinky_api/tests/evolution.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[test]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">api_evolution</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="n">wire_weaver_evolution</span><span class="p">::</span><span class="nc">Check</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="fm">env!</span><span class="p">(</span><span class="s">&quot;CARGO_MANIFEST_DIR&quot;</span><span class="p">))</span>
@@ -13837,7 +13982,7 @@ on other threads; it drops a load as soon as a file it read has changed.</p>
 <li><a href="../snapshots/">Snapshots</a> explains what a snapshot holds, how its files are named and where the checker finds one.</li>
 <li><a href="../multi_line_host/">Several wire lines</a> builds a crate and a host with several lines.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/blinky_api/tests/evolution.rs">examples/blinky_api/tests/evolution.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The API compared with its snapshots in `api_snapshots/` (docs/evolution/checking_every_commit.md): fails when the snapshot</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/blinky_api/tests/evolution.rs">examples/blinky_api/tests/evolution.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The API compared with its snapshots in `api_snapshots/` (docs/evolution/checking_every_commit.md): fails when the snapshot</span>
 <span class="sd">//! of the current version is missing or differs from the source, and when it changed without the version bump the</span>
 <span class="sd">//! change needs. `WW_API_SAVE=1 cargo test -p blinky_api --test evolution` saves the current version&#39;s snapshot.</span>
 
@@ -13849,7 +13994,7 @@ on other threads; it drops a load as soon as a file it read has changed.</p>
 <span class="w">        </span><span class="p">.</span><span class="n">assert</span><span class="p">();</span>
 <span class="p">}</span>
 <span class="c1">// --8&lt;-- [end:test]</span>
-</code></pre></div></div><div class="vz-card-where">examples/blinky_api/tests/evolution.rs:1-12</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/blinky_api/tests/evolution.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-where">examples/blinky_api/tests/evolution.rs:1-12</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/blinky_api/tests/evolution.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -13942,7 +14087,7 @@ on other threads; it drops a load as soon as a file it read has changed.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

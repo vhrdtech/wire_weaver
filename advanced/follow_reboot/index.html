@@ -9611,6 +9611,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9689,6 +9699,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9743,6 +9780,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9751,6 +9869,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13776,7 +13921,7 @@
 writes the new image, and the <abbr title="read-only memory">ROM</abbr> boots it. Nothing of WireWeaver runs in the bootloader, so the host must find the
 same board again after each reboot, speak the bootloader's protocol, and find the board once more when the new
 firmware is up. This chapter does that for the RP2350's BOOTSEL mode and for the STM32 system bootloader.</p>
-<p>The chapter uses the test crate <code>follow_reboot</code>, in <a aria-describedby="vz-card-file-tests-follow-reboot-src-tests-rs-899533" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-follow-reboot-src-tests-rs-899533" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/follow_reboot/src/tests.rs"><code>tests/follow_reboot/src/tests.rs</code></a>. It runs the whole sequence
+<p>The chapter uses the test crate <code>follow_reboot</code>, in <a aria-describedby="vz-card-file-tests-follow-reboot-src-tests-rs-899533" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-follow-reboot-src-tests-rs-899533" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/follow_reboot/src/tests.rs"><code>tests/follow_reboot/src/tests.rs</code></a>. It runs the whole sequence
 on a simulated board, with no hardware.</p>
 <h2 id="the-same-serial-number-in-every-mode">The same serial number in every mode<a class="headerlink" href="#the-same-serial-number-in-every-mode" title="Permanent link">&para;</a></h2>
 <p>The host knows a board by its USB serial number, so the firmware reports the serial number the bootloader reports
@@ -13855,7 +14000,7 @@ USB, <code>follow::rp2_update(&amp;serial, &amp;image, &amp;mut progress)</code>
 <code>wire_weaver_client</code>, which is off by default: most hosts never flash a boot <abbr title="read-only memory">ROM</abbr>.</p>
 <p>The call waits up to 10 s for the board in BOOTSEL mode with the serial number, then erases, writes and verifies the
 image. It boots the image as <code>picotool load -x</code> does, and waits up to 10 s for a WireWeaver device with the same
-serial number. It returns that device's <a aria-describedby="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/wire_weaver_client/src/device_info.rs#L11-L24"><code>wire_weaver_client::DeviceInfo</code></a>. A timeout says what was there instead, for example the old
+serial number. It returns that device's <a aria-describedby="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/wire_weaver_client/src/device_info.rs#L11-L24"><code>wire_weaver_client::DeviceInfo</code></a>. A timeout says what was there instead, for example the old
 app, still running because it ignored the reboot request.</p>
 <p>The image comes from a UF2 file, from an <abbr title="Executable and Linkable Format">ELF</abbr> file straight from <code>cargo build</code>, or from raw bytes at an address
 (<code>Image::from_uf2</code>, <code>from_elf</code>, <code>from_bin</code>).</p>
@@ -13943,7 +14088,7 @@ requests. <code>tests/follow_reboot</code> puts each under a simulated board who
 sequence: version 1, reboot, the bootloader under the same serial number, version 2 written, version 2 runs.</p>
 <p>Only hardware shows the real enumeration times, the <abbr title="read-only memory">ROM</abbr>'s exact serial number strings, and the drivers of Windows and
 macOS.</p>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-follow-reboot-src-tests-rs-899533" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/follow_reboot/src/tests.rs">tests/follow_reboot/src/tests.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">Duration</span><span class="p">;</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-follow-reboot-src-tests-rs-899533" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/follow_reboot/src/tests.rs">tests/follow_reboot/src/tests.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">Duration</span><span class="p">;</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">follow_reboot_api</span><span class="p">::</span><span class="n">BootTarget</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::</span><span class="n">follow</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">Follow</span><span class="p">,</span><span class="w"> </span><span class="n">FollowError</span><span class="p">,</span><span class="w"> </span><span class="n">Timeouts</span><span class="p">};</span>
@@ -13959,7 +14104,7 @@ macOS.</p>
 <span class="p">}</span>
 
 <span class="k">impl</span><span class="w"> </span><span class="n">WwClient</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">LeanAppClient</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">320 more lines in the source</div><div class="vz-card-where">tests/follow_reboot/src/tests.rs:1-336</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/follow_reboot/src/tests.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/wire_weaver_client/src/device_info.rs#L11-L24">struct wire_weaver_client::DeviceInfo</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DeviceInfo</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div></div><div class="vz-card-more">320 more lines in the source</div><div class="vz-card-where">tests/follow_reboot/src/tests.rs:1-336</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/follow_reboot/src/tests.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/wire_weaver_client/src/device_info.rs#L11-L24">struct wire_weaver_client::DeviceInfo</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DeviceInfo</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sd">/// Where the device is connected, e.g. `usb 3-1.2 c0de:cafe`.</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">location</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">manufacturer</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
@@ -13973,7 +14118,7 @@ macOS.</p>
 <span class="w">    </span><span class="sd">/// Bus, port chain and VID:PID for USB devices.</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">usb</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">UsbLocation</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Device information available without opening it (e.g., from USB string descriptors).</p></div><div class="vz-card-where">wire_weaver_client/src/device_info.rs:11</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/wire_weaver_client/src/device_info.rs#L11-L24">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/wire_weaver_client/src/device_info.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-doc"><p>Device information available without opening it (e.g., from USB string descriptors).</p></div><div class="vz-card-where">wire_weaver_client/src/device_info.rs:11</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/wire_weaver_client/src/device_info.rs#L11-L24">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/wire_weaver_client/src/device_info.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -14066,7 +14211,7 @@ macOS.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

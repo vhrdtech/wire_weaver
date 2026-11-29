@@ -9450,6 +9450,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9528,6 +9538,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../conformance/" class="md-nav__link">
         
   
@@ -9582,6 +9619,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../series_cost/" class="md-nav__link">
         
   
@@ -9590,6 +9708,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -14608,7 +14753,7 @@ twin.</p>
   an enum, and for <code>#[default]</code> or <code>#[series(opaque)]</code> on the field.</li>
 <li>As a field of a derived type, a wrapper costs what its plain field costs (DER-20): the derive writes and reads it
   on the field's own latched path (<code>write_le32_latch</code>, one <code>latched()</code> per type for a <code>u32</code>), so the code is the
-  plain field's, see <a href="../code_size/#transparent-fields">code size</a>. A wrapper with <code>validate</code> is latched too: a
+  plain field's, see <a href="../code_size_bytes/#transparent-fields">code size</a>. A wrapper with <code>validate</code> is latched too: a
   value out of range is kept as the error, and the type returns the first error as before.</li>
 <li><code>transparent</code> is part of the type's wire contract, like a <a href="../size_assumptions/">size assumption</a>: turning it on or
   off for a released type changes its bytes wherever it isn't already <code>sized</code>.</li>
@@ -15036,7 +15181,7 @@ and owned side) and <code>MaxLen&lt;T, N&gt;</code> (checked on serialize and de
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

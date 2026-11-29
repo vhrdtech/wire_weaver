@@ -16,10 +16,10 @@
       
       
       
-        <link rel="prev" href="../code_size/">
+        <link rel="prev" href="../code_size_left/">
       
       
-        <link rel="next" href="../../articles/flash_budget/">
+        <link rel="next" href="../../nomicon/series_bits_and_cycles/">
       
       
         
@@ -9460,6 +9460,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9541,6 +9551,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../conformance/" class="md-nav__link">
         
   
@@ -9576,6 +9613,87 @@
     
   
   Code size on small CPUs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
 
     
   </span>
@@ -9734,6 +9852,33 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -13664,6 +13809,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -13839,7 +13994,7 @@ firmware's own crate, so a <code>[profile.release.package.shrink_wrap]</code> ov
 <p>A firmware that stays at <code>z</code> gets the speed of the bit writer back with the <code>fast-io</code> feature of <code>shrink_wrap</code>. From
 Rust 1.101 or on nightly, <code>optimize-speed</code> does it too. By default the bit writer is out of line at <code>z</code>, which is
 0.75 KB smaller and up to 22 % slower. See
-<a href="../code_size/#hot-paths-at-opt-level-z">Hot paths at opt-level z</a>.</p>
+<a href="../code_size_hot_paths/#hot-paths-at-opt-level-z">Hot paths at opt-level z</a>.</p>
 <h2 id="a-prefix-per-item">A prefix per item<a class="headerlink" href="#a-prefix-per-item" title="Permanent link">&para;</a></h2>
 <p>A <code>ww_si</code> <code>Quantity</code> (<code>Ampere</code>, <code>Volt</code>, <code>Second</code>) carries its prefix and number type in every item. A
 <code>Fixed&lt;Ampere, Milli, i32&gt;</code> has them in its type. In a <code>Series</code> both are a column of their own, a run. A prefix that
@@ -13958,7 +14113,7 @@ the wire, but not in CPU.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../code_size/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Code size on small CPUs">
+          <a href="../code_size_left/" class="md-footer__link md-footer__link--prev" aria-label="Previous: What is left">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -13968,20 +14123,20 @@ the wire, but not in CPU.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Code size on small CPUs
+                What is left
               </div>
             </div>
           </a>
         
         
           
-          <a href="../../articles/flash_budget/" class="md-footer__link md-footer__link--next" aria-label="Next: What a server costs in flash">
+          <a href="../../nomicon/series_bits_and_cycles/" class="md-footer__link md-footer__link--next" aria-label="Next: Series: the bits and the cycles">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                What a server costs in flash
+                Series: the bits and the cycles
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -14007,7 +14162,7 @@ the wire, but not in CPU.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

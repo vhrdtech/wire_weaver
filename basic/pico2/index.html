@@ -9597,6 +9597,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9675,6 +9685,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9729,6 +9766,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9737,6 +9855,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13782,7 +13927,7 @@ the firmware and shows its log.</figcaption>
 
 <p>The user LED is on <abbr title="general-purpose input and output">GPIO</abbr> 25. The firmware drives it, so you see each call.</p>
 <h2 id="the-firmware">The firmware<a class="headerlink" href="#the-firmware" title="Permanent link">&para;</a></h2>
-<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples_mcu/rp2/src/bin/usb_blinky.rs"><code>examples_mcu/rp2/src/bin/usb_blinky.rs</code></a>. It is the Nucleo's firmware with the board's
+<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples_mcu/rp2/src/bin/usb_blinky.rs"><code>examples_mcu/rp2/src/bin/usb_blinky.rs</code></a>. It is the Nucleo's firmware with the board's
 parts swapped, so this page only shows what differs. First, the LED:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The board&#39;s LED as the blinky device sees it.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">BoardLed</span><span class="p">(</span><span class="nc">Output</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="p">);</span>
@@ -13883,7 +14028,7 @@ blinks of earlier runs.</p>
 <li><a href="../../transport/usb/">USB</a> covers the USB transport on both sides: the host's filters, the device's descriptors and
   its timings.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples_mcu/rp2/src/bin/usb_blinky.rs">examples_mcu/rp2/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the RP235x, over USB: the LED on GPIO 25 is its LED. The</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples_mcu/rp2/src/bin/usb_blinky.rs">examples_mcu/rp2/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the RP235x, over USB: the LED on GPIO 25 is its LED. The</span>
 <span class="sd">//! server and its handlers are the simulated device&#39;s; only the LED differs.</span>
 <span class="sd">//!</span>
 <span class="sd">//! Run with `just run rp2 usb_blinky`, then from the PC `ww list` and `ww call led_on`.</span>
@@ -13899,7 +14044,7 @@ blinks of earlier runs.</p>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">gpio</span><span class="p">::{</span><span class="n">Level</span><span class="p">,</span><span class="w"> </span><span class="n">Output</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">peripherals</span><span class="p">::</span><span class="n">USB</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">usb</span><span class="p">::{</span><span class="n">Driver</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">UsbDriver</span><span class="p">,</span><span class="w"> </span><span class="n">InterruptHandler</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">101 more lines in the source</div><div class="vz-card-where">examples_mcu/rp2/src/bin/usb_blinky.rs:1-117</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples_mcu/rp2/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
+</code></pre></div></div><div class="vz-card-more">101 more lines in the source</div><div class="vz-card-where">examples_mcu/rp2/src/bin/usb_blinky.rs:1-117</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples_mcu/rp2/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
 
 
 
@@ -13992,7 +14137,7 @@ blinks of earlier runs.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

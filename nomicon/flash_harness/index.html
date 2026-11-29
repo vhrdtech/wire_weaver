@@ -9458,6 +9458,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9539,6 +9549,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9593,6 +9630,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9601,6 +9719,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13756,7 +13901,7 @@ levels firmware ships with, <code>fw-z</code> (fat link-time optimization, one c
 same at <code>opt-level = 3</code>). Each is also built in both server modes: <code>use_async = false</code>, and <code>use_async = true</code> with
 blocking handlers (<code>handler_model = "_=sync"</code>), as Portwright's firmware is built.</p>
 <h2 id="the-servers">The servers<a class="headerlink" href="#the-servers" title="Permanent link">&para;</a></h2>
-<p>The servers are the roots of <a aria-describedby="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/flash_budget_api/src/lib.rs"><code>tests/flash_budget_api/src/lib.rs</code></a>:</p>
+<p>The servers are the roots of <a aria-describedby="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/flash_budget_api/src/lib.rs"><code>tests/flash_budget_api/src/lib.rs</code></a>:</p>
 <ul>
 <li><code>Floor</code>: one method, what any server costs.</li>
 <li><code>BaseOnly</code>: a level with two resources of each kind (calls with and without arguments, a read-write property, a
@@ -13986,7 +14131,7 @@ function: by crate, by dispatcher function and by serdes implementation.</p>
 <li><a href="../flash_left_out/">Code a server leaves out</a>: the first measurements, and the code that no longer reaches a
   firmware.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/flash_budget_api/src/lib.rs">tests/flash_budget_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! APIs of the flash budget of a server (TEST-30, `examples_mcu/fw_budget --flash`, `just flash-budget`).</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/flash_budget_api/src/lib.rs">tests/flash_budget_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! APIs of the flash budget of a server (TEST-30, `examples_mcu/fw_budget --flash`, `just flash-budget`).</span>
 <span class="sd">//!</span>
 <span class="sd">//! Each root is built into its own server bin in `examples_mcu/mcu_qemu` (`qemu-flash-*`), and the budget is the</span>
 <span class="sd">//! difference between their sizes:</span>
@@ -14002,7 +14147,7 @@ function: by crate, by dispatcher function and by serdes implementation.</p>
 <span class="sd">//! - `MaxLenBounds8` / `MaxLenBounds16` (SW-72): read-write properties of `MaxLen&lt;&amp;&#39;i str, N&gt;`, each resource a</span>
 <span class="sd">//!   different bound, as a real API&#39;s bounded strings and lists rarely share one `N`.</span>
 <span class="sd">//! - `Globals8` / `Globals16` (SRV-53): [Base] and 8 or 16 traits of one method each (`GlobalTraitN`), served with</span>
-</code></pre></div></div><div class="vz-card-more">690 more lines in the source</div><div class="vz-card-where">tests/flash_budget_api/src/lib.rs:1-706</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/flash_budget_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div></div>
+</code></pre></div></div><div class="vz-card-more">690 more lines in the source</div><div class="vz-card-where">tests/flash_budget_api/src/lib.rs:1-706</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/flash_budget_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div></div>
 
 
 
@@ -14095,7 +14240,7 @@ function: by crate, by dispatcher function and by serdes implementation.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

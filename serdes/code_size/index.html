@@ -19,7 +19,7 @@
         <link rel="prev" href="../conformance/">
       
       
-        <link rel="next" href="../series_cost/">
+        <link rel="next" href="../code_size_bytes/">
       
       
         
@@ -9460,6 +9460,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9522,6 +9532,33 @@
     
   
   Wire format internals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
 
     
   </span>
@@ -9648,203 +9685,91 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#where-the-bytes-went" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Where the bytes went
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-was-changed" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        What was changed
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#lists-of-plain-numbers-time-for-bytes" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Lists of plain numbers: time for bytes
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#latched-bit-fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Latched bit fields
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Latched bit fields">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#transparent-fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Transparent fields
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#fixed-on-the-way" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Fixed on the way
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#fixed-layout-fast-path" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Fixed-layout fast path
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#head-and-tail" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Head and tail
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#replies-of-generated-servers" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Replies of generated servers
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#nesting-depth" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Nesting depth
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#larger-mcus-cortex-m4f-m7" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Larger MCUs: Cortex-M4F / M7
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#build-settings" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Build settings
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#hot-paths-at-opt-level-z" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Hot paths at opt-level z
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#feature-flags" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Feature flags
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#request-kinds-a-firmware-leaves-out-multi-and-streams" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Request kinds a firmware leaves out: <code>multi</code> and <code>streams</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-is-left" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        What is left
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#a-small-uart-transport" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        A small UART transport
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -9865,6 +9790,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13675,199 +13627,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#where-the-bytes-went" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Where the bytes went
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-was-changed" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        What was changed
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#lists-of-plain-numbers-time-for-bytes" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Lists of plain numbers: time for bytes
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#latched-bit-fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Latched bit fields
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Latched bit fields">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#transparent-fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Transparent fields
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#fixed-on-the-way" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Fixed on the way
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#fixed-layout-fast-path" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Fixed-layout fast path
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#head-and-tail" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Head and tail
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#replies-of-generated-servers" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Replies of generated servers
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#nesting-depth" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Nesting depth
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#larger-mcus-cortex-m4f-m7" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Larger MCUs: Cortex-M4F / M7
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#build-settings" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Build settings
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#hot-paths-at-opt-level-z" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Hot paths at opt-level z
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#feature-flags" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Feature flags
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#request-kinds-a-firmware-leaves-out-multi-and-streams" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Request kinds a firmware leaves out: <code>multi</code> and <code>streams</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-is-left" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        What is left
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#a-small-uart-transport" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        A small UART transport
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -13940,6 +13699,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14003,9 +13772,9 @@ SW-54), and no hand-written codec is left.</p>
 <li>An encoder whose types have no lists, strings or nested evolvable types does not link the code for lengths at
   all: a struct of eight fields is 964 bytes on RV32IC instead of 1476 (1934 before any of this).</li>
 <li>No cargo feature was needed, and none is proposed: what a firmware does not call is not linked, and a feature
-  that changes the wire format would be a trap (see <a href="#feature-flags">Feature flags</a>).</li>
+  that changes the wire format would be a trap (see <a href="../code_size_hot_paths/#feature-flags">Feature flags</a>).</li>
 <li>A build setting found on the way is worth more than any of the code changes on <abbr title="reduced instruction set computer">RISC</abbr>-V: linker relaxation was off,
-  <a href="#build-settings"><code>-C target-feature=+relax</code></a> saves 9 to 11 % for any firmware, hand-written ones too.</li>
+  <a href="../code_size_hot_paths/#build-settings"><code>-C target-feature=+relax</code></a> saves 9 to 11 % for any firmware, hand-written ones too.</li>
 </ul>
 <h2 id="the-bench">The bench<a class="headerlink" href="#the-bench" title="Permanent link">&para;</a></h2>
 <p><code>just size-bench</code> (the <code>size_bench</code> crate) builds one bare firmware image per test case
@@ -14118,7 +13887,7 @@ small cases give the same number for both.</p>
 <p><code>busgen_hand</code> is the yardstick, not <code>empty</code>: the handler that acts on a request, the enum values it builds and the
 bench's own <code>black_box</code> calls are in both <code>busgen</code> and <code>busgen_hand</code>. What the two differ by is the codec.</p>
 <h2 id="results">Results<a class="headerlink" href="#results" title="Permanent link">&para;</a></h2>
-<p><code>.text</code> + <code>.rodata</code> in bytes, before (as of <code>f661ec9c</code>) and after the five <a href="#what-was-changed">changes</a>:</p>
+<p><code>.text</code> + <code>.rodata</code> in bytes, before (as of <code>f661ec9c</code>) and after the five <a href="../code_size_bytes/#what-was-changed">changes</a>:</p>
 <table>
 <thead>
 <tr>
@@ -14365,9 +14134,49 @@ bench's own <code>black_box</code> calls are in both <code>busgen</code> and <co
 </tbody>
 </table>
 <p><code>vec_de</code>, <code>busgen_de</code> and <code>busgen</code> are 50 to 140 bytes larger since SW-37, which is not in these tables: see
-<a href="#lists-of-plain-numbers-time-for-bytes">Lists of plain numbers</a>.</p>
+<a href="../code_size_bytes/#lists-of-plain-numbers-time-for-bytes">Lists of plain numbers</a>.</p>
 <p>Read as: on RV32IC the derived codec is now 1.55 times the hand-written one with evolvable types and 1.4 times with
 final ones (it was 1.95 and 1.8 times), and Cortex-M0 code is about 20 % smaller than RV32IC for the same source.</p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 440 316" width="440" height="316" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>Flash per feature on Cortex-M0+ and RISC-V</title>
+  <desc>Bytes of .text and .rodata for five cases, on thumbv6m (Cortex-M0+) and rv32ic, after the five changes of this page: from an empty image, through a writer with no lengths and a struct, to the full derived codec and the hand-written one it is measured against.</desc>
+  <path d="M10 256 H430" class="line"/>
+  <rect x="10" y="8" width="14" height="14" class="blue"/>
+  <text x="30" y="19" class="small">rv32ic</text>
+  <rect x="100" y="8" width="14" height="14" class="green"/>
+  <text x="120" y="19" class="small">thumbv6m</text>
+  <rect x="10" y="255" width="26" height="1" class="blue"/>
+  <text x="23" y="251" text-anchor="middle" class="small mono">38</text>
+  <rect x="36" y="255" width="26" height="1" class="green"/>
+  <text x="49" y="251" text-anchor="middle" class="small mono">44</text>
+  <text x="33" y="274" text-anchor="middle" class="small mono">empty</text>
+  <rect x="94" y="244" width="26" height="12" class="blue"/>
+  <text x="107" y="240" text-anchor="middle" class="small mono">462</text>
+  <rect x="120" y="246" width="26" height="10" class="green"/>
+  <text x="133" y="242" text-anchor="middle" class="small mono">384</text>
+  <text x="117" y="274" text-anchor="middle" class="small mono">rw_ser</text>
+  <rect x="178" y="230" width="26" height="26" class="blue"/>
+  <text x="191" y="226" text-anchor="middle" class="small mono">964</text>
+  <rect x="204" y="234" width="26" height="22" class="green"/>
+  <text x="217" y="230" text-anchor="middle" class="small mono">830</text>
+  <text x="201" y="274" text-anchor="middle" class="small mono">struct_ser</text>
+  <rect x="262" y="36" width="26" height="220" class="blue"/>
+  <text x="275" y="32" text-anchor="middle" class="small mono">8062</text>
+  <rect x="288" y="79" width="26" height="177" class="green"/>
+  <text x="301" y="75" text-anchor="middle" class="small mono">6512</text>
+  <text x="285" y="274" text-anchor="middle" class="small mono">busgen, final</text>
+  <rect x="346" y="99" width="26" height="157" class="blue"/>
+  <text x="359" y="95" text-anchor="middle" class="small mono">5762</text>
+  <rect x="372" y="136" width="26" height="120" class="green"/>
+  <text x="385" y="132" text-anchor="middle" class="small mono">4408</text>
+  <text x="369" y="274" text-anchor="middle" class="small mono">busgen_hand</text>
+</svg>
+
+<figcaption>Bytes of <code>.text</code> and <code>.rodata</code> for five of the cases above, on Cortex-M0+ and
+RISC-V with the C extension, after the changes below.</figcaption>
+</figure>
+
 <p>The encoders, before and after steps 4 and 5 alone (the length <abbr title="first in, first out">FIFO</abbr>, SW-36; the decoders did not change):</p>
 <table>
 <thead>
@@ -14457,1726 +14266,10 @@ final ones (it was 1.95 and 1.8 times), and Cortex-M0 code is about 20 % smaller
 </table>
 <p><code>rw_ser</code>, <code>struct_ser</code>, <code>enum_ser</code> and <code>option_ser</code> have no lengths and lose the <abbr title="first in, first out">FIFO</abbr> code (step 4). <code>vec_ser</code> and
 the <code>busgen</code> cases have lists and keep it, smaller (step 5).</p>
-<h2 id="where-the-bytes-went">Where the bytes went<a class="headerlink" href="#where-the-bytes-went" title="Permanent link">&para;</a></h2>
-<p>The largest symbols of <code>busgen</code> (evolvable) on RV32IC before the changes, 11100 bytes of <code>.text</code>:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align: right;">bytes</th>
-<th>symbol</th>
-<th>what</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: right;">6958</td>
-<td><code>_start</code></td>
-<td>everything inlined into the caller: <code>Request</code> decode, the handler, <code>Reply</code> encode</td>
-</tr>
-<tr>
-<td style="text-align: right;">506</td>
-<td><code>BufWriter::encode_len_fifo</code></td>
-<td>the lengths at the end of the buffer, <code>u16</code> slots turned into nibbles</td>
-</tr>
-<tr>
-<td style="text-align: right;">338</td>
-<td><code>compiler_builtins::mem::memcpy</code></td>
-<td>moves of the request and reply values, and every <code>write_u16</code> / <code>write_u32</code></td>
-</tr>
-<tr>
-<td style="text-align: right;">326</td>
-<td><code>BufReader::read::&lt;Wave&gt;</code></td>
-<td>a nested evolvable struct of 8 fields</td>
-</tr>
-<tr>
-<td style="text-align: right;">270</td>
-<td><code>BufReader::read::&lt;UartFormat&gt;</code></td>
-<td>6 fields</td>
-</tr>
-<tr>
-<td style="text-align: right;">238</td>
-<td><code>BufWriter::write::&lt;RxFrame&gt;</code></td>
-<td>2 fields, with the size slot of an <code>Unsized</code> type</td>
-</tr>
-<tr>
-<td style="text-align: right;">156</td>
-<td><code>BufReader::read_rev_len</code></td>
-<td></td>
-</tr>
-<tr>
-<td style="text-align: right;">138 + 132</td>
-<td><code>BufReader::read::&lt;RefVec&lt;Wave&gt;&gt;</code>, <code>&lt;RefVec&lt;u16&gt;&gt;</code></td>
-<td>one pass over the list to find its end</td>
-</tr>
-<tr>
-<td style="text-align: right;">138</td>
-<td><code>BufWriter::write_nib</code></td>
-<td></td>
-</tr>
-<tr>
-<td style="text-align: right;">132 + 32 + 8</td>
-<td><code>u32_div_rem</code>, <code>u32_normalization_shift</code>, <code>__udivsi3</code></td>
-<td>one division by 3, see below</td>
-</tr>
-<tr>
-<td style="text-align: right;">124 + 76</td>
-<td><code>RefVecIter&lt;Wave&gt;::next</code>, <code>RefVecIter&lt;u16&gt;::next</code></td>
-<td></td>
-</tr>
-<tr>
-<td style="text-align: right;">122</td>
-<td><code>BufWriter::write_rev_len</code></td>
-<td></td>
-</tr>
-<tr>
-<td style="text-align: right;">118, 118, 114</td>
-<td><code>BufReader::split</code>, <code>read_bool</code>, <code>read_raw_slice</code></td>
-<td></td>
-</tr>
-<tr>
-<td style="text-align: right;">108, 98</td>
-<td><code>BufWriter::write_bool</code>, <code>write_raw_slice</code></td>
-<td></td>
-</tr>
-<tr>
-<td style="text-align: right;">92, 88, 78</td>
-<td><code>BufReader::read_u32</code>, <code>read_u8</code>, <code>read_u16</code></td>
-<td>three copies of the same bounds checks</td>
-</tr>
-<tr>
-<td style="text-align: right;">82, 64</td>
-<td><code>BufWriter::align_nibble</code>, <code>align_byte</code></td>
-<td></td>
-</tr>
-</tbody>
-</table>
-<p>By kind:</p>
-<table>
-<thead>
-<tr>
-<th>part</th>
-<th style="text-align: right;">bytes</th>
-<th>notes</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>BufReader</code> primitives</td>
-<td style="text-align: right;">810</td>
-<td></td>
-</tr>
-<tr>
-<td><code>BufWriter</code> primitives</td>
-<td style="text-align: right;">1260</td>
-<td>850 of them only for the length <abbr title="first in, first out">FIFO</abbr></td>
-</tr>
-<tr>
-<td>compiler builtins</td>
-<td style="text-align: right;">560</td>
-<td><code>memcpy</code> 346, division 180, multiplication 32</td>
-</tr>
-<tr>
-<td>generic code per type, not inlined</td>
-<td style="text-align: right;">1300</td>
-<td><code>read::&lt;T&gt;</code>, <code>write::&lt;T&gt;</code>, <code>RefVec&lt;T&gt;</code>, <code>RefVecIter&lt;T&gt;</code></td>
-</tr>
-<tr>
-<td><code>_start</code></td>
-<td style="text-align: right;">6960</td>
-<td>the hand-written codec has 4400 here</td>
-</tr>
-</tbody>
-</table>
-<p>So 2.6 KB did not depend on the types at all, where the hand-written codec has 1.15 KB outside <code>_start</code> (<code>memcpy</code>
-included). The code that does depend on the types, the generic instances and <code>_start</code>, was 8.3 KB against 4.4 KB
-by hand.</p>
-<p><strong>Per field.</strong> A derived <code>des_shrink_wrap</code> is a run of <code>let x = rd.read_u32()?;</code>. On RV32IC that was 22 to 26
-bytes per field: <code>Result&lt;u32, Error&gt;</code> came back through memory, because <code>Error</code> had variants with a payload, so
-every call passed a pointer to a stack slot, loaded the tag, compared it, loaded the value, and had an error exit
-of its own (store the error, jump). The hand-written reader returns the value in a register and has no error
-exits: 6 to 10 bytes per field. <code>Request</code> has about 80 fields and <code>Reply</code> about 40.</p>
-<p><strong>The length <abbr title="first in, first out">FIFO</abbr>.</strong> Lengths of lists, strings and nested <code>Unsized</code> values are collected as <code>u16</code> slots at the end
-of the buffer and turned into nibbles by <code>finish()</code>. <code>encode_len_fifo</code>, <code>write_nib</code>, <code>align_nibble</code>,
-<code>write_rev_len</code> and the nibble counting are 850 bytes on the encode side, <code>read_rev_len</code> 156 on the decode side.
-<code>finish()</code> was always called, so an encoder paid for this even when its types had no lengths: <code>rw_ser</code> (four
-integer writes) was 1806 bytes. Steps 4 and 5 below are about this.</p>
-<p><strong>A division.</strong> <code>UNib32::len_nibbles</code> was <code>(32 - leading_zeros).div_ceil(3)</code>. RV32I has neither a divider nor a
-count-leading-zeros instruction, so this one line linked 172 bytes of division and a software <code>clz</code>: 430 bytes in
-every image that encodes (<code>rw_ser</code> 1806 → 1378 with a three line loop instead).</p>
-<p><strong>Evolvable nesting.</strong> Every use of an <code>Unsized</code> type inside another is a size slot, a <code>split()</code> and an encode of
-the slots the value used. <code>busgen</code> has ten such uses (three types, used in lists, in an <code>Option</code> and directly):
-<code>final</code> is 0.9 to 1.0 KB smaller, and the messages are shorter too. This is the only saving that
-changes the wire format, and it is chosen per type, as before.</p>
-<p><strong>Lists.</strong> <code>RefVec&lt;T&gt;</code> is decoded twice: once when its parent is decoded, to find where the list ends, and again
-when it is walked. Each <code>T</code> costs a <code>read::&lt;RefVec&lt;T&gt;&gt;</code> (130 to 140 bytes) and a <code>RefVecIter&lt;T&gt;::next</code> (75 to 125
-bytes). Encoding a <code>RefVec&lt;T&gt;</code> also contains the decoder of <code>T</code>, for its <code>Buf</code> variant (a list taken from another
-buffer); the optimizer removes it only when it can prove the list is a slice.</p>
-<p><strong>Decode only, encode only.</strong> Nothing to switch off: the linker keeps what is called. <code>busgen_de</code> is 6.0 KB,
-<code>busgen_ser</code> 3.7 KB, and neither contains the other's primitives.</p>
-<p><strong>Bounds checks and panics.</strong> With <code>panic = "immediate-abort"</code> no panic code or message is left, a failed check is
-one <code>unimp</code>. The checks themselves stay: <code>BufReader</code> and <code>BufWriter</code> compare against their own limits and then index
-a slice, which checks again. It is 4 to 8 bytes per access and was three times in three functions for
-<code>read_u8</code> / <code>read_u16</code> / <code>read_u32</code>.</p>
-<p><strong>Cortex-M0.</strong> The same picture with smaller numbers: <code>_start</code> 4864 of 7292 bytes after the changes, <code>memcpy</code>
-316, <code>encode_len_fifo</code> 174. Thumb has no linker relaxation to forget, and a call is 4 bytes.</p>
-<h2 id="what-was-changed">What was changed<a class="headerlink" href="#what-was-changed" title="Permanent link">&para;</a></h2>
-<p>All five keep the wire format: every byte-level test of the workspace passes unchanged.</p>
-<table>
-<thead>
-<tr>
-<th>step</th>
-<th style="text-align: right;"><code>busgen</code> evolvable</th>
-<th style="text-align: right;"><code>busgen</code> final</th>
-<th style="text-align: right;"><code>rw_ser</code></th>
-<th style="text-align: right;"><code>struct_de</code></th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>before</td>
-<td style="text-align: right;">11308</td>
-<td style="text-align: right;">10320</td>
-<td style="text-align: right;">1806</td>
-<td style="text-align: right;">638</td>
-</tr>
-<tr>
-<td>1. no division in <code>UNib32::len_nibbles</code></td>
-<td style="text-align: right;">10872</td>
-<td style="text-align: right;">9870</td>
-<td style="text-align: right;">1378</td>
-<td style="text-align: right;">638</td>
-</tr>
-<tr>
-<td>2. <code>Error</code> without payloads, shared integer read / write</td>
-<td style="text-align: right;">10184</td>
-<td style="text-align: right;">9076</td>
-<td style="text-align: right;">984</td>
-<td style="text-align: right;">532</td>
-</tr>
-<tr>
-<td>3. latched errors for plain fields</td>
-<td style="text-align: right;">9170</td>
-<td style="text-align: right;">8232</td>
-<td style="text-align: right;">996</td>
-<td style="text-align: right;">554</td>
-</tr>
-<tr>
-<td>4. no <abbr title="first in, first out">FIFO</abbr> code for types without lengths</td>
-<td style="text-align: right;">9170</td>
-<td style="text-align: right;">8232</td>
-<td style="text-align: right;">466</td>
-<td style="text-align: right;">554</td>
-</tr>
-<tr>
-<td>5. smaller length <abbr title="first in, first out">FIFO</abbr></td>
-<td style="text-align: right;">9000</td>
-<td style="text-align: right;">8062</td>
-<td style="text-align: right;">462</td>
-<td style="text-align: right;">554</td>
-</tr>
-</tbody>
-</table>
-<p>(RV32IC, bytes. The other targets move the same way, see <a href="#results">Results</a>.)</p>
-<ol>
-<li><strong><code>UNib32::len_nibbles</code> is a shift loop.</strong> No division routine, no software <code>clz</code>.</li>
-<li><strong><code>Error</code> has no payloads and is <code>#[repr(u32)]</code></strong>, and <code>read_u8</code> / <code>read_u16</code> / <code>read_u32</code> / <code>read_i16</code> /
-   <code>read_i32</code> / <code>read_f32</code> are one function taking a length (<code>write_*</code> likewise, <code>read_bool</code> through one bit
-   reader). <code>Result&lt;u32, Error&gt;</code> is now two registers, <code>Result&lt;(), Error&gt;</code> one with <code>Ok</code> as zero, and the bounds
-   checks exist once. Writing an integer no longer calls <code>memcpy</code>. The 8- and 16-byte numbers (<code>u64</code>, <code>i64</code>,
-   <code>f64</code>, <code>u128</code>, <code>i128</code>) are a store of their width too, not a <code>copy_from_slice</code>: LLVM stops inlining that once a
-   firmware has enough call sites of it, and at <code>opt-level = "z"</code> a <code>u64</code> field then cost 52 more instructions on a
-   Cortex-M3. <strong>Breaking</strong>: <code>Error::OutOfBoundsWriteUN</code>,
-   <code>OutOfBoundsReadUN</code> and <code>OutOfBoundsSplit</code> lost their <code>UNib32</code> payload (the bit count or length asked for).
-   An <code>Error</code> of one byte was tried first and gained nothing: <code>Result&lt;u32, Error&gt;</code> stays in memory then.</li>
-<li><strong>Latched errors.</strong> <code>BufReader</code> and <code>BufWriter</code> have <code>read_*_latch</code> / <code>write_*_latch</code> methods for <code>bool</code> and the
-   integers up to 32 bits: no <code>Result</code>, an error is kept in the reader or writer and the read gives 0.
-   <code>rd.latched()</code> / <code>wr.latched()</code> return the first error and clear it; <code>BufWriter::finish()</code> returns it too.
-   <code>#[derive_shrink_wrap]</code> uses them for plain fields, <code>Option</code> / <code>Result</code> flags and <code>u8</code> / <code>u16</code> / <code>u32</code>
-   discriminants, and checks once per struct or enum (and before a <code>TailSize</code> slot). A field is then a call and a
-   move: 12 to 14 bytes on RV32IC, 6 to 8 with relaxation. Fields with <code>#[default = ..]</code>, lists, strings and nested types are
-   read as before, so evolution is untouched. The price: <code>BufReader</code> is 24 bytes instead of 20 (so is every
-   <code>RefVec</code>), and the smallest cases grow by 10 to 30 bytes.</li>
-</ol>
-<p>The rule for hand-written code that uses the <code>_latch</code> methods: don't use a value before <code>latched()</code> returned
-   <code>Ok</code>, in particular not as a loop bound.
-4. <strong>No <abbr title="first in, first out">FIFO</abbr> code for types without lengths</strong> (SW-36). <code>SerializeShrinkWrap</code> has an associated constant
-   <code>PUSHES_LEN</code>: whether <code>ser_shrink_wrap</code> can leave a length for <code>finish()</code> to encode. <code>to_ww_bytes</code> ends with
-   <code>wr.finish_for::&lt;Self&gt;()</code>, which is <code>finish()</code> when it is <code>true</code> and <code>finish_no_lens()</code> (latched error, align
-   to a byte, done) when it is <code>false</code>. The choice is made at compile time, so <code>encode_len_fifo</code>, <code>write_nib</code> and
-   the rest are not linked: 510 to 530 bytes less on RV32IC for <code>rw_ser</code>, <code>struct_ser</code>, <code>enum_ser</code> and
-   <code>option_ser</code>, about 750 on RV32I, 400 to 440 on Cortex-M0.</p>
-<p>The default is <code>true</code> for everything that is not <code>Sized</code>, so a hand-written impl stays correct without knowing
-   about it. <code>#[derive_shrink_wrap]</code> computes it from the fields: <code>false</code> only when no field is a string, a list, a
-   <code>RefBox</code>, a nested <code>Unsized</code> type (its size slot is a length) or a user type that pushes one itself (asked
-   through its own constant, also inside <code>Option</code>, <code>Result</code>, arrays and tuples). Evolvable (<code>Unsized</code>) root types
-   made of plain fields qualify, they need no <code>sized</code>. A type that says <code>false</code> and pushes a length anyway panics
-   in a debug build and gets <code>Error::LenFifoNotEmpty</code> in a release one, never a message without its lengths.</p>
-<p>Code that calls <code>ser_shrink_wrap</code> and <code>finish()</code> itself gets the same with <code>wr.finish_for::&lt;T&gt;()</code>, where <code>T</code> is
-   the type of everything written into that writer.
-5. <strong>A smaller length <abbr title="first in, first out">FIFO</abbr></strong> (SW-36), for the types that do have lengths. <code>write_nib</code> aligns and writes in one
-   step (140 → 130 bytes on RV32IC) and <code>encode_len_fifo</code> no longer needs <code>align_nibble</code>
-   (82 bytes, not linked any more); the nibbles are counted in one pass over a slice, as a parity, and written by
-   a loop that does not ask for the length of each number first (276 → 214 bytes; 216 → 174 on Cortex-M0).
-   <code>vec_ser</code> 1378 → 1142, <code>busgen</code> 9170 → 9000.</p>
-<p>Fixed on the way: aligning to a nibble from the last three bits of a byte (<code>align_nibble()</code>, <code>write_nib()</code>, a
-   length after 5 to 7 bits) left those bits as they were in the buffer instead of zero. A reader skips them, so
-   nothing on the other end changes, but the bytes depended on what the buffer held before.</p>
-<h2 id="lists-of-plain-numbers-time-for-bytes">Lists of plain numbers: time for bytes<a class="headerlink" href="#lists-of-plain-numbers-time-for-bytes" title="Permanent link">&para;</a></h2>
-<p>Done after the five steps (SW-37), and the one change here that makes the code larger. Decoding a <code>RefVec&lt;T&gt;</code>
-reads every element once just to find where the list ends. For <code>u8</code>..<code>u128</code>, <code>i8</code>..<code>i128</code>, <code>f32</code> and <code>f64</code> that
-is now one bounds check: reading such a value is "align to a byte, take N bytes" and nothing else, so <code>count</code>
-reads succeed exactly when one read of <code>count * N</code> bytes does. A list that is too short, or a count whose size
-overflows, still goes through the pass, so the error and the reader state are the ones it always gave. The wire
-format does not change.</p>
-<table>
-<thead>
-<tr>
-<th></th>
-<th style="text-align: right;"><code>RefVec&lt;u8&gt;</code> of 16</th>
-<th style="text-align: right;">of 256</th>
-<th style="text-align: right;">of 4096</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>decode pass</td>
-<td style="text-align: right;">43 ns</td>
-<td style="text-align: right;">631 ns</td>
-<td style="text-align: right;">10254 ns</td>
-</tr>
-<tr>
-<td>one bounds check</td>
-<td style="text-align: right;">5 ns</td>
-<td style="text-align: right;">5 ns</td>
-<td style="text-align: right;">6 ns</td>
-</tr>
-</tbody>
-</table>
-<p>(<code>from_ww_bytes</code> on an x86-64 host, for the proportion. On a small CPU the pass is a call of <code>read_le32</code>, about 30
-instructions, per element; on a bit-serial softcore each of them takes 32 clock cycles or more.)</p>
-<p>It was expected to save code as well, and does not. Since step 2 the pass over a list of integers is a loop of
-about 22 bytes around the shared <code>read_le32</code>, nothing like the 130 byte <code>read::&lt;RefVec&lt;u16&gt;&gt;</code> of the first
-profile. The check comes on top of it (the pass stays for the error case), and <code>read_raw_slice</code> is no longer
-inlined into its only caller:</p>
-<table>
-<thead>
-<tr>
-<th>case</th>
-<th>types</th>
-<th style="text-align: right;">rv32i</th>
-<th style="text-align: right;">rv32ic</th>
-<th style="text-align: right;">rv32ic-relax</th>
-<th style="text-align: right;">thumbv6m</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>vec_de</code></td>
-<td></td>
-<td style="text-align: right;">908 → 1004</td>
-<td style="text-align: right;">592 → 652</td>
-<td style="text-align: right;">548 → 596</td>
-<td style="text-align: right;">536 → 582</td>
-</tr>
-<tr>
-<td><code>busgen_de</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">8468 → 8604</td>
-<td style="text-align: right;">6040 → 6126</td>
-<td style="text-align: right;">5442 → 5504</td>
-<td style="text-align: right;">5044 → 5112</td>
-</tr>
-<tr>
-<td><code>busgen_de</code></td>
-<td>final</td>
-<td style="text-align: right;">7588 → 7708</td>
-<td style="text-align: right;">5452 → 5524</td>
-<td style="text-align: right;">4920 → 4982</td>
-<td style="text-align: right;">4496 → 4556</td>
-</tr>
-<tr>
-<td><code>busgen</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">12532 → 12664</td>
-<td style="text-align: right;">9000 → 9086</td>
-<td style="text-align: right;">8114 → 8180</td>
-<td style="text-align: right;">7320 → 7384</td>
-</tr>
-<tr>
-<td><code>busgen</code></td>
-<td>final</td>
-<td style="text-align: right;">11148 → 11268</td>
-<td style="text-align: right;">8062 → 8134</td>
-<td style="text-align: right;">7296 → 7356</td>
-<td style="text-align: right;">6512 → 6576</td>
-</tr>
-</tbody>
-</table>
-<p>Every other case is unchanged, to the byte: the choice is a constant per element type
-(<code>DeserializeShrinkWrap::PLAIN_BYTES</code>, hidden, <code>None</code> by default), so a list of anything else compiles to the pass
-alone. Two other shapes were measured and were larger: one shared function that computes the end and the reader
-state after a failure (<code>vec_de</code> 714, <code>busgen</code> 9082 on RV32IC), and the same on top of <code>read_raw_slice</code> (670, 9114).</p>
-<p>Only these twelve types, on purpose. <code>ElementSize::Sized { size_bits }</code> is not used to skip other elements:</p>
-<ul>
-<li>It is the size of the value without alignment padding, so it is not the stride of an element:
-  <code>struct { a: bool, b: u8 }</code> is 9 bits and takes 2 bytes. <code>bool</code>, <code>u1</code>..<code>uN</code> and <code>Nibble</code> are bit-packed, their
-  elements share bytes with each other and the last one with the lengths read from the back.</li>
-<li>The pass is also where an element is validated: an enum's discriminant, a string's UTF-8, a nested length.
-  Without it those errors would move from decode time to the iteration, where code written against today's
-  behaviour does not expect them.</li>
-</ul>
-<p><code>shrink_wrap/tests/ref_vec_skip.rs</code> holds the two against each other, result and whole reader state: every type,
-empty to long lists, every truncation, counts up to <code>u32::MAX</code>, lists that start in the middle of a byte or end
-where the lengths begin, inside a struct with every byte damaged in turn, and 40 000 random buffers read from
-random reader states. <code>just fuzz-shrink-wrap-ref-vec</code> does the same under libFuzzer.</p>
-<h2 id="latched-bit-fields">Latched bit fields<a class="headerlink" href="#latched-bit-fields" title="Permanent link">&para;</a></h2>
-<p>Done after SW-37 (SW-38). <code>U1</code>..<code>U64</code> and <code>I2</code>..<code>I64</code> fields are read like the integers of step 3: no error check
-each, one <code>rd.latched()?</code> per type. The derive cannot tell <code>U4</code> from a nested struct by its name, so the type says
-so itself: their <code>DeserializeShrinkWrap::des_shrink_wrap_latch</code> (hidden, <code>read</code> by default) calls
-<code>BufReader::read_un32_latch</code> / <code>read_un64_latch</code>, which are <code>read_un32</code> / <code>read_un64</code> with the error kept, and the
-derive reads every field of a user type through it. The wire format does not change.</p>
-<table>
-<thead>
-<tr>
-<th>case</th>
-<th>types</th>
-<th style="text-align: right;">rv32i</th>
-<th style="text-align: right;">rv32ic</th>
-<th style="text-align: right;">rv32ic-relax</th>
-<th style="text-align: right;">thumbv6m</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>bits_de</code></td>
-<td></td>
-<td style="text-align: right;">1364 → 1276</td>
-<td style="text-align: right;">886 → 846</td>
-<td style="text-align: right;">786 → 746</td>
-<td style="text-align: right;">700 → 666</td>
-</tr>
-</tbody>
-</table>
-<p>Every other case is unchanged, to the byte: none of them has such a field.</p>
-<p>As first landed, this was limited to types whose every field is latched: since step 3 a type that mixed latched
-fields with lists or nested types could report a later error instead of the first one, and the <code>U</code>/<code>I</code> fields
-were not to join that. The mixed types were fixed right after (SW-41, <a href="#fixed-on-the-way">Fixed on the way</a>), and
-the limit went with it.</p>
-<p><strong>Not latched: <code>Nibble</code>, <code>u64</code> / <code>i64</code> / <code>f64</code>, <code>u128</code> / <code>i128</code>, the varints.</strong> Tried, and one field of a kind costs
-more than it saves: the read is a function of its own then, where with <code>?</code> it was inlined into its only caller. A
-struct of five <code>U</code>/<code>I</code> fields, a <code>bool</code>, a <code>Nibble</code>, a <code>UNib32</code> and a <code>u64</code> (every field latched, before the
-rule above):</p>
-<table>
-<thead>
-<tr>
-<th>latched</th>
-<th style="text-align: right;">rv32i</th>
-<th style="text-align: right;">rv32ic</th>
-<th style="text-align: right;">thumbv6m</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>nothing (before)</td>
-<td style="text-align: right;">1628</td>
-<td style="text-align: right;">1086</td>
-<td style="text-align: right;">900</td>
-</tr>
-<tr>
-<td><code>U</code>/<code>I</code></td>
-<td style="text-align: right;">1580</td>
-<td style="text-align: right;">1060</td>
-<td style="text-align: right;">872</td>
-</tr>
-<tr>
-<td><code>U</code>/<code>I</code>, <code>Nibble</code>, <code>u64</code>, <code>UNib32</code></td>
-<td style="text-align: right;">1628</td>
-<td style="text-align: right;">1090</td>
-<td style="text-align: right;">908</td>
-</tr>
-<tr>
-<td>the same with three more <code>Nibble</code>, <code>UNib32</code> and <code>u64</code>: nothing</td>
-<td style="text-align: right;">2232</td>
-<td style="text-align: right;">1452</td>
-<td style="text-align: right;">1204</td>
-</tr>
-<tr>
-<td><code>U</code>/<code>I</code></td>
-<td style="text-align: right;">2172</td>
-<td style="text-align: right;">1424</td>
-<td style="text-align: right;">1180</td>
-</tr>
-<tr>
-<td><code>U</code>/<code>I</code>, <code>Nibble</code>, <code>u64</code>, <code>UNib32</code></td>
-<td style="text-align: right;">2036</td>
-<td style="text-align: right;">1358</td>
-<td style="text-align: right;">1100</td>
-</tr>
-</tbody>
-</table>
-<p>From about two fields of a kind it would pay.</p>
-<p>Discriminants other than <code>u8</code> / <code>u16</code> / <code>u32</code> (<code>Nibble</code>, <code>u1</code>..<code>u31</code>, <code>UNib32</code>) and <code>TailSize</code> slots are read with
-<code>?</code> as before: the code decides with them before <code>latched()</code> is checked. (<code>u8</code> / <code>u16</code> / <code>u32</code> discriminants and
-<code>Option</code> / <code>Result</code> flags have been latched since step 3: a failed one reads as 0 / <code>false</code>, i.e. variant 0 or
-<code>None</code> / <code>Err</code>, and since SW-41 the kept error is what the type returns in every case.)</p>
-<p><code>shrink_wrap/tests/latched_reads.rs</code> holds each of the 126 types against its read with a <code>Result</code> (value, error,
-whole reader state, from every bit offset and from 20 000 random reader states, an earlier kept error stays
-first) and derived structs and enums against the same fields read one by one with <code>?</code>; six hand-made mutants
-(a wrong value after an error, an overwritten, lost or wrong error, a wrong value, no sign extension) each fail it. <code>just fuzz-shrink-wrap-latched</code> does the same under libFuzzer.</p>
-<h3 id="transparent-fields">Transparent fields<a class="headerlink" href="#transparent-fields" title="Permanent link">&para;</a></h3>
-<p>DER-20. A <a href="../derive_reference/#transparent"><code>transparent</code></a> wrapper (<code>exact_units::Fixed&lt;Second, Micro, u32&gt;</code>, a
-<code>Count(u32)</code>) as a field of a derived type takes the path of its plain field on both sides. The read side had it
-through <code>des_shrink_wrap_latch</code>; the write side gets the same: a hidden <code>SerializeShrinkWrap::ser_shrink_wrap_latch</code>
-(<code>ser_shrink_wrap</code> by default, <code>ser_shrink_wrap_owned_latch</code> for owned types), called through
-<code>BufWriter::write_field</code> for every user-type field. <code>bool</code>, <code>u8</code>..<code>u32</code>, <code>i8</code>..<code>i32</code> and <code>f32</code> override both sides with
-their <code>_latch</code> methods, and a <code>transparent</code> struct forwards both to its field. One with <code>validate</code> (the bounds of a <code>Fixed</code>)
-checks the value after the latched read and keeps a failure for <code>rd.latched()?</code> (<code>BufReader::refuse_latch</code>, an
-earlier error stays first), so <code>Fixed&lt;.., Unbounded&gt;</code>, whose check is <code>true</code>, is the plain field's code. Before it, such a
-field went through the wrapper's own <code>ser_shrink_wrap</code> with an error check per field: TEST-27's <abbr title="Executable and Linkable Format">ELF</abbr> comparison found
-+2 to 15 instructions and +4 to 42 bytes per struct encode or decode on Cortex-M0, <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> and M33. After it the same
-comparison (<code>just units-elf</code>, a struct of <code>Fixed&lt;Second, Micro, u64&gt;</code>, <code>Fixed&lt;Hertz, One, u32&gt;</code> and
-<code>Fixed&lt;Ratio, One, u16&gt;</code> against <code>u64</code>, <code>u32</code>, <code>u16</code>) is identical in instructions and bytes on all three at
-<code>opt-level = "z"</code> and on M0 at <code>3</code>; at <code>3</code> the <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> / M33 encode has the same 80 instructions and 224 bytes and
-differs only in register allocation. Cycles on silicon are not measured yet. The bytes and the
-errors are the same; <code>tests/transparent.rs</code> (<code>fields_are_latched_like_the_plain_field</code>, <code>validated_fields_are_latched</code>) checks both against the
-plain struct, <code>tests/latched_reads.rs</code> and the <code>shrink_wrap_latched</code> fuzz target hold the plain types' latched
-writes against their checked ones.</p>
-<h2 id="fixed-on-the-way">Fixed on the way<a class="headerlink" href="#fixed-on-the-way" title="Permanent link">&para;</a></h2>
-<p><strong>Bit reads and the lengths in the last byte</strong> (SW-40). The last byte of a message can hold forward data in its
-high nibble and the first length nibble in its low one. <code>read_un32</code> / <code>read_un64</code> read to the end of that byte
-(with 4 bits left, <code>read_un8(6)</code> returned 2 bits of the length), and a length was read from a nibble the forward
-side had read past. Both are errors now, for malformed input only. In bytes: the bit loop is shorter, the reverse
-read has one check more:</p>
-<table>
-<thead>
-<tr>
-<th>case</th>
-<th>types</th>
-<th style="text-align: right;">rv32i</th>
-<th style="text-align: right;">rv32ic</th>
-<th style="text-align: right;">rv32ic-relax</th>
-<th style="text-align: right;">thumbv6m</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>vec_de</code></td>
-<td></td>
-<td style="text-align: right;">1004 → 1040</td>
-<td style="text-align: right;">652 → 664</td>
-<td style="text-align: right;">596 → 608</td>
-<td style="text-align: right;">582 → 622</td>
-</tr>
-<tr>
-<td><code>bits_de</code></td>
-<td></td>
-<td style="text-align: right;">1276 → 1168</td>
-<td style="text-align: right;">846 → 774</td>
-<td style="text-align: right;">746 → 686</td>
-<td style="text-align: right;">666 → 622</td>
-</tr>
-<tr>
-<td><code>busgen_de</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">8604 → 8696</td>
-<td style="text-align: right;">6126 → 6182</td>
-<td style="text-align: right;">5504 → 5564</td>
-<td style="text-align: right;">5112 → 5168</td>
-</tr>
-<tr>
-<td><code>busgen_ser</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">5284 → 5296</td>
-<td style="text-align: right;">3650 → 3676</td>
-<td style="text-align: right;">3256 → 3282</td>
-<td style="text-align: right;">3224 → 3228</td>
-</tr>
-<tr>
-<td><code>busgen</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">12664 → 12756</td>
-<td style="text-align: right;">9086 → 9142</td>
-<td style="text-align: right;">8180 → 8244</td>
-<td style="text-align: right;">7384 → 7440</td>
-</tr>
-<tr>
-<td><code>busgen</code></td>
-<td>final</td>
-<td style="text-align: right;">11268 → 11360</td>
-<td style="text-align: right;">8134 → 8190</td>
-<td style="text-align: right;">7356 → 7416</td>
-<td style="text-align: right;">6576 → 6632</td>
-</tr>
-</tbody>
-</table>
-<p>(<code>busgen_ser</code> grows because encoding a <code>RefVec&lt;RxFrame&gt;</code> contains its decoder, see <a href="#where-the-bytes-went">Lists</a>.)</p>
-<p><strong>The first error in types that mix latched and other fields</strong> (SW-41). Since step 3, a type with latched plain
-fields and fields read with <code>?</code> (a list, a string, a nested evolvable type, an <code>Option</code> of one) could return a
-later error instead of the first: in a <code>u32</code> followed by a <code>RefVec&lt;u8&gt;</code>, decoded from 0 to 5 bytes, 11 of 24
-cases gave <code>OutOfBoundsRev</code> or <code>OutOfBoundsReadU8</code> where reading field by field gives <code>OutOfBoundsReadRawSlice</code>. It
-was an error in every case, but not the one it was before step 3. Now an error kept in the reader stops it: every
-read with a <code>Result</code> returns that error, a <code>_latch</code> read gives 0, and no read moves; an enum without a variant 0
-checks <code>latched()</code> before it reports an unknown discriminant (a discriminant read after an error is 0). So every
-error exit of a derived decoder reports the first error, and nothing read after it decides anything.</p>
-<p>Four forms were measured, RV32IC, bytes over the code before the fix:</p>
-<table>
-<thead>
-<tr>
-<th>form</th>
-<th style="text-align: right;"><code>struct_de</code></th>
-<th style="text-align: right;"><code>vec_de</code></th>
-<th style="text-align: right;"><code>busgen</code> evolvable</th>
-<th style="text-align: right;"><code>busgen</code> final</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>map the error that leaves a derived decoder to the kept one (<code>latch.take().unwrap_or(e)</code>, per type)</td>
-<td style="text-align: right;">+26</td>
-<td style="text-align: right;"></td>
-<td style="text-align: right;">+124</td>
-<td style="text-align: right;"></td>
-</tr>
-<tr>
-<td>the check at the start of every read</td>
-<td style="text-align: right;">+16</td>
-<td style="text-align: right;">+48</td>
-<td style="text-align: right;">+68</td>
-<td style="text-align: right;">+116</td>
-</tr>
-<tr>
-<td>the same, the reads with a <code>Result</code> only, the <code>_latch</code> ones go on</td>
-<td style="text-align: right;">0</td>
-<td style="text-align: right;">+34</td>
-<td style="text-align: right;">+30</td>
-<td style="text-align: right;">+90</td>
-</tr>
-<tr>
-<td>the check at the start of every read, the byte reads sharing one bounds check (chosen)</td>
-<td style="text-align: right;">+48</td>
-<td style="text-align: right;">+28</td>
-<td style="text-align: right;">+20</td>
-<td style="text-align: right;">+20</td>
-</tr>
-</tbody>
-</table>
-<p>The last one is the cheapest for a real decoder; the small cases pay for a function call the first one inlines.
-All targets, with the chosen form:</p>
-<table>
-<thead>
-<tr>
-<th>case</th>
-<th>types</th>
-<th style="text-align: right;">rv32i</th>
-<th style="text-align: right;">rv32ic</th>
-<th style="text-align: right;">rv32ic-relax</th>
-<th style="text-align: right;">thumbv6m</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>rw_de</code></td>
-<td></td>
-<td style="text-align: right;">648 → 732</td>
-<td style="text-align: right;">444 → 492</td>
-<td style="text-align: right;">404 → 446</td>
-<td style="text-align: right;">364 → 402</td>
-</tr>
-<tr>
-<td><code>struct_de</code></td>
-<td></td>
-<td style="text-align: right;">840 → 924</td>
-<td style="text-align: right;">554 → 602</td>
-<td style="text-align: right;">478 → 520</td>
-<td style="text-align: right;">440 → 478</td>
-</tr>
-<tr>
-<td><code>enum_de</code></td>
-<td></td>
-<td style="text-align: right;">1004 → 1088</td>
-<td style="text-align: right;">678 → 726</td>
-<td style="text-align: right;">586 → 628</td>
-<td style="text-align: right;">512 → 550</td>
-</tr>
-<tr>
-<td><code>vec_de</code></td>
-<td></td>
-<td style="text-align: right;">1040 → 1060</td>
-<td style="text-align: right;">664 → 692</td>
-<td style="text-align: right;">608 → 628</td>
-<td style="text-align: right;">622 → 632</td>
-</tr>
-<tr>
-<td><code>bits_de</code></td>
-<td></td>
-<td style="text-align: right;">1168 → 1256</td>
-<td style="text-align: right;">774 → 822</td>
-<td style="text-align: right;">686 → 728</td>
-<td style="text-align: right;">622 → 652</td>
-</tr>
-<tr>
-<td><code>option_de</code></td>
-<td></td>
-<td style="text-align: right;">980 → 1064</td>
-<td style="text-align: right;">658 → 706</td>
-<td style="text-align: right;">554 → 596</td>
-<td style="text-align: right;">520 → 558</td>
-</tr>
-<tr>
-<td><code>busgen_de</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">8696 → 8736</td>
-<td style="text-align: right;">6182 → 6202</td>
-<td style="text-align: right;">5564 → 5596</td>
-<td style="text-align: right;">5168 → 5196</td>
-</tr>
-<tr>
-<td><code>busgen_ser</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">5296 → 5348</td>
-<td style="text-align: right;">3676 → 3718</td>
-<td style="text-align: right;">3282 → 3324</td>
-<td style="text-align: right;">3228 → 3296</td>
-</tr>
-<tr>
-<td><code>busgen</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">12756 → 12800</td>
-<td style="text-align: right;">9142 → 9162</td>
-<td style="text-align: right;">8244 → 8276</td>
-<td style="text-align: right;">7440 → 7468</td>
-</tr>
-<tr>
-<td><code>busgen</code></td>
-<td>final</td>
-<td style="text-align: right;">11360 → 11388</td>
-<td style="text-align: right;">8190 → 8210</td>
-<td style="text-align: right;">7416 → 7438</td>
-<td style="text-align: right;">6632 → 6652</td>
-</tr>
-</tbody>
-</table>
-<p><code>shrink_wrap/tests/latched_errors.rs</code> holds a request enum with each of these shapes against the same fields read
-one by one with <code>?</code>: the result (error included) and the reader of every truncation, every byte damaged in turn
-and 20 000 random buffers; an enum without a variant 0 after a failed field. Removing any one of the checks makes
-a test fail.</p>
-<h2 id="fixed-layout-fast-path">Fixed-layout fast path<a class="headerlink" href="#fixed-layout-fast-path" title="Permanent link">&para;</a></h2>
-<p>A type whose encoding is a fixed byte layout (SW-44, <a href="../fixed_layout/">derive</a>)
-does not need <code>BufReader</code> or <code>BufWriter</code> at all: each field is a load or store at a constant offset. The cases
-<code>header_de</code> / <code>header_ser</code> read and write <code>Header</code> (a <code>[u8; 4]</code>, two <code>u8</code>, a <code>u16</code>, four <code>u32</code> and a <code>u64</code>) through
-the reader and writer, <code>fixed_de</code> / <code>fixed_ser</code> the same type with <code>from_fixed</code> / <code>to_fixed</code>. <code>bits_fixed_*</code> is the
-bit-packed <code>Sample</code> of <code>bits_*</code> (SW-45: shifts and masks at constant bit offsets instead of the bit loop of the
-reader and writer):</p>
-<table>
-<thead>
-<tr>
-<th>case</th>
-<th style="text-align: right;">rv32i</th>
-<th style="text-align: right;">rv32ic</th>
-<th style="text-align: right;">rv32ic-relax</th>
-<th style="text-align: right;">thumbv6m</th>
-<th style="text-align: right;">thumbv7em</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>header_de</code></td>
-<td style="text-align: right;">884</td>
-<td style="text-align: right;">566</td>
-<td style="text-align: right;">484</td>
-<td style="text-align: right;">484</td>
-<td style="text-align: right;">410</td>
-</tr>
-<tr>
-<td><code>fixed_de</code></td>
-<td style="text-align: right;">580</td>
-<td style="text-align: right;">406</td>
-<td style="text-align: right;">354</td>
-<td style="text-align: right;">228</td>
-<td style="text-align: right;">120</td>
-</tr>
-<tr>
-<td><code>header_ser</code></td>
-<td style="text-align: right;">1408</td>
-<td style="text-align: right;">1022</td>
-<td style="text-align: right;">918</td>
-<td style="text-align: right;">888</td>
-<td style="text-align: right;">856</td>
-</tr>
-<tr>
-<td><code>fixed_ser</code></td>
-<td style="text-align: right;">788</td>
-<td style="text-align: right;">612</td>
-<td style="text-align: right;">548</td>
-<td style="text-align: right;">462</td>
-<td style="text-align: right;">452</td>
-</tr>
-<tr>
-<td><code>bits_de</code></td>
-<td style="text-align: right;">1256</td>
-<td style="text-align: right;">822</td>
-<td style="text-align: right;">728</td>
-<td style="text-align: right;">652</td>
-<td style="text-align: right;">650</td>
-</tr>
-<tr>
-<td><code>bits_fixed_de</code></td>
-<td style="text-align: right;">464</td>
-<td style="text-align: right;">308</td>
-<td style="text-align: right;">292</td>
-<td style="text-align: right;">276</td>
-<td style="text-align: right;">268</td>
-</tr>
-<tr>
-<td><code>bits_ser</code></td>
-<td style="text-align: right;">1740</td>
-<td style="text-align: right;">1204</td>
-<td style="text-align: right;">1098</td>
-<td style="text-align: right;">1034</td>
-<td style="text-align: right;">716</td>
-</tr>
-<tr>
-<td><code>bits_fixed_ser</code></td>
-<td style="text-align: right;">616</td>
-<td style="text-align: right;">458</td>
-<td style="text-align: right;">430</td>
-<td style="text-align: right;">278</td>
-<td style="text-align: right;">310</td>
-</tr>
-</tbody>
-</table>
-<p>A third to a half less, and the gap grows with the number of types: the fast path has no shared runtime, each type
-is its own straight-line code. The bytes left in <code>fixed_ser</code> are mostly <code>memcpy</code> (see <a href="#build-settings">Build settings</a>).</p>
-<p>Since SW-53 every multi-byte number goes through <code>fixed_layout::Le</code> at the bytes of its field: on <abbr title="reduced instruction set computer">RISC</abbr>-V (no
-unaligned loads, so a <code>u32</code> is four byte loads and three shifts and ors, some 28 bytes) <code>ld</code> and <code>st</code> are one
-function per type and a field is a call with a pointer, elsewhere they are inlined. That costs a type read or
-written once: <code>fixed_de</code> / <code>fixed_ser</code> above grew from 378 / 498 bytes on RV32IC (the two functions per type are
-more than the eight fields save). It pays as soon as fields are read and written in many places, as in a
-firmware: <code>busgen_ht</code> 6004 → 5658 on RV32IC, busgen's own firmware 8.1 KB → 7.7 KB before its views. On a
-Cortex-M0, which has no unaligned loads either, the inlined byte loads of 2-byte instructions take less than the
-calls (<code>busgen_view</code> 3894 inlined, 4196 out of line), so it stays inline there. The bit fields' bytes are now
-cleared once per head or struct instead of per field (<code>bits_fixed_ser</code> 698 → 458 on RV32IC, 560 → 278 on
-Cortex-M0).
-On a real format, chunky_mcu_updater's plan reader (header, signed descriptor, steps) takes 892 bytes on Cortex-M0 with
-the fast path, 840 with its hand-written parser and 1854 through <code>BufReader</code> (its <code>just size-bench</code>).
-Since chunky 0.9.0 its steps are a <code>head_tail</code> enum read through <code>Step::view</code> (a WRITE's data is a <code>List&lt;u8&gt;</code>, the
-same wire bytes), and the reader is 734 bytes on Cortex-M0 and 912 on RV32IMC: below format 1's hand-written 840 /
-1252 and below the fast path's 892 / 1086 (chunky_mcu_updater <code>FEATURES.md</code>, PROTO-3).</p>
-<h2 id="head-and-tail">Head and tail<a class="headerlink" href="#head-and-tail" title="Permanent link">&para;</a></h2>
-<p><code>busgen_ht</code> is <code>busgen</code> with <code>head_tail</code> types (SW-46, <a href="../head_tail/">derive</a>):
-the plain structs <code>fixed_layout</code>, <code>Utx</code>, <code>I2c</code>, <code>I2cSlave</code>, <code>Request</code> and <code>Reply</code> <code>head_tail</code>, lists as
-<code>head_tail::List</code>, the same handler. Every fixed field is a load at a constant offset, the lists, the string and
-the <code>Option&lt;Wave&gt;</code> are taken from the tail by lengths already read from the head:</p>
-<table>
-<thead>
-<tr>
-<th>case</th>
-<th>types</th>
-<th style="text-align: right;">rv32i</th>
-<th style="text-align: right;">rv32ic</th>
-<th style="text-align: right;">rv32ic-relax</th>
-<th style="text-align: right;">thumbv6m</th>
-<th style="text-align: right;">thumbv7em</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>busgen</code></td>
-<td>final</td>
-<td style="text-align: right;">11388</td>
-<td style="text-align: right;">8210</td>
-<td style="text-align: right;">7438</td>
-<td style="text-align: right;">6652</td>
-<td style="text-align: right;">6816</td>
-</tr>
-<tr>
-<td><code>busgen_hand</code></td>
-<td></td>
-<td style="text-align: right;">7824</td>
-<td style="text-align: right;">5762</td>
-<td style="text-align: right;">5152</td>
-<td style="text-align: right;">4408</td>
-<td style="text-align: right;">4318</td>
-</tr>
-<tr>
-<td><code>busgen_ht</code></td>
-<td></td>
-<td style="text-align: right;">7752</td>
-<td style="text-align: right;">5658</td>
-<td style="text-align: right;">5234</td>
-<td style="text-align: right;">4590</td>
-<td style="text-align: right;">3992</td>
-</tr>
-<tr>
-<td><code>busgen_view</code></td>
-<td></td>
-<td style="text-align: right;">6572</td>
-<td style="text-align: right;">4988</td>
-<td style="text-align: right;">4546</td>
-<td style="text-align: right;">3894</td>
-<td style="text-align: right;">3496</td>
-</tr>
-</tbody>
-</table>
-<p><code>busgen_view</code> is the same types and handler through views and the variant writers (SW-52): <code>Request::view(rx)</code>
-checks the lengths and walks the tail, the handler reads each field at its offset when it uses it, and each reply
-is written by <code>Reply::write_&lt;variant&gt;(tx, fields..)</code>, without making a <code>Request</code> or a <code>Reply</code> first. It is the
-smallest of all: 13 % below the hand-written codec on RV32IC, 12 % on Cortex-M0, 19 % on Thumb-2. In busgen's real
-firmware (fpga_tools BUS-12), where the handler also drives the engines, the views take 5608 bytes of <code>.text</code> for
-the <abbr title="universal asynchronous receiver-transmitter">UART</abbr> image and 5090 for the <abbr title="Inter-Integrated Circuit bus">I2C</abbr> one on RV32IC, against 4552 / 4716 hand-written: the hand-written firmware reads
-a field as one small call and checks no length, the views check every length before the first field is used.</p>
-<p><code>busgen_ht</code> (values: <code>from_head_tail</code>, <code>to_head_tail</code>) is 2 % below the hand-written codec on RV32IC and 4 % above
-on Cortex-M0, 31 % below the derived one; on Thumb-2 it is smaller. Unlike the hand-written one it checks every length (a short message is an error, not
-zeros) and the UTF-8 of the string. Linker relaxation helps it less than the others: its calls are fewer, the code
-is mostly inline loads. Two things were worth taking out of the runtime on the way: a checked multiplication for
-the length of a list (on a Cortex-M0 its overflow check links a 200-byte division routine) and <code>chunks_exact_mut</code>
-(divides by the chunk length); the list iterator walks a cursor instead of computing <code>i * len</code>. On the wire it is
-a little smaller than busgen's own format too, since the bools of the head are bits.</p>
-<h2 id="replies-of-generated-servers">Replies of generated servers<a class="headerlink" href="#replies-of-generated-servers" title="Permanent link">&para;</a></h2>
-<p>Measured after SW-41, not changed. The code <code>ww_codegen!</code> generates for a server ends every message with
-<code>finish()</code>: the request's reply, a stream's data, a deferred return, an error. All but one of them write a
-<code>ww_client_server::Event</code>, and <code>Event</code> pushes lengths whatever it holds (<code>PUSHES_LEN</code> is <code>true</code>: its <code>ErrorKind</code> is
-evolvable and has a size slot, <code>StreamData</code> has a <code>RefVec</code> path), so for them <code>finish_for</code> <em>is</em> <code>finish</code>. The one
-that is not is the return value of a method, serialized alone into a scratch buffer before it goes into the event
-as <code>TailBytes</code>. <code>reply</code> (<code>just size-bench-reply</code> in wire_weaver) is that code, and with <code>--fw-features finish_for</code> the same with <code>finish_for::&lt;Wave&gt;()</code> for
-the return value:</p>
-<table>
-<thead>
-<tr>
-<th>return value ends with</th>
-<th style="text-align: right;">rv32i</th>
-<th style="text-align: right;">rv32ic</th>
-<th style="text-align: right;">rv32ic-relax</th>
-<th style="text-align: right;">thumbv6m</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>finish()</code> (as generated)</td>
-<td style="text-align: right;">5120</td>
-<td style="text-align: right;">3632</td>
-<td style="text-align: right;">3236</td>
-<td style="text-align: right;">3144</td>
-</tr>
-<tr>
-<td><code>finish_for::&lt;Wave&gt;()</code></td>
-<td style="text-align: right;">5144 (+24)</td>
-<td style="text-align: right;">3646 (+14)</td>
-<td style="text-align: right;">3250 (+14)</td>
-<td style="text-align: right;">3160 (+16)</td>
-</tr>
-</tbody>
-</table>
-<p>The same for both flavors (a root <code>Wave</code> pushes no length either way). <code>Event::ser_shrink_wrap</code> is one function
-for every variant of the event, so <code>encode_len_fifo</code>, <code>write_rev_len</code> and <code>write_nib</code> are linked in any firmware
-with a generated server, even one whose methods all return plain values; <code>finish_for</code> at the return value only adds
-<code>finish_no_lens</code> next to <code>finish</code>. The generated code keeps <code>finish()</code>. For the length <abbr title="first in, first out">FIFO</abbr> to drop out of a
-server, <code>Event</code> itself would have to lose its lengths: a <code>final_structure</code>/<code>sized</code> event, which is a wire change of
-<code>ww_client_server</code>.</p>
-<h2 id="nesting-depth">Nesting depth<a class="headerlink" href="#nesting-depth" title="Permanent link">&para;</a></h2>
-<p>The <a href="../wire_format/#nesting-depth">nesting depth limit</a> is a check in <code>split()</code>, one copy, and at every
-<code>read::&lt;T&gt;()</code> of a <code>final_structure</code> type in place (<code>Vec</code>, <code>RefVec</code>, <code>Option</code>, a <code>final_structure</code> user type): a
-compare with zero, a store before and one after. The counter itself fits in the padding of <code>BufReader</code>, which keeps
-its size. Before and after, the cases that changed by more than 4 bytes:</p>
-<table>
-<thead>
-<tr>
-<th>case</th>
-<th>types</th>
-<th style="text-align: right;">rv32i</th>
-<th style="text-align: right;">rv32ic</th>
-<th style="text-align: right;">rv32ic-relax</th>
-<th style="text-align: right;">thumbv6m</th>
-<th style="text-align: right;">thumbv7em</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>header_de</code></td>
-<td></td>
-<td style="text-align: right;">884 → 900</td>
-<td style="text-align: right;">566 → 582</td>
-<td style="text-align: right;">484 → 496</td>
-<td style="text-align: right;">484 → 488</td>
-<td style="text-align: right;">410 → 414</td>
-</tr>
-<tr>
-<td><code>vec_de</code></td>
-<td></td>
-<td style="text-align: right;">1060 → 1092</td>
-<td style="text-align: right;">692 → 724</td>
-<td style="text-align: right;">628 → 660</td>
-<td style="text-align: right;">632 → 648</td>
-<td style="text-align: right;">580 → 620</td>
-</tr>
-<tr>
-<td><code>option_de</code></td>
-<td></td>
-<td style="text-align: right;">1064 → 1072</td>
-<td style="text-align: right;">706 → 712</td>
-<td style="text-align: right;">596 → 602</td>
-<td style="text-align: right;">558 → 558</td>
-<td style="text-align: right;">560 → 560</td>
-</tr>
-<tr>
-<td><code>busgen_de</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">8800 → 8924</td>
-<td style="text-align: right;">6238 → 6340</td>
-<td style="text-align: right;">5628 → 5718</td>
-<td style="text-align: right;">5168 → 5176</td>
-<td style="text-align: right;">4932 → 5028</td>
-</tr>
-<tr>
-<td><code>busgen_de</code></td>
-<td>final</td>
-<td style="text-align: right;">7828 → 7996</td>
-<td style="text-align: right;">5600 → 5660</td>
-<td style="text-align: right;">5058 → 5116</td>
-<td style="text-align: right;">4636 → 4756</td>
-<td style="text-align: right;">4320 → 4400</td>
-</tr>
-<tr>
-<td><code>busgen_ser</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">5372 → 5432</td>
-<td style="text-align: right;">3734 → 3762</td>
-<td style="text-align: right;">3338 → 3370</td>
-<td style="text-align: right;">3288 → 3336</td>
-<td style="text-align: right;">3394 → 3350</td>
-</tr>
-<tr>
-<td><code>busgen</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">12816 → 12928</td>
-<td style="text-align: right;">9166 → 9246</td>
-<td style="text-align: right;">8286 → 8362</td>
-<td style="text-align: right;">7420 → 7488</td>
-<td style="text-align: right;">7576 → 7668</td>
-</tr>
-<tr>
-<td><code>busgen</code></td>
-<td>final</td>
-<td style="text-align: right;">11388 → 11572</td>
-<td style="text-align: right;">8210 → 8396</td>
-<td style="text-align: right;">7438 → 7616</td>
-<td style="text-align: right;">6652 → 6804</td>
-<td style="text-align: right;">6816 → 6908</td>
-</tr>
-<tr>
-<td><code>reply</code></td>
-<td></td>
-<td style="text-align: right;">7140 → 7140</td>
-<td style="text-align: right;">5178 → 5180</td>
-<td style="text-align: right;">4534 → 4536</td>
-<td style="text-align: right;">4202 → 4230</td>
-<td style="text-align: right;">3862 → 3866</td>
-</tr>
-</tbody>
-</table>
-<p>About 1 to 2.5 % of a whole codec. <code>busgen</code> final is 6804 on thumbv6m and 8396 on RV32IC with the saved depth stored
-back after the read; a decrement before and an increment after is 6768 and 8408, the check in one shared function
-called at every such read 6816 and 8408. There is no switch to turn the limit off: decoding a recursive type from
-untrusted data without it overflows the stack.</p>
-<h2 id="larger-mcus-cortex-m4f-m7">Larger MCUs: Cortex-<abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> / M7<a class="headerlink" href="#larger-mcus-cortex-m4f-m7" title="Permanent link">&para;</a></h2>
-<p>The <code>thumbv7em</code> column is there to see whether Thumb-2 changes the picture. It does not: with the same profile the
-images are about as large as on Cortex-M0, and the changes above saved about as much. Before them (<code>925a29b1</code>) and
-now:</p>
-<table>
-<thead>
-<tr>
-<th>case</th>
-<th>types</th>
-<th style="text-align: right;">thumbv6m before</th>
-<th style="text-align: right;">thumbv6m now</th>
-<th style="text-align: right;">thumbv7em before</th>
-<th style="text-align: right;">thumbv7em now</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>rw_ser</td>
-<td></td>
-<td style="text-align: right;">1460</td>
-<td style="text-align: right;">384</td>
-<td style="text-align: right;">1224</td>
-<td style="text-align: right;">412</td>
-</tr>
-<tr>
-<td>struct_ser</td>
-<td>evolvable</td>
-<td style="text-align: right;">1596</td>
-<td style="text-align: right;">830</td>
-<td style="text-align: right;">916</td>
-<td style="text-align: right;">516</td>
-</tr>
-<tr>
-<td>enum_ser</td>
-<td>evolvable</td>
-<td style="text-align: right;">1606</td>
-<td style="text-align: right;">864</td>
-<td style="text-align: right;">1374</td>
-<td style="text-align: right;">572</td>
-</tr>
-<tr>
-<td>vec_ser</td>
-<td>evolvable</td>
-<td style="text-align: right;">1472</td>
-<td style="text-align: right;">1030</td>
-<td style="text-align: right;">844</td>
-<td style="text-align: right;">684</td>
-</tr>
-<tr>
-<td>option_ser</td>
-<td>evolvable</td>
-<td style="text-align: right;">1710</td>
-<td style="text-align: right;">888</td>
-<td style="text-align: right;">1414</td>
-<td style="text-align: right;">608</td>
-</tr>
-<tr>
-<td>busgen_de</td>
-<td>evolvable</td>
-<td style="text-align: right;">6316</td>
-<td style="text-align: right;">5196</td>
-<td style="text-align: right;">6356</td>
-<td style="text-align: right;">4836</td>
-</tr>
-<tr>
-<td>busgen_ser</td>
-<td>evolvable</td>
-<td style="text-align: right;">4054</td>
-<td style="text-align: right;">3296</td>
-<td style="text-align: right;">3902</td>
-<td style="text-align: right;">3386</td>
-</tr>
-<tr>
-<td>busgen</td>
-<td>evolvable</td>
-<td style="text-align: right;">9302</td>
-<td style="text-align: right;">7468</td>
-<td style="text-align: right;">9058</td>
-<td style="text-align: right;">7612</td>
-</tr>
-<tr>
-<td>busgen</td>
-<td>final</td>
-<td style="text-align: right;">8370</td>
-<td style="text-align: right;">6652</td>
-<td style="text-align: right;">8426</td>
-<td style="text-align: right;">6816</td>
-</tr>
-<tr>
-<td>busgen_hand</td>
-<td></td>
-<td style="text-align: right;">4408</td>
-<td style="text-align: right;">4408</td>
-<td style="text-align: right;">4318</td>
-<td style="text-align: right;">4318</td>
-</tr>
-</tbody>
-</table>
-<p>The small serializers are 30 to 40 % smaller on Thumb-2 than on Cortex-M0, the whole codec is not (7.6 against
-7.5 KB): 16 % smaller than before on Thumb-2, 20 % on Cortex-M0. In a real firmware the share is what makes the
-difference small: <code>examples_mcu/usb_stm32h725ig</code>'s <code>all_gpio</code> (embassy, USB, defmt; 66 KB of flash) went from
-67412 to 66172 bytes, 1.8 %.</p>
-<h2 id="build-settings">Build settings<a class="headerlink" href="#build-settings" title="Permanent link">&para;</a></h2>
-<p>Not <code>shrink_wrap</code>'s to fix, but worth more than each code change:</p>
-<ul>
-<li><strong>Linker relaxation on <abbr title="reduced instruction set computer">RISC</abbr>-V.</strong> <code>riscv32i-unknown-none-elf</code> builds without it, so every call that is not
-  inlined is <code>auipc</code> + <code>jalr</code>, 8 bytes. With <code>-C target-feature=+relax</code> the linker turns them into <code>jal</code> (4 bytes)
-  or <code>c.jal</code> (2 bytes): <code>busgen</code> 9000 → 8114, <code>busgen_hand</code> 5762 → 5152. Add it to the <code>rustflags</code> of any <abbr title="reduced instruction set computer">RISC</abbr>-V
-  firmware that is short of space.</li>
-<li>
-<p><strong>A byte-wise <code>memcpy</code>, for very small targets only</strong> (SW-39): a measurement and advice, nothing in
-  <code>shrink_wrap</code> depends on it or asks for it. The <code>memcpy</code> of <code>compiler_builtins</code> is 338 bytes on RV32IC (316 on
-  Cortex-M0), word-wise with alignment handling. It is linked as soon as a value of more than a few words is
-  moved, which a request or reply enum is, and an encoder's value is; <code>-Zbuild-std-features=optimize_for_size</code>
-  does not change it. A firmware can define its own, a byte at a time: 22 bytes on RV32IC and Cortex-M0, 36 on
-  RV32I. Its symbol wins over the weak one of <code>compiler_builtins</code>. Only worth it where 300 bytes decide whether the
-  firmware fits (the 8 KB softcore above), and only with the downsides in mind:</p>
-<ul>
-<li><strong>Speed</strong>: one byte per iteration instead of a word, about four times slower for long copies. Fine for moves
-  of a few dozen bytes, not for a firmware that copies buffers.</li>
-<li><strong>It replaces <code>memcpy</code> for the whole firmware</strong>, every crate in it: HAL, drivers, buffer copies of the
-  transport, not only <code>shrink_wrap</code>'s moves.</li>
-<li><strong>The loop can be turned back into a call of <code>memcpy</code></strong>: LLVM recognizes a byte copy loop and replaces it with
-  <code>memcpy</code>, which is then the function itself, an endless recursion. <code>compiler_builtins</code> is built with
-  <code>#![no_builtins]</code> against this; the code below uses a volatile store. With the nightly of October 2026 LLVM
-  leaves the loop alone without it as well, in <code>memcpy</code> and in <code>__aeabi_memcpy</code>, but nothing promises that.
-  Check the disassembly when changing it.</li>
-<li><strong><code>memmove</code>, <code>memset</code>, <code>memcmp</code> are separate</strong> and stay those of <code>compiler_builtins</code> (none of them is linked
-  in the bench images).</li>
-<li>On Arm, code calls <code>__aeabi_memcpy</code>, whose <code>compiler_builtins</code> version calls its own <code>memcpy</code> directly, so that
-  symbol has to be defined too (and <code>__aeabi_memcpy4</code> / <code>__aeabi_memcpy8</code> if the code uses them).</li>
-</ul>
-</li>
-</ul>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">mod</span><span class="w"> </span><span class="nn">byte_memcpy</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="n">core</span><span class="p">::</span><span class="n">ffi</span><span class="p">::</span><span class="n">c_void</span><span class="p">;</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="cp">#[inline(always)]</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="k">unsafe</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">copy</span><span class="p">(</span><span class="n">dest</span><span class="p">:</span><span class="w"> </span><span class="o">*</span><span class="k">mut</span><span class="w"> </span><span class="n">c_void</span><span class="p">,</span><span class="w"> </span><span class="n">src</span><span class="p">:</span><span class="w"> </span><span class="o">*</span><span class="k">const</span><span class="w"> </span><span class="n">c_void</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">dest</span><span class="p">,</span><span class="w"> </span><span class="n">src</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">dest</span><span class="p">.</span><span class="nf">cast</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">src</span><span class="p">.</span><span class="nf">cast</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">());</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">            </span><span class="c1">// volatile: LLVM must not turn the loop back into a call of `memcpy`, i.e. of itself</span>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">            </span><span class="k">unsafe</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">dest</span><span class="p">.</span><span class="nf">add</span><span class="p">(</span><span class="n">i</span><span class="p">).</span><span class="nf">write_volatile</span><span class="p">(</span><span class="o">*</span><span class="n">src</span><span class="p">.</span><span class="nf">add</span><span class="p">(</span><span class="n">i</span><span class="p">))</span><span class="w"> </span><span class="p">};</span>
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">            </span><span class="n">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
-</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">    </span><span class="cp">#[unsafe(no_mangle)]</span>
-</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">unsafe</span><span class="w"> </span><span class="k">extern</span><span class="w"> </span><span class="s">&quot;C&quot;</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">memcpy</span><span class="p">(</span><span class="n">dest</span><span class="p">:</span><span class="w"> </span><span class="o">*</span><span class="k">mut</span><span class="w"> </span><span class="n">c_void</span><span class="p">,</span><span class="w"> </span><span class="n">src</span><span class="p">:</span><span class="w"> </span><span class="o">*</span><span class="k">const</span><span class="w"> </span><span class="n">c_void</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">*</span><span class="k">mut</span><span class="w"> </span><span class="n">c_void</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">        </span><span class="k">unsafe</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nf">copy</span><span class="p">(</span><span class="n">dest</span><span class="p">,</span><span class="w"> </span><span class="n">src</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
-</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">        </span><span class="n">dest</span>
-</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>
-</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">    </span><span class="cp">#[cfg(target_arch = </span><span class="s">&quot;arm&quot;</span><span class="cp">)]</span>
-</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">    </span><span class="cp">#[unsafe(no_mangle)]</span>
-</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">unsafe</span><span class="w"> </span><span class="k">extern</span><span class="w"> </span><span class="s">&quot;C&quot;</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">__aeabi_memcpy</span><span class="p">(</span><span class="n">dest</span><span class="p">:</span><span class="w"> </span><span class="o">*</span><span class="k">mut</span><span class="w"> </span><span class="n">c_void</span><span class="p">,</span><span class="w"> </span><span class="n">src</span><span class="p">:</span><span class="w"> </span><span class="o">*</span><span class="k">const</span><span class="w"> </span><span class="n">c_void</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">        </span><span class="k">unsafe</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nf">copy</span><span class="p">(</span><span class="n">dest</span><span class="p">,</span><span class="w"> </span><span class="n">src</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
-</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="p">}</span>
-</span></code></pre></div>
-<p><code>just size-bench --fw-features byte_memcpy</code> builds the bench with it (<code>size_bench/fw/rt/src/lib.rs</code>,
-  off by default, the tables above are without it); every image that copies a value is 300 to 410 bytes smaller,
-  the others do not change:</p>
-<table>
-<thead>
-<tr>
-<th>case</th>
-<th>types</th>
-<th style="text-align: right;">rv32i</th>
-<th style="text-align: right;">rv32ic</th>
-<th style="text-align: right;">rv32ic-relax</th>
-<th style="text-align: right;">thumbv6m</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>struct_ser</code></td>
-<td></td>
-<td style="text-align: right;">1348 → 936</td>
-<td style="text-align: right;">964 → 640</td>
-<td style="text-align: right;">872 → 554</td>
-<td style="text-align: right;">830 → 526</td>
-</tr>
-<tr>
-<td><code>vec_ser</code></td>
-<td></td>
-<td style="text-align: right;">1634 → 1222</td>
-<td style="text-align: right;">1142 → 818</td>
-<td style="text-align: right;">1074 → 756</td>
-<td style="text-align: right;">1030 → 726</td>
-</tr>
-<tr>
-<td><code>busgen_de</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">8604 → 8192</td>
-<td style="text-align: right;">6126 → 5802</td>
-<td style="text-align: right;">5504 → 5182</td>
-<td style="text-align: right;">5112 → 4806</td>
-</tr>
-<tr>
-<td><code>busgen_ser</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">5284 → 4872</td>
-<td style="text-align: right;">3650 → 3326</td>
-<td style="text-align: right;">3256 → 2938</td>
-<td style="text-align: right;">3224 → 2922</td>
-</tr>
-<tr>
-<td><code>busgen</code></td>
-<td>evolvable</td>
-<td style="text-align: right;">12664 → 12252</td>
-<td style="text-align: right;">9086 → 8762</td>
-<td style="text-align: right;">8180 → 7848</td>
-<td style="text-align: right;">7384 → 7082</td>
-</tr>
-<tr>
-<td><code>busgen</code></td>
-<td>final</td>
-<td style="text-align: right;">11268 → 10856</td>
-<td style="text-align: right;">8134 → 7810</td>
-<td style="text-align: right;">7356 → 7030</td>
-<td style="text-align: right;">6576 → 6270</td>
-</tr>
-<tr>
-<td><code>busgen_hand</code></td>
-<td></td>
-<td style="text-align: right;">7824 → 7412</td>
-<td style="text-align: right;">5762 → 5438</td>
-<td style="text-align: right;">5152 → 4834</td>
-<td style="text-align: right;">4408 → 4104</td>
-</tr>
-<tr>
-<td><code>rw_de</code>, <code>struct_de</code>, <code>vec_de</code>, <code>bits_de</code>, ..</td>
-<td></td>
-<td style="text-align: right;">unchanged</td>
-<td style="text-align: right;"></td>
-<td style="text-align: right;"></td>
-<td style="text-align: right;"></td>
-</tr>
-</tbody>
-</table>
-<p>The other <code>_ser</code> cases lose the same 412 / 324 / 318 / 304 bytes. With both settings the derived <code>busgen</code> codec
-  is 7848 bytes on RV32IC (evolvable) and 7030 (final), the hand-written one 4834.</p>
-<h2 id="hot-paths-at-opt-level-z">Hot paths at opt-level z<a class="headerlink" href="#hot-paths-at-opt-level-z" title="Permanent link">&para;</a></h2>
-<p>A firmware built for size (<code>opt-level = "z"</code>) and one built for speed (<code>3</code>) want different things from the bit
-writer and reader that <code>Series</code> columns, <code>UN</code> fields and the length nibbles go through: inlined into the few
-functions that write and read bits, they are faster; out of line, smaller. <code>shrink_wrap</code> doesn't force either by
-default (SW-70). The small private helpers (<code>push_bits</code>, <code>put_in_word</code>, <code>take_in_word</code>, the big-endian word loads and
-stores, masks) are plain <code>#[inline]</code> hints, which <code>opt-level = 3</code> follows and <code>z</code> mostly doesn't. Two cargo features
-of <code>shrink_wrap</code> change that:</p>
-<table>
-<thead>
-<tr>
-<th>feature</th>
-<th>what it does</th>
-<th>toolchain</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>none (firmware default)</td>
-<td>the helpers are hints; <code>BufReader::new</code>, <code>BufWriter::new</code> and the paths of a size-prefixed value (<code>split_sized</code>, <code>begin_unsized</code>, <code>end_unsized</code>) are out of line (SW-74)</td>
-<td>any</td>
-</tr>
-<tr>
-<td><code>fast-io</code> (on with <code>std</code>)</td>
-<td>the helpers are <code>#[inline(always)]</code>, as before SW-70; the constructors and the size-prefixed paths are hints</td>
-<td>any</td>
-</tr>
-<tr>
-<td><code>optimize-speed</code></td>
-<td>the bit primitives (<code>put_bits</code>, <code>put_block</code>, <code>put_low_bits</code>, <code>take_bits</code>, <code>read_un32</code>, ..) and the numeric <code>Series</code> loops are <code>#[optimize(speed)]</code>; the helpers stay hints, or forced with <code>fast-io</code> too</td>
-<td>Rust 1.101 or nightly</td>
-</tr>
-</tbody>
-</table>
-<p><code>std</code> turns <code>fast-io</code> on, so hosts get the fast paths without asking. A firmware has no <code>std</code> and opts in by naming
-the feature on its own <code>shrink_wrap</code> dependency; cargo unifies features, so any crate in the build that turns one on
-turns it on for all of them, which only costs size, never correctness. <code>optimize-speed</code> on a stable compiler older than
-1.101 is ignored with a build warning, so <code>--all-features</code> still builds there.</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Cargo.toml of a firmware built with opt-level = &quot;z&quot; that encodes series in a hot path</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">[dependencies]</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">shrink_wrap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;0.2&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">default-features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;fast-io&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
-</span></code></pre></div>
-<p>The constructors are out of line by default because a firmware makes readers and writers in dozens of per-type
-copies (<code>dispatch::des::&lt;T&gt;</code>, <code>to_ww_bytes</code>, ..): inlined, each is about 20 bytes of stores, a call about 8 (SW-74,
-Portwright −968 B). The price is at <code>opt-level = 3</code>, in a function that makes a reader or writer and uses it in a tight
-loop: its address goes to <code>new</code>, so LLVM no longer keeps its fields in registers (64 nibbles read in 983 instructions
-before, 2189 after; <code>fast-io</code> gives 983 back). Readers and writers passed to a decoder or encoder
-by <code>&amp;mut</code> are in memory either way. Numbers in <a href="../../articles/flash_budget/#sw-74-reader-and-writer-plumbing">the flash budget</a>.</p>
-<p>What stays forced in every mode: the one-line wrappers (<code>read_u16</code> and the other integer reads and writes, the
-<code>_latch</code> methods, the trait defaults the derive calls), which cost nothing in size inlined and a call each when not,
-and the per-item paths of <code>Series</code> stores and observe cells, which run in interrupts: as hints at <code>z</code> a row capture
-of the <abbr title="field-oriented control">FOC</abbr> bench went from 266 to 1456 instructions and its stack from 144 to 416 bytes.</p>
-<p>Measured on 3 Nov 2026, thumbv6m (Cortex-M0+) for flash, instructions on a Cortex-M3 under <abbr title="Quick Emulator">QEMU</abbr> (<code>qemu_icount</code>),
-against the same commit before SW-70; flash from builds of the same checkout path (panic locations carry it):</p>
-<table>
-<thead>
-<tr>
-<th></th>
-<th style="text-align: right;">none</th>
-<th style="text-align: right;"><code>"inline"</code></th>
-<th style="text-align: right;"><code>"optimize"</code></th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>server floor, <code>fw-z</code> (<a href="../../articles/flash_budget/">flash budget</a>, sync and async)</td>
-<td style="text-align: right;">−740 B</td>
-<td style="text-align: right;">±0</td>
-<td style="text-align: right;">+208 B</td>
-</tr>
-<tr>
-<td>server floor, <code>fw-3</code></td>
-<td style="text-align: right;">±0</td>
-<td style="text-align: right;">±0</td>
-<td style="text-align: right;">±0</td>
-</tr>
-<tr>
-<td>Portwright firmware, <code>z</code> / <code>3</code>, with the shared path for lists of plain numbers</td>
-<td style="text-align: right;">−824 / −892 B</td>
-<td style="text-align: right;"></td>
-<td style="text-align: right;"></td>
-</tr>
-<tr>
-<td><code>Series</code> encode / decode per item, <code>fw-z</code> (units budget, 100.7 / 424.0 before)</td>
-<td style="text-align: right;">125.2 / 458.0</td>
-<td style="text-align: right;">100.7 / 424.0</td>
-<td style="text-align: right;">90.5 / 391.4</td>
-</tr>
-<tr>
-<td>hot benches, <code>fw-z</code>: <abbr title="field-oriented control">FOC</abbr> batch encode, encode from a store, <code>Series</code> encode, bit I/O, shared clock</td>
-<td style="text-align: right;">+12, +22, +6, +12, +5.5 %</td>
-<td style="text-align: right;">±0</td>
-<td style="text-align: right;">−1.3 .. −2.8 %</td>
-</tr>
-<tr>
-<td>struct encode / decode, interrupt-side row capture</td>
-<td style="text-align: right;">±0</td>
-<td style="text-align: right;">±0</td>
-<td style="text-align: right;">±0</td>
-</tr>
-</tbody>
-</table>
-<p>At <code>fw-3</code> all three give the same instructions. So: the default saves about 0.75 KB in a firmware built for size and
-makes its task-side encoding of series and bit fields 5-22 % slower; <code>"inline"</code> is the code from before; on nightly,
-<code>"optimize"</code> is faster than before for 0.2 KB.</p>
-<h2 id="feature-flags">Feature flags<a class="headerlink" href="#feature-flags" title="Permanent link">&para;</a></h2>
-<p>The options that were on the table, and why none became a cargo feature:</p>
-<table>
-<thead>
-<tr>
-<th>idea</th>
-<th>verdict</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>decode-only / encode-only</td>
-<td>nothing to do: unused code is not linked (6.0 KB and 3.7 KB of the 9.0 KB)</td>
-</tr>
-<tr>
-<td>no <code>u4</code> / nibble / varint support</td>
-<td>nothing to do for the types (<code>UNib32</code>, <code>UVlq32</code>, <code>Nibble</code> are linked only when used); the nibble code of the length <abbr title="first in, first out">FIFO</abbr> is linked only for types with lengths (step 4)</td>
-</tr>
-<tr>
-<td>no evolution support</td>
-<td>exists per type as <code>sized</code> / <code>final_structure</code> (0.9 to 1.0 KB here). As a cargo feature it would change the wire format of every type at once, and cargo unifies features across a build: one crate in the tree turning it on would silently change the bytes of all the others</td>
-</tr>
-<tr>
-<td>fixed-size-only mode, no length <abbr title="first in, first out">FIFO</abbr></td>
-<td>done without a flag (step 4): decided per type at compile time</td>
-</tr>
-<tr>
-<td>cheaper errors</td>
-<td>done (step 2), for everybody</td>
-</tr>
-<tr>
-<td><code>#[inline(never)]</code> shared helpers, non-generic paths</td>
-<td>done for the integer reads and writes (steps 2 and 3), and, not generic, for lists of plain numbers (SW-70: one <code>write_plain_list</code> / <code>skip_plain_list</code> for every <code>RefVec&lt;u8&gt;</code>, <code>RefVec&lt;u32&gt;</code>, ..)</td>
-</tr>
-<tr>
-<td>speed of the bit paths in a size build</td>
-<td>a <code>--cfg</code>, not a feature, see <a href="#hot-paths-at-opt-level-z">Hot paths at opt-level z</a></td>
-</tr>
-</tbody>
-</table>
-<p>Those are features of <code>shrink_wrap</code>, where a feature would change bytes. One level up, <code>ww_client_server</code> has two,
-because they only remove request kinds and keep every byte: see the next section.</p>
-<h2 id="request-kinds-a-firmware-leaves-out-multi-and-streams">Request kinds a firmware leaves out: <code>multi</code> and <code>streams</code><a class="headerlink" href="#request-kinds-a-firmware-leaves-out-multi-and-streams" title="Permanent link">&para;</a></h2>
-<p><code>ww_client_server</code> (SRV-60) has two cargo features, both on with <code>std</code> and off in a firmware that depends on it with
-<code>default-features = false</code>:</p>
-<ul>
-<li><code>multi</code>: <code>RequestKind::MultiCall</code>, <code>MultiRead</code>, <code>MultiWrite</code>, with <code>MultiIndex</code> and <code>MultiArgs</code>. A server generated
-  with <code>multi_req = true</code> needs it (<a href="../../api/multi_requests/">Multi requests</a>).</li>
-<li><code>streams</code>: counted and reliable streams and credit sinks. That is <code>RequestKind::SinkWrite</code>, <code>EventKind::StreamItem</code>
-  and the <code>Ack</code> / <code>Resend</code> / <code>Query</code> sideband, with their cursors, codecs and 64-bit positions; <code>ww_stream</code> has a
-  <code>streams</code> feature for its side (tx, rx, sink, codec). Plain streams, <code>StreamOpen</code>, observe and introspection stay
-  in every build (<a href="../../nomicon/stream_loss/">Stream delivery</a>).</li>
-</ul>
-<p>Every server decodes <code>Request</code> with one generated function, so before these features every firmware linked the
-decoders of all request kinds, used or not. The discriminants are written out in the enums, so a build without a
-feature numbers the rest the same, and a left-out kind reads as <code>#[future_version] Unknown(d)</code> (the derive treats a
-<code>#[cfg]</code>'d-out variant as unknown, see
-<a href="../derive_reference/#cfg-on-enum-variants"><code>#[cfg(..)]</code> on enum variants</a>). The generated server answers it with <code>OperationNotSupported</code> at site
-<code>err_seq::REQUEST_KIND_UNKNOWN</code> (61), a sideband message that is <code>Unknown</code> the same at the stream's <code>KIND_NOT_TAKEN</code>.
-A server generated with <code>multi_req = true</code> or with a counted or reliable stream or credit sink stops with a
-<code>compile_error!</code> that names the feature to turn on. <code>tests/conformance</code> has the bytes of such requests (the
-<code>client_server.request.multi_read</code> case is the same bytes as before) and <code>tests/lean_server</code> checks that a server
-built without the features refuses them.</p>
-<p>Measured 13 Nov 2026, sync servers, master <code>7a525390e</code> (before) against this change.</p>
-<p>Flash, the whole image (vector table, text, rodata and data), Cortex-M0+ (<code>thumbv6m-none-eabi</code>),
-<code>just flash-budget --modes sync</code>, bytes:</p>
-<table>
-<thead>
-<tr>
-<th>server</th>
-<th style="text-align: right;"><code>fw-z</code> before</th>
-<th style="text-align: right;">after</th>
-<th style="text-align: right;">change</th>
-<th style="text-align: right;"><code>fw-3</code> before</th>
-<th style="text-align: right;">after</th>
-<th style="text-align: right;">change</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>floor, one method</td>
-<td style="text-align: right;">14238</td>
-<td style="text-align: right;">12586</td>
-<td style="text-align: right;">−1652 (−11.6 %)</td>
-<td style="text-align: right;">19810</td>
-<td style="text-align: right;">16874</td>
-<td style="text-align: right;">−2936 (−14.8 %)</td>
-</tr>
-<tr>
-<td>8 resources, two of each kind (<code>BaseOnly</code>)</td>
-<td style="text-align: right;">17026</td>
-<td style="text-align: right;">15266</td>
-<td style="text-align: right;">−1760</td>
-<td style="text-align: right;">22702</td>
-<td style="text-align: right;">20434</td>
-<td style="text-align: right;">−2268</td>
-</tr>
-<tr>
-<td>4 observed properties</td>
-<td style="text-align: right;">29074</td>
-<td style="text-align: right;">27658</td>
-<td style="text-align: right;">−1416</td>
-<td style="text-align: right;">40574</td>
-<td style="text-align: right;">38362</td>
-<td style="text-align: right;">−2212</td>
-</tr>
-</tbody>
-</table>
-<p>What each resource adds stays about the same (at <code>fw-z</code> a call 52 → 55 B, a property 112 → 107 B, a stream
-165 → 148 B). On the Cortex-M7 (<code>thumbv7em-none-eabihf</code>), the <code>stm32h725ig-dispatch-cycles</code> firmware of
-<code>usb_stm32h725ig</code> is 27796 → 26148 B (−1648) in its release profile (fat <abbr title="link-time optimization">LTO</abbr>, <code>opt-level = "z"</code>) and 35920 → 33572 B
-(−2348) at <code>opt-level = 3</code>.</p>
-<p>Where the floor's bytes went, by <code>just flash-attribute</code> at <code>fw-z</code>: the <code>MultiIndex</code> decoder (216 B), the
-<code>MultiArgs</code> decoder (154 B), about 60 B of branches for <code>Result</code> replies inside a multi reply, the <code>StreamSideband</code>
-decoder (244 B, 36 B after) with two <code>UVlq64</code> readers (102 and 88 B, one of 28 B after), <code>StreamCursor</code> (46 B) and
-<code>StreamCodecs</code> (24 B). The code under the dispatcher went from 1932 to 1314 B, all code from 12306 to 10740 B.</p>
-<p>Instructions per request, Cortex-M3 under <abbr title="Quick Emulator">QEMU</abbr> (<code>lm3s6965evb</code>, <code>qemu_icount</code>), <code>just dispatch-budget</code>, warm:</p>
-<table>
-<thead>
-<tr>
-<th>request</th>
-<th style="text-align: right;"><code>fw-z</code> before</th>
-<th style="text-align: right;">after</th>
-<th style="text-align: right;"><code>fw-3</code> before</th>
-<th style="text-align: right;">after</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>call, no arguments</td>
-<td style="text-align: right;">2301</td>
-<td style="text-align: right;">2019</td>
-<td style="text-align: right;">1398</td>
-<td style="text-align: right;">1389</td>
-</tr>
-<tr>
-<td>call with an argument and an output</td>
-<td style="text-align: right;">2727</td>
-<td style="text-align: right;">2446</td>
-<td style="text-align: right;">1703</td>
-<td style="text-align: right;">1699</td>
-</tr>
-<tr>
-<td>property read</td>
-<td style="text-align: right;">2258</td>
-<td style="text-align: right;">1980</td>
-<td style="text-align: right;">1382</td>
-<td style="text-align: right;">1375</td>
-</tr>
-<tr>
-<td>property write</td>
-<td style="text-align: right;">2404</td>
-<td style="text-align: right;">2122</td>
-<td style="text-align: right;">1483</td>
-<td style="text-align: right;">1473</td>
-</tr>
-<tr>
-<td>stream open</td>
-<td style="text-align: right;">3326</td>
-<td style="text-align: right;">3039</td>
-<td style="text-align: right;">1981</td>
-<td style="text-align: right;">1973</td>
-</tr>
-<tr>
-<td>stream close</td>
-<td style="text-align: right;">2247</td>
-<td style="text-align: right;">1954</td>
-<td style="text-align: right;">1375</td>
-<td style="text-align: right;">1364</td>
-</tr>
-<tr>
-<td>bad path</td>
-<td style="text-align: right;">2713</td>
-<td style="text-align: right;">2433</td>
-<td style="text-align: right;">1721</td>
-<td style="text-align: right;">1717</td>
-</tr>
-<tr>
-<td>a kind the resource doesn't take</td>
-<td style="text-align: right;">2489</td>
-<td style="text-align: right;">2213</td>
-<td style="text-align: right;">1556</td>
-<td style="text-align: right;">1555</td>
-</tr>
-</tbody>
-</table>
-<p>Cycles per request, STM32H725 (Cortex-M7 at 540 MHz, I- and D-cache on), <abbr title="Data Watchpoint and Trace unit">DWT</abbr> <code>CYCCNT</code>, <code>just dispatch-budget
---cycles</code>, the smallest of three warm runs:</p>
-<table>
-<thead>
-<tr>
-<th>request</th>
-<th style="text-align: right;"><code>opt-level = "z"</code> before</th>
-<th style="text-align: right;">after</th>
-<th style="text-align: right;"><code>opt-level = 3</code> before</th>
-<th style="text-align: right;">after</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>call, no arguments</td>
-<td style="text-align: right;">3064</td>
-<td style="text-align: right;">2827</td>
-<td style="text-align: right;">1820</td>
-<td style="text-align: right;">1794</td>
-</tr>
-<tr>
-<td>call with an argument and an output</td>
-<td style="text-align: right;">3769</td>
-<td style="text-align: right;">3516</td>
-<td style="text-align: right;">2330</td>
-<td style="text-align: right;">2317</td>
-</tr>
-<tr>
-<td>property read</td>
-<td style="text-align: right;">3039</td>
-<td style="text-align: right;">2790</td>
-<td style="text-align: right;">1817</td>
-<td style="text-align: right;">1785</td>
-</tr>
-<tr>
-<td>property write</td>
-<td style="text-align: right;">3242</td>
-<td style="text-align: right;">3001</td>
-<td style="text-align: right;">1936</td>
-<td style="text-align: right;">1903</td>
-</tr>
-<tr>
-<td>stream open</td>
-<td style="text-align: right;">4384</td>
-<td style="text-align: right;">4119</td>
-<td style="text-align: right;">2605</td>
-<td style="text-align: right;">2573</td>
-</tr>
-<tr>
-<td>stream close</td>
-<td style="text-align: right;">2948</td>
-<td style="text-align: right;">2692</td>
-<td style="text-align: right;">1831</td>
-<td style="text-align: right;">1822</td>
-</tr>
-<tr>
-<td>bad path</td>
-<td style="text-align: right;">3650</td>
-<td style="text-align: right;">3412</td>
-<td style="text-align: right;">2269</td>
-<td style="text-align: right;">2249</td>
-</tr>
-<tr>
-<td>a kind the resource doesn't take</td>
-<td style="text-align: right;">3373</td>
-<td style="text-align: right;">3119</td>
-<td style="text-align: right;">2115</td>
-<td style="text-align: right;">2094</td>
-</tr>
-</tbody>
-</table>
-<p>At <code>opt-level = "z"</code> a request costs about 12 % fewer instructions and 8 % fewer cycles. The decoder of <code>Request</code>
-is one function that the size build doesn't split, and it got smaller and simpler. At <code>opt-level = 3</code> it is under
-1 % either way. The replies are the same bytes, with the same hashes, before and after.</p>
-<p>Observe stays in every build. A server that observes nothing already links little of it (<code>Observe { cfg }</code> is a
-<code>RefBox</code>, decoded only by code that reads it, SRV-54). Compiled out for a trial with the same settings, it saved
-96 B at the floor and 100 B with <code>BaseOnly</code> at <code>fw-z</code> (272 and 192 B at <code>fw-3</code>), under 1 %, and most firmware
-observes something.</p>
-<h2 id="what-is-left">What is left<a class="headerlink" href="#what-is-left" title="Permanent link">&para;</a></h2>
-<p>With views and writers (SW-52, <a href="#head-and-tail">Head and tail</a>) the derived codec fits the 8 KB softcore: busgen's
-firmware is 5608 bytes (<abbr title="universal asynchronous receiver-transmitter">UART</abbr>) and 5090 (<abbr title="Inter-Integrated Circuit bus">I2C</abbr>) on RV32IC, against 4552 / 4716 hand-written, with a ceiling of about
-6.3 KB. What is left below is for the value path (<code>BufReader</code>, <code>from_ww_bytes</code>) and evolvable types, which the views
-do not use; the sizes quoted in the list are of <code>busgen</code> through that path, still 3.0 to 3.3 KB above the
-hand-written codec on RV32IC. In order of what they would bring:</p>
-<ol>
-<li><strong><code>RefVec&lt;T&gt;</code> of <code>Sized</code> structs and enums without a decode pass</strong>: not planned. It was done for plain
-   numbers only (SW-37, <a href="#lists-of-plain-numbers-time-for-bytes">above</a>), where it is provably the same as the
-   pass, and there it costs code instead of saving it. For other <code>Sized</code> types it would also change behaviour:
-   the stride of an element is not its <code>size_bits</code> (alignment padding: <code>struct { a: bool, b: u8 }</code> is 9 bits,
-   2 bytes per element), and an invalid element (an enum discriminant) would be reported when the list is walked
-   instead of when it is decoded.</li>
-<li><strong>Latched reads for the rest</strong>: done for <code>U1</code>..<code>U64</code> / <code>I2</code>..<code>I64</code> (SW-38, <a href="#latched-bit-fields">above</a>):
-   40 bytes less for a bit-packed struct on RV32IC, nothing for the busgen types. Not done: <code>Nibble</code>, <code>u64</code> and
-   the varints pay only from about two fields of a kind. Fixed on the way: mixed types report the first error
-   again (SW-41, 20 bytes on <code>busgen</code>).</li>
-<li><strong>A firmware-side <code>memcpy</code></strong>: measured and documented as advice for very small targets, not a code change
-   (SW-39, <a href="#build-settings">Build settings</a>): 324 bytes less on RV32IC for a firmware that moves a value, at the
-   price of speed and of replacing <code>memcpy</code> for the whole firmware.</li>
-<li><strong><code>finish_for</code> in generated server and client code</strong>: measured, not done (<a href="#replies-of-generated-servers">Replies of generated
-   servers</a>): every server message is a <code>ww_client_server::Event</code>, which always
-   pushes lengths, so the <abbr title="first in, first out">FIFO</abbr> stays; <code>finish_for</code> for a return value costs 14 bytes on RV32IC instead of saving
-   any. The client side runs on <code>std</code> only. What would remove it is a size-assumed <code>Event</code>, a wire change.</li>
-<li><strong>The rest of the length <abbr title="first in, first out">FIFO</abbr></strong> for types with lengths: <code>encode_len_fifo</code> 214, <code>write_nib</code> 130,
-   <code>write_rev_len</code> 126 bytes on RV32IC. Most of what is left is byte loads and stores, which have no compressed
-   form there, and two checks against the end of the buffer.</li>
-</ol>
-<p>For a softcore with 8 KB in all the derived codec is the right choice now, through views: the firmware it was
-measured for is 4.55 KB (<abbr title="universal asynchronous receiver-transmitter">UART</abbr> image) with the hand-written codec and 5.6 KB with views. The value path alone (derived
-<code>BufReader</code> codec, 7.3 KB at best) would not fit, and nothing in the list above changes that. With 16 KB, or on a
-Cortex-M0 with 32 KB of flash, either fits with room to spare.</p>
-<p><strong>Where the views' last kilobyte goes.</strong> In the real <abbr title="universal asynchronous receiver-transmitter">UART</abbr> image the views are about 1 KB above the hand-written
-codec (symbol diff of fpga_tools v0.8.0 and v0.9.0, 14 October 2026, RV32IC):</p>
-<ul>
-<li><code>main</code> is 802 bytes larger: the handler reads each field inline, so the byte loads and stores of <code>u8</code> fields, tags
-  and headers (<code>lbu</code> 33 → 50, <code>sb</code> 47 → 58) are in the dispatch itself, where the hand-written one calls a small
-  function. The reply buffers are built with a few <code>memcpy</code> and <code>memset</code> calls (4 and 2).</li>
-<li>A few <code>__mulsi3</code> calls: this <abbr title="reduced instruction set computer">RISC</abbr>-V has no multiplier, so every multiplication by a non-constant is a call. They
-  do not come from walking a list (<code>ListIter</code> advances a cursor and divides nothing). The remaining places are
-  <code>List::get(i)</code>, which multiplies the index by the item length, and <code>take_items</code>, a count times an item length
-  (a constant per list type, so mostly shifts). Which of them produced the four calls was not looked at.</li>
-<li><code>ListIter&lt;Wave&gt;</code> and <code>ListIter&lt;u16&gt;</code> together are 244 bytes; <code>Wave::from_fixed</code> is 150 against 92 for the
-  <code>BufReader</code> read of the same struct, since every multi-byte field goes through <code>Le</code> (SW-53).</li>
-</ul>
-<p>Ideas to win some of it back (fewer inline byte accesses, an index without the multiplication, replies written
-straight into the output buffer) are tracked in the project's task list, estimated at 300 to 500 bytes; the firmware
-fits without them.</p>
-<h2 id="a-small-uart-transport">A small <abbr title="universal asynchronous receiver-transmitter">UART</abbr> transport<a class="headerlink" href="#a-small-uart-transport" title="Permanent link">&para;</a></h2>
-<p>The softcore talks over a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> with its own framing: <code>COBS(seq, message, crc16) 0x00</code>, <abbr title="cyclic redundancy check">CRC</abbr>-16/XMODEM a nibble at a
-time from a 16-entry table, streaming on both sides (no second buffer), a reply carries the <code>seq</code> of its request.
-That module of <code>busgen_proto</code>, built alone with the same profile:</p>
-<table>
-<thead>
-<tr>
-<th></th>
-<th style="text-align: right;">rv32i</th>
-<th style="text-align: right;">rv32ic</th>
-<th style="text-align: right;">thumbv6m</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>encoder</td>
-<td style="text-align: right;">472</td>
-<td style="text-align: right;">326</td>
-<td style="text-align: right;">242</td>
-</tr>
-<tr>
-<td>decoder</td>
-<td style="text-align: right;">376</td>
-<td style="text-align: right;">254</td>
-<td style="text-align: right;">226</td>
-</tr>
-<tr>
-<td>both</td>
-<td style="text-align: right;">724</td>
-<td style="text-align: right;">500</td>
-<td style="text-align: right;">418</td>
-</tr>
-</tbody>
-</table>
-<p>plus 32 bytes of <abbr title="cyclic redundancy check">CRC</abbr> table in <code>.rodata</code>, 8 bytes of decoder state and the receive buffer.</p>
-<p>As a crate of its own (<code>ww_uart_lite</code> or similar: a framing layer below <code>ww_link</code>, with the host side as a
-<code>Transport</code> in <code>wire_weaver_client</code>) it would cost about that, 0.5 KB on RV32IC. Not built, and not measured: what
-<code>ww_link</code>'s link setup and <code>ww_client_server</code>'s request/response types add on top on such a CPU. The bench has a
-place for that case when the transport is built.</p>
+<p>Where the 11 KB of the first <code>busgen</code> build went, and what each of the five changes did to it, is
+<a href="../code_size_bytes/">Where the bytes went</a>. What the build profile itself is worth is in
+<a href="../code_size_hot_paths/">Hot paths and build settings</a>, and the headroom still on the table in
+<a href="../code_size_left/">What is left</a>.</p>
 
 
 
@@ -16237,13 +14330,13 @@ place for that case when the transport is built.</p>
         
         
           
-          <a href="../series_cost/" class="md-footer__link md-footer__link--next" aria-label="Next: What a series costs on a microcontroller">
+          <a href="../code_size_bytes/" class="md-footer__link md-footer__link--next" aria-label="Next: Where the bytes went">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                What a series costs on a microcontroller
+                Where the bytes went
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -16269,7 +14362,7 @@ place for that case when the transport is built.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

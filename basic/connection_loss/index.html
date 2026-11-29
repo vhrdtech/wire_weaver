@@ -9597,6 +9597,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9675,6 +9685,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9729,6 +9766,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9737,6 +9855,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13742,7 +13887,7 @@ is.</p>
 <p>Stop the simulated device with Ctrl-C, wait a few seconds, and start it again. The program reports each step and
 goes on without being restarted.</p>
 <h2 id="what-happens-while-the-device-is-away">What happens while the device is away<a class="headerlink" href="#what-happens-while-the-device-is-away" title="Permanent link">&para;</a></h2>
-<p>The test <code>book_output_keep_trying</code> in <a aria-describedby="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/thermometer/tests/it/connected.rs"><code>examples/thermometer/tests/it/connected.rs</code></a> runs the same client against a
+<p>The test <code>book_output_keep_trying</code> in <a aria-describedby="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/thermometer/tests/it/connected.rs"><code>examples/thermometer/tests/it/connected.rs</code></a> runs the same client against a
 simulated thermometer. The test controls the clock, so the numbers are the same on every run. The board is not
 plugged in when the host starts. It is plugged in at 350 ms and reset at 2 000 ms, and it is back 250 ms later. At
 5 000 ms it is unplugged for 3 seconds.</p>
@@ -13951,7 +14096,7 @@ client ends everything.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <p><a href="../../transport/keep_trying/">Keep-trying connections in depth</a> covers several addresses per attempt, a device that
 comes back with another revision of its API, and connections through the hub.</p>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/thermometer/tests/it/connected.rs">examples/thermometer/tests/it/connected.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the &quot;Getting connected&quot; chapters show, checked against `docs/generated/thermometer/`: one call over two</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/thermometer/tests/it/connected.rs">examples/thermometer/tests/it/connected.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the &quot;Getting connected&quot; chapters show, checked against `docs/generated/thermometer/`: one call over two</span>
 <span class="sd">//! media, and a host that keeps trying while the device is unplugged, reset and unplugged again, on tokio&#39;s paused</span>
 <span class="sd">//! clock.</span>
 
@@ -13966,7 +14111,7 @@ comes back with another revision of its API, and connections through the hub.</p
 <span class="k">use</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">task</span><span class="p">::</span><span class="n">JoinHandle</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">time</span><span class="p">::{</span><span class="n">Instant</span><span class="p">,</span><span class="w"> </span><span class="n">sleep</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::{</span><span class="n">ConnectionEvent</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="p">,</span><span class="w"> </span><span class="n">KeepTrying</span><span class="p">,</span><span class="w"> </span><span class="n">in_process</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">320 more lines in the source</div><div class="vz-card-where">examples/thermometer/tests/it/connected.rs:1-336</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/thermometer/tests/it/connected.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-backoff-bdd533" role="tooltip"><strong>backoff</strong>: The wait between two connection attempts, doubled after each failure up to a limit, so that a long outage doesn't flood the network.</div></div>
+</code></pre></div></div><div class="vz-card-more">320 more lines in the source</div><div class="vz-card-where">examples/thermometer/tests/it/connected.rs:1-336</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/thermometer/tests/it/connected.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-backoff-bdd533" role="tooltip"><strong>backoff</strong>: The wait between two connection attempts, doubled after each failure up to a limit, so that a long outage doesn't flood the network.</div></div>
 
 
 
@@ -14059,7 +14204,7 @@ comes back with another revision of its API, and connections through the hub.</p
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

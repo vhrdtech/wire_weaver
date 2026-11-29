@@ -9448,6 +9448,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9526,6 +9536,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9580,6 +9617,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9588,6 +9706,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -15083,7 +15228,7 @@ steps all columns in parallel, zero-copy, without allocating.</p>
 are 14 bytes against 33 for the smallest plain form:</p>
 <div class="ww-bits"><div class="ww-bits__strip" role="img" aria-label="112 bits in 14 bytes: 42 11 14 33 90 51 91 8a 00 04 a3 80 1c b0"><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--head ww-bit--start" title="bit 0: n = 4">0</span><span class="ww-bit ww-bit--head" title="bit 1: n = 4">1</span><span class="ww-bit ww-bit--head" title="bit 2: n = 4">0</span><span class="ww-bit ww-bit--head" title="bit 3: n = 4">0</span><span class="ww-bit ww-bit--head ww-bit--start" title="bit 4: IvSample field count = 2">0</span><span class="ww-bit ww-bit--head" title="bit 5: IvSample field count = 2">0</span><span class="ww-bit ww-bit--head" title="bit 6: IvSample field count = 2">1</span><span class="ww-bit ww-bit--head" title="bit 7: IvSample field count = 2">0</span></span><span class="ww-bits__hex">42</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--run ww-bit--start" title="bit 8: v.prefix run: Milli, end">0</span><span class="ww-bit ww-bit--run" title="bit 9: v.prefix run: Milli, end">0</span><span class="ww-bit ww-bit--run" title="bit 10: v.prefix run: Milli, end">0</span><span class="ww-bit ww-bit--run" title="bit 11: v.prefix run: Milli, end">1</span><span class="ww-bit ww-bit--run" title="bit 12: v.prefix run: Milli, end">0</span><span class="ww-bit ww-bit--run ww-bit--start" title="bit 13: v.value tag run: U16, end">0</span><span class="ww-bit ww-bit--run" title="bit 14: v.value tag run: U16, end">0</span><span class="ww-bit ww-bit--run" title="bit 15: v.value tag run: U16, end">1</span></span><span class="ww-bits__hex">11</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--run" title="bit 16: v.value tag run: U16, end">0</span><span class="ww-bit ww-bit--run" title="bit 17: v.value tag run: U16, end">0</span><span class="ww-bit ww-bit--head ww-bit--start" title="bit 18: v.value U16 column: delta, packed">0</span><span class="ww-bit ww-bit--head" title="bit 19: v.value U16 column: delta, packed">1</span><span class="ww-bit ww-bit--head" title="bit 20: v.value U16 column: delta, packed">0</span><span class="ww-bit ww-bit--head" title="bit 21: v.value U16 column: delta, packed">1</span><span class="ww-bit ww-bit--value ww-bit--start" title="bit 22: 3300">0</span><span class="ww-bit ww-bit--value" title="bit 23: 3300">0</span></span><span class="ww-bits__hex">14</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--value" title="bit 24: 3300">0</span><span class="ww-bit ww-bit--value" title="bit 25: 3300">0</span><span class="ww-bit ww-bit--value" title="bit 26: 3300">1</span><span class="ww-bit ww-bit--value" title="bit 27: 3300">1</span><span class="ww-bit ww-bit--value" title="bit 28: 3300">0</span><span class="ww-bit ww-bit--value" title="bit 29: 3300">0</span><span class="ww-bit ww-bit--value" title="bit 30: 3300">1</span><span class="ww-bit ww-bit--value" title="bit 31: 3300">1</span></span><span class="ww-bits__hex">33</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--value" title="bit 32: 3300">1</span><span class="ww-bit ww-bit--value" title="bit 33: 3300">0</span><span class="ww-bit ww-bit--value" title="bit 34: 3300">0</span><span class="ww-bit ww-bit--value" title="bit 35: 3300">1</span><span class="ww-bit ww-bit--value" title="bit 36: 3300">0</span><span class="ww-bit ww-bit--value" title="bit 37: 3300">0</span><span class="ww-bit ww-bit--width ww-bit--start" title="bit 38: block width 2">0</span><span class="ww-bit ww-bit--width" title="bit 39: block width 2">0</span></span><span class="ww-bits__hex">90</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--width" title="bit 40: block width 2">0</span><span class="ww-bit ww-bit--width" title="bit 41: block width 2">1</span><span class="ww-bit ww-bit--width" title="bit 42: block width 2">0</span><span class="ww-bit ww-bit--delta ww-bit--start" title="bit 43: +1 0 -2 (zigzag 2 0 3)">1</span><span class="ww-bit ww-bit--delta" title="bit 44: +1 0 -2 (zigzag 2 0 3)">0</span><span class="ww-bit ww-bit--delta" title="bit 45: +1 0 -2 (zigzag 2 0 3)">0</span><span class="ww-bit ww-bit--delta" title="bit 46: +1 0 -2 (zigzag 2 0 3)">0</span><span class="ww-bit ww-bit--delta" title="bit 47: +1 0 -2 (zigzag 2 0 3)">1</span></span><span class="ww-bits__hex">51</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--delta" title="bit 48: +1 0 -2 (zigzag 2 0 3)">1</span><span class="ww-bit ww-bit--run ww-bit--start" title="bit 49: i.prefix run: Micro, end">0</span><span class="ww-bit ww-bit--run" title="bit 50: i.prefix run: Micro, end">0</span><span class="ww-bit ww-bit--run" title="bit 51: i.prefix run: Micro, end">1</span><span class="ww-bit ww-bit--run" title="bit 52: i.prefix run: Micro, end">0</span><span class="ww-bit ww-bit--run" title="bit 53: i.prefix run: Micro, end">0</span><span class="ww-bit ww-bit--run ww-bit--start" title="bit 54: i.value tag run: I32, end">0</span><span class="ww-bit ww-bit--run" title="bit 55: i.value tag run: I32, end">1</span></span><span class="ww-bits__hex">91</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--run" title="bit 56: i.value tag run: I32, end">1</span><span class="ww-bit ww-bit--run" title="bit 57: i.value tag run: I32, end">0</span><span class="ww-bit ww-bit--run" title="bit 58: i.value tag run: I32, end">0</span><span class="ww-bit ww-bit--head ww-bit--start" title="bit 59: i.value I32 column: delta, packed">0</span><span class="ww-bit ww-bit--head" title="bit 60: i.value I32 column: delta, packed">1</span><span class="ww-bit ww-bit--head" title="bit 61: i.value I32 column: delta, packed">0</span><span class="ww-bit ww-bit--head" title="bit 62: i.value I32 column: delta, packed">1</span><span class="ww-bit ww-bit--value ww-bit--start" title="bit 63: 152000">0</span></span><span class="ww-bits__hex">8a</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--value" title="bit 64: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 65: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 66: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 67: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 68: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 69: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 70: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 71: 152000">0</span></span><span class="ww-bits__hex">00</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--value" title="bit 72: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 73: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 74: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 75: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 76: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 77: 152000">1</span><span class="ww-bit ww-bit--value" title="bit 78: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 79: 152000">0</span></span><span class="ww-bits__hex">04</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--value" title="bit 80: 152000">1</span><span class="ww-bit ww-bit--value" title="bit 81: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 82: 152000">1</span><span class="ww-bit ww-bit--value" title="bit 83: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 84: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 85: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 86: 152000">1</span><span class="ww-bit ww-bit--value" title="bit 87: 152000">1</span></span><span class="ww-bits__hex">a3</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--value" title="bit 88: 152000">1</span><span class="ww-bit ww-bit--value" title="bit 89: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 90: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 91: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 92: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 93: 152000">0</span><span class="ww-bit ww-bit--value" title="bit 94: 152000">0</span><span class="ww-bit ww-bit--width ww-bit--start" title="bit 95: block width 3">0</span></span><span class="ww-bits__hex">80</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--width" title="bit 96: block width 3">0</span><span class="ww-bit ww-bit--width" title="bit 97: block width 3">0</span><span class="ww-bit ww-bit--width" title="bit 98: block width 3">0</span><span class="ww-bit ww-bit--width" title="bit 99: block width 3">1</span><span class="ww-bit ww-bit--width" title="bit 100: block width 3">1</span><span class="ww-bit ww-bit--delta ww-bit--start" title="bit 101: +2 -3 +2 (zigzag 4 5 4)">1</span><span class="ww-bit ww-bit--delta" title="bit 102: +2 -3 +2 (zigzag 4 5 4)">0</span><span class="ww-bit ww-bit--delta" title="bit 103: +2 -3 +2 (zigzag 4 5 4)">0</span></span><span class="ww-bits__hex">1c</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--delta" title="bit 104: +2 -3 +2 (zigzag 4 5 4)">1</span><span class="ww-bit ww-bit--delta" title="bit 105: +2 -3 +2 (zigzag 4 5 4)">0</span><span class="ww-bit ww-bit--delta" title="bit 106: +2 -3 +2 (zigzag 4 5 4)">1</span><span class="ww-bit ww-bit--delta" title="bit 107: +2 -3 +2 (zigzag 4 5 4)">1</span><span class="ww-bit ww-bit--delta" title="bit 108: +2 -3 +2 (zigzag 4 5 4)">0</span><span class="ww-bit ww-bit--delta" title="bit 109: +2 -3 +2 (zigzag 4 5 4)">0</span><span class="ww-bit ww-bit--pad ww-bit--start" title="bit 110: padding">0</span><span class="ww-bit ww-bit--pad" title="bit 111: padding">0</span></span><span class="ww-bits__hex">b0</span></span></div><div class="ww-bits__legend"><span class="ww-bits__key"><span class="ww-bit ww-bit--head"></span>header</span><span class="ww-bits__key"><span class="ww-bit ww-bit--run"></span>run</span><span class="ww-bits__key"><span class="ww-bit ww-bit--value"></span>value</span><span class="ww-bits__key"><span class="ww-bit ww-bit--delta"></span>residuals</span><span class="ww-bits__key"><span class="ww-bit ww-bit--width"></span>block width</span><span class="ww-bits__key"><span class="ww-bit ww-bit--pad"></span>padding</span></div><table class="ww-bits__fields"><thead><tr><th>bit</th><th>bits</th><th>field</th></tr></thead><tbody><tr><td class="ww-bits__at">0</td><td><span class="ww-bits__chip ww-bit--head">0100</span></td><td>n = 4</td></tr><tr><td class="ww-bits__at">4</td><td><span class="ww-bits__chip ww-bit--head">0010</span></td><td><code>IvSample</code> field count = 2</td></tr><tr><td class="ww-bits__at">8</td><td><span class="ww-bits__chip ww-bit--run">0001 0</span></td><td><code>v.prefix</code> run: <code>Milli</code>, end</td></tr><tr><td class="ww-bits__at">13</td><td><span class="ww-bits__chip ww-bit--run">0010 0</span></td><td><code>v.value</code> tag run: <code>U16</code>, end</td></tr><tr><td class="ww-bits__at">18</td><td><span class="ww-bits__chip ww-bit--head">01 01</span></td><td><code>v.value</code> <code>U16</code> column: delta, packed</td></tr><tr><td class="ww-bits__at">22</td><td><span class="ww-bits__chip ww-bit--value">0000110011100100</span></td><td>3300</td></tr><tr><td class="ww-bits__at">38</td><td><span class="ww-bits__chip ww-bit--width">00010</span></td><td>block width 2</td></tr><tr><td class="ww-bits__at">43</td><td><span class="ww-bits__chip ww-bit--delta">10 00 11</span></td><td>+1 0 -2 (zigzag 2 0 3)</td></tr><tr><td class="ww-bits__at">49</td><td><span class="ww-bits__chip ww-bit--run">0010 0</span></td><td><code>i.prefix</code> run: <code>Micro</code>, end</td></tr><tr><td class="ww-bits__at">54</td><td><span class="ww-bits__chip ww-bit--run">0110 0</span></td><td><code>i.value</code> tag run: <code>I32</code>, end</td></tr><tr><td class="ww-bits__at">59</td><td><span class="ww-bits__chip ww-bit--head">01 01</span></td><td><code>i.value</code> <code>I32</code> column: delta, packed</td></tr><tr><td class="ww-bits__at">63</td><td><span class="ww-bits__chip ww-bit--value">00000000000000100101000111000000</span></td><td>152000</td></tr><tr><td class="ww-bits__at">95</td><td><span class="ww-bits__chip ww-bit--width">000011</span></td><td>block width 3</td></tr><tr><td class="ww-bits__at">101</td><td><span class="ww-bits__chip ww-bit--delta">100 101 100</span></td><td>+2 -3 +2 (zigzag 4 5 4)</td></tr><tr><td class="ww-bits__at">110</td><td><span class="ww-bits__chip ww-bit--pad">00</span></td><td>padding</td></tr></tbody></table></div>
 <p>The first values and the 4.5 bytes of count, runs and headers are paid once per batch: that is why 4 items are 2.4x
-smaller and 100 items 7.7x. The full reference is <a href="../../serdes/wire_format/#seriest"><code>Series&lt;T&gt;</code> in the wire format</a>.</p>
+smaller and 100 items 7.7x. The full reference is <a href="../../serdes/wire_format_encodings/#seriest"><code>Series&lt;T&gt;</code> in the wire format</a>.</p>
 <h3 id="predictors">Predictors<a class="headerlink" href="#predictors" title="Permanent link">&para;</a></h3>
 <p>A numeric column header is 4 bits: 2 for the predictor, 2 for the coder.</p>
 <ul>
@@ -15688,7 +15833,7 @@ observe cells.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

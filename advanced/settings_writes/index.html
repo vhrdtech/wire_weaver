@@ -9600,6 +9600,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9678,6 +9688,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9732,6 +9769,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9740,6 +9858,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13735,7 +13880,7 @@ millisecond clock that only counts up, such as the time since boot.</p>
 <p>Nothing reaches the flash yet. A value set and set back before the next write costs nothing, and so does setting a
 value to what it already is.</p>
 <h2 id="writing-when-the-value-settles">Writing when the value settles<a class="headerlink" href="#writing-when-the-value-settles" title="Permanent link">&para;</a></h2>
-<p>The <a aria-describedby="vz-card-term-debounce-0e3eb1" class="vz-ref vz-term" data-vz-card="vz-card-term-debounce-0e3eb1" href="/glossary/#term-debounce">debounce</a> decides when a changed group is written. A <a aria-describedby="vz-card-item-settings-debounce-ww-settings-ww-settings-s-b60cf6" class="vz-ref vz-code" data-vz-card="vz-card-item-settings-debounce-ww-settings-ww-settings-s-b60cf6" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_settings/ww_settings/src/settings.rs#L13-L16"><code>ww_settings::Debounce</code></a> has two times:</p>
+<p>The <a aria-describedby="vz-card-term-debounce-0e3eb1" class="vz-ref vz-term" data-vz-card="vz-card-term-debounce-0e3eb1" href="/glossary/#term-debounce">debounce</a> decides when a changed group is written. A <a aria-describedby="vz-card-item-settings-debounce-ww-settings-ww-settings-s-b60cf6" class="vz-ref vz-code" data-vz-card="vz-card-item-settings-debounce-ww-settings-ww-settings-s-b60cf6" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_settings/ww_settings/src/settings.rs#L13-L16"><code>ww_settings::Debounce</code></a> has two times:</p>
 <ul>
 <li><code>quiet_ms</code>, 1 second by default: the group is written once it was left alone this long.</li>
 <li><code>max_ms</code>, 10 seconds by default: the group is written this long after the first change not written yet, even if
@@ -13815,13 +13960,13 @@ store</a> says how to size the pages so that this never happens.</p>
 <ul>
 <li><a href="../settings_records/">What the store writes</a>: the bytes behind <code>Persisted::Written</code>, and where they go in flash.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-settings-debounce-ww-settings-ww-settings-s-b60cf6" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_settings/ww_settings/src/settings.rs#L13-L16">struct settings::Debounce</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Debounce</span><span class="w"> </span><span class="p">{</span>
+<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-settings-debounce-ww-settings-ww-settings-s-b60cf6" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_settings/ww_settings/src/settings.rs#L13-L16">struct settings::Debounce</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Debounce</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">quiet_ms</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">max_ms</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span>
 <span class="p">}</span>
 </code></pre></div></div><div class="vz-card-doc"><p>When a changed value is written: once it was left alone for <code>quiet_ms</code>, or <code>max_ms</code> after the first change
 that isn't stored yet, whichever comes first. A slider dragged for a minute is written every <code>max_ms</code>, not on
-every step.</p></div><div class="vz-card-where">ww_settings/ww_settings/src/settings.rs:13</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_settings/ww_settings/src/settings.rs#L13-L16">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/ww_settings/ww_settings/src/settings.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-debounce-0e3eb1" role="tooltip"><strong>debounce</strong>: How long <code>ww_settings</code> waits before it writes a changed group: until it was left alone for <code>quiet_ms</code>, at most <code>max_ms</code> after the first change.</div></div>
+every step.</p></div><div class="vz-card-where">ww_settings/ww_settings/src/settings.rs:13</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_settings/ww_settings/src/settings.rs#L13-L16">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/ww_settings/ww_settings/src/settings.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-debounce-0e3eb1" role="tooltip"><strong>debounce</strong>: How long <code>ww_settings</code> waits before it writes a changed group: until it was left alone for <code>quiet_ms</code>, at most <code>max_ms</code> after the first change.</div></div>
 
 
 
@@ -13914,7 +14059,7 @@ every step.</p></div><div class="vz-card-where">ww_settings/ww_settings/src/sett
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -9580,6 +9580,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9658,6 +9668,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../conformance/" class="md-nav__link">
         
   
@@ -9712,6 +9749,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../series_cost/" class="md-nav__link">
         
   
@@ -9720,6 +9838,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13829,7 +13974,7 @@ next byte holds those bits, then come the speed and the bit of <code>on</code>:<
 </figure>
 
 <p>The writer picks the header form with the fewest bits for the set of present fields, as the
-<a href="../wire_format/#optionanyvec">wire format page</a> describes. A value with nothing present takes no bytes.</p>
+<a href="../wire_format_encodings/#optionanyvec">wire format page</a> describes. A value with nothing present takes no bytes.</p>
 <p>A field can have any type, including another <code>sparse</code> struct. A tree of levels is then one message, with one slot for
 each child level. The borrowed and the owned types write the same bytes.</p>
 <h2 id="rules-checked-at-compile-time">Rules, checked at compile time<a class="headerlink" href="#rules-checked-at-compile-time" title="Permanent link">&para;</a></h2>
@@ -13936,7 +14081,7 @@ reader with a gap where the data has a value fails with <code>Error::OptionAnyVe
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

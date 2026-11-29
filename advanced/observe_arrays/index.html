@@ -9589,6 +9589,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9667,6 +9677,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9721,6 +9758,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9729,6 +9847,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13717,8 +13862,8 @@ with its own playback state. Each element of such an array is a level of its own
 and updates. A host that observes player 9 gets the updates of player 9 only, however many other players other
 hosts observe. This chapter shows how a host observes an element, how the device marks and ends one, and what each
 element costs the device.</p>
-<p>The chapter's API comes from the test crate <code>observe_arrays_api</code> in <a aria-describedby="vz-card-file-tests-observe-arrays-api-src-lib-rs-1032b2" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-observe-arrays-api-src-lib-rs-1032b2" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/observe_arrays_api/src/lib.rs"><code>tests/observe_arrays_api/src/lib.rs</code></a>, and
-its device and host from <a aria-describedby="vz-card-file-tests-observe-arrays-src-lib-rs-296e5d" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-observe-arrays-src-lib-rs-296e5d" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/observe_arrays/src/lib.rs"><code>tests/observe_arrays/src/lib.rs</code></a>. The API is shaped like a media box's control API:</p>
+<p>The chapter's API comes from the test crate <code>observe_arrays_api</code> in <a aria-describedby="vz-card-file-tests-observe-arrays-api-src-lib-rs-1032b2" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-observe-arrays-api-src-lib-rs-1032b2" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/observe_arrays_api/src/lib.rs"><code>tests/observe_arrays_api/src/lib.rs</code></a>, and
+its device and host from <a aria-describedby="vz-card-file-tests-observe-arrays-src-lib-rs-296e5d" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-observe-arrays-src-lib-rs-296e5d" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/observe_arrays/src/lib.rs"><code>tests/observe_arrays/src/lib.rs</code></a>. The API is shaped like a media box's control API:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[effect(edit)]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Arrays</span><span class="w"> </span><span class="p">{</span>
@@ -13839,7 +13984,7 @@ element's path, <code>[0, 2, 2]</code> for <code>browsers[2].playback</code>.</p
 <li><a href="../every_sample/">Every sample</a>: every value a device takes, in batches.</li>
 <li><a href="../../api/arrays/">Arrays</a>: resource arrays and their valid indices.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-observe-arrays-api-src-lib-rs-1032b2" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/observe_arrays_api/src/lib.rs">tests/observe_arrays_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the tests of observed properties under resource arrays (API-63), shaped like a media box&#39;s control API:</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-observe-arrays-api-src-lib-rs-1032b2" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/observe_arrays_api/src/lib.rs">tests/observe_arrays_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the tests of observed properties under resource arrays (API-63), shaped like a media box&#39;s control API:</span>
 <span class="sd">//! a fixed set of browser slots, players that come and go, and one `Playback` trait reached through both arrays.</span>
 <span class="sd">//! Next to them a flat level, observed as before.</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
@@ -13855,7 +14000,7 @@ element's path, <code>[0, 2, 2]</code> for <code>browsers[2].playback</code>.</p
 <span class="w">    </span><span class="sd">/// Device side changes, as the device&#39;s own events would make them</span>
 <span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_browser_state</span><span class="p">(</span><span class="n">slot</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">state</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">);</span>
 <span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_title</span><span class="p">(</span><span class="n">player</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">&#39;</span><span class="na">i</span><span class="w"> </span><span class="kt">str</span><span class="p">);</span>
-</code></pre></div></div><div class="vz-card-more">34 more lines in the source</div><div class="vz-card-where">tests/observe_arrays_api/src/lib.rs:1-50</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/observe_arrays_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-observe-arrays-src-lib-rs-296e5d" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/observe_arrays/src/lib.rs">tests/observe_arrays/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Observed properties under resource arrays (API-63), end to end: the generated server with an element table per</span>
+</code></pre></div></div><div class="vz-card-more">34 more lines in the source</div><div class="vz-card-where">tests/observe_arrays_api/src/lib.rs:1-50</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/observe_arrays_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-observe-arrays-src-lib-rs-296e5d" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/observe_arrays/src/lib.rs">tests/observe_arrays/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Observed properties under resource arrays (API-63), end to end: the generated server with an element table per</span>
 <span class="sd">//! observed element, polled every millisecond with a clock that moves one millisecond per poll, and the generated</span>
 <span class="sd">//! client through the real host event loop (`tests_common`). Each element is observed by its own path and gets its</span>
 <span class="sd">//! own updates; a removed element ends its observers.</span>
@@ -13871,7 +14016,7 @@ element's path, <code>[0, 2, 2]</code> for <code>browsers[2].playback</code>.</p
 
 <span class="w">    </span><span class="k">mod</span><span class="w"> </span><span class="nn">server</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="k">use</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">637 more lines in the source</div><div class="vz-card-where">tests/observe_arrays/src/lib.rs:1-653</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/observe_arrays/src/lib.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">637 more lines in the source</div><div class="vz-card-where">tests/observe_arrays/src/lib.rs:1-653</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/observe_arrays/src/lib.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -13964,7 +14109,7 @@ element's path, <code>[0, 2, 2]</code> for <code>browsers[2].playback</code>.</p
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

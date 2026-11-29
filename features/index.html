@@ -9444,6 +9444,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9522,6 +9532,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../serdes/conformance/" class="md-nav__link">
         
   
@@ -9576,6 +9613,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9584,6 +9702,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -16557,7 +16702,12 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
   controller (<code>docs/examples/motor_demo.md</code>), on the motor demo (EX-26), with <code>observe_tiers.svg</code> and <code>batched.svg</code>
   drawn by <code>examples/motor_demo/tests/it/book_tiers.rs</code> and <code>book_samples.rs</code>; they replace <code>api/observing.md</code>,
   <code>api/batching.md</code> and <code>api/totals.md</code>. Advanced 2.27 and 2.28, the settings store and <abbr title="error-correcting code">ECC</abbr>-safe flash, replace
-  <code>api/settings.md</code> and <code>api/ecc_flash.md</code>. Missing: the other chapters of the outline.</li>
+  <code>api/settings.md</code> and <code>api/ecc_flash.md</code>. Nomicon 3.2 to 3.8, inside shrink_wrap and code size (shrink_wrap's
+  <code>wire_format.md</code> split into internals and encodings, <code>code_size.md</code> split into the bench, where the bytes went,
+  hot paths and build settings, and what is left, each a Nomicon page; <code>serdes/conformance.md</code> kept), and 3.21,
+  Series: the bits and the cycles (<code>docs/nomicon/series_bits_and_cycles.md</code>), the encoder speedup, shared clock,
+  observe cells and SW-68 bit writer material from <code>articles/series.md</code> not already covered by
+  <code>wire_format_encodings.md</code> or shrink_wrap's <code>series_cost.md</code>. Missing: the other chapters of the outline.</li>
 </ul>
 <h2 id="testing-ci-and-performance-test">Testing, CI and performance (<code>TEST</code>)<a class="headerlink" href="#testing-ci-and-performance-test" title="Permanent link">&para;</a></h2>
 <ul class="task-list">
@@ -17051,7 +17201,7 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

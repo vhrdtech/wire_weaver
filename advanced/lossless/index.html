@@ -9569,6 +9569,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9647,6 +9657,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9701,6 +9738,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9709,6 +9827,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13715,7 +13860,7 @@ This chapter shows both from Rust: how to declare them, what the device does, wh
 picks up where it left off.</p>
 <h2 id="the-example-a-logic-analyzer">The example: a logic analyzer<a class="headerlink" href="#the-example-a-logic-analyzer" title="Permanent link">&para;</a></h2>
 <p>The chapter's device is the logic analyzer of <code>examples/capture</code>. It has eight digital inputs and records bursts of
-samples on request. Its API, in <a aria-describedby="vz-card-file-examples-capture-api-src-lib-rs-88a1fc" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-api-src-lib-rs-88a1fc" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/capture_api/src/lib.rs"><code>examples/capture_api/src/lib.rs</code></a>, has one stream of each kind:</p>
+samples on request. Its API, in <a aria-describedby="vz-card-file-examples-capture-api-src-lib-rs-88a1fc" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-api-src-lib-rs-88a1fc" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/capture_api/src/lib.rs"><code>examples/capture_api/src/lib.rs</code></a>, has one stream of each kind:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The edges of the trigger input in each recorded burst. The device keeps none of them: those it can&#39;t send</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">/// are counted. Unit: edge.</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">#[counted]</span>
@@ -13848,7 +13993,7 @@ another days of data on an <abbr title="Secure Digital card">SD</abbr> card, beh
 <li><a href="../lossless_resume/">Resuming a stream</a>: picking up from a saved cursor, the newest data first.</li>
 </ol>
 <p><a href="../python_streams/">Python: streams that lose nothing</a> reads the same analyzer from Python.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-api-src-lib-rs-88a1fc" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/capture_api/src/lib.rs">examples/capture_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the logic analyzer example: eight digital inputs that record a burst of samples, which must arrive</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-api-src-lib-rs-88a1fc" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/capture_api/src/lib.rs">examples/capture_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the logic analyzer example: eight digital inputs that record a burst of samples, which must arrive</span>
 <span class="sd">//! complete and in order.</span>
 <span class="sd">//!</span>
 <span class="sd">//! The recording is a reliable stream: the device keeps each block of samples until the host acknowledges it, so a</span>
@@ -13864,7 +14009,7 @@ another days of data on an <abbr title="Secure Digital card">SD</abbr> card, beh
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">prefix</span><span class="p">::{</span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="n">One</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">units</span><span class="p">::{</span><span class="n">Channel</span><span class="p">,</span><span class="w"> </span><span class="n">Hertz</span><span class="p">,</span><span class="w"> </span><span class="n">Sample</span><span class="p">,</span><span class="w"> </span><span class="n">Volt</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Fixed</span><span class="p">,</span><span class="w"> </span><span class="n">Index</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">84 more lines in the source</div><div class="vz-card-where">examples/capture_api/src/lib.rs:1-100</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/capture_api/src/lib.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">84 more lines in the source</div><div class="vz-card-where">examples/capture_api/src/lib.rs:1-100</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/capture_api/src/lib.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -13957,7 +14102,7 @@ another days of data on an <abbr title="Secure Digital card">SD</abbr> card, beh
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -9608,6 +9608,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9686,6 +9696,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9740,6 +9777,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9748,6 +9866,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13809,7 +13954,7 @@ WireWeaver.</figcaption>
 
 <p>The green user LED LD4 is on PA5. The firmware drives it, so you see each call.</p>
 <h2 id="the-firmware">The firmware<a class="headerlink" href="#the-firmware" title="Permanent link">&para;</a></h2>
-<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</code></a>. It gives <code>blinky_device</code> the
+<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</code></a>. It gives <code>blinky_device</code> the
 board's LED, starts USB, and runs the same <code>serve</code> loop as the simulated device. First, the LED:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The board&#39;s user LED as the blinky device sees it.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">BoardLed</span><span class="p">(</span><span class="nc">Output</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="p">);</span>
@@ -13944,7 +14089,7 @@ shows the backtrace instead; <code>--no-catch-hardfault --no-catch-reset</code> 
   and its timings.</li>
 <li><a href="../pico2/">On a Pico 2</a> runs the same firmware on a Raspberry Pi Pico 2.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the Nucleo G0B1RE, over USB: the user LED (PA5) is its</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the Nucleo G0B1RE, over USB: the user LED (PA5) is its</span>
 <span class="sd">//! LED. The server and its handlers are the simulated device&#39;s; only the LED differs.</span>
 <span class="sd">//!</span>
 <span class="sd">//! The Nucleo-64 has no USB connector for the STM32: wire a USB breakout to PA11 (D-), PA12 (D+) and GND. Run with</span>
@@ -13960,7 +14105,7 @@ shows the backtrace instead; <code>--no-catch-hardfault --no-catch-reset</code> 
 <span class="k">use</span><span class="w"> </span><span class="n">defmt_rtt</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">_</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_stm32</span><span class="p">::{</span>
 <span class="w">    </span><span class="n">Config</span><span class="p">,</span><span class="w"> </span><span class="n">bind_interrupts</span><span class="p">,</span>
-</code></pre></div></div><div class="vz-card-more">115 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs:1-131</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">115 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs:1-131</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -14053,7 +14198,7 @@ shows the backtrace instead; <code>--no-catch-hardfault --no-catch-reset</code> 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

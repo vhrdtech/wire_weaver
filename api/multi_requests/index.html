@@ -9667,6 +9667,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9745,6 +9755,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9799,6 +9836,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9807,6 +9925,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13912,7 +14057,7 @@ firmware that depends on <code>ww_client_server</code> with <code>default-featur
 <p>A server generated with <code>multi_req = true</code> in a firmware without the feature stops with a compile error that says
 so. A firmware built without it doesn't link the decoders of <code>MultiIndex</code> and <code>MultiArgs</code> (about 1.6 KB at
 <code>opt-level = "z"</code> on a Cortex-M0+, together with <code>streams</code>, and about 12 % fewer instructions per plain request:
-<a href="../../serdes/code_size/#request-kinds-a-firmware-leaves-out-multi-and-streams">the tables</a>). Such a firmware reads
+<a href="../../serdes/code_size_hot_paths/#request-kinds-a-firmware-leaves-out-multi-and-streams">the tables</a>). Such a firmware reads
 a multi request as <code>RequestKind::Unknown</code> (the discriminants are fixed, so nothing past them is misread) and answers
 it with <code>OperationNotSupported</code>, at the error site <code>err_seq::REQUEST_KIND_UNKNOWN</code> (61).</p>
 <p>Without <code>multi_req = true</code>, a server refuses the request. With it, the dispatcher gets one more arm that treats every index of
@@ -14199,7 +14344,7 @@ huge <code>Range</code> (e.g. <code>0..u32::MAX</code>) fails outright rather th
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

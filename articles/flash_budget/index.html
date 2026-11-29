@@ -16,7 +16,7 @@
       
       
       
-        <link rel="prev" href="../../serdes/series_cost/">
+        <link rel="prev" href="../../nomicon/series_bits_and_cycles/">
       
       
         <link rel="next" href="../../nomicon/flash_harness/">
@@ -9458,6 +9458,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9539,6 +9549,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9593,6 +9630,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9601,6 +9719,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13753,7 +13898,7 @@ own.</figcaption>
 reply takes. The dispatcher then has one arm for each resource. An arm decodes that resource's argument or value,
 calls your <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> and passes the result on to shared code. The serdes is paid once for each type, however many
 resources use that type.</p>
-<p>The measured servers are small APIs in <a aria-describedby="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/flash_budget_api/src/lib.rs"><code>tests/flash_budget_api/src/lib.rs</code></a>. <code>Floor</code> is the server of one method.
+<p>The measured servers are small APIs in <a aria-describedby="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/flash_budget_api/src/lib.rs"><code>tests/flash_budget_api/src/lib.rs</code></a>. <code>Floor</code> is the server of one method.
 <code>Base</code> has two resources of each kind, and <code>BaseOnly</code> serves just that level:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// What any server costs: one method.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[ww_api_root]</span>
@@ -13941,7 +14086,7 @@ is off unless you turn it on, except in <code>std</code> builds. The measurement
   <a href="../../nomicon/flash_plumbing/">Reader and writer code</a>: what each change saved.</li>
 <li><a href="../units_budget/">What <code>Fixed</code> costs on a microcontroller</a>: the same question for typed numbers.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-dispatcher-660001" role="tooltip"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler.</div><div class="vz-card vz-card-term" id="vz-card-term-serdes-be68e7" role="tooltip"><strong>serdes</strong>: The code that serializes and deserializes a type: what writes it into bytes and reads it back.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/flash_budget_api/src/lib.rs">tests/flash_budget_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! APIs of the flash budget of a server (TEST-30, `examples_mcu/fw_budget --flash`, `just flash-budget`).</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-dispatcher-660001" role="tooltip"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler.</div><div class="vz-card vz-card-term" id="vz-card-term-serdes-be68e7" role="tooltip"><strong>serdes</strong>: The code that serializes and deserializes a type: what writes it into bytes and reads it back.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/flash_budget_api/src/lib.rs">tests/flash_budget_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! APIs of the flash budget of a server (TEST-30, `examples_mcu/fw_budget --flash`, `just flash-budget`).</span>
 <span class="sd">//!</span>
 <span class="sd">//! Each root is built into its own server bin in `examples_mcu/mcu_qemu` (`qemu-flash-*`), and the budget is the</span>
 <span class="sd">//! difference between their sizes:</span>
@@ -13957,7 +14102,7 @@ is off unless you turn it on, except in <code>std</code> builds. The measurement
 <span class="sd">//! - `MaxLenBounds8` / `MaxLenBounds16` (SW-72): read-write properties of `MaxLen&lt;&amp;&#39;i str, N&gt;`, each resource a</span>
 <span class="sd">//!   different bound, as a real API&#39;s bounded strings and lists rarely share one `N`.</span>
 <span class="sd">//! - `Globals8` / `Globals16` (SRV-53): [Base] and 8 or 16 traits of one method each (`GlobalTraitN`), served with</span>
-</code></pre></div></div><div class="vz-card-more">690 more lines in the source</div><div class="vz-card-where">tests/flash_budget_api/src/lib.rs:1-706</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/tests/flash_budget_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
+</code></pre></div></div><div class="vz-card-more">690 more lines in the source</div><div class="vz-card-where">tests/flash_budget_api/src/lib.rs:1-706</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/tests/flash_budget_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
 
 
 
@@ -14001,7 +14146,7 @@ is off unless you turn it on, except in <code>std</code> builds. The measurement
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../../serdes/series_cost/" class="md-footer__link md-footer__link--prev" aria-label="Previous: What a series costs on a microcontroller">
+          <a href="../../nomicon/series_bits_and_cycles/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Series: the bits and the cycles">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -14011,7 +14156,7 @@ is off unless you turn it on, except in <code>std</code> builds. The measurement
                 Previous
               </span>
               <div class="md-ellipsis">
-                What a series costs on a microcontroller
+                Series: the bits and the cycles
               </div>
             </div>
           </a>
@@ -14050,7 +14195,7 @@ is off unless you turn it on, except in <code>std</code> builds. The measurement
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

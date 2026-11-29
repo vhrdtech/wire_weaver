@@ -9567,6 +9567,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9645,6 +9655,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9699,6 +9736,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9707,6 +9825,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13667,7 +13812,7 @@ second argument names the trait when a crate has several:</p>
 </span></code></pre></div>
 <p>Used alone, <code>load_api()</code> needs no device. You browse the API as you do on a connected device, and you turn values
 into bytes and back. That shows what travels over the wire, or decodes bytes you captured.
-<a aria-describedby="vz-card-file-examples-capture-py-offline-py-e40264" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-py-offline-py-e40264" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/capture_py/offline.py"><code>examples/capture_py/offline.py</code></a> does it for the analyzer:</p>
+<a aria-describedby="vz-card-file-examples-capture-py-offline-py-e40264" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-py-offline-py-e40264" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/capture_py/offline.py"><code>examples/capture_py/offline.py</code></a> does it for the analyzer:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">api</span> <span class="o">=</span> <span class="n">ww</span><span class="o">.</span><span class="n">load_api</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">API_CRATE</span><span class="p">),</span> <span class="s2">&quot;Capture&quot;</span><span class="p">)</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c1"># what record(300) puts on the wire: a u16 in two bytes</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">print</span><span class="p">(</span><span class="n">api</span><span class="o">.</span><span class="n">record</span><span class="o">.</span><span class="n">encode_args</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">hex</span><span class="p">())</span>
@@ -13740,7 +13885,7 @@ It gives the same number as Rust's <code>exact_units::Requantizer</code>, bit fo
 <li>Array indices that are not integers, and the errors of a property write, which Python does not decode.</li>
 <li>asyncio: calls block the calling thread, with the interpreter lock released.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-py-offline-py-e40264" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/capture_py/offline.py">examples/capture_py/offline.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Works with the analyzer&#39;s API without a device: bytes of a call, bytes of a value, and a rescaled number.</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-py-offline-py-e40264" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/capture_py/offline.py">examples/capture_py/offline.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Works with the analyzer&#39;s API without a device: bytes of a call, bytes of a value, and a rescaled number.</span>
 
 <span class="sd">Run it with `python offline.py`; it takes no address.</span>
 <span class="sd">&quot;&quot;&quot;</span>
@@ -13756,7 +13901,7 @@ It gives the same number as Rust's <code>exact_units::Requantizer</code>, bit fo
     <span class="c1"># --8&lt;-- [start:offline]</span>
     <span class="n">api</span> <span class="o">=</span> <span class="n">ww</span><span class="o">.</span><span class="n">load_api</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">API_CRATE</span><span class="p">),</span> <span class="s2">&quot;Capture&quot;</span><span class="p">)</span>
     <span class="c1"># what record(300) puts on the wire: a u16 in two bytes</span>
-</code></pre></div></div><div class="vz-card-more">14 more lines in the source</div><div class="vz-card-where">examples/capture_py/offline.py:1-30</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples/capture_py/offline.py">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">14 more lines in the source</div><div class="vz-card-where">examples/capture_py/offline.py:1-30</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples/capture_py/offline.py">File on GitHub</a></div></div></div>
 
 
 
@@ -13849,7 +13994,7 @@ It gives the same number as Rust's <code>exact_units::Requantizer</code>, bit fo
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

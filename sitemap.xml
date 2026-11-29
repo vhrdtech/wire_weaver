@@ -598,6 +598,9 @@
         <loc>https://ww.vhrd.tech/nomicon/repositories/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/nomicon/series_bits_and_cycles/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/nomicon/sideband/</loc>
       </url>
       <url>
@@ -676,6 +679,15 @@
         <loc>https://ww.vhrd.tech/serdes/code_size/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/serdes/code_size_bytes/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/serdes/code_size_hot_paths/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/serdes/code_size_left/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/serdes/conformance/</loc>
       </url>
       <url>
@@ -752,6 +764,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/serdes/wire_format/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/serdes/wire_format_encodings/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/std_library/analog/</loc>

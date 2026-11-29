@@ -9578,6 +9578,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9656,6 +9666,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/conformance/" class="md-nav__link">
         
   
@@ -9710,6 +9747,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../../serdes/code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../serdes/code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../serdes/series_cost/" class="md-nav__link">
         
   
@@ -9718,6 +9836,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13694,7 +13839,7 @@ the user group of the example fully set, 84 items per page, that is 4 · 84 · 1
 the debounce of <a href="../settings_writes/">When settings are written</a>, that is plenty.</p>
 <p>On the STM32G0B1, 4 pages of 2 KiB at the end of the second bank are a good choice: 2 would work, and 4 halve the
 wear and leave room for records to grow. The Nucleo firmware keeps them out of the code's reach in its linker
-script, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples_mcu/nucleo_g0b1re/memory.x"><code>examples_mcu/nucleo_g0b1re/memory.x</code></a>:</p>
+script, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples_mcu/nucleo_g0b1re/memory.x"><code>examples_mcu/nucleo_g0b1re/memory.x</code></a>:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>MEMORY
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>{
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  /* FLASH and RAM are mandatory memory regions */
@@ -13809,7 +13954,7 @@ spare, external <abbr title="NOR flash memory">NOR</abbr> flash is the better pl
 <ul>
 <li><a href="../settings_power_cuts/">Power cuts</a>: what the store guarantees when the power fails during a write or an erase.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples_mcu/nucleo_g0b1re/memory.x">examples_mcu/nucleo_g0b1re/memory.x</a></div><div class="vz-card-src"><div class="language-text highlight"><pre><span></span><code>/* --8&lt;-- [start:settings] */
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples_mcu/nucleo_g0b1re/memory.x">examples_mcu/nucleo_g0b1re/memory.x</a></div><div class="vz-card-src"><div class="language-text highlight"><pre><span></span><code>/* --8&lt;-- [start:settings] */
 MEMORY
 {
   /* FLASH and RAM are mandatory memory regions */
@@ -13825,7 +13970,7 @@ MEMORY
 
 __settings_start = ORIGIN(FLASH) + LENGTH(FLASH);
 __settings_end = __settings_start + 8K;
-</code></pre></div></div><div class="vz-card-more">6 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/memory.x:1-22</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/f4306d776a95029869365ce800d3a6ce02d7b5bb/examples_mcu/nucleo_g0b1re/memory.x">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">6 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/memory.x:1-22</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/02b8b0a66756be7ef2bdb36cc668bf8c94d4c3c5/examples_mcu/nucleo_g0b1re/memory.x">File on GitHub</a></div></div></div>
 
 
 
@@ -13918,7 +14063,7 @@ __settings_end = __settings_start + 8K;
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

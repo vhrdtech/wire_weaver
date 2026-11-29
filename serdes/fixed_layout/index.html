@@ -9580,6 +9580,16 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -9658,6 +9668,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../wire_format_encodings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Encodings of the special types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../conformance/" class="md-nav__link">
         
   
@@ -9712,6 +9749,87 @@
   
   
     <li class="md-nav__item">
+      <a href="../code_size_bytes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where the bytes went
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_size_hot_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hot paths and build settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_size_left/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is left
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../series_cost/" class="md-nav__link">
         
   
@@ -9720,6 +9838,33 @@
     
   
   What a series costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/series_bits_and_cycles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series: the bits and the cycles
 
     
   </span>
@@ -13852,7 +13997,7 @@ the most significant bit of the first byte. A field of whole bytes has a byte of
 <code>fixed_len()</code> is the length of one value. The three differ only when the last field has a variable length.</p>
 <p>On a Cortex-M0, decoding a header of eight integers this way takes 276 bytes of code. Through <code>BufReader</code> it takes
 484 bytes.
-<a href="../code_size/#fixed-layout-fast-path">The code size page</a> has the measurements.</p>
+<a href="../code_size_bytes/#fixed-layout-fast-path">The code size page</a> has the measurements.</p>
 <h2 id="a-reader-in-c">A reader in C<a class="headerlink" href="#a-reader-in-c" title="Permanent link">&para;</a></h2>
 <p>The <code>FixedLayout</code> trait has <code>write_c</code>, which prints a C reader of the type. It consists of a constant per offset, a
 checked view made from a buffer and its length, and one function per field. These are the constants for the header:</p>
@@ -14013,7 +14158,7 @@ that field would move.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795957299">wire_weaver 0.6.0 · f4306d7 · built 2026-11-29 13:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

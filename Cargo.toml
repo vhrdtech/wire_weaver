@@ -118,9 +118,9 @@ inventory = { version = "0.3", default-features = false }
 # validates the values of the JSON codec against its schemas in tests (ww_json), no remote or file references
 jsonschema = { version = "0.63", default-features = false }
 libc = { version = "0.2", default-features = false, features = ["std"] }
-# exact: ww_tape pins it, its lz4 payload columns must compress to the same bytes
 libm = { version = "0.2", default-features = false }
 log = { version = "0.4", default-features = false }
+# exact: ww_tape pins it, its lz4 payload columns must compress to the same bytes
 lz4_flex = { version = "=0.14.0", default-features = false, features = ["safe-decode", "checked-decode"] }
 # the in-process mDNS responder (ww_dns_sd), runtime free; its async API is off
 mdns-sd = { version = "0.22", default-features = false }

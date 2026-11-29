@@ -134,13 +134,15 @@ and kind:
   same length, such as `Window<4>`, keep their bytes.
 * A use with other arguments, `Window<4>` to `Window<8>`, is another type.
 
-## Sparse structs and series
+## Sparse structs
 
 A [`sparse` struct](../serdes/layouts.md#sparse-a-struct-of-optional-fields) has a slot per field, each an
 `Option<T>`. New fields can be appended after the last slot, without `#[default]`: older data reads them as `None`,
 and older readers ignore them. A field can't be inserted before the last slot, also not into a gap. A reader that
 doesn't know the slot can't step over a value in it. A field's slot and type stay as they are, while its name may
 change. Turning an ordinary struct into a sparse one, or back, changes every byte.
+
+## Series
 
 A [`Series`](../serdes/series.md) has bytes of its own, so `Vec<T>` to `Series<T>`, or `Series<u32>` to
 `Series<u64>`, breaks. The codecs of its columns are not part of the type: each writer picks its own, and every reader

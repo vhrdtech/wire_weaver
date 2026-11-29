@@ -4,7 +4,7 @@ level: advanced
 
 # Rules for APIs
 
-[Rules for data types](rules_types.md) covered the types that cross the wire. An API adds its own items: methods,
+[Rules for data types](rules.md) covered the types that cross the wire. An API adds its own items: methods,
 properties, streams, sinks and sub-levels, each a **resource** with an id on the wire. This chapter gives the rules
 for changing resources. Every type a resource uses still follows the rules for data types, so a break of any such
 type is a break of the API.
@@ -65,7 +65,7 @@ The attribute has a few more rules:
 ## Arguments
 
 The arguments of a method or stream function travel as the fields of an unsized struct, so they follow the rules for
-[unsized types](rules_types.md#unsized-types):
+[unsized types](rules.md#unsized-types):
 
 * **A trailing argument with a default** keeps the wire. A device of the older version skips it, and a device of the
   newer version reads the default when an older client leaves it out. `Option<T>`, `Vec<T>` and `String` arguments

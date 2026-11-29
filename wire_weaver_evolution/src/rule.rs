@@ -4,7 +4,7 @@ use std::fmt;
 
 use crate::compat::RootCause;
 
-/// An evolution rule, as written down in the `docs/evolution/rules_*.md` pages (and a few others).
+/// An evolution rule, as written down in `docs/evolution/rules.md`, `rules_api.md` and a few other pages.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Rule {
     /// Traits, resources and types are never removed: clients and code using them break.
@@ -105,17 +105,17 @@ impl Rule {
             Rule::MovedAcross => {
                 "docs/evolution/rules_api.md#moving-a-resource-across-a-line-break"
             }
-            Rule::Renamed => "docs/evolution/rules_types.md",
+            Rule::Renamed => "docs/evolution/rules.md",
             Rule::GlobalId => "docs/api/addressing.md#global-trait-addressing-compactversion",
-            Rule::Type => "docs/evolution/rules_types.md",
-            Rule::MaxLen => "docs/evolution/rules_types.md#maximum-lengths",
-            Rule::FieldKind => "docs/evolution/rules_types.md#unsized-types",
+            Rule::Type => "docs/evolution/rules.md",
+            Rule::MaxLen => "docs/evolution/rules.md#maximum-lengths",
+            Rule::FieldKind => "docs/evolution/rules.md#unsized-types",
             Rule::Optional => "docs/evolution/rules_api.md#optional-items",
-            Rule::CatchAll => "docs/evolution/rules_types.md#unsized-types",
+            Rule::CatchAll => "docs/evolution/rules.md#unsized-types",
             Rule::Meaning => "docs/evolution/units_by_meaning.md",
-            Rule::Bound => "docs/evolution/rules_types.md#bounds",
+            Rule::Bound => "docs/evolution/rules.md#bounds",
             Rule::Signature => "docs/evolution/rules_api.md#arguments",
-            Rule::VariantRemoved => "docs/evolution/rules_types.md#unsized-types",
+            Rule::VariantRemoved => "docs/evolution/rules.md#unsized-types",
             Rule::Track => "docs/evolution/rules_api.md#attributes-that-only-describe",
         }
     }

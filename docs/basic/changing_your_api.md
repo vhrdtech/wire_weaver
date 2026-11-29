@@ -41,7 +41,7 @@ method before it calls it.
 Most changes you will want are additions like this one. You can add a method, a property, a stream, a type, a field
 at the end of a struct with a default, or a variant at the end of an enum. Removing, reordering or renaming something
 that is already deployed is a break, and so is changing its type.
-[What can change](../evolution/rules_types.md) lists every case.
+[What can change](../evolution/rules.md) lists every case.
 
 ## Two versions in Cargo.toml
 
@@ -149,7 +149,7 @@ With the test in place, each new version of the API follows the same routine:
 - [Your own project](your_own_project.md) starts a project of your own, laid out as the book's examples are.
 - [Versions and wire lines](../evolution/versions.md) explains how a device and a host decide whether they can
   talk, and how one crate holds several lines.
-- [What can change](../evolution/rules_types.md) covers every kind of change to types and APIs.
+- [What can change](../evolution/rules.md) covers every kind of change to types and APIs.
 - [The evolution checker](../evolution/checker_tool.md) covers `ww api check`, `save` and `diff`, hooks and CI.
 - [A host for several wire lines](../evolution/multi_line_host.md) tells the thermometer's later life: three wire
   lines, and one host for all of them.

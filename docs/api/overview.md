@@ -52,7 +52,7 @@ devices that lack them, [observed](../basic/observing.md) without polling, and m
 GPIO, I2C, UART, firmware updates, logs and more.
 
 The API and its types can evolve: newer hosts work with older devices and the other way round, as long as the
-[evolution rules](../evolution/rules_types.md) are followed.
+[evolution rules](../evolution/rules.md) are followed.
 
 ## Numbers are typed
 

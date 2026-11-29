@@ -29,7 +29,7 @@ the generated `<ROOT_TRAIT>_FULL_GID` constant), so publish it to crates.io for 
 name unique enough for internal use.
 
 Its `Cargo.toml` holds two versions. The crate version is Cargo's: normal [SemVer rules](https://semver.org) for
-the Rust API. The [wire version](../evolution/versions.md#declaring-the-wire-version) is what a host and a device decide on when
+the Rust API. The [wire version](../evolution/versions.md#the-wire-version) is what a host and a device decide on when
 they connect: the same line talks, another line is told apart before the first call.
 
 ```toml
@@ -44,5 +44,5 @@ wire = "w0.0"
 A new API starts on `w0.0`, the [design line](../evolution/versions.md#w0-the-design-line), where breaks are accepted
 and no snapshots are kept; its first release moves to `w1.0`.
 
-What counts as a breaking change for each is in the [evolution rules](../evolution/rules_types.md); `ww api check` says
+What counts as a breaking change for each is in the [evolution rules](../evolution/rules.md); `ww api check` says
 which bumps a change needs. More in [Versions and `#[since]`](../evolution/versions.md).

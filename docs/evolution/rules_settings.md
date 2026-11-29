@@ -18,7 +18,7 @@ group gives its two fields slots 0 and 1:
 ```
 
 The store writes each field as a byte blob of its own, tagged with its slot. Any firmware can therefore step over a
-slot it doesn't know, wherever that slot sits. A [sparse struct](rules_types.md#sparse-structs-and-series) on the
+slot it doesn't know, wherever that slot sits. A [sparse struct](rules.md#sparse-structs) on the
 wire can't do that, since a reader there has to know every slot before the last one.
 
 ## Adding and removing fields

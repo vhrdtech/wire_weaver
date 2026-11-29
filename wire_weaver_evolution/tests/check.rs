@@ -629,7 +629,7 @@ pub struct SteerPoint {
     Check::new(c.path()).strict(true).assert();
 }
 
-/// `require_current` alone (the documented `tests/evolution.rs` template, `docs/evolution/checker_tool.md`)
+/// `require_current` alone (the documented `tests/evolution.rs` template, `docs/evolution/checking_every_commit.md`)
 /// does not need a reason: only `strict` opts into that, so external users copying the template aren't forced.
 #[test]
 fn require_current_alone_accepts_a_bare_no_unit_hint() {
@@ -761,7 +761,7 @@ fn both_bumps_named_in_the_verdict() {
         "test_api wire w1.0 -> w1.0 has Api::led_on: arguments added or removed at the end, which needs a new wire \
          revision: w1.1 or later",
         "Bump the wire version in `#[ww_api_root(wire = ..)]` to w1.1 or later",
-        "docs/evolution/versions.md#declaring-the-wire-version",
+        "docs/evolution/versions.md#the-wire-version",
     ] {
         assert!(err.contains(expected), "'{expected}' not in:\n{err}");
     }

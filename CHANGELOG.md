@@ -11,7 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- Book part Evolution in depth: versions and `#[since]`, then rules for data types, APIs and stored settings, each on its own page (DOC-17); see `wire_weaver_evolution`.
+- Book part Evolution in depth rewritten on the temperature logger, with rules, checker and every-commit checks on pages of their own (DOC-17).
 - Book page "On a Pico 2" with the Pico 2's blinky firmware run once on a board; the firmware sets a product name and label (DOC-17); see `examples_mcu/rp2`.
 - Blinky after a change: `blinky_api` 0.1.1 beside 0.1.0, old and new hosts and firmware in one test (DOC-17); see `examples/blinky_evolved`.
 - Book chapter Changing your API on blinky: old and new hosts and firmware, the checker's verdict, a figure (DOC-17); replaces `evolution/overview.md`.

@@ -3,7 +3,7 @@
 ### 📚 Documentation
 
 - A README.
-- Rule links in findings and errors point at the book's split rules pages (`rules_types.md`, `rules_api.md`) and new anchors of `versions.md` and `multi_line_host.md` (DOC-17).
+- Rule and help links in findings and errors point at the rewritten Evolution in depth pages (DOC-17).
 
 ### ⚠️ Breaking
 

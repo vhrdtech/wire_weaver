@@ -31,7 +31,7 @@ The crate's name and version still travel in link setup, for display in logs and
 apart: a host whose client was generated from another API crate is refused. Nothing decides on the crate version's
 numbers.
 
-## Declaring the wire version
+## The wire version
 
 An API crate with one root declares its wire version in its `Cargo.toml`. The thermometer of the Basic part is at the
 first revision of line 1:
@@ -139,7 +139,7 @@ before 1.0 and the major position after. A bigger bump than needed is always acc
 hand for a change of meaning that no checker can see. A wire version never goes back.
 
 The [[evolution checker]] derives both bumps from one comparison, as [The checker](checker_tool.md) shows. The rules
-behind each row are in [Rules for data types](rules_types.md) and [Rules for APIs](rules_api.md).
+behind each row are in [Rules for data types](rules.md) and [Rules for APIs](rules_api.md).
 
 ### Doc comments
 
@@ -181,7 +181,7 @@ bench: any build of it may break any other.
 
 ## Where to go next
 
-* [Rules for data types](rules_types.md) lists which changes of a type keep the wire.
+* [Rules for data types](rules.md) lists which changes of a type keep the wire.
 * [Rules for APIs](rules_api.md) does the same for methods, properties, streams and traits.
 * [The checker](checker_tool.md) reads both versions and tells you which bump a change needs.
 * [Several wire lines](multi_line_host.md) keeps every line of the temperature logger in one crate and one host.

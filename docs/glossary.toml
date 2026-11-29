@@ -325,3 +325,15 @@ name = "wire line"
 forms = ["wire lines"]
 short = "A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several."
 chapter = "../evolution/versions/"
+
+[[term]]
+name = "facade"
+forms = ["facades"]
+short = "An enum over a host's generated clients of several wire lines, which picks the one matching the connected device's line."
+chapter = "../evolution/multi_line_host/"
+
+[[term]]
+name = "generation"
+forms = ["generations"]
+short = "The wire line of a foundation layer (`shrink_wrap`, `ww_framer`, `ww_link`, `ww_client_server`), one byte per layer in the frozen hello of every link."
+chapter = "../evolution/crate_layers/"

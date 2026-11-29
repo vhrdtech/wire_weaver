@@ -5,8 +5,8 @@ level: advanced
 # Changing WireWeaver itself
 
 Your API sits on top of a stack of crates, and every byte it sends is shaped by all of them. This page is for changing
-WireWeaver itself or a `ww_stdlib` crate. An application only needs [what can change](rules_types.md) and
-[versions](versions.md) for its own API crate.
+WireWeaver itself or a `ww_stdlib` crate. An application only needs [Versions and `#[since]`](versions.md) and the rules for
+[data types](rules.md) and [APIs](rules_api.md) for its own API crate.
 
 Every crate in the stack has its own versioning rules, because a change travels differently depending on where it
 is made: a `shrink_wrap` break cascades to every other crate, a framework crate is free to break its Rust API, and
@@ -69,7 +69,7 @@ Therefore:
 ## Layer 2: ww_stdlib
 
 `ww_stdlib` crates are meant to be shared between unrelated projects, so their types end up inside many
-different APIs. Like an API root, each one has a [wire version](versions.md#declaring-the-wire-version) of its own, apart from its
+different APIs. Like an API root, each one has a [wire version](versions.md#the-wire-version) of its own, apart from its
 crate version, declared in its `Cargo.toml`:
 
 ```toml
@@ -83,7 +83,7 @@ and `#[since]` in the crate names its revisions: `ww_board_info`'s `set_reworks`
 the device's wire version of `ww_board_info`, from its introspection data. The same works for any crate without an API
 root whose traits or types cross the wire, and API root crates declare theirs the same way (EVO-31).
 
-* Wire-compatible change (following the [data type](rules_types.md) and [API](rules_api.md#adding-and-removing-resources) rules) -> bump the
+* Wire-compatible change (following the [data type](rules.md) and [API](rules_api.md#adding-and-removing-resources) rules) -> bump the
   wire revision (`w1.2` -> `w1.3`) and mark what was added with it; the crate version takes the compatible position
   (patch before 1.0, minor after) when the Rust API is compatible too.
 * Wire-incompatible change -> bump the wire line (`w2.0`) and the crate's breaking position. Every crate and user API
@@ -143,7 +143,15 @@ batch, and mark as `Wire format:` in the changelog.
 
 ## Layer 4: user API
 
-See [your API's version](versions.md#which-bump-a-change-needs).
+Your API's versions follow [Versions and `#[since]`](versions.md#which-bump-a-change-needs). Below your traits and
+types, the bytes are shaped by the layers above, and three of their versions reach your API:
+
+* **The foundation layers** declare a wire line the same way your API does. Their line is the layer's generation, as
+  the next section explains, and peers on different generations fail before anything evolvable is read.
+* **Standard library crates** have wire lines of their own. A dependency on a new line of one is a new line of your
+  API.
+* **Choices of a firmware image** that are not part of its API travel apart, in `ImageFacts`, as
+  [Rules for APIs](rules_api.md#choices-of-one-firmware-image) describes.
 
 ## Generations from the wire line
 
@@ -182,3 +190,25 @@ So a break of the layer is bumped in one place:
   `hello::tests::frozen_payload_bytes` holds the hello's bytes).
 
 All four are on `w1.0` today, generation 1.
+
+## The hub and version skew
+
+The [ww hub](../transport/hub.md#version-skew-and-handover-srv-30) sits between the devices and programs built with
+different WireWeaver releases. A PC therefore runs programs of several releases against one hub, and the hub adds
+rules of its own:
+
+* **The preamble is frozen.** Its bytes never change. New fields are new trailer entries with a new tag, which a
+  reader that doesn't know them skips. So any client and any hub can exchange their versions and give a clear
+  refusal.
+* **The hub serves its own generations.** A client sends the generations of its link hello in the preamble. The hub
+  serves every client whose link, `shrink_wrap` and API model generations are its own, so a wire-compatible change of
+  any of them is invisible to it. After a breaking one, the hub keeps the previous generation's code for a while and
+  lists it in its window. Programs built before the break keep working through a newer hub until they are rebuilt.
+* **A client outside the window is refused** with its versions and the fix, never served half-way. A client from
+  before the generations is judged by its `ww_link` and `ww_client_server` versions, by Cargo's SemVer rule.
+* **The user API is end to end.** The hub reads only the envelope, never a user API. A change of your API is between
+  the client and the device, as without a hub, and the hub doesn't need rebuilding for it.
+* **`ww_hub_api` evolves like any API crate.** Additions are compatible, since an older hub answers `Unimplemented`;
+  `Hub::info` and `Hub::handover` are frozen.
+* **A newer hub replaces an older one.** A program that can host a newer hub than the running one has it hand over.
+  Only a strictly newer `ww_hub` version replaces an older one, so a PC converges on its newest hub.

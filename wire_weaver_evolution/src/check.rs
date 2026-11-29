@@ -318,7 +318,7 @@ impl Check {
     /// is saved once it moves to `w1.0`, its first release.
     ///
     /// The snapshot of a released version never changes, which this can't know: a pre-commit hook refusing changes to
-    /// committed snapshots of released versions does (docs/evolution/checker_tool.md).
+    /// committed snapshots of released versions does (docs/evolution/checking_every_commit.md).
     pub fn save(&self, force: bool) -> Result<Vec<Saved>, String> {
         if self.is_snapshot() {
             return Err(format!(
@@ -777,7 +777,7 @@ impl Comparison {
         }
         let wire = report.check_wire().err().map(|e| {
             format!(
-                "{e}.\n{} (docs/evolution/versions.md#declaring-the-wire-version).",
+                "{e}.\n{} (docs/evolution/versions.md#the-wire-version).",
                 capitalized(&wire_hint_at(
                     report,
                     &wire_declared_at(self.crate_path.as_deref(), self.root.as_deref())
@@ -967,7 +967,7 @@ fn save_command(crate_path: Option<&Path>) -> String {
 
 /// Whether `crate_path` (an API crate directory, not a snapshot file) has an evolution test of its own: a
 /// `tests/evolution.rs` that calls [Check]. `ww api check` and `ww api save` warn with this when it doesn't, so a
-/// wire break is caught by `cargo test` and a pre-commit hook (docs/evolution/checker_tool.md), not only when
+/// wire break is caught by `cargo test` and a pre-commit hook (docs/evolution/checking_every_commit.md), not only when
 /// someone remembers to run `ww api check` by hand.
 pub fn missing_test_warning(crate_path: &Path) -> Option<String> {
     let test_path = crate_path.join("tests").join("evolution.rs");
@@ -978,7 +978,7 @@ pub fn missing_test_warning(crate_path: &Path) -> Option<String> {
     }
     Some(format!(
         "no {} calling wire_weaver_evolution::Check: add the wire_weaver_evolution dev-dependency and this test \
-         (docs/evolution/checker_tool.md), so a wire break is caught by `cargo test`, not only by `ww api check` \
+         (docs/evolution/checking_every_commit.md), so a wire break is caught by `cargo test`, not only by `ww api check` \
          run by hand",
         test_path.display()
     ))
@@ -1314,7 +1314,7 @@ impl NoSnapshot {
             };
             return Err(format!(
                 "no snapshot of {version} in {}{previous}, and the current version's snapshot is required.\nSave \
-                 it with {} and commit {SNAPSHOTS_DIR}/ (see docs/evolution/checker_tool.md).",
+                 it with {} and commit {SNAPSHOTS_DIR}/ (see docs/evolution/checking_every_commit.md).",
                 self.dir.display(),
                 save_command(self.crate_path.as_deref())
             ));
@@ -1334,7 +1334,7 @@ impl NoSnapshot {
         };
         Err(format!(
             "{found}, and strict mode needs one to check the crate against.\nRecord the released version with \
-             {save} and commit {SNAPSHOTS_DIR}/ (see docs/evolution/checker_tool.md)."
+             {save} and commit {SNAPSHOTS_DIR}/ (see docs/evolution/checking_every_commit.md)."
         ))
     }
 }

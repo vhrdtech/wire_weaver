@@ -2,18 +2,65 @@
 level: advanced
 ---
 
-# Finding snapshots
+# Snapshots
+
+A [[snapshot]] is the API of one crate version, saved as a file. The checker compares a crate with its snapshots, and
+a host uses them to put back the definitions a device leaves out of its introspection data. This chapter explains
+what a snapshot holds, how its files are named, and where a host looks for one.
+
+## Saving a snapshot
+
+`ww api save` writes the snapshot of the version in `Cargo.toml` into the crate's `api_snapshots/`, and never touches
+an older version's. It refreshes the current version's file when the source changed since. Before it saves, it runs
+the check against the previous version's snapshot and refuses when the version is not bumped enough; `--force` saves
+anyway. So in a crate that keeps a snapshot of every released version, each new snapshot is checked against the one
+before.
+
+A snapshot lists traits and types by their definitions, not by where the source declares them. Moving a type into a
+`pub mod` and re-exporting it at the same path, or declaring items in another order, gives the same snapshot. The
+traits, types and dependency crates appear in one canonical order: that of first use from the traits, then the types
+nothing uses. The items of a trait, the fields of a struct and the variants of an enum keep the source's order, since
+that order is the API. A snapshot saved in another order still compares as `no changes`, and the next `ww api save`
+writes it once more in canonical order (`reformatted`).
+
+## File names
+
+A crate with one API root keeps one file per version, named after the crate and its version:
+`blinky_api_0_1_0.ron`. A crate with several roots, one per wire line, keeps a file per root instead. Its name adds
+the root's module path, its trait and its wire version, as the temperature logger's files show:
+
+```text
+thermo_api_2_1_0.wire_v1.Thermo@w1.1.ron
+thermo_api_2_1_0.wire_v2.Thermo@w2.0.ron
+thermo_api_4_0_0.wire_v1.Thermo@w1.2.removed
+```
+
+The figure in [Several wire lines](multi_line_host.md#the-temperature-loggers-lines) is drawn from these names. A
+root's file follows a few rules:
+
+* It holds the root and the traits and types the root reaches. A shared type that no root uses is in none of them.
+* `#[since = "w1.2, w2.1"]` on a shared item is recorded as the revision of the file's own line.
+* A root that didn't change since its previous snapshot gets no new file: the older one stays its latest. A doc
+  comment changed counts as a change.
+* A crate that had one root and now has several keeps its older whole-crate files. Each counts as an earlier snapshot
+  of the root on the same line with the same trait name.
+* A root with no earlier snapshot is saved unchecked. When the crate has older snapshots, `ww api save` warns, since
+  a root that was renamed or moved matches none of them by name.
+* A root that leaves the crate gets a `.removed` file, a one-line record of the version that retired it.
+* A root on the [[design line]] gets no file at all.
+
+A root's file checked by itself, or given to `--against`, is compared with that root alone.
+
+## Finding the definitions of a dependency
 
 A device does not send the definitions of the traits and types it takes from other crates. Its introspection data
 names each one by the crate, the crate's version, the item's name and a signature, and leaves the definition out
-(`SkippedFullVersion` in the model). That keeps the data small: ww_stdlib's `examples/all_gpio_api` goes from 4363 to 72 bytes.
-A host has to find those definitions again. This page explains where it looks, what it trusts, and what happens when
-nothing is found.
+(`SkippedFullVersion` in the model). That keeps the data small: ww_stdlib's `examples/all_gpio_api` goes from 4363 to
+72 bytes. A host has to find those definitions again, from the dependency's snapshot.
 
-The source of every definition is a snapshot, the file `ww api save` writes into a crate's `api_snapshots/`
-(`<crate>_<major>_<minor>_<patch>.ron`, see [the evolution checker](checker_tool.md)). Every crate keeps its own
-snapshots in its own repository: `ww_tap`, `ww_link`, `ww_timebase` and `ww_client_server` in this one
-(`just save-snapshots`), the base crates in ww_base, the standard library's in ww_stdlib, `exact_units` in its own. There is no central copy.
+Every crate keeps its own snapshots in its own repository: `ww_tap`, `ww_link`, `ww_timebase` and `ww_client_server`
+in this one (`just save-snapshots`), the base crates in ww_base, the standard library's in ww_stdlib, `exact_units` in
+its own. There is no central copy.
 
 ## The chain
 
@@ -150,3 +197,9 @@ the property, return value or stream item: the crate, its version, the type's na
 
 Python gets a `ww.Opaque` object with the same fields. Sending a value into such a type is refused with the same
 message. A device never sends an opaque value: it exists on the host only.
+
+## Where to go next
+
+* [Units by meaning](units_by_meaning.md) shows how the checker compares the units, scales and origins in snapshots.
+* [Inside the checker](inside_the_checker.md#snapshots-and-signatures) explains the signatures that every definition
+  in a snapshot carries.

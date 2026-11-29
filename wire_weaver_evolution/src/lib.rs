@@ -1,6 +1,6 @@
 //! Evolution checker: compares a crate's traits and types with a snapshot of an earlier version of the same crate
 //! (saved by `ww api save`), and tells which version position has to be bumped, following
-//! [evolution rules](https://github.com/vhrdtech/wire_weaver/blob/master/docs/evolution/rules_types.md).
+//! [evolution rules](https://github.com/vhrdtech/wire_weaver/blob/master/docs/evolution/rules.md).
 //!
 //! * Breaking position (minor before 1.0, major after): a trait, resource or type is removed or renamed, a resource or
 //!   type can't be used with the other version anymore in either direction (e.g. a field without `#[default]` is added,

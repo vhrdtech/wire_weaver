@@ -2942,6 +2942,13 @@ Unicast Data0 to one node over the same bus is TR-6.
   output numbers, versions, `crate@version`, hashes and error labels. Every file a rewritten page names is a file
   link with a card (`vhrd_zensical.code_refs`, REFS-1), and `code_refs` indexes the thermometer's crates beside the
   framework's. `docs/levels.md` tells readers and writers; chapter 1.12 uses both.
+- 🚧 **DOC-21 Book figures in the page's scheme**: every figure is an SVG inlined into its page in a
+  `<figure class="vz-figure">` with a caption, drawn in the classes of the kit's `vz-figures.css` (accent the brand
+  red, `docs/stylesheets/vhrd.css`), so it follows the light and dark scheme. Hand-drawn figures live in
+  `docs/figures/` (logos stay in `docs/assets/`); generated ones are drawn by `book_outputs::svg::Svg`. The kit's
+  `vz check` fails a figure shown as an image, with a colour or font, or without a label; `[figure_waivers]` in
+  `book_checks.toml` lists the hand-drawn figures not redrawn yet and only shrinks. Done: the call path and the four
+  generated figures; open: the remaining hand-drawn figures.
 - 🚧 **DOC-17 Book chapters built on the examples** — each chapter runs on one example device, shows code only as
   includes of marked sections of compiled sources, and shows output (a `ww` transcript, a Python run) written by a
   golden test into `docs/generated/`. Done: Basic 1.1 to 1.4, "Your data on the wire"

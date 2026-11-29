@@ -83,17 +83,55 @@ The label starts at the first word that isn't only `0` and `1`, and it may hold 
 
 ## Figures
 
-A chapter has a figure for each mechanism it explains, placed right after the sentence that needs it.
+A chapter has a figure for each mechanism it explains, placed right after the sentence that needs it. Every figure
+follows the page's light or dark scheme and has one look across the book: the same font as the text, the same
+lines, and the same few colours.
 
-- A figure drawn by hand is an SVG in `docs/assets/`, with a `<title>` and a `<desc>` that say in words what it
-  shows.
-- A figure drawn from data, such as a timeline of a test's run or a chart of measured sizes, is written by the test
-  that makes the data into `docs/generated/`. A stale figure then fails `just test` like a stale transcript.
+### How a figure gets its colours
 
-A generated figure is included inline, inside a `<figure>` element, with a snippet line of its own:
+A figure is an SVG inlined into the page, not shown as an image. Its elements carry classes from the figure
+stylesheet `vz-figures.css`, never a colour or a font. The stylesheet maps each class to a colour of the current
+scheme, so switching the page to dark mode redraws every figure in dark colours. For example, a line drawn as
+`<path d="M10 20 H90" class="line"/>` is near black on the light page and near white on the dark one.
+
+| Class | Draws |
+|---|---|
+| `line`, `thin`, `dash` | a line in the text colour, a thinner grey one, and either dashed |
+| `accent-line`, `accent` | the line or the text a figure is about, in the book's red |
+| `head` (with `line` or `accent-line`) | a filled arrow head in that line's colour |
+| `faint`, `hollow`, `ink` | a light background area, a circle with a page-coloured fill, a shape in the text colour |
+| `blue`, `green`, `purple`, `amber`, `teal` | a shape filled, a path stroked, or text written in that colour |
+| `tint-blue`, `tint-amber`, ... | a pale area of that colour behind text |
+| `strong`, `small`, `soft`, `mono` | bold text, smaller text, grey text, code font |
+
+The root element is `<svg class="vz-svg" ... role="img" aria-label="...">`. The label says in words what the figure
+shows, for a reader who cannot see it.
+
+### Hand-drawn and generated figures
+
+A figure drawn by hand is an SVG file in `docs/figures/`; `docs/figures/call_path.svg` is the model to copy. A
+figure drawn from data, such as a timeline of a test's run or a chart of measured sizes, is written into
+`docs/generated/` by the test that makes the data. That test draws with `book_outputs::svg::Svg`, which writes
+classes only. A stale generated figure then fails `just test` like a stale transcript.
+
+Logos and icons stay in `docs/assets/`: they keep their own colours in both schemes.
+
+### Placing a figure on a page
+
+A figure goes into a `<figure>` element with the class `vz-figure`, followed by a caption that says what to look at:
 
 ```text
-<figure>
-;--8<-- "docs/generated/compare_wire_formats/wire_sizes.svg"
+<figure class="vz-figure" markdown="0">
+;--8<-- "docs/figures/call_path.svg"
+<figcaption>One call of <code>set_led(true)</code> and its reply.</figcaption>
 </figure>
 ```
+
+The attribute `markdown="0"` keeps the SVG and the caption as they are; write the caption in HTML, such as `<code>`.
+
+### The check
+
+`just book-check` fails an SVG that a page includes when it is shown as an image instead of inlined, when it names
+a colour or a font, or when it has no label. A figure that is not redrawn yet is listed under `[figure_waivers]` in
+`book_checks.toml`, with the reason. The list only shrinks: a waived figure that passes the check fails it, so its
+waiver is removed with the redraw.

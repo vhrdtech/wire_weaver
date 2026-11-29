@@ -1,0 +1,19 @@
+profile fw-3 (Cortex-M3 under QEMU)
+
+instructions per operation, warm run (the cold run in brackets)
+case                                  plain                  Fixed Fixed/plain
+struct encode                 133.0 (133.0)          133.0 (133.0)     1.00x
+struct decode                 184.4 (184.4)          184.4 (184.4)     1.00x
+Series encode                   82.2 (82.2)            82.2 (82.2)     1.00x
+Series decode                 477.6 (477.6)          477.6 (477.6)     1.00x
+range check                       6.4 (6.4)              6.4 (6.4)     1.00x
+
+flash of the whole image (code, read-only data, vector table): 19722 bytes with the plain cases only, 19802 with the Fixed cases only (+80)
+
+own code and stack frame per function of the full build (folded: the linker merged it with its twin; a callee outside the function is not counted)
+function                flash plain    flash Fixed    stack plain    stack Fixed
+check                        folded            174         folded             16
+decode                          238            238             64             64
+encode                          204            204             72             72
+series_decode                   470            470            224            224
+series_encode                   930            930            128            128

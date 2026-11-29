@@ -6386,6 +6386,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6437,14 +6445,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../cli/" class="md-nav__link">
+      <a href="../../advanced/choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -6464,14 +6472,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../../python_advanced/" class="md-nav__link">
+      <a href="../../advanced/ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -9330,6 +9446,10 @@ a <code>&lt;name&gt;</code> crate with the host client using it (see <a href="..
 <td>A sensor with units, properties, an observed value, a stream and a sink; one server for the simulated device and the firmware</td>
 </tr>
 <tr>
+<td><code>capture_api</code>, <code>capture</code></td>
+<td>A logic analyzer: a reliable recording that loses nothing, counted edges that say what was missed, and a supply voltage observed sample by sample</td>
+</tr>
+<tr>
 <td><code>bench_supply_api</code>, <code>bench_supply</code></td>
 <td>Output channels with voltage and current limits, an output switch that refuses, and a <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/bench_supply_py">pytest bench</a> through the ww hub</td>
 </tr>
@@ -9417,7 +9537,7 @@ the repository's Cargo workspace, and built from its own directory.</p>
 <p>A firmware short of flash or RAM for code: linker relaxation on <abbr title="reduced instruction set computer">RISC</abbr>-V saves about 10 %, and on very small
 targets a byte-wise <code>memcpy</code> about 320 bytes, with downsides, see
 <a href="../../serdes/code_size/#build-settings">code size on small CPUs</a>.</p>
-<p>A connected device can be inspected with the <a href="../../cli/">command line tool</a>: <code>ww list</code>, then <code>ww introspect</code>.</p>
+<p>A connected device can be inspected with the <a href="../../basic/command_line/">command line tool</a>: <code>ww list</code>, then <code>ww introspect</code>.</p>
 
 
 
@@ -9510,7 +9630,7 @@ targets a byte-wise <code>memcpy</code> about 320 bytes, with downsides, see
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795933432">wire_weaver 0.6.0 · 61b13c6 · built 2026-11-29 06:23 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933981">wire_weaver 0.6.0 · 5866e0e · built 2026-11-29 06:33 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -77,6 +77,12 @@ short = "The set of wire-format cases with their exact bytes that every implemen
 chapter = "../serdes/conformance/"
 
 [[term]]
+name = "counted stream"
+forms = ["counted streams"]
+short = "A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing."
+chapter = "../advanced/python_streams/"
+
+[[term]]
 name = "credit sink"
 forms = ["credit sinks"]
 short = "A sink with flow control: the device grants credit, and the host sends no more than the credit allows."
@@ -98,6 +104,11 @@ chapter = "../basic/pico2/"
 name = "device contract"
 short = "The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication."
 chapter = "../std_library/device_info/"
+
+[[term]]
+name = "device selection"
+short = "The settings that name the device `ww` connects to, from its flags, the environment and a project's `ww.toml`."
+chapter = "../advanced/choosing_a_device/"
 
 [[term]]
 name = "dimension"
@@ -303,6 +314,12 @@ name = "recording"
 forms = ["recordings"]
 short = "A labelled span of the log of a recorder."
 chapter = "../std_library/ww_recorder/"
+
+[[term]]
+name = "reliable stream"
+forms = ["reliable streams"]
+short = "A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect."
+chapter = "../advanced/python_streams/"
 
 [[term]]
 name = "ring buffer"

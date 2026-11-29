@@ -6577,6 +6577,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6631,14 +6639,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../cli/" class="md-nav__link">
+      <a href="../choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -6658,14 +6666,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../../python_advanced/" class="md-nav__link">
+      <a href="../ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -9683,7 +9799,7 @@
 </span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="p">.</span><span class="nf">clone</span><span class="p">();</span>
 </span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">steering</span><span class="p">.</span><span class="nf">phase</span><span class="p">(),</span><span class="w"> </span><span class="nc">Phase</span><span class="p">::</span><span class="nc">Steering</span><span class="p">);</span>
 </span></code></pre></div>
-<p>To switch the steering off, call <code>ClientConfig::clock_sync(false)</code> or set <code>WW_CLOCK_SYNC=off</code>. A program that steers a device through the <a href="../../transport/hub/#clock-sync-in-the-hub-srv-31">ww hub</a> does not steer it directly, because the hub is the one steerer for the devices it holds.</p>
+<p>To switch the steering off, call <code>ClientConfig::clock_sync(false)</code> or set <code>WW_CLOCK_SYNC=off</code>. A program that steers a device through the <a href="../hub_clock_sync/">ww hub</a> does not steer it directly, because the hub is the one steerer for the devices it holds.</p>
 <p>A device follows one steerer at a time. Each point carries the identity of its sender: a random identifier, the host, the program and the process. While the followed steerer keeps sending, the points of another one are only noted and appear in <code>SyncStatus::noted</code>. The next steerer takes over when the first has been quiet for the holdover time of the device. A host can therefore see whether it is the steerer that is followed.</p>
 <h2 id="watching-it-with-ww">Watching it with ww<a class="headerlink" href="#watching-it-with-ww" title="Permanent link">&para;</a></h2>
 <p>The command <a href="../../cli_reference/#ww-sync"><code>ww sync</code></a> keeps several devices steered and shows how well they follow, with the residual offset of each against the host. The residual is the device's shared time minus the host's <abbr title="Coordinated Universal Time">UTC</abbr> at the middle of a round trip. <code>ww sync</code> also shows who steers each device and whether a second steerer is only noted.</p>
@@ -9786,7 +9902,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795933432">wire_weaver 0.6.0 · 61b13c6 · built 2026-11-29 06:23 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933981">wire_weaver 0.6.0 · 5866e0e · built 2026-11-29 06:33 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6544,6 +6544,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6598,14 +6606,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../cli/" class="md-nav__link">
+      <a href="../choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -6625,14 +6633,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../../python_advanced/" class="md-nav__link">
+      <a href="../ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -9467,7 +9583,7 @@ reads a bus another program holds, and lists the claims through the hub's own AP
 <a href="../hub_reaching/">Reaching devices through the hub</a>.</p>
 <h2 id="connecting-by-key">Connecting by key<a class="headerlink" href="#connecting-by-key" title="Permanent link">&para;</a></h2>
 <p><code>connect()</code> takes <code>hub_device</code>, a <a aria-describedby="vz-card-term-device-key-8fb874" class="vz-ref vz-term" data-vz-card="vz-card-term-device-key-8fb874" href="/glossary/#term-device-key">device key</a> straight through the hub, in addition to the usual filters. The
-monitor in <a aria-describedby="vz-card-file-examples-shared-bench-py-monitor-py-7e1e05" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-shared-bench-py-monitor-py-7e1e05" href="https://github.com/vhrdtech/wire_weaver/blob/61b13c62830be037a8b4daad9c739540269e32d1/examples/shared_bench_py/monitor.py"><code>examples/shared_bench_py/monitor.py</code></a> connects to the bench with the key that <code>shared_bench_sim</code>
+monitor in <a aria-describedby="vz-card-file-examples-shared-bench-py-monitor-py-7e1e05" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-shared-bench-py-monitor-py-7e1e05" href="https://github.com/vhrdtech/wire_weaver/blob/5866e0e7f48e5792fa7fc3b9c919bc21a2bdcd53/examples/shared_bench_py/monitor.py"><code>examples/shared_bench_py/monitor.py</code></a> connects to the bench with the key that <code>shared_bench_sim</code>
 printed:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">dev</span> <span class="o">=</span> <span class="n">ww</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">hub_device</span><span class="o">=</span><span class="n">key</span><span class="p">)</span>
 </span></code></pre></div>
@@ -9531,7 +9647,7 @@ claim it takes refuses its own calls too.</p>
 <li><a href="../hub_claims/">Claims</a>: what the sweep's claim refuses and what it leaves open.</li>
 <li><a href="../hub_handover/">Handover</a>: what happens to a notebook's connection when the hub restarts.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-shared-bench-py-monitor-py-7e1e05" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/61b13c62830be037a8b4daad9c739540269e32d1/examples/shared_bench_py/monitor.py">examples/shared_bench_py/monitor.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;A monitor of the shared bench from Python, through the ww hub: reads bus 0 while another program holds it, sends</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-shared-bench-py-monitor-py-7e1e05" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/5866e0e7f48e5792fa7fc3b9c919bc21a2bdcd53/examples/shared_bench_py/monitor.py">examples/shared_bench_py/monitor.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;A monitor of the shared bench from Python, through the ww hub: reads bus 0 while another program holds it, sends</span>
 <span class="sd">on bus 1, and lists the claims on the device.</span>
 
 <span class="sd">Run the simulated fixture first (`cargo run -p shared_bench --example shared_bench_sim`), then</span>
@@ -9547,7 +9663,7 @@ claim it takes refuses its own calls too.</p>
     <span class="c1"># --8&lt;-- [start:connect]</span>
     <span class="n">dev</span> <span class="o">=</span> <span class="n">ww</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">hub_device</span><span class="o">=</span><span class="n">key</span><span class="p">)</span>
     <span class="c1"># --8&lt;-- [end:connect]</span>
-</code></pre></div></div><div class="vz-card-more">24 more lines in the source</div><div class="vz-card-where">examples/shared_bench_py/monitor.py:1-40</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/61b13c62830be037a8b4daad9c739540269e32d1/examples/shared_bench_py/monitor.py">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div></div>
+</code></pre></div></div><div class="vz-card-more">24 more lines in the source</div><div class="vz-card-where">examples/shared_bench_py/monitor.py:1-40</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/5866e0e7f48e5792fa7fc3b9c919bc21a2bdcd53/examples/shared_bench_py/monitor.py">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div></div>
 
 
 
@@ -9640,7 +9756,7 @@ claim it takes refuses its own calls too.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795933432">wire_weaver 0.6.0 · 61b13c6 · built 2026-11-29 06:23 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933981">wire_weaver 0.6.0 · 5866e0e · built 2026-11-29 06:33 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

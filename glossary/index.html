@@ -6386,6 +6386,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6437,14 +6445,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../cli/" class="md-nav__link">
+      <a href="../advanced/choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -6464,14 +6472,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../python_advanced/" class="md-nav__link">
+      <a href="../advanced/ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -9146,6 +9262,8 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-conformance-corpus"><strong>conformance corpus</strong>: The set of wire-format cases with their exact bytes that every implementation (the derive, the dynamic client, Python and C) must reproduce. <a href="../../serdes/conformance/">More</a></p>
 
+<p class="vz-gloss" id="term-counted-stream"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing. <a href="../../advanced/python_streams/">More</a></p>
+
 <p class="vz-gloss" id="term-credit-sink"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows. <a href="../../api/credit_sinks/">More</a></p>
 
 <p class="vz-gloss" id="term-datagram"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it. <a href="../../basic/udp/">More</a></p>
@@ -9155,6 +9273,8 @@ links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-device-contract"><strong>device contract</strong>: The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication. <a href="../../std_library/device_info/">More</a></p>
 
 <p class="vz-gloss" id="term-device-key"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>. <a href="../../advanced/hub_sharing/">More</a></p>
+
+<p class="vz-gloss" id="term-device-selection"><strong>device selection</strong>: The settings that name the device <code>ww</code> connects to, from its flags, the environment and a project's <code>ww.toml</code>. <a href="../../advanced/choosing_a_device/">More</a></p>
 
 <p class="vz-gloss" id="term-device-tunnel"><strong>device tunnel</strong>: A program's connection to a device through the hub, which to the program is the device itself. <a href="../../advanced/hub_tunnels/">More</a></p>
 
@@ -9233,6 +9353,8 @@ links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-recorder"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip. <a href="../../std_library/ww_recorder/">More</a></p>
 
 <p class="vz-gloss" id="term-recording"><strong>recording</strong>: A labelled span of the log of a recorder. <a href="../../std_library/ww_recorder/">More</a></p>
+
+<p class="vz-gloss" id="term-reliable-stream"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect. <a href="../../advanced/python_streams/">More</a></p>
 
 <p class="vz-gloss" id="term-ring-buffer"><strong>ring buffer</strong>: A fixed region of memory that one side writes and the other reads, wrapping around at its end; RTT's channels are two of them. <a href="../../basic/rtt/">More</a></p>
 
@@ -9369,7 +9491,7 @@ links here; "More" leads to the chapter that explains it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795933432">wire_weaver 0.6.0 · 61b13c6 · built 2026-11-29 06:23 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933981">wire_weaver 0.6.0 · 5866e0e · built 2026-11-29 06:33 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

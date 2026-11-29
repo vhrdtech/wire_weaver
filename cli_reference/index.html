@@ -6386,6 +6386,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6437,14 +6445,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../cli/" class="md-nav__link">
+      <a href="../advanced/choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -6464,14 +6472,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../python_advanced/" class="md-nav__link">
+      <a href="../advanced/ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -7587,6 +7703,28 @@
       On this page
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-ww-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where <code>ww</code> comes from
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#commands-at-a-glance" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Commands at a glance
+      </span>
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#ww-list" class="md-nav__link">
@@ -9459,6 +9597,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#where-ww-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where <code>ww</code> comes from
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#commands-at-a-glance" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Commands at a glance
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ww-list" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -9840,9 +10000,131 @@
 
 
 <h1 id="command-reference">Command reference<a class="headerlink" href="#command-reference" title="Permanent link">&para;</a></h1>
-<p>Every <code>ww</code> command with its options. Start with the <a href="../cli/">command line tool</a> page: installation, the first
-session with a device, and the device selection flags all commands share. <code>ww help &lt;command&gt;</code> or
-<code>ww &lt;command&gt; --help</code> prints the options of the installed version.</p>
+<p>Every <code>ww</code> command with its options. <a href="../basic/command_line/">From the command line</a> installs <code>ww</code> and runs its
+first commands, and <a href="../advanced/choosing_a_device/">Choosing a device</a> describes the flags that the commands share.
+<code>ww help &lt;command&gt;</code> or <code>ww &lt;command&gt; --help</code> prints the options of the installed version.</p>
+<h2 id="where-ww-comes-from">Where <code>ww</code> comes from<a class="headerlink" href="#where-ww-comes-from" title="Permanent link">&para;</a></h2>
+<p>The <code>ww</code> program lives in the <a href="https://github.com/vhrdtech/ww_tools">vhrdtech/ww_tools</a> repository, with its recipes.
+It links the generic commands, the commands of the standard library (<code>ww_std_cli</code>), <code>ww logring</code> and <code>ww chunky</code>.
+The wire_weaver repository holds the library of the generic commands, <code>wire_weaver_cli</code>. In a checkout of it,
+<code>cargo ww &lt;args&gt;</code> runs the generic commands only, which is useful when you change that library.</p>
+<div class="admonition note">
+<p class="admonition-title">Linux permissions</p>
+<p>Listing devices works without any setup. Opening one, as <code>introspect</code> or <code>info</code> does, needs read and write access
+to its file under <code>/dev/bus/usb</code>, usually granted to your user with a udev rule. See <a href="../basic/usb/#limits">USB</a>.</p>
+</div>
+<h2 id="commands-at-a-glance">Commands at a glance<a class="headerlink" href="#commands-at-a-glance" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Needs a device</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#ww-list"><code>ww list</code></a></td>
+<td>no (not opened)</td>
+<td>Lists the connected devices that fit the device selection</td>
+</tr>
+<tr>
+<td><a href="#ww-introspect"><code>ww introspect</code></a></td>
+<td>yes</td>
+<td>Prints the device's resource tree from its introspection data</td>
+</tr>
+<tr>
+<td><a href="#ww-call"><code>ww call</code></a></td>
+<td>yes</td>
+<td>Calls a method, reads a property or writes one</td>
+</tr>
+<tr>
+<td><a href="#ww-api"><code>ww api</code></a></td>
+<td>no</td>
+<td>Works from an API crate's source: tree, AST, server scaffold, snapshots</td>
+</tr>
+<tr>
+<td><a href="#ww-observe"><code>ww observe</code></a></td>
+<td>yes</td>
+<td>Observes the <code>+observe</code> properties of a trait level</td>
+</tr>
+<tr>
+<td><a href="#ww-explain"><code>ww explain</code></a></td>
+<td>no</td>
+<td>Shows which bits of a buffer hold which value</td>
+</tr>
+<tr>
+<td><a href="#ww-usb-loopback"><code>ww usb-loopback</code></a></td>
+<td>yes, any API</td>
+<td>Runs link loopback and throughput tests</td>
+</tr>
+<tr>
+<td><a href="#ww-dfu"><code>ww dfu</code></a></td>
+<td>yes, any API</td>
+<td>Updates firmware through the <code>ww_dfu</code> traits</td>
+</tr>
+<tr>
+<td><a href="#ww-dfu-rp"><code>ww dfu rp</code></a></td>
+<td>a boot <abbr title="read-only memory">ROM</abbr></td>
+<td>RP2040 and RP2350 in BOOTSEL mode: list, flash, reboot</td>
+</tr>
+<tr>
+<td><a href="#ww-dfu-stm32"><code>ww dfu stm32</code></a></td>
+<td>a boot <abbr title="read-only memory">ROM</abbr></td>
+<td>The STM32 system bootloader: list, layout, flash, read, erase</td>
+</tr>
+<tr>
+<td><a href="#ww-counters"><code>ww counters</code></a></td>
+<td>yes, any API</td>
+<td>Reads, watches and resets the device's counters</td>
+</tr>
+<tr>
+<td><a href="#ww-sync"><code>ww sync</code></a></td>
+<td>yes, with <code>Clock</code></td>
+<td>Keeps the clocks of several devices on the host's time</td>
+</tr>
+<tr>
+<td><a href="#ww-hub"><code>ww hub</code></a></td>
+<td>no</td>
+<td>Shows and steers the hub, and says who holds a device</td>
+</tr>
+<tr>
+<td><a href="#ww-info"><code>ww info</code></a></td>
+<td>yes, any API</td>
+<td>Shows what the device is: firmware, board, ids, label, last reset</td>
+</tr>
+<tr>
+<td><a href="#ww-report"><code>ww report</code></a></td>
+<td>yes, any API</td>
+<td>Writes a bug report: information, counters, stored log, crash</td>
+</tr>
+<tr>
+<td><a href="#ww-board"><code>ww board</code></a></td>
+<td>yes, with <code>BoardInfo</code></td>
+<td>Records the rework done on a board</td>
+</tr>
+<tr>
+<td><a href="#ww-pins"><code>ww pins</code></a></td>
+<td>yes, with <code>PinDiag</code></td>
+<td>Tests pins for shorts and pulls</td>
+</tr>
+<tr>
+<td><a href="#ww-elf"><code>ww elf</code></a></td>
+<td>no</td>
+<td>Keeps the directory of firmware <abbr title="Executable and Linkable Format">ELF</abbr> files</td>
+</tr>
+<tr>
+<td><a href="#ww-settings"><code>ww settings</code></a></td>
+<td>no</td>
+<td>Decodes a flash dump of a settings store</td>
+</tr>
+<tr>
+<td><a href="#ww-config"><code>ww config</code></a></td>
+<td>no</td>
+<td>Shows or saves the device selection of a project's <code>ww.toml</code></td>
+</tr>
+</tbody>
+</table>
 <h2 id="ww-list"><code>ww list</code><a class="headerlink" href="#ww-list" title="Permanent link">&para;</a></h2>
 <p>Lists devices reporting a WireWeaver API id, without opening them: the information comes from USB string
 descriptors (see <a href="../transport/usb/">USB</a>), so it works even while another application is connected to the device.</p>
@@ -9857,7 +10139,7 @@ descriptors (see <a href="../transport/usb/">USB</a>), so it works even while an
   show it without connecting; <code>ww info</code> does, once the link is set up.</li>
 <li><code>LABEL</code>: user label set by the firmware, if any.</li>
 </ul>
-<p>Only devices matching the <a href="../cli/#device-selection">device selection</a> are shown, so <code>ww list</code> is also the way to check
+<p>Only devices matching the <a href="../advanced/choosing_a_device/#the-filters">device selection</a> are shown, so <code>ww list</code> is also the way to check
 what a set of filters (or a <code>ww.toml</code>) selects. When some of the filters come from <code>ww.toml</code>, a note saying so is
 printed to stderr.</p>
 <table>
@@ -9878,7 +10160,7 @@ printed to stderr.</p>
 </tr>
 <tr>
 <td><code>--probes</code></td>
-<td>List debug probes for <a href="../cli/#through-a-debug-probe-rtt"><code>--rtt</code></a> instead, with who holds each (also when <code>--rtt</code> is given)</td>
+<td>List debug probes for <a href="../advanced/other_connections/#through-a-debug-probe"><code>--rtt</code></a> instead, with who holds each (also when <code>--rtt</code> is given)</td>
 </tr>
 </tbody>
 </table>
@@ -10150,7 +10432,7 @@ crate's re-export is only resolved for the ones <code>wire_weaver</code> re-expo
 with a workspace-inherited version can't be loaded.</p>
 <h2 id="ww-observe"><code>ww observe</code><a class="headerlink" href="#ww-observe" title="Permanent link">&para;</a></h2>
 <p>Observes a trait level's <code>+observe</code> properties (<a href="../api/observing/">Observing properties</a>) from introspection
-alone, no generated code needed (TOOL-11, the same dynamic client <a href="../python_advanced/#observing">Python</a> uses):</p>
+alone, no generated code needed (TOOL-11, the same dynamic client <a href="../advanced/python_observing/">Python</a> uses):</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>$ ww observe motor --rate 10
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>observing motor (3 properties): speed, current, position
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>budget: 20.0 kB/s
@@ -11142,7 +11424,7 @@ alias and board role, the point, its level, state and caps, and what the last ke
 every bank (arrays by their valid indices) is a point, named as its capabilities name it or by bank and index
 (<code>PA3</code>), with the bank as its group. A pin's mode and pull are saved when it is first set and put back on release;
 the device's <abbr title="general-purpose input and output">GPIO</abbr> has no board rules, so nothing stops a drive the board can't take: that is what <code>PinDiag</code> is for.
-Both work over whatever link <code>ww</code> connects through: USB, UDP, WebSocket, or <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> through a debug probe (<a href="../cli/#through-a-debug-probe-rtt"><code>--rtt CHIP</code></a>), as on the Nucleo-64 boards, whose only USB is the ST-LINK.</p>
+Both work over whatever link <code>ww</code> connects through: USB, UDP, WebSocket, or <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> through a debug probe (<a href="../advanced/other_connections/#through-a-debug-probe"><code>--rtt CHIP</code></a>), as on the Nucleo-64 boards, whose only USB is the ST-LINK.</p>
 <p>The preset is a board description of boardmap (embedded_bedrock's <code>bedrock_board</code>), read as it is: from it <code>ww</code>
 takes <code>[board] name</code> and <code>geometry</code>, the connectors of <code>[[view.connector]]</code> (<code>ref</code>, <code>label</code>), <code>[aliases]</code> and
 <code>[pins]</code> (<code>role</code> free, shared, taken or function; <code>short</code>; <code>note</code>), and leaves the rest to boardmap. The pads, their
@@ -11209,7 +11491,7 @@ error. <code>--format json</code> gives the same information as JSON instead.</p
 (<code>ww udev | sudo tee /etc/udev/rules.d/70-ww_device.rules</code>), but not implemented yet (TOOL-37): the command stops
 with an error saying so. Until then write the rule by hand, see <a href="../transport/usb/">USB</a>.</p>
 <h2 id="ww-config"><code>ww config</code><a class="headerlink" href="#ww-config" title="Permanent link">&para;</a></h2>
-<p>Manages the <a href="../cli/#project-config-wwtoml">project config file</a>:</p>
+<p>Manages the <a href="../advanced/ww_toml/">project config file</a>:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>ww<span class="w"> </span>config<span class="w"> </span>save<span class="w"> </span>--api<span class="w"> </span>blinky_api@^0.1<span class="w"> </span>--serial<span class="w"> </span>4B333720<span class="w">  </span><span class="c1"># write flags into ww.toml (comments are kept)</span>
 </span><span id="__span-37-2"><a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a>ww<span class="w"> </span>config<span class="w"> </span>show<span class="w">                                         </span><span class="c1"># resolved selection and where each setting comes from</span>
 </span><span id="__span-37-3"><a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a>ww<span class="w"> </span>config<span class="w"> </span><span class="nb">unset</span><span class="w"> </span>serial<span class="w">                                 </span><span class="c1"># remove settings from ww.toml</span>
@@ -11343,7 +11625,7 @@ is. <code>--json</code> output is not affected: JSON's own string escaping alrea
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795933432">wire_weaver 0.6.0 · 61b13c6 · built 2026-11-29 06:23 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933981">wire_weaver 0.6.0 · 5866e0e · built 2026-11-29 06:33 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

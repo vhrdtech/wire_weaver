@@ -1,0 +1,6 @@
+value 00000001                             `seq`: 1
+head  1                                    `Ok`
+pad   000                                  padding
+head  0000                                 `EventKind::Value`
+value 11100101 10010011 00000100 00000000  the return value: 300005, low byte first
+bytes 01 80 e5 93 04 00

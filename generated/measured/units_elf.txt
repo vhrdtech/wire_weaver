@@ -11,8 +11,8 @@ thumbv6m-none-eabi, profile fw-3
 function              plain B  Fixed B  verdict
 check                  folded      236  identical (folded by the linker)
 decode                    340      340  identical (161 instructions)
-encode                    228      228  identical (100 instructions)
-series_decode             468      468  identical (226 instructions)
+encode                    204      204  identical (88 instructions)
+series_decode             364      364  identical (175 instructions)
 series_encode             896      896  identical (398 instructions)
 
 thumbv7em-none-eabihf, profile fw-z
@@ -27,8 +27,8 @@ thumbv7em-none-eabihf, profile fw-3
 function              plain B  Fixed B  verdict
 check                  folded      178  identical (folded by the linker)
 decode                    238      238  identical (88 instructions)
-encode                    204      204  identical (73 instructions)
-series_decode             468      468  identical (171 instructions)
+encode                    190      190  identical (70 instructions)
+series_decode             378      378  identical (134 instructions)
 series_encode             996      996  identical (347 instructions)
 
 thumbv8m.main-none-eabihf, profile fw-z
@@ -43,8 +43,8 @@ thumbv8m.main-none-eabihf, profile fw-3
 function              plain B  Fixed B  verdict
 check                  folded      178  identical (folded by the linker)
 decode                    238      238  identical (88 instructions)
-encode                    204      204  identical (73 instructions)
-series_decode             468      468  identical (171 instructions)
+encode                    190      190  identical (70 instructions)
+series_decode             378      378  identical (134 instructions)
 series_encode             996      996  identical (347 instructions)
 
 3 pair(s) with different code: cycles on silicon are needed only for those; identical instructions cost identical cycles

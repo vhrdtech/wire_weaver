@@ -1,0 +1,13 @@
+head  00  kind Full
+head  00  user kind 0
+run   0  length form: 3 bits follow
+value 100  length 4
+value 00000001 00000010 00000011 00000100  payload, 4 bytes
+delta 01111110  tail
+head  00  kind Full
+head  01  user kind 1
+run   0  length form: 3 bits follow
+value 010  length 2
+value 00010001 00010010  payload, 2 bytes
+delta 01111110  tail
+bytes 04 01 02 03 04 7e 12 11 12 7e

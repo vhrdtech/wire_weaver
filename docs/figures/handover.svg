@@ -1,4 +1,4 @@
-<svg class="ww-svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-labelledby="handover-title handover-desc" xmlns="http://www.w3.org/2000/svg">
+<svg class="vz-svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-labelledby="handover-title handover-desc" xmlns="http://www.w3.org/2000/svg">
   <title id="handover-title">A live link handed from a direct holder to the hub</title>
   <desc id="handover-desc">Before: a program holds a USB device directly, with its link to the device. Another program asks it to hand the device to the hub. The holder pauses, sends the hub the link's residual, and lets go of the interface. After: the hub drives the same link to the device, without a new link setup, and both programs reach the device through the hub. The holder keeps its seqs, so its calls in flight are answered once.</desc>
   <text x="20" y="24" class="strong">before</text>

@@ -5,6 +5,7 @@
 
 use ww_api::prelude::*;
 
+// --8<-- [start:root]
 #[ww_api_root]
 #[effect(edit)]
 pub trait Calc {
@@ -15,3 +16,4 @@ pub trait Calc {
     /// Never returns: an endless loop, stopped only by an interpreter that meters fuel.
     fn spin();
 }
+// --8<-- [end:root]

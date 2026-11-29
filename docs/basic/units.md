@@ -123,7 +123,7 @@ A bare integer stays bare only with a reason, such as a register value that the 
 
 ## From the command line
 
-The [`ww` command line tool](../cli.md) reads the unit and the bounds from the device's [[introspection]] data. In
+The [`ww` command line tool](command_line.md) reads the unit and the bounds from the device's [[introspection]] data. In
 the listing of the thermometer's API, the rate shows its unit and its bounds in brackets after its type:
 
 ```ww

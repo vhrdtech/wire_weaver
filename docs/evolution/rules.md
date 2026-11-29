@@ -31,7 +31,7 @@ types](../serdes/derive.md#evolving-types) shows byte by byte. Any field type wo
 the old data's last byte and so reads as zero.
 
 **Fields can fill padding.** A new fixed-size field can go between old ones when it fits into padding bits and moves
-no other field. [Inside the checker](inside_the_checker.md#new-fields-in-padding-bits) gives the exact conditions.
+no other field. [Inside the checker](../nomicon/checker_padding.md) gives the exact conditions.
 
 **Variants can be appended.** A new enum variant can go at the end. An older reader takes it as the enum's
 catch-all, the [`#[future_version]` variant](../serdes/derive.md#enum-variants-from-a-newer-version), which every

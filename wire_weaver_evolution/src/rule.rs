@@ -106,7 +106,7 @@ impl Rule {
                 "docs/evolution/rules_api.md#moving-a-resource-across-a-line-break"
             }
             Rule::Renamed => "docs/evolution/rules.md",
-            Rule::GlobalId => "docs/api/addressing.md#global-trait-addressing-compactversion",
+            Rule::GlobalId => "docs/nomicon/addressing_global_compact.md",
             Rule::Type => "docs/evolution/rules.md",
             Rule::MaxLen => "docs/evolution/rules.md#maximum-lengths",
             Rule::FieldKind => "docs/evolution/rules.md#unsized-types",

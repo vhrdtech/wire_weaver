@@ -57,7 +57,7 @@ Instructions per request (`just dispatch-budget`, Cortex-M3 under QEMU) are with
 
 ## Global trait paths by hash (SRV-53)
 
-Every server had a function that matched the crate and trait names of a `GlobalFull` request against every trait of its API as strings, with a version check per arm, and the names in flash (862 B of code and 240 B of names in Portwright). Now a server with introspection has no global lookup at all: the client resolves a global path from the introspection data and sends the absolute one. A server without introspection keeps a `const` table of the reachable traits, each a 32-bit FNV-1a hash of crate and trait name, the crate's major and minor and the trait's path, looked up by one shared function, `ww_client_server::dispatch::global_full_path`, that hashes the request's names. See [Addressing](../api/addressing.md#who-resolves-a-global-path).
+Every server had a function that matched the crate and trait names of a `GlobalFull` request against every trait of its API as strings, with a version check per arm, and the names in flash (862 B of code and 240 B of names in Portwright). Now a server with introspection has no global lookup at all: the client resolves a global path from the introspection data and sends the absolute one. A server without introspection keeps a `const` table of the reachable traits, each a 32-bit FNV-1a hash of crate and trait name, the crate's major and minor and the trait's path, looked up by one shared function, `ww_client_server::dispatch::global_full_path`, that hashes the request's names. See [Addressing](addressing_resolving.md).
 
 Measured 3 Nov 2026 against SRV-52 (master `f5f88ea4` plus the `Globals*` kind), in the same worktree, bytes:
 

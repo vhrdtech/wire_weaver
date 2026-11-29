@@ -1,0 +1,5 @@
+first mount: Recovery { formatted: true, torn_records: 0, segments_walked: 0, clock_epoch: 0 }
+push during the cut: Err("store error")
+after the power cut: Recovery { formatted: false, torn_records: 0, segments_walked: 0, clock_epoch: 2 }
+oldest Some(0), next 50, dropped units 0
+event 5 read back: false

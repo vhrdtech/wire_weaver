@@ -1,0 +1,6 @@
+head  10  kind Continue
+head  00  user kind 0
+run   10  length form: 10 bits follow
+value 0000001110  length 14
+value 00000111 00001000 00001001 00001010 00001011 00001100  payload, 6 bytes
+bytes 88 0e 07 08 09 0a 0b 0c

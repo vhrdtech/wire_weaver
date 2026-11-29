@@ -506,10 +506,12 @@ mod tests {
         let mut plan = client.plan().await.unwrap();
         assert!(plan.is_credit());
         let bytes = data(1000);
+        // --8<-- [start:flush]
         for chunk in bytes.chunks(100) {
-            plan.send_bytes(chunk).await.unwrap();
+            plan.send_bytes(chunk).await.unwrap(); // waits for credit when the device's buffer is full
         }
-        plan.flush().await.unwrap();
+        plan.flush().await.unwrap(); // returns once the device accepted everything, resending what was lost
+        // --8<-- [end:flush]
         // no waiting for the device here: flush returned after it accepted everything
         assert_eq!(m.lock().unwrap().plan, bytes);
         assert_eq!(plan.credit_progress(), Some((1000, 1000)));
@@ -929,19 +931,23 @@ mod tests {
             plan.send_bytes(chunk).await.unwrap();
         }
         plan.flush().await.unwrap();
-        let cursor = plan.cursor().unwrap();
+        // --8<-- [start:cursor]
+        let cursor = plan.cursor().unwrap(); // the session and the position the device accepted up to
+        // --8<-- [end:cursor]
         assert_eq!(cursor.pos.0, 600);
         drop(plan);
         client.cmd.disconnect().asynch().await.unwrap();
         drop(client);
 
         let client = connect(&device).await;
-        let (mut plan, at) = client.plan_resume(cursor).await.unwrap();
-        assert_eq!(at, 600);
+        // --8<-- [start:resume]
+        let (mut plan, at) = client.plan_resume(cursor).await.unwrap(); // `at`: where the device is
         for chunk in bytes[at as usize..].chunks(100) {
             plan.send_bytes(chunk).await.unwrap();
         }
         plan.flush().await.unwrap();
+        // --8<-- [end:resume]
+        assert_eq!(at, 600);
         assert_eq!(plan.cursor().unwrap().session, cursor.session);
         let m = m.lock().unwrap();
         assert_eq!(m.plan, bytes);
@@ -965,8 +971,11 @@ mod tests {
             }
             // reconnecting while connected is refused
             assert!(client.cmd.reconnect().await.is_err());
+            // --8<-- [start:reconnect]
             client.cmd.disconnect().keep_streams().await.unwrap();
-            assert_eq!(client.cmd.reconnect().await.unwrap(), 1);
+            // .. the device is back
+            assert_eq!(client.cmd.reconnect().await.unwrap(), 1); // sessions that go on
+            // --8<-- [end:reconnect]
         }
         plan.flush().await.unwrap();
         assert_eq!(plan.credit_progress(), Some((3000, 3000)));

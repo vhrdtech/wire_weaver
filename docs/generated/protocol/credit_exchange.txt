@@ -1,0 +1,10 @@
+open session 7  -> Ack { have: 0, grant: 2048 B }
+write at 0, 1024 B -> Accept, no Ack
+write at 1, 1024 B -> Accept, no Ack
+free 1024 B     -> Ack { have: 2, grant: 1024 B }
+write at 3, 1024 B -> Gap, Resend { from: 2, grant: 1024 B }
+write at 4, 1024 B -> Gap, Resend asked already
+query, sent 5   -> Resend { from: 2, grant: 1024 B }
+write at 2, 1024 B -> Accept, no Ack
+write at 3, 1024 B -> Accept, no Ack
+write at 4, 1024 B -> Accept, no Ack

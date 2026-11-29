@@ -32,9 +32,7 @@ title = "Nomicon"
 level = "nomicon"
 
 [bare_fences]
-"api/addressing.md" = 2
 "api/arrays.md" = 4
-"api/credit_sinks.md" = 6
 "api/errors.md" = 4
 "api/introspection.md" = 1
 "api/json.md" = 3
@@ -43,15 +41,10 @@ level = "nomicon"
 "api/multi_requests.md" = 3
 "api/overview.md" = 1
 "api/properties.md" = 6
-"api/stream_protocol.md" = 2
-"api/stream_reliability.md" = 2
-"api/stream_stores.md" = 4
 "api/streams.md" = 7
-"api/trait_attachments.md" = 1
 "api/traits.md" = 6
 "articles/series.md" = 9
 "evolution/crate_layers.md" = 1
-"evolution/inside_the_checker.md" = 2
 "evolution/multi_line_host.md" = 7
 "evolution/snapshots.md" = 2
 "evolution/units_by_meaning.md" = 1
@@ -91,7 +84,6 @@ level = "nomicon"
 "transport/udp.md" = 5
 "transport/usb.md" = 2
 "transport/websocket.md" = 5
-"transport/ww_framer_wire.md" = 1
 
 [figure_waivers]
 "target/ww_book/snippets/ww_base/docs/assets/bounds_line.svg" = "ww_base's, redrawn there"

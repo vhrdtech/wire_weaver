@@ -1,0 +1,10 @@
+magic           0xa91b14f0
+ww_self_version 0.7.0
+root            Thermo, 8 items
+types           29
+traits          2
+ext_crates      2
+
+item 3: gain
+  kind          Property, access ReadWrite { observe: true }
+  type          Fixed<Ratio, One, u8, Range<1, 16>>

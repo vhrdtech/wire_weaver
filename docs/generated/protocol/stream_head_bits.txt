@@ -1,0 +1,7 @@
+head  1101              flags: lost, t, ext, units
+head  101 0             `n` = 5 more bytes of pos, then its top bit
+value 00000010 00000000 00000000 00000000 00000000  pos 2^33, big endian
+value 00000011  units 3
+value 00000111  lost 7
+value 00100011 01111000 01010110 00110100 00010010  t: `Second`, microseconds, `u32`
+bytes da 02 00 00 00 00 03 07 23 78 56 34 12

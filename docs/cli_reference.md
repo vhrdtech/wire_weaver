@@ -87,7 +87,7 @@ shows it.
 
 ## `ww introspect`
 
-Connects to the selected device, downloads its introspection data (see [ww_self](std_library/ww_self.md)) and
+Connects to the selected device, downloads its introspection data (see [ww_self](nomicon/model_bundle.md)) and
 prints the API as a resource tree: resource ids, methods with their signatures, properties with their access mode,
 streams and sinks, nested traits, arrays of resources and doc comments. A summary follows: resource, trait and type
 counts, size of the full API bundle and of the introspection data the device sent, referenced crates and the API
@@ -229,7 +229,7 @@ ww api line retire tests/multi_root_api wire_v1
 version had and its current snapshot of the same version no longer has, in `DIR` (the crate's
 `api_snapshots/superseded/`), as `ww api save` does by itself when it refreshes a snapshot in place: for a refresh
 that happened before, with the earlier snapshot taken from git history. See
-[superseded definitions](evolution/inside_the_checker.md#superseded-definitions-evo-68).
+[superseded definitions](nomicon/checker_dependency_changes.md#superseded-definitions-evo-68).
 
 `ww api cache PATH...` copies the snapshots of every crate under a path (a checkout of `ww_stdlib`, a product's API
 crates, or an `api_snapshots/` directory itself) into this user's cache, `~/.wire_weaver/snapshots/`, each checked
@@ -242,7 +242,7 @@ See [finding snapshots](evolution/snapshots.md).
 snapshot of a crate's current version (the signatures of other crates' definitions it leaves out, and those crates'
 versions) to what the source gives, keeping every other byte, for a frozen fixture that follows its dependencies by
 path; refused on a wire break unless `--accept-breaking`. See
-[a snapshot saved by an older wire_weaver](evolution/inside_the_checker.md#a-snapshot-saved-by-an-older-wire_weaver-evo-70).
+[a snapshot saved by an older wire_weaver](nomicon/checker_older_snapshots.md#a-snapshot-saved-by-an-older-wire_weaver-evo-70).
 
 `ww api save <path>` saves every `#[ww_trait]`/`#[ww_api_root]` trait defined in the crate's `src/lib.rs`, and every
 `#[derive_shrink_wrap]` type and unit marker struct (`pub struct Volt;`) defined there, in a `pub mod` at any depth,
@@ -456,7 +456,7 @@ hub, a powered hub used without power, or power problems on an externally powere
 
 Firmware update steps through the [`ww_dfu`](std_library/ww_dfu.md) traits. These work with any device that
 implements the trait somewhere in its API, whatever the API and its version: `ww dfu` connects without the user API
-check and calls the trait through a [global trait path](api/addressing.md), which the device resolves itself. So a
+check and calls the trait through a [global trait path](nomicon/addressing_paths.md), which the device resolves itself. So a
 `ww` built today can still reboot a device whose firmware is years older.
 
 ```

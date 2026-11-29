@@ -248,6 +248,7 @@ common_error_api = { version = "0.1.0", path = "./tests/common_error_api" }
 conformance_api = { version = "0.1.0", path = "./tests/conformance_api" }
 console_api = { version = "0.1.0", path = "./examples/console_api" }
 consts_api = { version = "0.1.0", path = "./tests/consts_api" }
+counted_stream_api = { version = "0.1.0", path = "./tests/counted_stream_api", default-features = false }
 credit_sink_api = { version = "0.1.0", path = "./tests/credit_sink_api" }
 cross_version_api = { version = "0.4.0", path = "./tests/cross_version_api" }
 cross_version_old_api = { version = "0.3.0", path = "./tests/cross_version_old_api" }
@@ -262,6 +263,7 @@ follow_reboot_api = { version = "0.1.0", path = "./tests/follow_reboot_api" }
 generics_api = { version = "0.1.0", path = "./tests/generics_api" }
 global_boot_api = { version = "0.1.0", path = "./tests/global_boot_api", default-features = false }
 global_fixture_api = { version = "0.1.0", path = "./tests/global_fixture_api", default-features = false }
+global_paths_api = { version = "0.1.0", path = "./tests/global_paths_api", default-features = false }
 host_server = { version = "0.1.0", path = "./tests/host_server" }
 host_server_api = { version = "0.1.0", path = "./tests/host_server_api" }
 hub_api = { version = "0.1.0", path = "./tests/hub_api" }

@@ -42,8 +42,8 @@ Streams and sinks come in kinds that differ in what they promise about delivery:
 
 The kind is part of the API and visible in introspection, so it is chosen in the API crate. This page shows the
 common case, plain streams and sinks, and what every kind shares. The others have pages of their own:
-[Streams that lose nothing](../advanced/lossless.md) (what they guarantee: [Stream delivery](stream_reliability.md))
-and [Credit sinks and sideband](credit_sinks.md).
+[Streams that lose nothing](../advanced/lossless.md) (what they guarantee: [where stream data gets lost](../nomicon/stream_loss.md))
+and [Credit sinks and sideband](../nomicon/sink_credit.md).
 
 ## Stream functions
 
@@ -84,7 +84,7 @@ the `ww_codegen!` options (see [`ww api`](../cli_reference.md#ww-api)). For a st
 |---|---|---|---|---|
 | `fn samples(&mut self, cx, args..) -> RpcResult<R>` | ✓ | ✓ | ✓ | the host opens the stream |
 | `fn close_samples(&mut self, cx)` | ✓ | ✓ | ✓ | the host closes it |
-| `fn sideband_samples(&mut self, cx, sideband) -> Option<StreamSideband>` | ✓ | | | other sideband from the host, see [Sideband](credit_sinks.md#sideband) |
+| `fn sideband_samples(&mut self, cx, sideband) -> Option<StreamSideband>` | ✓ | | | other sideband from the host, see [Sideband](../nomicon/sideband.md) |
 | `fn stream_samples(&mut self) -> &mut Counted` / `&mut Reliable<S>` | | ✓ | ✓ | whenever generated code needs the stream's state |
 | `fn new_stream_session(&mut self) -> u32` (one per server) | | ✓ | ✓ | a host opens a counted or reliable stream |
 
@@ -202,12 +202,12 @@ What keeps a fast side from overrunning a slow one depends on the kind:
   host's queue, is reported with its size and place.
 - **Reliable streams**: the host grants the device a window of bytes in flight and acknowledges what it received; a
   host that doesn't read stops granting, and the device keeps the data in its store (see
-  [Acknowledgements and resends](stream_protocol.md#acknowledgements-and-resends)).
+  [Acknowledgements and resends](../nomicon/stream_acks.md)).
 - **Plain sinks**: the host's writes go through the client's bounded command queue (`ClientConfig::cmd_queue_size`),
   so a program can't outrun its own link; nothing tells it whether the device keeps up. A device that can't has to drop,
   or tell the host with its own sideband events.
 - **Credit sinks**: the device grants room in bytes and the host never sends more, see
-  [Credit sinks](credit_sinks.md).
+  [Credit sinks](../nomicon/sink_credit.md).
 
 ## Arrays of streams
 
@@ -244,10 +244,11 @@ An `ro` or `rw` property sends its changes as stream data on its own path:
 ## More on streams
 
 - [Streams that lose nothing](../advanced/lossless.md): device state, producers, `PositionedStream`, resuming.
-- [Stream delivery](stream_reliability.md): what counted and reliable streams guarantee, sessions, timestamps.
-- [Stream stores](stream_stores.md): where a reliable stream keeps its data (RAM, SD card, flash).
-- [Credit sinks and sideband](credit_sinks.md): flow control into the device, the sideband channel.
+- [Where stream data gets lost](../nomicon/stream_loss.md): what each medium loses and what a stream repairs.
+- [Timestamps of stream events](../nomicon/stream_timestamps.md): the device's time in each head.
+- [Stream stores](../nomicon/stream_stores.md): where a reliable stream keeps its data (RAM, SD card, flash).
+- [Credit sinks and sideband](../nomicon/sink_credit.md): flow control into the device, the sideband channel.
 - [Running totals](../advanced/totals.md): pointer, scroll or jog dial changes over a lossy link, without resends.
-- [Stream protocol](stream_protocol.md): the bytes on the wire, acknowledgements, the `ww_stream` crate.
+- [Stream protocol](../nomicon/stream_open.md): the bytes on the wire, acknowledgements, the `ww_stream` crate.
 - [Batching](../advanced/batched_streams.md): a plain, counted or reliable stream of a `series` type can opt into sending samples in
   `Series` batches instead of one item per event.

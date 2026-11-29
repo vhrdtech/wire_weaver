@@ -49,7 +49,7 @@ impl From<CreditConfig> for SinkConfig {
 /// Stream of typed values from host to device.
 /// Also holds a sideband channel, in both directions.
 ///
-/// A sink marked `#[credit]` in the API has credit-based flow control (`docs/api/credit_sinks.md`): `send()` waits
+/// A sink marked `#[credit]` in the API has credit-based flow control (`docs/nomicon/sink_credit.md`): `send()` waits
 /// until the device has room for all bytes of the value, `flush()` waits until it accepted everything. A value
 /// bigger than the device's receive buffer fails with [StreamError::ItemTooBig]. Positions count units: one per
 /// value, the bytes of the payload on a byte sink, or what [Self::send_units] names.

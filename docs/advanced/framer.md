@@ -32,7 +32,7 @@ For data, a head is one byte for a length of up to 7 bytes and two bytes up to 1
 [packing transcript](link_layer.md#sending-messages). The `large` and `very_large` features add longer forms, for
 messages of up to 16 MiB. A user kind of 3 or more, such as a link control message, takes one byte more. `Start` and `Continue` pieces fill their frame to its end. The receiver
 therefore needs every frame exactly as it was sent; USB, CAN and UDP keep frame lengths. The bytes of each head form
-are on [Framer wire format](../transport/ww_framer_wire.md).
+are on [The framer on the wire](../nomicon/framer_head.md).
 
 ## Writing and reading
 
@@ -167,7 +167,7 @@ USB doesn't lose or reorder packets, but [`ww_link::UsbSeqFraming`] adds the sam
 ## API summary
 
 `Tx<H, C, T, P>` and `FramedRx<H, C, T, P>` take the head, the checksum, the tail and the prefix as type parameters.
-The prefix defaults to none. The framer as USB uses it, which [Framer wire format](../transport/ww_framer_wire.md)
+The prefix defaults to none. The framer as USB uses it, which [The framer on the wire](../nomicon/framer_head.md)
 calls `LinkTx` and `LinkRx`:
 
 ```rust
@@ -205,5 +205,5 @@ that were sent, in order unless a frame was corrupted.
 
 ## Where to go next
 
-- [Framer wire format](../transport/ww_framer_wire.md) has the bytes of every head form and of the prefix.
+- [The framer on the wire](../nomicon/framer_head.md) has the bytes of every head form and of the prefix.
 - [Following a reboot](follow_reboot.md) keeps a host connected while the device starts again.

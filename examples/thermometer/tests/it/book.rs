@@ -497,3 +497,51 @@ async fn ww_call_reads_and_writes_properties_and_reports_errors() {
     })
     .await;
 }
+
+// --8<-- [start:model_gain]
+/// The model of the thermometer's `gain`, as the device sends it: the bundle's header and the property's item.
+#[tokio::test(start_paused = true)]
+async fn book_output_model_gain() {
+    use wire_weaver_client::ww_self::ApiItemKindOwned;
+    with_dyn_device("thermometer/book_model", |dev| async move {
+        let bundle = dev
+            .device_introspect()
+            .expect("introspection data")
+            .api_bundle
+            .clone();
+        let mut out = String::new();
+        out.push_str(&format!("magic           {:#010x}\n", bundle.magic));
+        out.push_str(&format!(
+            "ww_self_version {}.{}.{}\n",
+            bundle.ww_self_version.major.0,
+            bundle.ww_self_version.minor.0,
+            bundle.ww_self_version.patch.0
+        ));
+        out.push_str(&format!(
+            "root            {}, {} items\n",
+            bundle.root.trait_name,
+            bundle.root.items.len()
+        ));
+        out.push_str(&format!("types           {}\n", bundle.types.len()));
+        out.push_str(&format!("traits          {}\n", bundle.traits.len()));
+        out.push_str(&format!("ext_crates      {}\n", bundle.ext_crates.len()));
+        let gain = bundle
+            .root
+            .items
+            .iter()
+            .find(|item| item.ident == "gain")
+            .expect("gain");
+        out.push_str(&format!("\nitem {}: {}\n", gain.id.0, gain.ident));
+        let ApiItemKindOwned::Property { ty, access, .. } = &gain.kind else {
+            panic!("gain is a property");
+        };
+        out.push_str(&format!("  kind          Property, access {access:?}\n"));
+        out.push_str(&format!(
+            "  type          {}\n",
+            ty.human_name(false, &bundle).expect("a name")
+        ));
+        book_outputs::check("thermometer/model_gain.txt", &out);
+    })
+    .await;
+}
+// --8<-- [end:model_gain]

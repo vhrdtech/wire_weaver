@@ -21,7 +21,7 @@ device and host are in [`tests/streams_batched/src/lib.rs`].
 ## Declaring a batched stream
 
 `#[batched]` next to a stream's other attributes batches it. It works for plain, counted and
-[reliable](../api/stream_reliability.md) streams:
+[reliable](lossless.md) streams:
 
 ```rust
 --8<-- "tests/streams_batched_api/src/lib.rs:api"

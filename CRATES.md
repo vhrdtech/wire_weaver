@@ -68,6 +68,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`blinky_evolved`](examples/blinky_evolved) | runtime | The blinky example after a change: the new host, and firmware of both versions simulated on a PC |
 | [`blinky_py`](examples/blinky_py) | runtime | Python wheel of the blinky example client |
 | [`book_outputs`](tests/book_outputs) | runtime | Golden outputs of the book's examples: a test writes what a reader would see into docs/generated/ and fails when the file is stale |
+| [`book_protocol`](tests/book_protocol) | runtime | Golden outputs of the Nomicon's protocol chapters: request and stream bytes, and a credit sink's exchange |
 | [`bounded`](tests/bounded) | runtime | Tests bounded lists and strings (MaxLen, SW-19) through generated server and client code |
 | [`bounded_api`](tests/bounded_api) | runtime | Bounded lists and strings (MaxLen, SW-19) in every position of an API |
 | [`calloop_server`](tests/calloop_server) | runtime | Tests of ww_calloop (SRV-70): wire_weaver_server on a calloop loop, WebSocket and UDP clients, shutdown |
@@ -77,6 +78,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`cfg_variants`](tests/cfg_variants) | runtime | Tests #[cfg] enum variants (DER-8) across a host and a firmware build with different features |
 | [`cfg_variants_api`](tests/cfg_variants_api) | runtime | An API with #[cfg] enum variants (DER-8); tests/cfg_variants_narrow_api has the firmware's narrower build |
 | [`cfg_variants_narrow_api`](tests/cfg_variants_narrow_api) | runtime | The firmware build of the #[cfg] enum variants API (DER-8): same source as cfg_variants_api, without wide/float |
+| [`checker_padding`](tests/checker_padding) | runtime | A field added into padding bits, as the evolution checker allows it, read back both ways from real bytes (book: Inside the checker). |
 | [`common_error`](tests/common_error) | runtime | Tests common errors (STD-16) through a generated server, the generated client and the dynamic client |
 | [`common_error_api`](tests/common_error_api) | runtime | An API error enum with the common errors first (STD-16), and a method returning CommonError alone |
 | [`conformance`](tests/conformance) | runtime | Wire-format conformance matrix (TEST-23): every case of corpus.json through every consumer. |

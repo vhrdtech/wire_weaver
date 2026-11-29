@@ -84,7 +84,7 @@ or marker. A field type changed in your own crate names its items one by one.
 
 Some lines of a report are `note:` lines, which never change the verdict. One says that a dependency's doc comments
 changed while its definition stayed the same. Others say what a snapshot saved by an older WireWeaver doesn't record,
-which the checker then leaves out on both sides. [Inside the checker](inside_the_checker.md#snapshots-and-signatures)
+which the checker then leaves out on both sides. [Inside the checker](../nomicon/checker_signatures.md)
 explains how it tells these cases apart.
 
 ## Listing every change

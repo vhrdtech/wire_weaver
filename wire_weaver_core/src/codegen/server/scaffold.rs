@@ -1045,7 +1045,7 @@ impl Scaffold<'_> {
                 };
                 writeln!(
                     self.handlers,
-                    "/// Credit state of `{}`: generated code opens and closes it, feeds it the host's writes and queries and sends its acknowledgements, see docs/api/credit_sinks.md.
+                    "/// Credit state of `{}`: generated code opens and closes it, feeds it the host's writes and queries and sends its acknowledgements, see docs/nomicon/sink_credit.md.
                      fn credit_{name}(&mut self, {idx}) -> &mut {state} {{
                      {body}
                      }}

@@ -65,11 +65,13 @@ blinky_evolved = { layer = "runtime" }
 blinky_py = { layer = "runtime" }
 bounded = { layer = "runtime" }
 book_outputs = { layer = "runtime" }
+book_protocol = { layer = "runtime" }
 bounded_api = { layer = "runtime", no_std = true }
 calloop_server = { layer = "runtime" }
 cfg_variants = { layer = "runtime" }
 cfg_variants_api = { layer = "runtime", no_std = true }
 cfg_variants_narrow_api = { layer = "runtime", no_std = true }
+checker_padding = { layer = "runtime" }
 common_error = { layer = "runtime" }
 common_error_api = { layer = "runtime" }
 conformance = { layer = "runtime" }

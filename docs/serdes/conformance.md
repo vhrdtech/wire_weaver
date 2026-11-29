@@ -132,7 +132,7 @@ compiles and runs it.
 
 ## A signature case
 
-The `signatures` list seals the two signatures of a definition (EVO-69, [`ww_self`](../std_library/ww_self.md#signatures-and-putting-skipped-definitions-back)):
+The `signatures` list seals the two signatures of a definition (EVO-69, [`ww_self`](../nomicon/model_signatures.md)):
 the shape signature, without docs, and the signature with docs. A device leaves a definition its host already knows
 out of its introspection data and names it by them, and snapshots name their dependencies the same way, so they are
 as much a part of the wire as golden bytes. Only `ww_self::signature` calculates them; every consumer goes through it.

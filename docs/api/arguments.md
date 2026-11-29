@@ -62,7 +62,7 @@ is 0:
 ## One struct for all arguments
 
 A list of arguments that keeps growing is easier to pass around as one struct. `set_limits` takes both limits of a
-channel in one [`Limits`] struct, marked `#[flatten]`:
+channel in one [`bench_supply_api::Limits`] struct, marked `#[flatten]`:
 
 ```rust
 --8<-- "examples/bench_supply_api/src/lib.rs:set_limits"

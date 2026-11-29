@@ -23,7 +23,7 @@ It has one on each channel too, the highest limits that channel's hardware takes
 --8<-- "examples/bench_supply_api/src/lib.rs:rating"
 ```
 
-The type may be any type that goes on the wire, including your own structs, such as [`Limits`] here.
+The type may be any type that goes on the wire, including your own structs, such as [`bench_supply_api::Limits`] here.
 
 ## Serving the value
 

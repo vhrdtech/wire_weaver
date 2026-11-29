@@ -229,7 +229,7 @@ The codegen pipeline (read `wire_weaver_derive`, then `wire_weaver_core`):
   ones), `ww_device` (sans-IO `DeviceLink`, async `Server` with `wait()`/`handle()`, `blocking::Server`; RTT,
   WebSocket, UDP and `embassy-net` behind features), `mcu/wire_weaver_usb_embassy` (embassy-usb class).
 - **Device-side crates**: `ww_stream` (streams, observe), `ww_settings`, `mcu/ww_ecc_flash` (`EccSafeFlash`,
-  `docs/api/ecc_flash.md`), `ww_lz4`.
+  `docs/advanced/ecc_flash.md`), `ww_lz4`.
 - **Host tools**: `wire_weaver_cli` (library: the generic `ww` commands and the registry each command registers
   with, `registry::CommandDef`), `cargo ww` (the example `ww_generic`: generic commands only), `ww_hub`/`ww_hub_api` (the per-user hub),
   `ww_clock_sync`, `ww_tap`, `wire_weaver_py` (Python, a library) with its wheel `wire_weaver_wheel` (vhrdtech/ww_tools),

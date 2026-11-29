@@ -340,6 +340,40 @@ short = "How a server serves a property, chosen in `ww_codegen!`: `get_set` call
 chapter = "../basic/properties/"
 
 [[term]]
+name = "settings group"
+forms = ["settings groups"]
+short = "A struct of settings a device keeps together in flash as one record, made with `#[derive(ww_settings::Settings)]`: a slot and a default per field."
+chapter = "../advanced/settings_store/"
+
+[[term]]
+name = "settings record"
+forms = ["settings records"]
+short = "The stored bytes of a settings group: a header with versions, and only the fields not at their default, each a blob in its slot."
+chapter = "../advanced/settings_records/"
+
+[[term]]
+name = "debounce"
+short = "How long `ww_settings` waits before it writes a changed group: until it was left alone for `quiet_ms`, at most `max_ms` after the first change."
+chapter = "../advanced/settings_writes/"
+
+[[term]]
+name = "compaction"
+short = "What a settings store does when it moves to its next page: it copies the current records off the page after that one, so that page can be erased."
+chapter = "../advanced/settings_records/"
+
+[[term]]
+name = "flash word"
+forms = ["flash words"]
+short = "The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash."
+chapter = "../advanced/settings_records/"
+
+[[term]]
+name = "uncorrectable ECC error"
+forms = ["uncorrectable ECC errors"]
+short = "A flash word whose data and check bits disagree in more than one bit, left by a power cut: reading it faults on STM32G0 and STM32H7."
+chapter = "../advanced/ecc_flash/"
+
+[[term]]
 name = "reading level"
 forms = ["reading levels"]
 short = "How much a page assumes: Basic, Advanced or Nomicon, shown by the badge above its title."

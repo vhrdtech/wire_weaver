@@ -407,7 +407,7 @@ Two changes of a return type are open questions, not rules yet: `T` -> a struct 
 
 ## Settings stored on a device
 
-A [settings store](../api/settings.md) (`ww_settings`, STD-32) keeps a record per group in the device's flash, and
+A [settings store](../advanced/settings_store.md) (`ww_settings`, STD-32) keeps a record per group in the device's flash, and
 the record outlives the firmware that wrote it: an update reads the old firmware's record, a downgrade the new one's.
 Each field has a slot, each stored field is a byte blob of its own, so every firmware can step over a slot it doesn't
 know. That makes the rules looser than for a [sparse struct](#sparse-structs):

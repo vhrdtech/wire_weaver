@@ -57,7 +57,7 @@ the repository's Cargo workspace, and built from its own directory.
 | `nucleo_h743zi2`                                  | STM32H743ZI, Nucleo board                                                   |
 | `usb_stm32h725ig`                                 | STM32H725IG with a USB ULPI PHY (480 Mbit/s)                                |
 | `rp2`                                             | Raspberry Pi RP2350                                                         |
-| `ecc_flash_g0b1`                                  | STM32G0B1, hardware test of [ECC-safe flash](../api/ecc_flash.md)            |
+| `ecc_flash_g0b1`                                  | STM32G0B1, hardware test of [ECC-safe flash](../advanced/ecc_flash.md)            |
 | `mcu_qemu`                                        | Cortex-M3 emulated in QEMU (`all_gpio_api`)                                 |
 
 A firmware short of flash or RAM for code: linker relaxation on RISC-V saves about 10 %, and on very small

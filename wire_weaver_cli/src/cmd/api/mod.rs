@@ -1,6 +1,6 @@
 mod ast;
 pub mod check;
-mod diff;
+pub mod diff;
 pub use line::LineCommand;
 mod line;
 mod save;

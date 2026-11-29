@@ -10372,7 +10372,41 @@ chip before the transport hardware exists. This chapter shows both ends: the dev
 <h2 id="how-rtt-carries-messages">How <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> carries messages<a class="headerlink" href="#how-rtt-carries-messages" title="Permanent link">&para;</a></h2>
 <p>A <a aria-describedby="vz-card-term-ring-buffer-4d93af" class="vz-ref vz-term" data-vz-card="vz-card-term-ring-buffer-4d93af" href="/glossary/#term-ring-buffer">ring buffer</a> is a fixed region of memory that one side writes and the other reads, wrapping around at the end. <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>
 calls a buffer that the device writes an <em>up channel</em>, and one that the device reads a <em>down channel</em>.</p>
-<p><img alt="The probe reads and writes the up, down and log channels in the device's RAM; the host polls the probe" src="../../figures/rtt_channels.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 210" width="680" height="210" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>How RTT carries messages through a debug probe</title>
+  <desc>The device's RAM holds three RTT channels: up channel 1, ww_up, which the device writes; down channel 0, ww_down, which the device reads; and up channel 0, defmt, for log lines, which WireWeaver doesn't use. The debug probe reads ww_up and writes ww_down over SWD. The host program polls the probe for replies and events and sends requests through it. Neither side wakes the other: both poll, every millisecond by default.</desc>
+  <!-- the device's RAM -->
+  <rect x="16.5" y="10" width="200" height="170" rx="6" class="faint"/>
+  <rect x="32.5" y="36" width="168" height="30" rx="4" class="tint-blue"/>
+  <text x="116.5" y="55" text-anchor="middle" class="mono small">up 1: ww_up</text>
+  <rect x="32.5" y="86" width="168" height="30" rx="4" class="tint-blue"/>
+  <text x="116.5" y="105" text-anchor="middle" class="mono small">down 0: ww_down</text>
+  <rect x="32.5" y="136" width="168" height="30" rx="4" class="thin dash"/>
+  <text x="116.5" y="155" text-anchor="middle" class="mono small soft">up 0: defmt</text>
+  <!-- the probe and the host -->
+  <rect x="280.5" y="36" width="110" height="80" rx="4" class="faint"/>
+  <text x="335.5" y="72" text-anchor="middle" class="strong">debug probe</text>
+  <text x="335.5" y="90" text-anchor="middle" class="small soft">SWD</text>
+  <rect x="503.5" y="36" width="160" height="80" rx="4" class="tint-amber"/>
+  <text x="583.5" y="72" text-anchor="middle" class="strong">host program</text>
+  <text x="583.5" y="90" text-anchor="middle" class="small soft">polls the probe</text>
+  <!-- up: replies and events -->
+  <path d="M201 51 H271 M391 51 H494" class="accent-line"/>
+  <path d="M280 51 l-9 -4.5 v9 Z M503 51 l-9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="447" y="43" text-anchor="middle" class="accent small">replies, events</text>
+  <!-- down: requests -->
+  <path d="M503 101 H399 M280 101 H209" class="line"/>
+  <path d="M391 101 l8 -4 v8 Z M201 101 l8 -4 v8 Z" class="line head"/>
+  <text x="447" y="93" text-anchor="middle" class="small">requests</text>
+  <text x="440" y="156" text-anchor="middle" class="small soft">neither side wakes the other: both poll, every 1 ms</text>
+  <text x="116.5" y="198" text-anchor="middle" class="soft small">device RAM</text>
+</svg>
+
+<figcaption>Every message goes through the probe, and neither side wakes the other: both poll, so a call takes a few
+milliseconds. The <code>defmt</code> channel sits next to them untouched.</figcaption>
+</figure>
+
 <p>Neither side can wake the other. The device looks at the down channel on its own schedule, once per millisecond by
 default. The host polls the probe in the same way. A call therefore takes a few milliseconds. The exact time depends
 mostly on the probe and the clock of its debug wires, not on the device.</p>
@@ -10413,7 +10447,7 @@ when a channel is full. The names <code>ww_up</code> and <code>ww_down</code> ar
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="no">RTT_BUFFERS</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">RttBuffers</span><span class="p">::</span><span class="nf">new</span><span class="p">()),</span>
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">);</span>
 </span></code></pre></div>
-<p>The complete firmware is <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-ww-rtt-r-6e6fb0" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-ww-rtt-r-6e6fb0" href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs</code></a>. It serves the blinky API, the smallest
+<p>The complete firmware is <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-ww-rtt-r-6e6fb0" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-ww-rtt-r-6e6fb0" href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs</code></a>. It serves the blinky API, the smallest
 device of the book. The transport code is the same for every API, and only the generated server differs. Flash it
 with <code>just run nucleo ww_rtt</code> from <code>examples_mcu/nucleo_g0b1re</code>, then stop <code>probe-rs run</code>, which holds the probe. The
 firmware keeps running.</p>
@@ -10463,7 +10497,7 @@ reading.</p>
 </span></code></pre></div>
 <p>The second argument of <code>rtt()</code> is the clock of the debug wires, and <code>None</code> keeps the probe's default. A filter such as
 <code>serial_contains()</code> after <code>rtt()</code> picks one of several probes. The example is
-<a aria-describedby="vz-card-file-examples-blinky-examples-rtt-rs-983960" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-rtt-rs-983960" href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples/blinky/examples/rtt.rs"><code>examples/blinky/examples/rtt.rs</code></a>; run it with the <code>rtt</code> feature while the probe is free:</p>
+<a aria-describedby="vz-card-file-examples-blinky-examples-rtt-rs-983960" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-rtt-rs-983960" href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/blinky/examples/rtt.rs"><code>examples/blinky/examples/rtt.rs</code></a>; run it with the <code>rtt</code> feature while the probe is free:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>blinky<span class="w"> </span>--features<span class="w"> </span>rtt<span class="w"> </span>--example<span class="w"> </span>blinky_rtt<span class="w"> </span>--<span class="w"> </span>--chip<span class="w"> </span>STM32G0B1RETx
 </span></code></pre></div>
 <p>Attaching doesn't reset the chip, so a running firmware is attached to as it is. The host scans the chip's RAM for the
@@ -10482,7 +10516,7 @@ attaching takes tens of milliseconds instead.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <p><a href="../../transport/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> in depth</a> covers the framing in stream mode, the cost in flash and instructions, and the
 timing settings.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-ring-buffer-4d93af" role="tooltip"><strong>ring buffer</strong>: A fixed region of memory that one side writes and the other reads, wrapping around at its end; RTT's channels are two of them.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-ww-rtt-r-6e6fb0" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs">examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! WireWeaver API over RTT, next to defmt logging on another RTT channel: no USB needed, the</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-ring-buffer-4d93af" role="tooltip"><strong>ring buffer</strong>: A fixed region of memory that one side writes and the other reads, wrapping around at its end; RTT's channels are two of them.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-ww-rtt-r-6e6fb0" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs">examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! WireWeaver API over RTT, next to defmt logging on another RTT channel: no USB needed, the</span>
 <span class="sd">//! debug probe is the transport. The same blinky API as `usb_blinky`, only the medium differs.</span>
 <span class="sd">//!</span>
 <span class="sd">//! Run with `just run nucleo ww_rtt`, then stop `probe-rs run` (Ctrl+C, the firmware keeps running) and connect</span>
@@ -10498,7 +10532,7 @@ timing settings.</p>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_stm32</span><span class="p">::{</span>
 <span class="w">    </span><span class="n">Config</span><span class="p">,</span>
 <span class="w">    </span><span class="n">gpio</span><span class="p">::{</span><span class="n">Level</span><span class="p">,</span><span class="w"> </span><span class="n">Output</span><span class="p">,</span><span class="w"> </span><span class="n">Speed</span><span class="p">},</span>
-</code></pre></div></div><div class="vz-card-more">92 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs:1-108</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-rtt-rs-983960" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples/blinky/examples/rtt.rs">examples/blinky/examples/rtt.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Blink over RTT through a debug probe, against `ww_rtt` firmware from `examples_mcu` (e.g., `just run nucleo ww_rtt`</span>
+</code></pre></div></div><div class="vz-card-more">92 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs:1-108</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-rtt-rs-983960" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/blinky/examples/rtt.rs">examples/blinky/examples/rtt.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Blink over RTT through a debug probe, against `ww_rtt` firmware from `examples_mcu` (e.g., `just run nucleo ww_rtt`</span>
 <span class="sd">//! in `examples_mcu/nucleo_g0b1re`). Stop `probe-rs run` first, a probe can only be opened once.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p blinky --features rtt --example blinky_rtt -- --chip STM32G0B1RETx`</span>
@@ -10514,7 +10548,7 @@ timing settings.</p>
 <span class="cp">#[derive(Parser)]</span>
 <span class="k">struct</span><span class="w"> </span><span class="nc">Args</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sd">/// probe-rs chip name</span>
-</code></pre></div></div><div class="vz-card-more">59 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/rtt.rs:1-75</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples/blinky/examples/rtt.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">59 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/rtt.rs:1-75</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/blinky/examples/rtt.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10607,7 +10641,7 @@ timing settings.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795938854">wire_weaver 0.6.0 · 21518db · built 2026-11-29 07:54 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795939711">wire_weaver 0.6.0 · 9da587d · built 2026-11-29 08:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

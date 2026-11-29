@@ -10442,7 +10442,7 @@
 </span></code></pre></div>
 <p>The box's own items stay where they were. <code>media_box.read_volume()</code> reads the box's volume on the same connection.</p>
 <h2 id="views-of-a-mounted-api">Views of a mounted API<a class="headerlink" href="#views-of-a-mounted-api" title="Permanent link">&para;</a></h2>
-<p>A <a aria-describedby="vz-card-item-wire-weaver-client-mountview-wire-weaver-cl-2f294f" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-mountview-wire-weaver-cl-2f294f" href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/client/mount.rs#L75-L84"><code>MountView</code></a> is how a client works with the API mounted at a slot. Its <code>commander()</code> is a <code>Commander</code> whose paths are in the mounted API: each request goes out with the slot's <code>api</code> in front, and each answer, event and stream item comes back under the same path. The view holds its own facts of the mounted API, apart from the device's: crate, version, hashes, introspection data, global trait paths, <code>const</code> values and keys.</p>
+<p>A <a aria-describedby="vz-card-item-wire-weaver-client-mountview-wire-weaver-cl-2f294f" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-mountview-wire-weaver-cl-2f294f" href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/wire_weaver_client/src/client/mount.rs#L75-L84"><code>MountView</code></a> is how a client works with the API mounted at a slot. Its <code>commander()</code> is a <code>Commander</code> whose paths are in the mounted API: each request goes out with the slot's <code>api</code> in front, and each answer, event and stream item comes back under the same path. The view holds its own facts of the mounted API, apart from the device's: crate, version, hashes, introspection data, global trait paths, <code>const</code> values and keys.</p>
 <ul>
 <li><code>view_for(&amp;line)</code> checks calls against the mounted API, as a connect checks them against a device's API. <code>on_mount</code> refuses a view made without the client's line.</li>
 <li><code>view()</code> makes a view for the dynamic client and tools, with no line to check against.</li>
@@ -10481,7 +10481,7 @@
 <li>A name after a <code>mounts!</code> array picks a slot by name: <code>apps.lights.lamp</code> is <code>apps[MountName("lights")].lamp</code>.</li>
 </ul>
 <p><code>ww observe</code> and <code>ww stream</code> walk this way.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-mount-view-c3d0cd" role="tooltip"><strong>mount view</strong>: A client's handle on the API mounted at a slot: a commander whose paths are in the mounted API, with that API's own facts.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-mountview-wire-weaver-cl-2f294f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/client/mount.rs#L75-L84">struct wire_weaver_client::MountView</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">MountView</span><span class="w"> </span><span class="p">{</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-mount-view-c3d0cd" role="tooltip"><strong>mount view</strong>: A client's handle on the API mounted at a slot: a commander whose paths are in the mounted API, with that API's own facts.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-mountview-wire-weaver-cl-2f294f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/wire_weaver_client/src/client/mount.rs#L75-L84">struct wire_weaver_client::MountView</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">MountView</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sd">/// The link&#39;s Commander: reads the slot&#39;s `presence`.</span>
 <span class="w">    </span><span class="n">link</span><span class="p">:</span><span class="w"> </span><span class="nc">Commander</span><span class="p">,</span>
 <span class="w">    </span><span class="sd">/// The view&#39;s Commander: the slot&#39;s `api` in front of every path, the mounted API&#39;s facts.</span>
@@ -10491,9 +10491,9 @@
 <span class="w">    </span><span class="sd">/// The slot&#39;s presence as the view last handled it: `Up` once its API is learned.</span>
 <span class="w">    </span><span class="n">status</span><span class="p">:</span><span class="w"> </span><span class="nc">watch</span><span class="p">::</span><span class="n">Receiver</span><span class="o">&lt;</span><span class="n">MountPresenceOwned</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>A view of the API mounted at a slot (CLT-84): requests through <a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/client/mount.rs#L309-L311">Self::commander</a> go to the slot's <code>api</code> with their
+</code></pre></div></div><div class="vz-card-doc"><p>A view of the API mounted at a slot (CLT-84): requests through <a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/wire_weaver_client/src/client/mount.rs#L309-L311">Self::commander</a> go to the slot's <code>api</code> with their
 path in the mounted API, checked against that API's own facts (introspection data, hash, global trait paths),
-learned from the backend, never the device's.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">wire_weaver_client/src/client/mount.rs:75</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/client/mount.rs#L75-L84">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/wire_weaver_client/src/client/mount.rs">File on GitHub</a></div></div></div>
+learned from the backend, never the device's.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">wire_weaver_client/src/client/mount.rs:75</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/wire_weaver_client/src/client/mount.rs#L75-L84">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/wire_weaver_client/src/client/mount.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10586,7 +10586,7 @@ learned from the backend, never the device's.</p></div><div class="vz-card-more"
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795938854">wire_weaver 0.6.0 · 21518db · built 2026-11-29 07:54 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795939711">wire_weaver 0.6.0 · 9da587d · built 2026-11-29 08:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

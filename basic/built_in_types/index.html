@@ -10546,7 +10546,7 @@ wire, and which one to pick. <a href="../structs_and_enums/">Structs and enums</
 </tbody>
 </table>
 <p>The sections below show real bytes for each group. The test <code>book_output_built_in_types</code> in
-<a aria-describedby="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples/sensor_packet/tests/it/book.rs"><code>examples/sensor_packet/tests/it/book.rs</code></a> writes each value on its own with <code>to_ww_bytes</code> and fills the tables.</p>
+<a aria-describedby="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/sensor_packet/tests/it/book.rs"><code>examples/sensor_packet/tests/it/book.rs</code></a> writes each value on its own with <code>to_ww_bytes</code> and fills the tables.</p>
 <h2 id="flags-and-bit-sized-numbers">Flags and bit-sized numbers<a class="headerlink" href="#flags-and-bit-sized-numbers" title="Permanent link">&para;</a></h2>
 <p>A <code>bool</code> takes one bit. ShrinkWrap packs bit-sized values one after another, so eight flags fit in one byte.
 <code>U1</code> to <code>U64</code> and <code>I2</code> to <code>I64</code> are integers of exactly that many bits: a value that never exceeds 5 fits a <code>U3</code>. Build
@@ -10584,7 +10584,100 @@ one with <code>U3::new(5)</code>, which returns <code>None</code> for a value th
 </table>
 <p>A value of whole bytes always starts on a fresh byte. The bits left over before it are <a aria-describedby="vz-card-term-padding-899bbc" class="vz-ref vz-term" data-vz-card="vz-card-term-padding-899bbc" href="/glossary/#term-padding">padding</a>, and they are
 zero. The figure shows the last two rows bit by bit:</p>
-<p><img alt="A U3 and a U7 share two bytes; a bool is followed by seven bits of padding and a u8 on the next byte" src="../../figures/bit_packing.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 182" width="680" height="182" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>Bit-sized values packed into bytes</title>
+  <desc>Two values bit by bit. The tuple (U3, U7) of (5, 100) takes ten bits one after another, 101 then 1100100, and six bits of padding: the bytes b9 00. The tuple (bool, u8) of (true, 0xaa) takes one bit for the bool, seven bits of padding, and the u8 starts on the next byte: the bytes 80 aa.</desc>
+  <text x="16" y="47" class="mono">(U3, U7)</text>
+  <text x="16" y="63" class="mono small soft">(5, 100)</text>
+  <text x="287" y="28" text-anchor="middle" class="mono small soft">b9</text>
+  <text x="521" y="28" text-anchor="middle" class="mono small soft">00</text>
+  <rect x="176.5" y="34" width="26" height="28" rx="2" class="tint-blue"/>
+  <text x="189.5" y="52.5" text-anchor="middle" class="mono small">1</text>
+  <rect x="204.5" y="34" width="26" height="28" rx="2" class="tint-blue"/>
+  <text x="217.5" y="52.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="232.5" y="34" width="26" height="28" rx="2" class="tint-blue"/>
+  <text x="245.5" y="52.5" text-anchor="middle" class="mono small">1</text>
+  <rect x="260.5" y="34" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="273.5" y="52.5" text-anchor="middle" class="mono small">1</text>
+  <rect x="288.5" y="34" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="301.5" y="52.5" text-anchor="middle" class="mono small">1</text>
+  <rect x="316.5" y="34" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="329.5" y="52.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="344.5" y="34" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="357.5" y="52.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="372.5" y="34" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="385.5" y="52.5" text-anchor="middle" class="mono small">1</text>
+  <rect x="410.5" y="34" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="423.5" y="52.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="438.5" y="34" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="451.5" y="52.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="466.5" y="34" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="479.5" y="52.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="494.5" y="34" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="507.5" y="52.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="522.5" y="34" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="535.5" y="52.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="550.5" y="34" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="563.5" y="52.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="578.5" y="34" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="591.5" y="52.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="606.5" y="34" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="619.5" y="52.5" text-anchor="middle" class="mono small">0</text>
+  <path d="M176.5 68.5 H258.5" class="thin"/>
+  <text x="217.5" y="84" text-anchor="middle" class="small">U3: 5</text>
+  <path d="M260.5 68.5 H464.5" class="thin"/>
+  <text x="362.5" y="84" text-anchor="middle" class="small">U7: 100</text>
+  <path d="M466.5 68.5 H632.5" class="thin"/>
+  <text x="549.5" y="84" text-anchor="middle" class="small soft">padding</text>
+  <text x="16" y="129" class="mono">(bool, u8)</text>
+  <text x="16" y="145" class="mono small soft">(true, 0xaa)</text>
+  <text x="287" y="110" text-anchor="middle" class="mono small soft">80</text>
+  <text x="521" y="110" text-anchor="middle" class="mono small soft">aa</text>
+  <rect x="176.5" y="116" width="26" height="28" rx="2" class="tint-blue"/>
+  <text x="189.5" y="134.5" text-anchor="middle" class="mono small">1</text>
+  <rect x="204.5" y="116" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="217.5" y="134.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="232.5" y="116" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="245.5" y="134.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="260.5" y="116" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="273.5" y="134.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="288.5" y="116" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="301.5" y="134.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="316.5" y="116" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="329.5" y="134.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="344.5" y="116" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="357.5" y="134.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="372.5" y="116" width="26" height="28" rx="2" class="faint hatch"/>
+  <text x="385.5" y="134.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="410.5" y="116" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="423.5" y="134.5" text-anchor="middle" class="mono small">1</text>
+  <rect x="438.5" y="116" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="451.5" y="134.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="466.5" y="116" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="479.5" y="134.5" text-anchor="middle" class="mono small">1</text>
+  <rect x="494.5" y="116" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="507.5" y="134.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="522.5" y="116" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="535.5" y="134.5" text-anchor="middle" class="mono small">1</text>
+  <rect x="550.5" y="116" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="563.5" y="134.5" text-anchor="middle" class="mono small">0</text>
+  <rect x="578.5" y="116" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="591.5" y="134.5" text-anchor="middle" class="mono small">1</text>
+  <rect x="606.5" y="116" width="26" height="28" rx="2" class="tint-green"/>
+  <text x="619.5" y="134.5" text-anchor="middle" class="mono small">0</text>
+  <path d="M176.5 150.5 H202.5" class="thin"/>
+  <text x="189.5" y="166" text-anchor="middle" class="small">bool</text>
+  <path d="M204.5 150.5 H398.5" class="thin"/>
+  <text x="301.5" y="166" text-anchor="middle" class="small soft">padding</text>
+  <path d="M410.5 150.5 H632.5" class="thin"/>
+  <text x="521.5" y="166" text-anchor="middle" class="small">u8: 0xaa</text>
+</svg>
+
+<figcaption>Bit-sized values share a byte; a whole-byte value starts on the next byte, and the bits skipped before it
+are zero padding.</figcaption>
+</figure>
+
 <p><code>Nibble</code> is a 4-bit value that starts on a 4-bit boundary.</p>
 <h2 id="whole-byte-numbers">Whole-byte numbers<a class="headerlink" href="#whole-byte-numbers" title="Permanent link">&para;</a></h2>
 <p><code>u8</code> to <code>u128</code>, <code>i8</code> to <code>i128</code>, <code>f32</code> and <code>f64</code> take their full width, start on a fresh byte, and store the low byte
@@ -10812,7 +10905,7 @@ same, with 1 for <code>Ok</code> followed by the <code>T</code>, and 0 for <code
 <li><a href="../../serdes/special_types/">Special types</a> covers types for particular jobs: owned strings without an allocator,
   compressed series of numbers, and values that bound their own size.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples/sensor_packet/tests/it/book.rs">examples/sensor_packet/tests/it/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book shows of the sensor packet, checked against `docs/generated/sensor_packet/`: every byte comes from a</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/sensor_packet/tests/it/book.rs">examples/sensor_packet/tests/it/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book shows of the sensor packet, checked against `docs/generated/sensor_packet/`: every byte comes from a</span>
 <span class="sd">//! real `to_ww_bytes`, every reading from a real `from_ww_bytes`.</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">sensor_packet</span><span class="p">::{</span><span class="n">Message</span><span class="p">,</span><span class="w"> </span><span class="n">NodeId</span><span class="p">,</span><span class="w"> </span><span class="n">ROOF</span><span class="p">,</span><span class="w"> </span><span class="n">Reading</span><span class="p">,</span><span class="w"> </span><span class="n">hex</span><span class="p">,</span><span class="w"> </span><span class="n">radio</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">};</span>
@@ -10828,7 +10921,7 @@ same, with 1 for <code>Ok</code> followed by the <code>T</code>, and 0 for <code
 <span class="sd">/// The body of a `bits` fence: `fields` (kind, bit count, label) cut from the bits of `bytes`, then the bytes.</span>
 <span class="k">fn</span><span class="w"> </span><span class="nf">bits_fence</span><span class="p">(</span><span class="n">bytes</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span><span class="w"> </span><span class="n">fields</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[(</span><span class="o">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="kt">str</span><span class="p">)])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">bits</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bytes</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">b</span><span class="o">|</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">&quot;{b:08b}&quot;</span><span class="p">)).</span><span class="n">collect</span><span class="p">();</span>
-</code></pre></div></div><div class="vz-card-more">175 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/tests/it/book.rs:1-191</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples/sensor_packet/tests/it/book.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div></div>
+</code></pre></div></div><div class="vz-card-more">175 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/tests/it/book.rs:1-191</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples/sensor_packet/tests/it/book.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div></div>
 
 
 
@@ -10921,7 +11014,7 @@ same, with 1 for <code>Ok</code> followed by the <code>T</code>, and 0 for <code
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795938854">wire_weaver 0.6.0 · 21518db · built 2026-11-29 07:54 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795939711">wire_weaver 0.6.0 · 9da587d · built 2026-11-29 08:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

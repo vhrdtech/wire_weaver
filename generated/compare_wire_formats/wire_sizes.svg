@@ -4,10 +4,10 @@
 <text x="40.0" y="77.0" text-anchor="start" class="strong">Schema rules: a later revision adds fields</text>
 <path d="M220.0 82.0 L220.0 170.0" class="thin"/>
 <path d="M279.0 82.0 L279.0 170.0" class="thin dash"/>
-<text x="210.0" y="98.0" text-anchor="end">ShrinkWrap (tuned)</text>
+<text x="210.0" y="98.0" text-anchor="end">WireWeaver (tuned)</text>
 <rect x="220.0" y="86.0" width="59.0" height="14.0" rx="3" class="blue"/>
 <text x="285.0" y="98.0" text-anchor="start">1.00</text>
-<text x="210.0" y="120.0" text-anchor="end">ShrinkWrap (plain)</text>
+<text x="210.0" y="120.0" text-anchor="end">WireWeaver (plain)</text>
 <rect x="220.0" y="108.0" width="76.0" height="14.0" rx="3" class="blue"/>
 <text x="302.0" y="120.0" text-anchor="start">1.29</text>
 <text x="210.0" y="142.0" text-anchor="end">Protobuf</text>

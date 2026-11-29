@@ -1,6 +1,6 @@
 format,rpc_request,telemetry,log_record,firmware_chunk,device_config,gps_fix,can_batch,state_report
-ShrinkWrap (plain),30,40,70,271,17,29,80,15
-ShrinkWrap (tuned),18,37,65,269,16,22,64,8
+WireWeaver (plain),30,40,70,271,17,29,80,15
+WireWeaver (tuned),18,37,65,269,16,22,64,8
 Postcard,27,37,65,270,22,23,65,12
 Postcard (tuned),27,37,65,269,22,22,65,12
 MessagePack (array),47,49,75,276,21,34,85,43

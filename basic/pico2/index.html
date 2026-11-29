@@ -10404,10 +10404,53 @@ same handlers. Only the LED and the USB driver change.</p>
 <p>The Pico 2 has a three-pin debug header at the short edge opposite its USB connector. Connect the probe's SWCLK,
 SWDIO and GND to it. <abbr title="Serial Wire Debug">SWD</abbr>, the Serial Wire Debug protocol, is how the probe talks to the chip. The probe does not
 power the board: the USB cable does.</p>
-<p><img alt="The Pico 2's micro-USB connector goes to the PC for power and WireWeaver; a debug probe's SWCLK, SWDIO and GND go to the debug header, and its cable goes to the PC for flashing and the log" src="../../figures/pico2_usb.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 230" width="680" height="230" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>Wiring the Pico 2 for USB and flashing</title>
+  <desc>The Pico 2's micro-USB connector goes straight to the PC: it powers the board and carries WireWeaver to ww, Python and host programs. The debug probe's SWCLK, GND and SWDIO are wired to the three-pin debug header at the Pico's other short edge, and the probe's own USB cable goes to the PC, where probe-rs flashes the firmware and shows its log. The user LED is on GPIO 25.</desc>
+  <!-- the PC -->
+  <rect x="16.5" y="20" width="100" height="200" rx="6" class="faint"/>
+  <text x="66.5" y="42" text-anchor="middle" class="strong">PC</text>
+  <text x="106" y="76" text-anchor="end" class="small">ww, Python</text>
+  <text x="106" y="186" text-anchor="end" class="small">probe-rs</text>
+  <!-- the Pico 2: USB at one short edge, the debug header at the other -->
+  <rect x="200.5" y="30" width="340" height="94" rx="6" class="tint-blue"/>
+  <rect x="200.5" y="56" width="24" height="28" rx="2" class="tint-ink"/>
+  <text x="370.5" y="60" text-anchor="middle" class="strong">Raspberry Pi Pico 2</text>
+  <circle cx="300.5" cy="88" r="5" class="green"/>
+  <text x="311" y="92" class="small">LED, GPIO 25</text>
+  <text x="530" y="56" text-anchor="end" class="mono small">SWCLK</text>
+  <text x="530" y="74" text-anchor="end" class="mono small">GND</text>
+  <text x="530" y="92" text-anchor="end" class="mono small">SWDIO</text>
+  <text x="530" y="114" text-anchor="end" class="soft small">debug header</text>
+  <circle cx="540.5" cy="52" r="3" class="ink"/>
+  <circle cx="540.5" cy="70" r="3" class="ink"/>
+  <circle cx="540.5" cy="88" r="3" class="ink"/>
+  <!-- micro-USB: power and WireWeaver -->
+  <path d="M117 70 H200" class="accent-line"/>
+  <text x="158.5" y="62" text-anchor="middle" class="accent small">WireWeaver</text>
+  <text x="158.5" y="86" text-anchor="middle" class="small">and power</text>
+  <!-- the debug probe -->
+  <rect x="340.5" y="150" width="200" height="60" rx="4" class="tint-ink"/>
+  <text x="356" y="184.5" class="strong">debug probe</text>
+  <text x="530" y="170" text-anchor="end" class="mono small">SWDIO</text>
+  <text x="530" y="184" text-anchor="end" class="mono small">GND</text>
+  <text x="530" y="198" text-anchor="end" class="mono small">SWCLK</text>
+  <circle cx="540.5" cy="166" r="3" class="ink"/>
+  <circle cx="540.5" cy="180" r="3" class="ink"/>
+  <circle cx="540.5" cy="194" r="3" class="ink"/>
+  <path d="M541 88 H600.5 V166 H541 M541 70 H615.5 V180 H541 M541 52 H630.5 V194 H541" class="line"/>
+  <path d="M117 180 H340" class="line"/>
+  <text x="228.5" y="172" text-anchor="middle" class="small">USB: flashing, log</text>
+</svg>
+
+<figcaption>The Pico's own USB connector carries WireWeaver and power. The debug probe on the three-pin header flashes
+the firmware and shows its log.</figcaption>
+</figure>
+
 <p>The user LED is on <abbr title="general-purpose input and output">GPIO</abbr> 25. The firmware drives it, so you see each call.</p>
 <h2 id="the-firmware">The firmware<a class="headerlink" href="#the-firmware" title="Permanent link">&para;</a></h2>
-<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples_mcu/rp2/src/bin/usb_blinky.rs"><code>examples_mcu/rp2/src/bin/usb_blinky.rs</code></a>. It is the Nucleo's firmware with the board's
+<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples_mcu/rp2/src/bin/usb_blinky.rs"><code>examples_mcu/rp2/src/bin/usb_blinky.rs</code></a>. It is the Nucleo's firmware with the board's
 parts swapped, so this page only shows what differs. First, the LED:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The board&#39;s LED as the blinky device sees it.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">BoardLed</span><span class="p">(</span><span class="nc">Output</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="p">);</span>
@@ -10508,7 +10551,7 @@ blinks of earlier runs.</p>
 <li><a href="../../transport/usb/">USB</a> covers the USB transport on both sides: the host's filters, the device's descriptors and
   its timings.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples_mcu/rp2/src/bin/usb_blinky.rs">examples_mcu/rp2/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the RP235x, over USB: the LED on GPIO 25 is its LED. The</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples_mcu/rp2/src/bin/usb_blinky.rs">examples_mcu/rp2/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the RP235x, over USB: the LED on GPIO 25 is its LED. The</span>
 <span class="sd">//! server and its handlers are the simulated device&#39;s; only the LED differs.</span>
 <span class="sd">//!</span>
 <span class="sd">//! Run with `just run rp2 usb_blinky`, then from the PC `ww list` and `ww call led_on`.</span>
@@ -10524,7 +10567,7 @@ blinks of earlier runs.</p>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">gpio</span><span class="p">::{</span><span class="n">Level</span><span class="p">,</span><span class="w"> </span><span class="n">Output</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">peripherals</span><span class="p">::</span><span class="n">USB</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">usb</span><span class="p">::{</span><span class="n">Driver</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">UsbDriver</span><span class="p">,</span><span class="w"> </span><span class="n">InterruptHandler</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">101 more lines in the source</div><div class="vz-card-where">examples_mcu/rp2/src/bin/usb_blinky.rs:1-117</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/21518db2a9d243aa0958a3069929f8cbcf680e59/examples_mcu/rp2/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
+</code></pre></div></div><div class="vz-card-more">101 more lines in the source</div><div class="vz-card-where">examples_mcu/rp2/src/bin/usb_blinky.rs:1-117</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9da587dc766ba155a245d277a33642b957f17e6a/examples_mcu/rp2/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
 
 
 
@@ -10617,7 +10660,7 @@ blinks of earlier runs.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795938854">wire_weaver 0.6.0 · 21518db · built 2026-11-29 07:54 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795939711">wire_weaver 0.6.0 · 9da587d · built 2026-11-29 08:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

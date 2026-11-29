@@ -1,6 +1,6 @@
 format,bytes,evolution,smallest
-ShrinkWrap (plain),80,schema_rules,
-ShrinkWrap (tuned),64,schema_rules,yes
+WireWeaver (plain),80,schema_rules,
+WireWeaver (tuned),64,schema_rules,yes
 Postcard,65,none,
 Postcard (tuned),65,none,
 MessagePack (array),85,none,

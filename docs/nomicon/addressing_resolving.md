@@ -1,0 +1,58 @@
+---
+level: nomicon
+---
+
+# Who resolves a global path
+
+A global path names a trait, and something has to find it in the device's API. Which side does it depends on whether
+the device carries [[introspection]] data.
+
+## A device with introspection
+
+The device resolves no global path itself, the client does. The introspection data already names every trait with
+its crate and version, so the client finds the trait there and sends the request on the trait's absolute path. The
+bytes a lookup would take on the device go to the introspection data instead, where they also carry docs.
+
+- A client that knows the device's API (a dynamic or generated client gets it at connect, from the local cache or the
+  device) sends a global call on the absolute path at once. A capture then names it by the device's API: `user.name`
+  instead of `ww_user_info::UserInfo.name`.
+- On a `traits_only` connection the client doesn't know it. The call goes out with its global path, and the device
+  answers `TraitNotFound`, to the compact path and then to the full one. The client gets the introspection data once,
+  from the local cache or else from the device, finds the trait and sends the call again on the absolute path. Later
+  calls on that connection are resolved at once.
+- A trait the data doesn't have is answered with `TraitNotFound`.
+- A trait under an array becomes reachable this way, at index 0 (`[port, 0, ..]`), which the device's own lookup can't do.
+
+Trait clients, `DynClient::global_attachment`, the `ww` commands and the hub work the same either way.
+
+## A device without introspection
+
+The device resolves global paths itself, without names in its flash. It has a `const` table of the reachable traits.
+Each entry holds:
+
+- the 32-bit FNV-1a hash of the trait's crate and trait name (`ww_global::trait_hash`);
+- the crate's major and minor version;
+- the trait's absolute path.
+
+It hashes the crate and trait name of a `GlobalFull` request, which takes one multiply per byte and no 64-bit
+arithmetic on a Cortex-M0, finds the entry, and checks the version after the hash matched. Two traits of one API with
+the same hash are a compile error of `ww_codegen!`: rename one, or serve compact ids only. A trait under a resource
+array is not in the table. `GlobalCompact` paths are served by the traits' `ww_global` ids.
+
+## Choosing: `global_paths`
+
+`ww_codegen!(.., global_paths = "..")` changes these defaults:
+
+| `global_paths` | `GlobalFull`    | `GlobalCompact`   |
+|----------------|-----------------|-------------------|
+| `"full"`       | by hash         | by `ww_global` id |
+| `"compact"`    | `TraitNotFound` | by `ww_global` id |
+| `"none"`       | `TraitNotFound` | `TraitNotFound`   |
+
+Left out, it is `"full"` without introspection and `"none"` with it.
+
+## What it costs
+
+Per trait reachable this way, a server without introspection spends 80 bytes at `fw-z` on a Cortex-M0+, its level
+included, 40 bytes less than matching the names did. One with introspection carries no lookup at all, 120-156 bytes
+less. [What a server costs in flash](flash_reply_paths.md#global-trait-paths-by-hash-srv-53) has the measurement.

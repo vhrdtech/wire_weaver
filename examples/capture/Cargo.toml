@@ -24,7 +24,7 @@ wire_weaver_client = { workspace = true, features = ["in_process", "udp", "ws"] 
 ww_client_server = { workspace = true, features = ["std"] }
 ww_device = { workspace = true, features = ["futures-io", "std"] }
 ww_si = { workspace = true, features = ["std"] }
-ww_stream = { workspace = true, features = ["std"] }
+ww_stream = { workspace = true, features = ["log-store", "persistent-ram", "std"] }
 
 [dev-dependencies]
 anyhow.workspace = true

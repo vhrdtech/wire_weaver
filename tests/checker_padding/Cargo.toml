@@ -1,0 +1,19 @@
+[package]
+name = "checker_padding"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A field added into padding bits, as the evolution checker allows it, read back both ways from real bytes (book: Inside the checker)."
+
+[dependencies]
+ww_api.workspace = true
+
+[dev-dependencies]
+book_outputs.workspace = true
+
+[lints]
+workspace = true

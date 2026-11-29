@@ -1,0 +1,15 @@
+pad   00  spare
+head  00  epoch 0 (mod 4)
+head  0000  frame counter 0 (mod 16)
+head  00  kind Full
+head  00  user kind 0
+run   0  length form: 3 bits follow
+value 011  length 3
+value 00000001 00000010 00000011  payload, 3 bytes
+delta 11111100 00000001 01101010 01111110  CRC-32 of the prefix, head and message
+head  01  kind Start
+head  00  user kind 0
+run   10  length form: 10 bits follow
+value 0000001100  length 12
+value 00000001  payload, 1 byte
+bytes 00 03 01 02 03 fc 01 6a 7e 48 0c 01

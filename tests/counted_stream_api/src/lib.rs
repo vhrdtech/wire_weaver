@@ -6,6 +6,7 @@
 
 use ww_api::prelude::*;
 
+// --8<-- [start:levels]
 #[ww_api_root]
 pub trait CountedStreamBench {
     ww_impl!(group[]: Group);
@@ -23,6 +24,7 @@ pub trait Item {
     #[stream(Edge, counted)]
     fn event();
 }
+// --8<-- [end:levels]
 
 #[derive_shrink_wrap(
     borrowed,

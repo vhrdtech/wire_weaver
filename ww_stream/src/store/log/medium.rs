@@ -1,7 +1,7 @@
 //! [LogMedium]: what a [LogStore](super::LogStore) needs from the storage under it.
 
-/// Byte-addressed storage under a [LogStore](super::LogStore): an SD card ([SdMedium](super::SdMedium)), NOR flash
-/// ([NorMedium](super::NorMedium)) or a simulated device in tests ([SimMedium](super::SimMedium)).
+/// Byte-addressed storage under a [LogStore](super::LogStore): an SD card (`SdMedium`), NOR flash
+/// (`NorMedium`) or a simulated device in tests ([SimMedium](super::SimMedium)).
 ///
 /// The store only writes whole units of [WRITE_SIZE](Self::WRITE_SIZE) bytes at offsets that are multiples of it,
 /// and only erases whole units of [ERASE_SIZE](Self::ERASE_SIZE). Reads can be any length at any offset.

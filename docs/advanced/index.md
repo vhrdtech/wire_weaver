@@ -25,6 +25,5 @@ their own than the Basic ones, so you can read the one you need. Every page in t
 | [Transport in depth](usb_inside.md) | The link layer, the framer, following a reboot, capturing traffic, and the hub that shares a device. |
 | [Standard library in depth](../std_library/ww_dfu.md) | Firmware updates, recording, counters, device time, analog signals, block devices and bus slaves. |
 | [Tools in depth](choosing_a_device.md) | Choosing a device, a project's `ww.toml`, more of the Python package, and the viewer. |
-| [How the code is laid out](../architecture.md) | The crates of the framework and how they depend on each other. |
 
 When a chapter leaves a question about the bytes or the cost, the [Nomicon](../nomicon/index.md) answers it.

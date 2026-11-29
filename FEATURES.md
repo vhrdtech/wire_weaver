@@ -78,14 +78,14 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   largest item and cap the re-grant threshold, the host fails an item bigger than the buffer with
   `StreamError::ItemTooBig`. Device state in `ww_stream::sink::SinkCredit` (API-34), dynamic and Python clients too.
   Used by `ww_dfu` `StageBulk::plan`. For bulk transfers (chunky OTA plans over LTE-M/LoRa/UDP), UART bridges, CAN
-  tx. See also CLT-18 backpressure (`docs/api/credit_sinks.md`, `tests/credit_sink`).
+  tx. See also CLT-18 backpressure (`docs/nomicon/sink_credit.md`, `tests/credit_sink`).
 - ✅ **API-42 Credit-sink positions without a session limit** · `v0.5` — host (`SinkTx`) and device (`SinkCredit`)
   count positions in `u64`, the wire carries them modulo 2^28 (`ww_stream::sink::POS_MODULUS`, at most 4 bytes as a
   `UVlq32`), the receiver extends them from the position it expects (serial number arithmetic). The
   buffer is at most `MAX_WINDOW` (64 MiB, a quarter of the modulus), checked at compile time by `sized_for`, and the
   host never has more in flight; one fixed modulus on every link, nothing negotiated at the open. Tested over a seeded
   lossy link (loss, duplicates, reordering, reconnects) with sessions starting near the wrap and far past 4 GiB
-  (`docs/api/stream_protocol.md#positions-wrap-at-256-mib`).
+  (`docs/nomicon/sink_positions.md`).
 - ✅ **API-43 Generic types in APIs** · `v0.5` — generic structs and enums (DER-14, `Timed<Ampere>`, `Window<4>`,
   `Reading<i16>`, `Tagged<'i, T>`) as method arguments and return values, properties, stream items and fields. The API
   model (`ww_self` 0.3) has generics: each definition once with its type and const parameters (`Type::Param`,
@@ -129,7 +129,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   on a reordering link stalled a backfill), the store is released when the backfill run ends in `next_event`. Tests
   `ww_stream` `tests/sim.rs` (batches of 1..64 units, a resend from every position inside, a resume cursor inside a
   batch, chaos with acks inside batches), `wire_weaver_client` `stream_e2e_tests`
-  (`docs/api/stream_protocol.md#positions-inside-an-event`).
+  (`docs/nomicon/stream_acks.md#positions-inside-an-event`).
 - ✅ **API-46 Codegen names types by their module path** · `v0.5` — each struct and enum records the path other crates
   name it by (`ItemStruct::path` / `ItemEnum::path` in `ww_self`, `None` at the crate root): the shortest one through
   `pub mod`s and `pub use` re-exports (by name, renamed, glob); a type re-exported under another name is named that
@@ -434,7 +434,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 - 📋 **API-19 Change dispatcher match order** to process common requests faster · `v0.5.x`.
 - 🚧 **API-20 Trait paths on the server side** · `v0.5` — servers serve `PathKind::GlobalFull` requests (crate,
   version and trait name) and `PathKind::GlobalCompact` ones (the trait's `ww_global` id) wherever the trait sits in
-  the tree, `ErrorKind::TraitNotFound` otherwise (`tests/cross_version`, `docs/api/addressing.md`). Every public
+  the tree, `ErrorKind::TraitNotFound` otherwise (`tests/cross_version`, `docs/nomicon/addressing_global_full.md`). Every public
   `ww_stdlib` trait has an id (`ww_global/wire_weaver_gid.json`, looked up by crate and trait name, guarded by
   `tests/global_ids` and `assigned_ids.lock`), the API model carries it (`ApiLevel::compact_id`), the client sends
   compact paths and falls back to `GlobalFull` for devices built before an id existed, the tap decoder and
@@ -487,7 +487,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `StreamError::SinkSessionLost` for a device that lost the session; Python `Sink.cursor` / `resume` /
   `ww.SessionLost`. Tests: `wire_weaver_client` `event_loop/sink_e2e_tests.rs` (reconnect in the middle of a
   transfer with lost writes, a rebooted device, a restarted host, a late duplicate open), `tests/credit_sink`,
-  the 2C-APP-BULK DFU scenario. See `docs/api/credit_sinks.md#resume`. To check on hardware: TEST-26.
+  the 2C-APP-BULK DFU scenario. See `docs/nomicon/sink_resume.md`. To check on hardware: TEST-26.
 - 💡 **API-53 Sink functions** — `#[sink(T, credit)] fn uart_tx(config: TxConfig) -> Result<A, E>`, the
   counterpart of stream functions (API-31): a sink opened with a configuration and a typed result, a new session
   exactly when the configuration changes. The wire has it (`StreamOpen { args }`); codegen and the host API are
@@ -2366,7 +2366,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   compares the two definitions by the evolution rules when it finds both (the snapshot's in the embedded snapshots,
   the source's in `wire_weaver_core::SourceNotes::definitions`, passed by `Check` to `compare_recorded`), so a
   same-bytes change of `ww_error::CommonError` is compatible in every crate embedding it, not a wire break each
-  (`docs/evolution/inside_the_checker.md#a-dependency-changed-without-a-version-bump-evo-67`; `wire_weaver_evolution`
+  (`docs/evolution/nomicon/checker_dependency_changes.md#changed-without-a-version-bump-evo-67`; `wire_weaver_evolution`
   tests `tests::in_place`). The fallback originally covered only a plain (non-generic) skipped type's
   `TypeCheck::check`; a *generic* one (an `Instance`, `exact_units::IndexFrom1`-like) went through
   `missing_definition` and `check_instances` instead, neither of which tried `TypeCheck::definitions` before
@@ -2388,7 +2388,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   signature there and compares a trait changed in place resource by resource. Found by
   `tests/thermo_api`'s frozen line snapshots, which name `ww_indication::Indication` by a signature that changed
   with `ww_error::CommonError` (same bytes): they read as needing a new wire line once both snapshots were refreshed
-  (`docs/evolution/inside_the_checker.md#superseded-definitions-evo-68`; `wire_weaver_evolution` tests
+  (`docs/evolution/nomicon/checker_dependency_changes.md#superseded-definitions-evo-68`; `wire_weaver_evolution` tests
   `tests::superseded`).
 - ✅ **EVO-69 Shape signature and docs signature** · `v0.5` — a definition has two signatures
   (`ww_self::signature::Signatures`): the shape signature, without docs, is its identity, and the signature with
@@ -2403,7 +2403,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   `ww_si`/`ww_adc` snapshots are back to their saved bytes, with the exact_units 0.1.0 definitions they name kept
   by `ww api keep-superseded` from git history. Wire: the skipped references in introspection data and the API
   hashes change once; no device or host uses the format. Conformance: `signatures` cases
-  (`docs/evolution/inside_the_checker.md#doc-comments-of-a-dependency-evo-69`, `docs/std_library/ww_self.md`;
+  (`docs/evolution/nomicon/checker_signatures.md#doc-comments-of-a-dependency-evo-69`, `docs/std_library/ww_self.md`;
   `ww_self` tests `signature::tests`, `conformance` test `signatures`).
 - ✅ **EVO-70 Old-format snapshots compare embedded definitions; pins refreshed by a tool** · `v0.5` — against a
   snapshot saved by an older wire_weaver (EVO-13) the checker turned signature checks off altogether, so any change
@@ -2416,7 +2416,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   on purpose, and `just save-snapshots` calls it. The fixture's tests require a wire-compatible verdict instead of
   "no changes", the EVO-13 checks run on a copy with refreshed pins, and `tests/stdlib_evolution`'s
   `signatures_from_before_marker_definitions` reads its pins from the snapshot files: no signature bytes are edited
-  by hand (`docs/evolution/inside_the_checker.md#a-snapshot-saved-by-an-older-wire_weaver-evo-70`; `wire_weaver_evolution`
+  by hand (`docs/evolution/nomicon/checker_older_snapshots.md#a-snapshot-saved-by-an-older-wire_weaver-evo-70`; `wire_weaver_evolution`
   tests `old_format_snapshot_passes_against_unchanged_source`, `compatible_stdlib_change_passes_the_fixture`,
   `breaking_stdlib_change_fails_the_fixture`).
 - ✅ **EVO-73 The device declares a stream's codec** · `v0.5` — wire break of `ww_client_server`: the host's codec
@@ -2912,7 +2912,7 @@ Unicast Data0 to one node over the same bus is TR-6.
 - 📋 **DOC-3 Link every feature to a docs page with an example** · `v0.5` — this file can serve as the index.
 - 📋 **DOC-4 README pictures and showcases** · `v0.5` — including a picture showing density compared to MessagePack and
   friends; fill the `TODO`s in `README.md`.
-- 📋 **DOC-5 Open docs `TODO`s** — export of all API levels with ids (`api/addressing.md`), splitting traits into
+- 📋 **DOC-5 Open docs `TODO`s** — export of all API levels with ids (`nomicon/addressing_paths.md`), splitting traits into
   multiple files (`api/traits.md`), interrupt vs bulk (`transport/usb.md`), `T` → struct containing `T`
   (`evolution/rules.md`).
 - 🚧 **DOC-6 Docs for `ww_stdlib` crates and resource doc comments** · `v0.5.x` — done: `#[ww_trait]` leaves a Rust

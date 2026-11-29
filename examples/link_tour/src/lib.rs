@@ -4,6 +4,8 @@
 //! The book's chapters on the link layer and the framer show what [transcript] prints and the figure [frames_svg]
 //! draws; `tests/it/book.rs` writes both into `docs/generated/link_tour/`.
 
+pub mod wire;
+
 use shrink_wrap::{BufReader, BufWriter};
 use std::fmt::Write;
 use ww_framer::crc::{Crc16Usb, Crc32IsoHdlc, CrcAlgorithm, CrcChecksum, crc_of};

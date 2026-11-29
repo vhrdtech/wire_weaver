@@ -11,6 +11,10 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Book Nomicon: how the code is laid out, requests and events with tested bytes, and the API model are small pages (`docs/nomicon/`, `tests/dispatch_golden`, `examples/thermometer`).
+- Book Nomicon: 3.17 where stream data gets lost and stream stores, 3.18 the framer on the wire with tested bits; see `docs/nomicon/`, `examples/link_tour`, `examples/capture`.
+- Book Nomicon: addressing, trait attachments, the stream protocol and credit sinks are small pages with tested bytes and a stream figure (`docs/nomicon/`, `tests/book_protocol`).
+- Book Nomicon: Inside the checker is four pages with a tested padding example (`docs/nomicon/checker_*.md`, `tests/checker_padding`); Inside ww_dfu is three pages in ww_stdlib.
 - Fix: decoding a `Series` takes 464.2 instructions per item at `fw-z`, was 660.8 since SW-87, via shrink_wrap's `SeriesColumns::open`; see `docs/articles/units_budget.md`.
 - Book Advanced: Types in depth is split into small pages with tested code: types in an API, special types, layouts, series, showcase, use cases and C (`docs/advanced/`, `shrink_wrap_c/tests/book.rs`); `docs/types.md` is gone.
 - Fix: `ww-book assemble` runs at the same time wait for each other on a shared book checkout; see `ww_book`.

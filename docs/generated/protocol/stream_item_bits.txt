@@ -1,0 +1,14 @@
+value 00000000           `seq`: 0, a stream sends no answers
+head  1                  `Ok`
+pad   000                padding
+head  0100               `EventKind::StreamItem`
+value 0011               path: resource 3
+pad   0000               the head starts on a byte
+head  0000               head flags: no `units`, `lost`, `t`, `ext`
+head  001                bytes of `pos` after this one: 1
+head  0                  top bit of `pos`
+value 00001001           `pos`: 9
+value 10101010 10111011  the item: `aa bb`
+pad   0000               padding
+head  0001               length of the path: 1
+bytes 00 84 30 02 09 aa bb 01

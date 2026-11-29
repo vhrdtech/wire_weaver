@@ -340,12 +340,17 @@ nav = [
                     "advanced/python_offline.md",
                     "dev_tool.md"
                 ]
-            },
-            { "How the code is laid out" = "architecture.md" }
+            }
         ]
     },
     { "Nomicon" = [
             "nomicon/index.md",
+            { "How the code is laid out" = [
+                    "nomicon/layers.md",
+                    "nomicon/repositories.md",
+                    "nomicon/crates.md"
+                ]
+            },
             { "Inside shrink_wrap" = [
                     "serdes/wire_format.md",
                     "serdes/conformance.md",
@@ -365,20 +370,70 @@ nav = [
                 ]
             },
             { "Protocol and model" = [
-                    "std_library/ww_client_server.md",
-                    "std_library/ww_self.md",
-                    { "Addressing" = "api/addressing.md" },
-                    "api/trait_attachments.md",
-                    "api/stream_protocol.md",
-                    { "Stream delivery" = "api/stream_reliability.md" },
-                    "api/stream_stores.md",
-                    "api/credit_sinks.md",
-                    "transport/ww_framer_wire.md"
+                    { "Requests and events" = [
+                            "nomicon/wire_request.md",
+                            "nomicon/wire_paths.md",
+                            "nomicon/wire_event.md",
+                            "nomicon/wire_stream_events.md"
+                        ]
+                    },
+                    { "The API model" = [
+                            "nomicon/model_bundle.md",
+                            "nomicon/model_types.md",
+                            "nomicon/model_walking.md",
+                            "nomicon/model_signatures.md",
+                            "nomicon/model_cache.md"
+                        ]
+                    },
+                    { "Paths" = "nomicon/addressing_paths.md" },
+                    "nomicon/addressing_global_full.md",
+                    "nomicon/addressing_global_compact.md",
+                    "nomicon/addressing_resolving.md",
+                    { "Trait attachments" = "nomicon/attachments.md" },
+                    "nomicon/attachments_dynamic.md",
+                    { "Opening a stream and its head" = "nomicon/stream_open.md" },
+                    "nomicon/stream_acks.md",
+                    "nomicon/stream_sending.md",
+                    { "Where stream data gets lost" = [
+                            "nomicon/stream_loss.md",
+                            "nomicon/stream_cost.md",
+                            "nomicon/stream_counting.md",
+                            "nomicon/stream_timestamps.md"
+                        ]
+                    },
+                    { "Stream stores" = [
+                            "nomicon/stream_stores.md",
+                            "nomicon/stream_persistent_ram.md",
+                            "nomicon/stream_log_store.md"
+                        ]
+                    },
+                    { "Credit sinks" = "nomicon/sink_credit.md" },
+                    "nomicon/sink_wire.md",
+                    "nomicon/sink_positions.md",
+                    "nomicon/sink_device.md",
+                    "nomicon/sink_host.md",
+                    "nomicon/sink_resume.md",
+                    "nomicon/sideband.md",
+                    { "The framer on the wire" = [
+                            "nomicon/framer_head.md",
+                            "nomicon/framer_small.md",
+                            "nomicon/framer_split.md",
+                            "nomicon/framer_lost.md",
+                            "nomicon/framer_checksum.md",
+                            "nomicon/framer_prefix.md"
+                        ]
+                    }
                 ]
             },
             { "Inside the tools" = [
                     "evolution/inside_the_checker.md",
-                    { "ww_dfu: internals" = "std_library/ww_dfu_internals.md" }
+                    "nomicon/checker_padding.md",
+                    "nomicon/checker_signatures.md",
+                    "nomicon/checker_dependency_changes.md",
+                    "nomicon/checker_older_snapshots.md",
+                    "std_library/ww_dfu_internals.md",
+                    "std_library/ww_dfu_transcripts.md",
+                    "std_library/ww_dfu_chunky.md"
                 ]
             }
         ]

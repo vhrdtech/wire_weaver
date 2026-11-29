@@ -59,7 +59,7 @@ It runs on the caller's tokio runtime and needs one (an error says so otherwise)
   the link went, and calls aren't idempotent in general.
 - **Streams and observers.** After each reconnect, counted and reliable streams resume from their cursor, observed
   trait levels are subscribed again (`ObserveEvent::Resumed`), sinks are registered again: the same path as
-  [`disconnect().keep_streams()` and `Commander::resume_streams()`](../api/stream_reliability.md). Plain streams end
+  [`disconnect().keep_streams()` and `Commander::resume_streams()`](../advanced/lossless_resume.md). Plain streams end
   with the link; open them again after `Reconnected`. Streams and observers open only while connected: open them after
   `Connected`.
 - **Stopping.** `disconnect()` stops trying; dropping the last handle ends everything. `KeepTrying::give_up`

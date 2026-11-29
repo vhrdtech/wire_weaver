@@ -6,11 +6,13 @@
 
 use ww_api::prelude::*;
 
+// --8<-- [start:root]
 #[ww_api_root]
 pub trait PathBenchDevice {
     ww_impl!(alpha: Alpha);
     ww_impl!(clock: ww_timebase::Clock);
 }
+// --8<-- [end:root]
 
 #[ww_trait]
 #[effect(edit)]

@@ -1,0 +1,5 @@
+value 00000001  `seq`: 1
+head  1         `Ok`
+pad   000       padding
+head  0001      `EventKind::Written`
+bytes 01 81

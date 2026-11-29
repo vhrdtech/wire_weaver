@@ -3,6 +3,7 @@
 use ww_api::prelude::*;
 
 /// Sinks with credit-based flow control (API-28), see `docs/api/streams.md`.
+// --8<-- [start:sinks]
 #[ww_api_root]
 #[effect(edit)]
 trait CreditSinks {
@@ -22,6 +23,7 @@ trait CreditSinks {
     sink!(blocks: MaxLen<RefVec<'i, u8>, 4>);
     fn finish();
 }
+// --8<-- [end:sinks]
 
 #[derive_shrink_wrap(
     borrowed,

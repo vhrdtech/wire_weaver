@@ -1,0 +1,22 @@
+[package]
+name = "book_protocol"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Golden outputs of the Nomicon's protocol chapters: request and stream bytes, and a credit sink's exchange"
+
+[dev-dependencies]
+book_outputs.workspace = true
+counted_stream_api = { workspace = true, features = ["std"] }
+global_paths_api = { workspace = true, features = ["std"] }
+wire_weaver = { workspace = true, features = ["std"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_stream = { workspace = true, features = ["std"] }
+ww_timebase = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

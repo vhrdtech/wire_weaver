@@ -65,7 +65,7 @@ Four things in it are worth knowing.
   went, and calls aren't safe to repeat in general. The program decides.
 - **Observers go on.** After each reconnect the client subscribes again to observed properties, so a
   [watched value](../advanced/observe_levels.md) delivers updates again without a new subscription. Counted and reliable
-  [streams](../api/stream_reliability.md) resume where they stopped. A plain stream ends with the link, and the program
+  [streams](../advanced/lossless_resume.md) resume where they stopped. A plain stream ends with the link, and the program
   opens it again after the reconnect.
 
 ## Following the connection

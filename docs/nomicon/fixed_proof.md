@@ -89,4 +89,4 @@ A new piece built on `Fixed` adds its pair to `Case` in `unit_budget.rs`, as a `
 
 ## Where to go next
 
-- [Protocol and model](../std_library/ww_client_server.md): the requests and events a server speaks.
+- [Protocol and model](wire_request.md): the requests and events a server speaks.

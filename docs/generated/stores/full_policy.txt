@@ -1,0 +1,10 @@
+DropNewest
+  event 4: refused, Full
+  event 5: refused, Full
+  event 6: refused, Full
+  event 7: refused, Full
+  event 8: refused, Full
+  event 9: refused, Full
+  oldest Some(0), next 40, dropped units 0
+DropOldest
+  oldest Some(60), next 100, dropped units 60

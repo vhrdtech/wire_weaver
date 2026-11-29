@@ -109,8 +109,8 @@ archive in memory. The cache is a per-user directory and is read with the same c
 A snapshot refreshed in place (an unpublished version saved again) may no longer hold the definition a device names
 by its old signature. `ww api save` keeps the replaced definition in `api_snapshots/superseded/`, and every source of
 the chain carries that directory along: the resolver looks there by signature, then in the
-[definition cache](../std_library/ww_self.md#the-definition-cache) of the host, then in the same version's snapshot in
-the other sources. See [superseded definitions](inside_the_checker.md#superseded-definitions-evo-68).
+[definition cache](../nomicon/model_cache.md) of the host, then in the same version's snapshot in
+the other sources. See [superseded definitions](../nomicon/checker_dependency_changes.md#superseded-definitions-evo-68).
 
 ## Model format
 
@@ -201,5 +201,5 @@ message. A device never sends an opaque value: it exists on the host only.
 ## Where to go next
 
 * [Units by meaning](units_by_meaning.md) shows how the checker compares the units, scales and origins in snapshots.
-* [Inside the checker](inside_the_checker.md#snapshots-and-signatures) explains the signatures that every definition
+* [Inside the checker](../nomicon/checker_signatures.md) explains the signatures that every definition
   in a snapshot carries.

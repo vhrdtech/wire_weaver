@@ -447,6 +447,19 @@ name = "book_outputs"
 version = "0.1.0"
 
 [[package]]
+name = "book_protocol"
+version = "0.1.0"
+dependencies = [
+ "book_outputs",
+ "counted_stream_api",
+ "global_paths_api",
+ "wire_weaver",
+ "ww_client_server",
+ "ww_stream",
+ "ww_timebase",
+]
+
+[[package]]
 name = "borrow-or-share"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -687,6 +700,14 @@ dependencies = [
  "cfg-if",
  "cpufeatures",
  "rand_core",
+]
+
+[[package]]
+name = "checker_padding"
+version = "0.1.0"
+dependencies = [
+ "book_outputs",
+ "ww_api",
 ]
 
 [[package]]
@@ -1260,6 +1281,7 @@ dependencies = [
 name = "dispatch_golden"
 version = "0.1.0"
 dependencies = [
+ "book_outputs",
  "dispatch_golden_api",
  "global_fixture_api",
  "hex",

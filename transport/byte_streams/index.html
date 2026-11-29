@@ -5148,22 +5148,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -5272,7 +5256,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/usb_inside/" class="md-nav__link">
+      <a href="../usb_internals/" class="md-nav__link">
         
   
   
@@ -5514,14 +5498,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/link_layer/" class="md-nav__link">
+      <a href="../ww_link/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link layer
+  Link layer
 
     
   </span>
@@ -5541,14 +5525,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/link_sessions/" class="md-nav__link">
+      <a href="../ww_framer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link sessions
+  Framer
 
     
   </span>
@@ -5568,34 +5552,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/framer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The framer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/follow_reboot/" class="md-nav__link">
+      <a href="../follow_reboot/" class="md-nav__link">
         
   
   
@@ -5622,14 +5579,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/tap/" class="md-nav__link">
+      <a href="../tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Capturing traffic
+  The link tap
 
     
   </span>
@@ -5649,203 +5606,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/hub_sharing/" class="md-nav__link">
+      <a href="../hub/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sharing a device
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_reaching/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reaching devices through the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_python/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Python and notebooks
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_tunnels/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Device tunnels
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_handover/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Handover
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_claims/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Claims
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_clock_sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Clock sync in the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_captures/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Captures and who holds a device
+  Local sockets and the hub
 
     
   </span>
@@ -8929,22 +8697,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -8998,8 +8750,8 @@
 adds the listener's framing and what a handler learns about its peer.</p>
 <p>Connects a client to a server over any reliable byte stream (TR-19): a TCP connection, the stdin and stdout of a
 command (<code>ssh host my-service --stdio</code>), or a stream the program opens itself, such as an iroh bi-stream. The bytes
-are the same as on a <a href="../../advanced/hub_tunnels/#the-bytes-of-a-connection">local socket</a>: a preamble that names what the client asks for, an answer,
-then length-prefixed <a href="../../advanced/link_layer/">ww_link</a> messages. One listener can serve several APIs, each a named service.</p>
+are the same as on a <a href="../hub/#wire-format">local socket</a>: a preamble that names what the client asks for, an answer,
+then length-prefixed <a href="../ww_link/">ww_link</a> messages. One listener can serve several APIs, each a named service.</p>
 <p>The server side is <code>wire_weaver_server</code>'s byte-stream listeners, described with the <a href="../../api/host_server/#byte-streams">host server</a>.</p>
 <h2 id="client-side">Client side<a class="headerlink" href="#client-side" title="Permanent link">&para;</a></h2>
 <p>The <code>byte_stream</code> feature of <code>wire_weaver_client</code> (the <code>local_socket</code> feature turns it on) adds these targets to
@@ -9148,7 +8900,7 @@ do what with <a href="../../api/host_server/#who-may-call">listener policies and
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932177">wire_weaver 0.6.0 · 6a50345 · built 2026-11-29 06:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -12,14 +12,14 @@
         <meta name="author" content="Roman Isaikin">
       
       
-        <link rel="canonical" href="https://ww.vhrd.tech/advanced/follow_reboot/">
+        <link rel="canonical" href="https://ww.vhrd.tech/transport/ww_link/">
       
       
       
-        <link rel="prev" href="../framer/">
+        <link rel="prev" href="../keep_trying/">
       
       
-        <link rel="next" href="../tap/">
+        <link rel="next" href="../ww_framer/">
       
       
         
@@ -30,7 +30,7 @@
     
     
       
-        <title>Following a reboot - WireWeaver</title>
+        <title>Link layer - WireWeaver</title>
       
     
     
@@ -125,7 +125,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Following a reboot
+              Link layer
             
           </span>
         </div>
@@ -337,7 +337,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../" class="md-tabs__link">
+        <a href="../../advanced/" class="md-tabs__link">
           
   
   Advanced
@@ -2822,7 +2822,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../" class="md-nav__link ">
+            <a href="../../advanced/" class="md-nav__link ">
               
   
   
@@ -5148,22 +5148,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -5218,7 +5202,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/overview/" class="md-nav__link">
+      <a href="../overview/" class="md-nav__link">
         
   
   
@@ -5245,7 +5229,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/usb/" class="md-nav__link">
+      <a href="../usb/" class="md-nav__link">
         
   
   
@@ -5272,7 +5256,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../usb_inside/" class="md-nav__link">
+      <a href="../usb_internals/" class="md-nav__link">
         
   
   
@@ -5299,7 +5283,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/rtt/" class="md-nav__link">
+      <a href="../rtt/" class="md-nav__link">
         
   
   
@@ -5326,7 +5310,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/websocket/" class="md-nav__link">
+      <a href="../websocket/" class="md-nav__link">
         
   
   
@@ -5353,7 +5337,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/udp/" class="md-nav__link">
+      <a href="../udp/" class="md-nav__link">
         
   
   
@@ -5380,7 +5364,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/byte_streams/" class="md-nav__link">
+      <a href="../byte_streams/" class="md-nav__link">
         
   
   
@@ -5407,7 +5391,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/keep_trying/" class="md-nav__link">
+      <a href="../keep_trying/" class="md-nav__link">
         
   
   
@@ -5415,87 +5399,6 @@
     
   
   Keep-trying connections in depth
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../link_layer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The link layer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../link_sessions/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Link sessions
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../framer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The framer
 
     
   </span>
@@ -5531,7 +5434,7 @@
   <span class="md-ellipsis">
     
   
-  Following a reboot
+  Link layer
 
     
   </span>
@@ -5548,7 +5451,7 @@
   <span class="md-ellipsis">
     
   
-  Following a reboot
+  Link layer
 
     
   </span>
@@ -5574,10 +5477,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#the-same-serial-number-in-every-mode" class="md-nav__link">
+  <a href="#where-it-sits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The same serial number in every mode
+        Where it sits
       </span>
     </span>
   </a>
@@ -5585,10 +5488,149 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-the-firmware-does" class="md-nav__link">
+  <a href="#what-you-get" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What the firmware does
+        What you get
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What you get">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#framer-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Framer configuration
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Messages
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#encoding-and-decoding" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Encoding and decoding
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#constants" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Constants
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#session-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Session lifecycle
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Session lifecycle">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#setup-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Setup token
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-frozen-hello" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The frozen hello
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-host-runs-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How the host runs it
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How the host runs it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-two-halves" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why two halves
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-split-buys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the split buys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-device-runs-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How the device runs it
       </span>
     </span>
   </a>
@@ -5596,10 +5638,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-the-host-does" class="md-nav__link">
+  <a href="#features" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What the host does
+        Features
       </span>
     </span>
   </a>
@@ -5607,43 +5649,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-pieces-on-their-own" class="md-nav__link">
+  <a href="#relation-to-other-crates" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The pieces on their own
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#from-the-command-line" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        From the command line
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#stm32-system-bootloader" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        STM32 system bootloader
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tests-without-hardware" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Tests without hardware
+        Relation to other crates
       </span>
     </span>
   </a>
@@ -5666,6 +5675,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../ww_framer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Framer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../follow_reboot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Following a reboot
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../tap/" class="md-nav__link">
         
   
@@ -5673,7 +5736,7 @@
   <span class="md-ellipsis">
     
   
-  Capturing traffic
+  The link tap
 
     
   </span>
@@ -5693,203 +5756,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../hub_sharing/" class="md-nav__link">
+      <a href="../hub/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sharing a device
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../hub_reaching/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reaching devices through the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../hub_python/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Python and notebooks
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../hub_tunnels/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Device tunnels
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../hub_handover/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Handover
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../hub_claims/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Claims
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../hub_clock_sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Clock sync in the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../hub_captures/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Captures and who holds a device
+  Local sockets and the hub
 
     
   </span>
@@ -7264,7 +7138,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/ww_framer_wire/" class="md-nav__link">
+      <a href="../ww_framer_wire/" class="md-nav__link">
         
   
   
@@ -8839,10 +8713,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#the-same-serial-number-in-every-mode" class="md-nav__link">
+  <a href="#where-it-sits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The same serial number in every mode
+        Where it sits
       </span>
     </span>
   </a>
@@ -8850,10 +8724,149 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-the-firmware-does" class="md-nav__link">
+  <a href="#what-you-get" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What the firmware does
+        What you get
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What you get">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#framer-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Framer configuration
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Messages
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#encoding-and-decoding" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Encoding and decoding
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#constants" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Constants
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#session-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Session lifecycle
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Session lifecycle">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#setup-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Setup token
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-frozen-hello" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The frozen hello
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-host-runs-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How the host runs it
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How the host runs it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-two-halves" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why two halves
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-split-buys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the split buys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-device-runs-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How the device runs it
       </span>
     </span>
   </a>
@@ -8861,10 +8874,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-the-host-does" class="md-nav__link">
+  <a href="#features" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What the host does
+        Features
       </span>
     </span>
   </a>
@@ -8872,43 +8885,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-pieces-on-their-own" class="md-nav__link">
+  <a href="#relation-to-other-crates" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The pieces on their own
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#from-the-command-line" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        From the command line
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#stm32-system-bootloader" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        STM32 system bootloader
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tests-without-hardware" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Tests without hardware
+        Relation to other crates
       </span>
     </span>
   </a>
@@ -8972,7 +8952,7 @@
     
     
       <li class="md-path__item">
-        <a href="../" class="md-path__link">
+        <a href="../../advanced/" class="md-path__link">
           
   
   <span class="md-ellipsis">
@@ -9017,28 +8997,12 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
     
       <li class="md-path__item">
-        <a href="../../transport/overview/" class="md-path__link">
+        <a href="../overview/" class="md-path__link">
           
   
   <span class="md-ellipsis">
@@ -9081,209 +9045,578 @@
   
 
 
-<h1 id="following-a-reboot">Following a reboot<a class="headerlink" href="#following-a-reboot" title="Permanent link">&para;</a></h1>
-<p>A firmware update often leaves the work to the chip's boot <abbr title="read-only memory">ROM</abbr>. The app reboots into the <abbr title="read-only memory">ROM</abbr>'s bootloader, the host
-writes the new image, and the <abbr title="read-only memory">ROM</abbr> boots it. Nothing of WireWeaver runs in the bootloader, so the host must find the
-same board again after each reboot, speak the bootloader's protocol, and find the board once more when the new
-firmware is up. This chapter does that for the RP2350's BOOTSEL mode and for the STM32 system bootloader.</p>
-<p>The chapter uses the test crate <code>follow_reboot</code>, in <a aria-describedby="vz-card-file-tests-follow-reboot-src-tests-rs-899533" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-follow-reboot-src-tests-rs-899533" href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/tests/follow_reboot/src/tests.rs"><code>tests/follow_reboot/src/tests.rs</code></a>. It runs the whole sequence
-on a simulated board, with no hardware.</p>
-<h2 id="the-same-serial-number-in-every-mode">The same serial number in every mode<a class="headerlink" href="#the-same-serial-number-in-every-mode" title="Permanent link">&para;</a></h2>
-<p>The host knows a board by its USB serial number, so the firmware reports the serial number the bootloader reports
-too. The sequence on an RP2350:</p>
+<h1 id="link-layer">Link layer<a class="headerlink" href="#link-layer" title="Permanent link">&para;</a></h1>
+<p><code>ww_link</code> is the thin protocol that sits between <a href="../ww_framer/">ww_framer</a> and the application messages
+(<a href="../../std_library/ww_client_server/">ww_client_server</a> requests/events). It answers the questions that the framer
+deliberately leaves open:</p>
+<ul>
+<li><strong>who is on the other end</strong> — versions, API hash, buffer sizes are exchanged before any data flows;</li>
+<li><strong>is the peer still alive</strong> — periodic pings and a peer timeout;</li>
+<li><strong>how does a session end</strong> — an explicit <code>Disconnect</code> with a reason, instead of silence;</li>
+<li><strong>what goes on which sub-channel</strong> — user data vs. link control messages.</li>
+</ul>
+<p>It is <code>no_std</code>, allocation-free and does <strong>no IO of its own</strong>: it only defines messages and how they are encoded.
+Driving the framer, timers and the actual medium is left to the event loop on each side
+(<code>wire_weaver_client</code> on the host, <a href="#how-the-device-runs-it"><code>ww_device</code></a> on the device).</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>As with the framer, you don't need this to <em>use</em> WireWeaver: connect with <code>wire_weaver_client</code> and things work.
+Read on if you are implementing a new transport, porting the device side or looking at raw frames.</p>
+</div>
+<h2 id="where-it-sits">Where it sits<a class="headerlink" href="#where-it-sits" title="Permanent link">&para;</a></h2>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a> ┌───────────────────────────────────────────┐
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a> │ user API (generated code)                 │
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a> ├───────────────────────────────────────────┤
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a> │ ww_client_server   Request / Event bytes  │
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a> ├───────────────────────────────────────────┤
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a> │ ww_link            Data / Ping / Setup …  │  ◄── this page
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a> ├───────────────────────────────────────────┤
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a> │ ww_framer          messages ⇄ frames      │
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a> ├───────────────────────────────────────────┤
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a> │ medium             USB, UART, CAN, UDP …  │
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a> └───────────────────────────────────────────┘
+</span></code></pre></div>
+<p><code>ww_link</code> uses the framer's <code>user_kind</code> field to tag each message. Values <code>0..=2</code> are <strong>data channels</strong> and take the
+compact 1-byte head; everything above is a <strong>control message</strong> and costs one extra head byte, which is fine because
+control traffic is rare. Only <code>Data0</code> is used today; <code>Data1</code> and <code>Data2</code> are reserved for a later use, not free for
+applications, and a device drops them.</p>
+<h2 id="what-you-get">What you get<a class="headerlink" href="#what-you-get" title="Permanent link">&para;</a></h2>
+<h3 id="framer-configuration">Framer configuration<a class="headerlink" href="#framer-configuration" title="Permanent link">&para;</a></h3>
+<p><code>ww_link</code> messages are independent of how they are framed — the protocol logic only deals with
+<code>(kind, payload)</code> pairs, and each medium picks the <a href="../ww_framer/">ww_framer</a> head / checksum / tail /
+<a href="../ww_framer/#frame-prefix">frame prefix</a> that suits it. <code>ww_link</code> names them per medium, as a <code>Framing</code> (one type
+with all four) and as separate aliases:</p>
 <table>
 <thead>
 <tr>
-<th>Step</th>
-<th>Runs</th>
-<th>Serial number</th>
+<th>Medium</th>
+<th><code>Framing</code></th>
+<th>Prefix</th>
+<th>Checksum</th>
+<th>Why</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>1</td>
-<td>The app, version 1, asked to reboot into its updater</td>
-<td>the chip id</td>
+<td>USB</td>
+<td><code>UsbFraming</code></td>
+<td>none</td>
+<td>none</td>
+<td>USB checks every packet, retries, keeps them in order; frames of a previous session are told apart by the <a href="#setup-token">setup token</a></td>
+</tr>
+<tr>
+<td>USB, diagnostic</td>
+<td><code>UsbSeqFraming</code></td>
+<td><code>SeqPrefix</code></td>
+<td>none</td>
+<td>counts lost, duplicated or reordered packets (a working USB stack has none); the device turns it on, the host follows its interface protocol</td>
+</tr>
+<tr>
+<td>UDP</td>
+<td><code>UdpFraming</code></td>
+<td><code>SeqPrefix</code></td>
+<td><abbr title="cyclic redundancy check">CRC</abbr>-32 on every message, prefix and head folded in</td>
+<td>datagrams get lost, duplicated and reordered, nothing is retried; the UDP checksum is a 16-bit sum, optional over IPv4, and Ethernet's <abbr title="cyclic redundancy check">CRC</abbr> only covers each hop; ShrinkWrap is dense, so a flipped bit often still parses</td>
+</tr>
+<tr>
+<td><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></td>
+<td>(<code>RttHead</code> / <code>RttChecksum</code> / <code>RttTail</code>)</td>
+<td>none</td>
+<td>none</td>
+<td>RAM rings read by the probe, nothing corrupted or lost; a byte stream, so only <code>Full</code> messages</td>
+</tr>
+<tr>
+<td>WebSocket</td>
+<td>(no framer)</td>
+<td></td>
+<td></td>
+<td>TCP below keeps order and retries, TLS (when used) authenticates every record</td>
+</tr>
+</tbody>
+</table>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_link</span><span class="p">::{</span><span class="n">FramingRx</span><span class="p">,</span><span class="w"> </span><span class="n">FramingTx</span><span class="p">,</span><span class="w"> </span><span class="n">UdpFraming</span><span class="p">,</span><span class="w"> </span><span class="n">UsbFraming</span><span class="p">};</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">type</span><span class="w"> </span><span class="nc">UsbTx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FramingTx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">UsbFraming</span><span class="o">&gt;</span><span class="p">;</span><span class="w"> </span><span class="c1">// ww_framer::Tx&lt;&#39;a, UsbHead, UsbChecksum, UsbTail, UsbPrefix&gt;</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">type</span><span class="w"> </span><span class="nc">UdpRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FramingRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">UdpFraming</span><span class="o">&gt;</span><span class="p">;</span><span class="w"> </span><span class="c1">// ww_framer::FramedRx&lt;&#39;a, UdpHead, UdpChecksum, UdpTail, UdpPrefix&gt;</span>
+</span></code></pre></div>
+<p><code>FramingTxOwned</code> / <code>FramingRxOwned</code> are the <code>std</code> variants (<code>TxOwned</code> / <code>FramedRxOwned</code> of <code>ww_framer</code>). On the
+device, a <code>PacketSink</code> / <code>PacketSource</code> of <code>ww_device</code> names its medium's <code>Framing</code>, and <code>FramedTx</code> / <code>FramedRx</code> frame
+in it. The <abbr title="cyclic redundancy check">CRC</abbr>-32 of UDP is <code>ww_framer</code>'s <code>Crc32IsoHdlc</code>, a static of <code>ww_crc</code>: one table for links and
+<a href="../../std_library/ww_block/">block devices</a>, its size picked once by a firmware with <code>ww_crc</code>'s <code>table-*</code> features
+(bitwise without one, hosts get <code>table-slice16</code>). Frame size is whatever the medium
+dictates and is passed in when creating the framer (e.g., USB max packet size). Both ends of a link must agree on the
+framing: USB tells it in the interface protocol (<code>USB_INTERFACE_PROTOCOL</code>, 0x37, or <code>USB_INTERFACE_PROTOCOL_SEQ</code>,
+0x38, for <code>UsbSeqFraming</code>), every other medium has one.</p>
+<h3 id="messages">Messages<a class="headerlink" href="#messages" title="Permanent link">&para;</a></h3>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">Message</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="n">Data</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">channel</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">&#39;</span><span class="na">i</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">]</span><span class="w"> </span><span class="p">},</span><span class="w">   </span><span class="c1">// channel 0..=2</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">Nop</span><span class="p">,</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="n">Hello</span><span class="p">(</span><span class="n">Hello</span><span class="p">),</span><span class="w">                           </span><span class="c1">// the frozen hello, both ways</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="n">DeviceInfo</span><span class="p">(</span><span class="n">DeviceInfo</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">),</span><span class="w">             </span><span class="c1">// DeviceInfo::token echoes it</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="n">LinkSetup</span><span class="p">(</span><span class="n">LinkSetup</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">),</span><span class="w">               </span><span class="c1">// LinkSetup::token</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="n">LinkReady</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">token</span><span class="p">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="n">Ping</span><span class="p">,</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="n">GetStats</span><span class="p">,</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="n">Stats</span><span class="p">(</span><span class="o">&amp;&#39;</span><span class="na">i</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">]),</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="n">Loopback</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">repeat</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">seq</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">&#39;</span><span class="na">i</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">]</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="n">Disconnect</span><span class="p">(</span><span class="n">DisconnectReason</span><span class="p">),</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="p">}</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Direction</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Data</code></td>
+<td>both</td>
+<td>Application bytes, opaque to the link. Channel <code>0</code> carries <code>ww_client_server</code>; <code>1</code> and <code>2</code> are free for future use.</td>
+</tr>
+<tr>
+<td><code>Nop</code></td>
+<td>both</td>
+<td>Ignored by the receiver. Sent first after connecting so that a lost first packet (e.g., USB toggle mismatch) doesn't eat something important.</td>
+</tr>
+<tr>
+<td><code>Hello</code></td>
+<td>both</td>
+<td>The <a href="#the-frozen-hello">frozen hello</a>: generations and the <a href="#setup-token">setup token</a>. From the host it starts link setup and a new session in the device's transmit framer; the device answers with its own.</td>
+</tr>
+<tr>
+<td><code>DeviceInfo</code></td>
+<td>device → host</td>
+<td>After the device's hello, when every generation matches: link/API/user versions, API hash, max message length the device accepts, requested frame accumulation window, the token, the user API's wire version.</td>
+</tr>
+<tr>
+<td><code>LinkSetup</code></td>
+<td>host → device</td>
+<td>Host user API version, max message length the host accepts, the token, client meta, the wire version of the host's client.</td>
+</tr>
+<tr>
+<td><code>LinkReady</code></td>
+<td>device → host</td>
+<td>Setup accepted, <code>Data</code> may flow; the token (<code>u64</code> LE).</td>
+</tr>
+<tr>
+<td><code>Ping</code></td>
+<td>both</td>
+<td>Keep-alive, sent when nothing else was sent for <code>PING_INTERVAL_MS</code> (3 s).</td>
+</tr>
+<tr>
+<td><code>GetStats</code> / <code>Stats</code></td>
+<td>host ↔ device</td>
+<td>Reserved for link statistics, payload not defined yet.</td>
+</tr>
+<tr>
+<td><code>Loopback</code></td>
+<td>both</td>
+<td>Test helper: the peer echoes <code>data</code> back <code>repeat</code> times with increasing <code>seq</code>.</td>
+</tr>
+<tr>
+<td><code>Disconnect</code></td>
+<td>both</td>
+<td>Session over; carries a <code>DisconnectReason</code> (<code>RequestByUser</code>, <code>CommanderDropped</code>, <code>IncompatibleVersion</code>, <code>ApplicationCrash</code>, …).</td>
+</tr>
+</tbody>
+</table>
+<p>Every message has a <code>Kind</code> (<code>#[repr(u8)]</code>, <code>Message::kind()</code>, <code>Kind::from_repr()</code>) which is exactly the framer
+<code>user_kind</code> it travels under.</p>
+<h3 id="encoding-and-decoding">Encoding and decoding<a class="headerlink" href="#encoding-and-decoding" title="Permanent link">&para;</a></h3>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// sending: Message → (user_kind, payload) → framer</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">scratch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">128</span><span class="p">];</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">user_kind</span><span class="p">,</span><span class="w"> </span><span class="n">payload</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Message</span><span class="p">::</span><span class="n">Ping</span><span class="p">.</span><span class="n">encode</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">scratch</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">tx</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="n">user_kind</span><span class="p">,</span><span class="w"> </span><span class="n">payload</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="c1">// receiving: framer → (user_kind, payload) → Message</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">((</span><span class="n">user_kind</span><span class="p">,</span><span class="w"> </span><span class="n">payload</span><span class="p">))</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rx</span><span class="p">.</span><span class="n">message</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">Message</span><span class="p">::</span><span class="n">decode</span><span class="p">(</span><span class="n">user_kind</span><span class="p">,</span><span class="w"> </span><span class="n">payload</span><span class="p">)</span><span class="o">?</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">        </span><span class="n">Message</span><span class="p">::</span><span class="n">Data</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">channel</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* hand to ww_client_server */</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">        </span><span class="n">Message</span><span class="p">::</span><span class="n">Ping</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{}</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">        </span><span class="n">Message</span><span class="p">::</span><span class="n">Disconnect</span><span class="p">(</span><span class="n">reason</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* tear down */</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">        </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{}</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>Data</code>, <code>Stats</code> and <code>Loopback</code> payloads are borrowed straight from the framer buffer — no copies. <code>DeviceInfo</code> and
+<code>LinkSetup</code> are ShrinkWrap structs and are deserialized on demand; with the <code>std</code> feature <code>DeviceInfoOwned</code> /
+<code>LinkSetupOwned</code> are available too.</p>
+<p>Errors are deliberately small:</p>
+<table>
+<thead>
+<tr>
+<th><code>Error</code></th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UnknownKind(u8)</code></td>
+<td><code>user_kind</code> is not a <code>Kind</code> — ignore, likely a newer peer</td>
+</tr>
+<tr>
+<td><code>Malformed(Kind)</code></td>
+<td>payload didn't deserialize — a leftover from a previous session or version mismatch; a malformed <code>Hello</code> or <code>DeviceInfo</code> during setup is a peer of an unknown format</td>
+</tr>
+<tr>
+<td><code>ScratchTooSmall</code></td>
+<td><code>encode</code> was given a buffer too small for <code>DeviceInfo</code> / <code>LinkSetup</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="constants">Constants<a class="headerlink" href="#constants" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Constant</th>
+<th>Value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PING_INTERVAL_MS</code></td>
+<td>3000</td>
+<td>Send <code>Ping</code> if nothing else went out for this long</td>
+</tr>
+<tr>
+<td><code>PEER_TIMEOUT_MS</code></td>
+<td>10 000</td>
+<td>Consider the peer gone if nothing was received for this long</td>
+</tr>
+</tbody>
+</table>
+<p>Also re-exported for convenience: <code>DisconnectReason</code>, <code>CompactVersion</code>, <code>FullVersion</code>, <code>ApiHashPair</code>
+(and <code>*Owned</code> variants under <code>std</code>).</p>
+<h2 id="session-lifecycle">Session lifecycle<a class="headerlink" href="#session-lifecycle" title="Permanent link">&para;</a></h2>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a> host                                       device
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a> ────                                       ──────
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a> Nop                     ───────────►
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a> Hello { gens, token }   ───────────►       (new session in the transmit framer)
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>                         ◄───────────       Hello { gens, token }
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>   (compare generations: a mismatch ends setup here, named)
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>                         ◄───────────       DeviceInfo { versions, hash, max_len, acc_time, token }
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>   (check user API compatibility)
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a> LinkSetup { version, max_len, token } ──►
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>                         ◄───────────       LinkReady { token }
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a> ── link up ──────────────────────────────────────
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a> Data / Ping             ◄──────────►       Data / Ping
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a> ── either side ──────────────────────────────────
+</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a> Disconnect(reason)      ───────────►
+</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>                         ◄─────────── OR: Disconnect(reason)
+</span></code></pre></div>
+<p>Rules the reference event loop follows (and a new transport should too):</p>
+<ul>
+<li>The hello is retried every 50 ms, up to 5 times; then link setup is considered failed.</li>
+<li>Both sides decide on the user API's <a href="../../evolution/versions/#the-wire-version">wire line</a> (EVO-25), never on its
+  crate version. The host refuses the connection when <code>DeviceInfo.user_api_wire</code> is on another line than its
+  generated client, or <code>user_api_version</code> names another API crate. The device likewise replies
+  <code>Disconnect(IncompatibleVersion)</code> to a <code>LinkSetup</code> whose <code>host_user_wire</code> is on another line or missing; a dynamic
+  host (an empty crate id, no wire version) is always taken.</li>
+<li><code>Data</code> accumulates into the current frame for <code>packet_accumulation_time_us</code> (as requested by the device) before
+  being flushed, never longer; an urgent request is flushed at once, see
+  <a href="../ww_framer/#latency-and-priority">latency and priority</a>. Control messages are flushed immediately.</li>
+<li>The host drops every message until the device's hello carrying its token, see <a href="#setup-token">Setup token</a>.</li>
+<li><code>Data</code> received before <code>LinkReady</code> and <code>Disconnect</code> received while not connected are ignored — they are
+  stragglers from a previous session.</li>
+<li>Nothing received for <code>PEER_TIMEOUT_MS</code> → the host disconnects with an error.</li>
+<li>Each side sends <code>Disconnect</code> on the way out when it can, but must not rely on the peer doing so.</li>
+</ul>
+<h3 id="setup-token">Setup token<a class="headerlink" href="#setup-token" title="Permanent link">&para;</a></h3>
+<p>A new session can start while the previous one still has bytes on the way: an answer already in the device's USB IN
+buffer for a host that went away, the rest of a split message, a reply to a hello the host already re-sent.
+Without anything to tell them apart, an old <code>DeviceInfo</code> would be taken for the new one. So the host puts a random,
+non-zero 64-bit <strong>token</strong> into its hello and <code>LinkSetup</code> (one per connection, the same on retries), the device echoes
+it in its hello, <code>DeviceInfo</code> and <code>LinkReady</code>, and:</p>
+<ul>
+<li>the host drops everything that arrives before the device's hello with its token, and a <code>DeviceInfo</code> or
+  <code>LinkReady</code> with another one; a wrong match needs a stale reply to carry the same 64-bit value (1 in 1.8·10¹⁹);</li>
+<li>the device takes <code>LinkSetup</code> only with the token of the last hello, and only when its generations matched;</li>
+<li>on a hello the device starts a new session in its transmit framer (<code>Transmit::NewSession</code>,
+  <code>MessageTx::new_session</code>, <code>Tx::new_session</code> in <code>ww_framer</code>): a frame being filled and a half-sent message are
+  dropped, the reply starts in a fresh frame, and with a <a href="../ww_framer/#frame-prefix">frame prefix</a> the epoch goes
+  up, so that frames of the old session still on the way are dropped by the host's framer;</li>
+<li>there is no USB reset on connect (slow, re-enumerates, kicks other tools off the device).</li>
+</ul>
+<p>A peer built before the hello is still told apart, so a mismatch is a clear error, not a setup timeout:</p>
+<ul>
+<li>a device answers a host's bare token (or a <code>LinkSetup</code> without a matching hello) with
+  <code>Disconnect(IncompatibleVersion)</code>;</li>
+<li>a device from before the hello reads the first 8 bytes of the host's hello as its token and echoes them in
+  <code>DeviceInfo</code>; the host recognises them and fails with <code>Error::IncompatibleLinkVersion</code> ("before the hello").</li>
+</ul>
+<h3 id="the-frozen-hello">The frozen hello<a class="headerlink" href="#the-frozen-hello" title="Permanent link">&para;</a></h3>
+<p>Everything else on a link is evolvable: shrink_wrap inside framer frames. A break in one of those layers would make
+the version exchange itself unreadable, an obscure decode error or a setup timeout. So link setup opens with a
+<strong>hello</strong> of plain bytes at fixed positions, read before anything evolvable (EVO-23,
+<code>ww_link::hello</code>). Its payload is the same on every medium and never changes:</p>
+<table>
+<thead>
+<tr>
+<th>Offset</th>
+<th>Size</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>2</td>
+<td>magic <code>WW</code> (<code>57 57</code>)</td>
 </tr>
 <tr>
 <td>2</td>
-<td>The boot <abbr title="read-only memory">ROM</abbr> in BOOTSEL mode: erase, write, verify, boot</td>
-<td>the chip id</td>
+<td>1</td>
+<td>role: <code>H</code> (<code>48</code>) host, <code>D</code> (<code>44</code>) device</td>
 </tr>
 <tr>
 <td>3</td>
-<td>The app, version 2</td>
-<td>the chip id</td>
+<td>1</td>
+<td><code>n</code>, the number of generation bytes that follow (4)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>n</td>
+<td>generations: framer, link, shrink_wrap, API model (<code>ww_client_server</code>)</td>
+</tr>
+<tr>
+<td>4 + n</td>
+<td>8</td>
+<td>setup token, <code>u64</code> little endian</td>
+</tr>
+<tr>
+<td>12 + n</td>
+<td>..</td>
+<td>nothing yet; a reader ignores what follows</td>
 </tr>
 </tbody>
 </table>
-<p>The RP2350's boot <abbr title="read-only memory">ROM</abbr> reports the chip's 64 bit id as 16 hex digits, high word first.
-<code>wire_weaver_client::follow::rp2350_serial(chip_id)</code> makes the same string on the host. Matching ignores case, as all
-device filters do.</p>
-<h2 id="what-the-firmware-does">What the firmware does<a class="headerlink" href="#what-the-firmware-does" title="Permanent link">&para;</a></h2>
-<p>The app implements <code>BootControl</code> of <a href="../../std_library/ww_dfu/">ww_dfu</a>, with <code>Role::App</code>, <code>Profile::InPlace</code> and
-<code>boot_control</code> in its offers. Its <code>reboot</code> handler of the test app records where to go:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">boot_reboot</span><span class="p">(</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="n">BlockingEventOut</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="n">into</span><span class="p">:</span><span class="w"> </span><span class="nc">BootTarget</span><span class="p">,</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RpcResult</span><span class="o">&lt;</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="n">Error</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">reboot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">into</span><span class="p">);</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="n">Ready</span><span class="p">(</span><span class="nb">Ok</span><span class="p">(()))</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">}</span>
+<p>A <strong>generation</strong> is one byte per foundation layer (<code>ww_framer::GENERATION</code>, <code>ww_link::hello::GENERATION</code>,
+<code>shrink_wrap::GENERATION</code>, <code>ww_client_server::GENERATION</code>, all 1). It counts only breaks of that layer's bytes:
+additions never change it, they are negotiated in <code>DeviceInfo</code> and <code>LinkSetup</code> after the hello. A later layer gets
+its byte appended (<code>n</code> grows), and a reader takes the four it knows.</p>
+<p>Each generation is the line of its crate's <a href="../../evolution/versions/#the-wire-version">wire version</a>, declared once in
+the crate's <code>Cargo.toml</code> like every other crate whose bytes cross the wire:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">[package.metadata.wire_weaver]</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">wire</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;w1.0&quot;</span>
 </span></code></pre></div>
-<p>The firmware replies first and reboots a few tens of milliseconds later, so the reply leaves. On an RP2350 it then
-calls the <abbr title="read-only memory">ROM</abbr>'s <code>reboot</code> into BOOTSEL. It must keep the PICOBOOT interface of BOOTSEL enabled: <code>picotool</code> and the
-host speak PICOBOOT to the boot <abbr title="read-only memory">ROM</abbr>.</p>
-<h2 id="what-the-host-does">What the host does<a class="headerlink" href="#what-the-host-does" title="Permanent link">&para;</a></h2>
-<p>The host asks the app to reboot and lets go of it:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">app</span><span class="p">.</span><span class="n">boot</span><span class="p">().</span><span class="n">reboot</span><span class="p">(</span><span class="n">BootTarget</span><span class="p">::</span><span class="n">Updater</span><span class="p">).</span><span class="n">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="n">unwrap</span><span class="p">();</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">drop</span><span class="p">(</span><span class="n">app</span><span class="p">);</span>
-</span></code></pre></div>
-<p>Then one call follows the board through the update:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">image</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Image</span><span class="p">::</span><span class="n">from_uf2</span><span class="p">(</span><span class="o">&amp;</span><span class="n">uf2</span><span class="p">(</span><span class="o">&amp;</span><span class="n">app_image</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">30_000</span><span class="p">)),</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="n">family</span><span class="p">::</span><span class="n">RP2350_ARM_S</span><span class="p">]).</span><span class="n">unwrap</span><span class="p">();</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">image</span><span class="p">.</span><span class="n">len</span><span class="p">(),</span><span class="w"> </span><span class="mi">30_000</span><span class="p">);</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">stages</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[];</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">opener</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bus</span><span class="p">.</span><span class="n">clone</span><span class="p">();</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">back</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">follow</span><span class="p">::</span><span class="n">rp2_update_with</span><span class="p">(</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="o">&amp;</span><span class="n">Follow</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">serial</span><span class="p">),</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">bus</span><span class="p">,</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="o">|</span><span class="n">info</span><span class="o">|</span><span class="w"> </span><span class="n">opener</span><span class="p">.</span><span class="n">open</span><span class="p">(</span><span class="n">info</span><span class="p">),</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="o">&amp;</span><span class="n">image</span><span class="p">,</span>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="o">|</span><span class="n">stage</span><span class="p">:</span><span class="w"> </span><span class="nc">Stage</span><span class="p">,</span><span class="w"> </span><span class="n">done</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">done</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">            </span><span class="n">stages</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">stage</span><span class="p">);</span>
-</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="p">},</span>
-</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="n">Timeouts</span><span class="p">::</span><span class="n">default</span><span class="p">(),</span>
-</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="p">)</span>
-</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">.</span><span class="k">await</span>
-</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="p">.</span><span class="n">unwrap</span><span class="p">();</span>
-</span></code></pre></div>
-<p><code>rp2_update_with</code> takes the bus to watch and the opener of the PICOBOOT interface, here the simulated ones. On real
-USB, <code>follow::rp2_update(&amp;serial, &amp;image, &amp;mut progress)</code> does the same. Both need the <code>picoboot</code> feature of
-<code>wire_weaver_client</code>, which is off by default: most hosts never flash a boot <abbr title="read-only memory">ROM</abbr>.</p>
-<p>The call waits up to 10 s for the board in BOOTSEL mode with the serial number, then erases, writes and verifies the
-image. It boots the image as <code>picotool load -x</code> does, and waits up to 10 s for a WireWeaver device with the same
-serial number. It returns that device's <a aria-describedby="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/wire_weaver_client/src/device_info.rs#L11-L24"><code>wire_weaver_client::DeviceInfo</code></a>. A timeout says what was there instead, for example the old
-app, still running because it ignored the reboot request.</p>
-<p>The image comes from a UF2 file, from an <abbr title="Executable and Linkable Format">ELF</abbr> file straight from <code>cargo build</code>, or from raw bytes at an address
-(<code>Image::from_uf2</code>, <code>from_elf</code>, <code>from_bin</code>).</p>
-<h2 id="the-pieces-on-their-own">The pieces on their own<a class="headerlink" href="#the-pieces-on-their-own" title="Permanent link">&para;</a></h2>
+<p><code>GENERATION</code> is read from it at compile time (<code>shrink_wrap::generation_from_manifest!()</code>, a <code>const fn</code> over the
+manifest, no build script), so a break of the layer bumps the line (<code>w2.0</code>) and the hello says 2. A compatible
+addition bumps the revision (<code>w1.1</code>), which the hello doesn't carry.</p>
+<p>The frame around the payload is frozen per medium too, and both sides write and read it <strong>outside the framer</strong>
+(<code>Framing::hello_frame</code>, <code>Framing::find_hello</code>): every received frame is checked for a hello before the framer sees
+it, so a peer whose framer is of another generation still reads the hello and names the framer as what differs.</p>
 <table>
 <thead>
 <tr>
-<th>Piece</th>
-<th>Does</th>
+<th>Medium</th>
+<th>What is frozen</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>follow::Follow</code></td>
-<td>Waits on a bus for a serial number: <code>gone()</code> until the board left, <code>back_in_bootsel()</code>, <code>back_in_wire_weaver()</code>.</td>
+<td>USB</td>
+<td>The packet boundary: a hello is one packet of its own, never with a frame prefix (also with the frame counter of <code>UsbSeqFraming</code>): <code>30</code>, <code>48 \| (len &gt;&gt; 8)</code>, <code>len &amp; 0xff</code>, then the payload; 19 bytes today (<code>ww_link::hello::usb</code>).</td>
 </tr>
 <tr>
-<td><code>follow::UsbBus</code></td>
-<td>The bus of real USB devices.</td>
+<td>UDP</td>
+<td>The datagram boundary: a hello is one datagram of its own, without the frame counter every other datagram starts with: the same three head bytes, the payload, then a <abbr title="cyclic redundancy check">CRC</abbr>-32/ISO-HDLC of head and payload, little endian; 23 bytes today (<code>ww_link::hello::udp</code>). A corrupted datagram fails the <abbr title="cyclic redundancy check">CRC</abbr> and is not a hello.</td>
 </tr>
 <tr>
-<td><code>follow::Found</code></td>
-<td>What came back: <code>WireWeaver</code>, <code>RpBootsel</code> or <code>Other</code>.</td>
+<td><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></td>
+<td>The bytes of the USB frame in the stream, wherever they are: every read is scanned for the peer's hello (<code>ww_link::hello::rtt::Scanner</code>), also one split across two reads, and what follows a hello is read anew (<code>ww_link::hello::rtt</code>).</td>
 </tr>
 <tr>
-<td><code>wire_weaver_client::ww_picoboot</code></td>
-<td>The PICOBOOT host alone: <code>flash</code>, <code>read</code>, <code>write</code>, <code>chip_id</code>, <code>reboot2</code>.</td>
+<td>WebSocket</td>
+<td>One binary WebSocket message, kind byte <code>04</code> and the payload, the form every link message has there: WebSocket frames the stream, there is no framer to go around (<code>ww_link::hello::ws</code>).</td>
 </tr>
 </tbody>
 </table>
-<p><code>gone()</code> matters when a board reboots into the same kind of firmware: the host must see it leave before it can tell
-the new run from the old one. <code>ww_picoboot</code> is the crate <a href="https://github.com/vhrdtech/picoboot_host">picoboot_host</a>,
-pure Rust over nusb, with no WireWeaver dependency.</p>
-<h2 id="from-the-command-line">From the command line<a class="headerlink" href="#from-the-command-line" title="Permanent link">&para;</a></h2>
-<p><code>ww dfu rp</code> does the same from a shell. <code>-s</code> selects the board by its serial number, as for every <code>ww</code> command; a
-part of it is enough when only one board matches.</p>
+<p>Devices on <code>embassy-net</code> send the UDP and WebSocket frames, as their media are.</p>
+<p>On USB, <code>hello::usb::find</code> takes a packet for a hello only when all of these hold: <code>30</code> first, the length bits of the
+second byte, the length within the packet, the magic, a role byte and at least four generation bytes. Anything else
+is staged into the framer as before, so the tail of an old split message or a frame counter that happens to be <code>30</code>
+is never taken for a hello. The <code>30 48 10</code> head is what framer generation 1 writes for a whole 16 byte <code>Hello</code>, so a
+generation 1 framer would read the packet too, but nothing relies on that. Endpoints with packets shorter than the
+frozen frame (8 or 16 bytes) take the hello framed; WireWeaver's own USB class uses 64 bytes and more. On UDP the <abbr title="cyclic redundancy check">CRC</abbr>
+adds to the same checks, and a datagram that starts with a frame counter is never a hello.</p>
+<p>On <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> a hello can't be told by where it starts, as the stream has no packets: the scanner looks for the head, the
+magic, the peer's role, the generation count and a whole token anywhere in what was read. Bytes before a hello of
+another generation may be cut into junk messages by this side's framer, which link setup ignores. The stream has no
+checksum, so a message payload that itself carries a whole hello frame of the peer's role would be taken for one; only
+a payload made of WireWeaver hello frames does that.</p>
+<p>A hello found outside the framer starts a new session on the side that receives it as well: the framer drops what it
+held (half a split message of the previous session). It then goes through the same rules as any setup message:
+the <a href="#setup-token">setup token</a> decides whether it belongs to this session.</p>
+<p>What each side does with it:</p>
+<ul>
+<li>The device always answers with its own hello. <code>DeviceInfo</code> follows only when every generation matches; otherwise
+  setup stops there, and a <code>LinkSetup</code> that comes anyway is refused.</li>
+<li>The host compares the device's generations with its own and fails with <code>Error::IncompatibleGeneration</code>, naming the
+  layer: "The device speaks shrink_wrap generation 2, this host shrink_wrap generation 1: update the host". A device
+  in the field is stuck and a host is not, so the advice is always about the host (or, for an older device, a host
+  that still speaks its generation).</li>
+<li>During setup, a <code>Hello</code> or <code>DeviceInfo</code> the host can't decode is reported as <code>Error::UnknownPeerFormat</code> with its
+  bytes, never as a bare decode error.</li>
+<li>The hello costs bytes only in link setup, once each way per connection: nothing is added to any message after
+  <code>LinkReady</code>.</li>
+</ul>
+<p>Once a connection is up, the generations it agreed on are for display: <a href="../../cli_reference/#ww-info"><code>ww info</code></a> and
+the Python <code>dev.info</code> show them next to the wire version, and the <a href="../tap/">link tap</a>'s decoder gives the wire version
+of each session it reads (<code>session_wire_version</code>).</p>
+<h2 id="how-the-host-runs-it">How the host runs it<a class="headerlink" href="#how-the-host-runs-it" title="Permanent link">&para;</a></h2>
+<p><code>ww_link</code> itself is just messages. The host side (<code>wire_weaver_client</code>) drives them with two small
+<strong>sans-IO state machines</strong> — one per direction — that contain all the protocol logic but do no IO, own no
+timers and hold no channels. A thin per-transport wrapper supplies those.</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>                 commands                              frames
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a> Commander ───────────────► TxCore ──► Send / Flush ──► framer ──► medium
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>                              ▲  │
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>                         ToTx │  │ ToRx          (plain enums, ferried by the wrapper)
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>                              │  ▼
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a> responses, streams ◄──── RxCore ◄── (kind, payload) ◄── framer ◄── medium
+</span></code></pre></div>
+<p><strong>Tx</strong> handles every command, drives link setup (Nop → hello with retries → LinkSetup), decides when
+to flush the accumulated frame, sends pings and allocates request IDs.
+<strong>Rx</strong> decodes messages, does the version check, routes responses and stream data to waiting callers, times out
+requests and detects a silent peer.</p>
+<p>Both are fed inputs (<code>Command</code>, <code>Message</code>, <code>Timer</code>, ...) with an explicit <code>now</code>, and hand back outputs
+(<code>Send</code>, <code>Flush</code>, <code>Connect</code>, <code>Exit</code>) plus a few messages for the other half:</p>
+<ul>
+<li>rx → tx: <code>DeviceInfo</code> accepted, <code>LinkReady</code>, request ID <code>Freed</code>, <code>PeerGone</code></li>
+<li>tx → rx: <code>Expect</code> this response, subscribe to a stream, <code>TransportUp</code>, <code>Stop</code></li>
+</ul>
+<h3 id="why-two-halves">Why two halves<a class="headerlink" href="#why-two-halves" title="Permanent link">&para;</a></h3>
+<p>A device is usually <strong>half-duplex</strong>: it reads a packet, answers, and does not read again until the answer is
+written out. If the host behaves the same way — awaiting a write while not reading — both sides eventually block
+on each other as soon as a burst of requests produces more replies than the host has receive buffers for. It
+shows up as a stall followed by a write timeout, and is hard to reproduce on real hardware.</p>
+<p>Running rx and tx as <strong>independent tasks</strong> removes the cycle: the host always drains what the device writes, so
+the device always gets back to reading, so host writes always complete. Backpressure falls out for free — a slow
+device just means the tx task is parked in a write, so the command channel fills up and
+<code>Commander::send().await</code> waits. No watermarks, no prioritised selects.</p>
+<h3 id="what-the-split-buys">What the split buys<a class="headerlink" href="#what-the-split-buys" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Testable without a runtime or hardware.</strong> Both cores are exercised in unit tests by hand-advancing time and
+  ferrying <code>ToTx</code>/<code>ToRx</code> between them; the half-duplex deadlock has a regression test against a mock device.</li>
+<li><strong>One protocol implementation, any wrapper.</strong> The async USB wrapper is ~200 lines of plumbing. A blocking
+  transport is two <code>std::thread</code>s: tx does <code>blocking_recv</code> on commands plus a timer, rx does a read with timeout.
+  No <code>select!</code> at all.</li>
+<li><strong>Framing is the wrapper's choice.</strong> Cores speak <code>(kind, payload)</code>; USB uses <code>U2Head</code> without a checksum, UDP adds
+  a frame counter and a <abbr title="cyclic redundancy check">CRC</abbr>-32, another medium can pick differently or skip framing if it already delivers whole
+  messages.</li>
+<li><strong>Same shape as the device side.</strong> The device uses the same sans-IO core + message transport + thin wrapper
+  layering, see below.</li>
+</ul>
+<h2 id="how-the-device-runs-it">How the device runs it<a class="headerlink" href="#how-the-device-runs-it" title="Permanent link">&para;</a></h2>
+<p>The device side lives in <code>ww_device</code> (<code>no_std</code>, no alloc) and follows the same layering as the host, but keeps the
+event loop in <strong>user code</strong>, so that any other async source (<abbr title="universal asynchronous receiver-transmitter">UART</abbr> data, sensors, timers) can be awaited right
+next to the link:</p>
 <table>
 <thead>
 <tr>
-<th>Command</th>
-<th>Does</th>
+<th>Host (<code>wire_weaver_client</code>)</th>
+<th>Device (<code>ww_device</code>)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>ww dfu rp list</code></td>
-<td>Lists boot ROMs in BOOTSEL mode with their serial numbers.</td>
+<td><code>TxCore</code> / <code>RxCore</code> sans-IO state machines</td>
+<td><code>DeviceLink</code> sans-IO state machine</td>
 </tr>
 <tr>
-<td><code>ww dfu rp info -s E661</code></td>
-<td>Reads the chip id over PICOBOOT.</td>
+<td><code>MessageTx</code> / <code>MessageRx</code> + nusb + framer</td>
+<td><code>MessageTx</code> / <code>MessageRx</code>, <code>FramedTx</code> / <code>FramedRx</code> over packets, <code>StreamTx</code> / <code>StreamRx</code> over bytes</td>
 </tr>
 <tr>
-<td><code>ww dfu rp flash app.uf2 -s E661</code></td>
-<td>Erases, writes, verifies and boots the image.</td>
+<td><code>worker</code> with <code>tokio::select!</code>, two tasks</td>
+<td>user loop with <code>Server::wait()</code> / <code>Server::handle()</code>, or <code>run()</code></td>
 </tr>
 <tr>
-<td><code>ww dfu rp flash app.elf -s E661640843522C2F --follow</code></td>
-<td>Reboots the running app into BOOTSEL first, then flashes and waits for the app.</td>
-</tr>
-<tr>
-<td><code>ww dfu rp reboot -s E661 --bootsel</code></td>
-<td>Reboots the board.</td>
+<td>—</td>
+<td><code>blocking::Server</code> for devices without async</td>
 </tr>
 </tbody>
 </table>
-<p><code>--follow</code> needs the full serial number, and checks the board's reworks against the image before it writes, as
-<a href="../../cli_reference/#checking-the-boards-reworks"><code>ww dfu</code></a> explains. On Linux the boot <abbr title="read-only memory">ROM</abbr>, <code>2e8a:000f</code>, needs a
-udev rule for access without root, as for <code>picotool</code>.</p>
-<h2 id="stm32-system-bootloader">STM32 system bootloader<a class="headerlink" href="#stm32-system-bootloader" title="Permanent link">&para;</a></h2>
-<p>The same sequence works with the <abbr title="read-only memory">ROM</abbr> bootloader of an STM32 (CLT-34 stm32-rom-dfu). The app replies to
-<code>reboot(Updater)</code>, sets what the chip needs to enter the bootloader, and resets. On the H72x that is a magic value in
-a backup register, checked first thing after reset. The bootloader enumerates as <code>0483:df11</code> and speaks <abbr title="device firmware update">DFU</abbr> with ST's
-DfuSe extension; it doesn't work under read protection level 1.</p>
-<p>The firmware reports the serial number the bootloader forms from the chip's unique id.
-<code>follow::stm32_serial([uid0, uid1, uid2])</code> makes that string on the host; it has not been compared with a real H72x
-yet, and <code>ww dfu stm32 list</code> shows the real one.</p>
-<p>On the host, <code>follow::stm32_dfu_update(&amp;serial, &amp;image, None, &amp;mut progress)</code> follows the board, with the <code>stm32_dfu</code>
-feature of <code>wire_weaver_client</code>. <code>ww dfu stm32</code> has the same commands as <code>ww dfu rp</code>, and <code>read</code> and <code>erase</code> besides.
-The sector sizes come from the device's own memory layout, so one tool fits every STM32 family.</p>
-<h2 id="tests-without-hardware">Tests without hardware<a class="headerlink" href="#tests-without-hardware" title="Permanent link">&para;</a></h2>
-<p><code>ww_picoboot::sim::SimRp2350</code> simulates the boot <abbr title="read-only memory">ROM</abbr> at the level of PICOBOOT's USB transfers, with flash that only
-clears bits when written. <code>ww_stm32_dfu::sim::SimStm32Dfu</code> simulates the STM32 bootloader at the level of its control
-requests. <code>tests/follow_reboot</code> puts each under a simulated board whose app boots from that flash, and runs the whole
-sequence: version 1, reboot, the bootloader under the same serial number, version 2 written, version 2 runs.</p>
-<p>Only hardware shows the real enumeration times, the <abbr title="read-only memory">ROM</abbr>'s exact serial number strings, and the drivers of Windows and
-macOS.</p>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-follow-reboot-src-tests-rs-899533" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/tests/follow_reboot/src/tests.rs">tests/follow_reboot/src/tests.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">Duration</span><span class="p">;</span>
-
-<span class="k">use</span><span class="w"> </span><span class="n">follow_reboot_api</span><span class="p">::</span><span class="n">BootTarget</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::</span><span class="n">follow</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">Follow</span><span class="p">,</span><span class="w"> </span><span class="n">FollowError</span><span class="p">,</span><span class="w"> </span><span class="n">Timeouts</span><span class="p">};</span>
-<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::{</span><span class="n">ClientConfig</span><span class="p">,</span><span class="w"> </span><span class="n">Commander</span><span class="p">,</span><span class="w"> </span><span class="n">WwClient</span><span class="p">};</span>
-<span class="k">use</span><span class="w"> </span><span class="n">ww_picoboot</span><span class="p">::</span><span class="n">image</span><span class="p">::</span><span class="n">family</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">ww_picoboot</span><span class="p">::</span><span class="n">proto</span><span class="p">::{</span><span class="n">FLASH_BASE</span><span class="p">,</span><span class="w"> </span><span class="n">REBOOT2_TYPE_FLASH_UPDATE</span><span class="p">,</span><span class="w"> </span><span class="n">REBOOT2_TYPE_MASK</span><span class="p">};</span>
-<span class="k">use</span><span class="w"> </span><span class="n">ww_picoboot</span><span class="p">::{</span><span class="n">Image</span><span class="p">,</span><span class="w"> </span><span class="n">Stage</span><span class="p">};</span>
-
-<span class="k">use</span><span class="w"> </span><span class="k">crate</span><span class="p">::{</span><span class="n">Mode</span><span class="p">,</span><span class="w"> </span><span class="n">Report</span><span class="p">,</span><span class="w"> </span><span class="n">app_image</span><span class="p">};</span>
-
-<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">LeanAppClient</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">cmd</span><span class="p">:</span><span class="w"> </span><span class="nc">Commander</span><span class="p">,</span>
-<span class="p">}</span>
-
-<span class="k">impl</span><span class="w"> </span><span class="n">WwClient</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">LeanAppClient</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">320 more lines in the source</div><div class="vz-card-where">tests/follow_reboot/src/tests.rs:1-336</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/tests/follow_reboot/src/tests.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/wire_weaver_client/src/device_info.rs#L11-L24">struct wire_weaver_client::DeviceInfo</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DeviceInfo</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="sd">/// Where the device is connected, e.g. `usb 3-1.2 c0de:cafe`.</span>
-<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">location</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
-<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">manufacturer</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
-<span class="w">    </span><span class="sd">/// Device description.</span>
-<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">product</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
-<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">serials</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;</span><span class="p">,</span>
-<span class="w">    </span><span class="sd">/// User assigned label, empty if not set.</span>
-<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">user_label</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
-<span class="w">    </span><span class="sd">/// API implemented by the device, if it reports one (see [wire_weaver::api_id]).</span>
-<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">api</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">ApiInfo</span><span class="o">&gt;</span><span class="p">,</span>
-<span class="w">    </span><span class="sd">/// Bus, port chain and VID:PID for USB devices.</span>
-<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">usb</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">UsbLocation</span><span class="o">&gt;</span><span class="p">,</span>
-<span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Device information available without opening it (e.g., from USB string descriptors).</p></div><div class="vz-card-where">wire_weaver_client/src/device_info.rs:11</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/wire_weaver_client/src/device_info.rs#L11-L24">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/wire_weaver_client/src/device_info.rs">File on GitHub</a></div></div></div>
+<p><strong><code>DeviceLink</code></strong> answers a hello (a new framer session, then Nop flushed alone, then its own hello, then <code>DeviceInfo</code>
+with the host's token when the generations match), checks the token and the host's API and wire line on <code>LinkSetup</code> and
+replies <code>LinkReady</code> or <code>Disconnect(IncompatibleVersion)</code>, runs the frame accumulation window and pings, and
+declares the host gone after the peer timeout. A hello while the link is up means the host application
+restarted without disconnecting: the old session is dropped and a new one starts. Control replies are queued as
+a few flags (no queue, no allocations) and handed out by <code>poll_transmit()</code>; link state changes come out of
+<code>poll_event()</code> as <code>LinkEvent::Up</code> / <code>Down(reason)</code>.</p>
+<p><strong><code>Server</code></strong> (async) splits each step in two:</p>
+<ul>
+<li><code>wait()</code> is cancel-safe and only waits — for a received message, the core's next deadline, or the medium coming
+  up. A received message stays in the framer's buffer, so the returned value borrows nothing.</li>
+<li><code>handle(ready, &amp;mut backend)</code> runs to completion: link setup, <code>process_bytes()</code> on the backend, writing replies,
+  pings and flushes.</li>
+</ul>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">select3</span><span class="p">(</span><span class="n">server</span><span class="p">.</span><span class="n">wait</span><span class="p">(),</span><span class="w"> </span><span class="n">uart_rx</span><span class="p">.</span><span class="n">wait_read</span><span class="p">(),</span><span class="w"> </span><span class="n">ticker</span><span class="p">.</span><span class="n">next</span><span class="p">()).</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">        </span><span class="n">Either3</span><span class="p">::</span><span class="n">First</span><span class="p">(</span><span class="n">ready</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">event</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">handle</span><span class="p">(</span><span class="n">ready</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">state</span><span class="p">).</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">                </span><span class="c1">// LinkEvent::Up / Down, e.g., to drive an LED</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">            </span><span class="p">}</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">        </span><span class="n">Either3</span><span class="p">::</span><span class="n">Second</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">            </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stream_data_ser</span><span class="p">().</span><span class="n">uart_rx_send</span><span class="p">(</span><span class="o">&amp;</span><span class="n">chunk</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">sink</span><span class="p">()).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">        </span><span class="n">Either3</span><span class="p">::</span><span class="n">Third</span><span class="p">(</span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* periodic updates through server.sink() */</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>server.run(&amp;mut backend)</code> is that loop with nothing else in it. Writes are awaited inline: that is safe since
+the host reads independently of writing (see <a href="#why-two-halves">Why two halves</a>), and avoids mutexes. Backend
+handlers should not block for long though, as nothing is received meanwhile — use deferred replies instead.</p>
+<p>If the backend fails to process a request entirely (it could not even serialize an error), a generic error
+event (<code>ResponseSerFailed</code>, <code>err_seq = u32::MAX</code>) is sent back, so that the host does not wait for a timeout.</p>
+<p><strong><code>blocking::Server</code></strong> is the same for devices without an async runtime: received packets are pushed in with
+<code>on_packet()</code> (e.g., from a USB interrupt), time is advanced with <code>poll(now)</code>, frames go out through a blocking
+<code>PacketSink</code>. Backends generated with <code>use_async = false</code> implement <code>WireWeaverApiBackend</code>.</p>
+<p>Time is a plain <code>ww_device::Instant</code> (µs) provided by the caller; the async server takes a small <code>Clock</code> trait
+(<code>EmbassyClock</code> with the <code>embassy-time</code> feature). <code>wire_weaver_usb_embassy</code> only adds the USB class, packet IO
+for the endpoints and <code>usb_init()</code>, which returns the <code>UsbDevice</code> to run and the <code>Server</code>.</p>
+<h2 id="features">Features<a class="headerlink" href="#features" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><em>(none)</em></td>
+<td><code>no_std</code>, borrowed <code>Tx</code>/<code>Rx</code>, borrowed <code>DeviceInfo</code>/<code>LinkSetup</code>.</td>
+</tr>
+<tr>
+<td><code>std</code></td>
+<td>Adds <code>DeviceInfoOwned</code>/<code>LinkSetupOwned</code> (+ <code>make_owned()</code>), owned version types. Used by <code>wire_weaver_client</code>.</td>
+</tr>
+<tr>
+<td><code>defmt</code></td>
+<td><code>defmt::Format</code> on <code>Kind</code>, <code>Error</code>, <code>DeviceInfo</code>, <code>LinkSetup</code> for embedded logging.</td>
+</tr>
+</tbody>
+</table>
+<p>Framer features <code>large</code> and <code>very_large</code> are enabled unconditionally, so messages up to 16 MiB can be described by
+the head; actual limits are negotiated via <code>dev_max_message_len</code> / <code>host_max_message_len</code>.</p>
+<h2 id="relation-to-other-crates">Relation to other crates<a class="headerlink" href="#relation-to-other-crates" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../ww_framer/">ww_framer</a> — packs <code>ww_link</code> messages into frames; <code>ww_link</code> only picks its parameters.</li>
+<li><code>wire_weaver_client</code> — host event loop: two sans-IO state machines (tx: commands, setup retries, accumulation,
+  ping, seq allocation; rx: decoding, version check, dispatcher, peer timeout) run as independent tasks so that
+  receiving is never blocked by a write.</li>
+<li><code>ww_device</code> — device side: sans-IO <code>DeviceLink</code>, async and blocking servers, see <a href="#how-the-device-runs-it">above</a>.</li>
+<li><code>wire_weaver_usb_embassy</code> — USB class and packet IO for embassy-usb on top of <code>ww_device</code>.</li>
+<li><a href="../usb/">USB</a>, <a href="../rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a>, <a href="../udp/">UDP</a> — transports that carry frames; <a href="../websocket/">WebSocket</a> carries
+  <code>ww_link</code> messages without the framer.</li>
+</ul>
 
 
 
@@ -9327,7 +9660,7 @@ macOS.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../framer/" class="md-footer__link md-footer__link--prev" aria-label="Previous: The framer">
+          <a href="../keep_trying/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Keep-trying connections in depth">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -9337,20 +9670,20 @@ macOS.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                The framer
+                Keep-trying connections in depth
               </div>
             </div>
           </a>
         
         
           
-          <a href="../tap/" class="md-footer__link md-footer__link--next" aria-label="Next: Capturing traffic">
+          <a href="../ww_framer/" class="md-footer__link md-footer__link--next" aria-label="Next: Framer">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Capturing traffic
+                Framer
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -9376,7 +9709,7 @@ macOS.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932177">wire_weaver 0.6.0 · 6a50345 · built 2026-11-29 06:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

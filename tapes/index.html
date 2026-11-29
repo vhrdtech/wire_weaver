@@ -5120,22 +5120,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -5241,7 +5225,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/usb_inside/" class="md-nav__link">
+      <a href="../transport/usb_internals/" class="md-nav__link">
         
   
   
@@ -5403,14 +5387,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/link_layer/" class="md-nav__link">
+      <a href="../transport/ww_link/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link layer
+  Link layer
 
     
   </span>
@@ -5430,14 +5414,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/link_sessions/" class="md-nav__link">
+      <a href="../transport/ww_framer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link sessions
+  Framer
 
     
   </span>
@@ -5457,34 +5441,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/framer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The framer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/follow_reboot/" class="md-nav__link">
+      <a href="../transport/follow_reboot/" class="md-nav__link">
         
   
   
@@ -5511,14 +5468,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/tap/" class="md-nav__link">
+      <a href="../transport/tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Capturing traffic
+  The link tap
 
     
   </span>
@@ -5538,203 +5495,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/hub_sharing/" class="md-nav__link">
+      <a href="../transport/hub/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sharing a device
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_reaching/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reaching devices through the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_python/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Python and notebooks
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_tunnels/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Device tunnels
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_handover/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Handover
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_claims/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Claims
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_clock_sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Clock sync in the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_captures/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Captures and who holds a device
+  Local sockets and the hub
 
     
   </span>
@@ -8957,7 +8725,7 @@ explains its requests and replies.</p>
 <p>A crash, a torn write or a flipped bit costs only the bytes it touched. A reader says what was lost.</p>
 <h2 id="where-tapes-meet-wireweaver">Where tapes meet WireWeaver<a class="headerlink" href="#where-tapes-meet-wireweaver" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The <a href="../advanced/tap/">link tap</a> names the tracks of a WireWeaver link's records in a tape, and its decoder reads
+<li>The <a href="../transport/tap/">link tap</a> names the tracks of a WireWeaver link's records in a tape, and its decoder reads
   them back.</li>
 <li>A tape's items are <a href="../serdes/shrink_wrap/">shrink_wrap</a> values. A series track stores the sample batches of a
   <a href="../serdes/series/"><code>Series&lt;T&gt;</code></a> as columns.</li>
@@ -9060,7 +8828,7 @@ feature tracker too.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932177">wire_weaver 0.6.0 · 6a50345 · built 2026-11-29 06:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -1,6 +1,0 @@
-$ cargo run -p shared_bench --example shared_bench_sweep
-claimed bus 0: claim 1
-125 kbit/s: frame 1 sent
-250 kbit/s: frame 2 sent
-500 kbit/s: frame 3 sent
-released bus 0

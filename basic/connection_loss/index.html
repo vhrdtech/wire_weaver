@@ -5267,22 +5267,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -5388,7 +5372,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/usb_inside/" class="md-nav__link">
+      <a href="../../transport/usb_internals/" class="md-nav__link">
         
   
   
@@ -5550,14 +5534,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/link_layer/" class="md-nav__link">
+      <a href="../../transport/ww_link/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link layer
+  Link layer
 
     
   </span>
@@ -5577,14 +5561,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/link_sessions/" class="md-nav__link">
+      <a href="../../transport/ww_framer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link sessions
+  Framer
 
     
   </span>
@@ -5604,34 +5588,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/framer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The framer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/follow_reboot/" class="md-nav__link">
+      <a href="../../transport/follow_reboot/" class="md-nav__link">
         
   
   
@@ -5658,14 +5615,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/tap/" class="md-nav__link">
+      <a href="../../transport/tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Capturing traffic
+  The link tap
 
     
   </span>
@@ -5685,203 +5642,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/hub_sharing/" class="md-nav__link">
+      <a href="../../transport/hub/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sharing a device
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_reaching/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reaching devices through the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_python/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Python and notebooks
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_tunnels/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Device tunnels
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_handover/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Handover
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_claims/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Claims
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_clock_sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Clock sync in the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_captures/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Captures and who holds a device
+  Local sockets and the hub
 
     
   </span>
@@ -9050,7 +8818,7 @@ is.</p>
 <p>Stop the simulated device with Ctrl-C, wait a few seconds, and start it again. The program reports each step and
 goes on without being restarted.</p>
 <h2 id="what-happens-while-the-device-is-away">What happens while the device is away<a class="headerlink" href="#what-happens-while-the-device-is-away" title="Permanent link">&para;</a></h2>
-<p>The test <code>book_output_keep_trying</code> in <a aria-describedby="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/examples/thermometer/tests/it/connected.rs"><code>examples/thermometer/tests/it/connected.rs</code></a> runs the same client against a
+<p>The test <code>book_output_keep_trying</code> in <a aria-describedby="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" href="https://github.com/vhrdtech/wire_weaver/blob/9ffda6aec5d00c64deb1abb24ef5f48e781e91b3/examples/thermometer/tests/it/connected.rs"><code>examples/thermometer/tests/it/connected.rs</code></a> runs the same client against a
 simulated thermometer. The test controls the clock, so the numbers are the same on every run. The board is not
 plugged in when the host starts. It is plugged in at 350 ms and reset at 2 000 ms, and it is back 250 ms later. At
 5 000 ms it is unplugged for 3 seconds.</p>
@@ -9259,7 +9027,7 @@ client ends everything.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <p><a href="../../transport/keep_trying/">Keep-trying connections in depth</a> covers several addresses per attempt, a device that
 comes back with another revision of its API, and connections through the hub.</p>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/examples/thermometer/tests/it/connected.rs">examples/thermometer/tests/it/connected.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the &quot;Getting connected&quot; chapters show, checked against `docs/generated/thermometer/`: one call over two</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9ffda6aec5d00c64deb1abb24ef5f48e781e91b3/examples/thermometer/tests/it/connected.rs">examples/thermometer/tests/it/connected.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the &quot;Getting connected&quot; chapters show, checked against `docs/generated/thermometer/`: one call over two</span>
 <span class="sd">//! media, and a host that keeps trying while the device is unplugged, reset and unplugged again, on tokio&#39;s paused</span>
 <span class="sd">//! clock.</span>
 
@@ -9275,7 +9043,7 @@ comes back with another revision of its API, and connections through the hub.</p
 <span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::{</span><span class="n">ConnectionEvent</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="p">,</span><span class="w"> </span><span class="n">KeepTrying</span><span class="p">,</span><span class="w"> </span><span class="n">in_process</span><span class="p">};</span>
 
 <span class="sd">/// A simulated thermometer that can be plugged in and out: its stop signal and its task.</span>
-</code></pre></div></div><div class="vz-card-more">321 more lines in the source</div><div class="vz-card-where">examples/thermometer/tests/it/connected.rs:1-337</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6a50345ab03cafe2715e9745902680dd16462534/examples/thermometer/tests/it/connected.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-backoff-bdd533" role="tooltip"><strong>backoff</strong>: The wait between two connection attempts, doubled after each failure up to a limit, so that a long outage doesn't flood the network.</div></div>
+</code></pre></div></div><div class="vz-card-more">321 more lines in the source</div><div class="vz-card-where">examples/thermometer/tests/it/connected.rs:1-337</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9ffda6aec5d00c64deb1abb24ef5f48e781e91b3/examples/thermometer/tests/it/connected.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-backoff-bdd533" role="tooltip"><strong>backoff</strong>: The wait between two connection attempts, doubled after each failure up to a limit, so that a long outage doesn't flood the network.</div></div>
 
 
 
@@ -9368,7 +9136,7 @@ comes back with another revision of its API, and connections through the hub.</p
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932177">wire_weaver 0.6.0 · 6a50345 · built 2026-11-29 06:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

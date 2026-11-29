@@ -7,48 +7,6 @@
         <loc>https://ww.vhrd.tech/advanced/</loc>
       </url>
       <url>
-        <loc>https://ww.vhrd.tech/advanced/follow_reboot/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/framer/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/hub_captures/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/hub_claims/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/hub_clock_sync/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/hub_handover/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/hub_python/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/hub_reaching/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/hub_sharing/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/hub_tunnels/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/link_layer/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/link_sessions/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/tap/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/advanced/usb_inside/</loc>
-      </url>
-      <url>
         <loc>https://ww.vhrd.tech/api/addressing/</loc>
       </url>
       <url>
@@ -637,6 +595,12 @@
         <loc>https://ww.vhrd.tech/transport/byte_streams/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/transport/follow_reboot/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/transport/hub/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/transport/keep_trying/</loc>
       </url>
       <url>
@@ -646,16 +610,28 @@
         <loc>https://ww.vhrd.tech/transport/rtt/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/transport/tap/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/transport/udp/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/transport/usb/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/transport/usb_internals/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/transport/websocket/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/transport/ww_framer/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/transport/ww_framer_wire/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/transport/ww_link/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/types/</loc>

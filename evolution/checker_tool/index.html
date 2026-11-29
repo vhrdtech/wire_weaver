@@ -5417,22 +5417,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -5541,7 +5525,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/usb_inside/" class="md-nav__link">
+      <a href="../../transport/usb_internals/" class="md-nav__link">
         
   
   
@@ -5703,14 +5687,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/link_layer/" class="md-nav__link">
+      <a href="../../transport/ww_link/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link layer
+  Link layer
 
     
   </span>
@@ -5730,14 +5714,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/link_sessions/" class="md-nav__link">
+      <a href="../../transport/ww_framer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link sessions
+  Framer
 
     
   </span>
@@ -5757,34 +5741,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/framer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The framer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/follow_reboot/" class="md-nav__link">
+      <a href="../../transport/follow_reboot/" class="md-nav__link">
         
   
   
@@ -5811,14 +5768,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/tap/" class="md-nav__link">
+      <a href="../../transport/tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Capturing traffic
+  The link tap
 
     
   </span>
@@ -5838,203 +5795,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/hub_sharing/" class="md-nav__link">
+      <a href="../../transport/hub/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sharing a device
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_reaching/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reaching devices through the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_python/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Python and notebooks
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_tunnels/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Device tunnels
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_handover/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Handover
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_claims/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Claims
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_clock_sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Clock sync in the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_captures/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Captures and who holds a device
+  Local sockets and the hub
 
     
   </span>
@@ -9768,13 +9536,13 @@ API crate's test: the checks live in one place, <code>wire_weaver_evolution::com
 <p>A number whose unit lives only in its name is a change of meaning waiting to happen: nothing stops the next version
 from sending milliseconds in <code>timeout_us</code>. So <code>ww api check</code> also notes a plain integer field, method argument or
 property whose name ends in a known unit suffix (<code>_us</code>, <code>_ms</code>, <code>_ns</code>, <code>_s</code>, <code>_hz</code>, <code>_khz</code>, <code>_ppb</code>, <code>_ppm</code>, <code>_bytes</code>,
-<code>_bits</code>, <code>_kib</code>), with the <a href="../../std_library/exact_units/"><code>ww_si::Fixed&lt;U, P, T&gt;</code></a> it could become instead: a
+<code>_bits</code>, <code>_kib</code>), with the <a href="../../std_library/exact_units/"><code>exact_units::Fixed&lt;U, P, T&gt;</code></a> it could become instead: a
 note, never an error, printed after the verdict and never affecting it, even when there is no snapshot to compare
 with yet:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>$ ww api check my_device_api
 </span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>my_device_api 0.1.0 (my_device_api/api_snapshots/my_device_api_0_1_0.ron) -&gt; 0.1.0 (source): no changes
 </span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>no changes
-</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>  note: shared_us: u64 could be ww_si::Fixed&lt;Second, Micro, u64&gt; (ww_si::Micros&lt;u64&gt;), renamed to
+</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>  note: shared_us: u64 could be exact_units::Fixed&lt;Second, Micro, u64&gt; (exact_units::Micros&lt;u64&gt;), renamed to
 </span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>  `shared`; silence with #[no_unit_hint]
 </span></code></pre></div>
 <p>A field that really is a plain number (a count of nothing in particular, an index, a value whose unit isn't fixed)
@@ -9939,7 +9707,7 @@ stays the unmodified template.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932177">wire_weaver 0.6.0 · 6a50345 · built 2026-11-29 06:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

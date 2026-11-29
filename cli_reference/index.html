@@ -5120,22 +5120,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -5241,7 +5225,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/usb_inside/" class="md-nav__link">
+      <a href="../transport/usb_internals/" class="md-nav__link">
         
   
   
@@ -5403,14 +5387,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/link_layer/" class="md-nav__link">
+      <a href="../transport/ww_link/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link layer
+  Link layer
 
     
   </span>
@@ -5430,14 +5414,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/link_sessions/" class="md-nav__link">
+      <a href="../transport/ww_framer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link sessions
+  Framer
 
     
   </span>
@@ -5457,34 +5441,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/framer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The framer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/follow_reboot/" class="md-nav__link">
+      <a href="../transport/follow_reboot/" class="md-nav__link">
         
   
   
@@ -5511,14 +5468,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/tap/" class="md-nav__link">
+      <a href="../transport/tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Capturing traffic
+  The link tap
 
     
   </span>
@@ -5538,203 +5495,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/hub_sharing/" class="md-nav__link">
+      <a href="../transport/hub/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sharing a device
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_reaching/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reaching devices through the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_python/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Python and notebooks
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_tunnels/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Device tunnels
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_handover/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Handover
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_claims/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Claims
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_clock_sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Clock sync in the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_captures/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Captures and who holds a device
+  Local sockets and the hub
 
     
   </span>
@@ -9653,7 +9421,7 @@ options, so pass the same ones the <code>ww_codegen!</code> call uses:</p>
 <tr>
 <td><code>--alloc</code></td>
 <td></td>
-<td>Handlers for <code>no_alloc = false</code>, taking and returning owned types (<code>String</code> instead of <code>&amp;str</code>, see <a href="../advanced/hub_sharing/#servers-on-a-pc">the ww hub</a>)</td>
+<td>Handlers for <code>no_alloc = false</code>, taking and returning owned types (<code>String</code> instead of <code>&amp;str</code>, see <a href="../transport/hub/#servers-on-std-no_alloc-false">the ww hub</a>)</td>
 </tr>
 <tr>
 <td><code>--method-model &lt;M&gt;</code></td>
@@ -9872,7 +9640,7 @@ the tree shows how far it got and where it stopped.</p>
 <li><code>rx_speed</code>: device → host, the device answers each request with 64 messages (at most 2 requests in
    flight); gaps in their numbering are lost.</li>
 </ol>
-<p>The device's link layer answers (<code>Loopback</code> in <a href="../advanced/link_layer/">ww_link</a>), so this works with any device,
+<p>The device's link layer answers (<code>Loopback</code> in <a href="../transport/ww_link/">ww_link</a>), so this works with any device,
 whatever its API, without downloading its introspection. The command exits with an error when anything was lost or
 corrupted, or when the device stopped answering (3 timeouts in a row). The numbers above are defaults of the tuning
 options in the table below (<code>--help</code> lists them under "Test tuning"), e.g. for a slow transport or a device with
@@ -9979,8 +9747,8 @@ check and calls the trait through a <a href="../api/addressing/">global trait pa
 </tr>
 </tbody>
 </table>
-<p>When a <a href="../advanced/hub_sharing/">ww hub</a> serves the device to other programs too, <code>reboot</code>, <code>flash</code>, <code>confirm</code> and <code>revert</code>
-take it whole while they run (<a href="../advanced/hub_claims/#the-whole-device">exclusive access</a>):
+<p>When a <a href="../transport/hub/">ww hub</a> serves the device to other programs too, <code>reboot</code>, <code>flash</code>, <code>confirm</code> and <code>revert</code>
+take it whole while they run (<a href="../transport/hub/#the-whole-device-exclusive-access-and-lending-srv-32">exclusive access</a>):
 other programs' calls and writes are refused naming <code>ww dfu</code>, and the hub doesn't steer the device's clock. <code>flash</code>
 keeps it across the device's reset into the trial.</p>
 <p>A device without <code>ww_dfu::BootControl</code>, or with an incompatible version of <code>ww_dfu</code>, answers that it doesn't implement
@@ -10130,7 +9898,7 @@ works straight from <code>cargo build</code>, no <code>objcopy</code>/<code>elf2
 is taken by its <code>PT_LOAD</code> segments' physical (flash) address; a segment that isn't in flash (a RAM-only image) is
 an error.</p>
 <p><code>--serial</code> selects the device as for other commands; part of it is enough when only one matches, <code>--wait</code> and
-<code>--follow</code> need the full one. See <a href="../advanced/follow_reboot/">following a reboot</a>.</p>
+<code>--follow</code> need the full one. See <a href="../transport/follow_reboot/">following a reboot</a>.</p>
 <h4 id="checking-the-boards-reworks">Checking the board's reworks<a class="headerlink" href="#checking-the-boards-reworks" title="Permanent link">&para;</a></h4>
 <p>A firmware never runs a board with a rework it doesn't know: it refuses to boot, blinks an error code and goes back
 to its <abbr title="read-only memory">ROM</abbr> bootloader (<a href="../std_library/ww_board_info/#the-rework-guard">the rework guard</a>, STD-101). So <code>ww dfu rp
@@ -10183,7 +9951,7 @@ bootloader, and to follow it back into the new firmware.</p>
 </span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a>ww<span class="w"> </span>dfu<span class="w"> </span>stm32<span class="w"> </span>erase<span class="w"> </span>--sectors<span class="w"> </span><span class="m">3</span>..<span class="o">=</span><span class="m">5</span><span class="w"> </span>-s<span class="w"> </span>3A0B<span class="w">        </span><span class="c1"># sectors by index (A..B excludes B, A..=B includes it)</span>
 </span></code></pre></div>
 <p>All options, and what the firmware does before the reboot:
-<a href="../advanced/follow_reboot/#stm32-system-bootloader">STM32 system bootloader</a>. <code>flash</code> checks the board's
+<a href="../transport/follow_reboot/#stm32-system-bootloader-rom-dfu">STM32 system bootloader</a>. <code>flash</code> checks the board's
 reworks against the image in the bootloader first, with the same <code>--allow-unknown-reworks</code>, <code>--yes</code> and <code>--board</code> as
 <a href="#checking-the-boards-reworks"><code>ww dfu rp flash</code></a>.</p>
 <h2 id="ww-counters"><code>ww counters</code><a class="headerlink" href="#ww-counters" title="Permanent link">&para;</a></h2>
@@ -10278,7 +10046,7 @@ or falls out and when all of them are within, and the table once at the end:</p>
 </span></code></pre></div>
 <p>Until <code>q</code>, Ctrl+C or <code>--duration</code>; the last view stays on screen. Without a hub nothing steers the devices after
 that: they go on in holdover from their last steer point (<code>ww sync</code> says so when it starts and when it stops).</p>
-<p>With a <a href="../advanced/hub_clock_sync/">ww hub</a> running, the hub is the steerer: <code>ww sync</code> opens each
+<p>With a <a href="../transport/hub/#clock-sync-in-the-hub-srv-31">ww hub</a> running, the hub is the steerer: <code>ww sync</code> opens each
 device through the hub (which then steers it), shows the hub's steering from its <code>sync().stats()</code> stream, and never
 steers itself, so there is never a second steerer on the PC. <code>--poll-ms</code> and <code>--steer-ms</code> are then the hub's own
 pace; after Ctrl+C the hub keeps steering the devices for its sync linger (30 min). Without a hub, or with
@@ -10373,7 +10141,7 @@ period (an animation, a sample, a frame) is apart by the difference of their res
 </table>
 <p>The device selection flags (<code>--product</code>, <code>--api</code>, ...) narrow which devices <code>DEVICE...</code> is matched against.</p>
 <h2 id="ww-hub"><code>ww hub</code><a class="headerlink" href="#ww-hub" title="Permanent link">&para;</a></h2>
-<p>Looks at and steers the per-user <a href="../advanced/hub_reaching/#the-ww-hub-command">ww hub</a> (TOOL-17): the process that
+<p>Looks at and steers the per-user <a href="../transport/hub/#the-ww-hub-command-tool-17">ww hub</a> (TOOL-17): the process that
 holds devices and serves every program, and the question "who has my device?" for any device, hub or not.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>$ ww hub status
 </span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>ww hub 0.5.0 running
@@ -10421,7 +10189,7 @@ holds devices and serves every program, and the question "who has my device?" fo
 </tr>
 <tr>
 <td><code>lend DEVICE -- CMD</code></td>
-<td>Lend the device to a program that isn't a WireWeaver one (probe-rs, dfu-util): the hub closes it, runs <code>CMD</code>, opens it again after; Ctrl+C reaches <code>CMD</code>, its exit code is <code>ww</code>'s. Without a hub <code>CMD</code> just runs (<a href="../advanced/hub_claims/#lending-to-another-program">more</a>)</td>
+<td>Lend the device to a program that isn't a WireWeaver one (probe-rs, dfu-util): the hub closes it, runs <code>CMD</code>, opens it again after; Ctrl+C reaches <code>CMD</code>, its exit code is <code>ww</code>'s. Without a hub <code>CMD</code> just runs (<a href="../transport/hub/#the-whole-device-exclusive-access-and-lending-srv-32">more</a>)</td>
 </tr>
 </tbody>
 </table>
@@ -10449,7 +10217,7 @@ version, no <abbr title="Executable and Linkable Format">ELF</abbr> needed).</p>
 </span><span id="__span-26-8"><a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a>Label      &quot;bench 2&quot; (kept over power cycles)
 </span><span id="__span-26-9"><a id="__codelineno-26-9" name="__codelineno-26-9" href="#__codelineno-26-9"></a>Last reset Panic, crash data 2 boots old, boot 3 since cleared, ran 2.5 s
 </span></code></pre></div>
-<p><code>API</code>'s crate version is for display; <code>wire w2.3</code> (<a href="../std_library/ww_version/"><code>WireVersion</code></a>) is what link setup and <code>#[since]</code> decide on. <code>Hello</code> is the per-layer generations (<a href="../advanced/link_sessions/#the-hello">framer, link, shrink_wrap,
+<p><code>API</code>'s crate version is for display; <code>wire w2.3</code> (<a href="../std_library/ww_version/"><code>WireVersion</code></a>) is what link setup and <code>#[since]</code> decide on. <code>Hello</code> is the per-layer generations (<a href="../transport/ww_link/#the-frozen-hello">framer, link, shrink_wrap,
 API model</a>) this connection agreed on; a device without a wire version omits
 the <code>(wire ..)</code> part.</p>
 <table>
@@ -10964,7 +10732,7 @@ is. <code>--json</code> output is not affected: JSON's own string escaping alrea
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932177">wire_weaver 0.6.0 · 6a50345 · built 2026-11-29 06:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

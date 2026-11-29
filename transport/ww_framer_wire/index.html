@@ -5120,22 +5120,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -5241,7 +5225,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/usb_inside/" class="md-nav__link">
+      <a href="../usb_internals/" class="md-nav__link">
         
   
   
@@ -5403,14 +5387,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/link_layer/" class="md-nav__link">
+      <a href="../ww_link/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link layer
+  Link layer
 
     
   </span>
@@ -5430,14 +5414,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/link_sessions/" class="md-nav__link">
+      <a href="../ww_framer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link sessions
+  Framer
 
     
   </span>
@@ -5457,34 +5441,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/framer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The framer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/follow_reboot/" class="md-nav__link">
+      <a href="../follow_reboot/" class="md-nav__link">
         
   
   
@@ -5511,14 +5468,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/tap/" class="md-nav__link">
+      <a href="../tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Capturing traffic
+  The link tap
 
     
   </span>
@@ -5538,203 +5495,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/hub_sharing/" class="md-nav__link">
+      <a href="../hub/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sharing a device
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_reaching/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reaching devices through the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_python/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Python and notebooks
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_tunnels/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Device tunnels
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_handover/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Handover
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_claims/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Claims
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_clock_sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Clock sync in the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/hub_captures/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Captures and who holds a device
+  Local sockets and the hub
 
     
   </span>
@@ -9252,11 +9020,11 @@
 
 
 <h1 id="framer-wire-format">Framer wire format<a class="headerlink" href="#framer-wire-format" title="Permanent link">&para;</a></h1>
-<p>The exact bytes <a href="../../advanced/framer/">ww_framer</a> puts into a frame: the head layout, how small messages share a frame,
+<p>The exact bytes <a href="../ww_framer/">ww_framer</a> puts into a frame: the head layout, how small messages share a frame,
 how a big one is split, what the receiver does with lost frames, where the checksum and tail go, and the frame
 prefix. For
 debugging bytes on the wire, writing a framer in another language, or changing this one.</p>
-<p>The examples use the types from the <a href="../../advanced/framer/#api-summary">framer page</a>: <code>LinkTx</code> / <code>LinkRx</code> with <code>U2Head</code> and no
+<p>The examples use the types from the <a href="../ww_framer/#model">framer page</a>: <code>LinkTx</code> / <code>LinkRx</code> with <code>U2Head</code> and no
 checksum or tail, unless said otherwise.</p>
 <h2 id="head-layout-u2head">Head layout (<code>U2Head</code>)<a class="headerlink" href="#head-layout-u2head" title="Permanent link">&para;</a></h2>
 <p><code>U2Head</code> is the head implementation shipped for framed media. It is bit-packed with ShrinkWrap and takes
@@ -9388,7 +9156,7 @@ the end of the frame, so the receiver knows how many bytes each of them brings w
 remaining length is there to detect lost frames and to skip an <code>End</code> whose <code>Start</code> was never seen
 (see <a href="#receiver-robustness">Receiver robustness</a>).</p>
 <p>A 20-byte message over 8-byte frames, written with the loop from
-<a href="../../advanced/framer/#writing-and-reading">writing and reading</a>:</p>
+<a href="../ww_framer/#writing-and-reading">writing and reading</a>:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a> frame 0 (Start, total = 20)
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a> ┌────┬────┬────┬────┬────┬────┬────┬────┐
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a> │ 48 │ 14 │ 01 │ 02 │ 03 │ 04 │ 05 │ 06 │
@@ -9446,7 +9214,7 @@ message on <code>user_kind = 1</code>:</p>
 </span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>  Start ──── payload[0..6] ──────────────    End  ─ [6..10] ───────── head payload
 </span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>  total=10                                   rem=4                    Full uk=1 len=1
 </span></code></pre></div>
-<p>Frame B is 7 bytes — shorter than the maximum — see <a href="../../advanced/framer/#writing-and-reading">sending a partial frame early</a>.</p>
+<p>Frame B is 7 bytes — shorter than the maximum — see <a href="../ww_framer/#sending-a-partial-frame-early-latency">sending a partial frame early</a>.</p>
 <h3 id="receiver-robustness">Receiver robustness<a class="headerlink" href="#receiver-robustness" title="Permanent link">&para;</a></h3>
 <p><code>FramedRx</code> tolerates the failure modes of a lossy or restarted link:</p>
 <ul>
@@ -9471,7 +9239,7 @@ message on <code>user_kind = 1</code>:</p>
 counter drops a split message in progress right away.</p>
 <h2 id="with-a-checksum-and-a-tail">With a checksum and a tail<a class="headerlink" href="#with-a-checksum-and-a-tail" title="Permanent link">&para;</a></h2>
 <p>The examples below use the <code>Crc8</code> checksum (<abbr title="cyclic redundancy check">CRC</abbr>-8/SMBUS, on split messages only) and the <code>0x7E</code> <code>EndMarker</code> tail
-from the <a href="../../advanced/framer/#checksum-and-tail">hand-rolled example</a>. After the payload of a <code>Full</code> or <code>End</code> message
+from the <a href="../ww_framer/#hand-rolled-example">hand-rolled example</a>. After the payload of a <code>Full</code> or <code>End</code> message
 come the checksum, then the tail; <code>Start</code> and <code>Continue</code> carry neither. A checksum covers the frame prefix (none
 here), the head of its <code>Full</code> or <code>End</code> and the whole message.</p>
 <h3 id="small-messages">Small messages<a class="headerlink" href="#small-messages" title="Permanent link">&para;</a></h3>
@@ -9523,7 +9291,7 @@ leaving one for the <code>End</code>:</p>
 </span></code></pre></div>
 <p>Frame 1 is sent short instead of being filled with a byte that would force <code>End</code> to span two frames.</p>
 <h2 id="frame-prefix">Frame prefix<a class="headerlink" href="#frame-prefix" title="Permanent link">&para;</a></h2>
-<p>With a <a href="../../advanced/framer/#frame-prefix">prefix</a>, every frame starts with it and the first head comes right after.
+<p>With a <a href="../ww_framer/#frame-prefix">prefix</a>, every frame starts with it and the first head comes right after.
 <code>SeqPrefix</code> is one byte:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a> bit:   7   6   5   4   3   2   1   0
 </span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>      ┌───┬───┬───┬───┬───┬───┬───┬───┐
@@ -9665,7 +9433,7 @@ a length fails it, as one in the payload does.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932177">wire_weaver 0.6.0 · 6a50345 · built 2026-11-29 06:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

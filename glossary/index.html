@@ -5120,22 +5120,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -5241,7 +5225,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/usb_inside/" class="md-nav__link">
+      <a href="../transport/usb_internals/" class="md-nav__link">
         
   
   
@@ -5403,14 +5387,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/link_layer/" class="md-nav__link">
+      <a href="../transport/ww_link/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link layer
+  Link layer
 
     
   </span>
@@ -5430,14 +5414,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/link_sessions/" class="md-nav__link">
+      <a href="../transport/ww_framer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link sessions
+  Framer
 
     
   </span>
@@ -5457,34 +5441,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/framer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The framer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/follow_reboot/" class="md-nav__link">
+      <a href="../transport/follow_reboot/" class="md-nav__link">
         
   
   
@@ -5511,14 +5468,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/tap/" class="md-nav__link">
+      <a href="../transport/tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Capturing traffic
+  The link tap
 
     
   </span>
@@ -5538,203 +5495,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/hub_sharing/" class="md-nav__link">
+      <a href="../transport/hub/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sharing a device
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_reaching/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reaching devices through the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_python/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Python and notebooks
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_tunnels/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Device tunnels
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_handover/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Handover
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_claims/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Claims
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_clock_sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Clock sync in the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_captures/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Captures and who holds a device
+  Local sockets and the hub
 
     
   </span>
@@ -8749,13 +8517,9 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-bounds"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded. <a href="../../basic/properties/">More</a></p>
 
-<p class="vz-gloss" id="term-capture"><strong>capture</strong>: A recording of a device's link traffic that the hub makes while programs ask it to. <a href="../../advanced/hub_captures/">More</a></p>
-
 <p class="vz-gloss" id="term-claim"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time. <a href="../../api/metadata/">More</a></p>
 
 <p class="vz-gloss" id="term-client"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise. <a href="../../basic/first_device/">More</a></p>
-
-<p class="vz-gloss" id="term-client-meta"><strong>client meta</strong>: What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission. <a href="../../advanced/hub_captures/">More</a></p>
 
 <p class="vz-gloss" id="term-common-error"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own. <a href="../../basic/errors/">More</a></p>
 
@@ -8769,10 +8533,6 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-device-contract"><strong>device contract</strong>: The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication. <a href="../../std_library/device_info/">More</a></p>
 
-<p class="vz-gloss" id="term-device-key"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>. <a href="../../advanced/hub_sharing/">More</a></p>
-
-<p class="vz-gloss" id="term-device-tunnel"><strong>device tunnel</strong>: A program's connection to a device through the hub, which to the program is the device itself. <a href="../../advanced/hub_tunnels/">More</a></p>
-
 <p class="vz-gloss" id="term-discriminant"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order. <a href="../../basic/structs_and_enums/">More</a></p>
 
 <p class="vz-gloss" id="term-effect"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on. <a href="../../basic/effects/">More</a></p>
@@ -8783,27 +8543,19 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-fixed"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer. <a href="../../basic/units/">More</a></p>
 
-<p class="vz-gloss" id="term-framer"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several. <a href="../../advanced/framer/">More</a></p>
-
-<p class="vz-gloss" id="term-generation"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name. <a href="../../advanced/link_sessions/">More</a></p>
+<p class="vz-gloss" id="term-framer"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several. <a href="../../transport/ww_framer/">More</a></p>
 
 <p class="vz-gloss" id="term-global-trait-path"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API. <a href="../../std_library/using/">More</a></p>
 
 <p class="vz-gloss" id="term-handler"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options. <a href="../../basic/first_device/">More</a></p>
 
-<p class="vz-gloss" id="term-handover"><strong>handover</strong>: A device or the hub itself passing from one process to another while the programs that use it carry on. <a href="../../advanced/hub_handover/">More</a></p>
-
-<p class="vz-gloss" id="term-hub"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC. <a href="../../advanced/hub_sharing/">More</a></p>
+<p class="vz-gloss" id="term-hub"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC. <a href="../../transport/hub/">More</a></p>
 
 <p class="vz-gloss" id="term-introspection"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time. <a href="../../basic/command_line/">More</a></p>
 
 <p class="vz-gloss" id="term-label"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it. <a href="../../basic/effects/">More</a></p>
 
-<p class="vz-gloss" id="term-link-layer"><strong>link layer</strong>: The layer (<code>ww_link</code>) above the framer that opens a session with a device, checks versions and gives each message a kind; the framer below it packs the messages into packets. <a href="../../advanced/link_layer/">More</a></p>
-
-<p class="vz-gloss" id="term-link-session"><strong>link session</strong>: One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout. <a href="../../advanced/link_sessions/">More</a></p>
-
-<p class="vz-gloss" id="term-local-socket"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it. <a href="../../advanced/hub_sharing/">More</a></p>
+<p class="vz-gloss" id="term-link-layer"><strong>link layer</strong>: The layer (<code>ww_link</code>) under the framer that opens a session with a device, checks versions and carries packets. <a href="../../transport/ww_link/">More</a></p>
 
 <p class="vz-gloss" id="term-medium"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams. <a href="../../basic/transports/">More</a></p>
 
@@ -8836,8 +8588,6 @@ links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-sequence-number"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>. <a href="../../basic/temperatures/">More</a></p>
 
 <p class="vz-gloss" id="term-server"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation. <a href="../../basic/first_device/">More</a></p>
-
-<p class="vz-gloss" id="term-setup-token"><strong>setup token</strong>: A random, non-zero 64 bit number a host picks per connection and the device echoes in link setup, so that nothing left of a previous session is taken for the new one. <a href="../../advanced/link_sessions/#setup-token">More</a></p>
 
 <p class="vz-gloss" id="term-shrinkwrap"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable. <a href="../../basic/types_on_the_wire/">More</a></p>
 
@@ -8958,7 +8708,7 @@ links here; "More" leads to the chapter that explains it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932177">wire_weaver 0.6.0 · 6a50345 · built 2026-11-29 06:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

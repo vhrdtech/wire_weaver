@@ -5114,22 +5114,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -5235,7 +5219,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/usb_inside/" class="md-nav__link">
+      <a href="../transport/usb_internals/" class="md-nav__link">
         
   
   
@@ -5397,14 +5381,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/link_layer/" class="md-nav__link">
+      <a href="../transport/ww_link/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link layer
+  Link layer
 
     
   </span>
@@ -5424,14 +5408,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/link_sessions/" class="md-nav__link">
+      <a href="../transport/ww_framer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link sessions
+  Framer
 
     
   </span>
@@ -5451,34 +5435,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/framer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The framer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/follow_reboot/" class="md-nav__link">
+      <a href="../transport/follow_reboot/" class="md-nav__link">
         
   
   
@@ -5505,14 +5462,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/tap/" class="md-nav__link">
+      <a href="../transport/tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Capturing traffic
+  The link tap
 
     
   </span>
@@ -5532,203 +5489,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/hub_sharing/" class="md-nav__link">
+      <a href="../transport/hub/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sharing a device
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_reaching/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Reaching devices through the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_python/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Python and notebooks
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_tunnels/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Device tunnels
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_handover/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Handover
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_claims/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Claims
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_clock_sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Clock sync in the hub
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced/hub_captures/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Captures and who holds a device
+  Local sockets and the hub
 
     
   </span>
@@ -11666,7 +11434,7 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
   achieved rates, updates and bytes per second against the budget, missed sends and the cost as one <code>StreamData</code>
   per value (<code>docs/examples/motor_demo.md</code>). The code moved to the <a href="https://github.com/vhrdtech/motor_sim">motor_sim</a>
   repo (its DEMO-1) on 18 Oct 2026, so the demo can grow <abbr title="graphical user interface">GUI</abbr> dependencies there; <code>tests/observe</code> covers observe here.</li>
-<li>✅ <strong>EX-14 cnt counters in <abbr title="microcontroller unit">MCU</abbr> examples</strong>: <code>cnt</code> dependency, <code>-Tcnt.x</code> and <code>runner = "cnt run --chip ..."</code> on every probe-rs board (rp2, nucleo_g0b1re, nucleo_h743zi2, usb_stm32h725ig); <code>unhandled_exceptions</code> counter in <code>DefaultHandler</code>. <code>mcu_qemu</code> has no probe, so no counters.</li>
+<li>✅ <strong>EX-14 cnt counters in <abbr title="microcontroller unit">MCU</abbr> examples</strong>: <code>cnt</code> dependency, <code>-Tcnt.x</code> and <code>runner = "cnt run --chip ..."</code> on every probe-rs board (rp2, nucleo_g0b1re, nucleo_h743zi2, usb_stm32h725ig); <code>unhandled_exceptions</code> counter in <code>DefaultHandler</code> (nucleo_g0b1re records the raw IRQ number instead: a handler of an exception neither logs nor counts, EX-27). <code>mcu_qemu</code> has no probe, so no counters.</li>
 <li>✅ <strong>EX-15 <code>ww_settings</code> demo</strong>: <code>examples/settings_api</code> (<code>SettingsDemo</code>, two <code>value_on_changed</code> properties) +
   <code>examples/settings</code> (host, a simulated flash over the real client/server codepath, <code>tests/reboot.rs</code> checks
   values survive a reboot) + a <code>settings</code> bin in <code>examples_mcu/nucleo_g0b1re</code> (<abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, last 4 pages of bank 2) and
@@ -11714,6 +11482,7 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
 <li>📋 <strong>EX-8 NCM WebSocket + UDP example</strong> · <code>v0.5</code> — both media on one stack, sharing the backend.</li>
 <li>💡 <strong>EX-9 WebSocket over Ethernet example</strong> for some board · <code>v0.5.x</code> — the <code>ws</code> medium already runs on
   <code>embassy-net</code>, so Ethernet needs no transport work, only an example.</li>
+<li>✅ <strong>EX-27 Crash record and reset cause on the Nucleo G0B1RE</strong>: every bin of <code>examples_mcu/nucleo_g0b1re</code> logs the reset cause, the boot count and a crash saved before the reset at boot (<code>nucleo_board::boot</code>, <code>src/lib.rs</code>, on embedded_bedrock's <code>bedrock_crash</code>). <code>HardFault</code> and the panic handler save a record in <code>.uninit</code> RAM and reset (<code>settings</code> used to spin); <code>DefaultHandler</code> records the raw IRQ number. Costs about 2.2 KB of flash and 376 bytes of RAM per bin. On the board (29 Nov 2026) a forced HardFault and panic in <code>ww_rtt</code> and <code>usb_blinky</code> show after the reset as <code>Fault</code> / <code>Panic</code> with the record, a later reset as <code>Software</code> with the crash 1 boot ago; book chapter 1.7 shows the log (<code>docs/generated/blinky/board/nucleo_g0b1re_crash.txt</code>).</li>
 <li>🚧 <strong>EX-10 Reconnect demo</strong> · <code>v0.5.x</code> — keep reconnecting with streams and UI feedback; <code>disconnect_keep_streams</code>.
   Done: <code>Commander::reconnect()</code> (re-selects the device with the stored config on any transport, restarts the loop
   on the kept command channel, <code>resume_streams()</code>), <code>connect_keep_trying</code> (CLT-75). Missing: UI feedback, the demo
@@ -12322,7 +12091,7 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932177">wire_weaver 0.6.0 · 6a50345 · built 2026-11-29 06:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932355">wire_weaver 0.6.0 · 9ffda6a · built 2026-11-29 06:05 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

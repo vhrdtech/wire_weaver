@@ -11,7 +11,11 @@ to find the chapter for a task.
 The figure follows one call from a host program to a device and back. Each layer of the call is one area of this
 chapter.
 
-![A call goes down the host's layers (your program, ww or Python; the generated client; framer and link; a transport) and up the device's (transport, framer and link, the generated server, your handlers); ShrinkWrap encodes every message, and the evolution checker compares the API's versions](../figures/what_it_does.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/what_it_does.svg"
+<figcaption>A request goes down the host's layers, across a transport and up the device's. Each row is one area of this
+chapter, and ShrinkWrap encodes the bytes at every step.</figcaption>
+</figure>
 
 ## Your data on the wire
 
@@ -33,7 +37,11 @@ bytes.
 An [[API trait]] lists what a device offers. It has four kinds of items, and the figure shows which way each one
 goes:
 
-![A method is a request from the host and a reply from the device; a property is read or written by the host; a stream carries values up from the device; a sink carries them down to it](../figures/api_items.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/api_items.svg"
+<figcaption>The four kinds of items. A method and a property are a request and an answer; a stream and a sink carry
+values one way, one after another.</figcaption>
+</figure>
 
 - A [[method]] is a call with arguments and a return value: `fn set_led(on: bool) -> bool`.
 - A [[property]] is a value a host reads, writes or both, such as a mode or a gain.

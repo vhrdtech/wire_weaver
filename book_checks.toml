@@ -140,7 +140,6 @@ level = "nomicon"
 "types.md" = 8
 
 [figure_waivers]
-"docs/figures/call_path.svg" = "P2401#29nov-1006"
 "docs/figures/api_items.svg" = "P2401#29nov-1006b"
 "docs/figures/bit_packing.svg" = "P2401#29nov-1006b"
 "docs/figures/blinky_crates.svg" = "P2401#29nov-1006b"

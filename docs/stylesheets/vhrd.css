@@ -36,6 +36,12 @@
   --md-footer-bg-color--dark: #0f0f10;
 }
 
+/* Figures (vz-figures.css): the accent is the brand red, as the theme's */
+:root {
+  --vz-fig-accent-light: #c8141c;
+  --vz-fig-accent-dark: #f24c44;
+}
+
 /* Serif headings, as on the brand web pages */
 .md-typeset h1,
 .md-typeset h2,

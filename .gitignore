@@ -15,6 +15,9 @@ tests/dfu_scenarios/transcripts/*.actual.md
 # age script, also `vz prep`'s (just build-docs)
 docs/stylesheets/vz-refs.css
 docs/stylesheets/vz-code.css
+docs/stylesheets/vz-figures.css
+docs/stylesheets/vz-review.css
+docs/javascripts/vz-review.js
 docs/javascripts/vz-refs.js
 /overrides/partials/vz-stamp.html
 /docs/javascripts/vz-stamp-age.js

@@ -215,7 +215,7 @@ timescale shared by every host, sources ranked against sync lines, holdover, and
   a tokio task, and its
   `Status` has the fit, the followed source, the residual offset it measures with `shared_now()` and whether the
   device follows it (`followed`). Every process steers its devices onto the same UTC; on a PC with a
-  [ww hub](../transport/hub.md#clock-sync-in-the-hub-srv-31) the hub is the one steerer for the devices it holds.
+  [ww hub](../advanced/hub_clock_sync.md) the hub is the one steerer for the devices it holds.
   `Estimator`, `DeviceTime` and `HostClock` are the parts; the first two take time as numbers, so tests drive them
   with a simulated device clock (an HSI 1 % fast, a crystal drifting with temperature, USB full-speed jitter of up
   to 2 ms a round trip).
@@ -226,7 +226,7 @@ timescale shared by every host, sources ranked against sync lines, holdover, and
 
 ### Steering in every direct connection
 
-A program that connects to a device directly (not through the [ww hub](../transport/hub.md#clock-sync-in-the-hub-srv-31))
+A program that connects to a device directly (not through the [ww hub](../advanced/hub_clock_sync.md))
 keeps its clock on the PC's UTC without code of its own (CLT-46): when the device serves `Clock` with `host_sync`
 (found in its introspection data; a connection without them, `traits_only`, tries `now()` once), the connection runs
 a sync in a task of its own, with the [rate cache](#the-rate-cache) of the device's serial and the connection's

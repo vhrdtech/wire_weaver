@@ -134,7 +134,7 @@ chapter = "../basic/first_device/"
 [[term]]
 name = "hub"
 short = "The per-user process that holds the links to devices and shares them between several programs on one PC."
-chapter = "../transport/hub/"
+chapter = "../advanced/hub_sharing/"
 
 [[term]]
 name = "introspection"
@@ -338,3 +338,38 @@ name = "wire line"
 forms = ["wire lines"]
 short = "A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several."
 chapter = "../evolution/versions/"
+
+[[term]]
+name = "local socket"
+forms = ["local sockets"]
+short = "A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it."
+chapter = "../advanced/hub_sharing/"
+
+[[term]]
+name = "device key"
+forms = ["device keys"]
+short = "The string the hub and the lock files name a device by, such as `usb:c0de:cafe:<serial>` or `ipc:<socket path>`."
+chapter = "../advanced/hub_sharing/"
+
+[[term]]
+name = "device tunnel"
+forms = ["device tunnels"]
+short = "A program's connection to a device through the hub, which to the program is the device itself."
+chapter = "../advanced/hub_tunnels/"
+
+[[term]]
+name = "handover"
+forms = ["handovers"]
+short = "A device or the hub itself passing from one process to another while the programs that use it carry on."
+chapter = "../advanced/hub_handover/"
+
+[[term]]
+name = "client meta"
+short = "What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission."
+chapter = "../advanced/hub_captures/"
+
+[[term]]
+name = "capture"
+forms = ["captures"]
+short = "A recording of a device's link traffic that the hub makes while programs ask it to."
+chapter = "../advanced/hub_captures/"

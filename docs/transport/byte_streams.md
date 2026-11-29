@@ -9,7 +9,7 @@ adds the listener's framing and what a handler learns about its peer.
 
 Connects a client to a server over any reliable byte stream (TR-19): a TCP connection, the stdin and stdout of a
 command (`ssh host my-service --stdio`), or a stream the program opens itself, such as an iroh bi-stream. The bytes
-are the same as on a [local socket](hub.md#wire-format): a preamble that names what the client asks for, an answer,
+are the same as on a [local socket](../advanced/hub_tunnels.md#the-bytes-of-a-connection): a preamble that names what the client asks for, an answer,
 then length-prefixed [ww_link](../advanced/link_layer.md) messages. One listener can serve several APIs, each a named service.
 
 The server side is `wire_weaver_server`'s byte-stream listeners, described with the [host server](../api/host_server.md#byte-streams).

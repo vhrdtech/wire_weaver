@@ -116,7 +116,6 @@ level = "nomicon"
 "std_library/ww_uid.md" = 1
 "std_library/ww_user_info.md" = 1
 "transport/byte_streams.md" = 1
-"transport/hub.md" = 13
 "transport/keep_trying.md" = 1
 "transport/overview.md" = 1
 "transport/rtt.md" = 2

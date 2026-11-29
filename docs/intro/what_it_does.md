@@ -135,7 +135,7 @@ The same API can be served by more than a device:
 - A slot in an API can hold an API known only at run time, such as an extension served by another process or a
   WebAssembly module loaded onto the device ([mounts](../api/mounts.md)).
 - The per-user [[hub]] holds the devices of a computer and shares each of them between several programs
-  ([local sockets and the hub](../transport/hub.md)).
+  ([local sockets and the hub](../advanced/hub_sharing.md)).
 
 ## What it costs on a microcontroller
 

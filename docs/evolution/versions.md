@@ -245,7 +245,7 @@ and those have versions of their own:
 
 ### The ww hub and version skew
 
-The [ww hub](../transport/hub.md#version-skew-and-handover-srv-30) (SRV-30) sits between programs built with
+The [ww hub](../advanced/hub_handover.md#version-skew) (SRV-30) sits between programs built with
 different WireWeaver releases and the devices, so it adds rules of its own:
 
 * **The preamble is frozen.** Its bytes never change; new fields are new trailer entries (a new tag), which a reader

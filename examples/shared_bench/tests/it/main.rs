@@ -147,6 +147,7 @@ async fn a_claim_keeps_others_off_one_bus() {
     let other = bench.program("other").await;
     let claim = bench.claim_bus0(&sweep).await;
 
+    // --8<-- [start:in_use]
     let refused = other.bench.bus(0).send(FrameId(1)).call().await;
     match refused {
         Err(CallError::Common(CommonErrorOwned::InUse { by })) => {
@@ -154,6 +155,7 @@ async fn a_claim_keeps_others_off_one_bus() {
         }
         other => panic!("expected InUse, got {other:?}"),
     }
+    // --8<-- [end:in_use]
     let refused = other
         .bench
         .bus(0)

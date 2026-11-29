@@ -201,7 +201,14 @@ nav = [
                     { "The framer" = "advanced/framer.md" },
                     { "Following a reboot" = "advanced/follow_reboot.md" },
                     { "Capturing traffic" = "advanced/tap.md" },
-                    { "Local sockets and the hub" = "transport/hub.md" }
+                    { "Sharing a device" = "advanced/hub_sharing.md" },
+                    { "Reaching devices through the hub" = "advanced/hub_reaching.md" },
+                    { "Python and notebooks" = "advanced/hub_python.md" },
+                    { "Device tunnels" = "advanced/hub_tunnels.md" },
+                    { "Handover" = "advanced/hub_handover.md" },
+                    { "Claims" = "advanced/hub_claims.md" },
+                    { "Clock sync in the hub" = "advanced/hub_clock_sync.md" },
+                    { "Captures and who holds a device" = "advanced/hub_captures.md" }
                 ]
             },
             { "Standard library in depth" = [

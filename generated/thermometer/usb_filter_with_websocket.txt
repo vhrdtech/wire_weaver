@@ -1,2 +1,0 @@
-$ ww --websocket ws://127.0.0.1:8080/ww --serial 2100 info
-Error: serial=2100 (--serial) selects a USB device, but websocket=ws://127.0.0.1:8080/ww (--websocket) connects to that address alone

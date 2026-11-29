@@ -1,2 +1,0 @@
-user 1000 asks to clear -> false
-user 1000 asks to clear -> true

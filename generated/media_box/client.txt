@@ -1,6 +1,0 @@
-$ cargo run -p media_box --example media_box_client
-hub: up, media_hub_api 0.1.0 w1.0
-lamp.toggle() -> true
-lamp.toggle() -> false
-lamp.brightness: 80 %
-volume: 30 %

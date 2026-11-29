@@ -1,9 +1,0 @@
-$ python record.py
-rate: 8000000 Hz
-block at 0: 64 samples, +0 us
-block at 64: 64 samples, +8 us
-block at 128: 64 samples, +16 us
-block at 192: 64 samples, +24 us
-block at 256: 44 samples, +32 us
-cursor: (1, 300)
-received: 300 lost: 0

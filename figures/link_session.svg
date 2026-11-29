@@ -1,4 +1,4 @@
-<svg class="vz-svg" viewBox="0 0 680 496" width="680" height="496" role="img" aria-labelledby="link-session-title link-session-desc" xmlns="http://www.w3.org/2000/svg">
+<svg class="ww-svg" viewBox="0 0 680 496" width="680" height="496" role="img" aria-labelledby="link-session-title link-session-desc" xmlns="http://www.w3.org/2000/svg">
   <title id="link-session-title">Link setup, the link up, and its end</title>
   <desc id="link-session-desc">The host sends Nop, then its hello with its generations and a setup token. The device starts a new session in its framer and answers with its own hello, echoing the token. The host compares the generations; a mismatch ends setup and names the layer. The device sends DeviceInfo with its versions, its API hash and the token. The host checks the API and its wire line and sends LinkSetup; the device answers LinkReady. The link is up: data and pings go both ways. Either side ends the link with a Disconnect carrying a reason.</desc>
   <text x="170" y="28" text-anchor="middle" class="strong">host</text>

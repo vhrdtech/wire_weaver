@@ -552,6 +552,7 @@ name = "capture"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "book_outputs",
  "capture_api",
  "clap",
  "embassy-futures",

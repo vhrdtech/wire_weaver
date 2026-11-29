@@ -109,7 +109,7 @@ while let Some(row) = rows.next().await {
 
 A plain stream doesn't promise delivery: a lost row is gone unnoticed, and the host drops items beyond
 `ClientConfig::stream_queue_bytes`. A result that must arrive whole is a [counted or reliable
-stream](counted_streams.md), or pages.
+stream](../advanced/lossless.md), or pages.
 
 ### Pages with a cursor
 

@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - Book chapters 2.20 to 2.23 and 2.26: observing at rate, every sample, batching and running totals (DOC-17); see `docs/advanced/`.
+- Book chapter 2.25 Streams that lose nothing: five pages on the capture example, Rust examples and a positions figure; see `docs/advanced/`.
 - Book figures of the transport chapters, Your own project, Folder structure and For writers redrawn with the figure classes (DOC-17).
 - Fix: a local trait with `ww_si` types compiles in its own API crate (CLT-57); see `wire_weaver_core`.
 - Example `door_lock` replaces `local_trait`: a door lock with typed numbers and doors by name, local and remote through one call site (CLT-57, CLT-58, SRV-49); see `examples/door_lock`.

@@ -6,7 +6,7 @@ level: nomicon
 
 How streams and sinks work on the wire and inside: the head of counted and reliable stream events, their
 acknowledgements, the same messages for credit sinks, and the `ww_stream` state machines generated code drives. For
-using streams, read [Streams](streams.md), [Counted and reliable streams](counted_streams.md),
+using streams, read [Streams](streams.md), [Streams that lose nothing](../advanced/lossless.md),
 [Stream delivery](stream_reliability.md) and [Credit sinks and sideband](credit_sinks.md) first. The wire types live
 in `ww_client_server` ([its page](../std_library/ww_client_server.md)).
 
@@ -193,7 +193,7 @@ event loop reads the next event out of it and sends it. Shared between tasks, it
 mutex, held for a push or a store read only, never while the link is busy, so a slow link never stalls a producer.
 
 Generated code drives it: `stream_data_ser().<name>_push(..)` pushes, the server's `poll_streams` sends and the
-dispatcher feeds it the host's sideband ([Reliable streams](counted_streams.md#reliable-streams)). Underneath, and for a
+dispatcher feeds it the host's sideband ([Reliable streams](../advanced/lossless_device.md#pushing-into-a-reliable-stream)). Underneath, and for a
 device without generated code, it is:
 
 ```rust
@@ -225,7 +225,7 @@ On the host, `ww_stream::rx::Receiver` takes each event's head (`on_item`) and r
 gaps before it, each with its run, position, size and cause: `Device`, `Link`, `Store` or `Host`), duplicate, already
 had, late or out of order; `poll(now_ms)` returns the next `Ack` or `Resend` to send. It runs in the client's
 event loop behind every `PositionedStream`, see [Counted and reliable streams on the
-host](counted_streams.md#host-side-positionedstreamt).
+host](../advanced/lossless_host.md).
 
 ## The `ww_stream` crate
 

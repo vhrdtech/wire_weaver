@@ -1,0 +1,66 @@
+---
+level: advanced
+---
+
+# Limits and cost
+
+A module slot is sized when the firmware is built, so its limits are fixed and its cost can be measured once. This page gives both: the limits a module must fit, then the cost of a slot and of each interpreter. All numbers come from the benches named with them. Instructions are counted under QEMU and cycles on the board, and the two are not the same thing.
+
+## Limits
+
+- A module holds at most 16 traits (`MODULE_TRAITS_MAX`), whose paths take 48 ids together (`MODULE_TRAIT_IDS_MAX`), each at most 14 levels deep (`MODULE_TRAIT_DEPTH_MAX`). A module past them is refused at `load` with `LoadError::TooManyTraits` or `TraitsTooDeep`, never served with part of its traits.
+- `GlobalCompact` doesn't reach a trait of a dependency crate that the module's model leaves out, because it carries no `ww_global` id there. `GlobalFull` does.
+- One `ModuleSlot` serves one front connection.
+
+## A slot with a linked module
+
+The `qemu-mount-module` bench in `examples_mcu/mcu_qemu` measures a slot with `mount_backend_api`'s hub, `MSG` 128 and `OUT` 256, on a Cortex-M3 under QEMU. The stack is painted below each call.
+
+| Step                                        | `fw-z` instructions | `fw-z` stack | `fw-3` instructions | `fw-3` stack |
+|---------------------------------------------|--------------------:|-------------:|--------------------:|-------------:|
+| `load` (decode model, trait table, hash)    |              99 565 |      5 240 B |              91 559 |      5 736 B |
+| `presence`                                  |                 148 |         64 B |                 132 |         64 B |
+| `forward_blocking` of a call                |               4 537 |      1 672 B |               2 965 |      1 304 B |
+| `forward_blocking` of a stream open         |               5 531 |      1 672 B |               3 487 |      1 304 B |
+| `poll_blocking`, one item                   |               3 058 |        752 B |               1 818 |        580 B |
+| `global_into_mount`, an absolute path       |                 576 |        528 B |                 467 |        504 B |
+| `global_into_mount`, `GlobalFull` to `Lamp` |               4 854 |      1 056 B |               3 481 |        968 B |
+
+The slot takes 2 920 B of RAM at these sizes, 584 B of it the trait table. Most of `load`'s stack is the decode of the borrowed `ApiBundle`. A walk of the model per request instead of the table would cost about 69 000 instructions and 8 KB of stack each time.
+
+The whole bench is 76 750 B of flash at `fw-z`. The slot's code is about 12 KB of it, the SHA-256 of the model hash 7 KB, and decoding the model at `load` 8 KB. Global paths add about 9 KB: 3.2 KB of it decodes the model's items, and 1.1 KB a `Request`, which a firmware's dispatch has already.
+
+## The interpreters on B135B
+
+The wasm slot firmware measures the module `add(a, b)` of the example guest on B135B:
+
+- an STM32H725 at 540 MHz, I- and D-cache on, the images in flash;
+- the cycles counted by DWT `CYCCNT`;
+- the stack painted below the handler;
+- the heap counted by the firmware's allocator.
+
+The firmware is built at its shipping profile, `opt-level = "z"`. The guest image is 19.3 KB prepared (15.3 KB without the side table), its model 111 B, and its memory one 64 KiB page with a 4 KiB stack.
+
+| `opt-level = "z"`                                 | wasefire-interpreter 0.5 | wasmi 2.0 |
+|---------------------------------------------------|-------------------------:|----------:|
+| Flash, the interpreter and its glue               |                  76.0 KB |    527 KB |
+| Heap after `load`                                 |                  9 288 B | 156 600 B |
+| Heap peak during `load`                           |                  9 428 B | 167 160 B |
+| Heap after 100 calls                              |                  9 288 B | 156 664 B |
+| Instantiate, cycles                               |                3 554 622 | 18 211 041 |
+| Instantiate, stack                                |                  1 400 B |   5 824 B |
+| A call, `process` cycles (median of 100)          |                3 913 285 |   136 191 |
+| A call, the slowest of the 100                    |                3 918 836 |   139 729 |
+| A call, the slot's whole `forward`, cycles        |                3 920 335 |   143 667 |
+| A call, stack                                     |                    896 B |     656 B |
+
+- Flash is the firmware with the interpreter less the one without it, the two images (38.8 KB) left out.
+- wasmi's heap is the guest's 64 KiB page, its 16 KiB stack, and the code of every function, translated at load. wasefire-interpreter takes only the memory it is given, 8 KiB here.
+- wasmi's 64 B after the calls is its frame stack, grown at the first call.
+- The slot's own `load` is the same for both: 62 000 cycles and 6 656 B of stack, the model's decode above.
+
+wasefire-interpreter executes the binary in place, about 29 times slower than wasmi per call. It is the call itself: `add` runs about 6 400 wasm instructions (wasmi's fuel), some 600 cycles each. Looking up the export and the side table takes under 0.1 % of a call (156 ns of 177 µs on the host), and nothing is validated per call.
+
+At `opt-level = 3`, wasefire-interpreter takes 1 328 148 cycles to instantiate and 1 057 376 per call, with 780 B of stack. wasmi doesn't fit the 1 MB of flash at `opt-level = 3`, alone (524 B over) or next to wasefire-interpreter.
+
+The `numbers` test of `examples/wasm_slot` prints these from the board.

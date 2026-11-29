@@ -83,6 +83,7 @@ impl Slots {
     fn forward(&mut self, request: &MountRequest<'_, '_>) -> Option<Vec<Vec<u8>>> {
         let backend = self.hub_backend.as_mut()?;
         let mut buf = [0u8; 512];
+        // --8<-- [start:rewrite]
         let bytes = request.forward_into(&mut buf).expect("the request fits");
         let mut prefix = MountPrefix::from_vec(request.prefix().expect("an absolute path"));
         let events = backend(bytes)
@@ -95,6 +96,7 @@ impl Slots {
                     .to_vec()
             })
             .collect();
+        // --8<-- [end:rewrite]
         Some(events)
     }
 }

@@ -24,7 +24,7 @@ The peer each listener gives its connections:
 | in process | `Local`, or any peer given with `with_peer` (tests) |
 
 A request that a trusted mount forwarder sent on belongs to the forwarder's client. `Server::trust_forwarders` names
-the peers whose word on that is taken, and `cx.call().forwarded` is then set ([Mounts](../api/mounts.md)).
+the peers whose word on that is taken, and `cx.call().forwarded` is then set ([Who calls through a slot](mount_access.md)).
 
 The socket's own check is its [policy](service_local_socket.md#letting-in-other-users): a client the policy keeps out
 never gets a connection. Everything after that is the hook's.

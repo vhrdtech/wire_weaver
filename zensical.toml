@@ -147,19 +147,40 @@ nav = [
                 ]
             },
             { "In a process, a service, a slot" = [
-                    "advanced/in_process.md",
-                    "advanced/call_context.md",
-                    "advanced/in_process_levels.md",
-                    "advanced/pc_service.md",
-                    "advanced/service_listeners.md",
-                    "advanced/service_local_socket.md",
-                    "advanced/service_udp_calloop.md",
-                    "advanced/service_access.md",
-                    "advanced/service_requests.md",
-                    "advanced/service_pushing.md",
-                    "advanced/serve_trait.md",
-                    "advanced/serve_not_send.md",
-                    "api/mounts.md"
+                    { "The same API in process" = [
+                            "advanced/in_process.md",
+                            "advanced/call_context.md",
+                            "advanced/in_process_levels.md"
+                        ]
+                    },
+                    { "A service on the PC" = [
+                            "advanced/pc_service.md",
+                            "advanced/service_listeners.md",
+                            "advanced/service_local_socket.md",
+                            "advanced/service_udp_calloop.md",
+                            "advanced/service_access.md",
+                            "advanced/service_requests.md",
+                            "advanced/service_pushing.md",
+                            "advanced/serve_trait.md",
+                            "advanced/serve_not_send.md"
+                        ]
+                    },
+                    { "Mounts" = [
+                            "advanced/mounts.md",
+                            "advanced/mount_server.md",
+                            "advanced/forwarding.md",
+                            "advanced/mount_access.md",
+                            "advanced/mount_clients.md"
+                        ]
+                    },
+                    { "Wasm modules" = [
+                            "advanced/modules.md",
+                            "advanced/module_slot.md",
+                            "advanced/module_checks.md",
+                            "advanced/wasm_slot.md",
+                            "advanced/module_cost.md"
+                        ]
+                    }
                 ]
             },
             { "Units in depth" = [
@@ -336,8 +357,8 @@ nav = [
 # tests/docs_highlight.
 # vz-refs.css and vz-refs.js: the cards of code links; vz-code.css: the code colours; all three written by
 # `vz prep` (`just build-docs`), not in git. javascripts/vz-stamp-age.js: the footer stamp's age script, also
-# `vz prep`'s.
-extra_css = ["stylesheets/vhrd.css", "stylesheets/ww_highlight.css", "stylesheets/vz-refs.css", "stylesheets/vz-code.css"]
+# `vz prep`'s. figures.css: the classes of the hand-drawn figures in docs/figures, the same file as ww_tape's.
+extra_css = ["stylesheets/vhrd.css", "stylesheets/figures.css", "stylesheets/ww_highlight.css", "stylesheets/vz-refs.css", "stylesheets/vz-code.css"]
 extra_javascript = ["javascripts/ww_highlight.js", "javascripts/vz-refs.js", "javascripts/vz-stamp-age.js"]
 
 [project.theme]

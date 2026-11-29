@@ -36,7 +36,6 @@ level = "nomicon"
 "api/large_messages.md" = 5
 "api/metadata.md" = 3
 "api/methods.md" = 8
-"api/mounts.md" = 11
 "api/multi_requests.md" = 6
 "api/observing.md" = 12
 "api/optional_items.md" = 3

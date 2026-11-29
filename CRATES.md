@@ -131,6 +131,9 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`large_messages_api`](tests/large_messages_api) | runtime | API of the large message tests (CLT-55): a result set as one reply, as a stream function and as pages |
 | [`layers_lint`](tests/layers_lint) | runtime | Layer lint: every workspace crate has a layer in layers.toml, no crate takes one above its own layer unless layers.toml allow-lists the edge (TEST-36), no API crate reaches the runtime (API-68), and every crate has a [lints] table. |
 | [`lean_server`](tests/lean_server) | runtime | SRV-60: a server built as a firmware is, ww_client_server without `multi` and `streams`, refusing those requests. |
+| [`media_box`](examples/media_box) | runtime | The media box example: a TV box server whose hub slot forwards to the hub's own process, the hub, and a client |
+| [`media_box_api`](examples/media_box_api) | runtime | API of the media box example: a TV box whose hub and apps are mounted from other processes at run time |
+| [`media_hub_api`](examples/media_hub_api) | runtime | API of the media box example's home hub: a lamp, served by its own process and mounted into the box |
 | [`methods`](tests/methods) | runtime | Tests of methods_api's client-server dispatch: one test per method shape |
 | [`methods_api`](tests/methods_api) | runtime | Test API of tests/methods: one method per dispatch shape, to test method dispatch end to end |
 | [`minimal_shrink_wrap`](examples/minimal_shrink_wrap) | runtime | WireWeaver is a wire format and API code generator for resource constrained systems. |

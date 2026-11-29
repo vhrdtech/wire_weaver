@@ -35,7 +35,7 @@ A level defined in another crate keeps that crate's trait. The other crate gener
 and re-exports it at its root, next to the `#[ww_trait]` it belongs to. The root's trait finds it there.
 
 A level whose API is known only at run time, such as another process's that may come and go, is not a nested level.
-It is a mount ([Mounts](../api/mounts.md)).
+It is a mount ([Mounts](mounts.md)).
 
 ## Resource arrays
 

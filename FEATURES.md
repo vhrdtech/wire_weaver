@@ -716,14 +716,14 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     events come back with the slot's path in front of theirs (`MountPrefix::event_out`), seqs pass through. A global
     trait path the server's own tree doesn't have reaches into a mounted API through
     `wire_weaver_server::mount::MountedTraits`, from each backend's learned introspection data: the server's own
-    traits first, then the slots in path order ([Docs](docs/api/mounts.md#forwarding), `tests/mounts`
+    traits first, then the slots in path order ([Docs](docs/advanced/forwarding.md), `tests/mounts`
     `forward_to_a_backend`).
 - ✅ **SRV-80 Mount prefix rewrite without a heap** — the prefix rewrite of SRV-77 runs in firmware:
     `ww_client_server::mount::MountPrefix<S>` keeps its path in a `PathStore`, a `PathArray<N>` (no heap, a joined
     path over `N` ids is `RewriteError::PathTooLong`) or a host's `Vec`, through one implementation with the same
     bytes; `MountRequest::prefix_in` finds a slot's prefix into either. Stack on thumbv7m at `fw-z`: 648 B for an
     observe update, 3.5 KB with `sample_times` (a decoded `Event` is 100 B since shrink_wrap SW-87, was 776 B and
-    7.4 KB of stack) ([Docs](docs/api/mounts.md#forwarding-in-firmware),
+    7.4 KB of stack) ([Docs](docs/advanced/forwarding.md#forwarding-in-firmware),
     `ww_client_server` `fixed_and_vec_forms_give_the_same_bytes`, `examples_mcu/mcu_qemu` `qemu-mount-prefix`).
 - ✅ **SRV-78 Mount forwarder** — `wire_weaver_server::mount` forwards a mount slot (SRV-76) to a backend process,
     another WireWeaver server on a byte stream, without tokio: `Mounts` is the host's mount table (a control link per
@@ -732,7 +732,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     reroutes global paths before authorization, `Backend::cancel` passes a client's cancel on. A backend that goes
     answers its open requests `Unavailable` and closes its streams and observed levels; a reply under a seq the
     backend wasn't sent is dropped. `Connect` opens the stream: `LocalSocket` on tokio, `ww_calloop::UnixConnector` on calloop
-    ([Docs](docs/api/mounts.md#backend-processes), `tests/mounts` `forwarder`, `tests/calloop_server`).
+    ([Docs](docs/advanced/mount_server.md), `tests/mounts` `forwarder`, `tests/calloop_server`).
 - ✅ **SRV-79 Caller identity and effects across a mount** — a mounted call is checked on both sides of the mount
     (SRV-78). The front's `Authorize` hook (SRV-46) sees the items below a slot's `api` with the effects the backend
     declares (API-58), from its learned API, and `Resource::mount` names the slot (`Mounted`: its path, the learned API
@@ -741,7 +741,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     replaces whatever the client put there; a backend with `Server::trust_forwarders` serves it as that client's
     (`cx.call().peer`, `forwarded`), any other as the forwarder's. A slot's API is learned before its presence turns
     `Up`. No effect caps per mount yet: every effect passes the mount, limits are the hooks' (TR-24 adds peer
-    authentication) ([Docs](docs/api/mounts.md#who-calls-and-what-it-does), `tests/mounts`
+    authentication) ([Docs](docs/advanced/mount_access.md), `tests/mounts`
     `a_trusting_backend_sees_the_fronts_client`, `the_fronts_hook_sees_effects_inside_the_mount`).
 - ✅ **SRV-81 Mount slot served in process** — `ww_device::mount` serves a mount slot (SRV-76) from a module in the
     firmware's own process, a wasm module or a linked server, with no link and no heap. `Module` is bytes in and out
@@ -751,7 +751,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     `load`/`unload`, a reload relearns only that slot. Everything the module says is checked (decode, seq in flight,
     path under the slot, lengths), a fault unloads it, `ModuleCounters` counts the rest. Effects all pass: TR-24's
     caps go in `ModuleSlot::forward`. Cortex-M3 `fw-z`: a call 4 180 instructions, 1.6 KB of stack
-    ([Docs](docs/api/mounts.md#modules-in-the-firmwares-process), `tests/mount_module`, `ww_device` `mount::tests`,
+    ([Docs](docs/advanced/module_slot.md), `tests/mount_module`, `ww_device` `mount::tests`,
     `examples_mcu/mcu_qemu` `qemu-mount-module`).
 - ✅ **SRV-83 Two borrowed observable slot presences** — an async `no_alloc` server whose observed getters return
     values borrowed from the server (two slots' `MountPresence<'_>`) compiles: `poll_properties` drives
@@ -768,7 +768,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     `opt-level = "z"`) over USB: calls, a reload with another API relearned for that slot only, a trap unloading the
     module. A call takes 3.9 M cycles on wasefire-interpreter, 136 k on wasmi; flash +76 KB and +527 KB. wasmi
     allocates a call's needs at load and traps on memory or table growth past `Limits`
-    ([Docs](docs/api/mounts.md#wasm-modules), `ww_wasm` `tests/interpreters.rs`, `examples/wasm_slot`,
+    ([Docs](docs/advanced/wasm_slot.md), `ww_wasm` `tests/interpreters.rs`, `examples/wasm_slot`,
     `examples_mcu/usb_stm32h725ig` `stm32h725ig-wasm-slot`).
 - 🚧 **SRV-76 Mount slots** — `mount!(hub)` (one slot, `mount!(hub: hub_api)` names the expected API crate) and
     `mounts!(ext)` (slots keyed by `ww_api::mount::MountName` through a `keyed!` companion): a level whose API is known
@@ -788,7 +788,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     so a module that loops never returns from `process` and the firmware task serving its slot hangs with it. Needs a
     step budget in the interpreter (upstream) or a watchdog that aborts the call. Estimate: 1-2 days with a fork,
     more for an upstream change (`ww_wasm/src/wasefire.rs`).
-    [Docs](docs/api/mounts.md), `tests/mounts`.
+    [Docs](docs/advanced/mounts.md), `tests/mounts`.
 - 📋 **SRV-9 Handle USB suspend/resume** · `v0.5` — run until suspend, wait for resume, loop
   (`mcu/wire_weaver_usb_embassy`). Later (`v0.5.x`): detect the host going to sleep and keep the connection,
   informing the device.
@@ -1157,7 +1157,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-82 Global paths into a firmware's module** — a global trait path (`GlobalFull`, `GlobalCompact`) reaches
     a trait of a module served in process (SRV-81), as `MountedTraits` does for backend processes (SRV-77), without a
     heap: `ModuleSlot::load` reads the module's traits into a fixed table (`ModuleTraits`, the generated
-    `has_global_trait`, `docs/api/mounts.md`).
+    `has_global_trait`, `docs/advanced/module_slot.md`).
 
 ## Client / host side (`CLT`)
 
@@ -1471,7 +1471,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   program, apart from the link's state. Generated root clients get `on_mount(&view)`;
   `DynResource::walk_mounted` walks the dynamic client into mounts (`hub.mute`, `ext.cast.mute`), and `ww observe`
   and `ww stream` with it. A global trait path the view can't resolve is refused, never sent to the front's own tree.
-  See [Mount slots](docs/api/mounts.md#client); tested in `tests/mounts`. Not covered: a facade of several wire lines
+  See [Clients of a slot](docs/advanced/mount_clients.md); tested in `tests/mounts`. Not covered: a facade of several wire lines
   on a view, `ww call` (vhrdtech/ww_tools).
 - ✅ **CLT-85 `ww` and Python over WebSocket** · `v0.5` — `ww --websocket ws://HOST:PORT/PATH` (`WW_WEBSOCKET`,
   `websocket` in `ww.toml`) and Python's `connect(websocket_url=..)` reach a device at one WebSocket address, such as

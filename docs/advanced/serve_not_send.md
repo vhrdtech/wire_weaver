@@ -68,3 +68,4 @@ The same holds for a backend written by hand: a service with streams that aren't
 
 - [UDP and other event loops](service_udp_calloop.md#on-a-calloop-loop): a server on a calloop loop.
 - [Who may call](service_access.md#the-same-hook-in-the-same-process): `Authorized` in front of either form.
+- [Mounts](mounts.md): APIs of other processes, mounted into a slot of this one at run time.

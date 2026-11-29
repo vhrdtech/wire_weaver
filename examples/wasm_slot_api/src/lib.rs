@@ -8,6 +8,7 @@ use ww_si::Fixed;
 use ww_si::prefix::One;
 use ww_si::units::{Byte, Cycle, Hertz, Item};
 
+// --8<-- [start:root]
 #[ww_api_root]
 pub trait WasmSlot {
     /// The module run by wasefire-interpreter.
@@ -34,6 +35,7 @@ pub trait WasmSlot {
     #[effect(edit)]
     fn reset_heap_peak();
 }
+// --8<-- [end:root]
 
 /// A wasm interpreter the firmware may be built with.
 #[derive_shrink_wrap(borrowed, owned(feature = "std"), derive(Copy, Clone, Debug, PartialEq, Eq), ww_repr = u4)]

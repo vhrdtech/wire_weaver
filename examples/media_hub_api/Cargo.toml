@@ -1,0 +1,24 @@
+[package]
+name = "media_hub_api"
+version = "0.1.0"
+description = "API of the media box example's home hub: a lamp, served by its own process and mounted into the box"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+# build against std instead of no_std, with owned types
+std = ["ww_api/std", "ww_si/std"]
+
+[dependencies]
+ww_api.workspace = true
+ww_si = { workspace = true, features = ["dimensionless"] }
+
+[lints]
+workspace = true

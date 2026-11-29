@@ -89,7 +89,10 @@ It prints a line per step, with the seconds since the program started:
 The figure draws these lines on a timeline. The gain on the device changes three times, and the host gets one update
 per change, the last one caused by the device itself.
 
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/generated/thermometer/observe_timeline.svg"
+<figcaption>The observed gain over time: what the host does, the gain on the device, and the updates the host receives.</figcaption>
+</figure>
 
 ## Modes
 

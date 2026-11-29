@@ -39,7 +39,10 @@ Sub-traits make the API a tree. The figure draws the thermometer's tree from the
 device sends. Next to each item is its index chain: the numbers a request carries to reach the item. An item's number
 is its place in its trait, counted from 0. An element of an array adds its index.
 
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/generated/thermometer/channel_tree.svg"
+<figcaption>The thermometer's API tree, drawn from its introspection data, with the index chain of each item.</figcaption>
+</figure>
 
 A request to `enabled` of the third input carries `[6, 2, 0]`: item 6 of the root, `channel`, then index 2, then
 item 0 of `Channel`, `enabled`. Array indices on the wire count from 0. The thermometer's `channel[2]` is the input

@@ -26,7 +26,11 @@ A device's API is a list of what a host may do with it: call a function, read or
 readings. In WireWeaver that list is an [[API trait]], a Rust trait marked `#[ww_api_root]`, in a crate of its own.
 The figure shows what grows from it.
 
-![One API crate; ww_codegen! makes a server on the device, where your handlers run, and a client on the host; shrink_wrap bytes travel between them over USB, UDP, WebSocket, RTT or a serial line; ww and Python read the API from the device](figures/overview.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/overview.svg"
+<figcaption>One trait, two generated ends. You write the API crate, the host program and the handlers;
+<code>ww_codegen!</code> writes the client and the server, so both ends agree on every byte.</figcaption>
+</figure>
 
 The `ww_codegen!` macro reads the trait and writes the server on the device side. The server decodes each request,
 calls the function you wrote for it, a [[handler]], and encodes the reply. On the host side the same macro writes a

@@ -1,60 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="320" viewBox="0 0 720 320" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<svg class="vz-svg" viewBox="0 0 680 244" width="680" height="244" role="img" xmlns="http://www.w3.org/2000/svg">
   <title>Wiring the Nucleo G0B1RE for USB</title>
-  <desc>The Nucleo's ST-LINK USB connector goes to the PC: it flashes the firmware and powers the board. A USB breakout's D-, D+ and GND go to PA11, PA12 and GND of the STM32G0B1 on the ST morpho headers; its 5 V stays unconnected; its cable goes to the PC and carries WireWeaver. The user LED LD4 is on PA5.</desc>
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
-    </marker>
-  </defs>
-  <rect x="0" y="0" width="720" height="320" rx="10" fill="#ffffff"/>
-
-  <!-- PC -->
-  <rect x="560" y="40" width="140" height="240" rx="8" fill="#eef2f7" stroke="#222"/>
-  <text x="630" y="64" text-anchor="middle" font-weight="bold" fill="#222">PC</text>
-  <g fill="#222" font-size="12">
-    <text x="574" y="104">probe-rs:</text>
-    <text x="574" y="120">flash, log</text>
-    <text x="574" y="214">ww, Python,</text>
-    <text x="574" y="230">host programs</text>
-  </g>
-
-  <!-- Nucleo board -->
-  <rect x="20" y="30" width="330" height="260" rx="8" fill="#f2f7ee" stroke="#222"/>
-  <text x="34" y="52" font-weight="bold" fill="#222">Nucleo G0B1RE</text>
-  <rect x="40" y="70" width="140" height="60" rx="6" fill="#ffffff" stroke="#222"/>
-  <g text-anchor="middle" fill="#222">
-    <text x="110" y="95" font-weight="bold">ST-LINK</text>
-    <text x="110" y="114" font-size="12">USB connector</text>
-  </g>
-  <rect x="120" y="160" width="150" height="110" rx="6" fill="#ffffff" stroke="#222"/>
-  <g fill="#222">
-    <text x="195" y="182" text-anchor="middle" font-weight="bold">STM32G0B1RE</text>
-    <text x="250" y="210" text-anchor="end" font-size="12">PA11 (D-)</text>
-    <text x="250" y="230" text-anchor="end" font-size="12">PA12 (D+)</text>
-    <text x="250" y="250" text-anchor="end" font-size="12">GND</text>
-    <text x="134" y="250" font-size="12">PA5</text>
-  </g>
-  <circle cx="60" cy="246" r="8" fill="#4caf50" stroke="#222"/>
-  <text x="60" y="275" text-anchor="middle" font-size="12" fill="#222">LD4</text>
-  <line x1="130" y1="246" x2="70" y2="246" stroke="#222"/>
-  <line x1="180" y1="100" x2="556" y2="100" stroke="#222" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="368" y="92" text-anchor="middle" fill="#222">USB cable: flashing and power</text>
-
-  <!-- breakout -->
-  <rect x="390" y="180" width="110" height="80" rx="6" fill="#fdf3e1" stroke="#222"/>
-  <g fill="#222">
-    <text x="445" y="172" text-anchor="middle" font-weight="bold">USB breakout</text>
-    <text x="400" y="210" font-size="12">D-</text>
-    <text x="400" y="230" font-size="12">D+</text>
-    <text x="400" y="250" font-size="12">GND</text>
-    <text x="460" y="250" font-size="12" fill="#888">5 V</text>
-  </g>
-  <g stroke="#2e6db0" stroke-width="2">
-    <line x1="270" y1="206" x2="395" y2="206"/>
-    <line x1="270" y1="226" x2="395" y2="226"/>
-    <line x1="270" y1="246" x2="395" y2="246"/>
-  </g>
-  <text x="332" y="196" text-anchor="middle" font-size="12" fill="#2e6db0">wires</text>
-  <line x1="500" y1="220" x2="556" y2="220" stroke="#222" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="528" y="212" text-anchor="middle" font-size="12" fill="#222">USB</text>
+  <desc>Two USB cables go from the PC to the board. The first goes to the Nucleo's ST-LINK connector: probe-rs flashes the firmware and reads the log through it, and it powers the board. The second goes to a USB breakout, whose D-, D+ and GND are wired to PA11, PA12 and GND of the STM32G0B1RE; its 5 V pin stays unconnected. That second path carries WireWeaver to ww, Python and host programs. The green user LED LD4 is on PA5.</desc>
+  <!-- the PC -->
+  <rect x="16.5" y="20" width="100" height="214" rx="6" class="faint"/>
+  <text x="66.5" y="42" text-anchor="middle" class="strong">PC</text>
+  <text x="106" y="76" text-anchor="end" class="small">probe-rs</text>
+  <text x="106" y="166" text-anchor="end" class="small">ww, Python</text>
+  <!-- the board -->
+  <rect x="383.5" y="20" width="280" height="214" rx="6" class="faint"/>
+  <text x="523.5" y="42" text-anchor="middle" class="strong">Nucleo G0B1RE</text>
+  <rect x="399.5" y="52" width="248" height="40" rx="4" class="tint-ink"/>
+  <text x="523.5" y="70" text-anchor="middle" class="strong">ST-LINK</text>
+  <text x="523.5" y="85" text-anchor="middle" class="soft small">USB connector</text>
+  <rect x="399.5" y="110" width="248" height="112" rx="4" class="tint-blue"/>
+  <text x="523.5" y="130" text-anchor="middle" class="strong">STM32G0B1RE</text>
+  <text x="410" y="156" class="mono small">PA11 (D-)</text>
+  <text x="410" y="176" class="mono small">PA12 (D+)</text>
+  <text x="410" y="196" class="mono small">GND</text>
+  <circle cx="399.5" cy="152" r="3" class="ink"/>
+  <circle cx="399.5" cy="172" r="3" class="ink"/>
+  <circle cx="399.5" cy="192" r="3" class="ink"/>
+  <text x="604" y="196" text-anchor="end" class="mono small">PA5</text>
+  <circle cx="618.5" cy="192" r="5" class="green"/>
+  <text x="618.5" y="214" text-anchor="middle" class="small">LD4</text>
+  <!-- cable 1: flashing, log and power -->
+  <path d="M117 72 H399" class="line"/>
+  <text x="258" y="64" text-anchor="middle" class="small">USB: flashing, log, power</text>
+  <!-- cable 2 and the breakout: WireWeaver -->
+  <path d="M117 172 H200" class="accent-line"/>
+  <text x="158.5" y="190" text-anchor="middle" class="accent small">WireWeaver</text>
+  <rect x="200.5" y="112" width="110" height="114" rx="4" class="tint-ink"/>
+  <text x="255.5" y="132" text-anchor="middle" class="strong small">USB breakout</text>
+  <text x="300" y="156" text-anchor="end" class="mono small">D-</text>
+  <text x="300" y="176" text-anchor="end" class="mono small">D+</text>
+  <text x="300" y="196" text-anchor="end" class="mono small">GND</text>
+  <text x="300" y="216" text-anchor="end" class="mono small soft">5 V</text>
+  <circle cx="310.5" cy="152" r="3" class="ink"/>
+  <circle cx="310.5" cy="172" r="3" class="ink"/>
+  <circle cx="310.5" cy="192" r="3" class="ink"/>
+  <path d="M311 152 H399 M311 172 H399" class="accent-line"/>
+  <path d="M311 192 H399" class="line"/>
+  <text x="355" y="216" text-anchor="middle" class="soft small">not wired</text>
 </svg>

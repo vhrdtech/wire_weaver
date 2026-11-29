@@ -1,0 +1,59 @@
+<svg class="vz-svg" viewBox="0 0 760 290" width="760" height="290" role="img" aria-label="Three clients reach the server through listeners: two programs on a local socket and one client on TCP. The server makes a connection with a backend of its own for each client. Every backend holds the one shared print queue, and news of the queue reaches every backend through a fanout." xmlns="http://www.w3.org/2000/svg">
+  <rect x="20.5" y="40.5" width="140" height="44" rx="3" class="tint-blue"/>
+  <text x="90" y="67" text-anchor="middle" class="small">program of ann</text>
+  <path d="M161 62 H198" class="line"/>
+  <path d="M200 62 l-7 -4 v8 Z" class="line head"/>
+  <rect x="200.5" y="40.5" width="110" height="44" rx="3" class="tint-amber"/>
+  <text x="255" y="60" text-anchor="middle" class="small">local socket</text>
+  <text x="255" y="76" text-anchor="middle" class="small mono soft">Peer::Unix</text>
+  <path d="M311 62 H348" class="line"/>
+  <path d="M350 62 l-7 -4 v8 Z" class="line head"/>
+  <rect x="20.5" y="120.5" width="140" height="44" rx="3" class="tint-blue"/>
+  <text x="90" y="147" text-anchor="middle" class="small">program of bob</text>
+  <path d="M161 142 H198" class="line"/>
+  <path d="M200 142 l-7 -4 v8 Z" class="line head"/>
+  <rect x="200.5" y="120.5" width="110" height="44" rx="3" class="tint-amber"/>
+  <text x="255" y="140" text-anchor="middle" class="small">local socket</text>
+  <text x="255" y="156" text-anchor="middle" class="small mono soft">Peer::Unix</text>
+  <path d="M311 142 H348" class="line"/>
+  <path d="M350 142 l-7 -4 v8 Z" class="line head"/>
+  <rect x="20.5" y="200.5" width="140" height="44" rx="3" class="tint-blue"/>
+  <text x="90" y="227" text-anchor="middle" class="small">client on the network</text>
+  <path d="M161 222 H198" class="line"/>
+  <path d="M200 222 l-7 -4 v8 Z" class="line head"/>
+  <rect x="200.5" y="200.5" width="110" height="44" rx="3" class="tint-amber"/>
+  <text x="255" y="220" text-anchor="middle" class="small">TCP</text>
+  <text x="255" y="236" text-anchor="middle" class="small mono soft">Peer::Addr</text>
+  <path d="M311 222 H348" class="line"/>
+  <path d="M350 222 l-7 -4 v8 Z" class="line head"/>
+  <rect x="350.5" y="30.5" width="100" height="224" rx="3" class="faint"/>
+  <text x="400" y="132" text-anchor="middle">Server</text>
+  <text x="400" y="150" text-anchor="middle" class="small soft">limits, hook</text>
+  <path d="M451 62 H488" class="line"/>
+  <path d="M490 62 l-7 -4 v8 Z" class="line head"/>
+  <rect x="490.5" y="40.5" width="130" height="44" rx="3" class="tint-green"/>
+  <text x="555" y="60" text-anchor="middle" class="small">connection 1</text>
+  <text x="555" y="76" text-anchor="middle" class="small mono soft">QueueBackend</text>
+  <path d="M621 62 H658" class="line"/>
+  <path d="M660 62 l-7 -4 v8 Z" class="line head"/>
+  <path d="M451 142 H488" class="line"/>
+  <path d="M490 142 l-7 -4 v8 Z" class="line head"/>
+  <rect x="490.5" y="120.5" width="130" height="44" rx="3" class="tint-green"/>
+  <text x="555" y="140" text-anchor="middle" class="small">connection 2</text>
+  <text x="555" y="156" text-anchor="middle" class="small mono soft">QueueBackend</text>
+  <path d="M621 142 H658" class="line"/>
+  <path d="M660 142 l-7 -4 v8 Z" class="line head"/>
+  <path d="M451 222 H488" class="line"/>
+  <path d="M490 222 l-7 -4 v8 Z" class="line head"/>
+  <rect x="490.5" y="200.5" width="130" height="44" rx="3" class="tint-green"/>
+  <text x="555" y="220" text-anchor="middle" class="small">connection 3</text>
+  <text x="555" y="236" text-anchor="middle" class="small mono soft">QueueBackend</text>
+  <path d="M621 222 H658" class="line"/>
+  <path d="M660 222 l-7 -4 v8 Z" class="line head"/>
+  <rect x="660.5" y="30.5" width="80" height="224" rx="3" class="tint-purple"/>
+  <text x="700" y="132" text-anchor="middle">Queue</text>
+  <text x="700" y="150" text-anchor="middle" class="small mono soft">Arc</text>
+  <path d="M700 256 V272 H555 V246" class="accent-line dash"/>
+  <path d="M555 246 l-4 7 h8 Z" class="accent-line head"/>
+  <text x="628" y="286" text-anchor="middle" class="accent small">Fanout: news to every backend</text>
+</svg>

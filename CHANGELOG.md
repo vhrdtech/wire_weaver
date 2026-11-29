@@ -11,6 +11,12 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Fix: a local trait with `ww_si` types compiles in its own API crate (CLT-57); see `wire_weaver_core`.
+- Example `door_lock` replaces `local_trait`: a door lock with typed numbers and doors by name, local and remote through one call site (CLT-57, CLT-58, SRV-49); see `examples/door_lock`.
+- Example `job_queue`: a print queue served on the PC to many programs at once, with who asked, observing, streams, holds and an authorization hook (SRV-49); see `examples/job_queue`.
+- Book chapter 2.29 and 2.30: the same API in process and a service on the PC, in twelve pages replacing "Local trait" and "Host server"; see `docs/advanced/`.
+- Book chapters Mounts and Wasm modules on the media box and the wasm slot firmware, with a figure; they replace `api/mounts.md` (DOC-17); see `docs/advanced`.
+- Example media box: a TV box's API with mount slots served by a home hub in another process (DOC-17); see `examples/media_box`.
 - Motor controller demo in `examples/`: its own motor model, book numbers written by tests (EX-26).
 - Book chapter Firmware update, with the update chapters after it: nav titles and glossary terms (DOC-17).
 - Book chapters on the device recorder, counters, device time and the rest of the standard library: nav titles and glossary terms (DOC-17).

@@ -1262,6 +1262,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "door_lock"
+version = "0.1.0"
+dependencies = [
+ "book_outputs",
+ "door_lock_api",
+ "futures-lite",
+ "tests_common",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "wire_weaver_server",
+ "ww_client_server",
+ "ww_device",
+ "ww_keyed",
+ "ww_si",
+]
+
+[[package]]
+name = "door_lock_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver",
+ "ww_api",
+ "ww_keyed",
+ "ww_si",
+]
+
+[[package]]
 name = "dynamic"
 version = "0.1.0"
 dependencies = [
@@ -2256,6 +2284,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "job_queue"
+version = "0.1.0"
+dependencies = [
+ "book_outputs",
+ "futures-channel",
+ "futures-util",
+ "job_queue_api",
+ "tests_common",
+ "tokio",
+ "tokio-util",
+ "wire_weaver",
+ "wire_weaver_client",
+ "wire_weaver_server",
+ "ww_client_server",
+ "ww_device",
+ "ww_local_socket",
+ "ww_self",
+ "ww_si",
+ "ww_stream",
+]
+
+[[package]]
+name = "job_queue_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "js-sys"
 version = "0.3.104"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2472,29 +2530,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "11d3d7f243d5c5a8b9bb5d6dd2b1602c0cb0b9db1621bafc7ed66e35ff9fe092"
 
 [[package]]
-name = "local_trait"
-version = "0.1.0"
-dependencies = [
- "futures-lite",
- "local_trait_api",
- "tests_common",
- "tokio",
- "wire_weaver",
- "wire_weaver_client",
- "wire_weaver_server",
- "ww_client_server",
- "ww_device",
-]
-
-[[package]]
-name = "local_trait_api"
-version = "0.1.0"
-dependencies = [
- "wire_weaver",
- "ww_api",
-]
-
-[[package]]
 name = "lock_api"
 version = "0.4.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2551,6 +2586,46 @@ dependencies = [
  "mio",
  "socket-pktinfo",
  "socket2",
+]
+
+[[package]]
+name = "media_box"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "book_outputs",
+ "console",
+ "media_box_api",
+ "media_hub_api",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_cli",
+ "wire_weaver_client",
+ "wire_weaver_server",
+ "ww_client_server",
+ "ww_device",
+ "ww_keyed",
+ "ww_local_socket",
+ "ww_self",
+ "ww_si",
+ "ww_stream",
+]
+
+[[package]]
+name = "media_box_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_keyed",
+ "ww_si",
+]
+
+[[package]]
+name = "media_hub_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
 ]
 
 [[package]]

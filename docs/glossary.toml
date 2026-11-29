@@ -22,6 +22,12 @@ short = "An item of an API trait marked `[]`, such as `channel[]`: one resource 
 chapter = "../basic/channels/"
 
 [[term]]
+name = "backend"
+forms = ["backends"]
+short = "What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware."
+chapter = "../advanced/mounts/"
+
+[[term]]
 name = "backoff"
 short = "The wait between two connection attempts, doubled after each failure up to a limit, so that a long outage doesn't flood the network."
 chapter = "../basic/connection_loss/"
@@ -75,6 +81,12 @@ chapter = "../basic/errors/"
 name = "conformance corpus"
 short = "The set of wire-format cases with their exact bytes that every implementation (the derive, the dynamic client, Python and C) must reproduce."
 chapter = "../serdes/conformance/"
+
+[[term]]
+name = "connection"
+forms = ["connections"]
+short = "One client's link to a service on the PC, from its link setup until the link goes down, with a backend of its own."
+chapter = "../advanced/pc_service/"
 
 [[term]]
 name = "credit sink"
@@ -137,6 +149,12 @@ chapter = "../std_library/ww_dfu/"
 name = "Fixed"
 short = "A number whose unit, step, storage type and bounds are in its type, such as `Fixed<Hertz, One, u16, Range<1, 1000>>`; on the wire it is exactly its storage integer."
 chapter = "../basic/units/"
+
+[[term]]
+name = "forwarder"
+forms = ["forwarders"]
+short = "The part of a server with mount slots that sends each request below a slot on to its backend and the backend's answers back, rewriting only the paths."
+chapter = "../advanced/forwarding/"
 
 [[term]]
 name = "framer"
@@ -206,6 +224,12 @@ short = "An exact scale factor, a product of powers of 10, 2, π and other prime
 chapter = "../std_library/magnitude/"
 
 [[term]]
+name = "local trait"
+forms = ["local traits"]
+short = "A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process."
+chapter = "../advanced/in_process/"
+
+[[term]]
 name = "medium"
 short = "The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams."
 chapter = "../basic/transports/"
@@ -217,10 +241,28 @@ short = "An item of an API trait that a host calls with arguments and that answe
 chapter = "../basic/methods/"
 
 [[term]]
+name = "module"
+forms = ["modules"]
+short = "A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link."
+chapter = "../advanced/modules/"
+
+[[term]]
 name = "mount"
 forms = ["mounts", "mounted"]
 short = "An API served by another process or a loaded module and attached into a device's API at run time."
-chapter = "../api/mounts/"
+chapter = "../advanced/mounts/"
+
+[[term]]
+name = "mount slot"
+forms = ["mount slots"]
+short = "A place in an API, declared with `mount!` or `mounts!`, whose own API is known only at run time from the backend mounted there."
+chapter = "../advanced/mounts/"
+
+[[term]]
+name = "mount view"
+forms = ["mount views"]
+short = "A client's handle on the API mounted at a slot: a commander whose paths are in the mounted API, with that API's own facts."
+chapter = "../advanced/mount_clients/"
 
 [[term]]
 name = "observe"

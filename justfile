@@ -276,7 +276,7 @@ flash-wasm-slot:
     cargo run --release --features wasefire,wasmi --bin stm32h725ig-wasm-slot
 
 # Hardware check of the wasm slot firmware on B135B over USB, flashed by flash-wasm-slot: calls, a reload the client
-# relearns, a trap unloading the module, wasmi's fuel, and the numbers of docs/api/mounts.md#wasm-modules
+# relearns, a trap unloading the module, wasmi's fuel, and the numbers of docs/advanced/module_cost.md
 hw-wasm-slot:
     cargo nextest run -p wasm_slot --run-ignored only --no-capture
 

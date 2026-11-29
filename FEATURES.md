@@ -669,19 +669,19 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   send stream items while calls run, the `Backend` hook for what a connection sends on its own between requests
   (`wait`, `next_wake`, `poll`: observed properties) and `Fanout`, one sender with a queue per subscriber,
   `Server::accepting` for connections the program spawns as tasks of a multi-threaded runtime
-  ([Host server](docs/api/host_server.md), `tests/host_server`, `ww_local_socket/tests/activation.rs`).
+  ([A service on the PC](docs/advanced/pc_service.md), `tests/host_server`, `ww_local_socket/tests/activation.rs`).
   A write behind slow calls waits until they finish or their deadline ends them (SRV-47); byte-stream listeners (TCP, stdio, local socket, WebSocket framing) are TR-19; the hub serves its API on it (SRV-67).
 - ✅ **SRV-69 UDP listener for wire_weaver_server** — `wire_weaver_server::udp::UdpListener<S, PEERS>` (feature
   `udp`, `bind` on tokio): a connection per host address of one socket, on `ww_device::udp::LockedUdpPeers`
   (SRV-68's table behind a mutex, `Sync`), so `serve` and `accepting` both work. Connections own their buffers
   (`OwnedFramedTx` / `OwnedFramedRx`, ww_framer's `FrameWriter` / `FrameReader` over borrowed and owned framers);
   firmware builds the same code. The peer is `Peer::Addr`; policy on top is SRV-46
-  ([Host server](docs/api/host_server.md#hosts-on-udp), `tests/host_server/src/tests/udp.rs`).
+  ([A service on the PC](docs/advanced/service_udp_calloop.md#hosts-on-udp), `tests/host_server/src/tests/udp.rs`).
 - ✅ **SRV-70 wire_weaver_server on a calloop loop** — `ww_calloop`: `LoopClock` (`ww_device::Clock` on the
   loop's timers), `TcpIncoming` (a byte-stream source of TCP clients the loop accepts, for `WsFraming` or
   `PreambleFraming`) and `bind_udp` (`UdpListener` on `StdUdpSocket` with the loop's readiness), so a program on
   calloop serves through `wire_weaver_server` with its limits, shutdown and peers, backends not `Send`
-  ([Host server](docs/api/host_server.md#on-a-calloop-loop), `tests/calloop_server`).
+  ([A service on the PC](docs/advanced/service_udp_calloop.md#on-a-calloop-loop), `tests/calloop_server`).
 - ✅ **SRV-49 Server forwarding to the local trait** · `v0.5` — `ww_codegen!(.., server = true, serve_trait =
   "api::Name")` generates the handler of every item the local trait (CLT-57) expresses, each calling it on the
   service of `wire_weaver_server::Serves`, the same implementation in-process callers use, and the backend's
@@ -690,8 +690,8 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   cancel drop its future; `CallError::Api` is the API's error and the other kinds reach the client through
   `RpcResult::Failed` / `GetResult::Failed` / `SetResult::Failed` (`wire_weaver::Failure`, `wire_weaver::forward`;
   firmware links none of it, `just flash-budget` unchanged); a stream open adds the trait's `ItemStream` as a pump.
-  Items the trait leaves out are handlers written by hand beside them. `examples/local_trait`, `tests/serve_trait`,
-  [docs](docs/api/local_trait.md#serving-a-local-implementation). Nested levels, resource arrays and keyed arrays
+  Items the trait leaves out are handlers written by hand beside them. `examples/door_lock`, `tests/serve_trait`,
+  [docs](docs/advanced/serve_trait.md). Nested levels, resource arrays and keyed arrays
   are served too (CLT-58). Next: observing, with the rest of CLT-58 (each grows the trait, the server follows); SRV-46's authorization hook runs in the server before any handler, these
   included.
 - ✅ **SRV-73 Non-Send local trait** — `ww_codegen!(crate :: Api, local_trait = "Name", local_trait_send = false)`:
@@ -699,31 +699,31 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   single-threaded hosts whose state is `Rc`/`RefCell`; the client implements it with the same flag beside
   `impl_local_trait`, and `serve_trait` serves it with the same generated code. `wire_weaver_server` connections
   take `LocalPumps` when their `MakeBackend` says so (`Local`, `LocalConnection`), the others stay `Send`
-  (`tests/serve_trait` `not_send`, [docs](docs/api/local_trait.md#without-send)).
+  (`tests/serve_trait` `not_send`, [docs](docs/advanced/serve_not_send.md)).
 - ✅ **SRV-74 Backend end step** — `wire_weaver_server::Backend::end`: an async step after a connection's link
   went down (the client left, its link timed out, the server shut down) and its last request ended, before the
   backend is dropped, cut at `Limits::shutdown_grace`. A backend lets go there of what its client held (keys
-  pressed, covers, locks) ([Host server](docs/api/host_server.md#when-a-connection-ends), `tests/host_server`).
+  pressed, covers, locks) ([A service on the PC](docs/advanced/service_pushing.md#when-a-connection-ends), `tests/host_server`).
 - ✅ **SRV-75 Listeners that stop alone** — `ww_calloop::TcpIncoming::stop_handle` closes the TCP socket at
   once and `wire_weaver_server::udp::UdpListener::stop_handle` (`ww_calloop::LoopUdpStop`) takes no new host,
   on `ww_device::udp::UdpPeers::stop_accepting`: a program moves to another address while the connections it has
   go on. An error about one client no longer ends `serve` and every connection: a TCP stream that fails its setup
   is dropped, and `StdUdpSocket` skips receive errors about one datagram
-  ([Host server](docs/api/host_server.md#moving-to-another-address), `tests/calloop_server`, `tests/host_server`).
+  ([A service on the PC](docs/advanced/service_udp_calloop.md#moving-to-another-address), `tests/calloop_server`, `tests/host_server`).
 - ✅ **SRV-77 Mount prefix rewrite and global paths** — what crosses a mount slot (SRV-76) is rewritten in the
     envelope only, never decoded with the mounted API's types, and without a wire change: a request goes to the
     backend with the slot's path taken off (`ww_client_server::mount::MountRequest::forward_into`, `request_at`), its
     events come back with the slot's path in front of theirs (`MountPrefix::event_out`), seqs pass through. A global
     trait path the server's own tree doesn't have reaches into a mounted API through
     `wire_weaver_server::mount::MountedTraits`, from each backend's learned introspection data: the server's own
-    traits first, then the slots in path order ([Docs](docs/api/mounts.md#forwarding), `tests/mounts`
+    traits first, then the slots in path order ([Docs](docs/advanced/forwarding.md), `tests/mounts`
     `forward_to_a_backend`).
 - ✅ **SRV-80 Mount prefix rewrite without a heap** — the prefix rewrite of SRV-77 runs in firmware:
     `ww_client_server::mount::MountPrefix<S>` keeps its path in a `PathStore`, a `PathArray<N>` (no heap, a joined
     path over `N` ids is `RewriteError::PathTooLong`) or a host's `Vec`, through one implementation with the same
     bytes; `MountRequest::prefix_in` finds a slot's prefix into either. Stack on thumbv7m at `fw-z`: 648 B for an
     observe update, 3.5 KB with `sample_times` (a decoded `Event` is 100 B since shrink_wrap SW-87, was 776 B and
-    7.4 KB of stack) ([Docs](docs/api/mounts.md#forwarding-in-firmware),
+    7.4 KB of stack) ([Docs](docs/advanced/forwarding.md#forwarding-in-firmware),
     `ww_client_server` `fixed_and_vec_forms_give_the_same_bytes`, `examples_mcu/mcu_qemu` `qemu-mount-prefix`).
 - ✅ **SRV-78 Mount forwarder** — `wire_weaver_server::mount` forwards a mount slot (SRV-76) to a backend process,
     another WireWeaver server on a byte stream, without tokio: `Mounts` is the host's mount table (a control link per
@@ -732,7 +732,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     reroutes global paths before authorization, `Backend::cancel` passes a client's cancel on. A backend that goes
     answers its open requests `Unavailable` and closes its streams and observed levels; a reply under a seq the
     backend wasn't sent is dropped. `Connect` opens the stream: `LocalSocket` on tokio, `ww_calloop::UnixConnector` on calloop
-    ([Docs](docs/api/mounts.md#backend-processes), `tests/mounts` `forwarder`, `tests/calloop_server`).
+    ([Docs](docs/advanced/mount_server.md), `tests/mounts` `forwarder`, `tests/calloop_server`).
 - ✅ **SRV-79 Caller identity and effects across a mount** — a mounted call is checked on both sides of the mount
     (SRV-78). The front's `Authorize` hook (SRV-46) sees the items below a slot's `api` with the effects the backend
     declares (API-58), from its learned API, and `Resource::mount` names the slot (`Mounted`: its path, the learned API
@@ -741,7 +741,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     replaces whatever the client put there; a backend with `Server::trust_forwarders` serves it as that client's
     (`cx.call().peer`, `forwarded`), any other as the forwarder's. A slot's API is learned before its presence turns
     `Up`. No effect caps per mount yet: every effect passes the mount, limits are the hooks' (TR-24 adds peer
-    authentication) ([Docs](docs/api/mounts.md#who-calls-and-what-it-does), `tests/mounts`
+    authentication) ([Docs](docs/advanced/mount_access.md), `tests/mounts`
     `a_trusting_backend_sees_the_fronts_client`, `the_fronts_hook_sees_effects_inside_the_mount`).
 - ✅ **SRV-81 Mount slot served in process** — `ww_device::mount` serves a mount slot (SRV-76) from a module in the
     firmware's own process, a wasm module or a linked server, with no link and no heap. `Module` is bytes in and out
@@ -751,7 +751,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     `load`/`unload`, a reload relearns only that slot. Everything the module says is checked (decode, seq in flight,
     path under the slot, lengths), a fault unloads it, `ModuleCounters` counts the rest. Effects all pass: TR-24's
     caps go in `ModuleSlot::forward`. Cortex-M3 `fw-z`: a call 4 180 instructions, 1.6 KB of stack
-    ([Docs](docs/api/mounts.md#modules-in-the-firmwares-process), `tests/mount_module`, `ww_device` `mount::tests`,
+    ([Docs](docs/advanced/module_slot.md), `tests/mount_module`, `ww_device` `mount::tests`,
     `examples_mcu/mcu_qemu` `qemu-mount-module`).
 - ✅ **SRV-83 Two borrowed observable slot presences** — an async `no_alloc` server whose observed getters return
     values borrowed from the server (two slots' `MountPresence<'_>`) compiles: `poll_properties` drives
@@ -768,7 +768,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     `opt-level = "z"`) over USB: calls, a reload with another API relearned for that slot only, a trap unloading the
     module. A call takes 3.9 M cycles on wasefire-interpreter, 136 k on wasmi; flash +76 KB and +527 KB. wasmi
     allocates a call's needs at load and traps on memory or table growth past `Limits`
-    ([Docs](docs/api/mounts.md#wasm-modules), `ww_wasm` `tests/interpreters.rs`, `examples/wasm_slot`,
+    ([Docs](docs/advanced/wasm_slot.md), `ww_wasm` `tests/interpreters.rs`, `examples/wasm_slot`,
     `examples_mcu/usb_stm32h725ig` `stm32h725ig-wasm-slot`).
 - 🚧 **SRV-76 Mount slots** — `mount!(hub)` (one slot, `mount!(hub: hub_api)` names the expected API crate) and
     `mounts!(ext)` (slots keyed by `ww_api::mount::MountName` through a `keyed!` companion): a level whose API is known
@@ -788,7 +788,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     so a module that loops never returns from `process` and the firmware task serving its slot hangs with it. Needs a
     step budget in the interpreter (upstream) or a watchdog that aborts the call. Estimate: 1-2 days with a fork,
     more for an upstream change (`ww_wasm/src/wasefire.rs`).
-    [Docs](docs/api/mounts.md), `tests/mounts`.
+    [Docs](docs/advanced/mounts.md), `tests/mounts`.
 - 📋 **SRV-9 Handle USB suspend/resume** · `v0.5` — run until suspend, wait for resume, loop
   (`mcu/wire_weaver_usb_embassy`). Later (`v0.5.x`): detect the host going to sleep and keep the connection,
   informing the device.
@@ -811,7 +811,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   abstract one; `connect_to` reaches another user's service. `Server::authorize` asks an `Authorize` hook before
   every handler with the `CallContext` and a `Resource` (access, place, absolute path, the items on the way with
   their `ww_self` meta, SRV-34): `Denied` otherwise, also for a request the server can't place. The hub and the
-  server read requests with one `ww_client_server::target` ([Host server](docs/api/host_server.md#who-may-call),
+  server read requests with one `ww_client_server::target` ([A service on the PC](docs/advanced/service_access.md),
   `tests/host_server`, `ww_local_socket`'s policy tests). Feeds SRV-37. Missing: Windows users (SRV-71), the same
   check in front of an in-process impl: done by SRV-72.
 - 📋 **SRV-71 Windows users in peer identity and policy** — a `Peer` variant for a Windows user (its SID, which
@@ -825,8 +825,8 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   answers a `Verdict`; `Pending` (an approval queue a person answers) is a future awaited inside the call: within the
   request's deadline and cancel on a server, other shared requests going on, within the call's future in the same
   process; nothing on the wire. A keyed array's companion has its steps on the server too
-  ([docs](docs/api/local_trait.md#authorization-in-the-same-process),
-  [waiting for an answer](docs/api/host_server.md#waiting-for-an-answer), `tests/serve_trait`
+  ([docs](docs/advanced/service_access.md#the-same-hook-in-the-same-process),
+  [waiting for an answer](docs/advanced/service_access.md#waiting-for-an-answer), `tests/serve_trait`
   `authorized_calls_*`, `tests/host_server` `a_pending_verdict_waits_for_its_answer`).
 - 🚧 **SRV-47 Request context on the wire** · `v0.5` — a request carries an optional context (W3C trace context,
   deadline budget), `RequestKind::Cancel` drops one, and the error kinds `Denied`, `DeadlineExceeded`, `Cancelled`,
@@ -837,7 +837,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   running, and on a cancel, answering `DeadlineExceeded` / `Cancelled`, which bounds D4's barrier; handlers read
   the trace and the deadline left from `cx.call()`; the client sends its timeout as the deadline and
   `with_call_context`'s trace, and cancels a request that timed out or whose `call()` was dropped
-  ([Host server](docs/api/host_server.md#deadline-and-cancel), `tests/host_server`). Firmware is unchanged and
+  ([A service on the PC](docs/advanced/service_requests.md#deadline-and-cancel), `tests/host_server`). Firmware is unchanged and
   never announces contexts. Missing: the trace taken from the current `tracing` span (needs OpenTelemetry ids), a
   span per request in the server (RED metrics), the trace on a stream open, the tap decoder showing
   contexts.
@@ -948,7 +948,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `wire_weaver_client`'s errors convert into them, and `with_call_context(&cx)` on a prepared call applies its
   priority and its deadline as the timeout. The CLT-57 local trait takes `cx: &CallContext` first and answers these
   errors, so an API crate's `local` feature needs no `wire_weaver_client`
-  ([Local trait](docs/api/local_trait.md#who-asked-callcontext), `examples/local_trait`). Firmware: the STM32H725
+  ([The same API in process](docs/advanced/call_context.md#who-asked-callcontext), `examples/door_lock`). Firmware: the STM32H725
   USB examples' dispatch frames did not grow, the server's static future grew by 72 B. Not here: transports filling
   in the peer (SRV-46 peer-identity, a remote caller is `Unknown` until then), trace and deadline on the wire
   (SRV-47 request-context), the trace of the current `tracing` span in `CallContext::local()` (needs W3C ids,
@@ -1157,7 +1157,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-82 Global paths into a firmware's module** — a global trait path (`GlobalFull`, `GlobalCompact`) reaches
     a trait of a module served in process (SRV-81), as `MountedTraits` does for backend processes (SRV-77), without a
     heap: `ModuleSlot::load` reads the module's traits into a fixed table (`ModuleTraits`, the generated
-    `has_global_trait`, `docs/api/mounts.md`).
+    `has_global_trait`, `docs/advanced/module_slot.md`).
 
 ## Client / host side (`CLT`)
 
@@ -1229,7 +1229,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   forwards who asked with `cx.call()`; the API crate's `local` feature needs `wire_weaver` with `std` only, no
   `wire_weaver_client`. Methods, property reads and writes and plain streams (`ItemStream<T>`) are done, at every
   nested level and in resource and keyed arrays (CLT-58)
-  (`examples/local_trait`, `tests/methods` `local_trait_on_the_client`, [Local trait](docs/api/local_trait.md)).
+  (`examples/door_lock`, `tests/methods` `local_trait_on_the_client`, [The same API in process](docs/advanced/in_process.md)).
   Missing, and how they could map:
     - Observing (`+observe` properties), sinks, counted, reliable and batched streams: today only the client has
       them. Observing could be an `ItemStream` of updates; sinks a `futures` `Sink`; counted and reliable streams
@@ -1238,7 +1238,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
       implementation. no_std/no_alloc servers keep their handlers: the trait's owned types and boxed futures don't
       fit firmware.
     - Naming: the `#[ww_trait]` name is taken by the doc-only trait rustdoc shows; with `std` the doc trait could
-      become this trait, so `impl CounterApi for LocalCounter` reads as the API itself.
+      become this trait, so `impl DoorLockApi for LocalDoorLock` reads as the API itself.
 
     Follow-ups: SRV-48 (errors and the caller's context), SRV-49 (the forwarding server), CLT-58 (levels, arrays,
     observing), SRV-46 (peer identity).
@@ -1273,7 +1273,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `<array>_key`, `<array>_keys` and a provided `<array>_by`. The client implements every level (its property
   arrays now take the index), and `serve_trait` forwards every item at every level (async valid indices, pumps
   named by `PumpId::indexed`, the `keys` stream through handlers). `tests/serve_trait` (`levels`),
-  `examples/local_trait` (lanes), [docs](docs/api/local_trait.md#nested-levels). Missing: `+observe` properties as
+  `examples/door_lock` (doors), [docs](docs/advanced/in_process_levels.md#nested-levels). Missing: `+observe` properties as
   a stream of updates (observing under an array in a `serve_trait` server would also need async valid indices in
   the observe codegen), and `impl_local_trait` on a client whose level is a shared client (CLT-68).
 - 🚧 **CLT-10 Trait calls that work on any device** · `v0.5` — serial, user label, a CLI that works with all devices.
@@ -1471,7 +1471,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   program, apart from the link's state. Generated root clients get `on_mount(&view)`;
   `DynResource::walk_mounted` walks the dynamic client into mounts (`hub.mute`, `ext.cast.mute`), and `ww observe`
   and `ww stream` with it. A global trait path the view can't resolve is refused, never sent to the front's own tree.
-  See [Mount slots](docs/api/mounts.md#client); tested in `tests/mounts`. Not covered: a facade of several wire lines
+  See [Clients of a slot](docs/advanced/mount_clients.md); tested in `tests/mounts`. Not covered: a facade of several wire lines
   on a view, `ww call` (vhrdtech/ww_tools).
 - ✅ **CLT-85 `ww` and Python over WebSocket** · `v0.5` — `ww --websocket ws://HOST:PORT/PATH` (`WW_WEBSOCKET`,
   `websocket` in `ww.toml`) and Python's `connect(websocket_url=..)` reach a device at one WebSocket address, such as
@@ -1731,7 +1731,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   UDP with `SeqPrefix` and a CRC-32 (`ww_block`'s) on every message. The tap decoder's statistics show the prefix.
   Wire change of the link (`docs/evolution/crate_layers.md`).
 - ✅ **TR-19 Byte-stream transport** · `v0.5` — client and server over any futures-io `AsyncRead + AsyncWrite`
-  (`docs/transport/byte_streams.md`, `docs/api/host_server.md#byte-streams`), crate `ww_byte_stream`: the local
+  (`docs/transport/byte_streams.md`, `docs/advanced/service_listeners.md#byte-streams`), crate `ww_byte_stream`: the local
   socket's preamble and length-prefixed messages, or WebSocket framing (`ws`). Clients: `ClientConfig::tcp`,
   `command` (a command's stdin and stdout, `ssh host svc --stdio`) and `stream` (`StreamOpener`, a stream the program
   opens, an iroh bi-stream). Servers: `byte_stream::listen(source, framing, clock)` on `TcpIncoming`, `stdio()`,

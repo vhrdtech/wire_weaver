@@ -25,7 +25,7 @@
   <path d="M483 125 H205" class="line"/>
   <path d="M197 125 l8 -4 v8 Z" class="line head"/>
   <text x="340" y="117" text-anchor="middle" class="mono small">ws://ADDRESS:8080/ww</text>
-  <text x="340" y="142" text-anchor="middle" class="small soft">the current address, asked again at every connect</text>
+  <text x="340" y="142" text-anchor="middle" class="small soft">asked again at every connect</text>
   <!-- the halves -->
   <text x="116.5" y="198" text-anchor="middle" class="soft small">device</text>
   <text x="563.5" y="198" text-anchor="middle" class="soft small">host</text>

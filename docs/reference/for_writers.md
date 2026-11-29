@@ -5,10 +5,14 @@ level: basic
 # For writers
 
 This page is for people who write or change pages of this book. It describes the front matter, the links, the
-includes and the fences that every page uses, and the checks that keep them true. The figure shows where the code
-and the outputs on a page come from.
+includes and the fences that every page uses, and the checks that keep them true. The figure shows where the code,
+the outputs and the figures on a page come from.
 
-![A compiled source with marked sections is included into a page; a golden test writes outputs into docs/generated, which the page includes too; just book-check, just test and the docs build fail when either goes stale](../figures/book_sources.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/book_sources.svg"
+<figcaption>No code, output or figure is pasted into a page: each comes from a file that compiles or is checked, so a
+page can't go stale silently.</figcaption>
+</figure>
 
 ## Levels and parts
 

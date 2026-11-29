@@ -109,7 +109,6 @@ level = "nomicon"
 "std_library/ww_sd.md" = 2
 "std_library/ww_signal_generator.md" = 3
 "std_library/ww_spi.md" = 3
-"std_library/ww_timebase.md" = 5
 "std_library/ww_uart.md" = 2
 "std_library/ww_uid.md" = 1
 "std_library/ww_user_info.md" = 1

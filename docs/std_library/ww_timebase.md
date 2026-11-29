@@ -26,45 +26,10 @@ truncated timestamp and correlate device time with its own.
 ## `Clock`
 
 ```rust
-#[ww_trait]
-pub trait Clock {
-    #[effect(read)]
-    fn now() -> Second;
-
-    #[effect(read)]
-    fn info() -> ClockInfo<'i>;
-
-    stream!(time_map: TimeMapPoint);
-
-    #[effect(edit, actuate)]
-    fn configure_sync(config: SyncConfig) -> Result<(), ClockError>;
-
-    #[effect(read)]
-    fn sync_config() -> SyncConfig;
-
-    #[effect(read)]
-    fn sync_status() -> SyncStatus<'i>;
-
-    #[effect(edit)]
-    fn set_time_of_day(t: DateTime) -> Result<(), ClockError>;
-
-    #[optional(host_sync)]
-    #[effect(edit)]
-    fn steer(point: SteerPoint<'i>) -> Result<Option<SyncSource>, ClockError>;
-
-    #[optional(host_sync)]
-    #[effect(read)]
-    fn shared_now() -> Option<u64>;
-
-    #[optional(host_sync)]
-    #[effect(edit)]
-    fn set_sources(sources: Option<MaxLen<RefVec<SyncSource>, 8>>) -> Result<(), ClockError>;
-
-    #[optional(host_sync)]
-    #[effect(read)]
-    fn sources() -> Option<MaxLen<RefVec<SyncSource>, 8>>;
-}
+--8<-- "ww_timebase/src/lib.rs:trait"
 ```
+
+The calls:
 
 * `now()` - device time now, full width.
 * `info()` - static description of this clock: its resolution, what it calls itself, and which `SyncFormat`s it
@@ -233,12 +198,7 @@ a sync in a task of its own, with the [rate cache](#the-rate-cache) of the devic
 `ClientMeta` as its [steerer](#one-steerer-at-a-time).
 
 ```rust
-let device = MyDevice::connect().await?; // steers, if the device has the clock
-if let Some(steering) = device.cmd.clock_sync() {
-    println!("{:?}", steering.phase()); // Starting, Steering, Paused, ThroughHub, Unsupported, Failed(..)
-    let status = steering.status(); // the same Status as ClockSync's
-    steering.set_paused(true); // no steer points meanwhile, the device coasts in holdover
-}
+--8<-- "tests/io_timebase/src/lib.rs:steering"
 ```
 
 * **Off** with `ClientConfig::clock_sync(false)`, or `WW_CLOCK_SYNC=off` for every connection that doesn't say;
@@ -286,11 +246,7 @@ shows the measured residual.
 A device exposes its clock once at the root (or nested, if grouped with other traits):
 
 ```rust
-#[ww_api_root]
-pub trait DeviceApi {
-    ww_impl!(clock: ww_timebase::Clock);
-    // ... other traits
-}
+--8<-- "tests/io_timebase_api/src/lib.rs:api"
 ```
 
 ## Server and client usage (`tests/io_timebase`)
@@ -300,33 +256,14 @@ reference mock server and client, driven through `tests_common::start_device` li
 sync master, locking immediately, then publishing a `time_map` point:
 
 ```rust
-client
-    .clock()
-    .configure_sync(SyncConfig::Master { format: SyncFormat::IrigB })
-    .call()
-    .await?; // one `?`: a `ClockError` arrives as `CallError::Device`
-
-let mut time_map = client.clock().time_map().call().await?;
-let point = time_map.recv().await?;
-assert_eq!(point.state, SyncState::Locked);
+--8<-- "tests/io_timebase/src/lib.rs:master"
 ```
 
 On the server side, a handler sends a `time_map` update at any point it decides the sync state changed, same as
 any other stream item:
 
 ```rust
-fn clock_configure_sync(
-    &mut self,
-    cx: &mut Context<'_, impl BlockingEventOut>,
-    config: SyncConfig,
-) -> RpcResult<Result<(), ClockError>> {
-    // ... update state ...
-    api_impl::stream_data_ser()
-        .clock()
-        .time_map_send_blocking(&point, cx)
-        .unwrap();
-    Ready(Ok(()))
-}
+--8<-- "tests/io_timebase/src/lib.rs:send_point"
 ```
 
 See `tests/io_timebase/src/lib.rs` for the full mock (a real `Instant`-backed clock, an `IrigB`-only sync line

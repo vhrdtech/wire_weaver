@@ -11,7 +11,7 @@ use anyhow::{Context, Result, anyhow};
 use cargo_toml::{Dependency, DepsSet, Inheritable, Manifest};
 use shrink_wrap::UNib32;
 use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -93,7 +93,8 @@ fn load_own_with_paths_walked(
 }
 
 /// [load], also returning the unit-suffix hints found (TOOL-22), the `#[no_unit_hint]`s that need a reason under
-/// `--strict`, and the modules of the root's own trait ([CratePaths::trait_module], empty at the crate root), for
+/// `--strict`, the modules of the root's own trait ([CratePaths::trait_module], empty at the crate root), and how
+/// code outside the API crate names the crates it reaches only through re-exports ([CratePaths::item]), for
 /// `ww api scaffold` to show (TOOL-32).
 pub fn load_with_hints(
     crate_path: &Path,
@@ -124,8 +125,8 @@ pub(crate) fn load_with_hints_walked(
     let mut scratch = Scratch::default();
     let manifest = ManifestContext::load(crate_path)?;
     let features = manifest.default_features();
-    let bundle = load_inner(manifest, features, trait_name, &mut scratch)?;
-    let paths = CratePaths::default().with_trait_modules(&scratch);
+    let bundle = load_inner(manifest.clone(), features, trait_name, &mut scratch)?;
+    let paths = CratePaths::for_scaffold(&manifest, &bundle, &scratch).with_trait_modules(&scratch);
     Ok((bundle, scratch.unit_hints, scratch.unreasoned, paths))
 }
 
@@ -205,6 +206,9 @@ pub fn dependency_dir(crate_path: &Path, dep_name: &str) -> Result<PathBuf> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CratePaths {
     paths: BTreeMap<String, Vec<String>>,
+    /// Paths naming one item at a crate's root, by crate and item name, through the crate re-exporting it
+    /// (`pub use exact_units::Fixed;` in `ww_si`: `ww_si::Fixed`). Preferred over `paths`.
+    items: BTreeMap<(String, String), Vec<String>>,
     /// Module of each trait of the API by crate and trait name, where it isn't the crate root (EVO-37).
     trait_modules: BTreeMap<(String, String), Vec<String>>,
     /// Name of the local trait of each trait of the API by crate and trait name, where it has one (CLT-58).
@@ -217,6 +221,14 @@ impl CratePaths {
     /// Path segments naming `crate_name` (`["ww_si", "exact_units"]`), `None` when it is named by its own name.
     pub fn get(&self, crate_name: &str) -> Option<&[String]> {
         self.paths.get(crate_name).map(|path| path.as_slice())
+    }
+
+    /// Path segments naming the item `name` at the root of `crate_name`, a module or a type (`["ww_si", "Fixed"]`),
+    /// when a re-export names it more directly than [get](Self::get) and the name.
+    pub fn item(&self, crate_name: &str, name: &str) -> Option<&[String]> {
+        self.items
+            .get(&(crate_name.to_string(), name.to_string()))
+            .map(Vec::as_slice)
     }
 
     /// Modules from its crate's root to the trait `trait_name` of `crate_name` (`["wire_v2"]`), where the trait and
@@ -317,10 +329,85 @@ impl CratePaths {
             .collect();
         CratePaths {
             paths,
-            trait_modules: BTreeMap::new(),
-            local_traits: BTreeMap::new(),
-            crate_dirs: vec![],
+            ..Default::default()
         }
+    }
+
+    /// Paths for `ww api scaffold`, whose code goes into a server crate that doesn't exist yet: a crate `api`, the
+    /// API crate, depends on keeps its own name, any other is named as the API crate's source names it, through the
+    /// crate re-exporting it: item by item where the re-exporter names the item at its root (`ww_si::Fixed`,
+    /// `ww_si::units::Item`), else through the re-exported crate (`ww_si::exact_units::..`). Re-exporters reached
+    /// through `api`'s dependencies come first, then any other crate the walk read (`ww_si` behind a dependency's
+    /// trait). A crate nothing re-exports keeps its own name.
+    fn for_scaffold(api: &ManifestContext, bundle: &ApiBundleOwned, scratch: &Scratch) -> Self {
+        let mut crates: Vec<&Rc<CrateContext>> = scratch.crates.values().collect();
+        crates.sort_by_key(|c| &c.version.crate_id);
+        // the crates named by their own name
+        let mut own: BTreeSet<String> = api
+            .manifest
+            .dependencies
+            .iter()
+            .map(|(key, dep)| dep_package(api, key, dep, scratch))
+            .collect();
+        if let Some(root) = bundle.ext_crates.first() {
+            own.insert(root.crate_id.clone());
+        }
+        let mut found: BTreeMap<String, Vec<String>> = own
+            .iter()
+            .map(|name| (name.clone(), vec![name.clone()]))
+            .collect();
+        let mut paths = CratePaths::default();
+        let mut queue: VecDeque<String> = own.iter().cloned().collect();
+        let mut others = crates.iter().map(|c| c.crate_name().to_string());
+        let mut visited = BTreeSet::new();
+        while let Some(name) = queue.pop_front().or_else(|| others.next()) {
+            if !visited.insert(name.clone()) {
+                continue;
+            }
+            let Some(crate_cx) = crates.iter().find(|c| c.crate_name() == name) else {
+                continue;
+            };
+            let through = found
+                .entry(name.clone())
+                .or_insert_with(|| vec![name.clone()])
+                .clone();
+            let dep_name = |dep_key: &str| {
+                let dep = crate_cx.manifest.manifest.dependencies.get(dep_key)?;
+                Some(dep_package(&crate_cx.manifest, dep_key, dep, scratch))
+            };
+            for (dep_key, item, exported_as) in crate_cx.reexported_items() {
+                let Some(package) = dep_name(&dep_key) else {
+                    continue;
+                };
+                if own.contains(&package) {
+                    continue;
+                }
+                let mut path = through.clone();
+                path.push(exported_as);
+                paths.items.entry((package, item)).or_insert(path);
+            }
+            for (dep_key, exported_as) in crate_cx.reexported_crates() {
+                let Some(package) = dep_name(&dep_key) else {
+                    continue;
+                };
+                if found.contains_key(&package) {
+                    continue;
+                }
+                let mut path = through.clone();
+                path.push(exported_as);
+                found.insert(package.clone(), path);
+                queue.push_back(package);
+            }
+        }
+        paths.paths = bundle
+            .ext_crates
+            .iter()
+            .filter_map(|c| {
+                let path = found.get(&c.crate_id)?;
+                (path.len() > 1).then(|| (c.crate_id.clone(), path.clone()))
+            })
+            .collect();
+        paths
     }
 }
 
@@ -1159,6 +1246,35 @@ impl CrateContext {
             }
         }
         crates
+    }
+
+    /// Items of a dependency re-exported at this module's root (`pub use dep::Item;`, `pub use dep::{a, B as C};`),
+    /// by the dependency key, the item's name there and the name it is exported under. Globs list nothing.
+    fn reexported_items(&self) -> Vec<(String, String, String)> {
+        let mut items = vec![];
+        for item in &self.lib_rs_ast.items {
+            let Item::Use(item_use) = item else {
+                continue;
+            };
+            if !matches!(item_use.vis, syn::Visibility::Public(_)) {
+                continue;
+            }
+            for (path, leaf) in use_tree_leaves(&item_use.tree) {
+                let [dep] = path.as_slice() else {
+                    continue;
+                };
+                match leaf {
+                    UseLeaf::Name(name) => {
+                        items.push((dep.to_string(), name.to_string(), name.to_string()))
+                    }
+                    UseLeaf::Rename { name, rename } => {
+                        items.push((dep.to_string(), name.to_string(), rename.to_string()))
+                    }
+                    UseLeaf::Glob => {}
+                }
+            }
+        }
+        items
     }
 
     /// Module `name` brought in by a `use` (`pub use fixed::prefix`, `use ww_si::units`, `use ww_si as si`).
@@ -2645,6 +2761,81 @@ mod tests {
         let manifest = ManifestContext::load(api)?;
         let features = manifest.default_features();
         load_inner(manifest, features, None, &mut scratch)
+    }
+
+    /// `ww api scaffold`'s paths: a crate the API crate depends on keeps its own name, any other is named through
+    /// a re-export, the item itself where one names it (`ww_si::Fixed`), also by a crate only a dependency uses.
+    #[test]
+    fn scaffold_paths_go_through_reexports() {
+        let dir = scratch_dir("scaffold_paths");
+        write_crate(
+            &dir,
+            "units",
+            "",
+            "pub mod si {\n    #[derive_shrink_wrap]\n    pub struct Metre { pub v: u8 }\n}\n\
+             #[derive_shrink_wrap]\npub struct Fixed { pub v: u8 }\n\
+             #[derive_shrink_wrap]\npub struct Point { pub v: u8 }\n\
+             #[derive_shrink_wrap]\npub struct Other { pub v: u8 }\n",
+        );
+        write_crate(
+            &dir,
+            "facade",
+            "[dependencies]\nunits = { path = \"../units\" }\n",
+            "pub use units;\npub use units::{Fixed, Point as Spot, si};\n",
+        );
+        let lib_rs = "#[ww_api_root] #[effect(edit)]\npub trait Api {\n    \
+                      fn all(m: facade::si::Metre, f: facade::Fixed, p: facade::Spot, o: facade::units::Other);\n}\n";
+        write_crate(
+            &dir,
+            "api",
+            "[workspace]\n\n[dependencies]\nfacade = { path = \"../facade\" }\n",
+            lib_rs,
+        );
+        let (_, _, _, paths) = load_with_hints_walked(&dir.join("api"), None).unwrap();
+        let item = |name| paths.item("units", name).map(|p| p.join("::"));
+        assert_eq!(item("Fixed").as_deref(), Some("facade::Fixed"));
+        assert_eq!(item("Point").as_deref(), Some("facade::Spot"));
+        assert_eq!(item("si").as_deref(), Some("facade::si"));
+        assert_eq!(item("Other"), None);
+        assert_eq!(
+            paths.get("units").map(|p| p.join("::")).as_deref(),
+            Some("facade::units")
+        );
+        assert_eq!(paths.get("facade"), None);
+
+        // the API crate names `units` itself: its own name stays
+        write_crate(
+            &dir,
+            "api",
+            "[workspace]\n\n[dependencies]\nfacade = { path = \"../facade\" }\nunits = { path = \"../units\" }\n",
+            lib_rs,
+        );
+        let (_, _, _, paths) = load_with_hints_walked(&dir.join("api"), None).unwrap();
+        assert_eq!(paths.item("units", "Fixed"), None);
+        assert_eq!(paths.get("units"), None);
+
+        // only a dependency's trait uses `facade`
+        write_crate(
+            &dir,
+            "traits",
+            "[dependencies]\nfacade = { path = \"../facade\" }\n",
+            "#[ww_trait] #[effect(edit)]\npub trait Level {\n    fn get() -> facade::Fixed;\n}\n",
+        );
+        write_crate(
+            &dir,
+            "api",
+            "[workspace]\n\n[dependencies]\ntraits = { path = \"../traits\" }\n",
+            "#[ww_api_root] #[effect(edit)]\npub trait Api {\n    ww_impl!(level: traits::Level);\n}\n",
+        );
+        let (_, _, _, paths) = load_with_hints_walked(&dir.join("api"), None).unwrap();
+        assert_eq!(
+            paths
+                .item("units", "Fixed")
+                .map(|p| p.join("::"))
+                .as_deref(),
+            Some("facade::Fixed")
+        );
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A type reached through a glob import of a module that itself globs another crate's module is found

@@ -7,21 +7,20 @@
 //! `examples/settings`'s `Client` over RTT (`Client::config(|c| c.rtt("STM32G0B1RETx", None)).connect()`).
 //!
 //! A demo, not a product: it reads the flash with embassy-stm32's plain driver. On this part's ECC flash a power
-//! cut while a word is written leaves a word that faults when read, so the next boot hangs in the fault handler;
+//! cut while a word is written leaves a word whose double ECC error raises an NMI when read, so the next boot hangs;
 //! a device needs the ECC-aware driver of `mcu/ww_ecc_flash` (SRV-19), see the settings store docs page.
 #![no_std]
 #![no_main]
 #![feature(impl_trait_in_assoc_type)]
 
 use cortex_m_rt::exception;
-use defmt::{Debug2Format, error, info};
+use defmt::{error, info};
 use embassy_stm32::flash::{Async, Bank2Region};
 use embassy_stm32::{
     Config, bind_interrupts,
     flash::{self, Flash},
     gpio::{Level, Output, Speed},
 };
-use panic_probe as _;
 use rtt_target::{ChannelMode::NoBlockSkip, rtt_init};
 use settings_api::UserSettings;
 use static_cell::StaticCell;
@@ -147,6 +146,7 @@ async fn main(_spawner: embassy_executor::Spawner) {
     };
     rtt_target::set_defmt_channel(channels.up.0);
     info!("WireWeaver settings demo on STM32G0B1 starting...");
+    nucleo_board::boot(); // logs the reset cause and a crash saved before it
 
     let p = embassy_stm32::init(Config::default());
 
@@ -218,13 +218,15 @@ async fn main(_spawner: embassy_executor::Spawner) {
 
 #[exception]
 unsafe fn DefaultHandler(irqn: i16) {
-    cnt::cnt!(unhandled_exceptions: u32, warn);
-    error!("Unhandled exception (IRQn = {})", irqn);
+    nucleo_board::unhandled_irq(irqn);
 }
 
+// --8<-- [start:hard_fault]
+/// A fault saves a crash record and resets instead of spinning, so the device comes back; the next boot logs it.
 #[exception]
 unsafe fn HardFault(ef: &cortex_m_rt::ExceptionFrame) -> ! {
-    error!("HardFault {}", Debug2Format(ef));
-
-    loop {}
+    let exc_return = bedrock_crash::exc_return!(); // first: lr still holds EXC_RETURN here
+    // SAFETY: the HardFault handler, with cortex-m-rt's frame
+    unsafe { nucleo_board::hard_fault(ef, exc_return) }
 }
+// --8<-- [end:hard_fault]

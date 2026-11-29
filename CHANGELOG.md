@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Fix: decoding a `Series` takes 464.2 instructions per item at `fw-z`, was 660.8 since SW-87, via shrink_wrap's `SeriesColumns::open`; see `docs/articles/units_budget.md`.
 - Book Advanced: Types in depth is split into small pages with tested code: types in an API, special types, layouts, series, showcase, use cases and C (`docs/advanced/`, `shrink_wrap_c/tests/book.rs`); `docs/types.md` is gone.
 - Fix: `ww-book assemble` runs at the same time wait for each other on a shared book checkout; see `ww_book`.
 - Book chapters 2.20 to 2.23 and 2.26: observing at rate, every sample, batching and running totals (DOC-17); see `docs/advanced/`.

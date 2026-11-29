@@ -53,7 +53,7 @@ ShrinkWrap is small for three reasons:
 The figure shows the second reason. Values grow from the front of the buffer and lengths from its back, so
 neither waits for the other:
 
-![The writer puts the values from the front of the buffer and the lengths from its back; the reader walks the values forward and takes the lengths backward](../assets/lengths_at_back.svg)
+![The writer puts the values from the front of the buffer and the lengths from its back; the reader walks the values forward and takes the lengths backward](../figures/lengths_at_back.svg)
 
 ## Sizes compared
 

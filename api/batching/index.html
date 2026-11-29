@@ -5022,10 +5022,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -5087,7 +5083,34 @@
   <span class="md-ellipsis">
     
   
-  Versions and #[since]
+  Versions and wire lines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Versioning
 
     
   </span>
@@ -5141,61 +5164,7 @@
   <span class="md-ellipsis">
     
   
-  Rules for data types
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../evolution/rules_api/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rules for APIs
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../evolution/rules_settings/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rules for stored settings
+  What can change
 
     
   </span>
@@ -5222,34 +5191,7 @@
   <span class="md-ellipsis">
     
   
-  The checker
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../evolution/checking_every_commit/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Checking every commit
+  The evolution checker
 
     
   </span>
@@ -5276,7 +5218,7 @@
   <span class="md-ellipsis">
     
   
-  Snapshots
+  Finding snapshots
 
     
   </span>
@@ -5330,7 +5272,7 @@
   <span class="md-ellipsis">
     
   
-  Several wire lines
+  A host for several wire lines
 
     
   </span>
@@ -9315,9 +9257,11 @@ which took another quarter off (78-107 k at 3, 131-180 k at <code>"z"</code> bef
 store (the sampler returns before copying): skip them with <code>is_sampling()</code>. Both builds keep the batches in a
 <code>static</code> built in place (<code>ObserveBatches::init</code>, see <a href="../observing/#device-side">Observing</a>).</p>
 <h3 id="the-motor-demo-measured">The motor demo, measured<a class="headerlink" href="#the-motor-demo-measured" title="Permanent link">&para;</a></h3>
-<p>The <a href="../../examples/motor_demo/">motor demo</a> (<code>motor_sim</code> repo) has every <code>Foc</code> property and <code>Control</code>'s 13
-measured values <code>+observe+batched</code>. Measured through the real generated code (one level observed per session, at
-its own level budget so budget never throttles what's measured, <code>CodecPolicy::SMALLEST</code> as <code>std</code> uses, batch 32):</p>
+<p>The <a href="../../examples/motor_demo/">motor demo</a> has every <code>Foc</code> property and <code>Control</code>'s 13 measured values
+<code>+observe+batched</code>. The numbers below come from the same demo with the full simulator of the
+<a href="https://github.com/vhrdtech/motor_sim">motor_sim</a> repository, measured through the real generated code (one level
+observed per session, at its own level budget so budget never throttles what's measured, <code>CodecPolicy::SMALLEST</code> as
+<code>std</code> uses, batch 32):</p>
 <table>
 <thead>
 <tr>
@@ -9365,7 +9309,7 @@ and the gain above for what it looks like once they are.</p>
 <h2 id="compatibility">Compatibility<a class="headerlink" href="#compatibility" title="Permanent link">&para;</a></h2>
 <p>Adding or removing <code>batched</code>/<code>batched(untimed)</code> on a stream, or switching between timed and untimed, changes its
 item type on the wire (one <code>Series&lt;Timed&lt;T&gt;&gt;</code> or <code>Series&lt;T&gt;</code> per event instead of one <code>T</code>) - a break of the API
-crate, same as any other item-type change; see <a href="../../evolution/rules_api/#adding-and-removing-resources">evolution rules: API</a>. Making a property
+crate, same as any other item-type change; see <a href="../../evolution/rules/#api">evolution rules: API</a>. Making a property
 <code>+batched</code> or not changes its observe slot (a <code>Batched&lt;T&gt;</code> instead of a <code>T</code>): a break too. The times of a level's
 samples travel in the <code>PropertyUpdate</code> event (<code>sample_times</code>), not in a slot, so adding resources to such a level
 follows the usual rules. The batch size (<code>N</code>) is the device's own and isn't in the API at all, so changing it is
@@ -9462,7 +9406,7 @@ never a break.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932784">wire_weaver 0.6.0 · b0c54f4 · built 2026-11-29 06:13 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932989">wire_weaver 0.6.0 · 40ff5c2 · built 2026-11-29 06:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

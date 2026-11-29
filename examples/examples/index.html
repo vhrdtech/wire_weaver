@@ -4789,10 +4789,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -4851,7 +4847,34 @@
   <span class="md-ellipsis">
     
   
-  Versions and #[since]
+  Versions and wire lines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Versioning
 
     
   </span>
@@ -4905,61 +4928,7 @@
   <span class="md-ellipsis">
     
   
-  Rules for data types
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../evolution/rules_api/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rules for APIs
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../evolution/rules_settings/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rules for stored settings
+  What can change
 
     
   </span>
@@ -4986,34 +4955,7 @@
   <span class="md-ellipsis">
     
   
-  The checker
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../evolution/checking_every_commit/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Checking every commit
+  The evolution checker
 
     
   </span>
@@ -5040,7 +4982,7 @@
   <span class="md-ellipsis">
     
   
-  Snapshots
+  Finding snapshots
 
     
   </span>
@@ -5094,7 +5036,7 @@
   <span class="md-ellipsis">
     
   
-  Several wire lines
+  A host for several wire lines
 
     
   </span>
@@ -8038,17 +7980,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#in-other-repos" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        In other repos
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#firmware-examples_mcu" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8614,17 +8545,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#in-other-repos" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        In other repos
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#firmware-examples_mcu" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8826,6 +8746,10 @@ a <code>&lt;name&gt;</code> crate with the host client using it (see <a href="..
 <td><code>defmt_log_api</code>, <code>defmt_log</code></td>
 <td>The firmware's <code>defmt</code> log streamed to the host with <a href="../../std_library/ww_log/"><code>ww_log</code></a> (firmware: <code>rp2</code>)</td>
 </tr>
+<tr>
+<td><code>motor_demo_api</code>, <code>motor_demo</code></td>
+<td><a href="../motor_demo/">Motor controller demo</a>: about 50 properties observed in three rate tiers, on a simulated motor</td>
+</tr>
 </tbody>
 </table>
 <p><code>minimal_shrink_wrap</code> writes a <code>bool</code> and a <code>u8</code> by hand:</p>
@@ -8838,21 +8762,6 @@ a <code>&lt;name&gt;</code> crate with the host client using it (see <a href="..
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>80 aa
 </span></code></pre></div>
 <p><code>compare_wire_formats</code> encodes eight example messages with ShrinkWrap and eight other pure-Rust formats and compares the byte counts: see <a href="../wire_sizes/">wire sizes compared</a>.</p>
-<h2 id="in-other-repos">In other repos<a class="headerlink" href="#in-other-repos" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>Example</th>
-<th>What it shows</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="https://github.com/vhrdtech/motor_sim">motor_sim</a>: <code>motor_demo_api</code>, <code>motor_demo</code></td>
-<td><a href="../motor_demo/">Motor controller demo</a>: ~50 properties observed in three rate tiers, on a simulated motor</td>
-</tr>
-</tbody>
-</table>
 <h2 id="firmware-examples_mcu">Firmware (<a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu"><code>examples_mcu/</code></a>)<a class="headerlink" href="#firmware-examples_mcu" title="Permanent link">&para;</a></h2>
 <p>Firmware implementing the APIs above for real boards, using <code>embassy</code>. Each board is a separate project, excluded from
 the repository's Cargo workspace, and built from its own directory.</p>
@@ -8986,7 +8895,7 @@ targets a byte-wise <code>memcpy</code> about 320 bytes, with downsides, see
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932784">wire_weaver 0.6.0 · b0c54f4 · built 2026-11-29 06:13 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932989">wire_weaver 0.6.0 · 40ff5c2 · built 2026-11-29 06:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

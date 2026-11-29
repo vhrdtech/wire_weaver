@@ -1,8 +1,0 @@
-$ ww api check tests/thermo_api
-API root `wire_v2::Thermo` (w2.1)
-thermo_api 4.0.0 (tests/thermo_api/api_snapshots/thermo_api_4_0_0.wire_v2.Thermo@w2.1.ron) -> 4.0.0 (source): no changes
-  needs: wire w2.1 (no wire bump), crate 4.0.0 (no bump)
-API root `wire_v3::Thermo` (w3.0)
-thermo_api 4.0.0 (tests/thermo_api/api_snapshots/thermo_api_4_0_0.wire_v3.Thermo@w3.0.ron) -> 4.0.0 (source): no changes
-  needs: wire w3.0 (no wire bump), crate 4.0.0 (no bump)
-removed API root `wire_v1::Thermo`: recorded in tests/thermo_api/api_snapshots/thermo_api_4_0_0.wire_v1.Thermo@w1.2.removed

@@ -1,1 +1,0 @@
-calibrate: Connected device thermo_api@2.0.0 has thermo_api at wire w1.0, the operation needs w1.1 or newer

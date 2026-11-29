@@ -1,6 +1,0 @@
-$ ww api check tests/thermo_api/api_snapshots/thermo_api_2_1_0.wire_v1.Thermo@w1.1.ron
-thermo_api 2.0.0 (tests/thermo_api/api_snapshots/thermo_api_2_0_0.wire_v1.Thermo@w1.0.ron) -> 2.1.0 (tests/thermo_api/api_snapshots/thermo_api_2_1_0.wire_v1.Thermo@w1.1.ron): compatible changes
-  needs: wire w1.0 -> w1.1 or later (a new wire revision), crate 2.0.0 -> 2.1.0 or later (compatible position (patch before 1.0, minor after))
-  compatible: wire version w1.0 -> w1.1
-  compatible: Thermo::calibrate added
-version is bumped enough

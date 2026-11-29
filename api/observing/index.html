@@ -5077,10 +5077,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -5142,7 +5138,34 @@
   <span class="md-ellipsis">
     
   
-  Versions and #[since]
+  Versions and wire lines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Versioning
 
     
   </span>
@@ -5196,61 +5219,7 @@
   <span class="md-ellipsis">
     
   
-  Rules for data types
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../evolution/rules_api/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rules for APIs
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../evolution/rules_settings/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rules for stored settings
+  What can change
 
     
   </span>
@@ -5277,34 +5246,7 @@
   <span class="md-ellipsis">
     
   
-  The checker
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../evolution/checking_every_commit/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Checking every commit
+  The evolution checker
 
     
   </span>
@@ -5331,7 +5273,7 @@
   <span class="md-ellipsis">
     
   
-  Snapshots
+  Finding snapshots
 
     
   </span>
@@ -5385,7 +5327,7 @@
   <span class="md-ellipsis">
     
   
-  Several wire lines
+  A host for several wire lines
 
     
   </span>
@@ -9700,21 +9642,19 @@ together</strong> in the trait if the savings matter, so their bits share one by
 them.</p>
 <p>The event itself (<code>ser_property_update_event</code>) adds a small fixed header on top of the update's own bytes: with a
 device timestamp it's 10 bytes (sequence, result flag, the level's path, <code>t</code> as a <code>u32</code>), 4 bytes without <code>t</code> - see
-the <a href="../../examples/motor_demo/#measured">motor demo's measured numbers</a> for what this costs on a real update of
+the <a href="../../examples/motor_demo/#where-the-bytes-go">motor demo</a> for what this costs on a real update of
 many properties.</p>
 <h2 id="cost-vs-streamdata">Cost vs <code>StreamData</code><a class="headerlink" href="#cost-vs-streamdata" title="Permanent link">&para;</a></h2>
 <p>Sending the same values one at a time as <code>StreamData</code> events (<code>stream_data_ser().&lt;name&gt;_send(..)</code>, see
 <a href="../properties/#before-observe-requests">Before observe requests</a>) costs a separate event header per value instead
-of one header per level per update. The <a href="../../examples/motor_demo/#measured">motor demo</a> measures this on a real
-controller with 52 observed properties: about <strong>42% less bytes/s</strong> observing a level than sending the same values
-as <code>StreamData</code>, growing with how many properties share one update (a single current, a <code>ww_si::Ampere</code> of mA as
-<code>I32</code>, 5 bytes, already takes 9-10 bytes alone as <code>StreamData</code>; an update of 21 such values as one <code>PropertyUpdate</code>
-takes 117 bytes, 5.6 bytes per value). A level
-short of its budget that holds for fuller updates (see <a href="#the-device-side">above</a>) widens that gap further: the
-<a href="../../examples/motor_demo/#a-level-short-of-budget">same page</a> measures 2.7x more values per byte once updates
-stop being sent one value at a time.</p>
+of one header per level per update. The <a href="../../examples/motor_demo/#measured">motor demo</a> measures this on a
+controller with 52 observed properties: observing a level takes <strong>26 % to 38 % fewer bytes per second</strong> than
+sending the same values as <code>StreamData</code>. A single current (a <code>ww_si::Ampere</code> of mA as <code>I32</code>, 5 bytes) takes 9 bytes
+alone as <code>StreamData</code>, while an update of 21 <code>+batched</code> values sent one sample each takes 149 bytes. A level short
+of its budget holds for fuller updates (see <a href="#the-device-side">above</a>), so its bytes go into values rather than
+heads: <a href="../../examples/motor_demo/#a-level-short-of-budget">a level short of budget</a>.</p>
 <h2 id="walk-through-the-motor-demo">Walk-through: the motor demo<a class="headerlink" href="#walk-through-the-motor-demo" title="Permanent link">&para;</a></h2>
-<p>The <a href="../../examples/motor_demo/">motor demo</a> (code in <a href="https://github.com/vhrdtech/motor_sim">motor_sim</a>) observes a simulated <abbr title="field-oriented control">FOC</abbr> motor controller's ~50 properties
+<p>The <a href="../../examples/motor_demo/">motor demo</a> (<code>examples/motor_demo</code>) observes a simulated <abbr title="field-oriented control">FOC</abbr> motor controller's ~50 properties
 across three trait levels (one per rate tier: 25 kHz, 1 kHz, 50 Hz), each tier as one observe subscription at
 whatever rate a host asks for, within a budget. It's the reference for everything on this page in a real API:
 declaring <code>+observe</code> properties by tier, wiring <code>ObserveState</code>/<code>poll_properties</code>/<code>mark_changed_&lt;name&gt;</code> on the
@@ -9838,7 +9778,7 @@ per level with any generated-client observers of the same level.
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932784">wire_weaver 0.6.0 · b0c54f4 · built 2026-11-29 06:13 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932989">wire_weaver 0.6.0 · 40ff5c2 · built 2026-11-29 06:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

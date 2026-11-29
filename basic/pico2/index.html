@@ -4936,10 +4936,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -4998,7 +4994,34 @@
   <span class="md-ellipsis">
     
   
-  Versions and #[since]
+  Versions and wire lines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Versioning
 
     
   </span>
@@ -5052,61 +5075,7 @@
   <span class="md-ellipsis">
     
   
-  Rules for data types
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../evolution/rules_api/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rules for APIs
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../evolution/rules_settings/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rules for stored settings
+  What can change
 
     
   </span>
@@ -5133,34 +5102,7 @@
   <span class="md-ellipsis">
     
   
-  The checker
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../evolution/checking_every_commit/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Checking every commit
+  The evolution checker
 
     
   </span>
@@ -5187,7 +5129,7 @@
   <span class="md-ellipsis">
     
   
-  Snapshots
+  Finding snapshots
 
     
   </span>
@@ -5241,7 +5183,7 @@
   <span class="md-ellipsis">
     
   
-  Several wire lines
+  A host for several wire lines
 
     
   </span>
@@ -8873,7 +8815,7 @@ power the board: the USB cable does.</p>
 <p><img alt="The Pico 2's micro-USB connector goes to the PC for power and WireWeaver; a debug probe's SWCLK, SWDIO and GND go to the debug header, and its cable goes to the PC for flashing and the log" src="../../assets/pico2_usb.svg" /></p>
 <p>The user LED is on <abbr title="general-purpose input and output">GPIO</abbr> 25. The firmware drives it, so you see each call.</p>
 <h2 id="the-firmware">The firmware<a class="headerlink" href="#the-firmware" title="Permanent link">&para;</a></h2>
-<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/examples_mcu/rp2/src/bin/usb_blinky.rs"><code>examples_mcu/rp2/src/bin/usb_blinky.rs</code></a>. It is the Nucleo's firmware with the board's
+<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" href="https://github.com/vhrdtech/wire_weaver/blob/40ff5c2fa4f69a871b0ca6ffeecd498b70b65eda/examples_mcu/rp2/src/bin/usb_blinky.rs"><code>examples_mcu/rp2/src/bin/usb_blinky.rs</code></a>. It is the Nucleo's firmware with the board's
 parts swapped, so this page only shows what differs. First, the LED:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The board&#39;s LED as the blinky device sees it.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">BoardLed</span><span class="p">(</span><span class="n">Output</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="p">);</span>
@@ -8974,7 +8916,7 @@ blinks of earlier runs.</p>
 <li><a href="../../transport/usb/">USB</a> covers the USB transport on both sides: the host's filters, the device's descriptors and
   its timings.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/examples_mcu/rp2/src/bin/usb_blinky.rs">examples_mcu/rp2/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the RP235x, over USB: the LED on GPIO 25 is its LED. The</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/40ff5c2fa4f69a871b0ca6ffeecd498b70b65eda/examples_mcu/rp2/src/bin/usb_blinky.rs">examples_mcu/rp2/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the RP235x, over USB: the LED on GPIO 25 is its LED. The</span>
 <span class="sd">//! server and its handlers are the simulated device&#39;s; only the LED differs.</span>
 <span class="sd">//!</span>
 <span class="sd">//! Run with `just run rp2 usb_blinky`, then from the PC `ww list` and `ww call led_on`.</span>
@@ -8990,7 +8932,7 @@ blinks of earlier runs.</p>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">gpio</span><span class="p">::{</span><span class="n">Level</span><span class="p">,</span><span class="w"> </span><span class="n">Output</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">peripherals</span><span class="p">::</span><span class="n">USB</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">usb</span><span class="p">::{</span><span class="n">Driver</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">UsbDriver</span><span class="p">,</span><span class="w"> </span><span class="n">InterruptHandler</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">101 more lines in the source</div><div class="vz-card-where">examples_mcu/rp2/src/bin/usb_blinky.rs:1-117</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b0c54f4bdadbae5bc8dc58a2789d13148f4421fa/examples_mcu/rp2/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
+</code></pre></div></div><div class="vz-card-more">101 more lines in the source</div><div class="vz-card-where">examples_mcu/rp2/src/bin/usb_blinky.rs:1-117</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/40ff5c2fa4f69a871b0ca6ffeecd498b70b65eda/examples_mcu/rp2/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
 
 
 
@@ -9083,7 +9025,7 @@ blinks of earlier runs.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932784">wire_weaver 0.6.0 · b0c54f4 · built 2026-11-29 06:13 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932989">wire_weaver 0.6.0 · 40ff5c2 · built 2026-11-29 06:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

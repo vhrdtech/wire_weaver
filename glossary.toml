@@ -83,11 +83,6 @@ short = "The standard traits every device should offer: firmware and board infor
 chapter = "../std_library/device_info/"
 
 [[term]]
-name = "design line"
-short = "Wire line 0, `w0`, where an API lives before its first release: breaks need no new line and no snapshot is kept."
-chapter = "../evolution/versions/"
-
-[[term]]
 name = "discriminant"
 forms = ["discriminants"]
 short = "The number of an enum's variant on the wire, in as many bits as the enum's `ww_repr` says; variants are numbered from 0 in declaration order."
@@ -325,15 +320,3 @@ name = "wire line"
 forms = ["wire lines"]
 short = "A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several."
 chapter = "../evolution/versions/"
-
-[[term]]
-name = "facade"
-forms = ["facades"]
-short = "An enum over a host's generated clients of several wire lines, which picks the one matching the connected device's line."
-chapter = "../evolution/multi_line_host/"
-
-[[term]]
-name = "generation"
-forms = ["generations"]
-short = "The wire line of a foundation layer (`shrink_wrap`, `ww_framer`, `ww_link`, `ww_client_server`), one byte per layer in the frozen hello of every link."
-chapter = "../evolution/crate_layers/"

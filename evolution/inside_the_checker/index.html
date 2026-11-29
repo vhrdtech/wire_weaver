@@ -4789,10 +4789,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -4851,7 +4847,34 @@
   <span class="md-ellipsis">
     
   
-  Versions and #[since]
+  Versions and wire lines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Versioning
 
     
   </span>
@@ -4905,61 +4928,7 @@
   <span class="md-ellipsis">
     
   
-  Rules for data types
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../rules_api/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rules for APIs
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../rules_settings/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rules for stored settings
+  What can change
 
     
   </span>
@@ -4986,34 +4955,7 @@
   <span class="md-ellipsis">
     
   
-  The checker
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../checking_every_commit/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Checking every commit
+  The evolution checker
 
     
   </span>
@@ -5040,7 +4982,7 @@
   <span class="md-ellipsis">
     
   
-  Snapshots
+  Finding snapshots
 
     
   </span>
@@ -5094,7 +5036,7 @@
   <span class="md-ellipsis">
     
   
-  Several wire lines
+  A host for several wire lines
 
     
   </span>
@@ -9005,7 +8947,7 @@ as for <code>ww api save</code>.</p>
 <p>A newer wire_weaver may record more about an API than the one that saved a snapshot. A field of the API model that a
 snapshot file has nowhere was not recorded by its writer, and the checker compares both sides without it, saying so
 (<code>not compared: ItemEnum::future_version, ...</code>, see
-<a href="../checking_every_commit/#the-current-versions-snapshot">the current version's snapshot</a>).</p>
+<a href="../checker_tool/#the-current-versions-snapshot">the current version's snapshot</a>).</p>
 <p>Signatures are the harder case. A snapshot saved before a field of the model that signatures include
 (<code>ApiBundle::wire</code>, EVO-24) holds signatures made over other bytes, so the checker doesn't require the two sides'
 signatures to be equal. It still compares a definition whose signature changed when it knows both definitions: a
@@ -9128,7 +9070,7 @@ kept definitions, <code>pins</code> for <code>refresh-pins</code>. Its tests are
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932784">wire_weaver 0.6.0 · b0c54f4 · built 2026-11-29 06:13 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795932989">wire_weaver 0.6.0 · 40ff5c2 · built 2026-11-29 06:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -15,6 +15,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Unit-suffix hints of `ww api check` and `ww api scaffold` suggest `ww_si` types (TOOL-22); see `wire_weaver_core`.
 - Book figures follow the page's light and dark scheme; the call path and the four generated figures are redrawn (DOC-21).
 - The book's frame is checked by the kit's `vz check`, figures included; `ww-book check` is gone (DOC-21); see `ww_book`.
+- Nucleo G0B1RE bins keep a crash record across a reset and log the reset cause at boot; `settings` resets on a fault instead of spinning (EX-27); see `examples_mcu/nucleo_g0b1re`.
 - Book page "On a Pico 2" with the Pico 2's blinky firmware run once on a board; the firmware sets a product name and label (DOC-17); see `examples_mcu/rp2`.
 - Blinky after a change: `blinky_api` 0.1.1 beside 0.1.0, old and new hosts and firmware in one test (DOC-17); see `examples/blinky_evolved`.
 - Book chapter Changing your API on blinky: old and new hosts and firmware, the checker's verdict, a figure (DOC-17); replaces `evolution/overview.md`.

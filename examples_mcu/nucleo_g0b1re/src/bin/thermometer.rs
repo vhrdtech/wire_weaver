@@ -17,7 +17,6 @@ use embassy_stm32::gpio::{Level, Output, Speed};
 use embassy_stm32::peripherals::{ADC1, USB};
 use embassy_stm32::usb::Driver;
 use embassy_stm32::{Config, bind_interrupts, usb};
-use panic_probe as _;
 use static_cell::StaticCell;
 use thermometer_api::{Gain, IndicationMode, Temperature};
 use thermometer_device::{Board, Input, Reading, Thermometer};
@@ -151,6 +150,7 @@ async fn thermometer_task(
 
 #[embassy_executor::main]
 async fn main(spawner: embassy_executor::Spawner) {
+    nucleo_board::boot(); // logs the reset cause and a crash saved before it
     let p = embassy_stm32::init(Config::default());
     let led = Output::new(p.PA5, Level::Low, Speed::Low);
 
@@ -185,11 +185,16 @@ async fn main(spawner: embassy_executor::Spawner) {
 }
 
 #[exception]
-unsafe fn DefaultHandler(_irqn: i16) {
-    cnt::cnt!(unhandled_exceptions: u32, warn);
+unsafe fn DefaultHandler(irqn: i16) {
+    nucleo_board::unhandled_irq(irqn);
 }
 
+// --8<-- [start:hard_fault]
+/// A fault saves a crash record and resets instead of spinning, so the device comes back; the next boot logs it.
 #[exception]
-unsafe fn HardFault(_ef: &cortex_m_rt::ExceptionFrame) -> ! {
-    cortex_m::peripheral::SCB::sys_reset()
+unsafe fn HardFault(ef: &cortex_m_rt::ExceptionFrame) -> ! {
+    let exc_return = bedrock_crash::exc_return!(); // first: lr still holds EXC_RETURN here
+    // SAFETY: the HardFault handler, with cortex-m-rt's frame
+    unsafe { nucleo_board::hard_fault(ef, exc_return) }
 }
+// --8<-- [end:hard_fault]

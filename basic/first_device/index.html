@@ -10544,7 +10544,48 @@ trait, serve the trait from a device simulated on your PC, and call it from a ho
 <a href="../board/">On a real board</a> later runs the same code on a Nucleo G0B1RE.</p>
 <p>The device is called blinky. Its code lives in four crates of the repository's <code>examples/</code> directory, and each
 crate has one job. The figure shows them and who uses each.</p>
-<p><img alt="blinky_api is used by blinky_device and by blinky; blinky_device runs in the simulated device and in the firmware; blinky is the host side" src="../../figures/blinky_crates.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 290" width="680" height="290" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>The crates of the blinky example</title>
+  <desc>Four crates and what each depends on. blinky_api holds the API trait. blinky_device, the handlers and the serve loop, depends on blinky_api. blinky, the client and the simulated device, runs on the PC and depends on blinky_api and on blinky_device. nucleo_g0b1re, the board's firmware, depends on blinky_device.</desc>
+  <!-- the API -->
+  <rect x="250.5" y="10" width="180" height="46" rx="4" class="tint-amber"/>
+  <text x="340.5" y="29" text-anchor="middle" class="mono strong">blinky_api</text>
+  <text x="340.5" y="47" text-anchor="middle" class="soft small">the API trait</text>
+  <!-- the device's code, and the firmware that uses it -->
+  <rect x="90.5" y="110" width="180" height="46" rx="4" class="tint-green"/>
+  <text x="180.5" y="129" text-anchor="middle" class="mono strong">blinky_device</text>
+  <text x="180.5" y="147" text-anchor="middle" class="soft small">handlers, serve loop</text>
+  <rect x="90.5" y="210" width="180" height="46" rx="4" class="tint-green"/>
+  <text x="180.5" y="229" text-anchor="middle" class="mono strong">nucleo_g0b1re</text>
+  <text x="180.5" y="247" text-anchor="middle" class="soft small">the board's firmware</text>
+  <!-- the host side -->
+  <rect x="410.5" y="110" width="180" height="46" rx="4" class="tint-blue"/>
+  <text x="500.5" y="129" text-anchor="middle" class="mono strong">blinky</text>
+  <text x="500.5" y="147" text-anchor="middle" class="soft small">client, simulated device</text>
+  <!-- depends on: each arrow points at the dependency -->
+  <path d="M180.5 110 V33 H242" class="line"/>
+  <path d="M250.5 33 l-8 -4 v8 Z" class="line head"/>
+  <path d="M500.5 110 V33 H439" class="line"/>
+  <path d="M430.5 33 l8 -4 v8 Z" class="line head"/>
+  <path d="M410.5 133 H279" class="line"/>
+  <path d="M270.5 133 l8 -4 v8 Z" class="line head"/>
+  <path d="M180.5 210 V165" class="line"/>
+  <path d="M180.5 156 l-4 8 h8 Z" class="line head"/>
+  <text x="340.5" y="125" text-anchor="middle" class="soft small">depends on</text>
+  <!-- the legend -->
+  <rect x="190.5" y="272" width="12" height="12" rx="2" class="tint-amber"/>
+  <text x="208" y="282" class="small">the API</text>
+  <rect x="280.5" y="272" width="12" height="12" rx="2" class="tint-green"/>
+  <text x="298" y="282" class="small">device side</text>
+  <rect x="390.5" y="272" width="12" height="12" rx="2" class="tint-blue"/>
+  <text x="408" y="282" class="small">host side</text>
+</svg>
+
+<figcaption>Each arrow points at the crate it depends on. The device code in <code>blinky_device</code> serves both the
+simulated device in <code>blinky</code> and the board's firmware.</figcaption>
+</figure>
+
 <table>
 <thead>
 <tr>
@@ -10578,7 +10619,7 @@ crate has one job. The figure shows them and who uses each.</p>
 </table>
 <h2 id="the-api-trait">The API trait<a class="headerlink" href="#the-api-trait" title="Permanent link">&para;</a></h2>
 <p>An <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a> lists what a device offers. Blinky offers four <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>: calls that the host makes and the
-device answers. Here is the whole trait, from <a aria-describedby="vz-card-file-examples-blinky-api-src-lib-rs-d7c1b7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-src-lib-rs-d7c1b7" href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/blinky_api/src/lib.rs"><code>examples/blinky_api/src/lib.rs</code></a>:</p>
+device answers. Here is the whole trait, from <a aria-describedby="vz-card-file-examples-blinky-api-src-lib-rs-d7c1b7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-src-lib-rs-d7c1b7" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky_api/src/lib.rs"><code>examples/blinky_api/src/lib.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// An LED on a board.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">BlinkyApi</span><span class="w"> </span><span class="p">{</span>
@@ -10604,7 +10645,7 @@ them. <code>#[effect(actuate)]</code> says that a call changes something in the 
 tell tools what a call does, and a later chapter covers them.</p>
 <p>The trait sits in an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> of its own. The device and every host depend on it, so it builds for <code>no_std</code>
 and depends only on <code>ww_api</code>, the crate with WireWeaver's derive macros and attributes. Its
-<a aria-describedby="vz-card-file-examples-blinky-api-cargo-toml-9f60ed" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-cargo-toml-9f60ed" href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/blinky_api/Cargo.toml"><code>examples/blinky_api/Cargo.toml</code></a> also names the API's wire version, which a host and a device compare
+<a aria-describedby="vz-card-file-examples-blinky-api-cargo-toml-9f60ed" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-cargo-toml-9f60ed" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky_api/Cargo.toml"><code>examples/blinky_api/Cargo.toml</code></a> also names the API's wire version, which a host and a device compare
 when they connect:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Wire version of the API (EVO-31): link setup decides on its line, `#[since]` names its revisions</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">[package.metadata.wire_weaver]</span>
@@ -10682,7 +10723,7 @@ WebSocket on the PC or USB on a board, is the <code>server</code> argument:</p>
 </span></code></pre></div>
 <h2 id="the-device-on-your-pc">The device on your PC<a class="headerlink" href="#the-device-on-your-pc" title="Permanent link">&para;</a></h2>
 <p>A <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> is the device code running on your PC, with something simple in place of the hardware. Blinky's
-LED becomes a line of text. The example <code>blinky_sim</code> in <a aria-describedby="vz-card-file-examples-blinky-examples-sim-rs-081679" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-sim-rs-081679" href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/blinky/examples/sim.rs"><code>examples/blinky/examples/sim.rs</code></a> gives the device this
+LED becomes a line of text. The example <code>blinky_sim</code> in <a aria-describedby="vz-card-file-examples-blinky-examples-sim-rs-081679" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-sim-rs-081679" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky/examples/sim.rs"><code>examples/blinky/examples/sim.rs</code></a> gives the device this
 LED:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="sd">/// The simulated LED: it prints its state.</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">PrintedLed</span><span class="p">;</span>
@@ -10745,7 +10786,7 @@ which adds the functions that connect:</p>
 </span><span id="__span-10-22"><a id="__codelineno-10-22" name="__codelineno-10-22" href="#__codelineno-10-22"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>default_config</code> names the device the client looks for when it gets no other address: a USB device with the vendor
-and product IDs that blinky's firmware uses. The host program in <a aria-describedby="vz-card-file-examples-blinky-examples-host-rs-cd54ef" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-host-rs-cd54ef" href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/blinky/examples/host.rs"><code>examples/blinky/examples/host.rs</code></a> connects to
+and product IDs that blinky's firmware uses. The host program in <a aria-describedby="vz-card-file-examples-blinky-examples-host-rs-cd54ef" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-host-rs-cd54ef" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky/examples/host.rs"><code>examples/blinky/examples/host.rs</code></a> connects to
 the simulated device instead, at its WebSocket address:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">usb</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">    </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">new</span><span class="p">().</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span>
@@ -10772,7 +10813,7 @@ LED. The host program prints two more lines, from the methods of the next chapte
 <li><a href="../../api/overview/">What an API can have</a> lists the other items of a trait: properties, streams, sinks and
   nested traits.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-src-lib-rs-d7c1b7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/blinky_api/src/lib.rs">examples/blinky_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the blinky example device: an LED that a host turns on and off, the first device of the book. Start here</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-src-lib-rs-d7c1b7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky_api/src/lib.rs">examples/blinky_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the blinky example device: an LED that a host turns on and off, the first device of the book. Start here</span>
 <span class="sd">//! when new to WireWeaver; `blinky_api_evolved` shows the same API after a change.</span>
 <span class="cp">#![cfg_attr(not(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), no_std)]</span>
 
@@ -10788,7 +10829,7 @@ LED. The host program prints two more lines, from the methods of the next chapte
 <span class="sd">/// An LED on a board.</span>
 <span class="cp">#[ww_api_root]</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">BlinkyApi</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">16 more lines in the source</div><div class="vz-card-where">examples/blinky_api/src/lib.rs:1-32</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/blinky_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-cargo-toml-9f60ed" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/blinky_api/Cargo.toml">examples/blinky_api/Cargo.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="k">[package]</span>
+</code></pre></div></div><div class="vz-card-more">16 more lines in the source</div><div class="vz-card-where">examples/blinky_api/src/lib.rs:1-32</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-cargo-toml-9f60ed" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky_api/Cargo.toml">examples/blinky_api/Cargo.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="k">[package]</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;blinky_api&quot;</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1.0&quot;</span>
 <span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;API of the blinky example device: an LED turned on and off, the first device of the book&quot;</span>
@@ -10804,7 +10845,7 @@ LED. The host program prints two more lines, from the methods of the next chapte
 <span class="k">[package.metadata.wire_weaver]</span>
 <span class="n">wire</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;w1.0&quot;</span>
 <span class="c1"># --8&lt;-- [end:wire]</span>
-</code></pre></div></div><div class="vz-card-more">18 more lines in the source</div><div class="vz-card-where">examples/blinky_api/Cargo.toml:1-34</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/blinky_api/Cargo.toml">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-sim-rs-081679" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/blinky/examples/sim.rs">examples/blinky/examples/sim.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky device simulated on this PC, served over WebSocket. Its LED is a line printed each time it changes.</span>
+</code></pre></div></div><div class="vz-card-more">18 more lines in the source</div><div class="vz-card-where">examples/blinky_api/Cargo.toml:1-34</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky_api/Cargo.toml">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-sim-rs-081679" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky/examples/sim.rs">examples/blinky/examples/sim.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky device simulated on this PC, served over WebSocket. Its LED is a line printed each time it changes.</span>
 <span class="sd">//! Ctrl-C stops it.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p blinky --example blinky_sim`, then in a second terminal `cargo run -p blinky --example blinky_host`.</span>
@@ -10820,7 +10861,7 @@ LED. The host program prints two more lines, from the methods of the next chapte
 <span class="k">struct</span><span class="w"> </span><span class="nc">Args</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sd">/// TCP port of the WebSocket server; 0 takes a free one, which the first line names</span>
 <span class="w">    </span><span class="cp">#[arg(long, default_value_t = 8080)]</span>
-</code></pre></div></div><div class="vz-card-more">54 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/sim.rs:1-70</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/blinky/examples/sim.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-host-rs-cd54ef" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/blinky/examples/host.rs">examples/blinky/examples/host.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A host program for the blinky device: turns the LED on and off, then calls the methods with an argument and a</span>
+</code></pre></div></div><div class="vz-card-more">54 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/sim.rs:1-70</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky/examples/sim.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-host-rs-cd54ef" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky/examples/host.rs">examples/blinky/examples/host.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A host program for the blinky device: turns the LED on and off, then calls the methods with an argument and a</span>
 <span class="sd">//! return value. It connects to the simulated device by default, or to a board over USB with `--usb`.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p blinky --example blinky_sim` in one terminal, `cargo run -p blinky --example blinky_host` in</span>
@@ -10836,7 +10877,7 @@ LED. The host program prints two more lines, from the methods of the next chapte
 <span class="cp">#[derive(Parser)]</span>
 <span class="k">struct</span><span class="w"> </span><span class="nc">Args</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sd">/// The simulated device&#39;s address</span>
-</code></pre></div></div><div class="vz-card-more">40 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/host.rs:1-56</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/blinky/examples/host.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">40 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/host.rs:1-56</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky/examples/host.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10929,7 +10970,7 @@ LED. The host program prints two more lines, from the methods of the next chapte
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795940384">wire_weaver 0.6.0 · edd8468 · built 2026-11-29 08:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -10585,13 +10585,59 @@ alone, without an API or any other part of WireWeaver.</p>
 <p>The chapters of "Your data on the wire" use the sensor packet example. A weather station has a sensor node on its
 roof: a microcontroller that measures the temperature and the humidity, and sends each reading over a radio link to a
 gateway, a PC indoors. The node runs on a battery, and every byte it sends costs airtime and charge.</p>
-<p><img alt="The sensor node writes a reading into its own buffer; nine bytes cross the radio; the gateway reads them back" src="../../figures/sensor_link.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 132" width="680" height="132" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>A sensor node sends a reading over a radio link to a gateway</title>
+  <desc>The sensor node, a microcontroller, writes a reading with to_ww_bytes. Nine bytes cross the radio link: 72 6f 6f 66 for the station "roof", 66 08 for the temperature, 80 30 for the humidity, and a last byte 04 that holds battery_low and the station's length. The gateway, a PC indoors, reads them back with from_ww_bytes.</desc>
+  <!-- the two ends -->
+  <rect x="16.5" y="20" width="140" height="100" rx="6" class="faint"/>
+  <text x="86.5" y="48" text-anchor="middle" class="strong">sensor node</text>
+  <text x="86.5" y="66" text-anchor="middle" class="soft small">a microcontroller</text>
+  <text x="86.5" y="100" text-anchor="middle" class="mono small">to_ww_bytes</text>
+  <rect x="523.5" y="20" width="140" height="100" rx="6" class="faint"/>
+  <text x="593.5" y="48" text-anchor="middle" class="strong">gateway</text>
+  <text x="593.5" y="66" text-anchor="middle" class="soft small">a PC indoors</text>
+  <text x="593.5" y="100" text-anchor="middle" class="mono small">from_ww_bytes</text>
+  <!-- the nine bytes on the radio, coloured by field -->
+  <text x="340" y="40" text-anchor="middle" class="accent small">9 bytes over the radio</text>
+  <rect x="164.5" y="50" width="38" height="30" rx="2" class="tint-blue"/>
+  <rect x="203.5" y="50" width="38" height="30" rx="2" class="tint-blue"/>
+  <rect x="242.5" y="50" width="38" height="30" rx="2" class="tint-blue"/>
+  <rect x="281.5" y="50" width="38" height="30" rx="2" class="tint-blue"/>
+  <rect x="320.5" y="50" width="38" height="30" rx="2" class="tint-green"/>
+  <rect x="359.5" y="50" width="38" height="30" rx="2" class="tint-green"/>
+  <rect x="398.5" y="50" width="38" height="30" rx="2" class="tint-purple"/>
+  <rect x="437.5" y="50" width="38" height="30" rx="2" class="tint-purple"/>
+  <rect x="476.5" y="50" width="38" height="30" rx="2" class="tint-amber"/>
+  <g text-anchor="middle" class="mono small">
+    <text x="183.5" y="69.5" class="mono small">72</text>
+    <text x="222.5" y="69.5" class="mono small">6f</text>
+    <text x="261.5" y="69.5" class="mono small">6f</text>
+    <text x="300.5" y="69.5" class="mono small">66</text>
+    <text x="339.5" y="69.5" class="mono small">66</text>
+    <text x="378.5" y="69.5" class="mono small">08</text>
+    <text x="417.5" y="69.5" class="mono small">80</text>
+    <text x="456.5" y="69.5" class="mono small">30</text>
+    <text x="495.5" y="69.5" class="mono small">04</text>
+  </g>
+  <text x="242" y="96" text-anchor="middle" class="small">station</text>
+  <text x="359" y="96" text-anchor="middle" class="small">temperature</text>
+  <text x="437" y="96" text-anchor="middle" class="small">humidity</text>
+  <text x="495.5" y="96" text-anchor="middle" class="small">length</text>
+  <path d="M157 112 H515" class="line"/>
+  <path d="M523 112 l-8 -4 v8 Z" class="line head"/>
+</svg>
+
+<figcaption>One reading is nine bytes on the radio. The colours mark the fields; the last byte holds
+<code>battery_low</code> and the station's length.</figcaption>
+</figure>
+
 <p>The example runs both ends in one program on your PC:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>sensor_packet<span class="w"> </span>--example<span class="w"> </span>sensor_packet_radio
 </span></code></pre></div>
 <h2 id="adding-shrinkwrap-to-a-crate">Adding ShrinkWrap to a crate<a class="headerlink" href="#adding-shrinkwrap-to-a-crate" title="Permanent link">&para;</a></h2>
 <p>ShrinkWrap is the crate <code>shrink_wrap</code>. The example also uses <code>ww_si</code>, which gives numbers a unit, as the temperature
-below shows. Here are the dependencies of <a aria-describedby="vz-card-file-examples-sensor-packet-cargo-toml-6b310f" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-cargo-toml-6b310f" href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/sensor_packet/Cargo.toml"><code>examples/sensor_packet/Cargo.toml</code></a>:</p>
+below shows. Here are the dependencies of <a aria-describedby="vz-card-file-examples-sensor-packet-cargo-toml-6b310f" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-cargo-toml-6b310f" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/sensor_packet/Cargo.toml"><code>examples/sensor_packet/Cargo.toml</code></a>:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">shrink_wrap</span><span class="p">.</span><span class="n">workspace</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">ww_si</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">workspace</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;thermal&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;dimensionless&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;mechanical&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
@@ -10602,7 +10648,7 @@ repositories instead: <code>shrink_wrap = { git = "https://github.com/romixlab/s
 the node's firmware and the gateway's program.</p>
 <h2 id="declaring-a-type">Declaring a type<a class="headerlink" href="#declaring-a-type" title="Permanent link">&para;</a></h2>
 <p>The <code>#[derive_shrink_wrap]</code> attribute on a struct generates the code that writes it to bytes and reads it back. Here
-is the reading the node sends, from <a aria-describedby="vz-card-file-examples-sensor-packet-src-lib-rs-faeeef" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-src-lib-rs-faeeef" href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/sensor_packet/src/lib.rs"><code>examples/sensor_packet/src/lib.rs</code></a>:</p>
+is the reading the node sends, from <a aria-describedby="vz-card-file-examples-sensor-packet-src-lib-rs-faeeef" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-src-lib-rs-faeeef" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/sensor_packet/src/lib.rs"><code>examples/sensor_packet/src/lib.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// One reading of a weather station, as its sensor node sends it over the radio.</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="cp">#[derive_shrink_wrap(owned(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), derive(Debug, PartialEq))]</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Reading</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -10695,7 +10741,7 @@ have one.</p>
   one.</li>
 <li><a href="../built_in_types/">Built-in types</a> lists every type that can be a field, with its bytes.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-cargo-toml-6b310f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/sensor_packet/Cargo.toml">examples/sensor_packet/Cargo.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="k">[package]</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-cargo-toml-6b310f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/sensor_packet/Cargo.toml">examples/sensor_packet/Cargo.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="k">[package]</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;sensor_packet&quot;</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1.0&quot;</span>
 <span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;A sensor node&#39;s radio packet on the wire with shrink_wrap alone: no API, no framework&quot;</span>
@@ -10711,7 +10757,7 @@ have one.</p>
 <span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;std&quot;</span><span class="p">]</span>
 <span class="c1"># the owned types (String, Vec) for a host with an allocator</span>
 <span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;shrink_wrap/std&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;ww_si/std&quot;</span><span class="p">]</span>
-</code></pre></div></div><div class="vz-card-more">17 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/Cargo.toml:1-33</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/sensor_packet/Cargo.toml">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-src-lib-rs-faeeef" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/sensor_packet/src/lib.rs">examples/sensor_packet/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A weather station&#39;s sensor node and its gateway, talking over a radio link with `shrink_wrap` alone: no API</span>
+</code></pre></div></div><div class="vz-card-more">17 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/Cargo.toml:1-33</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/sensor_packet/Cargo.toml">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-src-lib-rs-faeeef" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/sensor_packet/src/lib.rs">examples/sensor_packet/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A weather station&#39;s sensor node and its gateway, talking over a radio link with `shrink_wrap` alone: no API</span>
 <span class="sd">//! trait and no framework. The book&#39;s chapters &quot;Your data on the wire&quot; use it.</span>
 <span class="sd">//!</span>
 <span class="sd">//! The node is a microcontroller without an allocator: it writes a [Reading] into a buffer of its own and hands the</span>
@@ -10727,7 +10773,7 @@ have one.</p>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">prefix</span><span class="p">::{</span><span class="n">Centi</span><span class="p">,</span><span class="w"> </span><span class="n">Deca</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">units</span><span class="p">::{</span><span class="n">Kelvin</span><span class="p">,</span><span class="w"> </span><span class="n">Pascal</span><span class="p">,</span><span class="w"> </span><span class="n">Ratio</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Fixed</span><span class="p">,</span><span class="w"> </span><span class="n">Point</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">75 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/src/lib.rs:1-91</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples/sensor_packet/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div></div>
+</code></pre></div></div><div class="vz-card-more">75 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/src/lib.rs:1-91</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/sensor_packet/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div></div>
 
 
 
@@ -10820,7 +10866,7 @@ have one.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795940384">wire_weaver 0.6.0 · edd8468 · built 2026-11-29 08:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -738,6 +738,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#shrinkwrap-and-asn1-uper" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ShrinkWrap and ASN.1 UPER
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -10341,6 +10352,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#shrinkwrap-and-asn1-uper" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ShrinkWrap and ASN.1 UPER
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -10453,16 +10475,66 @@ written by an older or a newer version of the other.</p>
 <li><strong>Lengths go to the back.</strong> A string, a list or a nested type needs its length stored somewhere. Most formats write
   it in front of the value, so the writer must know the size before it writes the value. ShrinkWrap writes the value
   first and keeps its length in a slot at the back of the buffer. When writing ends, the lengths follow the values as
-  numbers of 4-bit nibbles that grow with the length, so a small length costs half a byte. Writing stays a single
-  pass without copying. The reader takes the lengths from the end while it walks the data from the front.</li>
+  variable-length numbers made of 4-bit nibbles. Each nibble holds three bits of the length and one bit that says
+  whether another nibble follows. Writing stays a single pass without copying. The reader takes the lengths from the end while it walks the data from the front.</li>
 <li><strong>Nothing extra by default, less if you ask.</strong> No field names and no type tags are stored: the reader knows the
-  type. A struct is <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> by default, which costs a length nibble or two when it is nested in another type. A
-  type that will never change can say so, and then it costs exactly its fields. Layout directives go further, field by
+  type. A struct is <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> by default, so a nested struct stores its size in bytes as one such length. A
+  struct of up to 7 bytes costs one nibble, up to 63 bytes two, up to 511 bytes three and up to 4095 bytes four, and
+  each further nibble covers eight times as much. A struct at the top of a message costs nothing, because the end of
+  the buffer marks its end. A type that will never change can say so, and then it costs exactly its fields. Layout directives go further, field by
   field: a number written in 12 bits, a variable-length integer, or a struct that stores only the fields that are set.</li>
 </ul>
 <p>The figure shows the second reason. Values grow from the front of the buffer and lengths from its back, so
 neither waits for the other:</p>
-<p><img alt="The writer puts the values from the front of the buffer and the lengths from its back; the reader walks the values forward and takes the lengths backward" src="../../figures/lengths_at_back.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 210" width="680" height="210" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>Values from the front, lengths from the back</title>
+  <desc>Two rows show one buffer. While writing, the values (a number, a string's bytes, a nested struct) grow from the front, and the lengths of the string and the struct wait in slots at the back, with free space between. What is sent is the values followed by the lengths as nibbles; the free space is not sent. The reader walks the values forward and takes the lengths from the end, backward.</desc>
+  <!-- while writing -->
+  <text x="16" y="26" class="soft small">while writing</text>
+  <rect x="16.5" y="36" width="69" height="30" rx="2" class="tint-blue"/>
+  <text x="51" y="55.5" text-anchor="middle" class="small">number</text>
+  <rect x="86.5" y="36" width="129" height="30" rx="2" class="tint-blue"/>
+  <text x="151" y="55.5" text-anchor="middle" class="small">string's bytes</text>
+  <rect x="216.5" y="36" width="119" height="30" rx="2" class="tint-blue"/>
+  <text x="276" y="55.5" text-anchor="middle" class="small">nested struct</text>
+  <rect x="336.5" y="36.5" width="182" height="29" rx="2" class="thin dash"/>
+  <text x="427.5" y="55.5" text-anchor="middle" class="soft small">free</text>
+  <rect x="519.5" y="36" width="71" height="30" rx="2" class="tint-amber"/>
+  <text x="555" y="48.5" text-anchor="middle" class="small">struct's</text>
+  <text x="555" y="61.5" text-anchor="middle" class="small">length</text>
+  <rect x="591.5" y="36" width="72" height="30" rx="2" class="tint-amber"/>
+  <text x="627.5" y="48.5" text-anchor="middle" class="small">string's</text>
+  <text x="627.5" y="61.5" text-anchor="middle" class="small">length</text>
+  <path d="M17 82 H328" class="line"/>
+  <path d="M336 82 l-8 -4 v8 Z" class="line head"/>
+  <text x="176" y="98" text-anchor="middle" class="small">values, from the front</text>
+  <path d="M663 82 H529" class="accent-line"/>
+  <path d="M520 82 l9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="591.5" y="98" text-anchor="middle" class="accent small">lengths, from the back</text>
+  <!-- what is sent -->
+  <text x="16" y="128" class="soft small">what is sent</text>
+  <rect x="16.5" y="138" width="69" height="30" rx="2" class="tint-blue"/>
+  <text x="51" y="157.5" text-anchor="middle" class="small">number</text>
+  <rect x="86.5" y="138" width="129" height="30" rx="2" class="tint-blue"/>
+  <text x="151" y="157.5" text-anchor="middle" class="small">string's bytes</text>
+  <rect x="216.5" y="138" width="119" height="30" rx="2" class="tint-blue"/>
+  <text x="276" y="157.5" text-anchor="middle" class="small">nested struct</text>
+  <rect x="336.5" y="138" width="29" height="30" rx="2" class="tint-amber"/>
+  <rect x="366.5" y="138" width="29" height="30" rx="2" class="tint-amber"/>
+  <text x="412" y="157.5" class="soft small">the free space is not sent</text>
+  <path d="M17 184 H328" class="line"/>
+  <path d="M336 184 l-8 -4 v8 Z" class="line head"/>
+  <text x="176" y="200" text-anchor="middle" class="small">the reader walks the values forward</text>
+  <path d="M396 184 H346" class="accent-line"/>
+  <path d="M337 184 l9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="404" y="188" class="accent small">and takes the lengths backward</text>
+</svg>
+
+<figcaption>Values grow from the front and lengths from the back, so the writer never waits for a length. At the end the
+lengths follow the values as nibbles, and the free space between them is not sent.</figcaption>
+</figure>
+
 <h2 id="sizes-compared">Sizes compared<a class="headerlink" href="#sizes-compared" title="Permanent link">&para;</a></h2>
 <p>The <code>compare_wire_formats</code> example encodes eight messages in ShrinkWrap and in eight other pure-Rust formats:</p>
 <ul>
@@ -10483,10 +10555,10 @@ lets a later revision add a field, because a format that gives that up is not sm
 <text x="40.0" y="77.0" text-anchor="start" class="strong">Schema rules: a later revision adds fields</text>
 <path d="M220.0 82.0 L220.0 170.0" class="thin"/>
 <path d="M279.0 82.0 L279.0 170.0" class="thin dash"/>
-<text x="210.0" y="98.0" text-anchor="end">WireWeaver (tuned)</text>
+<text x="210.0" y="98.0" text-anchor="end">ShrinkWrap (tuned)</text>
 <rect x="220.0" y="86.0" width="59.0" height="14.0" rx="3" class="blue"/>
 <text x="285.0" y="98.0" text-anchor="start">1.00</text>
-<text x="210.0" y="120.0" text-anchor="end">WireWeaver (plain)</text>
+<text x="210.0" y="120.0" text-anchor="end">ShrinkWrap (plain)</text>
 <rect x="220.0" y="108.0" width="76.0" height="14.0" rx="3" class="blue"/>
 <text x="302.0" y="120.0" text-anchor="start">1.29</text>
 <text x="210.0" y="142.0" text-anchor="end">Protobuf</text>
@@ -10540,16 +10612,69 @@ lets a later revision add a field, because a format that gives that up is not sm
 <text x="279.0" y="504.0" text-anchor="middle" class="soft">1.00: the smallest</text>
 </svg>
 
-<figcaption>Each format's size over the smallest encoding of the same message, averaged over eight messages and grouped by how the format adds a field later.</figcaption>
+<figcaption>Each format's size over the smallest encoding of the same message, averaged over eight messages and grouped
+by how the format adds a field later.</figcaption>
 </figure>
 
-<p>WireWeaver (tuned) is ShrinkWrap with layout directives, and it is the smallest or tied for the smallest on every
-message. WireWeaver (plain) is the same types without directives. It is close to postcard, while it keeps the
+<p>ShrinkWrap (tuned) is ShrinkWrap with layout directives, and it is the smallest or tied for the smallest on every
+message. ShrinkWrap (plain) is the same types without directives. It is close to postcard, while it keeps the
 ability to add fields that postcard lacks. The formats with field names are four to seven times larger. FlatBuffers
 is built for access to any field without decoding the rest, and its offsets and field tables cost size.</p>
 <p>The chart comes from the example's output and is checked against it, so it can't drift from the code. Sizes depend
 on the messages and their values, so measure your own: the messages are plain Rust types in
 <code>examples/compare_wire_formats/src/msgs/</code>.</p>
+<h2 id="shrinkwrap-and-asn1-uper">ShrinkWrap and ASN.1 UPER<a class="headerlink" href="#shrinkwrap-and-asn1-uper" title="Permanent link">&para;</a></h2>
+<p>ASN.1 UPER (extensible) scores 1.09, ShrinkWrap (plain) 1.29, and both let a later revision add fields. That
+comparison is not like with like. The ASN.1 types declare the value range of each number and the size of each
+list, and the tuned ShrinkWrap types declare the same with layout directives. ShrinkWrap (tuned) scores 1.00, and it
+is smaller than or as small as ASN.1 UPER on every message. The plain types declare no ranges at all.</p>
+<p>An extension marker, <code>...</code> in an ASN.1 type, reserves room for fields that a later revision appends. An old decoder
+skips the added fields, and a new decoder reads old data with the added fields absent. An evolvable ShrinkWrap
+struct gives the same two guarantees: an old reader skips appended fields, and a new reader takes their default
+values from old data. The two formats differ in which types can grow, when the cost is paid and how the data is
+read:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>ASN.1 UPER</th>
+<th>ShrinkWrap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Which types can grow</td>
+<td>Only those marked <code>...</code> from their first version. Each enumeration, choice and nested type needs a marker of its own.</td>
+<td>Every struct and enum, unless it is marked as one that never changes.</td>
+</tr>
+<tr>
+<td>Cost before anything is added</td>
+<td>One bit per marker.</td>
+<td>One length per nested struct or enum, a nibble for up to 7 bytes. Nothing for the top-level struct.</td>
+</tr>
+<tr>
+<td>Cost of an added field</td>
+<td>The field, wrapped with a length of its own, and a bitmap of the added fields. One added <code>bool</code> grows a 2-byte message to 5 bytes, one added <code>u16</code> to 7 bytes.</td>
+<td>The field alone. One added <code>bool</code> fits into spare bits and leaves the same 2-byte message at 2 bytes, one added <code>u16</code> makes it 4 bytes.</td>
+</tr>
+<tr>
+<td>New enum variants</td>
+<td>In an enumeration or choice with a marker.</td>
+<td>In every evolvable enum. An old reader takes a new variant as the enum's catch-all variant.</td>
+</tr>
+<tr>
+<td>Reading in place</td>
+<td>Not possible: a value can start at any bit, so the <code>rasn</code> decoder copies every value into an owned one.</td>
+<td>Byte-sized values start on a byte, so strings and lists are read where they lie, without an allocator.</td>
+</tr>
+</tbody>
+</table>
+<p>So ASN.1 UPER pays for evolution later and ShrinkWrap pays up front. A UPER message is cheapest while its type has
+never changed, and it grows by more than its new fields once they appear. A ShrinkWrap message pays a nibble per
+nested type from the start, and added fields cost only their own bits.</p>
+<p>The benchmark flatters ASN.1 UPER a little. Its extensible row puts the marker on the message only, so the
+enumerations, choices and nested types inside it can never grow. ShrinkWrap (plain) lets every nested type and enum
+grow. A marker on each of those types would add a bit each to the ASN.1 sizes.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../examples/wire_sizes/">Wire sizes compared</a> in the Reference lists every message, every format's setting and
@@ -10651,7 +10776,7 @@ on the messages and their values, so measure your own: the messages are plain Ru
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795940384">wire_weaver 0.6.0 · edd8468 · built 2026-11-29 08:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

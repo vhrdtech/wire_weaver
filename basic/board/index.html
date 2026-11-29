@@ -10599,10 +10599,59 @@ Pico 2 instead, read <a href="../pico2/">On a Pico 2</a>.</p>
 <p>The STM32G0B1's USB pins are PA11 (D-) and PA12 (D+). The Nucleo brings every pin of the chip out to its two ST
 morpho headers, CN7 and CN10; the pinout figure of the board's user manual, UM2324, shows where PA11 and PA12 are.
 Connect the breakout's D-, D+ and GND to them, and leave its 5 V unconnected: the ST-LINK cable powers the board.</p>
-<p><img alt="The ST-LINK USB connector of the Nucleo goes to the PC for flashing and power; a USB breakout's D-, D+ and GND go to PA11, PA12 and GND, and its cable to the PC for WireWeaver" src="../../figures/nucleo_usb.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 244" width="680" height="244" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>Wiring the Nucleo G0B1RE for USB</title>
+  <desc>Two USB cables go from the PC to the board. The first goes to the Nucleo's ST-LINK connector: probe-rs flashes the firmware and reads the log through it, and it powers the board. The second goes to a USB breakout, whose D-, D+ and GND are wired to PA11, PA12 and GND of the STM32G0B1RE; its 5 V pin stays unconnected. That second path carries WireWeaver to ww, Python and host programs. The green user LED LD4 is on PA5.</desc>
+  <!-- the PC -->
+  <rect x="16.5" y="20" width="100" height="214" rx="6" class="faint"/>
+  <text x="66.5" y="42" text-anchor="middle" class="strong">PC</text>
+  <text x="106" y="76" text-anchor="end" class="small">probe-rs</text>
+  <text x="106" y="166" text-anchor="end" class="small">ww, Python</text>
+  <!-- the board -->
+  <rect x="383.5" y="20" width="280" height="214" rx="6" class="faint"/>
+  <text x="523.5" y="42" text-anchor="middle" class="strong">Nucleo G0B1RE</text>
+  <rect x="399.5" y="52" width="248" height="40" rx="4" class="tint-ink"/>
+  <text x="523.5" y="70" text-anchor="middle" class="strong">ST-LINK</text>
+  <text x="523.5" y="85" text-anchor="middle" class="soft small">USB connector</text>
+  <rect x="399.5" y="110" width="248" height="112" rx="4" class="tint-blue"/>
+  <text x="523.5" y="130" text-anchor="middle" class="strong">STM32G0B1RE</text>
+  <text x="410" y="156" class="mono small">PA11 (D-)</text>
+  <text x="410" y="176" class="mono small">PA12 (D+)</text>
+  <text x="410" y="196" class="mono small">GND</text>
+  <circle cx="399.5" cy="152" r="3" class="ink"/>
+  <circle cx="399.5" cy="172" r="3" class="ink"/>
+  <circle cx="399.5" cy="192" r="3" class="ink"/>
+  <text x="604" y="196" text-anchor="end" class="mono small">PA5</text>
+  <circle cx="618.5" cy="192" r="5" class="green"/>
+  <text x="618.5" y="214" text-anchor="middle" class="small">LD4</text>
+  <!-- cable 1: flashing, log and power -->
+  <path d="M117 72 H399" class="line"/>
+  <text x="258" y="64" text-anchor="middle" class="small">USB: flashing, log, power</text>
+  <!-- cable 2 and the breakout: WireWeaver -->
+  <path d="M117 172 H200" class="accent-line"/>
+  <text x="158.5" y="190" text-anchor="middle" class="accent small">WireWeaver</text>
+  <rect x="200.5" y="112" width="110" height="114" rx="4" class="tint-ink"/>
+  <text x="255.5" y="132" text-anchor="middle" class="strong small">USB breakout</text>
+  <text x="300" y="156" text-anchor="end" class="mono small">D-</text>
+  <text x="300" y="176" text-anchor="end" class="mono small">D+</text>
+  <text x="300" y="196" text-anchor="end" class="mono small">GND</text>
+  <text x="300" y="216" text-anchor="end" class="mono small soft">5 V</text>
+  <circle cx="310.5" cy="152" r="3" class="ink"/>
+  <circle cx="310.5" cy="172" r="3" class="ink"/>
+  <circle cx="310.5" cy="192" r="3" class="ink"/>
+  <path d="M311 152 H399 M311 172 H399" class="accent-line"/>
+  <path d="M311 192 H399" class="line"/>
+  <text x="355" y="216" text-anchor="middle" class="soft small">not wired</text>
+</svg>
+
+<figcaption>Two cables to the PC. The ST-LINK flashes and powers the board; the USB breakout on PA11 and PA12 carries
+WireWeaver.</figcaption>
+</figure>
+
 <p>The green user LED LD4 is on PA5. The firmware drives it, so you see each call.</p>
 <h2 id="the-firmware">The firmware<a class="headerlink" href="#the-firmware" title="Permanent link">&para;</a></h2>
-<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</code></a>. It gives <code>blinky_device</code> the
+<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</code></a>. It gives <code>blinky_device</code> the
 board's LED, starts USB, and runs the same <code>serve</code> loop as the simulated device. First, the LED:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The board&#39;s user LED as the blinky device sees it.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">BoardLed</span><span class="p">(</span><span class="nc">Output</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="p">);</span>
@@ -10737,7 +10786,7 @@ shows the backtrace instead; <code>--no-catch-hardfault --no-catch-reset</code> 
   and its timings.</li>
 <li><a href="../pico2/">On a Pico 2</a> runs the same firmware on a Raspberry Pi Pico 2.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the Nucleo G0B1RE, over USB: the user LED (PA5) is its</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the Nucleo G0B1RE, over USB: the user LED (PA5) is its</span>
 <span class="sd">//! LED. The server and its handlers are the simulated device&#39;s; only the LED differs.</span>
 <span class="sd">//!</span>
 <span class="sd">//! The Nucleo-64 has no USB connector for the STM32: wire a USB breakout to PA11 (D-), PA12 (D+) and GND. Run with</span>
@@ -10753,7 +10802,7 @@ shows the backtrace instead; <code>--no-catch-hardfault --no-catch-reset</code> 
 <span class="k">use</span><span class="w"> </span><span class="n">defmt_rtt</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">_</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_stm32</span><span class="p">::{</span>
 <span class="w">    </span><span class="n">Config</span><span class="p">,</span><span class="w"> </span><span class="n">bind_interrupts</span><span class="p">,</span>
-</code></pre></div></div><div class="vz-card-more">115 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs:1-131</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/edd8468ac82ffe386ecad88b44c94229ac79e47b/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">115 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs:1-131</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10846,7 +10895,7 @@ shows the backtrace instead; <code>--no-catch-hardfault --no-catch-reset</code> 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795940384">wire_weaver 0.6.0 · edd8468 · built 2026-11-29 08:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -52,8 +52,9 @@ instrument, a board on a test bench. It assumes that the firmware is written in 
 
 - **APIs written in other languages.** The API is a Rust trait. A C program can read and write the wire format, and
   Python can call any device, but neither can declare an API.
-- **A device that calls another device.** The client needs the standard library, so it runs on a computer, not in
-  firmware.
+- **A device that calls another device.** Today the client needs the standard library, so it runs on a computer,
+  not in firmware. A `no_std` client without an allocator is planned, for example for nodes on a CAN bus that call
+  each other (`CLT-14` in [`FEATURES.md`](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md)).
 - **Data that any tool must read without its type.** ShrinkWrap stores no field names, so a reader needs the type.
   JSON or CBOR suit data that strangers read.
 - **A stable 1.0.** The crates and the wire format can still change between releases. Each change that breaks

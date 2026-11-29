@@ -211,15 +211,10 @@ nav = [
                     { "Tracks and recorder settings" = "std_library/ww_recorder_tracks.md" },
                     { "Counters" = "std_library/ww_counters.md" },
                     { "Device time and clock sync" = "advanced/device_time.md" },
-                    "std_library/ww_logic_analyzer.md",
-                    "std_library/ww_adc.md",
-                    "std_library/ww_pwm.md",
-                    "std_library/ww_signal_generator.md",
-                    "std_library/ww_memory.md",
-                    "std_library/ww_block.md",
-                    "std_library/ww_sd.md",
-                    "std_library/ww_can_bus_reference.md",
-                    { "I2C and SPI slave engine" = "std_library/bus_slave.md" }
+                    { "A logic analyzer capture" = "std_library/logic_capture.md" },
+                    { "Analog in and out" = "std_library/analog.md" },
+                    { "Block devices and SD cards" = "std_library/block_and_sd.md" },
+                    { "Being an I2C or SPI slave" = "std_library/bus_slave.md" }
                 ]
             },
             { "Tools in depth" = [
@@ -286,6 +281,14 @@ nav = [
                     "std_library/ww_board_info.md",
                     "std_library/ww_uid.md",
                     "std_library/ww_timebase.md",
+                    "std_library/ww_logic_analyzer.md",
+                    "std_library/ww_adc.md",
+                    "std_library/ww_pwm.md",
+                    "std_library/ww_signal_generator.md",
+                    "std_library/ww_block.md",
+                    "std_library/ww_sd.md",
+                    "std_library/ww_memory.md",
+                    "std_library/ww_can_bus_reference.md",
                     "std_library/ww_user_info.md",
                     "std_library/ww_log.md",
                     "std_library/ww_indication.md"

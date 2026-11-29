@@ -123,8 +123,8 @@ large_messages = { layer = "runtime" }
 large_messages_api = { layer = "runtime" }
 layers_lint = { layer = "runtime" }
 lean_server = { layer = "runtime", no_std = true }
-local_trait = { layer = "runtime" }
-local_trait_api = { layer = "runtime", no_std = true }
+door_lock = { layer = "runtime" }
+door_lock_api = { layer = "runtime", no_std = true }
 methods = { layer = "runtime" }
 methods_api = { layer = "runtime" }
 minimal_shrink_wrap = { layer = "runtime" }

@@ -690,7 +690,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   cancel drop its future; `CallError::Api` is the API's error and the other kinds reach the client through
   `RpcResult::Failed` / `GetResult::Failed` / `SetResult::Failed` (`wire_weaver::Failure`, `wire_weaver::forward`;
   firmware links none of it, `just flash-budget` unchanged); a stream open adds the trait's `ItemStream` as a pump.
-  Items the trait leaves out are handlers written by hand beside them. `examples/local_trait`, `tests/serve_trait`,
+  Items the trait leaves out are handlers written by hand beside them. `examples/door_lock`, `tests/serve_trait`,
   [docs](docs/api/local_trait.md#serving-a-local-implementation). Nested levels, resource arrays and keyed arrays
   are served too (CLT-58). Next: observing, with the rest of CLT-58 (each grows the trait, the server follows); SRV-46's authorization hook runs in the server before any handler, these
   included.
@@ -948,7 +948,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `wire_weaver_client`'s errors convert into them, and `with_call_context(&cx)` on a prepared call applies its
   priority and its deadline as the timeout. The CLT-57 local trait takes `cx: &CallContext` first and answers these
   errors, so an API crate's `local` feature needs no `wire_weaver_client`
-  ([Local trait](docs/api/local_trait.md#who-asked-callcontext), `examples/local_trait`). Firmware: the STM32H725
+  ([Local trait](docs/api/local_trait.md#who-asked-callcontext), `examples/door_lock`). Firmware: the STM32H725
   USB examples' dispatch frames did not grow, the server's static future grew by 72 B. Not here: transports filling
   in the peer (SRV-46 peer-identity, a remote caller is `Unknown` until then), trace and deadline on the wire
   (SRV-47 request-context), the trace of the current `tracing` span in `CallContext::local()` (needs W3C ids,
@@ -1229,7 +1229,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   forwards who asked with `cx.call()`; the API crate's `local` feature needs `wire_weaver` with `std` only, no
   `wire_weaver_client`. Methods, property reads and writes and plain streams (`ItemStream<T>`) are done, at every
   nested level and in resource and keyed arrays (CLT-58)
-  (`examples/local_trait`, `tests/methods` `local_trait_on_the_client`, [Local trait](docs/api/local_trait.md)).
+  (`examples/door_lock`, `tests/methods` `local_trait_on_the_client`, [Local trait](docs/api/local_trait.md)).
   Missing, and how they could map:
     - Observing (`+observe` properties), sinks, counted, reliable and batched streams: today only the client has
       them. Observing could be an `ItemStream` of updates; sinks a `futures` `Sink`; counted and reliable streams
@@ -1238,7 +1238,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
       implementation. no_std/no_alloc servers keep their handlers: the trait's owned types and boxed futures don't
       fit firmware.
     - Naming: the `#[ww_trait]` name is taken by the doc-only trait rustdoc shows; with `std` the doc trait could
-      become this trait, so `impl CounterApi for LocalCounter` reads as the API itself.
+      become this trait, so `impl DoorLockApi for LocalDoorLock` reads as the API itself.
 
     Follow-ups: SRV-48 (errors and the caller's context), SRV-49 (the forwarding server), CLT-58 (levels, arrays,
     observing), SRV-46 (peer identity).
@@ -1273,7 +1273,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `<array>_key`, `<array>_keys` and a provided `<array>_by`. The client implements every level (its property
   arrays now take the index), and `serve_trait` forwards every item at every level (async valid indices, pumps
   named by `PumpId::indexed`, the `keys` stream through handlers). `tests/serve_trait` (`levels`),
-  `examples/local_trait` (lanes), [docs](docs/api/local_trait.md#nested-levels). Missing: `+observe` properties as
+  `examples/door_lock` (doors), [docs](docs/api/local_trait.md#nested-levels). Missing: `+observe` properties as
   a stream of updates (observing under an array in a `serve_trait` server would also need async valid indices in
   the observe codegen), and `impl_local_trait` on a client whose level is a shared client (CLT-68).
 - 🚧 **CLT-10 Trait calls that work on any device** · `v0.5` — serial, user label, a CLI that works with all devices.

@@ -1,0 +1,2 @@
+local:  Report { wrong_code: true, front_opened: true, refused_while_locked: true, no_such_door: true, status: StatusOwned { name: "local", locked: true, auto_lock: Second(30 s u16, 1..=600) }, events: [WrongCode, Unlocked, Locked] }
+remote: Report { wrong_code: true, front_opened: true, refused_while_locked: true, no_such_door: true, status: StatusOwned { name: "served", locked: true, auto_lock: Second(30 s u16, 1..=600) }, events: [WrongCode, Unlocked, Locked] }

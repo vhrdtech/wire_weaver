@@ -127,8 +127,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`large_messages_api`](tests/large_messages_api) | runtime | API of the large message tests (CLT-55): a result set as one reply, as a stream function and as pages |
 | [`layers_lint`](tests/layers_lint) | runtime | Layer lint: every workspace crate has a layer in layers.toml, no crate takes one above its own layer unless layers.toml allow-lists the edge (TEST-36), no API crate reaches the runtime (API-68), and every crate has a [lints] table. |
 | [`lean_server`](tests/lean_server) | runtime | SRV-60: a server built as a firmware is, ww_client_server without `multi` and `streams`, refusing those requests. |
-| [`local_trait`](examples/local_trait) | runtime | One API used through the generated client and by a plain local struct, with one call site |
-| [`local_trait_api`](examples/local_trait_api) | runtime | API of the local_trait example: a counter used by a client and by a local struct |
+| [`door_lock`](examples/door_lock) | runtime | One door lock API used through the generated client and by a plain local struct, with one call site |
+| [`door_lock_api`](examples/door_lock_api) | runtime | API of the door_lock example and its local trait: a lock with doors by index or name |
 | [`methods`](tests/methods) | runtime | Tests of methods_api's client-server dispatch: one test per method shape |
 | [`methods_api`](tests/methods_api) | runtime | Test API of tests/methods: one method per dispatch shape, to test method dispatch end to end |
 | [`minimal_shrink_wrap`](examples/minimal_shrink_wrap) | runtime | WireWeaver is a wire format and API code generator for resource constrained systems. |

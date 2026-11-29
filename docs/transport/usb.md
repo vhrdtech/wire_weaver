@@ -76,7 +76,7 @@ spawner.spawn(unwrap!(ww_server_task(server, state))); // server.run(&mut state)
 
 `examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs` is the complete firmware, `examples/blinky` the host side.
 `server.run()` is the whole event loop; to wait on other things next to it (UART data, timers), use
-`server.wait()` / `server.handle()` in your own loop, see [link layer](ww_link.md#how-the-device-runs-it).
+`server.wait()` / `server.handle()` in your own loop, see [link layer](../advanced/link_sessions.md#how-the-device-runs-a-session).
 
 A driver with endpoint kinds `usb_init()` doesn't name (e.g. embassy-stm32's double-buffered bulk endpoints on USB
 v4 parts) can use `usb_init_with_endpoints()` instead: same as `usb_init()`, with a closure allocating the OUT and
@@ -89,7 +89,7 @@ right before the closure.
 
 `UsbTimings` also sets the accumulation window the host and device batch messages in (1 ms for
 `fs_higher_speed()`): a request or reply waits for it at most, an urgent one (`.urgent()` on the host) not at all,
-see [latency and priority](ww_framer.md#latency-and-priority).
+see [latency and priority](../advanced/framer.md#latency).
 
 ## Supported MCUs
 
@@ -103,12 +103,12 @@ ULPI PHY (High Speed, 480 Mbit/s) and RP2350, see the [firmware examples](../exa
 - On Linux no udev rule is required for enumeration, but opening the device needs read/write access to
   `/dev/bus/usb/...` — a rule granting that to your user is the usual setup.
 
-More: [how USB works inside](usb_internals.md) — device layout, identity strings, framing, transfer queues,
+More: [how USB works inside](../advanced/usb_inside.md) — device layout, identity strings, framing, transfer queues,
 reconnection.
 
 ## See also
 
-- [How USB works inside](usb_internals.md)
-- [ww_link](ww_link.md) — session lifecycle, messages, the two-task design
-- [Framer](ww_framer.md) — packing and splitting messages
+- [How USB works inside](../advanced/usb_inside.md)
+- [ww_link](../advanced/link_layer.md) — session lifecycle, messages, the two-task design
+- [Framer](../advanced/framer.md) — packing and splitting messages
 - [Transport overview](overview.md)

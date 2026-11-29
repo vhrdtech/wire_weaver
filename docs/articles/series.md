@@ -186,7 +186,8 @@ much that is: [a few properties of a level](#a-few-properties-of-a-level).
 
 The [motor demo](../examples/motor_demo.md) is a simulated FOC motor controller with about 50 observable properties
 in three rate tiers. Its `foc` level has 21 values computed every 40 µs (25 kHz), `control` has 13 measured values at
-1 kHz. Observing every single sample of a level, through the real generated code:
+1 kHz. Observing every single sample of a level, through the real generated code, with the simulator of the
+[motor_sim](https://github.com/vhrdtech/motor_sim) repository driving the demo:
 
 | every sample                         | `foc` (21 values, 25 kHz) | `control` (13 values, 1 kHz) |
 |--------------------------------------|---------------------------|------------------------------|

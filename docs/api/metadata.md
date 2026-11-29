@@ -49,7 +49,7 @@ attributes is wire compatible (only the introspection data and so the API hash c
 `ww api check` reports them as compatible changes.
 
 Claiming through the hub, its `claims` API group, is described in
-[Claims on resources](../transport/hub.md#claims-on-resources-srv-34).
+[Claims](../advanced/hub_claims.md).
 
 ## `#[effect(..)]`: what an item does
 

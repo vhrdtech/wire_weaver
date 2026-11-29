@@ -66,7 +66,7 @@ The test `book_output_messages` writes each message of the example on its own:
 
 The figure shows the same bytes laid out by what they hold:
 
-![Each message starts with its discriminant in a nibble, then a nibble of padding and the fields of its variant](../assets/message_layout.svg)
+![Each message starts with its discriminant in a nibble, then a nibble of padding and the fields of its variant](../figures/message_layout.svg)
 
 Each message starts with its discriminant in the first nibble: 0 for `Hello`, 1 for `Reading`, 2 for `Goodbye`.
 `Goodbye` has no fields, so it is that nibble and four bits of padding. `Hello` has the node's number, `07`, and the

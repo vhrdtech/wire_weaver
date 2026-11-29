@@ -588,25 +588,23 @@ them.
 
 The event itself (`ser_property_update_event`) adds a small fixed header on top of the update's own bytes: with a
 device timestamp it's 10 bytes (sequence, result flag, the level's path, `t` as a `u32`), 4 bytes without `t` - see
-the [motor demo's measured numbers](../examples/motor_demo.md#measured) for what this costs on a real update of
+the [motor demo](../examples/motor_demo.md#where-the-bytes-go) for what this costs on a real update of
 many properties.
 
 ## Cost vs `StreamData`
 
 Sending the same values one at a time as `StreamData` events (`stream_data_ser().<name>_send(..)`, see
 [Before observe requests](properties.md#before-observe-requests)) costs a separate event header per value instead
-of one header per level per update. The [motor demo](../examples/motor_demo.md#measured) measures this on a real
-controller with 52 observed properties: about **42% less bytes/s** observing a level than sending the same values
-as `StreamData`, growing with how many properties share one update (a single current, a `ww_si::Ampere` of mA as
-`I32`, 5 bytes, already takes 9-10 bytes alone as `StreamData`; an update of 21 such values as one `PropertyUpdate`
-takes 117 bytes, 5.6 bytes per value). A level
-short of its budget that holds for fuller updates (see [above](#the-device-side)) widens that gap further: the
-[same page](../examples/motor_demo.md#a-level-short-of-budget) measures 2.7x more values per byte once updates
-stop being sent one value at a time.
+of one header per level per update. The [motor demo](../examples/motor_demo.md#measured) measures this on a
+controller with 52 observed properties: observing a level takes **26 % to 38 % fewer bytes per second** than
+sending the same values as `StreamData`. A single current (a `ww_si::Ampere` of mA as `I32`, 5 bytes) takes 9 bytes
+alone as `StreamData`, while an update of 21 `+batched` values sent one sample each takes 149 bytes. A level short
+of its budget holds for fuller updates (see [above](#the-device-side)), so its bytes go into values rather than
+heads: [a level short of budget](../examples/motor_demo.md#a-level-short-of-budget).
 
 ## Walk-through: the motor demo
 
-The [motor demo](../examples/motor_demo.md) (code in [motor_sim](https://github.com/vhrdtech/motor_sim)) observes a simulated FOC motor controller's ~50 properties
+The [motor demo](../examples/motor_demo.md) (`examples/motor_demo`) observes a simulated FOC motor controller's ~50 properties
 across three trait levels (one per rate tier: 25 kHz, 1 kHz, 50 Hz), each tier as one observe subscription at
 whatever rate a host asks for, within a budget. It's the reference for everything on this page in a real API:
 declaring `+observe` properties by tier, wiring `ObserveState`/`poll_properties`/`mark_changed_<name>` on the

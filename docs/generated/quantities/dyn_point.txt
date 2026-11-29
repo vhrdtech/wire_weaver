@@ -1,0 +1,5 @@
+25.5 °C
+origin: BoardTemp
+symbol: °C
+stored: I16(128)
+in K:   298.6500000000001

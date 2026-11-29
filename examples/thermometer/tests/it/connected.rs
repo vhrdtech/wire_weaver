@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use std::rc::Rc;
 use std::time::Duration;
 
+use book_outputs::svg::Svg;
 use thermometer::{SimBoard, Thermometer};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
@@ -261,72 +262,70 @@ fn timeline_svg(story: &[(Duration, Mark)]) -> String {
         link.push((from, end));
     }
 
-    let mut svg = String::new();
-    let height = 285;
-    writeln!(
-        svg,
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" viewBox="0 0 {WIDTH} {height}" style="max-width: 100%; height: auto" font-family="Helvetica, Arial, sans-serif" font-size="13">
-  <title>A host that keeps trying while a board is plugged in late, reset and unplugged</title>
-  <desc>Three rows on a time axis. The board row is filled while the board is plugged in. The link row is filled while the host is connected. The attempts row has a mark for each connection attempt: red for a failed one, green for the one that connected. The waits between attempts double, from 100 ms up to 5 s, and start again at 100 ms after each connection.</desc>
-  <rect width="{WIDTH}" height="{height}" rx="10" fill="#ffffff"/>
-  <g fill="#222"><text x="10" y="64">board</text><text x="10" y="124">link</text><text x="10" y="184">attempts</text></g>"##
-    )
-    .expect("a string");
-    for (row, intervals, colour) in [(45, &board, "#9fb8d6"), (105, &link, "#8cc9a0")] {
-        writeln!(svg, r##"  <rect x="{LEFT}" y="{row}" width="{}" height="28" fill="#f2f4f7" stroke="#bbb"/>"##, end.as_millis() as f64 * PER_MS).expect("a string");
+    let mut svg = Svg::new(
+        WIDTH,
+        285.0,
+        "A host that keeps trying while a board is plugged in late, reset and unplugged. Three rows on a time axis: \
+         the board row is filled while the board is plugged in, the link row while the host is connected, and the \
+         attempts row has a mark for each connection attempt, red for a failed one and green for the one that \
+         connected. The waits between attempts double, from 100 ms up to 5 s, and start again at 100 ms after each \
+         connection.",
+    );
+    for (y, name) in [(64.0, "board"), (124.0, "link"), (184.0, "attempts")] {
+        svg.text((10.0, y), "start", "", name);
+    }
+    for (row, intervals, class) in [(45.0, &board, "tint-blue"), (105.0, &link, "tint-green")] {
+        svg.rect((LEFT, row), (x(end) - LEFT, 28.0), 0.0, "faint");
         for (from, to) in intervals {
-            writeln!(
-                svg,
-                r##"  <rect x="{:.1}" y="{row}" width="{:.1}" height="28" fill="{colour}" stroke="#222"/>"##,
-                x(*from),
-                (x(*to) - x(*from)).max(1.0)
-            )
-            .expect("a string");
+            svg.rect(
+                (x(*from), row),
+                ((x(*to) - x(*from)).max(1.0), 28.0),
+                0.0,
+                class,
+            );
         }
     }
     for (at, mark) in story {
-        let (colour, mark_x) = match mark {
-            Mark::Failed { .. } => ("#b03a2e", x(*at)),
-            Mark::Connected | Mark::Reconnected { .. } => ("#2e7d46", x(*at)),
+        let class = match mark {
+            Mark::Failed { .. } => "accent",
+            Mark::Connected | Mark::Reconnected { .. } => "green",
             _ => continue,
         };
-        writeln!(svg, r##"  <line x1="{mark_x:.1}" y1="165" x2="{mark_x:.1}" y2="195" stroke="{colour}" stroke-width="3"/>"##).expect("a string");
+        svg.rect((x(*at) - 1.5, 165.0), (3.0, 30.0), 0.0, class);
     }
     // the time axis, a tick for each second
-    writeln!(
-        svg,
-        r##"  <line x1="{LEFT}" y1="205" x2="{:.1}" y2="205" stroke="#666"/>"##,
-        x(end)
-    )
-    .expect("a string");
+    svg.line((LEFT, 205.0), (x(end), 205.0), "thin");
     for second in 0..=end.as_secs() {
         let tick_x = x(Duration::from_secs(second));
-        writeln!(
-            svg,
-            r##"  <line x1="{tick_x:.1}" y1="205" x2="{tick_x:.1}" y2="211" stroke="#666"/>
-  <text x="{tick_x:.1}" y="225" text-anchor="middle" fill="#555" font-size="11">{second} s</text>"##
-        )
-        .expect("a string");
+        svg.line((tick_x, 205.0), (tick_x, 211.0), "thin");
+        svg.text(
+            (tick_x, 225.0),
+            "middle",
+            "soft small",
+            &format!("{second} s"),
+        );
     }
     // the events of the board, labelled under the axis
-    let mut label_row = 0;
+    let mut label_row = 0_u8;
     for (at, mark) in story {
         if let Mark::Plugged(what) = mark {
             let text_x = x(*at);
-            writeln!(
-                svg,
-                r##"  <line x1="{text_x:.1}" y1="35" x2="{text_x:.1}" y2="205" stroke="#666" stroke-dasharray="4 4"/>
-  <text x="{text_x:.1}" y="{}" fill="#222" text-anchor="{anchor}">{what}, {} ms</text>"##,
-                248 + (label_row % 2) * 16,
-                ms(*at),
-                anchor = if text_x > WIDTH - 130.0 { "end" } else { "start" }
-            )
-            .expect("a string");
+            svg.line((text_x, 35.0), (text_x, 205.0), "thin dash");
+            let anchor = if text_x > WIDTH - 130.0 {
+                "end"
+            } else {
+                "start"
+            };
+            svg.text(
+                (text_x, 248.0 + f64::from(label_row % 2) * 16.0),
+                anchor,
+                "",
+                &format!("{what}, {} ms", ms(*at)),
+            );
             label_row += 1;
         }
     }
-    writeln!(svg, "</svg>").expect("a string");
-    svg
+    svg.finish()
 }
 
 #[tokio::test(start_paused = true)]

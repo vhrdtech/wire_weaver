@@ -25,6 +25,7 @@ pub use ww_si::{Micros, Ppb, Second};
 /// since that clock started, in whatever fixed width fits the field (so it wraps: a `U32` of microseconds wraps
 /// every 71.6 minutes). `now()` gives the full-width value, so a host can unwrap those truncated timestamps and
 /// correlate device time with its own.
+// --8<-- [start:trait]
 #[ww_trait]
 pub trait Clock {
     /// Device time now, full width: the value every truncated timestamp elsewhere in this device's API wraps
@@ -111,6 +112,7 @@ pub trait Clock {
     #[effect(read)]
     fn sources() -> Option<MaxLen<RefVec<'i, SyncSource>, 8>>;
 }
+// --8<-- [end:trait]
 
 /// Static description of a device's clock, see `Clock::info`.
 #[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug))]

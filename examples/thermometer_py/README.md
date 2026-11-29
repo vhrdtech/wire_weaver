@@ -1,6 +1,6 @@
 # thermometer_py
 
-Python scripts of the thermometer example (`properties.py`, `units.py`, `observe.py`, `streams.py`, `channels.py`, `explore.py`, `values.py`, `errors.py`), run against the simulated device (`thermometer_sim`):
+Python scripts of the thermometer example (`properties.py`, `units.py`, `observe.py`, `streams.py`, `channels.py`, `explore.py`, `values.py`, `errors.py`), and `quantities.py`, which needs no device. The others run against the simulated device (`thermometer_sim`):
 
 ```sh
 cargo run -p thermometer --example thermometer_sim -- --still   # terminal 1

@@ -1,0 +1,27 @@
+[package]
+name = "link_tour"
+version = "0.1.0"
+description = "The link layer and the framer by hand, with no device: packing, hellos, the UDP frame prefix"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+shrink_wrap.workspace = true
+ww_client_server.workspace = true
+ww_crc.workspace = true
+ww_framer = { workspace = true, features = ["std"] }
+ww_link = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+book_outputs.workspace = true
+
+[[example]]
+name = "link_tour"
+path = "examples/link_tour.rs"
+
+[lints]
+workspace = true

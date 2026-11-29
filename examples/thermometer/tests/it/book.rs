@@ -1,6 +1,7 @@
 //! What the book shows of the thermometer, checked against `docs/generated/thermometer/`: the `ww` transcripts are
 //! the text `ww` prints, from the same device the chapters run, served in process.
 
+use book_outputs::svg::Svg;
 use thermometer::SimBoard;
 use thermometer_api::{Gain, Rate};
 use tokio::sync::oneshot;
@@ -234,105 +235,71 @@ fn steps(lines: &str) -> Vec<Step> {
 
 /// A timeline of the observed gain: the host's actions, the gain on the device, and the updates the host receives.
 fn observe_timeline(lines: &str) -> String {
-    const LEFT: f32 = 150.0;
-    const RIGHT: f32 = 680.0;
-    const SECONDS: f32 = 2.5;
-    const HOST_Y: f32 = 70.0;
-    const GAIN_Y: f32 = 170.0;
-    const UPDATE_Y: f32 = 260.0;
-    let x = |t: f32| LEFT + t / SECONDS * (RIGHT - LEFT);
+    const LEFT: f64 = 150.0;
+    const RIGHT: f64 = 680.0;
+    const SECONDS: f64 = 2.5;
+    const HOST_Y: f64 = 70.0;
+    const GAIN_Y: f64 = 170.0;
+    const UPDATE_Y: f64 = 260.0;
+    let x = |t: f32| LEFT + f64::from(t) / SECONDS * (RIGHT - LEFT);
     let steps = steps(lines);
-    let mut svg = String::from(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"720\" height=\"320\" viewBox=\"0 0 720 320\" \
-         font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\">\n\
-         <title>The thermometer's gain observed by a host</title>\n\
-         <desc>Three lanes over time: the host program, the gain on the device, and the updates the host receives. \
-         Each change of the gain, by the host's write or by the device itself, reaches the host as one update.</desc>\n\
-         <defs><marker id=\"obs-arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" \
-         markerHeight=\"7\" orient=\"auto-start-reverse\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"#1f5f99\"/></marker>\
-         </defs>\n\
-         <rect x=\"0\" y=\"0\" width=\"720\" height=\"320\" rx=\"10\" fill=\"#ffffff\"/>\n",
+    let mut svg = Svg::new(
+        720.0,
+        320.0,
+        "The thermometer's gain observed by a host, in three lanes over time: the host program, the gain on the \
+         device, and the updates the host receives. Each change of the gain, by the host's write or by the device \
+         itself, reaches the host as one update.",
     );
     for (y, name) in [
         (HOST_Y, "Host program"),
         (GAIN_Y, "Gain on the device"),
         (UPDATE_Y, "Updates received"),
     ] {
-        svg += &format!(
-            "<text x=\"20\" y=\"{}\" font-weight=\"bold\" fill=\"#222\">{name}</text>\n\
-             <line x1=\"{LEFT}\" y1=\"{y}\" x2=\"{RIGHT}\" y2=\"{y}\" stroke=\"#999\" stroke-dasharray=\"4 4\"/>\n",
-            y + 4.0
-        );
+        svg.text((20.0, y + 4.0), "start", "strong", name);
+        svg.line((LEFT, y), (RIGHT, y), "thin dash");
     }
-    for s in 0..=2 {
-        let t = s as f32;
-        svg += &format!(
-            "<text x=\"{}\" y=\"305\" text-anchor=\"middle\" fill=\"#555\">{s} s</text>\n",
-            x(t)
+    for s in 0..=2_u8 {
+        svg.text(
+            (x(f32::from(s)), 305.0),
+            "middle",
+            "soft small",
+            &format!("{s} s"),
         );
     }
     // the gain as a step line, changing at each update
-    let mut previous: Option<(f32, &str)> = None;
-    for step in &steps {
-        if let Step::Update(t, value) = step {
-            if let Some((t0, v0)) = previous {
-                svg += &format!(
-                    "<line x1=\"{}\" y1=\"{GAIN_Y}\" x2=\"{}\" y2=\"{GAIN_Y}\" stroke=\"#b03a2e\" stroke-width=\"3\"/>\n\
-                     <text x=\"{}\" y=\"{}\" text-anchor=\"middle\" fill=\"#b03a2e\">{v0}</text>\n",
-                    x(t0),
-                    x(*t),
-                    (x(t0) + x(*t)) / 2.0,
-                    GAIN_Y - 10.0
-                );
-            }
-            previous = Some((*t, value));
-        }
-    }
-    if let Some((t0, v0)) = previous {
-        svg += &format!(
-            "<line x1=\"{}\" y1=\"{GAIN_Y}\" x2=\"{RIGHT}\" y2=\"{GAIN_Y}\" stroke=\"#b03a2e\" stroke-width=\"3\"/>\n\
-             <text x=\"{}\" y=\"{}\" text-anchor=\"middle\" fill=\"#b03a2e\">{v0}</text>\n",
-            x(t0),
-            (x(t0) + RIGHT) / 2.0,
-            GAIN_Y - 10.0
-        );
+    let updates: Vec<(f32, &str)> = steps
+        .iter()
+        .filter_map(|step| match step {
+            Step::Update(t, value) => Some((*t, value.as_str())),
+            Step::Host(..) => None,
+        })
+        .collect();
+    for (i, (t0, v0)) in updates.iter().enumerate() {
+        let x1 = updates.get(i + 1).map_or(RIGHT, |(t1, _)| x(*t1));
+        svg.line((x(*t0), GAIN_Y), (x1, GAIN_Y), "accent-line");
+        svg.text(((x(*t0) + x1) / 2.0, GAIN_Y - 10.0), "middle", "accent", v0);
     }
     for step in &steps {
         match step {
             Step::Host(t, what) => {
-                svg += &format!(
-                    "<circle cx=\"{0}\" cy=\"{HOST_Y}\" r=\"5\" fill=\"#222\"/>\n\
-                     <text x=\"{0}\" y=\"{1}\" text-anchor=\"middle\" fill=\"#222\">{2}</text>\n\
-                     <line x1=\"{0}\" y1=\"{3}\" x2=\"{0}\" y2=\"{4}\" stroke=\"#222\" stroke-dasharray=\"2 3\"/>\n",
-                    x(*t),
-                    HOST_Y - 14.0,
-                    escape_xml(what),
-                    HOST_Y + 6.0,
-                    GAIN_Y - 6.0
-                );
+                svg.circle((x(*t), HOST_Y), 5.0, "ink");
+                svg.text((x(*t), HOST_Y - 14.0), "middle", "", what);
+                svg.line((x(*t), HOST_Y + 6.0), (x(*t), GAIN_Y - 6.0), "thin dash");
             }
             Step::Update(t, value) => {
-                svg += &format!(
-                    "<line x1=\"{0}\" y1=\"{1}\" x2=\"{0}\" y2=\"{2}\" stroke=\"#1f5f99\" stroke-width=\"2\" \
-                     marker-end=\"url(#obs-arrow)\"/>\n\
-                     <circle cx=\"{0}\" cy=\"{UPDATE_Y}\" r=\"6\" fill=\"#1f5f99\"/>\n\
-                     <text x=\"{3}\" y=\"{4}\" fill=\"#1f5f99\">gain {value}</text>\n",
-                    x(*t),
-                    GAIN_Y + 4.0,
-                    UPDATE_Y - 8.0,
-                    x(*t) + 10.0,
-                    UPDATE_Y + 20.0
+                svg.line((x(*t), GAIN_Y + 4.0), (x(*t), UPDATE_Y - 14.0), "blue");
+                svg.head((x(*t), UPDATE_Y - 7.0), (0.0, 1.0), 8.0, "blue");
+                svg.circle((x(*t), UPDATE_Y), 6.0, "blue");
+                svg.text(
+                    (x(*t) + 10.0, UPDATE_Y + 20.0),
+                    "start",
+                    "blue",
+                    &format!("gain {value}"),
                 );
             }
         }
     }
-    svg + "</svg>\n"
-}
-
-fn escape_xml(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
+    svg.finish()
 }
 
 /// The thermometer's API as a tree, from the introspection data the simulated device sends: every item with the
@@ -449,51 +416,49 @@ fn tree_rows<'a>(
 
 /// The rows as an SVG tree: names indented by depth, with elbows to the parent, and the index chains in a column.
 fn tree_svg(rows: &[Row]) -> String {
-    const ROW: usize = 26;
-    const INDENT: usize = 26;
-    const TOP: usize = 40;
-    const CHAIN_X: usize = 470;
-    let height = TOP + rows.len() * ROW + 10;
-    let mut svg = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"640\" height=\"{height}\" viewBox=\"0 0 640 {height}\" \
-         font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\">\n\
-         <title>The thermometer's API as a tree</title>\n\
-         <desc>Every item of the thermometer's API with the index chain a request to it carries. The array \
-         channel holds one Channel per input; the first is shown in full.</desc>\n\
-         <rect x=\"0\" y=\"0\" width=\"640\" height=\"{height}\" rx=\"10\" fill=\"#ffffff\"/>\n\
-         <text x=\"20\" y=\"24\" font-weight=\"bold\" fill=\"#222\">Item</text>\n\
-         <text x=\"{CHAIN_X}\" y=\"24\" font-weight=\"bold\" fill=\"#222\">Index chain</text>\n"
+    const ROW: f64 = 26.0;
+    const INDENT: f64 = 26.0;
+    const TOP: f64 = 40.0;
+    const CHAIN_X: f64 = 470.0;
+    let row_y = |i: usize| TOP + i as f64 * ROW;
+    let indent = |depth: usize| 20.0 + depth as f64 * INDENT;
+    let mut svg = Svg::new(
+        640.0,
+        row_y(rows.len()) + 10.0,
+        "The thermometer's API as a tree: every item with the index chain a request to it carries. The array \
+         channel holds one Channel per input; the first is shown in full.",
     );
+    svg.text((20.0, 24.0), "start", "strong", "Item");
+    svg.text((CHAIN_X, 24.0), "start", "strong", "Index chain");
     for (i, row) in rows.iter().enumerate() {
-        let y = TOP + i * ROW + 14;
-        let x = 20 + row.depth * INDENT;
+        let y = row_y(i) + 14.0;
+        let x = indent(row.depth);
         if row.depth > 0 {
             // the elbow from the parent row's column down to this row
             let parent = rows[..i]
                 .iter()
                 .rposition(|r| r.depth < row.depth)
                 .unwrap_or(0);
-            let px = 20 + rows[parent].depth * INDENT + 6;
-            let py = TOP + parent * ROW + 18;
-            svg += &format!(
-                "<path d=\"M{px},{py} V{} H{}\" fill=\"none\" stroke=\"#999\"/>\n",
-                y - 4,
-                x - 4
+            svg.path(
+                &format!(
+                    "M{:.1} {:.1} V{:.1} H{:.1}",
+                    indent(rows[parent].depth) + 6.0,
+                    row_y(parent) + 18.0,
+                    y - 4.0,
+                    x - 4.0
+                ),
+                "thin",
             );
         }
-        let (color, weight) = match row.depth {
-            0 => ("#222", "bold"),
-            _ if row.label.contains("[]") || row.label.contains('[') => ("#b03a2e", "normal"),
-            _ => ("#222", "normal"),
+        let class = match row.depth {
+            0 => "strong",
+            _ if row.label.contains('[') => "accent",
+            _ => "",
         };
-        svg += &format!(
-            "<text x=\"{x}\" y=\"{y}\" fill=\"{color}\" font-weight=\"{weight}\">{}</text>\n\
-             <text x=\"{CHAIN_X}\" y=\"{y}\" fill=\"#1f5f99\" font-family=\"monospace\">{}</text>\n",
-            escape_xml(&row.label),
-            escape_xml(&row.chain)
-        );
+        svg.text((x, y), "start", class, &row.label);
+        svg.text((CHAIN_X, y), "start", "mono blue", &row.chain);
     }
-    svg + "</svg>\n"
+    svg.finish()
 }
 
 /// `ww call` reads and writes properties, refuses a value outside its bounds before sending it, and reports a

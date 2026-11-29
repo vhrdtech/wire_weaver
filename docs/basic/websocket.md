@@ -68,7 +68,11 @@ Typing an address is fine for a simulator. A device on a home or office network 
 now and then. Such a device announces itself with DNS-SD over multicast DNS. The announcement is a short record that
 every program on the same network segment can read.
 
-![A device announces a record over multicast DNS; a host's Discovery keeps a list and the config follows the current address](../figures/lan_discovery.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/lan_discovery.svg"
+<figcaption>The address is not typed anywhere: the config asks <code>Discovery</code> at every connect, so a device
+found at a new address is reached there.</figcaption>
+</figure>
 
 The `ww_dns_sd` crate announces a record for any server. The example `blinky_ws_device`
 ([`examples/blinky/examples/ws_device.rs`]) serves the blinky API over WebSocket from a PC and announces it:

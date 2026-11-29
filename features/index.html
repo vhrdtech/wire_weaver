@@ -3149,6 +3149,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3208,6 +3222,60 @@
     
   
   Methods in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/arguments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arguments that evolve
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/constants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constants
 
     
   </span>
@@ -3308,6 +3376,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../api/keyed_arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keyed arrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../api/handlers/" class="md-nav__link">
         
   
@@ -3315,7 +3410,34 @@
   <span class="md-ellipsis">
     
   
-  Sync, async and shared handlers
+  Sync and async handlers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/shared_handlers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Shared and exclusive handlers
 
     
   </span>
@@ -3477,7 +3599,61 @@
   <span class="md-ellipsis">
     
   
-  Metadata: effects, claims, pins, labels
+  Effects and the API model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims, pins and labels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/tracks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracks: how a stream is recorded
 
     
   </span>
@@ -3505,6 +3681,33 @@
     
   
   Introspection data
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/dynamic_client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A tool that knows no API
 
     
   </span>
@@ -10583,7 +10786,7 @@ there, with a pointer each under <a href="#dropped-and-superseded">Dropped and s
     another layout or flags word, or a dimension dropped, breaks (rule <code>Track</code>, the wire keeps); a dimension added
     is compatible. <code>ww_tap</code>'s <code>LinkTap</code> streams are points with the link's dimensions. Recorders: <code>ww_tape_bundle</code>
     reads the layout beside the name path, <code>ww_tap_decoder</code> lays tap tracks out by it (vhrdtech/ww_tools).
-    Docs: <code>docs/api/metadata.md#track-how-a-stream-is-recorded</code>. Tests: <code>tests/track</code>, <code>wire_weaver_core</code>
+    Docs: <code>docs/api/tracks.md</code>. Tests: <code>tests/track</code>, <code>wire_weaver_core</code>
     (<code>transform::track</code>), <code>wire_weaver_evolution</code> (<code>track_changes</code>), <code>ww_snapshots</code>
     (<code>an_older_format_with_metas_reads_by_its_body</code>).</li>
 <li>📋 <strong>API-12 Calculate max path depth in server codegen</strong> · <code>v0.5</code> — <code>MAX_DEPTH</code> is hardcoded to 16 in
@@ -10609,7 +10812,7 @@ there, with a pointer each under <a href="#dropped-and-superseded">Dropped and s
   time (OTP, chip id, build id); names carry the trait item chain prefix (<code>BOARD_BOARD</code> / <code>board_board</code>).
   <code>ww api scaffold --const-model</code> prints the impl. Clients read a const once per connection, then answer from a
   cache (generated, dynamic and Python clients, promises too); <code>ww introspect</code> shows const values
-  (<code>tests/consts</code>, <code>docs/api/properties.md</code>). <code>ww_firmware_info</code>, <code>ww_board_info</code>, <code>ww_uid</code>
+  (<code>tests/consts</code>, <code>docs/api/constants.md</code>). <code>ww_firmware_info</code>, <code>ww_board_info</code>, <code>ww_uid</code>
   and <code>ww_user_info</code> servers use it.</li>
 <li>✅ <strong>API-38 Observe requests</strong> · <code>v0.5.x</code> — <code>RequestKind::Observe</code> on a trait level: per property <code>Off</code>, <code>OnChange</code>,
   <code>Periodic</code> or <code>OnChangeOrBeat</code> and a byte budget, the device answers with what it granted; updates arrive as one
@@ -10655,7 +10858,7 @@ there, with a pointer each under <a href="#dropped-and-superseded">Dropped and s
   the owned <code>DetectorNameOwned</code>. A key type with a lifetime and no <code>owned</code> in its <code>derive_shrink_wrap</code> is refused
   with that hint. Both forms write the same bytes, the input of a tape's <code>Segment::Key</code>. <code>tests/keyed</code> (both
   servers, the client, the local trait, a <code>serve_trait</code> server forwarding to a client, the scaffold, pinned key
-  bytes), <a href="../docs/api/arrays/#keys-that-borrow">docs</a>.</li>
+  bytes), <a href="../docs/api/keyed_arrays/#keys-that-borrow">docs</a>.</li>
 <li>✅ <strong>API-73 The model of an API root in a program</strong> · <code>v0.5.x</code> — <code>ww_codegen!(crate :: Settings, bundle =
   "no_docs" | "with_docs")</code> emits <code>pub const SETTINGS_BUNDLE: [u8; N]</code>, the root's <code>ApiBundleOwned</code> in shrink_wrap
   bytes with every dependency type inline, so a program decodes it with no source or snapshot at hand (<code>ww_json</code>'s
@@ -11011,7 +11214,7 @@ there, with a pointer each under <a href="#dropped-and-superseded">Dropped and s
     with the common error event <code>InUse { by }</code> (STD-16), whatever the item's own error type, without
     reaching the device; reads, streams and observe stay open (taken too for <code>observe</code>); a claim belongs to the
     client instance (CLT-41) as its principal and drops with its last connection or at the ttl; overlap by path and by
-    <code>#[shares]</code>, nesting within one instance. <code>docs/api/metadata.md</code>, <code>docs/transport/hub.md</code> (with how hub and
+    <code>#[shares]</code>, nesting within one instance. <code>docs/api/claims.md</code>, <code>docs/transport/hub.md</code> (with how hub and
     device-side claims combine); tests <code>tests/traits</code> (<code>meta_in_introspection</code>), <code>wire_weaver_core</code> (<code>meta_*</code>),
     <code>ww_hub</code> (<code>claims</code>), <code>tests/hub</code> (<code>claim*</code>). Later attributes: API-58 (effects), API-57.
 - 🧪 <strong>SRV-19 <abbr title="error-correcting code">ECC</abbr>-safe STM32 flash for stores</strong> — <code>mcu/ww_ecc_flash</code>: <code>EccSafeFlash</code> wraps any <code>NorFlash</code> (embassy-stm32's
@@ -11505,7 +11708,7 @@ there, with a pointer each under <a href="#dropped-and-superseded">Dropped and s
   scaffold</code> prints the handlers. An item named like a companion handler is refused. Flash of one <code>keyed!</code> (TEST-30,
   <code>qemu-flash-keyed</code> against <code>qemu-flash-arrayed</code>): 316 B on thumbv6m at <code>fw-z</code>, sync; 276-784 B on thumbv6m and
   thumbv7m at <code>fw-z</code> and <code>fw-3</code>, sync and <code>use_async</code>. <code>tests/keyed</code> (blocking <code>no_alloc</code> and async servers:
-  <code>index_of</code>, <code>key[i]</code>, a multi read of all keys, the <code>keys</code> stream), <a href="../docs/api/arrays/#keyed-arrays">docs</a>.</li>
+  <code>index_of</code>, <code>key[i]</code>, a multi read of all keys, the <code>keys</code> stream), <a href="../docs/api/keyed_arrays/">docs</a>.</li>
 <li>✅ <strong>SRV-63 Handlers answer common errors beside the API's error</strong> · <code>v0.5</code> — a handler of <code>fn x() -&gt; Result&lt;T, E&gt;</code>
   returns <code>RpcResult&lt;Result&lt;T, wire_weaver::Error&lt;'_, E&gt;&gt;&gt;</code> (<code>Common(CommonError)</code> or <code>Api(E)</code>), one of a plain
   <code>fn x() -&gt; T</code> returns <code>T</code> or <code>Result&lt;T, CommonError&lt;'_&gt;&gt;</code> through <code>wire_weaver::IntoOutput</code>, properties
@@ -11531,7 +11734,7 @@ there, with a pointer each under <a href="#dropped-and-superseded">Dropped and s
   flash-budget</code> (thumbv6m, <code>fw-z</code> and <code>fw-3</code>, sync and <code>use_async</code>) prints the same bytes as master 6ff8717b.
   <code>tests/shared_handlers</code> (blocking <code>no_alloc</code> and async allocating servers, every request through both entries,
   side-by-side calls, origins; a trybuild case for a <code>&amp;mut self</code> handler of a shared item),
-  <a href="../docs/api/handlers/#shared-and-exclusive-handlers">docs</a>.</li>
+  <a href="../docs/api/shared_handlers/">docs</a>.</li>
 <li>📋 <strong>SRV-59 Marking an element's change from another task</strong> — <code>ObserveSignal</code> (SRV-25) has a bit per observable
   property of the flat levels; a property of a level under resource arrays (API-63) is marked on the server,
   <code>mark_changed_&lt;name&gt;(index_chain)</code>, so an interrupt or another task can't mark it without the server state. Needs a
@@ -11640,7 +11843,7 @@ observing), SRV-46 (peer identity).
   reconnect. Keys in dynamic client and <code>ww</code> paths as a Rust expression of the key type
   (<code>DynResource::walk_on</code>, <code>flow[FlowKey { .. }].packets</code>), in Python <code>dev.flow[key]</code>, <code>dev.flow.by(key)</code>. Tests in
   <code>tests/keyed</code> (a device that met its flows in shuffled order) and <code>wire_weaver_py/tests/test_keyed.py</code>.
-  Partial keys are CLT-73. <a href="../docs/api/arrays/#keyed-arrays-on-the-client">Docs</a>.
+  Partial keys are CLT-73. <a href="../docs/api/keyed_arrays/#keyed-arrays-on-the-client">Docs</a>.
 - ✅ <strong>CLT-55 Large messages</strong> — the client's message size limit from <code>ClientConfig</code> instead of a 16 KiB constant,
   the agreed limit from link setup used by both sides with an error naming both, growable reply buffers for
   <code>no_alloc = false</code> servers, and a documented idiom for result sets bigger than a message (a stream of rows, or
@@ -12514,7 +12717,7 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
   puts the defaults on the args struct, the dynamic client, Python and <code>ww explain</code> see a flattened struct's fields
   as the arguments and may leave out trailing defaults. The checker compares argument lists like struct fields
   and reports an added or promoted argument with the wire intact as <code>Rule::Signature</code>, a Rust-only break
-  (<code>docs/api/methods.md#arguments-that-evolve</code>, <code>docs/evolution/rules_api.md#arguments</code>; tests <code>tests/args_evolution</code>,
+  (<code>docs/api/arguments.md</code>, <code>docs/evolution/rules_api.md#arguments</code>; tests <code>tests/args_evolution</code>,
   <code>wire_weaver_evolution</code> <code>tests::args</code>, conformance <code>args.*</code>).</li>
 <li>✅ <strong>EVO-23 Frozen hello in link setup</strong> · <code>v0.5</code> — link setup opens with a hello of plain bytes at fixed
   positions, read before any evolvable layer: magic <code>WW</code>, role, one generation byte per foundation layer (framer,
@@ -13237,7 +13440,12 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
   driving the device through the hub with no real hardware, <code>just test-bench-supply-py</code>). For the book's
   chapters 1.16 and 1.17: the limits refuse a write with <code>CommonError::WrongState</code> while the output is on,
   <code>set_output</code> is <code>#[effect(actuate)]</code>, the channels carry labels, <code>bench_supply_errors</code> shows each refusal, and
-  <code>examples/bench_supply_py/errors.py</code> the same from Python; <code>tests/it/book.rs</code> writes their outputs.</li>
+  <code>examples/bench_supply_py/errors.py</code> the same from Python; <code>tests/it/book.rs</code> writes their outputs. For the
+  chapters 2.9 and 2.10: <code>set_limits(#[flatten] limits)</code>, <code>reset(#[default = false] clear_limits)</code> and the
+  constants <code>SERIAL</code> and <code>RATING</code>, with the examples <code>bench_supply_arguments</code> and <code>bench_supply_constants</code>. For the chapters 2.15 to 2.18: <code>multi_req = true</code>, <code>#[claim(exclusive)]</code> on the channels, and the examples <code>bench_supply_multi</code>, <code>bench_supply_dump</code> and <code>bench_supply_json</code>.</li>
+<li>✅ <strong>EX-28 dissector-example Packet dissector example</strong>: <code>examples/dissector_api</code> (<code>flow[]</code> keyed by <code>FlowKey</code>, <code>detector[]</code>
+  keyed by a borrowed <code>DetectorName</code>) and <code>examples/dissector</code> (simulated device <code>dissector_sim</code>, client
+  <code>dissector_flows</code>, <code>tests/it/book.rs</code> writing their outputs) for the book's chapter 2.11. Grows <code>tests/keyed_api</code>.</li>
 <li>✅ <strong>EX-21 Sensor packet example</strong>: <code>examples/sensor_packet</code>, a weather station's sensor node and its gateway on
   <code>shrink_wrap</code> alone (no API, no framework): a <code>Reading</code> with typed numbers, a <code>Message</code> enum, the next firmware's
   <code>v2</code> with a field and a variant more, the example <code>sensor_packet_radio</code>, and <code>tests/it/book.rs</code> writing the bytes,
@@ -13878,7 +14086,7 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795942960">wire_weaver 0.6.0 · 91b8126 · built 2026-11-29 09:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

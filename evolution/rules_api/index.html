@@ -3163,6 +3163,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3225,6 +3239,60 @@
     
   
   Methods in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/arguments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arguments that evolve
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/constants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constants
 
     
   </span>
@@ -3325,6 +3393,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/keyed_arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keyed arrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/handlers/" class="md-nav__link">
         
   
@@ -3332,7 +3427,34 @@
   <span class="md-ellipsis">
     
   
-  Sync, async and shared handlers
+  Sync and async handlers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/shared_handlers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Shared and exclusive handlers
 
     
   </span>
@@ -3494,7 +3616,61 @@
   <span class="md-ellipsis">
     
   
-  Metadata: effects, claims, pins, labels
+  Effects and the API model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims, pins and labels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/tracks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracks: how a stream is recorded
 
     
   </span>
@@ -3522,6 +3698,33 @@
     
   
   Introspection data
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/dynamic_client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A tool that knows no API
 
     
   </span>
@@ -10737,7 +10940,7 @@ the device and is not part of the API, so changing it breaks nothing.</p>
 API crate. <a href="../../api/stream_reliability/">Stream reliability</a> and <a href="../../api/batching/">Batching</a> describe these
 kinds.</p>
 <h2 id="keyed-arrays">Keyed arrays<a class="headerlink" href="#keyed-arrays" title="Permanent link">&para;</a></h2>
-<p>A <code>keyed!</code> companion of an <a href="../../api/arrays/">array</a> is a resource of its own. Adding it at the end is a new revision, and removing it is
+<p>A <code>keyed!</code> companion of an <a href="../../api/keyed_arrays/">array</a> is a resource of its own. Adding it at the end is a new revision, and removing it is
 a break. Its key type travels both ways, so the key changes only as a type read by both versions may change. Across a
 line break the companion follows the array it keys, also through the array's <code>#[moved_from]</code>.</p>
 <h2 id="optional-items">Optional items<a class="headerlink" href="#optional-items" title="Permanent link">&para;</a></h2>
@@ -10750,7 +10953,7 @@ marker by what it does to their Rust code:</p>
   leaves it out no longer compiles.</li>
 </ul>
 <h2 id="attributes-that-only-describe">Attributes that only describe<a class="headerlink" href="#attributes-that-only-describe" title="Permanent link">&para;</a></h2>
-<p><a href="../../api/metadata/"><code>#[claim(..)]</code>, <code>#[shares(..)]</code> and <code>#[label(..)]</code></a> are not on the wire, and a server doesn't use them. Adding,
+<p><a href="../../api/claims/"><code>#[claim(..)]</code>, <code>#[shares(..)]</code> and <code>#[label(..)]</code></a> are not on the wire, and a server doesn't use them. Adding,
 changing or removing one is compatible; only the introspection data and the API hash change. Removing a <code>#[claim]</code>
 does change what the hub lets a program do, so say so in the changelog.</p>
 <p><code>#[track(..)]</code> is not on the wire either, but it is the identity of a stream's tracks on a tape. Adding a name to its
@@ -10859,7 +11062,7 @@ ordinary case. A choice that changes what a client may rely on is not a fact of 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795942960">wire_weaver 0.6.0 · 91b8126 · built 2026-11-29 09:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

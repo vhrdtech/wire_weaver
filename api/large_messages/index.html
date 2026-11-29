@@ -16,7 +16,7 @@
       
       
       
-        <link rel="prev" href="../handlers/">
+        <link rel="prev" href="../shared_handlers/">
       
       
         <link rel="next" href="../optional_items/">
@@ -3165,6 +3165,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3227,6 +3241,60 @@
     
   
   Methods in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../arguments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arguments that evolve
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../constants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constants
 
     
   </span>
@@ -3327,6 +3395,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../keyed_arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keyed arrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../handlers/" class="md-nav__link">
         
   
@@ -3334,7 +3429,34 @@
   <span class="md-ellipsis">
     
   
-  Sync, async and shared handlers
+  Sync and async handlers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../shared_handlers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Shared and exclusive handlers
 
     
   </span>
@@ -3626,7 +3748,61 @@
   <span class="md-ellipsis">
     
   
-  Metadata: effects, claims, pins, labels
+  Effects and the API model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims, pins and labels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tracks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracks: how a stream is recorded
 
     
   </span>
@@ -3654,6 +3830,33 @@
     
   
   Introspection data
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dynamic_client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A tool that knows no API
 
     
   </span>
@@ -10563,6 +10766,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -10623,7 +10840,14 @@ return results that grow with the data.</p>
   <code>LinkSetup</code>, and the transport's receive buffers are sized for it.</li>
 </ul>
 <p>The link's limit is the smaller of the two, and it holds both ways:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">client</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Device</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">max_message_len</span><span class="p">(</span><span class="mi">256</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024</span><span class="p">)).</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nc">Client</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">c</span><span class="p">.</span><span class="nf">in_process_path</span><span class="p">(</span><span class="n">device</span><span class="p">.</span><span class="nf">path</span><span class="p">())</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">        </span><span class="p">.</span><span class="nf">resolver</span><span class="p">(</span><span class="n">tests_common</span><span class="p">::</span><span class="nf">resolver</span><span class="p">())</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">        </span><span class="p">.</span><span class="nf">max_message_len</span><span class="p">(</span><span class="n">host_limit</span><span class="p">)</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="p">})</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="p">.</span><span class="nf">connect</span><span class="p">()</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">.</span><span class="k">await</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;connect&quot;</span><span class="p">)</span>
 </span></code></pre></div>
 <p>On the host, <code>DeviceApiInfo::message_limit()</code> gives a <code>MessageLimit</code> with both limits, <code>agreed()</code> and <code>set_by()</code>. On
 the device, it is <code>DeviceLink::agreed_max_message_len</code>.</p>
@@ -10636,12 +10860,30 @@ hub is still bound by that link.</p>
 <li>A reply over the limit is refused by the device, which answers with <code>ResponseSerFailed</code> at
   <code>err_seq::REPLY_OVER_LIMIT</code>.</li>
 </ul>
-<p>Both reach the caller as <code>Error::MessageTooBig</code>, and its text names both numbers and the side that set the limit:</p>
+<p>Both reach the caller as <code>Error::MessageTooBig</code>. Its text names both numbers and the side that set the limit:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>reply is over the link&#39;s message limit of 16384 bytes, set by the host (device 65536 from its DeviceInfo, host 16384 from ClientConfig::max_message_len)
 </span></code></pre></div>
-<p>Through a <a href="../../advanced/call_context/#errors">local trait</a> the same error is <code>ErrorKind::MessageTooBig</code> (and
-<code>CallError::MessageTooBig</code>), which carries the numbers: <code>error.too_big()</code> gives which message (<code>MessageKind::Request</code>
-or <code>Reply</code>), its length when known and the link's limit, as <code>Bytes&lt;u32&gt;</code>.</p>
+<p>Through a <a href="../../advanced/call_context/#errors">local trait</a> the same error is <code>ErrorKind::MessageTooBig</code> (and <code>CallError::MessageTooBig</code>), which carries the numbers. <code>error.too_big()</code> gives which message it was (<code>MessageKind::Request</code> or <code>Reply</code>), its length when known and the link's limit, as <code>Bytes&lt;u32&gt;</code>. The test checks both forms:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#[track_caller]</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">assert_over_limit</span><span class="p">(</span><span class="n">error</span><span class="p">:</span><span class="w"> </span><span class="nc">Error</span><span class="p">,</span><span class="w"> </span><span class="n">side</span><span class="p">:</span><span class="w"> </span><span class="nc">MessageKind</span><span class="p">,</span><span class="w"> </span><span class="n">set_by</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="n">device</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="n">host</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">error</span><span class="p">.</span><span class="nf">to_string</span><span class="p">();</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="c1">// a local trait&#39;s caller sees the same: which message and the link&#39;s limit</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="n">call</span><span class="p">::</span><span class="nc">ErrorKind</span><span class="p">::</span><span class="nc">MessageTooBig</span><span class="p">(</span><span class="n">too_big</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">error</span><span class="p">.</span><span class="nf">call_kind</span><span class="p">()</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">        </span><span class="fm">panic!</span><span class="p">(</span><span class="s">&quot;not MessageTooBig: {:?}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">error</span><span class="p">.</span><span class="nf">call_kind</span><span class="p">());</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="p">};</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">too_big</span><span class="p">.</span><span class="n">message</span><span class="p">,</span><span class="w"> </span><span class="n">side</span><span class="p">);</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">too_big</span><span class="p">.</span><span class="n">limit</span><span class="p">,</span><span class="w"> </span><span class="nc">Bytes</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">device</span><span class="p">.</span><span class="nf">min</span><span class="p">(</span><span class="n">host</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u32</span><span class="p">));</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nc">Error</span><span class="p">::</span><span class="nc">MessageTooBig</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">what</span><span class="p">,</span><span class="w"> </span><span class="n">limit</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">error</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">        </span><span class="fm">panic!</span><span class="p">(</span><span class="s">&quot;not over the limit: {error:?}&quot;</span><span class="p">);</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="p">};</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">what</span><span class="p">,</span><span class="w"> </span><span class="n">side</span><span class="p">);</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">limit</span><span class="p">.</span><span class="nf">set_by</span><span class="p">(),</span><span class="w"> </span><span class="n">set_by</span><span class="p">);</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">((</span><span class="n">limit</span><span class="p">.</span><span class="n">device</span><span class="p">,</span><span class="w"> </span><span class="n">limit</span><span class="p">.</span><span class="n">host</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="n">device</span><span class="p">,</span><span class="w"> </span><span class="n">host</span><span class="p">));</span>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">    </span><span class="fm">assert!</span><span class="p">(</span><span class="n">text</span><span class="p">.</span><span class="nf">contains</span><span class="p">(</span><span class="o">&amp;</span><span class="n">device</span><span class="p">.</span><span class="nf">to_string</span><span class="p">()),</span><span class="w"> </span><span class="s">&quot;{text}&quot;</span><span class="p">);</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">    </span><span class="fm">assert!</span><span class="p">(</span><span class="n">text</span><span class="p">.</span><span class="nf">contains</span><span class="p">(</span><span class="o">&amp;</span><span class="n">host</span><span class="p">.</span><span class="nf">to_string</span><span class="p">()),</span><span class="w"> </span><span class="s">&quot;{text}&quot;</span><span class="p">);</span>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">    </span><span class="fm">assert!</span><span class="p">(</span><span class="n">text</span><span class="p">.</span><span class="nf">contains</span><span class="p">(</span><span class="n">set_by</span><span class="p">),</span><span class="w"> </span><span class="s">&quot;{text}&quot;</span><span class="p">);</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="p">}</span>
+</span></code></pre></div>
 <p>Raise the smaller limit, or better, stop sending the result as one message, see <a href="#result-sets">Result sets</a>.</p>
 <h2 id="replies-longer-than-the-scratch-buffer">Replies longer than the scratch buffer<a class="headerlink" href="#replies-longer-than-the-scratch-buffer" title="Permanent link">&para;</a></h2>
 <p>A <code>no_alloc</code> server writes a reply into the fixed <code>scratch</code> buffer given to <code>ww_device::Server</code>, so that buffer also
@@ -10666,48 +10908,74 @@ other call on the connection while it is sent, and the limit is hit one day in p
 it, and both keep each message small.</p>
 <h3 id="a-stream-of-rows">A stream of rows<a class="headerlink" href="#a-stream-of-rows" title="Permanent link">&para;</a></h3>
 <p>A <a href="../streams/#stream-functions">stream function</a> takes the query as arguments, and each item is one row:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#[ww_trait]</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Archive</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="sd">/// Rows matching `filter`, closed by the device after the last one.</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="cp">#[stream(Reading&lt;&#39;i&gt;)]</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">scan</span><span class="p">(</span><span class="n">filter</span><span class="p">:</span><span class="w"> </span><span class="nc">Filter</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">);</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#[ww_api_root]</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="cp">#[effect(edit)]</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Archive</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="sd">/// `rows` rows in one reply.</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">table</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span><span class="w"> </span><span class="nc">RowCount</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">Reading</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="sd">/// Same as `table`, answered later.</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">table_later</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span><span class="w"> </span><span class="nc">RowCount</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">Reading</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="sd">/// The rows of the last `table` call.</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">last_table</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">Reading</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">);</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="sd">/// `rows` rows, one item each, closed by the device after the last one.</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">    </span><span class="cp">#[stream(Reading&lt;&#39;i&gt;)]</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">scan</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span><span class="w"> </span><span class="nc">RowCount</span><span class="p">);</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">    </span><span class="sd">/// Up to `limit` of `rows` rows from `cursor` on, from the start without one.</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">page</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span><span class="w"> </span><span class="nc">RowCount</span><span class="p">,</span><span class="w"> </span><span class="n">cursor</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">Cursor</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">limit</span><span class="p">:</span><span class="w"> </span><span class="nc">RowCount</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Page</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The device sends the rows after the open is answered, then closes the stream:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// in the event loop: what the device sends before the open is answered doesn&#39;t reach the handle</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">for</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">rows</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="n">api_impl</span><span class="p">::</span><span class="nf">stream_data_ser</span><span class="p">().</span><span class="nf">scan_send</span><span class="p">(</span><span class="o">&amp;</span><span class="n">row</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">}</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">api_impl</span><span class="p">::</span><span class="nf">stream_data_ser</span><span class="p">().</span><span class="nf">scan_sideband_send</span><span class="p">(</span><span class="nc">StreamSideband</span><span class="p">::</span><span class="nc">Close</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">send</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api_impl</span><span class="p">::</span><span class="nf">stream_data_ser</span><span class="p">();</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">for</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">from</span><span class="o">..</span><span class="n">to</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="n">send</span><span class="p">.</span><span class="nf">scan_send</span><span class="p">(</span><span class="o">&amp;</span><span class="nf">row</span><span class="p">(</span><span class="n">id</span><span class="p">),</span><span class="w"> </span><span class="n">out</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;row sent&quot;</span><span class="p">);</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="p">}</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">send</span><span class="p">.</span><span class="nf">scan_sideband_send</span><span class="p">(</span><span class="nc">StreamSideband</span><span class="p">::</span><span class="nc">Close</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">)</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;close sent&quot;</span><span class="p">);</span>
 </span></code></pre></div>
 <p>On the host, the end of the result is the end of the stream. A plain <code>Stream</code> shows the device's <code>Close</code> to <code>recv_any()</code>
 as <code>Sideband(Close)</code>. The <a href="../../advanced/in_process/">local trait</a> maps the stream form to an <code>ItemStream</code>, which simply ends
 there, so a local implementation and the client look the same to a call site:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">archive</span><span class="p">.</span><span class="nf">scan</span><span class="p">(</span><span class="o">&amp;</span><span class="nc">CallContext</span><span class="p">::</span><span class="nf">local</span><span class="p">(),</span><span class="w"> </span><span class="n">filter</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="c1">// ItemStream&lt;ReadingOwned&gt;</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">row</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rows</span><span class="p">.</span><span class="nf">next</span><span class="p">().</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nf">show</span><span class="p">(</span><span class="n">row</span><span class="o">?</span><span class="p">);</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">scan_all</span><span class="p">(</span><span class="n">results</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">impl</span><span class="w"> </span><span class="nc">Results</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">stream</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">results</span><span class="p">.</span><span class="nf">scan</span><span class="p">(</span><span class="o">&amp;</span><span class="nc">CallContext</span><span class="p">::</span><span class="nf">local</span><span class="p">(),</span><span class="w"> </span><span class="nf">rows</span><span class="p">(</span><span class="n">n</span><span class="p">)).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">seen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">item</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stream</span><span class="p">.</span><span class="nf">next</span><span class="p">().</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">        </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">item</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="nf">row</span><span class="p">(</span><span class="n">seen</span><span class="p">));</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">        </span><span class="n">seen</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">    </span><span class="n">seen</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>A plain stream doesn't promise delivery: a lost row is gone unnoticed, and the host drops items beyond
 <code>ClientConfig::stream_queue_bytes</code>. A result that must arrive whole is a <a href="../counted_streams/">counted or reliable
 stream</a>, or pages.</p>
 <h3 id="pages-with-a-cursor">Pages with a cursor<a class="headerlink" href="#pages-with-a-cursor" title="Permanent link">&para;</a></h3>
-<p>A method takes a cursor and answers with a page and the next cursor:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="cp">#[ww_trait]</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Archive</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="sd">/// Up to `limit` rows from `cursor` on, from the start without one.</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="cp">#[effect(read)]</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">page</span><span class="p">(</span><span class="n">filter</span><span class="p">:</span><span class="w"> </span><span class="nc">Filter</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">cursor</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">Cursor</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">limit</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Row</span><span class="p">,</span><span class="w"> </span><span class="nc">One</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Page</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">;</span>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="p">}</span>
-</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>
-</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Page</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">rows</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">Reading</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">,</span>
-</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="sd">/// Where the next page starts, None on the last one.</span>
-</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">next</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">Cursor</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="p">}</span>
+<p>A method takes a cursor and answers with a page and the next cursor. The <code>page</code> method of the test API is the last one of the trait above, and its result is this struct:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="sd">/// A part of a result set: `next` is where the next page starts, None on the last one.</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="cp">#[derive_shrink_wrap(owned(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), derive(Debug, PartialEq, Eq, Clone))]</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Page</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">rows</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">Reading</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">,</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">next</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">Cursor</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The host calls it until <code>next</code> is <code>None</code>. Each page is an ordinary reply, so calls from other tasks run between pages.
-A cursor costs the device nothing between calls and needs no open stream, which fits a device that serves many hosts
+<p>The host calls it until <code>next</code> is <code>None</code>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="sd">/// All rows through pages of 50, each fits the smallest limit here.</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">page_all</span><span class="p">(</span><span class="n">results</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">impl</span><span class="w"> </span><span class="nc">Results</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="nc">ReadingOwned</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="k">mut</span><span class="w"> </span><span class="n">all</span><span class="p">,</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">cursor</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="fm">vec!</span><span class="p">[],</span><span class="w"> </span><span class="nb">None</span><span class="p">);</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">page</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">results</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">            </span><span class="p">.</span><span class="nf">page</span><span class="p">(</span><span class="o">&amp;</span><span class="nc">CallContext</span><span class="p">::</span><span class="nf">local</span><span class="p">(),</span><span class="w"> </span><span class="nf">rows</span><span class="p">(</span><span class="n">n</span><span class="p">),</span><span class="w"> </span><span class="n">cursor</span><span class="p">,</span><span class="w"> </span><span class="nf">rows</span><span class="p">(</span><span class="mi">50</span><span class="p">))</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">            </span><span class="p">.</span><span class="k">await</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">            </span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">        </span><span class="n">all</span><span class="p">.</span><span class="nf">extend</span><span class="p">(</span><span class="n">page</span><span class="p">.</span><span class="n">rows</span><span class="p">);</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">        </span><span class="n">cursor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">page</span><span class="p">.</span><span class="n">next</span><span class="p">;</span>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">cursor</span><span class="p">.</span><span class="nf">is_none</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">all</span><span class="p">;</span>
+</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>Each page is an ordinary reply, so calls from other tasks run between pages. A cursor costs the device nothing between calls and needs no open stream, which fits a device that serves many hosts
 or loses its link. Pick a page length well under the link's limit.</p>
 <p><code>tests/large_messages</code> has all of this in working code: a long reply through each path, both over-limit errors, 10 000
 rows as a stream and paging, with one generic call site run on the client and on a local implementation.</p>
@@ -10761,7 +11029,7 @@ longer fits. <code>DeviceLink</code> keeps who is connected for each session:</p
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../handlers/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Sync, async and shared handlers">
+          <a href="../shared_handlers/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Shared and exclusive handlers">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -10771,7 +11039,7 @@ longer fits. <code>DeviceLink</code> keeps who is connected for each session:</p
                 Previous
               </span>
               <div class="md-ellipsis">
-                Sync, async and shared handlers
+                Shared and exclusive handlers
               </div>
             </div>
           </a>
@@ -10810,7 +11078,7 @@ longer fits. <code>DeviceLink</code> keeps who is connected for each session:</p
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795942960">wire_weaver 0.6.0 · 91b8126 · built 2026-11-29 09:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

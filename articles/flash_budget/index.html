@@ -3155,6 +3155,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3214,6 +3228,60 @@
     
   
   Methods in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/arguments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arguments that evolve
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/constants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constants
 
     
   </span>
@@ -3314,6 +3382,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/keyed_arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keyed arrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/handlers/" class="md-nav__link">
         
   
@@ -3321,7 +3416,34 @@
   <span class="md-ellipsis">
     
   
-  Sync, async and shared handlers
+  Sync and async handlers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/shared_handlers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Shared and exclusive handlers
 
     
   </span>
@@ -3483,7 +3605,61 @@
   <span class="md-ellipsis">
     
   
-  Metadata: effects, claims, pins, labels
+  Effects and the API model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims, pins and labels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/tracks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracks: how a stream is recorded
 
     
   </span>
@@ -3511,6 +3687,33 @@
     
   
   Introspection data
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/dynamic_client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A tool that knows no API
 
     
   </span>
@@ -10590,7 +10793,7 @@ own.</figcaption>
 reply takes. The dispatcher then has one arm for each resource. An arm decodes that resource's argument or value,
 calls your <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> and passes the result on to shared code. The serdes is paid once for each type, however many
 resources use that type.</p>
-<p>The measured servers are small APIs in <a aria-describedby="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/tests/flash_budget_api/src/lib.rs"><code>tests/flash_budget_api/src/lib.rs</code></a>. <code>Floor</code> is the server of one method.
+<p>The measured servers are small APIs in <a aria-describedby="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/tests/flash_budget_api/src/lib.rs"><code>tests/flash_budget_api/src/lib.rs</code></a>. <code>Floor</code> is the server of one method.
 <code>Base</code> has two resources of each kind, and <code>BaseOnly</code> serves just that level:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// What any server costs: one method.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[ww_api_root]</span>
@@ -10778,7 +10981,7 @@ is off unless you turn it on, except in <code>std</code> builds. The measurement
   <a href="../../nomicon/flash_plumbing/">Reader and writer code</a>: what each change saved.</li>
 <li><a href="../units_budget/">What <code>Fixed</code> costs on a microcontroller</a>: the same question for typed numbers.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-dispatcher-660001" role="tooltip"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler.</div><div class="vz-card vz-card-term" id="vz-card-term-serdes-be68e7" role="tooltip"><strong>serdes</strong>: The code that serializes and deserializes a type: what writes it into bytes and reads it back.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/tests/flash_budget_api/src/lib.rs">tests/flash_budget_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! APIs of the flash budget of a server (TEST-30, `examples_mcu/fw_budget --flash`, `just flash-budget`).</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-dispatcher-660001" role="tooltip"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler.</div><div class="vz-card vz-card-term" id="vz-card-term-serdes-be68e7" role="tooltip"><strong>serdes</strong>: The code that serializes and deserializes a type: what writes it into bytes and reads it back.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/tests/flash_budget_api/src/lib.rs">tests/flash_budget_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! APIs of the flash budget of a server (TEST-30, `examples_mcu/fw_budget --flash`, `just flash-budget`).</span>
 <span class="sd">//!</span>
 <span class="sd">//! Each root is built into its own server bin in `examples_mcu/mcu_qemu` (`qemu-flash-*`), and the budget is the</span>
 <span class="sd">//! difference between their sizes:</span>
@@ -10794,7 +10997,7 @@ is off unless you turn it on, except in <code>std</code> builds. The measurement
 <span class="sd">//! - `MaxLenBounds8` / `MaxLenBounds16` (SW-72): read-write properties of `MaxLen&lt;&amp;&#39;i str, N&gt;`, each resource a</span>
 <span class="sd">//!   different bound, as a real API&#39;s bounded strings and lists rarely share one `N`.</span>
 <span class="sd">//! - `Globals8` / `Globals16` (SRV-53): [Base] and 8 or 16 traits of one method each (`GlobalTraitN`), served with</span>
-</code></pre></div></div><div class="vz-card-more">690 more lines in the source</div><div class="vz-card-where">tests/flash_budget_api/src/lib.rs:1-706</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/tests/flash_budget_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
+</code></pre></div></div><div class="vz-card-more">690 more lines in the source</div><div class="vz-card-where">tests/flash_budget_api/src/lib.rs:1-706</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/tests/flash_budget_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
 
 
 
@@ -10887,7 +11090,7 @@ is off unless you turn it on, except in <code>std</code> builds. The measurement
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795942960">wire_weaver 0.6.0 · 91b8126 · built 2026-11-29 09:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

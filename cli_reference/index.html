@@ -3155,6 +3155,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3214,6 +3228,60 @@
     
   
   Methods in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/arguments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arguments that evolve
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/constants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constants
 
     
   </span>
@@ -3314,6 +3382,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../api/keyed_arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keyed arrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../api/handlers/" class="md-nav__link">
         
   
@@ -3321,7 +3416,34 @@
   <span class="md-ellipsis">
     
   
-  Sync, async and shared handlers
+  Sync and async handlers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/shared_handlers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Shared and exclusive handlers
 
     
   </span>
@@ -3483,7 +3605,61 @@
   <span class="md-ellipsis">
     
   
-  Metadata: effects, claims, pins, labels
+  Effects and the API model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims, pins and labels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/tracks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracks: how a stream is recorded
 
     
   </span>
@@ -3511,6 +3687,33 @@
     
   
   Introspection data
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/dynamic_client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A tool that knows no API
 
     
   </span>
@@ -11244,7 +11447,7 @@ hash. Traits and types a device leaves out of its introspection data because the
 </span></code></pre></div>
 <p><code>impl name[]: crate::Trait</code> is a nested trait (<code>[]</code> marking an array of them), properties show their access
 (<code>const</code>, <code>ro</code>, <code>rw</code>, <code>wo</code>) and whether they are observable, <code>stream</code> is device-to-host and <code>sink</code> host-to-device.
-The values of <a href="../api/properties/#const-items"><code>const</code> items</a> outside of arrays of traits are read from the device
+The values of <a href="../api/constants/"><code>const</code> items</a> outside of arrays of traits are read from the device
 and shown after their type, <code>const property SERIAL: String = "E661A410"</code> (byte vectors as hex, struct and enum names
 left out); <code>--no-values</code> skips the reads.</p>
 <p>An <a href="../std_library/units_in_tools/#a-fixed-in-ww"><code>exact_units::Fixed</code></a> shows what its numbers are in
@@ -11348,7 +11551,7 @@ options, so pass the same ones the <code>ww_codegen!</code> call uses:</p>
 <tr>
 <td><code>--receiver-model &lt;M&gt;</code></td>
 <td></td>
-<td>Which items run side by side through <code>&amp;self</code> handlers, the rest <code>&amp;mut self</code>, see <a href="../api/handlers/#shared-and-exclusive-handlers">shared and exclusive handlers</a></td>
+<td>Which items run side by side through <code>&amp;self</code> handlers, the rest <code>&amp;mut self</code>, see <a href="../api/shared_handlers/">shared and exclusive handlers</a></td>
 </tr>
 <tr>
 <td><code>--alloc</code></td>
@@ -11368,7 +11571,7 @@ options, so pass the same ones the <code>ww_codegen!</code> call uses:</p>
 <tr>
 <td><code>--const-model &lt;M&gt;</code></td>
 <td></td>
-<td><code>BOARD=fn</code> and the like: <code>const</code> items fixed at boot or link time, see <a href="../api/properties/#const-items">const items</a></td>
+<td><code>BOARD=fn</code> and the like: <code>const</code> items fixed at boot or link time, see <a href="../api/constants/">constants</a></td>
 </tr>
 <tr>
 <td><code>--medium &lt;Type&gt;</code></td>
@@ -12664,7 +12867,7 @@ is. <code>--json</code> output is not affected: JSON's own string escaping alrea
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795942960">wire_weaver 0.6.0 · 91b8126 · built 2026-11-29 09:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

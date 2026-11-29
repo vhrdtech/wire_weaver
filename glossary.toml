@@ -57,7 +57,7 @@ chapter = "../std_library/ww_dfu/"
 name = "claim"
 forms = ["claims"]
 short = "A host's exclusive hold on a resource of a device, so that only one script drives it at a time."
-chapter = "../api/metadata/"
+chapter = "../api/claims/"
 
 [[term]]
 name = "client"
@@ -76,6 +76,12 @@ name = "common error"
 forms = ["common errors"]
 short = "One of the errors every device shares, such as `Busy`, `InUse` or `WrongState`: any item can return it without an error type of its own."
 chapter = "../basic/errors/"
+
+[[term]]
+name = "constant"
+forms = ["constants"]
+short = "An item declared with `const` in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection."
+chapter = "../api/constants/"
 
 [[term]]
 name = "conformance corpus"
@@ -138,6 +144,11 @@ name = "discriminant"
 forms = ["discriminants"]
 short = "The number of an enum's variant on the wire, in as many bits as the enum's `ww_repr` says; variants are numbered from 0 in declaration order."
 chapter = "../basic/structs_and_enums/"
+
+[[term]]
+name = "dynamic client"
+short = "A client that learns a device's API from its introspection data at run time, instead of from code generated at build time."
+chapter = "../api/dynamic_client/"
 
 [[term]]
 name = "dispatcher"
@@ -357,6 +368,12 @@ short = "How much a page assumes: Basic, Advanced or Nomicon, shown by the badge
 chapter = "../intro/reading/"
 
 [[term]]
+name = "resource"
+forms = ["resources"]
+short = "Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait."
+chapter = "../basic/properties/"
+
+[[term]]
 name = "recorder"
 forms = ["recorders"]
 short = "A device that logs its own streams to a card or flash chip."
@@ -508,6 +525,18 @@ name = "wire line"
 forms = ["wire lines"]
 short = "A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several."
 chapter = "../evolution/versions/"
+
+[[term]]
+name = "key"
+forms = ["keys"]
+short = "A value that identifies an element of a keyed array whatever index the device gave it, such as a flow's protocol and endpoints."
+chapter = "../api/keyed_arrays/"
+
+[[term]]
+name = "keyed array"
+forms = ["keyed arrays"]
+short = "An array of resources whose elements a host also finds by a key, declared with `keyed!` after the array."
+chapter = "../api/keyed_arrays/"
 
 [[term]]
 name = "facade"

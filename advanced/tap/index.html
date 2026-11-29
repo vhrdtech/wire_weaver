@@ -3163,6 +3163,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3225,6 +3239,60 @@
     
   
   Methods in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/arguments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arguments that evolve
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/constants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constants
 
     
   </span>
@@ -3325,6 +3393,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/keyed_arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keyed arrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/handlers/" class="md-nav__link">
         
   
@@ -3332,7 +3427,34 @@
   <span class="md-ellipsis">
     
   
-  Sync, async and shared handlers
+  Sync and async handlers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/shared_handlers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Shared and exclusive handlers
 
     
   </span>
@@ -3494,7 +3616,61 @@
   <span class="md-ellipsis">
     
   
-  Metadata: effects, claims, pins, labels
+  Effects and the API model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims, pins and labels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/tracks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracks: how a stream is recorded
 
     
   </span>
@@ -3522,6 +3698,33 @@
     
   
   Introspection data
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/dynamic_client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A tool that knows no API
 
     
   </span>
@@ -10554,7 +10757,7 @@
 the framer or back, and the events the bytes don't show, such as connected and disconnected. A capture tool
 implements the tap and stores what it gets. WireWeaver has no recorder of its own; it only calls the tap.</p>
 <h2 id="a-tap-of-your-own">A tap of your own<a class="headerlink" href="#a-tap-of-your-own" title="Permanent link">&para;</a></h2>
-<p>A tap is the trait <a aria-describedby="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/ww_tap/src/lib.rs#L28-L45"><code>ww_tap::Tap</code></a> of the crate <code>ww_tap</code>, <code>no_std</code>. This one writes a line per record:</p>
+<p>A tap is the trait <a aria-describedby="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/ww_tap/src/lib.rs#L28-L45"><code>ww_tap::Tap</code></a> of the crate <code>ww_tap</code>, <code>no_std</code>. This one writes a line per record:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Writes a line per record into a shared text.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">PrintTap</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">out</span><span class="p">:</span><span class="w"> </span><span class="nc">Arc</span><span class="o">&lt;</span><span class="nc">Mutex</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;&gt;</span><span class="p">,</span>
@@ -10597,7 +10800,7 @@ implements the tap and stores what it gets. WireWeaver has no recorder of its ow
 </span><span id="__span-0-40"><a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a><span class="w">    </span><span class="nc">TapSource</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="k">move</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">Box</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">PrintTap</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">out</span><span class="p">:</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="nf">clone</span><span class="p">()</span><span class="w"> </span><span class="p">}))</span>
 </span><span id="__span-0-41"><a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The host's client takes a <a aria-describedby="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/wire_weaver_client/src/tap/mod.rs#L20-L20"><code>wire_weaver_client::tap::TapSource</code></a> in its config and makes a tap for each link it opens:</p>
+<p>The host's client takes a <a aria-describedby="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/wire_weaver_client/src/tap/mod.rs#L20-L20"><code>wire_weaver_client::tap::TapSource</code></a> in its config and makes a tap for each link it opens:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Thermometer</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">c</span><span class="p">.</span><span class="nf">in_process_path</span><span class="p">(</span><span class="n">path</span><span class="p">.</span><span class="nf">to_owned</span><span class="p">())</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">        </span><span class="p">.</span><span class="nf">no_ww_usb</span><span class="p">()</span>
@@ -10692,9 +10895,9 @@ PC, without the device.</p>
 <p>Live records and saved blocks go through the same code, so a capture decodes exactly as the live session did. On USB,
 the frame counter of <a href="../usb_inside/#a-frame-counter-for-diagnostics">USB inside</a> adds lost and repeated packets to the
 statistics.</p>
-<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/ww_tap/src/lib.rs#L28-L45">trait ww_tap::Tap</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Tap</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Where a transport reports what crosses the link it serves; one per link, see the crate docs.</p></div><div class="vz-card-where">ww_tap/src/lib.rs:28</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/ww_tap/src/lib.rs#L28-L45">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/ww_tap/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/wire_weaver_client/src/tap/mod.rs#L20-L20">struct wire_weaver_client::tap::TapSource</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">TapSource</span><span class="p">(</span><span class="n">Arc</span><span class="o">&lt;</span><span class="n">Source</span><span class="o">&gt;</span><span class="p">);</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Makes the <a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/ww_tap/src/lib.rs#L28-L45">Tap</a> of each link a client opens, <a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/wire_weaver_client/src/config.rs#L1028-L1032">ClientConfig::tap</a>.</p></div><div class="vz-card-where">wire_weaver_client/src/tap/mod.rs:20</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/wire_weaver_client/src/tap/mod.rs#L20-L20">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/wire_weaver_client/src/tap/mod.rs">File on GitHub</a></div></div></div>
+<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/ww_tap/src/lib.rs#L28-L45">trait ww_tap::Tap</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Tap</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Where a transport reports what crosses the link it serves; one per link, see the crate docs.</p></div><div class="vz-card-where">ww_tap/src/lib.rs:28</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/ww_tap/src/lib.rs#L28-L45">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/ww_tap/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/wire_weaver_client/src/tap/mod.rs#L20-L20">struct wire_weaver_client::tap::TapSource</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">TapSource</span><span class="p">(</span><span class="n">Arc</span><span class="o">&lt;</span><span class="n">Source</span><span class="o">&gt;</span><span class="p">);</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Makes the <a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/ww_tap/src/lib.rs#L28-L45">Tap</a> of each link a client opens, <a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/wire_weaver_client/src/config.rs#L1028-L1032">ClientConfig::tap</a>.</p></div><div class="vz-card-where">wire_weaver_client/src/tap/mod.rs:20</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/wire_weaver_client/src/tap/mod.rs#L20-L20">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/wire_weaver_client/src/tap/mod.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10787,7 +10990,7 @@ statistics.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795942960">wire_weaver 0.6.0 · 91b8126 · built 2026-11-29 09:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

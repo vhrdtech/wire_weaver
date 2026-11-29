@@ -3291,6 +3291,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3350,6 +3364,60 @@
     
   
   Methods in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/arguments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arguments that evolve
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/constants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constants
 
     
   </span>
@@ -3450,6 +3518,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/keyed_arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keyed arrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/handlers/" class="md-nav__link">
         
   
@@ -3457,7 +3552,34 @@
   <span class="md-ellipsis">
     
   
-  Sync, async and shared handlers
+  Sync and async handlers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/shared_handlers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Shared and exclusive handlers
 
     
   </span>
@@ -3619,7 +3741,61 @@
   <span class="md-ellipsis">
     
   
-  Metadata: effects, claims, pins, labels
+  Effects and the API model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims, pins and labels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/tracks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracks: how a stream is recorded
 
     
   </span>
@@ -3647,6 +3823,33 @@
     
   
   Introspection data
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/dynamic_client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A tool that knows no API
 
     
   </span>
@@ -10572,7 +10775,7 @@ chapter shows how a client reaches such a server, and why a serial line is not a
 </tbody>
 </table>
 <p>The three targets need the <code>byte_stream</code> feature of <code>wire_weaver_client</code>. The example
-<a aria-describedby="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky/examples/byte_stream.rs"><code>examples/blinky/examples/byte_stream.rs</code></a> uses the first two. A TCP server is selected by its address:</p>
+<a aria-describedby="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/blinky/examples/byte_stream.rs"><code>examples/blinky/examples/byte_stream.rs</code></a> uses the first two. A TCP server is selected by its address:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">tcp</span><span class="p">(</span><span class="n">addr</span><span class="p">.</span><span class="nf">clone</span><span class="p">()).</span><span class="nf">no_ww_usb</span><span class="p">())</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">connect</span><span class="p">()</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="o">?</span>
@@ -10646,7 +10849,7 @@ with <code>command()</code>.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <p><a href="../../transport/byte_streams/">Byte streams in depth</a> covers the framing options of the listener and what a handler
 learns about its peer.</p>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky/examples/byte_stream.rs">examples/blinky/examples/byte_stream.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Blinks a device served by a host server over a byte stream: TCP, or a command&#39;s stdin and stdout.</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/blinky/examples/byte_stream.rs">examples/blinky/examples/byte_stream.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Blinks a device served by a host server over a byte stream: TCP, or a command&#39;s stdin and stdout.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p blinky --features byte_stream --example blinky_byte_stream -- tcp 10.0.0.7:7700`, or</span>
 <span class="sd">//! `-- command ssh nas blinky-service --stdio` to run the server through ssh.</span>
@@ -10662,7 +10865,7 @@ learns about its peer.</p>
 <span class="w">    </span><span class="sd">/// The service of the server to ask for; the server&#39;s default API when left out</span>
 <span class="w">    </span><span class="cp">#[arg(long, global = true)]</span>
 <span class="w">    </span><span class="n">service</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;</span><span class="p">,</span>
-</code></pre></div></div><div class="vz-card-more">38 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/byte_stream.rs:1-54</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/blinky/examples/byte_stream.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">38 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/byte_stream.rs:1-54</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/blinky/examples/byte_stream.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10755,7 +10958,7 @@ learns about its peer.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795942960">wire_weaver 0.6.0 · 91b8126 · built 2026-11-29 09:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

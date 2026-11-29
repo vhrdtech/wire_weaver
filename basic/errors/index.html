@@ -3324,6 +3324,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3383,6 +3397,60 @@
     
   
   Methods in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/arguments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arguments that evolve
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/constants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constants
 
     
   </span>
@@ -3483,6 +3551,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/keyed_arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keyed arrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/handlers/" class="md-nav__link">
         
   
@@ -3490,7 +3585,34 @@
   <span class="md-ellipsis">
     
   
-  Sync, async and shared handlers
+  Sync and async handlers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/shared_handlers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Shared and exclusive handlers
 
     
   </span>
@@ -3652,7 +3774,61 @@
   <span class="md-ellipsis">
     
   
-  Metadata: effects, claims, pins, labels
+  Effects and the API model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims, pins and labels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/tracks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracks: how a stream is recorded
 
     
   </span>
@@ -3680,6 +3856,33 @@
     
   
   Introspection data
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/dynamic_client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A tool that knows no API
 
     
   </span>
@@ -10606,8 +10809,8 @@ load than its limit allows, and a test script that drives it must learn why it r
 bench supply an error type of its own, returns it from the device, and handles it in Rust, in <code>ww</code> and in Python. It
 also shows the <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> that every item can return without a type of its own.</p>
 <p>The chapter uses the bench supply example in three crates. <code>bench_supply_api</code> holds the API in
-<a aria-describedby="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply_api/src/lib.rs"><code>examples/bench_supply_api/src/lib.rs</code></a>, and <code>bench_supply</code> holds the device simulated on your PC, in
-<a aria-describedby="vz-card-file-examples-bench-supply-src-lib-rs-d4a90b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-src-lib-rs-d4a90b" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply/src/lib.rs"><code>examples/bench_supply/src/lib.rs</code></a>, and the host programs. Start the simulated device in a terminal of its own,
+<a aria-describedby="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply_api/src/lib.rs"><code>examples/bench_supply_api/src/lib.rs</code></a>, and <code>bench_supply</code> holds the device simulated on your PC, in
+<a aria-describedby="vz-card-file-examples-bench-supply-src-lib-rs-d4a90b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-src-lib-rs-d4a90b" href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply/src/lib.rs"><code>examples/bench_supply/src/lib.rs</code></a>, and the host programs. Start the simulated device in a terminal of its own,
 and leave it running while you read:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>bench_supply<span class="w"> </span>--example<span class="w"> </span>bench_supply_sim
 </span></code></pre></div>
@@ -10619,10 +10822,11 @@ inputs in <a href="../channels/">Channels</a>:</p>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="cp">#[effect(edit)]</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">BenchSupply</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="sd">/// The output channels, 0-based on the wire.</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="cp">#[label(</span><span class="s">&quot;CH1, left terminals&quot;</span><span class="cp">, </span><span class="s">&quot;CH2, right terminals&quot;</span><span class="cp">)]</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">channel</span><span class="p">[]:</span><span class="w"> </span><span class="nc">Channel</span><span class="p">);</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">}</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="sd">/// The output channels, 0-based on the wire. A script claims one to drive it alone.</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="cp">#[claim(exclusive)]</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="cp">#[label(</span><span class="s">&quot;CH1, left terminals&quot;</span><span class="cp">, </span><span class="s">&quot;CH2, right terminals&quot;</span><span class="cp">)]</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">channel</span><span class="p">[]:</span><span class="w"> </span><span class="nc">Channel</span><span class="p">);</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Each channel has a voltage limit and a current limit, what it measures at its terminals, and a switch for its
 output:</p>
@@ -10761,32 +10965,26 @@ in the simulated device checks both refusals before it switches the output on:</
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RpcResult</span><span class="o">&lt;</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="nc">Error</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="nc">OutputError</span><span class="o">&gt;&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">Self</span><span class="p">::</span><span class="nf">channel</span><span class="p">(</span><span class="n">index_chain</span><span class="p">);</span>
 </span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="o">!</span><span class="n">on</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">channels</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">output_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">channels</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">measured</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Measurement</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">            </span><span class="n">voltage</span><span class="p">:</span><span class="w"> </span><span class="nc">Voltage</span><span class="p">::</span><span class="nf">bounded</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">            </span><span class="n">current</span><span class="p">:</span><span class="w"> </span><span class="nc">Current</span><span class="p">::</span><span class="nf">bounded</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
-</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">        </span><span class="p">};</span>
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_channel_output_on</span><span class="p">(</span><span class="n">index_chain</span><span class="p">);</span>
-</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_channel_measured</span><span class="p">(</span><span class="n">index_chain</span><span class="p">);</span>
-</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nc">Ready</span><span class="p">(</span><span class="nb">Ok</span><span class="p">(()));</span>
-</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">channel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">channels</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
-</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">channel</span><span class="p">.</span><span class="n">voltage_limit</span><span class="p">.</span><span class="nf">get</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nc">Ready</span><span class="p">(</span><span class="nb">Err</span><span class="p">(</span><span class="nc">OutputError</span><span class="p">::</span><span class="nc">NoVoltageSet</span><span class="p">.</span><span class="nf">into</span><span class="p">()));</span>
-</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">would_draw</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">channel</span><span class="p">.</span><span class="nf">would_draw</span><span class="p">(</span><span class="no">LOAD_OHM</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
-</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">would_draw</span><span class="p">.</span><span class="nf">get</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">channel</span><span class="p">.</span><span class="n">current_limit</span><span class="p">.</span><span class="nf">get</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nc">Ready</span><span class="p">(</span><span class="nb">Err</span><span class="p">(</span><span class="nc">OutputError</span><span class="p">::</span><span class="nc">OverCurrent</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">would_draw</span><span class="w"> </span><span class="p">}.</span><span class="nf">into</span><span class="p">()));</span>
-</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">channels</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">output_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
-</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">channels</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">measured</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Measurement</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="w">        </span><span class="n">voltage</span><span class="p">:</span><span class="w"> </span><span class="n">channel</span><span class="p">.</span><span class="n">voltage_limit</span><span class="p">,</span>
-</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="w">        </span><span class="n">current</span><span class="p">:</span><span class="w"> </span><span class="n">would_draw</span><span class="p">,</span>
-</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="w">    </span><span class="p">};</span>
-</span><span id="__span-4-31"><a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_channel_output_on</span><span class="p">(</span><span class="n">index_chain</span><span class="p">);</span>
-</span><span id="__span-4-32"><a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_channel_measured</span><span class="p">(</span><span class="n">index_chain</span><span class="p">);</span>
-</span><span id="__span-4-33"><a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a><span class="w">    </span><span class="nc">Ready</span><span class="p">(</span><span class="nb">Ok</span><span class="p">(()))</span>
-</span><span id="__span-4-34"><a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a><span class="p">}</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="nf">switch_off</span><span class="p">(</span><span class="n">index_chain</span><span class="p">);</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nc">Ready</span><span class="p">(</span><span class="nb">Ok</span><span class="p">(()));</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">channel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">channels</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">channel</span><span class="p">.</span><span class="n">voltage_limit</span><span class="p">.</span><span class="nf">get</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nc">Ready</span><span class="p">(</span><span class="nb">Err</span><span class="p">(</span><span class="nc">OutputError</span><span class="p">::</span><span class="nc">NoVoltageSet</span><span class="p">.</span><span class="nf">into</span><span class="p">()));</span>
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">would_draw</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">channel</span><span class="p">.</span><span class="nf">would_draw</span><span class="p">(</span><span class="no">LOAD_OHM</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
+</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">would_draw</span><span class="p">.</span><span class="nf">get</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">channel</span><span class="p">.</span><span class="n">current_limit</span><span class="p">.</span><span class="nf">get</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nc">Ready</span><span class="p">(</span><span class="nb">Err</span><span class="p">(</span><span class="nc">OutputError</span><span class="p">::</span><span class="nc">OverCurrent</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">would_draw</span><span class="w"> </span><span class="p">}.</span><span class="nf">into</span><span class="p">()));</span>
+</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">channels</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">output_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">channels</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">measured</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Measurement</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="w">        </span><span class="n">voltage</span><span class="p">:</span><span class="w"> </span><span class="n">channel</span><span class="p">.</span><span class="n">voltage_limit</span><span class="p">,</span>
+</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="w">        </span><span class="n">current</span><span class="p">:</span><span class="w"> </span><span class="n">would_draw</span><span class="p">,</span>
+</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="w">    </span><span class="p">};</span>
+</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_channel_output_on</span><span class="p">(</span><span class="n">index_chain</span><span class="p">);</span>
+</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_channel_measured</span><span class="p">(</span><span class="n">index_chain</span><span class="p">);</span>
+</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="w">    </span><span class="nc">Ready</span><span class="p">(</span><span class="nb">Ok</span><span class="p">(()))</span>
+</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>OutputError::NoVoltageSet.into()</code> turns the API's error into <code>wire_weaver::Error::Api</code>, through the <code>api_error!</code>
 line. <code>Ready(..)</code> answers the call at once, as in <a href="../methods/">Methods</a>. Turning the output off never fails, and the
@@ -10835,7 +11033,7 @@ and a variant of the API's own enum when it has.</p>
 </span></code></pre></div>
 <p><code>Unimplemented</code> is the fourth case: the device has no code for the item at all. A device built from a scaffold
 answers it until its handlers are written.</p>
-<p>The host program <a aria-describedby="vz-card-file-examples-bench-supply-examples-errors-rs-24e982" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-examples-errors-rs-24e982" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply/examples/errors.rs"><code>examples/bench_supply/examples/errors.rs</code></a> makes the first channel refuse in each way. To act on
+<p>The host program <a aria-describedby="vz-card-file-examples-bench-supply-examples-errors-rs-24e982" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-examples-errors-rs-24e982" href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply/examples/errors.rs"><code>examples/bench_supply/examples/errors.rs</code></a> makes the first channel refuse in each way. To act on
 one case, match it. Here the script tells the user what to do when no voltage is set, and passes on every other
 error:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">match</span><span class="w"> </span><span class="n">channel</span><span class="p">.</span><span class="nf">set_output</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
@@ -10955,7 +11153,7 @@ in the device's generated code that sent it: site 2 is the handler.</p>
 </span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;value:&quot;</span><span class="p">,</span> <span class="n">e</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
 </span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;common:&quot;</span><span class="p">,</span> <span class="n">e</span><span class="o">.</span><span class="n">common</span><span class="p">)</span>
 </span></code></pre></div>
-<p>The whole script is <a aria-describedby="vz-card-file-examples-bench-supply-py-errors-py-f7bfba" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-py-errors-py-f7bfba" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply_py/errors.py"><code>examples/bench_supply_py/errors.py</code></a>. With the simulated device running, it prints:</p>
+<p>The whole script is <a aria-describedby="vz-card-file-examples-bench-supply-py-errors-py-f7bfba" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-py-errors-py-f7bfba" href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply_py/errors.py"><code>examples/bench_supply_py/errors.py</code></a>. With the simulated device running, it prints:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="gp">$ </span><span class="nf">python</span><span class="w"> </span>errors.py
 </span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="go">value: NoVoltageSet</span>
 </span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="go">message: channel[0].set_output() returned an error: `voltage_limit` is still 0 V: nothing to turn on</span>
@@ -10973,7 +11171,7 @@ bounds raises <code>ValueError</code> before anything is sent.</p>
   <code>Unimplemented</code>, where on the device a framework error came from, and errors from devices of other versions.</li>
 <li><a href="../effects/">What a call does</a> marks what <code>set_output</code> does to the world, so that tools know to ask first.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply_api/src/lib.rs">examples/bench_supply_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the bench supply example device: a lab instrument with independent output channels, each with a</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply_api/src/lib.rs">examples/bench_supply_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the bench supply example device: a lab instrument with independent output channels, each with a</span>
 <span class="sd">//! voltage and current limit, and an output switch that refuses instead of overloading the load (EX-19).</span>
 <span class="sd">//!</span>
 <span class="sd">//! Every number carries its unit, step and bounds in its type: a limit is `Fixed&lt;Volt, Milli, u16, Range&lt;0,</span>
@@ -10989,7 +11187,7 @@ bounds raises <code>ValueError</code> before anything is sent.</p>
 <span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Voltage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="o">&lt;</span><span class="n">Volt</span><span class="p">,</span><span class="w"> </span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">30_000</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 <span class="sd">/// 0 to 5.000 A in steps of 1 mA.</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Current</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="o">&lt;</span><span class="n">Ampere</span><span class="p">,</span><span class="w"> </span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">5_000</span><span class="o">&gt;&gt;</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">63 more lines in the source</div><div class="vz-card-where">examples/bench_supply_api/src/lib.rs:1-79</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-src-lib-rs-d4a90b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply/src/lib.rs">examples/bench_supply/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Client of the bench supply example device ([bench_supply_api]), and the device simulated on a PC: [simulated]</span>
+</code></pre></div></div><div class="vz-card-more">101 more lines in the source</div><div class="vz-card-where">examples/bench_supply_api/src/lib.rs:1-117</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-src-lib-rs-d4a90b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply/src/lib.rs">examples/bench_supply/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Client of the bench supply example device ([bench_supply_api]), and the device simulated on a PC: [simulated]</span>
 <span class="sd">//! serves it over WebSocket for [BenchSupply] to connect to; `bench_supply_hub_device` (`src/bin/hub_device.rs`)</span>
 <span class="sd">//! hosts the same server and the ww hub in one process, for the pytest bench (EX-19, `examples/bench_supply_py`).</span>
 <span class="sd">//!</span>
@@ -11002,10 +11200,10 @@ bounds raises <code>ValueError</code> before anything is sent.</p>
 <span class="sd">//! ```</span>
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">future</span><span class="p">::</span><span class="n">Future</span><span class="p">;</span>
 
-<span class="k">use</span><span class="w"> </span><span class="n">bench_supply_api</span><span class="p">::{</span><span class="n">Current</span><span class="p">,</span><span class="w"> </span><span class="n">Measurement</span><span class="p">,</span><span class="w"> </span><span class="n">OutputError</span><span class="p">,</span><span class="w"> </span><span class="n">Voltage</span><span class="p">};</span>
+<span class="k">use</span><span class="w"> </span><span class="n">bench_supply_api</span><span class="p">::{</span><span class="n">Current</span><span class="p">,</span><span class="w"> </span><span class="n">Limits</span><span class="p">,</span><span class="w"> </span><span class="n">Measurement</span><span class="p">,</span><span class="w"> </span><span class="n">OutputError</span><span class="p">,</span><span class="w"> </span><span class="n">Voltage</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_futures</span><span class="p">::</span><span class="n">select</span><span class="p">::{</span><span class="n">Either</span><span class="p">,</span><span class="w"> </span><span class="n">select</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">futures_util</span><span class="p">::</span><span class="n">Stream</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">315 more lines in the source</div><div class="vz-card-where">examples/bench_supply/src/lib.rs:1-331</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-examples-errors-rs-24e982" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply/examples/errors.rs">examples/bench_supply/examples/errors.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The errors of the bench supply as a host program sees them: the API&#39;s own `OutputError`, a common error the</span>
+</code></pre></div></div><div class="vz-card-more">375 more lines in the source</div><div class="vz-card-where">examples/bench_supply/src/lib.rs:1-391</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-examples-errors-rs-24e982" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply/examples/errors.rs">examples/bench_supply/examples/errors.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The errors of the bench supply as a host program sees them: the API&#39;s own `OutputError`, a common error the</span>
 <span class="sd">//! device answers a property write with, and one `?` that takes both.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p bench_supply --example bench_supply_errors` against `bench_supply_sim` on this PC, or</span>
@@ -11021,7 +11219,7 @@ bounds raises <code>ValueError</code> before anything is sent.</p>
 <span class="cp">#[tokio::main]</span>
 <span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">env</span><span class="p">::</span><span class="n">args</span><span class="p">()</span>
-</code></pre></div></div><div class="vz-card-more">85 more lines in the source</div><div class="vz-card-where">examples/bench_supply/examples/errors.rs:1-101</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply/examples/errors.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-py-errors-py-f7bfba" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply_py/errors.py">examples/bench_supply_py/errors.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;The bench supply&#39;s refusals from Python: the API&#39;s own error and a common error, both as `RemoteError`.</span>
+</code></pre></div></div><div class="vz-card-more">85 more lines in the source</div><div class="vz-card-where">examples/bench_supply/examples/errors.rs:1-101</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply/examples/errors.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-py-errors-py-f7bfba" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply_py/errors.py">examples/bench_supply_py/errors.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;The bench supply&#39;s refusals from Python: the API&#39;s own error and a common error, both as `RemoteError`.</span>
 
 <span class="sd">Run the simulated device first (`cargo run -p bench_supply --example bench_supply_sim`), then</span>
 <span class="sd">`python errors.py`, or `python errors.py ws://ADDRESS:PORT/ww` for another address.</span>
@@ -11037,7 +11235,7 @@ bounds raises <code>ValueError</code> before anything is sent.</p>
     <span class="n">channel</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
     <span class="c1"># --8&lt;-- [start:own]</span>
-</code></pre></div></div><div class="vz-card-more">32 more lines in the source</div><div class="vz-card-where">examples/bench_supply_py/errors.py:1-48</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply_py/errors.py">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">32 more lines in the source</div><div class="vz-card-where">examples/bench_supply_py/errors.py:1-48</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply_py/errors.py">File on GitHub</a></div></div></div>
 
 
 
@@ -11130,7 +11328,7 @@ bounds raises <code>ValueError</code> before anything is sent.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795942960">wire_weaver 0.6.0 · 91b8126 · built 2026-11-29 09:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

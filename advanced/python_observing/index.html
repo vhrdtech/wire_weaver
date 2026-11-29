@@ -3163,6 +3163,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3225,6 +3239,60 @@
     
   
   Methods in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/arguments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arguments that evolve
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/constants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constants
 
     
   </span>
@@ -3325,6 +3393,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/keyed_arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keyed arrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/handlers/" class="md-nav__link">
         
   
@@ -3332,7 +3427,34 @@
   <span class="md-ellipsis">
     
   
-  Sync, async and shared handlers
+  Sync and async handlers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/shared_handlers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Shared and exclusive handlers
 
     
   </span>
@@ -3494,7 +3616,61 @@
   <span class="md-ellipsis">
     
   
-  Metadata: effects, claims, pins, labels
+  Effects and the API model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims, pins and labels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/tracks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracks: how a stream is recorded
 
     
   </span>
@@ -3522,6 +3698,33 @@
     
   
   Introspection data
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/dynamic_client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A tool that knows no API
 
     
   </span>
@@ -10532,7 +10735,7 @@ from Python, with the <code>vio</code> property of <code>examples/capture</code>
 </span></code></pre></div>
 <h2 id="what-can-be-observed">What can be observed<a class="headerlink" href="#what-can-be-observed" title="Permanent link">&para;</a></h2>
 <p>A trait level is observed as a group. <code>observable_properties()</code> lists the properties of a level that accept it, with
-their types. <a aria-describedby="vz-card-file-examples-capture-py-observe-vio-py-964481" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-py-observe-vio-py-964481" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/capture_py/observe_vio.py"><code>examples/capture_py/observe_vio.py</code></a> asks for every sample of <code>vio</code>, in updates at most 5 ms old:</p>
+their types. <a aria-describedby="vz-card-file-examples-capture-py-observe-vio-py-964481" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-py-observe-vio-py-964481" href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/capture_py/observe_vio.py"><code>examples/capture_py/observe_vio.py</code></a> asks for every sample of <code>vio</code>, in updates at most 5 ms old:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;observable:&quot;</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">dev</span><span class="o">.</span><span class="n">api</span><span class="o">.</span><span class="n">observable_properties</span><span class="p">()))</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c1"># every measurement, in updates at most 5 ms old</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">with</span> <span class="n">dev</span><span class="o">.</span><span class="n">api</span><span class="o">.</span><span class="n">observe</span><span class="p">({</span><span class="s2">&quot;vio&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;samples&quot;</span><span class="p">:</span> <span class="mi">5</span><span class="p">}})</span> <span class="k">as</span> <span class="n">obs</span><span class="p">:</span>
@@ -10576,7 +10779,7 @@ both after you start observing, as the device answers rather than failing the ca
 <li><a href="../../api/observing/">Observing properties</a> explains budgets, tiers and the cost of every sample.</li>
 <li><a href="../python_streams/">Python: streams that lose nothing</a> reads the recording that the supply voltage is measured with.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-py-observe-vio-py-964481" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/capture_py/observe_vio.py">examples/capture_py/observe_vio.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Observes every measurement of the target&#39;s supply voltage, not only the latest one.</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-py-observe-vio-py-964481" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/capture_py/observe_vio.py">examples/capture_py/observe_vio.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Observes every measurement of the target&#39;s supply voltage, not only the latest one.</span>
 
 <span class="sd">Run the simulated device first (`cargo run -p capture --example capture_sim`), then `python observe_vio.py`, or</span>
 <span class="sd">`python observe_vio.py ws://ADDRESS:PORT/ww` for another address.</span>
@@ -10592,7 +10795,7 @@ both after you start observing, as the device answers rather than failing the ca
     <span class="n">dev</span><span class="o">.</span><span class="n">samples</span><span class="o">.</span><span class="n">open</span><span class="p">({</span><span class="s2">&quot;rate&quot;</span><span class="p">:</span> <span class="mi">1_000_000</span><span class="p">,</span> <span class="s2">&quot;trigger&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span>
 
     <span class="c1"># --8&lt;-- [start:observe]</span>
-</code></pre></div></div><div class="vz-card-more">20 more lines in the source</div><div class="vz-card-where">examples/capture_py/observe_vio.py:1-36</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/capture_py/observe_vio.py">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">20 more lines in the source</div><div class="vz-card-where">examples/capture_py/observe_vio.py:1-36</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/capture_py/observe_vio.py">File on GitHub</a></div></div></div>
 
 
 
@@ -10685,7 +10888,7 @@ both after you start observing, as the device answers rather than failing the ca
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795942960">wire_weaver 0.6.0 · 91b8126 · built 2026-11-29 09:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -3302,6 +3302,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3361,6 +3375,60 @@
     
   
   Methods in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/arguments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arguments that evolve
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/constants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constants
 
     
   </span>
@@ -3461,6 +3529,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/keyed_arrays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keyed arrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/handlers/" class="md-nav__link">
         
   
@@ -3468,7 +3563,34 @@
   <span class="md-ellipsis">
     
   
-  Sync, async and shared handlers
+  Sync and async handlers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/shared_handlers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Shared and exclusive handlers
 
     
   </span>
@@ -3630,7 +3752,61 @@
   <span class="md-ellipsis">
     
   
-  Metadata: effects, claims, pins, labels
+  Effects and the API model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims, pins and labels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/tracks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracks: how a stream is recorded
 
     
   </span>
@@ -3658,6 +3834,33 @@
     
   
   Introspection data
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/dynamic_client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A tool that knows no API
 
     
   </span>
@@ -10563,7 +10766,7 @@ and a language model driving the device all need to know the difference before t
 lets the API say it, item by item, with <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a>. A <a aria-describedby="vz-card-term-label-bbd71d" class="vz-ref vz-term" data-vz-card="vz-card-term-label-bbd71d" href="/glossary/#term-label">label</a> adds the name a person uses on the bench, such as
 "CH1". This chapter marks the bench supply with both and shows where they appear.</p>
 <p>The chapter continues the bench supply of <a href="../errors/">Errors</a>, in
-<a aria-describedby="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply_api/src/lib.rs"><code>examples/bench_supply_api/src/lib.rs</code></a>.</p>
+<a aria-describedby="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply_api/src/lib.rs"><code>examples/bench_supply_api/src/lib.rs</code></a>.</p>
 <h2 id="marking-what-an-item-does">Marking what an item does<a class="headerlink" href="#marking-what-an-item-does" title="Permanent link">&para;</a></h2>
 <p>An effect is an attribute on an item of an <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a>: <code>#[effect(..)]</code> with one or more of the names below. The
 bench supply's <code>Channel</code> trait marks itself <code>#[effect(edit)]</code>, and its switch <code>#[effect(actuate)]</code>:</p>
@@ -10692,16 +10895,20 @@ doc comment. Every tool reads them from there, without knowing the API in advanc
 <p><code>ww introspect</code> shows them in front of each item:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="na">--websocket</span> ws://127.0.0.1:8081/ww <span class="nt">introspect</span> <span class="na">-d</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">trait</span> <span class="nc">BenchSupply</span> <span class="nn">bench_supply_api</span><span class="p">@</span><span class="m">1.0.0</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="p">└─ </span><span class="mi">0</span> <span class="nd">#[label(&quot;CH1, left terminals&quot;, &quot;CH2, right terminals&quot;)]</span> <span class="k">impl</span> <span class="nf">channel</span><span class="p">[]:</span> <span class="nc">bench_supply_api::Channel</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">   ├─ </span><span class="mi">0</span> <span class="nd">#[effect(edit)]</span> <span class="k">rw</span> <span class="k">property</span> <span class="nf">voltage_limit</span><span class="p">:</span> <span class="nc">Fixed</span><span class="p">&lt;</span><span class="nc">Volt</span><span class="p">,</span> <span class="nc">Milli</span><span class="p">,</span> <span class="kt">u16</span><span class="p">,</span> <span class="nc">Range</span><span class="p">&lt;</span><span class="m">0</span><span class="p">,</span> <span class="m">30000</span><span class="p">&gt;&gt;</span> <span class="p">[</span>mV<span class="p">,</span> <span class="m">0</span><span class="o">..=</span><span class="m">30000</span><span class="p">]</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="p">   ├─ </span><span class="mi">1</span> <span class="nd">#[effect(edit)]</span> <span class="k">rw</span> <span class="k">property</span> <span class="nf">current_limit</span><span class="p">:</span> <span class="nc">Fixed</span><span class="p">&lt;</span><span class="nc">Ampere</span><span class="p">,</span> <span class="nc">Milli</span><span class="p">,</span> <span class="kt">u16</span><span class="p">,</span> <span class="nc">Range</span><span class="p">&lt;</span><span class="m">0</span><span class="p">,</span> <span class="m">5000</span><span class="p">&gt;&gt;</span> <span class="p">[</span>mA<span class="p">,</span> <span class="m">0</span><span class="o">..=</span><span class="m">5000</span><span class="p">]</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">   ├─ </span><span class="mi">2</span> <span class="k">ro</span> <span class="k">property</span> <span class="nf">measured</span><span class="p">:</span> <span class="nc">Measurement</span> <span class="k">observable</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="p">   ├─ </span><span class="mi">3</span> <span class="nd">#[effect(actuate)]</span> <span class="k">fn</span> <span class="nf">set_output</span><span class="p">(</span>on<span class="p">:</span> <span class="kt">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nc">Result</span><span class="p">&lt;(),</span> <span class="nc">OutputError</span><span class="p">&gt;</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="p">   └─ </span><span class="mi">4</span> <span class="k">ro</span> <span class="k">property</span> <span class="nf">output_on</span><span class="p">:</span> <span class="kt">bool</span> <span class="k">observable</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="m">6</span> resources, <span class="m">1</span> traits, <span class="m">11</span> types, <span class="m">7614</span> bytes full, <span class="m">195</span> bytes sent
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>crates: <span class="nn">bench_supply_api</span><span class="p">@</span><span class="m">1.0.0</span>, <span class="nn">exact_units</span><span class="p">@</span><span class="m">0.1.0</span>
-</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>api hash: <span class="mh">c4b27b275995f8b5</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="p">├─ </span><span class="mi">0</span> <span class="nd">#[claim(exclusive)]</span> <span class="nd">#[label(&quot;CH1, left terminals&quot;, &quot;CH2, right terminals&quot;)]</span> <span class="k">impl</span> <span class="nf">channel</span><span class="p">[]:</span> <span class="nc">bench_supply_api::Channel</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">│  ├─ </span><span class="mi">0</span> <span class="nd">#[effect(edit)]</span> <span class="k">rw</span> <span class="k">property</span> <span class="nf">voltage_limit</span><span class="p">:</span> <span class="nc">Fixed</span><span class="p">&lt;</span><span class="nc">Volt</span><span class="p">,</span> <span class="nc">Milli</span><span class="p">,</span> <span class="kt">u16</span><span class="p">,</span> <span class="nc">Range</span><span class="p">&lt;</span><span class="m">0</span><span class="p">,</span> <span class="m">30000</span><span class="p">&gt;&gt;</span> <span class="p">[</span>mV<span class="p">,</span> <span class="m">0</span><span class="o">..=</span><span class="m">30000</span><span class="p">]</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="p">│  ├─ </span><span class="mi">1</span> <span class="nd">#[effect(edit)]</span> <span class="k">rw</span> <span class="k">property</span> <span class="nf">current_limit</span><span class="p">:</span> <span class="nc">Fixed</span><span class="p">&lt;</span><span class="nc">Ampere</span><span class="p">,</span> <span class="nc">Milli</span><span class="p">,</span> <span class="kt">u16</span><span class="p">,</span> <span class="nc">Range</span><span class="p">&lt;</span><span class="m">0</span><span class="p">,</span> <span class="m">5000</span><span class="p">&gt;&gt;</span> <span class="p">[</span>mA<span class="p">,</span> <span class="m">0</span><span class="o">..=</span><span class="m">5000</span><span class="p">]</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">│  ├─ </span><span class="mi">2</span> <span class="k">ro</span> <span class="k">property</span> <span class="nf">measured</span><span class="p">:</span> <span class="nc">Measurement</span> <span class="k">observable</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="p">│  ├─ </span><span class="mi">3</span> <span class="nd">#[effect(actuate)]</span> <span class="k">fn</span> <span class="nf">set_output</span><span class="p">(</span>on<span class="p">:</span> <span class="kt">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nc">Result</span><span class="p">&lt;(),</span> <span class="nc">OutputError</span><span class="p">&gt;</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="p">│  ├─ </span><span class="mi">4</span> <span class="k">ro</span> <span class="k">property</span> <span class="nf">output_on</span><span class="p">:</span> <span class="kt">bool</span> <span class="k">observable</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">│  ├─ </span><span class="mi">5</span> <span class="nd">#[effect(edit)]</span> <span class="k">fn</span> <span class="nf">set_limits</span><span class="p">(</span>limits<span class="p">:</span> <span class="nc">Limits</span><span class="p">)</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="p">│  ├─ </span><span class="mi">6</span> <span class="nd">#[effect(actuate)]</span> <span class="k">fn</span> <span class="nf">reset</span><span class="p">(</span>clear_limits<span class="p">:</span> <span class="kt">bool</span><span class="p">)</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="p">│  └─ </span><span class="mi">7</span> const <span class="k">property</span> <span class="nf">RATING</span><span class="p">:</span> <span class="nc">Limits</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="p">└─ </span><span class="mi">1</span> const <span class="k">property</span> <span class="nf">SERIAL</span><span class="p">:</span> <span class="kt">String</span> <span class="p">=</span> <span class="s">&quot;BS-0042&quot;</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="m">10</span> resources, <span class="m">1</span> traits, <span class="m">12</span> types, <span class="m">8124</span> bytes full, <span class="m">301</span> bytes sent
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>crates: <span class="nn">bench_supply_api</span><span class="p">@</span><span class="m">1.0.0</span>, <span class="nn">exact_units</span><span class="p">@</span><span class="m">0.1.0</span>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>api hash: <span class="mh">005ad0f1c1a81e63</span>
 </span></code></pre></div>
 <p>The label stands in front of <code>channel[]</code>. The limits show <code>edit</code>, and <code>set_output</code> shows <code>actuate</code>. <code>measured</code> and
 <code>output_on</code> show no mark, because a read changes nothing. <code>ww info --effects</code> lists the same marks grouped by
@@ -10720,10 +10927,10 @@ so old hosts and old firmware keep working together. Only the API's hash changes
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../test_bench/">A test bench in Python</a> drives the bench supply from pytest.</li>
-<li><a href="../../api/metadata/">Metadata</a> covers the rest: claims that give one program a resource to itself, the
-  pins a resource uses, and how effects map to the annotations of the Model Context Protocol.</li>
+<li><a href="../../api/claims/">Claims, pins and labels</a> covers claims that give one program a resource to itself, and the pins a resource uses.</li>
+<li><a href="../../api/metadata/">Effects and the API model</a> maps effects to the annotations of the Model Context Protocol.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply_api/src/lib.rs">examples/bench_supply_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the bench supply example device: a lab instrument with independent output channels, each with a</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply_api/src/lib.rs">examples/bench_supply_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the bench supply example device: a lab instrument with independent output channels, each with a</span>
 <span class="sd">//! voltage and current limit, and an output switch that refuses instead of overloading the load (EX-19).</span>
 <span class="sd">//!</span>
 <span class="sd">//! Every number carries its unit, step and bounds in its type: a limit is `Fixed&lt;Volt, Milli, u16, Range&lt;0,</span>
@@ -10739,7 +10946,7 @@ so old hosts and old firmware keep working together. Only the API's hash changes
 <span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Voltage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="o">&lt;</span><span class="n">Volt</span><span class="p">,</span><span class="w"> </span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">30_000</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 <span class="sd">/// 0 to 5.000 A in steps of 1 mA.</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Current</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="o">&lt;</span><span class="n">Ampere</span><span class="p">,</span><span class="w"> </span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">5_000</span><span class="o">&gt;&gt;</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">63 more lines in the source</div><div class="vz-card-where">examples/bench_supply_api/src/lib.rs:1-79</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c5d41186809f3ff961e1f87e1481789eb252471d/examples/bench_supply_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div></div>
+</code></pre></div></div><div class="vz-card-more">101 more lines in the source</div><div class="vz-card-where">examples/bench_supply_api/src/lib.rs:1-117</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/91b81269a06bc591d51745e3e87807b787fe3259/examples/bench_supply_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div></div>
 
 
 
@@ -10832,7 +11039,7 @@ so old hosts and old firmware keep working together. Only the API's hash changes
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795941252">wire_weaver 0.6.0 · c5d4118 · built 2026-11-29 08:34 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795942960">wire_weaver 0.6.0 · 91b8126 · built 2026-11-29 09:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

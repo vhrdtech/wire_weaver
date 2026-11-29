@@ -139,16 +139,28 @@
         <loc>https://ww.vhrd.tech/api/addressing/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/api/arguments/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/api/arrays/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/batching/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/api/claims/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/api/constants/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/api/counted_streams/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/credit_sinks/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/api/dynamic_client/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/ecc_flash/</loc>
@@ -167,6 +179,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/json/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/api/keyed_arrays/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/large_messages/</loc>
@@ -196,6 +211,9 @@
         <loc>https://ww.vhrd.tech/api/settings/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/api/shared_handlers/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/api/stream_compression/</loc>
       </url>
       <url>
@@ -212,6 +230,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/totals/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/api/tracks/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/trait_attachments/</loc>

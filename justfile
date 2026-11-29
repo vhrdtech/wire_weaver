@@ -31,6 +31,8 @@ test-all:
     just test-conformance-py
     # the thermometer's Python scripts, the book's Python outputs
     just test-thermometer-py
+    # the logic analyzer's Python scripts, the book's streams and observing outputs
+    just test-capture-py
     # the blinky example's Python script, the book's Python output of chapter 1.9
     just test-blinky-py
     # the bench supply example's pytest bench (EX-19)
@@ -110,6 +112,11 @@ test-conformance-py:
 # The thermometer's Python scripts against its simulated device, their output checked against docs/generated/
 [working-directory('examples/thermometer_py')]
 test-thermometer-py:
+    uv run --group dev pytest -q tests
+
+# The logic analyzer's Python scripts against its simulated device, their output checked against docs/generated/
+[working-directory('examples/capture_py')]
+test-capture-py:
     uv run --group dev pytest -q tests
 
 # The blinky example's Python script against its simulated device, its output checked against docs/generated/
@@ -336,6 +343,7 @@ book-outputs:
     WW_BOOK_OUTPUTS=write cargo nextest run --workspace -E 'test(/book_output/)'
     just book-outputs-wire-sizes
     WW_BOOK_OUTPUTS=write just test-thermometer-py
+    WW_BOOK_OUTPUTS=write just test-capture-py
     WW_BOOK_OUTPUTS=write just test-blinky-py
     WW_BOOK_OUTPUTS=write just test-bench-supply-py
     WW_BOOK_OUTPUTS=write just test-shared-bench-py

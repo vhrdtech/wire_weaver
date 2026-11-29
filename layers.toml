@@ -200,6 +200,9 @@ tests_common = { layer = "runtime" }
 thermo = { layer = "runtime" }
 thermo_api = { layer = "runtime", no_std = true }
 thermo_devices = { layer = "runtime" }
+capture = { layer = "runtime" }
+capture_py = { layer = "runtime" }
+capture_api = { layer = "runtime", no_std = true }
 thermometer = { layer = "runtime" }
 thermometer_api = { layer = "runtime", no_std = true }
 thermometer_device = { layer = "runtime", no_std = true }

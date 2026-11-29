@@ -1,0 +1,40 @@
+[package]
+name = "capture"
+version = "0.1.0"
+description = "The logic analyzer example simulated on a PC over WebSocket, and its host side"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names shrink_wrap
+ignored = ["shrink_wrap"]
+
+[dependencies]
+capture_api = { workspace = true, features = ["std"] }
+embassy-futures.workspace = true
+futures-util.workspace = true
+shrink_wrap = { workspace = true, features = ["std"] }
+tokio = { workspace = true, features = ["sync", "rt", "time", "macros"] }
+wire_weaver = { workspace = true, features = ["std"] }
+wire_weaver_client = { workspace = true, features = ["in_process", "ws"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_device = { workspace = true, features = ["futures-io", "std"] }
+ww_si = { workspace = true, features = ["std"] }
+ww_stream = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+anyhow.workspace = true
+clap = { workspace = true, features = ["derive"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "signal", "test-util"] }
+wire_weaver_server = { workspace = true, features = ["tokio"] }
+
+[[example]]
+name = "capture_sim"
+path = "examples/sim.rs"
+
+[lints]
+workspace = true

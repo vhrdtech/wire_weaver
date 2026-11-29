@@ -31,6 +31,10 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Unit-suffix hints of `ww api check` and `ww api scaffold` suggest `ww_si` types (TOOL-22); see `wire_weaver_core`.
 - Book chapters 2.54 to 2.61: the hub page split into eight Advanced pages, from sharing a device to captures; see `docs/advanced/hub_*.md`.
 - Book example A10, the shared bench: a test fixture shared by a sweep, a viewer and a Python monitor through the ww hub; see `examples/shared_bench`.
+- Python and the dynamic client resume a reliable stream whose function returns a `Result` (API-31); see `wire_weaver_client`.
+- Book chapters on Python streams that lose nothing, observing every sample and working without a device (DOC-17).
+- Example `capture_api` and `capture`: a simulated logic analyzer with reliable and counted streams and batched observing (DOC-17).
+- Book chapter Choosing a device: filters, `ww.toml`, probes, WebSocket; `cli.md` folds into the command reference (DOC-17).
 - Book page "On a Pico 2" with the Pico 2's blinky firmware run once on a board; the firmware sets a product name and label (DOC-17); see `examples_mcu/rp2`.
 - Blinky after a change: `blinky_api` 0.1.1 beside 0.1.0, old and new hosts and firmware in one test (DOC-17); see `examples/blinky_evolved`.
 - Book chapter Changing your API on blinky: old and new hosts and firmware, the checker's verdict, a figure (DOC-17); replaces `evolution/overview.md`.

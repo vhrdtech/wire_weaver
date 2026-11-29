@@ -1,0 +1,2 @@
+$ ww --websocket ws://127.0.0.1:8080/ww --api blinky_api info
+Error: the device at ws://127.0.0.1:8080/ww serves thermometer_api 1.0.0, not api=blinky_api (--api)

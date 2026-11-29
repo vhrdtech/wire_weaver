@@ -71,7 +71,6 @@ level = "nomicon"
 "evolution/snapshots.md" = 2
 "evolution/units_by_meaning.md" = 1
 "evolution/versions.md" = 1
-"examples/motor_demo.md" = 1
 "serdes/code_size.md" = 1
 "serdes/derive.md" = 3
 "serdes/derive_reference.md" = 23

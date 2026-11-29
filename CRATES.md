@@ -134,6 +134,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`minimal_shrink_wrap`](examples/minimal_shrink_wrap) | runtime | WireWeaver is a wire format and API code generator for resource constrained systems. |
 | [`module_paths`](tests/module_paths) | runtime | Tests of types named by their module path through generated server and client code (API-46) |
 | [`module_paths_api`](tests/module_paths_api) | runtime | API-46 test API: types in modules named by path, re-exports, renames, same-named types in different modules |
+| [`motor_demo`](examples/motor_demo) | runtime | The motor controller demo: a field oriented controller on a simulated motor, its variables observed in three rate tiers |
+| [`motor_demo_api`](examples/motor_demo_api) | runtime | API of the motor controller demo: about 50 variables in three rate tiers, observed while it runs |
 | [`mount_backend_api`](tests/mount_backend_api) | runtime | The backend mounted in the mount forwarder tests (SRV-78): a hub with calls and a nested trait |
 | [`mount_module`](tests/mount_module) | runtime | A mount slot served by a module in the device's own process (SRV-81): load, unload, reload, misbehaving modules |
 | [`mounts`](tests/mounts) | runtime | Server and client of mount slots (SRV-76): presence, requests under a slot, introspection below the root, names |

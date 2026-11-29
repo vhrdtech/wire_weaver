@@ -2809,6 +2809,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   achieved rates, updates and bytes per second against the budget, missed sends and the cost as one `StreamData`
   per value (`docs/examples/motor_demo.md`). The code moved to the [motor_sim](https://github.com/vhrdtech/motor_sim)
   repo (its DEMO-1) on 18 Oct 2026, so the demo can grow GUI dependencies there; `tests/observe` covers observe here.
+  EX-26 is a small copy of it back in `examples/`, for the book.
 - ✅ **EX-14 cnt counters in MCU examples**: `cnt` dependency, `-Tcnt.x` and `runner = "cnt run --chip ..."` on every probe-rs board (rp2, nucleo_g0b1re, nucleo_h743zi2, usb_stm32h725ig); `unhandled_exceptions` counter in `DefaultHandler` (nucleo_g0b1re records the raw IRQ number instead: a handler of an exception neither logs nor counts, EX-27). `mcu_qemu` has no probe, so no counters.
 - ✅ **EX-15 `ww_settings` demo**: `examples/settings_api` (`SettingsDemo`, two `value_on_changed` properties) +
   `examples/settings` (host, a simulated flash over the real client/server codepath, `tests/reboot.rs` checks
@@ -2852,6 +2853,10 @@ Unicast Data0 to one node over the same bus is TR-6.
   `blinky_host` and in-process tests; `examples/blinky_dyn_py` calls it from Python (`just test-blinky-py`). Every
   firmware serving the API (`examples_mcu/nucleo_g0b1re`, `rp2`, `nucleo_h743zi2`, `usb_stm32h725ig`) uses
   `blinky_device`, except `no_introspect`, which shows `introspect = "disabled"`.
+- ✅ **EX-26 Motor demo as a book example**: `examples/motor_demo_api` (the motor_sim demo's API, 52 `+observe`
+  properties in three rate tiers, counts and the phase number typed) and `examples/motor_demo` (its controller, host,
+  CLI, a small motor model in place of the `motor_sim` crate). Its tests run device and host on tokio's paused clock
+  and write the book's numbers into `docs/generated/motor_demo/`.
 - 📋 **EX-6 Example without async** · `v0.5` — `ww_device::blocking::Server` exists, no example uses it.
 - 📋 **EX-7 Example with two media** · `v0.5`.
 - 📋 **EX-8 NCM WebSocket + UDP example** · `v0.5` — both media on one stack, sharing the backend.

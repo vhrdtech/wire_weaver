@@ -1,0 +1,9 @@
+$ motor_demo observe --compare
+Observing sim time ×1; periods and budgets below are device (simulated) time, rates real time
+  foc        21× every:10ms, budget 20.0 kB/s
+  control    18× every:10ms, budget 20.0 kB/s
+  telemetry  13× change:1ms, budget 20.0 kB/s
+      t  level      updates/s  values/s     bytes/s   use  missed/s  StreamData/s  saving
+   2.5s  foc              100      2100    14.9 kB/s   74%         0      20.2 kB/s     26%
+   2.5s  control          100      1800    11.5 kB/s   57%         0      16.4 kB/s     30%
+   2.5s  telemetry         50       309     2.1 kB/s   11%         0       2.9 kB/s     25%

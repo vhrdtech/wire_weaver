@@ -1,11 +1,11 @@
-//! 64 consecutive FOC ticks of all 21 `Foc` properties of `examples/motor_demo`'s real simulator, for the shared
+//! 64 consecutive FOC ticks of all 21 `Foc` properties of the motor demo on motor_sim's simulator, for the shared
 //! clock measurement (idea I-2: 21 x `Series<Timed<T>>` against 21 x `Series<T>` and one `Series<Second>`).
 //! `Device::new(Options::default())` (preset `VescOutrunner`, profile `SpeedSteps`, seed 1, default `Fan` load),
 //! `device.ctl.foc` quantized at the API's prefixes as `I32` (currents and voltages `Milli`, duties and angles
 //! `Micro`, flux `Nano`) at each 40 us PWM tick from simulated t = 1.000040 s: the 8000 -> -4000 erpm step happens
 //! at sample 26, so the first batch of 32 is mostly quiet and the second a current ramp.
 //!
-//! Regenerated with a scratch example in `examples/motor_demo` printing these arrays (deleted after copying).
+//! Regenerated with a scratch example in motor_sim's `motor_demo` printing these arrays (deleted after copying).
 
 /// Device time of the first sample, simulated microseconds.
 pub const T0_US: u32 = 1000040;

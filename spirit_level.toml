@@ -860,3 +860,29 @@ paths = ["wire_weaver_client/src/client/mount.rs"]
 level = "allow"
 reason = "PreparedRead::read().await? returns a value, not a guard; spl takes it for a lock until P2645#23nov-1456 lands"
 expires = "2026-12-15"
+
+# --- the motor demo: a model of a motor in SI units, a demo and not a device API ---
+
+[[exceptions]]
+lint = "exact-units-quantity"
+crates = ["motor_demo"]
+level = "allow"
+reason = "the plant model and controller compute in plain f32 SI units, as firmware does; the API types in motor_demo_api are quantities"
+
+[[exceptions]]
+lint = "near-duplicate-fns"
+crates = ["motor_demo"]
+level = "allow"
+reason = "the motor presets differ only in their numbers, and process_bytes is the fixed server loop every demo device has"
+
+[[exceptions]]
+lint = "function-complexity"
+crates = ["motor_demo"]
+level = "allow"
+reason = "the controller's PWM step, the argument parser and the demo's setup are one flat sequence of cases each, as in a firmware control loop"
+
+[[exceptions]]
+lint = "dead-pub"
+crates = ["motor_demo"]
+level = "allow"
+reason = "the package's own tests and binary use these items, which the by-name search across crates does not count"

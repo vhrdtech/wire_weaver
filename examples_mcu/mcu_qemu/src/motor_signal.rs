@@ -1,11 +1,12 @@
-//! 64 consecutive FOC-tick `i_a` samples (phase current, milliamps) of `examples/motor_demo`'s real simulator:
+//! 64 consecutive FOC-tick `i_a` samples (phase current, milliamps) of the motor demo on motor_sim's simulator:
 //! `Device::new(Options::default())` (preset `VescOutrunner`, profile `SpeedSteps`, seed 1, default `Fan` load),
 //! `motor.truth().i_a` quantized `Ampere::quantize(.., Prefix::Milli, NumericBaseType::I32)` at each 40 us PWM
 //! tick, starting right after the profile's 8000 -> -4000 erpm step at simulated t = 1.0 s (a current reversal,
 //! the sharpest transient in the recorded run). TEST-23, series-encode-cpu.
 //!
-//! Regenerate with a scratch `examples/motor_demo/examples/scratch_dump_ia.rs` driving `Device::step()` (private
-//! fields, so it must live in a crate that can see them; delete it again after copying the printed arrays here).
+//! Regenerate with a scratch `motor_demo/examples/scratch_dump_ia.rs` in the motor_sim repository driving
+//! `Device::step()` (private fields, so it must live in a crate that can see them; delete it again after copying the
+//! printed arrays here).
 
 /// Device time of the first sample, simulated microseconds.
 pub const T0_US: u32 = 1_000_040;

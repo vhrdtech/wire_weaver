@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Motor controller demo in `examples/`: its own motor model, book numbers written by tests (EX-26).
 - `ww api scaffold` writes unit types through `ww_si`, which a server depends on, not `exact_units` (TOOL-3); see `wire_weaver_core`.
 - Unit-suffix hints of `ww api check` and `ww api scaffold` suggest `ww_si` types (TOOL-22); see `wire_weaver_core`.
 - Book figures follow the page's light and dark scheme; the call path and the four generated figures are redrawn (DOC-21).

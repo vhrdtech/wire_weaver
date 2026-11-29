@@ -1047,6 +1047,7 @@ name = "customary"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "book_outputs",
  "customary_api",
  "tests_common",
  "tokio",
@@ -3325,12 +3326,15 @@ name = "quantities"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "book_outputs",
+ "console",
  "fan_api",
  "quantities_api",
  "tests_common",
  "tokio",
  "tracing-subscriber",
  "wire_weaver",
+ "wire_weaver_cli",
  "wire_weaver_client",
  "ww_client_server",
  "ww_quantity",

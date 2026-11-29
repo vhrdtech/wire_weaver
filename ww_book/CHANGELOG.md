@@ -8,6 +8,8 @@
 
 ### 🚀 Features
 
+- A page copied from another repository includes a file of the book's own with the `@book/` prefix (`BOOK_PREFIX`): code and golden outputs that need the API, `ww` or Python (DOC-20).
+- `check` counts a generated file a source page includes with the `@book/` prefix as included (DOC-20).
 - `assemble` copies the figures of a source's `docs/assets/` (SVG, PNG) beside its pages, so a copied page shows its own figures (DOC-17).
 - `write_sources_file` marks a package's source `pinned = true`: `Cargo.lock` pins its commit, so `vz check` holds its pages' waived fence counts (DOC-21).
 - `ww-book assemble` writes `target/vz/sources.toml` (`write_sources_file`, `Repository::url`/`commit`): the repositories and pages it copied, so code links on copied pages resolve against their repositories (DOC-13).

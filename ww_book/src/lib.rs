@@ -570,9 +570,14 @@ pub const SNIPPETS_DIR: &str = "target/ww_book/snippets";
 /// repository root, optionally followed by `:lines` or `:section`.
 const SNIPPET_MARKER: &str = "--8<--";
 
+/// Prefix of an include that names a file of the book's own repository: a copied page shows its types in an API, a
+/// command or a script that only the book's repository holds (`--8<-- "@book/tests/x/src/lib.rs:section"`).
+pub const BOOK_PREFIX: &str = "@book/";
+
 /// `text` with each one-line snippet include taken from the source: the included file is copied from the source's
 /// repository root (the parent of its pages directory) to [SNIPPETS_DIR]`/<name>/`, and the line points there.
-/// The block form and escaped (`;--8<--`) lines are left as they are.
+/// A path with the [BOOK_PREFIX] names a file of the book's repository `root`: the prefix goes, and nothing is
+/// copied. The block form and escaped (`;--8<--`) lines are left as they are.
 fn with_snippets(
     root: &Path,
     located: &Located,
@@ -590,6 +595,10 @@ fn with_snippets(
             out.push_str(line);
             continue;
         };
+        let (path, own) = match path.strip_prefix(BOOK_PREFIX) {
+            Some(own) => (own, true),
+            None => (path, false),
+        };
         let file = path.split(':').next().unwrap_or(path);
         let relative = Path::new(file);
         ensure!(
@@ -598,6 +607,14 @@ fn with_snippets(
                 .all(|c| matches!(c, std::path::Component::Normal(_))),
             "snippet `{path}` must be a path inside its repository"
         );
+        if own {
+            ensure!(
+                root.join(relative).is_file(),
+                "snippet `{BOOK_PREFIX}{path}`: the book's repository has no file `{file}`"
+            );
+            out.push_str(&format!("{indent}{SNIPPET_MARKER} \"{path}\"{rest}"));
+            continue;
+        }
         let from = source_root.join(relative);
         let to = into.join(relative);
         let target = root.join(&to);
@@ -935,6 +952,36 @@ mod tests {
             ]
         );
         assert!(format!("{:#}", outside.unwrap_err()).contains("inside its repository"),);
+    }
+
+    #[test]
+    fn a_page_includes_a_file_of_the_books_repository() {
+        let dir = scratch("book_snippets");
+        fs::create_dir_all(dir.join("other/docs")).unwrap();
+        fs::create_dir_all(dir.join("other/fmt")).unwrap();
+        let root = dir.join("book");
+        fs::create_dir_all(root.join("docs")).unwrap();
+        fs::create_dir_all(root.join("tests/t")).unwrap();
+        fs::write(root.join("tests/t/api.rs"), "trait T {}\n").unwrap();
+        fs::write(
+            dir.join("other/docs/wire.md"),
+            "  --8<-- \"@book/tests/t/api.rs:api\"\n",
+        )
+        .unwrap();
+        let mut source = located(&dir.join("other"));
+        source.source.features = None;
+        let written = assemble(&root, std::slice::from_ref(&source)).unwrap();
+        let page = fs::read_to_string(root.join("docs/serdes/wire.md")).unwrap();
+        fs::write(
+            dir.join("other/docs/wire.md"),
+            "--8<-- \"@book/tests/t/gone.rs\"\n",
+        )
+        .unwrap();
+        let missing = assemble(&root, &[source]);
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(page, "  --8<-- \"tests/t/api.rs:api\"\n");
+        assert_eq!(written, [PathBuf::from("docs/serdes/wire.md")]);
+        assert!(format!("{:#}", missing.unwrap_err()).contains("has no file `tests/t/gone.rs`"));
     }
 
     #[test]

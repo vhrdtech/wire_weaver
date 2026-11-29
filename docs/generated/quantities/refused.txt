@@ -1,0 +1,12 @@
+uptime = q!(1.5 ns)
+  1.5 ns can't be written into Fixed<Second, Micro, u64, Unbounded>: not a whole number of µs
+timeout = q!(70 s)
+  70 s can't be written into Fixed<Second, Milli, u16, Unbounded>: 70000 is out of range for u16
+window = q!(6 s)
+  6 s can't be written into Fixed<Second, Milli, u16, Range<1, 5000>>: 6000 is out of 1..=5000
+sense = f32::NAN
+  NaN is no value of exact_units::Fixed<Volt, Milli, f32, Unbounded>: only a MaybeNan float holds NaN
+buffer = q!(1000 B)
+  1000 B can't be written into Fixed<Byte, Kibi, u16, Unbounded>: not a whole number of KiB
+voice = 31·2⁻¹³
+  31·2⁻¹³ is no code of exact_units::MuLaw: the nearest is 30·2⁻¹³ (code 240)

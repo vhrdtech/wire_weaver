@@ -2948,6 +2948,10 @@ Unicast Data0 to one node over the same bus is TR-6.
   output numbers, versions, `crate@version`, hashes and error labels. Every file a rewritten page names is a file
   link with a card (`vhrd_zensical.code_refs`, REFS-1), and `code_refs` indexes the thermometer's crates beside the
   framework's. `docs/levels.md` tells readers and writers; chapter 1.12 uses both.
+- ✅ **DOC-20 Units in depth chapters and `@book/` includes**: the Advanced "Units in depth" part (ww_base's pages for
+  `ww_si`, `ww_numeric`, `ww_date_time`, `ww_version`) is rewritten on compiled examples: code is a marked section,
+  bytes and outputs come from `book_*` tests of ww_base and `tests/quantities`, `tests/customary` into goldens.
+  `--8<-- "@book/path:section"` in a page copied by `ww_book` includes a file of this repository.
 - 🚧 **DOC-21 Book figures in the page's scheme**: every figure is an SVG inlined into its page in a
   `<figure class="vz-figure">` with a caption, drawn in the classes of the kit's `vz-figures.css` (accent the brand
   red, `docs/stylesheets/vhrd.css`), so it follows the light and dark scheme. Hand-drawn figures live in

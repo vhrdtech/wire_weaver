@@ -3920,6 +3920,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "shared_bench"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "book_outputs",
+ "embassy-futures",
+ "shared_bench_api",
+ "tests_common",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_client_server",
+ "ww_device",
+ "ww_hub",
+ "ww_hub_api",
+ "ww_local_socket",
+ "ww_si",
+]
+
+[[package]]
+name = "shared_bench_api"
+version = "1.0.0"
+dependencies = [
+ "wire_weaver_core",
+ "wire_weaver_evolution",
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
+name = "shared_bench_py"
+version = "0.1.0"
+dependencies = [
+ "pyo3",
+ "wire_weaver_py",
+]
+
+[[package]]
 name = "shared_handlers"
 version = "0.1.0"
 dependencies = [

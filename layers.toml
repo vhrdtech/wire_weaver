@@ -166,6 +166,9 @@ serve_trait = { layer = "runtime" }
 serve_trait_api = { layer = "runtime" }
 serve_trait_gauge_api = { layer = "runtime" }
 serve_trait_levels_api = { layer = "runtime" }
+shared_bench = { layer = "runtime" }
+shared_bench_api = { layer = "runtime", no_std = true }
+shared_bench_py = { layer = "runtime" }
 shared_handlers = { layer = "runtime" }
 shared_handlers_api = { layer = "runtime" }
 shared_sub_level = { layer = "runtime" }

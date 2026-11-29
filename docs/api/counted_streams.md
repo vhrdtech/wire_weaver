@@ -79,7 +79,7 @@ state.rx_stream.lost(dropped_bytes);
 it. Counted streams work in sync servers too (`<name>_send_blocking`).
 
 The state can also be a `ww_stream::codec::Compressed`, which sends the items LZ4-compressed to hosts that decode it
-(see [Compressed streams](stream_compression.md)); anything implementing `ww_stream::codec::CountedState` will do.
+(see [Stream compression](../advanced/stream_compression.md)); anything implementing `ww_stream::codec::CountedState` will do.
 
 ### Reliable streams
 

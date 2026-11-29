@@ -328,7 +328,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   it as a link gap (`StreamStats::lost_codec`, `codec_bytes_in` / `_out`). The API doesn't change: the device opts
   in per stream with its state, `ww_stream::codec::Compressed` (feature `lz4`) instead of `Counted`, through
   `ww_stream::codec::CountedState`; `ClientConfig::stream_compression(false)` sets `raw`. Typed and
-  dynamic clients and Python decode alike (`docs/api/stream_compression.md`; tests `ww_stream` `tests::codec`,
+  dynamic clients and Python decode alike (`docs/advanced/stream_compression.md`, example `examples/console`; tests `ww_stream` `tests::codec`,
   `wire_weaver_client` `compressed_stream_decodes_and_heals` and `unknown_codec_reopens_raw`, `tests/io_uart`
   `rx_compressed`). To check on
   hardware: Portwright's UART rx at 6 Mbaud (portwright FW-42). Not yet: a restart the host asks for, batched and

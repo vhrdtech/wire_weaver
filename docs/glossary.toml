@@ -538,3 +538,20 @@ name = "capture"
 forms = ["captures"]
 short = "A recording of a device's link traffic that the hub makes while programs ask it to."
 chapter = "../advanced/hub_captures/"
+
+[[term]]
+name = "compressed stream"
+forms = ["compressed streams"]
+short = "A counted stream whose device sends each item as an LZ4 block that copies from the items before it; the host decodes it, or asks for the items raw."
+chapter = "../advanced/stream_compression/"
+
+[[term]]
+name = "history"
+short = "The items before the current one that a compressed stream's encoder and decoder both keep, so a block can copy from them."
+chapter = "../advanced/stream_compression/"
+
+[[term]]
+name = "codec restart"
+forms = ["codec restarts"]
+short = "An event of a compressed stream that copies from nothing before it and is marked so: the device and the host start their history over there."
+chapter = "../advanced/stream_compression/"

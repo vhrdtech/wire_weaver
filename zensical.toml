@@ -135,7 +135,7 @@ nav = [
                     "api/observing.md",
                     "api/batching.md",
                     { "Running totals" = "api/totals.md" },
-                    "api/stream_compression.md",
+                    "advanced/stream_compression.md",
                     "examples/motor_demo.md"
                 ]
             },
@@ -541,4 +541,4 @@ pymdownx.tilde = {}
 # [`Name`], [`file.rs`], [`file.rs:section`]: an item of these crates or any file git tracks, its code on hover,
 # its lines on GitHub on click; a name that matches nothing fails the build. The crates are the framework's and
 # the book's examples' (the thermometer's three)
-"vhrd_zensical.code_refs" = { crates = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive", "ww_api", "wire_weaver_client", "wire_weaver_cli", "wire_weaver_evolution", "thermometer_api", "thermometer_device", "thermometer", "link_tour", "ww_link", "ww_framer", "ww_tap", "bench_supply_api", "bench_supply", "settings_api", "settings", "door_lock_api", "door_lock", "job_queue_api", "job_queue", "wire_weaver_server", "capture_api", "capture"], on_crates_io = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive"], sources = "target/vz/sources.toml" }
+"vhrd_zensical.code_refs" = { crates = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive", "ww_api", "wire_weaver_client", "wire_weaver_cli", "wire_weaver_evolution", "thermometer_api", "thermometer_device", "thermometer", "link_tour", "ww_link", "ww_framer", "ww_tap", "bench_supply_api", "bench_supply", "settings_api", "settings", "door_lock_api", "door_lock", "job_queue_api", "job_queue", "wire_weaver_server", "capture_api", "capture", "ww_stream", "ww_lz4", "console_api", "console"], on_crates_io = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive"], sources = "target/vz/sources.toml" }

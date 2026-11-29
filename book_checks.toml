@@ -51,7 +51,6 @@ level = "nomicon"
 "api/overview.md" = 1
 "api/properties.md" = 8
 "api/settings.md" = 5
-"api/stream_compression.md" = 1
 "api/stream_protocol.md" = 2
 "api/stream_reliability.md" = 2
 "api/stream_stores.md" = 4

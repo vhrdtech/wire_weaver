@@ -23,6 +23,23 @@ fn expected(name: &str) -> Report {
     }
 }
 
+/// `report` as the book shows it: one line per field.
+fn show(who: &str, report: &Report) -> String {
+    let Report {
+        wrong_code,
+        front_opened,
+        refused_while_locked,
+        no_such_door,
+        status,
+        events,
+    } = report;
+    format!(
+        "{who}:\n  wrong code refused:   {wrong_code}\n  front door opened:    {front_opened}\n  \
+         refused while locked: {refused_while_locked}\n  no door 2:            {no_such_door}\n  \
+         status: {status:?}\n  events: {events:?}\n"
+    )
+}
+
 /// A lock served on `path` until the returned sender is dropped.
 fn serve(path: &str) -> oneshot::Sender<()> {
     serve_on(InProcessListener::new(path, 4096))
@@ -72,7 +89,7 @@ async fn one_call_site_local_and_remote() {
     assert_eq!(remote, expected("served"));
     book_outputs::check(
         "door_lock/visit.txt",
-        &format!("local:  {local:?}\nremote: {remote:?}\n"),
+        &format!("{}{}", show("local", &local), show("remote", &remote)),
     );
 }
 // --8<-- [end:both]

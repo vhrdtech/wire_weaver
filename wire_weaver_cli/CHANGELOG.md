@@ -1,5 +1,9 @@
 ## Unreleased
 
+### 📚 Documentation
+
+- `ww api check --help` and `ww api line` messages link the book's new evolution pages (DOC-17).
+
 ### ⚠️ Breaking
 
 - `ww monitor`, `ww stats`, `ww capture` and `ww explain FILE` are removed, with `cmd::tap` and the `test-support` feature (TOOL-14).
@@ -21,6 +25,7 @@
 - `cmd::introspect::render(device, IntrospectView)`: the text `ww introspect` prints, for a book's transcript or another program.
 - `cmd::config::render(selection)`: the text `ww config show` prints, for a book's transcript.
 - `cmd::api::check::render(path, CheckOptions)`: the text `ww api check` prints and its verdict, for a book's transcript.
+- `cmd::api::diff::render(path, against)`: the text `ww api diff` prints, for a book's transcript (DOC-17).
 - `cmd::api::scaffold::render(path, root, config, strict)`: the code `ww api scaffold` writes, for a book's transcript.
 - Every device command reaches a WebSocket device with `ww --websocket ws://HOST:PORT/PATH` (CLT-85).
 - `ww observe` and `ww stream` walk into mounted APIs: `hub.player.state`, `ext.cast.items` (CLT-84).

@@ -4,7 +4,7 @@ use std::fmt;
 
 use crate::compat::RootCause;
 
-/// An evolution rule, as written down in `docs/evolution/rules.md` (and a few other pages).
+/// An evolution rule, as written down in `docs/evolution/rules.md`, `rules_api.md` and a few other pages.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Rule {
     /// Traits, resources and types are never removed: clients and code using them break.
@@ -99,20 +99,24 @@ impl Rule {
     /// Docs page and section explaining the rule, relative to the repository root.
     pub fn doc(&self) -> &'static str {
         match self {
-            Rule::Removed | Rule::Moved | Rule::Resource => "docs/evolution/rules.md#api",
-            Rule::MovedAcross => "docs/evolution/rules.md#moving-a-resource-to-another-place",
+            Rule::Removed | Rule::Moved | Rule::Resource => {
+                "docs/evolution/rules_api.md#adding-and-removing-resources"
+            }
+            Rule::MovedAcross => {
+                "docs/evolution/rules_api.md#moving-a-resource-across-a-line-break"
+            }
             Rule::Renamed => "docs/evolution/rules.md",
             Rule::GlobalId => "docs/api/addressing.md#global-trait-addressing-compactversion",
-            Rule::Type => "docs/evolution/rules.md#data-types",
-            Rule::MaxLen => "docs/evolution/rules.md#maximum-lengths-maxlent-n",
+            Rule::Type => "docs/evolution/rules.md",
+            Rule::MaxLen => "docs/evolution/rules.md#maximum-lengths",
             Rule::FieldKind => "docs/evolution/rules.md#unsized-types",
-            Rule::Optional => "docs/evolution/rules.md#optional-items",
+            Rule::Optional => "docs/evolution/rules_api.md#optional-items",
             Rule::CatchAll => "docs/evolution/rules.md#unsized-types",
             Rule::Meaning => "docs/evolution/units_by_meaning.md",
             Rule::Bound => "docs/evolution/rules.md#bounds",
-            Rule::Signature => "docs/evolution/rules.md#arguments",
+            Rule::Signature => "docs/evolution/rules_api.md#arguments",
             Rule::VariantRemoved => "docs/evolution/rules.md#unsized-types",
-            Rule::Track => "docs/evolution/rules.md#recorded-streams",
+            Rule::Track => "docs/evolution/rules_api.md#attributes-that-only-describe",
         }
     }
 

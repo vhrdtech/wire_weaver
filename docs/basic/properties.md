@@ -101,7 +101,10 @@ The handler doesn't tell observers about the new gain. The generated code does t
 The figure follows three requests for `gain` from a host program to the device. The device first decodes each
 request, then calls the handler with the value.
 
-![A read and a write of gain reach the handlers; a write of 20 fails in the decoder and never reaches set_gain](../figures/property_timeline.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/property_timeline.svg"
+<figcaption>The decoder checks the bounds of <code>gain</code> before any handler runs: a write of 20 is answered with <code>PropertyDesFailed</code>, and <code>set_gain</code> never sees it.</figcaption>
+</figure>
 
 1. A read reaches `get_gain`, which answers 4.
 2. A write of 8 is decoded, reaches `set_gain`, and succeeds.

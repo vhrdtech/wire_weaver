@@ -1,34 +1,47 @@
+//! `ww api diff`: every change since a crate's newest snapshot, doc comments included.
+
 use super::check::compared;
 use anyhow::{Result, anyhow};
 use console::style;
+use std::fmt::Write;
 use std::path::PathBuf;
 use wire_weaver_evolution::snapshot_files::triplet;
 use wire_weaver_evolution::{self as evolution, Change, Comparison, Difference};
 
 pub(crate) fn diff(path: PathBuf, against: Option<PathBuf>) -> Result<()> {
-    // one per API root of a crate with several (EVO-39)
-    for (root, versions) in compared(path, against)? {
-        if let Some(root) = root {
-            println!("{}", style(root).bold());
-        }
-        print_diff(&versions)?;
-    }
+    print!("{}", render(path, against)?);
     Ok(())
 }
 
-fn print_diff(versions: &Comparison) -> Result<()> {
+/// The text `ww api diff` prints for the crate or snapshot at `path`, compared with `against` or its newest older
+/// snapshot. Colours follow [console::colors_enabled]. For a program or a test that shows the same text, such as a
+/// book's transcript.
+pub fn render(path: PathBuf, against: Option<PathBuf>) -> Result<String> {
+    let mut out = String::new();
+    // one per API root of a crate with several (EVO-39)
+    for (root, versions) in compared(&mut out, path, against)? {
+        if let Some(root) = root {
+            writeln!(out, "{}", style(root).bold())?;
+        }
+        write_diff(&mut out, &versions)?;
+    }
+    Ok(out)
+}
+
+fn write_diff(out: &mut String, versions: &Comparison) -> Result<()> {
     let differences = evolution::diff(&versions.old, &versions.new).map_err(|e| anyhow!(e))?;
     let report = &versions.report;
-    println!(
+    writeln!(
+        out,
         "{} {} ({}) -> {} ({})",
         report.new.crate_id,
         triplet(&report.old.version),
         versions.old_path.display(),
         triplet(&report.new.version),
         versions.new_label,
-    );
+    )?;
     for difference in &differences {
-        print_difference(difference);
+        write_difference(out, difference)?;
     }
     let verdict = match report.change {
         Change::Breaking => style(report.change).red(),
@@ -36,52 +49,55 @@ fn print_diff(versions: &Comparison) -> Result<()> {
         _ => style(report.change).yellow(),
     };
     if report.change == Change::None {
-        println!("{verdict}");
+        writeln!(out, "{verdict}")?;
     } else if report.check_version().is_ok() {
-        println!("{verdict}, version is bumped enough");
+        writeln!(out, "{verdict}, version is bumped enough")?;
     } else {
         // `ww api check` tells why, a diff is only informational
         let minimal = style(format!("{} or later", triplet(&report.minimal_version()))).red();
-        println!("{verdict}, version has to be {minimal} (run `ww api check` for details)");
+        writeln!(
+            out,
+            "{verdict}, version has to be {minimal} (run `ww api check` for details)"
+        )?;
     }
     Ok(())
 }
 
-fn print_difference(difference: &Difference) {
+fn write_difference(out: &mut String, difference: &Difference) -> std::fmt::Result {
     match difference {
         Difference::Added { path, definition } => {
-            println!("  {} {path}: {definition}", style("+").green());
+            writeln!(out, "  {} {path}: {definition}", style("+").green())
         }
         Difference::Removed { path, definition } => {
-            println!("  {} {path}: {definition}", style("-").red());
+            writeln!(out, "  {} {path}: {definition}", style("-").red())
         }
         Difference::Changed {
             path,
             what,
             old,
             new,
-        } => {
-            println!(
-                "  {} {path}: {what} {} -> {}",
-                style("~").yellow(),
-                style(old).red(),
-                style(new).green()
-            );
-        }
+        } => writeln!(
+            out,
+            "  {} {path}: {what} {} -> {}",
+            style("~").yellow(),
+            style(old).red(),
+            style(new).green()
+        ),
         Difference::Docs { path, old, new } => {
-            println!("  {} {path}: docs", style("~").yellow());
+            writeln!(out, "  {} {path}: docs", style("~").yellow())?;
             let doc = |line: &str| format!("/// {line}").trim_end().to_string();
             for line in diff_lines(old, new) {
                 match line {
-                    Line::Same(l) => println!("      {}", style(doc(l)).dim()),
+                    Line::Same(l) => writeln!(out, "      {}", style(doc(l)).dim())?,
                     Line::Removed(l) => {
-                        println!("    {} {}", style("-").red(), style(doc(l)).red())
+                        writeln!(out, "    {} {}", style("-").red(), style(doc(l)).red())?
                     }
                     Line::Added(l) => {
-                        println!("    {} {}", style("+").green(), style(doc(l)).green())
+                        writeln!(out, "    {} {}", style("+").green(), style(doc(l)).green())?
                     }
                 }
             }
+            Ok(())
         }
     }
 }

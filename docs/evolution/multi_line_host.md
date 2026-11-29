@@ -2,99 +2,111 @@
 level: advanced
 ---
 
-# A host for several wire lines
+# Several wire lines
 
-A wire break starts a new [wire line](versions.md#the-wire-version) of an API: a `w2.0` device and a `w1.2` host refuse
-each other in link setup. Firmware in the field doesn't update all at once, so a host application often has to talk
-to devices of several lines for a while. Generated clients are static, one per line, so the host bundles one client
-per line and picks one at connect time. This page shows how, on the example in `tests/thermo` (EVO-28, EVO-42): a
-thermometer API whose line 2 broke line 1 in several ways and whose line 3 broke line 2 in others, and one host
-driver, `Thermo`, that runs the same code against firmware of any of the three lines. Scripts and tools without
-generated code (the dynamic client, Python) are [at the end](#scripts-and-tools-without-generated-code).
+A wire break starts a new [[wire line]]: a `w2.0` device and a `w1.2` host refuse each other in link setup. Firmware
+in the field doesn't update all at once, so a host application often has to talk to devices of several lines for a
+while. Generated clients are static, one per line, so the host bundles one client per line and picks one when it
+connects. This chapter shows how, on the temperature logger: one host driver, `Thermo` in [`tests/thermo/src/lib.rs`],
+runs the same code against firmware of any of its three lines. Scripts and tools without generated code are covered
+[at the end](#scripts-and-tools-without-generated-code).
 
 The shape in short:
 
-1. One API crate holds every line still in use, one root per module (`wire_v1`, `wire_v2`, `wire_v3`), and what more
-   than one line uses in a module of its own (`common`), see [several lines in one crate](versions.md#several-lines-in-one-crate).
-2. The host has a module per line with its generated client and its conversions to the driver's own types; the
-   types in `common` are converted once, for every line.
-3. A facade, an enum over the line clients made by `wire_weaver_client::facade!`, hides which line the device is on.
-4. The connection speaks every line the driver knows; link setup takes the device on whichever it is, and the
-   facade picks the matching client from the line the device reported. A reconnect (after `disconnect().keep_streams()`
-   or a lost link) picks the client again, so a DFU to another line is not the end of the session (CLT-63).
+1. One API crate holds every line still in use, one root per module, and what several lines share in a module of
+   its own.
+2. The host has a module per line, with its generated client and its conversions into the driver's own types.
+3. A **facade**, an enum over the line clients, hides which line the device is on.
+4. The connection speaks every line the driver knows. Link setup takes the device on whichever line it is, and the
+   facade picks the matching client. A reconnect picks the client again, so a firmware update onto another line
+   doesn't end the session.
 
-Adding a line is one more root in the API crate (`ww api line new`, TOOL-33), one more module in the host and one
-more variant of the facade enum. When the new line holds a value more finely or in a wider type than the driver's
-types do (line 3's `uptime` went from whole seconds in a `u32` to milliseconds in a `u64`), the driver's type
-follows the new line and the older lines' modules convert into it, exactly.
+## The temperature logger's lines
 
-## Every line in one API crate
+The logger went through three lines and seven released crate versions. The figure is drawn from the names of its
+snapshot files, a column per crate version and a row per line:
+
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/generated/thermo/wire_lines.svg"
+<figcaption>Each cell is the wire version that a crate version speaks on a line. A blue cell starts a new line or
+revision; a dashed one records that the line was retired.</figcaption>
+</figure>
+
+In words: 1.0.0 was the first release, line 1 at w1.0. 2.0.0 started line 2 at w2.0 beside it. 2.1.0 and 2.2.0 gave
+line 1 `calibrate` (w1.1) and `uptime` (w1.2), and 2.3.0 gave line 2 `self_test` (w2.1). 3.0.0 started line 3 at
+w3.0, and 4.0.0 retired line 1. Before 1.0.0, the API lived on the [design line](versions.md#w0-the-design-line),
+which keeps no snapshot.
+
+## Several lines in one crate
+
+Rather than a crate per line, one API crate holds every line still in use. Each line is a module with its own
+`#[ww_api_root]`, and the types and traits that several lines use unchanged sit in a module of their own:
 
 ```text
 thermo_api/
-├── Cargo.toml        # [package.metadata.wire_weaver.roots]: "wire_v2::Thermo" = "w2.1", ..
+├── Cargo.toml        # the roots table
 ├── api_snapshots/    # every version's snapshots, one per root from 2.0.0 on
 └── src/
     ├── lib.rs        # pub mod common; pub mod wire_v1 (retired, behind a feature); pub mod wire_v2; ..
-    ├── common.rs     # RateError, Command (every line); Sample, Config, Mode, Channel, .. (lines 2 and 3)
-    ├── wire_v1.rs    # #[ww_api_root] pub trait Thermo, its own Sample, Mode and Channel
-    ├── wire_v2.rs    # #[ww_api_root] pub trait Thermo, everything else from common
-    └── wire_v3.rs    # #[ww_api_root] pub trait Thermo, Batch and Health
+    ├── common.rs     # types and traits more than one line uses as they are
+    ├── wire_v1.rs    # line 1's root and its own types
+    ├── wire_v2.rs    # line 2's root, everything else from common
+    └── wire_v3.rs    # line 3's root, Batch and Health
 ```
 
-A line's module takes what it shares from `common` with a `use`, as any Rust module does:
+Each root's wire version is an entry of the `roots` table in [`tests/thermo_api/Cargo.toml`], by its module path. A
+retired line moves to `retired_roots`:
+
+```toml
+--8<-- "tests/thermo_api/Cargo.toml:roots"
+```
+
+A line's module takes what it shares from `common` with a `use`, as any Rust module does. Line 2's root, in
+[`tests/thermo_api/src/wire_v2.rs`], starts like this:
 
 ```rust
-// wire_v2.rs
-use super::common::{Channel, Command, Config, Mode, RateError, Sample, SelfTestError};
-
-#[ww_api_root]
-pub trait Thermo {
-    #[effect(edit)]
-    fn configure(config: Config) -> Result<(), RateError>;
-    #[effect(read)]
-    fn read_once() -> Sample;
-    ww_impl!(channel[]: Channel);
-    // ..
-}
+--8<-- "tests/thermo_api/src/wire_v2.rs:use_common"
 ```
 
-- A type goes into `common` once more than one line uses it unchanged, not only when every line does: when line 2
-  is retired (`ww api line retire`), line 3 must not lose what it took from line 2's module.
-- The crate version is Rust-only: one crate at 3.0.0 serves firmware of w1.2, w2.1 and w3.0. Each root is checked
-  against its own line's latest snapshot (`ww api check`, a `tests/evolution.rs` with `Check::run`), and a change to
-  a `common` type is named on every line it reaches.
-- An API that started with one root at the crate root moves into this layout when its second line comes, without
-  touching the wire. The bench did so in 2.0.0: 1.0.0 had line 1 at the crate root, 2.0.0 put it into `wire_v1`
-  beside the new `wire_v2`. Keep the old snapshots in `api_snapshots/`, and each root is compared with the last
-  snapshot of its line. Firmware built from the old crate keeps working with a host built from the new one; the
-  bench tests that with an older published crate (`tests/thermo_api_old`). The move changes every Rust path
-  (`thermo_api::Sample` is `thermo_api::wire_v1::Sample`), so it is a breaking crate bump, which the checker doesn't
-  ask for yet (EVO-54).
+A few rules follow from this layout:
 
-The bench's history is an API's whole cycle: 0.1.0 on the [design line](versions.md#w0-the-design-line) w0, which
-keeps no snapshot; 1.0.0 the first release, line 1 at w1.0; 2.0.0 line 2 at w2.0; 2.1.0 and 2.2.0 gave line 1
-`calibrate` (w1.1) and `uptime` (w1.2), 2.3.0 gave line 2 `self_test` (w2.1); 3.0.0 line 3 at w3.0; 4.0.0 retired line
-1 ([retiring a line](#retiring-a-line)).
+* A shared type is one Rust type on every line, so a host of several lines converts nothing between them.
+* A type goes into `common` once more than one line uses it unchanged, not only when every line does. When line 2 is
+  retired, line 3 must not lose what it took from line 2's module.
+* The crate version is for Rust code only, so one crate version serves firmware of every line it holds. At 3.0.0,
+  one crate served firmware of w1.2, w2.1 and w3.0.
+* An item of a shared type was added in a revision of each line it is on: `#[since = "w1.2, w2.1"]` names one revision
+  per line, and each root takes its own line's.
+* Every root needs an entry once the table exists. A crate-level `wire = ..` stays for a crate with one root.
+* Two traits of one name in one root's tree are refused, since the API model names a trait by crate and name.
 
-The host takes the crate once and names each root by its module path:
+`ww api line new` adds a line to such a crate, and `ww api line retire` removes one.
+[Checking every commit](checking_every_commit.md#a-crate-with-several-roots) shows how the checker treats the roots,
+and [Snapshots](snapshots.md#file-names) how their files are named.
+
+An API that started with one root at the crate root moves into this layout when its second line comes, without
+touching the wire. The logger did so in 2.0.0, when line 1 moved into `wire_v1` beside the new `wire_v2`. Keep the old
+snapshots in `api_snapshots/`: each root is compared with the last snapshot of its line. The move changes every Rust
+path, so it is a breaking crate bump, which the checker doesn't ask for yet (EVO-54).
+
+## A module per line
+
+The host takes the crate once and names each root by its module path. Line 2's module, in
+[`tests/thermo/src/v2.rs`], generates its client like this:
 
 ```rust
-// v2.rs
-wire_weaver_client::facade_line!(
-    thermo_api::wire_v2::Thermo,
-    sub_levels = [thermo_api::common::Indication => crate::IndicationClient],
-);
+--8<-- "tests/thermo/src/v2.rs:facade_line"
 ```
 
-`facade_line!` emits the line's `pub struct Client` and its `ww_codegen!(.. for Client, client = "std_client")`;
-more `ww_codegen!` options go after a comma (`sub_levels`, see [shared sub-traits](#shared-sub-traits)). The generated
-module of a root is named after its path, `api_client::thermo_api_wire_v2_thermo`. `ww api scaffold thermo_api
---root wire_v2::Thermo` prints the firmware side.
+`facade_line!` emits the line's `pub struct Client` and its `ww_codegen!` call; more `ww_codegen!` options go after
+a comma, such as `sub_levels` ([shared sub-traits](#shared-sub-traits)). With several roots in the crate, a bare
+`Thermo` or no name at all is an error that lists them. `ww api scaffold thermo_api --root wire_v2::Thermo` prints
+the firmware side.
 
-Before EVO-37 the lines had to be versions of one crate under renamed dependencies (`thermo_api_w1 = { package =
-"thermo_api", .. }`), kept out of a workspace that can't hold two packages of one name and so out of `cargo clippy
---workspace`. That still works, for an API published that way, but every type is then a distinct Rust type per line.
+Adding a line is one more root in the API crate, one more module in the host and one more variant of the facade enum.
+When the new line holds a value more finely or in a wider type than the driver's types do, the driver's type follows
+the new line, and the older lines' modules convert into it exactly. Line 3's `uptime` went from whole seconds in a
+`u32` to milliseconds in a `u64`, so the driver keeps milliseconds.
 
 ## The driver's own types
 
@@ -214,7 +226,7 @@ operation's name.
   `fn`, in one of `wire_weaver_client::facade`'s adapters (`StreamOf`, `SplitStreamOf` for a batch given item by
   item, `ObserverOf`, `SinkOf`), or a type of its own implementing `Receives` or `Sends`.
 - Errors of each line fold into the driver's one `Error`. A call to an item newer than the device's revision is
-  refused by the generated client before it is sent (`Error::OlderProtocol`, see [`#[since]`](versions.md#since)); the
+  refused by the generated client before it is sent (`Error::OlderProtocol`, see [`#[since]`](versions.md#since-what-an-older-device-has)); the
   driver turns that into `Error::Unsupported`, which names the operation.
 - A variant holds the line's whole client: `match` on the facade reaches what only one line has.
 - A mistake in the operations (`&mut self`, a generic operation, a plain `fn`, a line in `#[unsupported]` the enum

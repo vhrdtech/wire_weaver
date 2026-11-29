@@ -7,10 +7,12 @@ use thermo_api::common as api;
 use wire_weaver_client::facade::{LineClient, ObserverOf, SinkOf, StreamOf};
 use wire_weaver_client::observe::on_change;
 
+// --8<-- [start:facade_line]
 wire_weaver_client::facade_line!(
     thermo_api::wire_v2::Thermo,
     sub_levels = [thermo_api::common::Indication => crate::IndicationClient],
 );
+// --8<-- [end:facade_line]
 
 // This line's types are all in `thermo_api::common`, converted in `crate::common`; what is left is the line's own
 // numbers:

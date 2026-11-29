@@ -11,8 +11,8 @@ repo_name = "vhrdtech/wire_weaver"
 edit_uri = "edit/master/docs/"
 
 # The book in reading order: Introduction, Basic, Advanced and Nomicon each hold pages of one level (docs/intro/reading.md),
-# so next/next never steps down a level; Reference and Articles follow, outside that ramp. `ww-book check`
-# (book_checks.toml) fails a nav that steps down, a page without a level and a page listed twice.
+# so next/next never steps down a level; Reference and Articles follow, outside that ramp. `vz check`
+# (`just book-check`, book_checks.toml) fails a nav that steps down, a page without a level and a page listed twice.
 nav = [
     { "Introduction" = [
             "index.md",

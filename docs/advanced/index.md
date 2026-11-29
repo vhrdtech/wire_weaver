@@ -20,10 +20,10 @@ their own than the Basic ones, so you can read the one you need. Every page in t
 | [Streams and observing](../api/observing.md) | Observing values at rate, batching, running totals and compression, shown on a motor controller. |
 | [Settings and flash](../api/settings.md) | Settings kept across a reboot, and flash that survives a power cut. |
 | [In a process, a service, a slot](../api/local_trait.md) | The same API as a plain Rust trait, as a service on the PC, and mounted from elsewhere. |
-| [Units in depth](../std_library/units_in_the_model.md) | Units in the API model, points, indices, rounding and magnitudes. |
+| [Units in depth](../std_library/units_in_the_model.md) | Units in the API model, points, indices, rounding, magnitudes, run-time units, numbers, dates and versions. |
 | [Evolution in depth](../evolution/versions.md) | Versions, the compatibility rules, the checker, snapshots and hosts that talk to several wire lines. |
-| [Transport in depth](../transport/usb_internals.md) | The link layer, the framer, following a reboot, capturing traffic, and the hub that shares a device. |
-| [Standard library in depth](../std_library/ww_dfu_ab.md) | Firmware updates, recording, counters, device time, analog signals, block devices and bus slaves. |
+| [Transport in depth](usb_inside.md) | The link layer, the framer, following a reboot, capturing traffic, and the hub that shares a device. |
+| [Standard library in depth](../std_library/ww_dfu.md) | Firmware updates, recording, counters, device time, analog signals, block devices and bus slaves. |
 | [Tools in depth](../python_advanced.md) | More of the Python package, and the viewer. |
 | [How the code is laid out](../architecture.md) | The crates of the framework and how they depend on each other. |
 

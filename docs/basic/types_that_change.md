@@ -29,7 +29,7 @@ new field, so the reader takes the default instead. Here, a reading from the fir
 
 Four pairs of a writer and a reader can meet. The figure shows what each reader gets:
 
-![The first gateway reads both kinds of bytes; the next gateway reads the first firmware's bytes with pressure None](../assets/old_new_reader.svg)
+![The first gateway reads both kinds of bytes; the next gateway reads the first firmware's bytes with pressure None](../figures/old_new_reader.svg)
 
 The test `book_output_versions` in [`examples/sensor_packet/tests/it/book.rs`] writes the bytes of both firmwares and
 reads each with the other version:

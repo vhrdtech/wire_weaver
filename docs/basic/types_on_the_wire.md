@@ -14,7 +14,7 @@ The chapters of "Your data on the wire" use the sensor packet example. A weather
 roof: a microcontroller that measures the temperature and the humidity, and sends each reading over a radio link to a
 gateway, a PC indoors. The node runs on a battery, and every byte it sends costs airtime and charge.
 
-![The sensor node writes a reading into its own buffer; nine bytes cross the radio; the gateway reads them back](../assets/sensor_link.svg)
+![The sensor node writes a reading into its own buffer; nine bytes cross the radio; the gateway reads them back](../figures/sensor_link.svg)
 
 The example runs both ends in one program on your PC:
 

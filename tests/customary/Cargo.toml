@@ -11,6 +11,7 @@ description = "Tests the Mars Climate Orbiter case (STD-72) end to end: unit con
 
 [dev-dependencies]
 anyhow.workspace = true
+book_outputs.workspace = true
 customary_api.workspace = true
 tests_common.workspace = true
 tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros", "test-util"] }

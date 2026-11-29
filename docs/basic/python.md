@@ -72,7 +72,7 @@ board's own count.
 A script learns the API every time it connects. A changed API therefore needs no new Python code: rebuild the
 device, run the script again, and the new item is there. This makes Python the quickest way to try a new method.
 
-![Edit the trait and its handler; restart the simulated device or flash the board; the script connects, receives the new API description and calls the new method](../assets/api_change_loop.svg)
+![Edit the trait and its handler; restart the simulated device or flash the board; the script connects, receives the new API description and calls the new method](../figures/api_change_loop.svg)
 
 Try it with a method that toggles the LED:
 

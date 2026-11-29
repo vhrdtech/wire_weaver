@@ -1,33 +1,19 @@
-//! `ww-book assemble`: copies the pages and feature trackers `book_sources.toml` lists into `docs/`. `ww-book
-//! check`: the book's frame, as `ww_book::check` says (run both from the repository root, as `just book-assemble`
-//! and `just book-check` do).
+//! `ww-book assemble`: copies the pages and feature trackers `book_sources.toml` lists into `docs/` (run from the
+//! repository root, as `just book-assemble` does). The book's frame is the kit's `vz check` (`just book-check`).
 
 use anyhow::{Result, bail};
-use std::process::ExitCode;
 
-fn main() -> Result<ExitCode> {
+fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = std::env::current_dir()?;
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["assemble"] => assemble(&root)?,
-        ["check"] => {
-            let sources = ww_book::locate(&root, ww_book::Update::Keep)?;
-            let problems = ww_book::check::check(&root, &sources)?;
-            if !problems.0.is_empty() {
-                eprint!("{problems}");
-                eprintln!("{} problems in the book's frame", problems.0.len());
-                return Ok(ExitCode::FAILURE);
-            }
-            println!("the book's frame is in order");
-        }
         _ => bail!(
-            "usage: ww-book assemble (copies the pages of {} into docs/) | ww-book check (the nav's level order, \
-             levels, bare `rust` fences, generated files; {})",
-            ww_book::SOURCES_FILE,
-            ww_book::check::CHECKS_FILE
+            "usage: ww-book assemble (copies the pages of {} into docs/)",
+            ww_book::SOURCES_FILE
         ),
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(())
 }
 
 fn assemble(root: &std::path::Path) -> Result<()> {

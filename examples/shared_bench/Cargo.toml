@@ -1,0 +1,51 @@
+[package]
+name = "shared_bench"
+version = "0.1.0"
+description = "Programs sharing the shared bench example device through the ww hub (a bit rate sweep, a viewer), and the device simulated on a PC on a local socket"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names ww_si (and exact_units through it)
+ignored = ["ww_si"]
+
+[[bin]]
+name = "shared_bench_hub_device"
+path = "src/bin/hub_device.rs"
+
+[dependencies]
+anyhow.workspace = true
+embassy-futures.workspace = true
+shared_bench_api = { workspace = true, features = ["std"] }
+tokio = { workspace = true, features = ["sync", "rt", "time", "macros"] }
+wire_weaver.workspace = true
+wire_weaver_client = { workspace = true, features = ["hub", "in_process"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_device = { workspace = true, features = ["futures-io"] }
+ww_hub.workspace = true
+ww_local_socket = { workspace = true, features = ["socket"] }
+ww_si = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+book_outputs.workspace = true
+tests_common.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "signal"] }
+
+[[example]]
+name = "shared_bench_sim"
+path = "examples/sim.rs"
+
+[[example]]
+name = "shared_bench_sweep"
+path = "examples/sweep.rs"
+
+[[example]]
+name = "shared_bench_viewer"
+path = "examples/viewer.rs"
+
+[lints]
+workspace = true

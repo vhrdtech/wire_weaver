@@ -6,8 +6,6 @@
 //! `.gitignore` naming the copies, so they never enter this repository. Files a page includes as snippets go to
 //! [SNIPPETS_DIR].
 
-pub mod check;
-
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 use std::fs;
@@ -404,30 +402,14 @@ fn files(dir: &Path, keep: impl Fn(&str) -> bool) -> Result<Vec<String>> {
     Ok(names)
 }
 
-/// Where `page` (a path under `docs/`, as the book links it) is: in `root/docs/`, or in a source's pages. `None`
-/// when neither has it.
-pub fn find_page(root: &Path, sources: &[Located], page: &Path) -> Option<PathBuf> {
-    let own = root.join("docs").join(page);
-    if own.is_file() {
-        return Some(own);
-    }
-    sources.iter().find_map(|located| {
-        if located.source.book.is_some() {
-            return None;
-        }
-        let rest = page.strip_prefix(&located.source.into).ok()?;
-        let path = located.pages_dir().join(rest);
-        path.is_file().then_some(path)
-    })
-}
-
 /// Where [write_sources_file] writes, relative to the repository root: what the code link extension's `sources`
 /// setting in `zensical.toml` names.
 pub const CODE_SOURCES_FILE: &str = "target/vz/sources.toml";
 
 /// Writes `root/`[CODE_SOURCES_FILE]: the repositories the book copied pages from, for the book kit's code links
 /// (a link on a copied page resolves against its repository). Lists the sources that have a repository and pages
-/// (the tracker's page counts), each page as a path under `docs/`.
+/// (the tracker's page counts), each page as a path under `docs/`; a package's source is `pinned`, as `Cargo.lock`
+/// pins its commit, so the book's frame check holds its pages' waived fence counts.
 pub fn write_sources_file(root: &Path, sources: &[Located]) -> Result<PathBuf> {
     let mut text = String::from(
         "# Written by ww-book assemble: the repositories the book copies pages from (vhrd_zensical sources file)\nformat = 1\n",
@@ -467,6 +449,10 @@ pub fn write_sources_file(root: &Path, sources: &[Located]) -> Result<PathBuf> {
             .map(|page| toml_string(&format!("{into}/{page}")))
             .collect();
         text.push_str(&format!("pages = [{}]\n", pages.join(", ")));
+        // a package's commit is the one Cargo.lock pins; a git source's is its branch's latest
+        if located.source.git.is_none() {
+            text.push_str("pinned = true\n");
+        }
     }
     let path = root.join(CODE_SOURCES_FILE);
     if let Some(dir) = path.parent() {
@@ -584,9 +570,14 @@ pub const SNIPPETS_DIR: &str = "target/ww_book/snippets";
 /// repository root, optionally followed by `:lines` or `:section`.
 const SNIPPET_MARKER: &str = "--8<--";
 
+/// Prefix of an include that names a file of the book's own repository: a copied page shows its types in an API, a
+/// command or a script that only the book's repository holds (`--8<-- "@book/tests/x/src/lib.rs:section"`).
+pub const BOOK_PREFIX: &str = "@book/";
+
 /// `text` with each one-line snippet include taken from the source: the included file is copied from the source's
 /// repository root (the parent of its pages directory) to [SNIPPETS_DIR]`/<name>/`, and the line points there.
-/// The block form and escaped (`;--8<--`) lines are left as they are.
+/// A path with the [BOOK_PREFIX] names a file of the book's repository `root`: the prefix goes, and nothing is
+/// copied. The block form and escaped (`;--8<--`) lines are left as they are.
 fn with_snippets(
     root: &Path,
     located: &Located,
@@ -604,6 +595,10 @@ fn with_snippets(
             out.push_str(line);
             continue;
         };
+        let (path, own) = match path.strip_prefix(BOOK_PREFIX) {
+            Some(own) => (own, true),
+            None => (path, false),
+        };
         let file = path.split(':').next().unwrap_or(path);
         let relative = Path::new(file);
         ensure!(
@@ -612,6 +607,14 @@ fn with_snippets(
                 .all(|c| matches!(c, std::path::Component::Normal(_))),
             "snippet `{path}` must be a path inside its repository"
         );
+        if own {
+            ensure!(
+                root.join(relative).is_file(),
+                "snippet `{BOOK_PREFIX}{path}`: the book's repository has no file `{file}`"
+            );
+            out.push_str(&format!("{indent}{SNIPPET_MARKER} \"{path}\"{rest}"));
+            continue;
+        }
         let from = source_root.join(relative);
         let to = into.join(relative);
         let target = root.join(&to);
@@ -792,6 +795,23 @@ fn pages_from_tracker(source: &Source) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Where `page` (a path under `docs/`, as the book links it) is: in `root/docs/`, or in a source's pages. `None`
+    /// when neither has it.
+    fn find_page(root: &Path, sources: &[Located], page: &Path) -> Option<PathBuf> {
+        let own = root.join("docs").join(page);
+        if own.is_file() {
+            return Some(own);
+        }
+        sources.iter().find_map(|located| {
+            if located.source.book.is_some() {
+                return None;
+            }
+            let rest = page.strip_prefix(&located.source.into).ok()?;
+            let path = located.pages_dir().join(rest);
+            path.is_file().then_some(path)
+        })
+    }
+
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("ww_book_{name}_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -932,6 +952,36 @@ mod tests {
             ]
         );
         assert!(format!("{:#}", outside.unwrap_err()).contains("inside its repository"),);
+    }
+
+    #[test]
+    fn a_page_includes_a_file_of_the_books_repository() {
+        let dir = scratch("book_snippets");
+        fs::create_dir_all(dir.join("other/docs")).unwrap();
+        fs::create_dir_all(dir.join("other/fmt")).unwrap();
+        let root = dir.join("book");
+        fs::create_dir_all(root.join("docs")).unwrap();
+        fs::create_dir_all(root.join("tests/t")).unwrap();
+        fs::write(root.join("tests/t/api.rs"), "trait T {}\n").unwrap();
+        fs::write(
+            dir.join("other/docs/wire.md"),
+            "  --8<-- \"@book/tests/t/api.rs:api\"\n",
+        )
+        .unwrap();
+        let mut source = located(&dir.join("other"));
+        source.source.features = None;
+        let written = assemble(&root, std::slice::from_ref(&source)).unwrap();
+        let page = fs::read_to_string(root.join("docs/serdes/wire.md")).unwrap();
+        fs::write(
+            dir.join("other/docs/wire.md"),
+            "--8<-- \"@book/tests/t/gone.rs\"\n",
+        )
+        .unwrap();
+        let missing = assemble(&root, &[source]);
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(page, "  --8<-- \"tests/t/api.rs:api\"\n");
+        assert_eq!(written, [PathBuf::from("docs/serdes/wire.md")]);
+        assert!(format!("{:#}", missing.unwrap_err()).contains("has no file `tests/t/gone.rs`"));
     }
 
     #[test]
@@ -1160,6 +1210,7 @@ mod tests {
                 "repository = \"https://github.com/o/fmt\"",
                 &format!("commit = \"{commit}\""),
                 "pages = [\"serdes/wire.md\", \"serdes/features.md\"]",
+                "pinned = true",
             ]
         );
     }

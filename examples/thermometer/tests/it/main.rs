@@ -5,6 +5,7 @@
 
 mod book;
 mod connected;
+mod tap;
 
 #[path = "../../examples/channels.rs"]
 #[expect(dead_code, reason = "main runs from cargo run, not here")]

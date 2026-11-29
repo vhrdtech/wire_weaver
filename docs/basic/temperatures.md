@@ -31,7 +31,7 @@ origin exists only in the type.
 The difference between a point and an amount shows on a scale. Two temperatures are two points. The distance
 between them is an amount in kelvin, which can be added to a point to move it.
 
-![Two temperatures on the Celsius scale, 21.5 °C and 23.75 °C, with the amount of 2.25 K between them; the Celsius zero lies 273.15 K above absolute zero](../assets/point_amount.svg)
+![Two temperatures on the Celsius scale, 21.5 °C and 23.75 °C, with the amount of 2.25 K between them; the Celsius zero lies 273.15 K above absolute zero](../figures/point_amount.svg)
 
 ## Points and amounts
 

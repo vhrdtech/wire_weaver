@@ -12,7 +12,7 @@ The example is the bench supply. A script that sets up a test drives an output c
 --8<-- "examples/bench_supply_api/src/lib.rs:claim"
 ```
 
-A program that wants a channel *claims* it through the hub. Until the program releases the claim, the hub refuses other programs' calls and property writes at or under that path with `CommonError::InUse`, naming who holds it, before they reach the device. [Claims on resources](../transport/hub.md#claims-on-resources-srv-34) describes the hub's `claims` API.
+A program that wants a channel *claims* it through the hub. Until the program releases the claim, the hub refuses other programs' calls and property writes at or under that path with `CommonError::InUse`, naming who holds it, before they reach the device. [Claims on resources](../advanced/hub_claims.md) describes the hub's `claims` API.
 
 ## Claim modes
 

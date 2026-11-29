@@ -17,7 +17,7 @@ chip before the transport hardware exists. This chapter shows both ends: the dev
 A [[ring buffer]] is a fixed region of memory that one side writes and the other reads, wrapping around at the end. RTT
 calls a buffer that the device writes an *up channel*, and one that the device reads a *down channel*.
 
-![The probe reads and writes the up, down and log channels in the device's RAM; the host polls the probe](../assets/rtt_channels.svg)
+![The probe reads and writes the up, down and log channels in the device's RAM; the host polls the probe](../figures/rtt_channels.svg)
 
 Neither side can wake the other. The device looks at the down channel on its own schedule, once per millisecond by
 default. The host polls the probe in the same way. A call therefore takes a few milliseconds. The exact time depends

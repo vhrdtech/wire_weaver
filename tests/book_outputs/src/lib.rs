@@ -1,7 +1,9 @@
 //! Golden outputs of the book's examples, under `docs/generated/`. A test calls [check] with what a reader would see
 //! when running an example; it fails when the file holds something else. With `WW_BOOK_OUTPUTS` set to `write` (`just
 //! book-outputs`), [check] writes the file instead. Name such tests with `book_output` in their name, so that `just
-//! book-outputs` finds them.
+//! book-outputs` finds them. A generated figure is drawn with [svg::Svg], in the classes of the kit's figure stylesheet.
+
+pub mod svg;
 
 use std::fmt;
 use std::fs;

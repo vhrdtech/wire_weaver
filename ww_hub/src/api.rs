@@ -207,12 +207,14 @@ mod server {
             RpcResult::Ready(())
         }
 
+        // --8<-- [start:owned_handler]
         async fn registry_devices(
             &mut self,
             _cx: &mut Context<'_, impl EventOut>,
         ) -> RpcResult<Vec<DeviceEntryOwned>> {
             RpcResult::Ready(crate::devices::entries(&self.hub).await)
         }
+        // --8<-- [end:owned_handler]
 
         async fn registry_clients(
             &mut self,
@@ -726,6 +728,7 @@ mod server {
     /// Streams are pumps: nothing to send between requests.
     impl wire_weaver_server::Backend for Server {}
 
+    // --8<-- [start:codegen]
     pub mod api_impl {
         wire_weaver::ww_codegen!(
             ww_hub_api :: Hub for super::Server,
@@ -734,4 +737,5 @@ mod server {
             property_model = "_=get_set",
         );
     }
+    // --8<-- [end:codegen]
 }

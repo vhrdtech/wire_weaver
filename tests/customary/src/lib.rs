@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests {
     use customary_api::LbfSeconds;
+    use std::fmt::Write as _;
     use std::sync::{Arc, Mutex};
     use tests_common::TestDevice;
     use wire_weaver::prelude::*;
@@ -185,6 +186,7 @@ mod tests {
     /// The typed side: what a Rust client holding the API's types does.
     #[test]
     fn typed_converts_exactly() {
+        // --8<-- [start:typed]
         // 2 lbf·s = 8.896443230521 N·s, exactly
         assert_eq!(
             BURN.convert::<Times<Newton, Second>, Pico, i64>(),
@@ -192,6 +194,7 @@ mod tests {
         );
         // not a whole number of mN·s: refused, not rounded
         assert_eq!(BURN.convert::<Times<Newton, Second>, Milli, i64>(), None);
+        // --8<-- [end:typed]
         // 8.896443230521 is no f64: an exact conversion refuses it (NUM-30), a rounded one gives the nearest
         assert_eq!(BURN.convert::<Times<Newton, Second>, One, f64>(), None);
         let f = BURN
@@ -285,6 +288,29 @@ mod tests {
             // and back, exactly
             assert_eq!(si.convert(&q.unit).unwrap().to_string(), "2 lbf·s");
         }
+    }
+
+    /// What the book's customary units page shows: the desaturation burn read from the device, in its own unit and in
+    /// newton seconds, and a unit of another dimension refused (`docs/generated/customary/`).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn book_output_mars() {
+        let device = start("customary/book");
+        let (client, root) = connect(&device).await;
+        let mut out = String::new();
+        macro_rules! println {
+            ($($t:tt)*) => { writeln!(out, $($t)*).unwrap() };
+        }
+        // --8<-- [start:mars]
+        let (value, ty) = read(&client, &root, "impulse_q").await;
+        let burn = DynQuantity::from_value(&value, &ty, root.bundle()).unwrap();
+        println!("device:  {burn}");
+        println!("         {burn:#}");
+        let newton_seconds = DynUnit::from_name("Times<Newton, Second>").unwrap();
+        println!("in N·s:  {}", burn.convert(&newton_seconds).unwrap());
+        let pound_mass = DynUnit::from_name("Times<PoundAvdp, Second>").unwrap();
+        println!("in lb·s: {}", burn.convert(&pound_mass).unwrap_err());
+        // --8<-- [end:mars]
+        book_outputs::check("customary/mars.txt", &out);
     }
 
     #[test]

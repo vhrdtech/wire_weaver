@@ -16,6 +16,20 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Book chapter 2.11, keyed arrays, with the new `dissector_api` and `dissector` examples; `ww call` takes keys in paths (DOC-17, CLT-72).
 - Book chapters 2.12 to 2.19: optional items, handlers, large messages, several requests, claims, tracks, dynamic client, JSON and errors (DOC-17).
 - Bench supply gains `#[claim(exclusive)]` on its channels, `multi_req = true`, and the examples `bench_supply_multi`, `bench_supply_dump` and `bench_supply_json` (EX-19).
+- Motor controller demo in `examples/`: its own motor model, book numbers written by tests (EX-26).
+- Book chapter Firmware update, with the update chapters after it: nav titles and glossary terms (DOC-17).
+- Book chapters on the device recorder, counters, device time and the rest of the standard library: nav titles and glossary terms (DOC-17).
+- Book Advanced units in depth 2.33 to 2.38: 31 pages on compiled examples, source pages include book files with `@book/` (DOC-20); see `ww_book`.
+- `ww api scaffold` writes unit types through `ww_si`, which a server depends on, not `exact_units` (TOOL-3); see `wire_weaver_core`.
+- Unit-suffix hints of `ww api check` and `ww api scaffold` suggest `ww_si` types (TOOL-22); see `wire_weaver_core`.
+- Book figures follow the page's light and dark scheme; the call path and the four generated figures are redrawn (DOC-21).
+- The book's frame is checked by the kit's `vz check`, figures included; `ww-book check` is gone (DOC-21); see `ww_book`.
+- Nucleo G0B1RE bins keep a crash record across a reset and log the reset cause at boot; `settings` resets on a fault instead of spinning (EX-27); see `examples_mcu/nucleo_g0b1re`.
+- Book Advanced transport chapters: USB inside, the link layer, link sessions, the framer, following a reboot and capturing traffic, on the new `link_tour` example and a thermometer tap test (DOC-17); they replace `transport/usb_internals.md`, `ww_link.md`, `ww_framer.md`, `follow_reboot.md` and `tap.md`.
+- `ww api scaffold` writes unit types through `ww_si`, which a server depends on, not `exact_units` (TOOL-3); see `wire_weaver_core`.
+- Unit-suffix hints of `ww api check` and `ww api scaffold` suggest `ww_si` types (TOOL-22); see `wire_weaver_core`.
+- Book chapters 2.54 to 2.61: the hub page split into eight Advanced pages, from sharing a device to captures; see `docs/advanced/hub_*.md`.
+- Book example A10, the shared bench: a test fixture shared by a sweep, a viewer and a Python monitor through the ww hub; see `examples/shared_bench`.
 - Book page "On a Pico 2" with the Pico 2's blinky firmware run once on a board; the firmware sets a product name and label (DOC-17); see `examples_mcu/rp2`.
 - Blinky after a change: `blinky_api` 0.1.1 beside 0.1.0, old and new hosts and firmware in one test (DOC-17); see `examples/blinky_evolved`.
 - Book chapter Changing your API on blinky: old and new hosts and firmware, the checker's verdict, a figure (DOC-17); replaces `evolution/overview.md`.

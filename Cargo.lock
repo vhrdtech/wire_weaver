@@ -1050,6 +1050,7 @@ name = "customary"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "book_outputs",
  "customary_api",
  "tests_common",
  "tokio",
@@ -2480,6 +2481,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2e126dda6f34391ab7b444f9922055facc83c07a910da3eb16f1e4d9c45dc777"
 
 [[package]]
+name = "link_tour"
+version = "0.1.0"
+dependencies = [
+ "book_outputs",
+ "shrink_wrap",
+ "ww_client_server",
+ "ww_crc",
+ "ww_framer",
+ "ww_link",
+]
+
+[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2663,6 +2676,36 @@ name = "module_paths_api"
 version = "0.1.0"
 dependencies = [
  "ww_api",
+]
+
+[[package]]
+name = "motor_demo"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "book_outputs",
+ "clap",
+ "clap_complete",
+ "console",
+ "libm",
+ "motor_demo_api",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_client_server",
+ "ww_device",
+ "ww_si",
+ "ww_stream",
+]
+
+[[package]]
+name = "motor_demo_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
 ]
 
 [[package]]
@@ -3316,12 +3359,15 @@ name = "quantities"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "book_outputs",
+ "console",
  "fan_api",
  "quantities_api",
  "tests_common",
  "tokio",
  "tracing-subscriber",
  "wire_weaver",
+ "wire_weaver_cli",
  "wire_weaver_client",
  "ww_client_server",
  "ww_quantity",
@@ -3941,6 +3987,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "shared_bench"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "book_outputs",
+ "embassy-futures",
+ "shared_bench_api",
+ "tests_common",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_client_server",
+ "ww_device",
+ "ww_hub",
+ "ww_local_socket",
+ "ww_si",
+]
+
+[[package]]
+name = "shared_bench_api"
+version = "1.0.0"
+dependencies = [
+ "wire_weaver_core",
+ "wire_weaver_evolution",
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
+name = "shared_bench_py"
+version = "0.1.0"
+dependencies = [
+ "pyo3",
+ "wire_weaver_py",
+]
+
+[[package]]
 name = "shared_handlers"
 version = "0.1.0"
 dependencies = [
@@ -4472,6 +4555,7 @@ dependencies = [
  "wire_weaver_server",
  "ww_client_server",
  "ww_device",
+ "ww_link",
  "ww_si",
 ]
 
@@ -5625,7 +5709,7 @@ dependencies = [
 [[package]]
 name = "ww_crc"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#f2ff6adf4f05f71995f46becb44a60b73087c170"
+source = "git+https://github.com/vhrdtech/ww_base#9d102f8d18b2beef0c84236af52e3917351bd7aa"
 dependencies = [
  "crc",
 ]
@@ -5633,7 +5717,7 @@ dependencies = [
 [[package]]
 name = "ww_date_time"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#f2ff6adf4f05f71995f46becb44a60b73087c170"
+source = "git+https://github.com/vhrdtech/ww_base#9d102f8d18b2beef0c84236af52e3917351bd7aa"
 dependencies = [
  "defmt 1.1.1",
  "exact_units",
@@ -5682,7 +5766,7 @@ dependencies = [
 [[package]]
 name = "ww_error"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#f2ff6adf4f05f71995f46becb44a60b73087c170"
+source = "git+https://github.com/vhrdtech/ww_base#9d102f8d18b2beef0c84236af52e3917351bd7aa"
 dependencies = [
  "defmt 1.1.1",
  "shrink_wrap",
@@ -5701,7 +5785,7 @@ dependencies = [
 [[package]]
 name = "ww_global"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#f2ff6adf4f05f71995f46becb44a60b73087c170"
+source = "git+https://github.com/vhrdtech/ww_base#9d102f8d18b2beef0c84236af52e3917351bd7aa"
 dependencies = [
  "convert_case",
  "serde_json",
@@ -5771,7 +5855,7 @@ dependencies = [
 [[package]]
 name = "ww_keyed"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#f2ff6adf4f05f71995f46becb44a60b73087c170"
+source = "git+https://github.com/vhrdtech/ww_base#9d102f8d18b2beef0c84236af52e3917351bd7aa"
 dependencies = [
  "shrink_wrap",
 ]
@@ -5824,7 +5908,7 @@ dependencies = [
 [[package]]
 name = "ww_numeric"
 version = "0.3.0"
-source = "git+https://github.com/vhrdtech/ww_base#f2ff6adf4f05f71995f46becb44a60b73087c170"
+source = "git+https://github.com/vhrdtech/ww_base#9d102f8d18b2beef0c84236af52e3917351bd7aa"
 dependencies = [
  "defmt 1.1.1",
  "serde",
@@ -5897,7 +5981,7 @@ dependencies = [
 [[package]]
 name = "ww_si"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#f2ff6adf4f05f71995f46becb44a60b73087c170"
+source = "git+https://github.com/vhrdtech/ww_base#9d102f8d18b2beef0c84236af52e3917351bd7aa"
 dependencies = [
  "defmt 1.1.1",
  "exact_units",
@@ -5972,7 +6056,7 @@ dependencies = [
 [[package]]
 name = "ww_version"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#f2ff6adf4f05f71995f46becb44a60b73087c170"
+source = "git+https://github.com/vhrdtech/ww_base#9d102f8d18b2beef0c84236af52e3917351bd7aa"
 dependencies = [
  "defmt 1.1.1",
  "hex",

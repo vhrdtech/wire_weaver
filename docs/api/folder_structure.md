@@ -6,7 +6,7 @@ level: basic
 
 An API is shared by the device and every host program that talks to it, so it lives in a crate of its own:
 
-![API crates diagram](../assets/api_crates.svg)
+![API crates diagram](../figures/api_crates.svg)
 
 - **`my_device_api`**: the API trait and its data types, nothing else. Used by the firmware and the host, so it must
   build for `no_std`, with an optional `std` feature for owned types (see `examples/blinky_api`). Its one WireWeaver

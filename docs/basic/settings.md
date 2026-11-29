@@ -92,7 +92,7 @@ The device's main loop asks the group to write when the debounce is over, also w
 `persist_if_due` writes only when the group changed. Setting a value and setting it back before the write costs
 nothing.
 
-![A host's write sets the field, the changed handler hands it to Settings in RAM, and after a second without a change persist_if_due writes a record to flash; at the next boot Settings loads the newest record and the fields start with its values](../assets/settings_flow.svg)
+![A host's write sets the field, the changed handler hands it to Settings in RAM, and after a second without a change persist_if_due writes a record to flash; at the next boot Settings loads the newest record and the fields start with its values](../figures/settings_flow.svg)
 
 ## A reboot on your PC
 

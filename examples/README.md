@@ -9,6 +9,8 @@ increasing complexity:
 * `blinky_api`, `blinky` - the smallest API with two methods, and its client; start here
 * `thermometer_api`, `thermometer_device`, `thermometer` - a sensor device written once: simulated on the PC over
   WebSocket, and firmware for the Nucleo G0B1RE and the Pico 2 (`examples_mcu`)
+* `shared_bench_api`, `shared_bench`, `shared_bench_py` - a test fixture shared through the ww hub: a bit rate sweep
+  claims one bus, a viewer and a Python monitor run beside it
 * `blinky_api_evolved`, `blinky_evolved` - the same API evolved with a new method, used with old firmware
 * `blinky_py` - Python wheel wrapping the `blinky` client
 * `all_gpio_api`, `all_gpio` - arrays of traits from the standard library (`ww_gpio`)
@@ -17,6 +19,5 @@ increasing complexity:
 * `settings_api`, `settings` - two properties kept across a reboot by `ww_settings`, on a simulated flash
 * `media_hub_api`, `media_box_api`, `media_box` - a TV box with mount slots: a home hub, another process, serves the
   `hub` slot and apps the `apps` slots
-
-The motor controller demo (`motor_demo_api`, `motor_demo`: a VESC-like FOC controller on a simulated motor, its ~50
-variables observed in three rate tiers) lives in [motor_sim](https://github.com/vhrdtech/motor_sim); see `docs/examples/motor_demo.md`.
+* `motor_demo_api`, `motor_demo` - a field oriented motor controller on a simulated motor, its ~50 variables observed
+  in three rate tiers (`docs/examples/motor_demo.md`)

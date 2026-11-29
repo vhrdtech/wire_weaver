@@ -87,7 +87,7 @@ connections.
 
 A program that answers each client's opening itself, because it serves several things on one socket, hands
 connections of one API to a server through `opened`. Such a connection is open already, so the server starts it with
-link setup. The [ww hub](../transport/hub.md#its-api) works this way: its preamble picks the hub's own API or a tunnel
+link setup. The [ww hub](hub_sharing.md#the-hubs-api) works this way: its preamble picks the hub's own API or a tunnel
 to a device, and only the API's connections go to the server.
 
 `opened(16)` gives an `OpenedSender` and an `OpenedListener`. The program calls `sender.serve(tx, rx, peer)` with the

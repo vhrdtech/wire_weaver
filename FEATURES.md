@@ -2809,7 +2809,8 @@ Unicast Data0 to one node over the same bus is TR-6.
   achieved rates, updates and bytes per second against the budget, missed sends and the cost as one `StreamData`
   per value (`docs/examples/motor_demo.md`). The code moved to the [motor_sim](https://github.com/vhrdtech/motor_sim)
   repo (its DEMO-1) on 18 Oct 2026, so the demo can grow GUI dependencies there; `tests/observe` covers observe here.
-- ✅ **EX-14 cnt counters in MCU examples**: `cnt` dependency, `-Tcnt.x` and `runner = "cnt run --chip ..."` on every probe-rs board (rp2, nucleo_g0b1re, nucleo_h743zi2, usb_stm32h725ig); `unhandled_exceptions` counter in `DefaultHandler`. `mcu_qemu` has no probe, so no counters.
+  EX-26 is a small copy of it back in `examples/`, for the book.
+- ✅ **EX-14 cnt counters in MCU examples**: `cnt` dependency, `-Tcnt.x` and `runner = "cnt run --chip ..."` on every probe-rs board (rp2, nucleo_g0b1re, nucleo_h743zi2, usb_stm32h725ig); `unhandled_exceptions` counter in `DefaultHandler` (nucleo_g0b1re records the raw IRQ number instead: a handler of an exception neither logs nor counts, EX-27). `mcu_qemu` has no probe, so no counters.
 - ✅ **EX-15 `ww_settings` demo**: `examples/settings_api` (`SettingsDemo`, two `value_on_changed` properties) +
   `examples/settings` (host, a simulated flash over the real client/server codepath, `tests/reboot.rs` checks
   values survive a reboot) + a `settings` bin in `examples_mcu/nucleo_g0b1re` (RTT, last 4 pages of bank 2) and
@@ -2852,11 +2853,16 @@ Unicast Data0 to one node over the same bus is TR-6.
   `blinky_host` and in-process tests; `examples/blinky_dyn_py` calls it from Python (`just test-blinky-py`). Every
   firmware serving the API (`examples_mcu/nucleo_g0b1re`, `rp2`, `nucleo_h743zi2`, `usb_stm32h725ig`) uses
   `blinky_device`, except `no_introspect`, which shows `introspect = "disabled"`.
+- ✅ **EX-26 Motor demo as a book example**: `examples/motor_demo_api` (the motor_sim demo's API, 52 `+observe`
+  properties in three rate tiers, counts and the phase number typed) and `examples/motor_demo` (its controller, host,
+  CLI, a small motor model in place of the `motor_sim` crate). Its tests run device and host on tokio's paused clock
+  and write the book's numbers into `docs/generated/motor_demo/`.
 - 📋 **EX-6 Example without async** · `v0.5` — `ww_device::blocking::Server` exists, no example uses it.
 - 📋 **EX-7 Example with two media** · `v0.5`.
 - 📋 **EX-8 NCM WebSocket + UDP example** · `v0.5` — both media on one stack, sharing the backend.
 - 💡 **EX-9 WebSocket over Ethernet example** for some board · `v0.5.x` — the `ws` medium already runs on
   `embassy-net`, so Ethernet needs no transport work, only an example.
+- ✅ **EX-27 Crash record and reset cause on the Nucleo G0B1RE**: every bin of `examples_mcu/nucleo_g0b1re` logs the reset cause, the boot count and a crash saved before the reset at boot (`nucleo_board::boot`, `src/lib.rs`, on embedded_bedrock's `bedrock_crash`). `HardFault` and the panic handler save a record in `.uninit` RAM and reset (`settings` used to spin); `DefaultHandler` records the raw IRQ number. Costs about 2.2 KB of flash and 376 bytes of RAM per bin. On the board (29 Nov 2026) a forced HardFault and panic in `ww_rtt` and `usb_blinky` show after the reset as `Fault` / `Panic` with the record, a later reset as `Software` with the crash 1 boot ago; book chapter 1.7 shows the log (`docs/generated/blinky/board/nucleo_g0b1re_crash.txt`).
 - 🚧 **EX-10 Reconnect demo** · `v0.5.x` — keep reconnecting with streams and UI feedback; `disconnect_keep_streams`.
   Done: `Commander::reconnect()` (re-selects the device with the stored config on any transport, restarts the loop
   on the kept command channel, `resume_streams()`), `connect_keep_trying` (CLT-75). Missing: UI feedback, the demo
@@ -2929,8 +2935,8 @@ Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **DOC-16 The book in level order**: the nav is four parts, Introduction, Basic, Advanced and Nomicon, each
   holding pages of one level and opening with a landing page, then the Reference (derive and CLI references, the
   conformance matrix, the glossary, examples, other books, links to the five feature trackers on GitHub) and
-  Articles, outside that order. `ww-book check` (`just book-check`, and ww_book's test in `just test`) reads the nav
-  and every page from the repository that owns it, and fails a step down, a page in a part of another level, a page
+  Articles, outside that order. The kit's `vz check` (`just book-check`, also in `just test`) reads the nav and every
+  page assembled into `docs/`, and fails a step down, a page in a part of another level, a page
   without a level or listed twice, a bare `rust` fence (outside the Nomicon only includes of marked sections;
   Nomicon sketches marked `title="sketch: ..."`; pages not rewritten yet waived by count in `book_checks.toml`), and a
   file under `docs/generated/` that no page includes. `docs/glossary.toml` (`vhrd_zensical.glossary`, `glossary.md`)
@@ -2942,6 +2948,17 @@ Unicast Data0 to one node over the same bus is TR-6.
   output numbers, versions, `crate@version`, hashes and error labels. Every file a rewritten page names is a file
   link with a card (`vhrd_zensical.code_refs`, REFS-1), and `code_refs` indexes the thermometer's crates beside the
   framework's. `docs/levels.md` tells readers and writers; chapter 1.12 uses both.
+- ✅ **DOC-20 Units in depth chapters and `@book/` includes**: the Advanced "Units in depth" part (ww_base's pages for
+  `ww_si`, `ww_numeric`, `ww_date_time`, `ww_version`) is rewritten on compiled examples: code is a marked section,
+  bytes and outputs come from `book_*` tests of ww_base and `tests/quantities`, `tests/customary` into goldens.
+  `--8<-- "@book/path:section"` in a page copied by `ww_book` includes a file of this repository.
+- 🚧 **DOC-21 Book figures in the page's scheme**: every figure is an SVG inlined into its page in a
+  `<figure class="vz-figure">` with a caption, drawn in the classes of the kit's `vz-figures.css` (accent the brand
+  red, `docs/stylesheets/vhrd.css`), so it follows the light and dark scheme. Hand-drawn figures live in
+  `docs/figures/` (logos stay in `docs/assets/`); generated ones are drawn by `book_outputs::svg::Svg`. The kit's
+  `vz check` fails a figure shown as an image, with a colour or font, or without a label; `[figure_waivers]` in
+  `book_checks.toml` lists the hand-drawn figures not redrawn yet and only shrinks. Done: the call path and the four
+  generated figures; open: the remaining hand-drawn figures.
 - 🚧 **DOC-17 Book chapters built on the examples** — each chapter runs on one example device, shows code only as
   includes of marked sections of compiled sources, and shows output (a `ww` transcript, a Python run) written by a
   golden test into `docs/generated/`. Done: Basic 1.1 to 1.4, "Your data on the wire"

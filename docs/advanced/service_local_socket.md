@@ -13,7 +13,7 @@ listens on one, how it lets in other users, and how it runs on stdio or under sy
 
 `LocalSocketIncoming` (feature `local_socket`) accepts programs of the same user. A client connects with
 `ClientConfig::ipc_path`, the same way it reaches a device that another process serves; [the
-hub](../transport/hub.md) uses these sockets too.
+hub](hub_sharing.md) uses these sockets too.
 
 ```rust
 --8<-- "examples/job_queue/src/serve.rs:local_socket"

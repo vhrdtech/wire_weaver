@@ -43,8 +43,9 @@ plugged in when the host starts. It is plugged in at 350 ms and reset at 2 000 m
 The figure shows the board, the link and every attempt on one time axis. A red mark is a failed attempt, and a green
 one is an attempt that connected.
 
-<figure>
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/generated/thermometer/keep_trying.svg"
+<figcaption>A host that keeps trying: the board, the link and every connection attempt on one time axis.</figcaption>
 </figure>
 
 The same run as text:

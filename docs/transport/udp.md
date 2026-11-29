@@ -23,7 +23,7 @@ let blinky = Blinky::config(|c| c.udp_addr("192.168.1.10:9000"))
 Host names are resolved when connecting (`my-device.local:9000`), the first address is used. IPv6 works too
 (`[fe80::1%2]:9000`).
 
-Everything above the medium is the same as with [USB](usb.md) or [WebSocket](websocket.md): [link setup](ww_link.md),
+Everything above the medium is the same as with [USB](usb.md) or [WebSocket](websocket.md): [link setup](../advanced/link_layer.md),
 version check, introspection, pings, timeouts, streams. There is no discovery, so device filters (serial, label, ...)
 are not checked before connecting.
 
@@ -35,7 +35,7 @@ link setup retries.
 
 The `udp` feature of `ww_device` is the device end: `ww_device::udp::UdpSink` / `UdpSource` send and receive
 datagrams on any `DatagramSocket` (receive from anyone, send to an address), and `FramedTx` / `FramedRx` do the
-framing on top, as over USB. They run the same [Server](ww_link.md#how-the-device-runs-it) loop. The `embassy-net`
+framing on top, as over USB. They run the same [Server](../advanced/link_sessions.md#how-the-device-runs-a-session) loop. The `embassy-net`
 feature adds `EmbassyNetUdpSocket` on an `embassy-net` UDP socket, and `udp_server()` puts it all together:
 
 ```rust
@@ -54,7 +54,7 @@ table. Each slot has its own `UdpSink` / `UdpSource`, framers and server, so eac
 its own pings, peer timeout and `LinkEvent`s:
 
 - a host gets a slot when it starts link setup: its datagram is a `Nop` first or the
-  [frozen hello](ww_link.md#the-frozen-hello), which the host sends alone before anything else. That slot's server
+  [frozen hello](../advanced/link_sessions.md#the-hello), which the host sends alone before anything else. That slot's server
   reports `LinkEvent::Down(DownReason::Transport)` if it served another host, starts over and handles the datagram
   that started it, so the new host connects without waiting for a retry;
 - datagrams from a host without a slot are dropped;
@@ -63,7 +63,7 @@ its own pings, peer timeout and `LinkEvent`s:
   a USB device.
 
 A firmware runs one server per slot for good and selects on all of their `wait()`s, passing the same backend to
-`handle()`, as with [several media](ww_link.md#how-the-device-runs-it):
+`handle()`, as with [several media](../advanced/link_sessions.md#how-the-device-runs-a-session):
 
 ```rust
 static PEERS: StaticCell<UdpPeers<EmbassyNetUdpSocket<'static>, 2>> = StaticCell::new();
@@ -178,7 +178,7 @@ Nothing is retransmitted:
 - a lost request (or its reply) times out, as a request to a busy device would;
 - a lost stream event is gone;
 - every datagram starts with a frame counter: a duplicated datagram, one that comes late (after a later one), or one
-  from the previous session is dropped, a gap is counted as lost (the [link tap](tap.md)'s statistics); the counter has 4 bits,
+  from the previous session is dropped, a gap is counted as lost (the [link tap](../advanced/tap.md)'s statistics); the counter has 4 bits,
   so a datagram held back by more than 8 later ones is taken as new, and up to 8 datagrams after it are dropped as
   late (TR-33);
 - a message split across datagrams is dropped if any piece of it is lost, the framer detects it from the frame counter,
@@ -194,17 +194,17 @@ loses nothing.
 
 ## Wire format
 
-Each datagram is one [ww_framer](ww_framer.md) frame, with `ww_link::UdpFraming`: a one-byte
-[frame prefix](ww_framer.md#frame-prefix) (`UdpPrefix`, `SeqPrefix`: frame counter mod 16 and session epoch mod 4),
+Each datagram is one [ww_framer](../advanced/framer.md) frame, with `ww_link::UdpFraming`: a one-byte
+[frame prefix](../advanced/framer.md#frame-prefix) (`UdpPrefix`, `SeqPrefix`: frame counter mod 16 and session epoch mod 4),
 then the messages with `UdpHead` (`U2Head`) heads and `UdpChecksum`, a CRC-32/ISO-HDLC (the CRC-32 of zip and
 Ethernet, `ww_crc`'s `CRC32_ISO_HDLC`) after every message, covering the prefix, the head and the message, and `UdpTail`
 (none). Same as over USB, small messages accumulated by the event loop share a datagram and big ones are split across
 several. Byte examples are on [framer wire format](ww_framer_wire.md#with-a-crc-32-on-every-message-udp). The hello is
 the one datagram outside the framer: no frame prefix, its own CRC, and it is not counted
-([the frozen hello](ww_link.md#the-frozen-hello)).
+([the frozen hello](../advanced/link_sessions.md#the-hello)).
 
 The device starts a new session of its framer on every hello (the epoch goes up), and the host drops
-everything before the device's hello with its [setup token](ww_link.md#setup-token). A datagram only starts link setup
+everything before the device's hello with its [setup token](../advanced/link_sessions.md#setup-token). A datagram only starts link setup
 (and takes the device over from another host) when its CRC is good.
 
 The host sends datagrams of at most `ww_link::UDP_MAX_DATAGRAM_LEN` (1452 B: Ethernet MTU minus IPv6 and UDP headers,

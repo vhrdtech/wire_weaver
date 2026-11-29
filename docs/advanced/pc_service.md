@@ -39,7 +39,7 @@ gets its own backend: the struct that `ww_codegen!` implements the dispatcher on
 that belongs to one client lives in that struct. State that all clients share lives behind an `Arc` that every
 backend holds.
 
-<figure class="ww-figure" markdown="0">
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/host_server.svg"
 <figcaption>Three clients of the job queue. Each listener hands its clients to the server, the server gives every
 connection a backend of its own, and all backends share one queue.</figcaption>

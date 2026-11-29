@@ -125,7 +125,7 @@ ww list --probes                                                 # the probes, a
 - `--probe` and `--probe-speed-khz` without `--rtt` are an error.
 - A probe is held by one program at a time. When another WireWeaver program has it, the error names it (`held by
   g0b1re, pid 4242, ...` from its lock file); a program that writes no lock file (`probe-rs run`, OpenOCD) is named
-  on Linux from `/proc`. With a [ww hub](transport/hub.md) holding it (`ww hub take rtt:<probe serial>:<chip>`),
+  on Linux from `/proc`. With a [ww hub](advanced/hub_sharing.md) holding it (`ww hub take rtt:<probe serial>:<chip>`),
   several programs share the probe.
 - Shell completion offers the chip names (from what is typed so far) and the serials of the connected probes.
 

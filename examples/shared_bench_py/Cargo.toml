@@ -1,0 +1,23 @@
+[package]
+name = "shared_bench_py"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "wire_weaver_py as an extension module, built by maturin, for the shared bench example's Python monitor (A10)."
+
+[lib]
+crate-type = ["cdylib"]
+# a Python extension module: its tests are the pytest files beside it, `just test-shared-bench-py`
+test = false
+doctest = false
+
+[dependencies]
+pyo3.workspace = true
+wire_weaver_py.workspace = true
+
+[lints]
+workspace = true

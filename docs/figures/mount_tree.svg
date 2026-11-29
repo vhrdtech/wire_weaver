@@ -1,8 +1,6 @@
-<svg class="ww-svg" viewBox="0 0 680 290" width="680" height="290" role="img" aria-labelledby="mount-tree-title mount-tree-desc" xmlns="http://www.w3.org/2000/svg">
-  <title id="mount-tree-title">A TV's API with mounted slots served by other processes</title>
-  <desc id="mount-tree-desc">A client reaches the media box over a WebSocket. The box's API has two items of its own, volume and input, and two kinds of mount slot: hub, one slot, and apps, an array of slots keyed by name with the element lights. Each slot holds presence and api. The api of hub and of apps lights goes over a local socket to the home hub, another process, which serves its own API with a lamp.</desc>
+<svg class="vz-svg" viewBox="0 0 680 290" width="680" height="290" role="img" aria-label="A client reaches the media box over a WebSocket. The box's API has two items of its own, volume and input, and two kinds of mount slot: hub, one slot, and apps, an array of slots keyed by name with the element lights. Each slot holds presence and api. The api of hub and of apps lights goes over a local socket to the home hub, another process, which serves its own API with a lamp." xmlns="http://www.w3.org/2000/svg">
   <!-- the client -->
-  <rect x="20.5" y="118" width="110" height="46" rx="4" class="tint-ink"/>
+  <rect x="20.5" y="118" width="110" height="46" rx="4" class="faint"/>
   <text x="75" y="137" text-anchor="middle" class="strong">client</text>
   <text x="75" y="153" text-anchor="middle" class="small soft">ww, Rust, Python</text>
   <path d="M132 141 H180" class="line"/>
@@ -15,12 +13,12 @@
   <path d="M212 72 V236" class="thin"/>
   <!-- hub slot -->
   <path d="M212 96 H226" class="thin"/>
-  <rect x="226.5" y="80" width="182" height="34" rx="3" class="tint-accent"/>
+  <rect x="226.5" y="80" width="182" height="34" rx="3" class="tint-purple"/>
   <text x="236" y="96" class="mono">hub</text>
   <text x="236" y="109" class="small soft">slot: presence, api</text>
   <!-- apps slots -->
   <path d="M212 140 H226" class="thin"/>
-  <rect x="226.5" y="124" width="182" height="34" rx="3" class="tint-accent"/>
+  <rect x="226.5" y="124" width="182" height="34" rx="3" class="tint-purple"/>
   <text x="236" y="140" class="mono">apps["lights"]</text>
   <text x="236" y="153" class="small soft">slot: presence, api</text>
   <path d="M212 184 H226" class="thin"/>

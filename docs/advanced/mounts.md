@@ -8,7 +8,7 @@ Some parts of an API are not known when the device is built. A TV box may have a
 
 This differs from a nested trait with `ww_impl!`, whose type is fixed at compile time and served by the same code as its parent (see [Levels and arrays in process](in_process_levels.md#nested-levels)). What answers in a slot is a [[backend]]: another process on the same PC, or a module loaded into the firmware, unknown until it comes up. The parent forwards every request below the slot to it, without knowing the backend's API.
 
-<figure class="ww-figure" markdown="0">
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/mount_tree.svg"
 <figcaption>The media box serves its own volume and input. The hub slot and the app "lights" are served by the home hub, another process.</figcaption>
 </figure>

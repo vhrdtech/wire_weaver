@@ -7351,6 +7351,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7405,14 +7413,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../cli/" class="md-nav__link">
+      <a href="../../advanced/choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -7432,14 +7440,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../../python_advanced/" class="md-nav__link">
+      <a href="../../advanced/ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -10466,7 +10582,7 @@ device may continue a recording after a power cut. If it does not, the recording
 </span></code></pre></div>
 <p>The recorder writes a marker into track 0, the system track, at once and does not wait for the next write. A marker has
 a kind, a label of up to 64 bytes and an optional number. The kinds <code>Api</code>, <code>Button</code> and <code>Trigger</code> are fixed, and
-<code>User { code }</code> is for your application. <a aria-describedby="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" href="https://github.com/vhrdtech/ww_stdlib/blob/2f5a3f4ee7bbe123e9ce07d349360777aeaf0507/ww_recorder/src/recording.rs"><code>ww_recorder/src/recording.rs</code></a> defines the byte that the log stores for each
+<code>User { code }</code> is for your application. <a aria-describedby="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" href="https://github.com/vhrdtech/ww_stdlib/blob/08eedb0eb3db8d55d59ff2c77bb12bfbf53bcbbc/ww_recorder/src/recording.rs"><code>ww_recorder/src/recording.rs</code></a> defines the byte that the log stores for each
 kind.</p>
 <h2 id="writing-data-out-before-a-power-cut">Writing data out before a power cut<a class="headerlink" href="#writing-data-out-before-a-power-cut" title="Permanent link">&para;</a></h2>
 <p>The recorder collects data in memory and writes it to the card in larger blocks, because that is faster. A power cut
@@ -10485,7 +10601,7 @@ loses what is still in memory. Call <code>sync</code> before a planned power-off
 <li><a href="../../api/metadata/#track-how-a-stream-is-recorded">Metadata</a> explains how an API marks the layout of a recorded
   stream.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-recording-5df7b5" role="tooltip"><strong>recording</strong>: A labelled span of the log of a recorder.</div><div class="vz-card vz-card-term" id="vz-card-term-marker-64d98f" role="tooltip"><strong>marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press.</div><div class="vz-card vz-card-file" id="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/ww_stdlib/blob/2f5a3f4ee7bbe123e9ce07d349360777aeaf0507/ww_recorder/src/recording.rs">ww_recorder/src/recording.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-recording-5df7b5" role="tooltip"><strong>recording</strong>: A labelled span of the log of a recorder.</div><div class="vz-card vz-card-term" id="vz-card-term-marker-64d98f" role="tooltip"><strong>marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press.</div><div class="vz-card vz-card-file" id="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/ww_stdlib/blob/08eedb0eb3db8d55d59ff2c77bb12bfbf53bcbbc/ww_recorder/src/recording.rs">ww_recorder/src/recording.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Bytes</span><span class="p">,</span><span class="w"> </span><span class="n">Second</span><span class="p">};</span>
 
 <span class="sd">/// Session of a boot (counts up for the life of the card), see [Status::session] and [RecordingInfo::session].</span>
@@ -10501,7 +10617,7 @@ loses what is still in memory. Call <code>sync</code> before a planned power-off
 <span class="sd">/// Id of a recording, counting up for the life of the card, see [RecordingInfo::id].</span>
 <span class="cp">#[derive_shrink_wrap(</span>
 <span class="cp">    borrowed,</span>
-</code></pre></div></div><div class="vz-card-more">118 more lines in the source</div><div class="vz-card-where">ww_recorder/src/recording.rs:1-134</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/ww_stdlib/blob/2f5a3f4ee7bbe123e9ce07d349360777aeaf0507/ww_recorder/src/recording.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">118 more lines in the source</div><div class="vz-card-where">ww_recorder/src/recording.rs:1-134</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/ww_stdlib/blob/08eedb0eb3db8d55d59ff2c77bb12bfbf53bcbbc/ww_recorder/src/recording.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10594,7 +10710,7 @@ loses what is still in memory. Call <code>sync</code> before a planned power-off
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795934646">wire_weaver 0.6.0 · a34d026 · built 2026-11-29 06:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795934851">wire_weaver 0.6.0 · b49e534 · built 2026-11-29 06:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

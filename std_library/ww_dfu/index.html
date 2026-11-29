@@ -7362,6 +7362,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7416,14 +7424,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../cli/" class="md-nav__link">
+      <a href="../../advanced/choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -7443,14 +7451,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../../python_advanced/" class="md-nav__link">
+      <a href="../../advanced/ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -10323,8 +10439,8 @@ carries these records, as raw bytes. The same repository has the code of a real 
 <h2 id="where-the-new-image-goes">Where the new image goes<a class="headerlink" href="#where-the-new-image-goes" title="Permanent link">&para;</a></h2>
 <p>How a device switches to a new image depends on its flash. The figure shows the four layouts that <code>ww_dfu</code> covers,
 each named by a code and a nickname.</p>
-<figure class="ww-figure" markdown="0">
-<svg class="ww-svg" viewBox="0 0 680 394" width="680" height="394" role="img" aria-label="Four flash layouts. Two slots with a copying bootloader: the update goes into a second slot and the bootloader swaps the slots at reset. Two slots with a remap: the update goes into the other bank and the boot address maps to it at reset. One slot with a plan area: the app stores the plan and the bootloader applies it after a reset. One slot with an updater: the app reboots into the updater, which applies the plan as it arrives." xmlns="http://www.w3.org/2000/svg">
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 394" width="680" height="394" role="img" aria-label="Four flash layouts. Two slots with a copying bootloader: the update goes into a second slot and the bootloader swaps the slots at reset. Two slots with a remap: the update goes into the other bank and the boot address maps to it at reset. One slot with a plan area: the app stores the plan and the bootloader applies it after a reset. One slot with an updater: the app reboots into the updater, which applies the plan as it arrives." xmlns="http://www.w3.org/2000/svg">
   <title>Where the new image goes, in the four flash layouts</title>
   <desc>One row per layout. Each row shows the flash from left to right: the part that boots, the slot that holds the running image, and the place the update is written to.</desc>
   <!-- 2C: two slots, copy -->
@@ -10641,9 +10757,9 @@ place. A full image works in all eight scenarios.</p>
 <li><a href="../ww_dfu_ab/">Updates into two slots</a> covers <em>Swap</em> and <em>Flip</em>, step by step and in one stream.</li>
 <li><a href="../ww_dfu_one_slot/">Updates in one slot</a> covers <em>Parcel</em> and <em>Pit stop</em>.</li>
 <li><a href="../ww_dfu_internals/">Transcripts and chunky</a> says how the recorded exchanges are made and checked.</li>
-<li>The traits and their types are in <a aria-describedby="vz-card-file-ww-stdlib-ww-dfu-src-lib-rs-44795e" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-stdlib-ww-dfu-src-lib-rs-44795e" href="https://github.com/vhrdtech/ww_stdlib/blob/2f5a3f4ee7bbe123e9ce07d349360777aeaf0507/ww_dfu/src/lib.rs"><code>ww_dfu/src/lib.rs</code></a>.</li>
+<li>The traits and their types are in <a aria-describedby="vz-card-file-ww-stdlib-ww-dfu-src-lib-rs-44795e" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-stdlib-ww-dfu-src-lib-rs-44795e" href="https://github.com/vhrdtech/ww_stdlib/blob/08eedb0eb3db8d55d59ff2c77bb12bfbf53bcbbc/ww_dfu/src/lib.rs"><code>ww_dfu/src/lib.rs</code></a>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-update-plan-84a893" role="tooltip"><strong>update plan</strong>: A signed header and the list of erase, copy and write steps that turn what a device holds into a new firmware image.</div><div class="vz-card vz-card-term" id="vz-card-term-firmware-image-258cec" role="tooltip"><strong>firmware image</strong>: The bytes of one version of a program, as they are stored in flash and run.</div><div class="vz-card vz-card-term" id="vz-card-term-chunk-c426f3" role="tooltip"><strong>chunk</strong>: The fixed-size unit of a firmware image that one step of an update plan reads or writes.</div><div class="vz-card vz-card-term" id="vz-card-term-manifest-600516" role="tooltip"><strong>manifest</strong>: The list of chunks that a device holds, with their hashes; a host plans a delta update against it.</div><div class="vz-card vz-card-term" id="vz-card-term-update-session-4feffa" role="tooltip"><strong>update session</strong>: One update from its plan header to the finished image; it survives a lost link and continues where it stopped.</div><div class="vz-card vz-card-file" id="vz-card-file-ww-stdlib-ww-dfu-src-lib-rs-44795e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/ww_stdlib/blob/2f5a3f4ee7bbe123e9ce07d349360777aeaf0507/ww_dfu/src/lib.rs">ww_dfu/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Firmware update API: a set of small traits that every node taking part in an update picks from.</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-update-plan-84a893" role="tooltip"><strong>update plan</strong>: A signed header and the list of erase, copy and write steps that turn what a device holds into a new firmware image.</div><div class="vz-card vz-card-term" id="vz-card-term-firmware-image-258cec" role="tooltip"><strong>firmware image</strong>: The bytes of one version of a program, as they are stored in flash and run.</div><div class="vz-card vz-card-term" id="vz-card-term-chunk-c426f3" role="tooltip"><strong>chunk</strong>: The fixed-size unit of a firmware image that one step of an update plan reads or writes.</div><div class="vz-card vz-card-term" id="vz-card-term-manifest-600516" role="tooltip"><strong>manifest</strong>: The list of chunks that a device holds, with their hashes; a host plans a delta update against it.</div><div class="vz-card vz-card-term" id="vz-card-term-update-session-4feffa" role="tooltip"><strong>update session</strong>: One update from its plan header to the finished image; it survives a lost link and continues where it stopped.</div><div class="vz-card vz-card-file" id="vz-card-file-ww-stdlib-ww-dfu-src-lib-rs-44795e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/ww_stdlib/blob/08eedb0eb3db8d55d59ff2c77bb12bfbf53bcbbc/ww_dfu/src/lib.rs">ww_dfu/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Firmware update API: a set of small traits that every node taking part in an update picks from.</span>
 <span class="sd">//!</span>
 <span class="sd">//! **Start with the [guide](https://ww.vhrd.tech/std_library/ww_dfu/)** (`docs/std_library/ww_dfu.md` in the</span>
 <span class="sd">//! wire_weaver repo): it names the eight ways a device updates (`2C-APP-STEP` Swap Shuttle to `1L-UPD-BULK` Pit-stop</span>
@@ -10659,7 +10775,7 @@ place. A full image works in all eight scenarios.</p>
 <span class="sd">//! shared test vectors hold for both. Session-level values (states, errors, limits, progress) are WireWeaver types.</span>
 <span class="sd">//!</span>
 <span class="sd">//! A plain full-image update is the same thing: a plan made only of ERASE and WRITE steps. A node that does not do</span>
-</code></pre></div></div><div class="vz-card-more">180 more lines in the source</div><div class="vz-card-where">ww_dfu/src/lib.rs:1-196</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/ww_stdlib/blob/2f5a3f4ee7bbe123e9ce07d349360777aeaf0507/ww_dfu/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div></div>
+</code></pre></div></div><div class="vz-card-more">180 more lines in the source</div><div class="vz-card-where">ww_dfu/src/lib.rs:1-196</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/ww_stdlib/blob/08eedb0eb3db8d55d59ff2c77bb12bfbf53bcbbc/ww_dfu/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div></div>
 
 
 
@@ -10752,7 +10868,7 @@ place. A full image works in all eight scenarios.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795934646">wire_weaver 0.6.0 · a34d026 · built 2026-11-29 06:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795934851">wire_weaver 0.6.0 · b49e534 · built 2026-11-29 06:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

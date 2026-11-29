@@ -7490,6 +7490,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7544,14 +7552,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../cli/" class="md-nav__link">
+      <a href="../../advanced/choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -7571,14 +7579,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../../python_advanced/" class="md-nav__link">
+      <a href="../../advanced/ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -11034,7 +11150,7 @@ merge into <code>Samples</code> if any of them asks for it.</p>
 </span></code></pre></div>
 <p>The dynamic client decodes the same slots from introspection (<code>DynObserved::samples</code>), <code>ww observe --samples MS</code>
 prints one line per sample, and Python gets them per update or as numpy columns
-(<a href="../../python_advanced/#observing"><code>recv_batch()</code></a>).</p>
+(<a href="../../advanced/python_observing/"><code>recv_batch()</code></a>).</p>
 <h3 id="which-rates-fit-an-mcu">Which rates fit an <abbr title="microcontroller unit">MCU</abbr><a class="headerlink" href="#which-rates-fit-an-mcu" title="Permanent link">&para;</a></h3>
 <p><code>sample()</code> itself is a few loads and stores; the cost is encoding, and it scales with how many properties and how
 fast they're sampled - see <a href="../batching/#which-rates-fit-an-mcu">Batching: which rates fit an <abbr title="microcontroller unit">MCU</abbr></a> for the measured
@@ -11093,7 +11209,7 @@ update's raw byte length, e.g. for measuring link bytes/s).</p>
 </span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>Ctrl+C to stop
 </span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>{speed: 1500, current: 3, position: 1024}  rate 98.2/s  link 982/s
 </span></code></pre></div>
-<p>and <a href="../../python_advanced/#observing"><code>wire_weaver_py</code></a>'s <code>Node.observe(cfg)</code> iterates the same updates as dicts:</p>
+<p>and <a href="../../advanced/python_observing/"><code>wire_weaver_py</code></a>'s <code>Node.observe(cfg)</code> iterates the same updates as dicts:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">m</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">motor</span>
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">m</span><span class="o">.</span><span class="n">observable_properties</span><span class="p">()</span>                              <span class="c1"># {&quot;speed&quot;: &quot;u32&quot;, &quot;current&quot;: &quot;u32&quot;, &quot;position&quot;: &quot;u32&quot;}</span>
 </span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="k">with</span> <span class="n">m</span><span class="o">.</span><span class="n">observe</span><span class="p">({</span><span class="s2">&quot;speed&quot;</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span> <span class="s2">&quot;current&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">})</span> <span class="k">as</span> <span class="n">obs</span><span class="p">:</span>  <span class="c1"># speed periodically every 10ms, current on change</span>
@@ -11196,7 +11312,7 @@ per level with any generated-client observers of the same level.
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795934646">wire_weaver 0.6.0 · a34d026 · built 2026-11-29 06:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795934851">wire_weaver 0.6.0 · b49e534 · built 2026-11-29 06:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

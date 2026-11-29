@@ -7329,6 +7329,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7383,14 +7391,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../cli/" class="md-nav__link">
+      <a href="../../advanced/choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -7410,14 +7418,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../../python_advanced/" class="md-nav__link">
+      <a href="../../advanced/ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -10247,8 +10363,8 @@ read from string descriptors, so the host doesn't have to open a device to know 
 </span></code></pre></div>
 <p>Filters can be combined: <code>--api blinky_api@^0.1</code> (name with an optional SemVer requirement), <code>--label &lt;label&gt;</code>,
 <code>--product &lt;substring&gt;</code>, <code>--serial &lt;substring&gt;</code>, <code>--usb-path 003-1</code>, ... <code>--all</code> also lists devices without an API
-id, and <code>--plain</code> prints one line per device for scripts. See <a href="../../cli/">Command line tool</a> for all options and
-for keeping the selection in a project <code>ww.toml</code>. From code, <code>wire_weaver_client::list_usb_devices()</code> gives the same
+id, and <code>--plain</code> prints one line per device for scripts. See <a href="../../advanced/choosing_a_device/">Choosing a device</a> for all
+filters, and <a href="../../advanced/ww_toml/">A project's <code>ww.toml</code></a> for keeping the selection. From code, <code>wire_weaver_client::list_usb_devices()</code> gives the same
 list.</p>
 <h2 id="device-side">Device side<a class="headerlink" href="#device-side" title="Permanent link">&para;</a></h2>
 <p><code>wire_weaver_usb_embassy</code> (in the <code>mcu/</code> workspace) puts the generated server on top of any
@@ -10403,7 +10519,7 @@ reconnection.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795934646">wire_weaver 0.6.0 · a34d026 · built 2026-11-29 06:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795934851">wire_weaver 0.6.0 · b49e534 · built 2026-11-29 06:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

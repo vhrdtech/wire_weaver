@@ -7357,6 +7357,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7411,14 +7419,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../cli/" class="md-nav__link">
+      <a href="../choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -7438,14 +7446,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../../python_advanced/" class="md-nav__link">
+      <a href="../ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -10304,7 +10420,7 @@ endpoints directly through <a href="https://github.com/kevinmehall/nusb">nusb</a
 </tr>
 <tr>
 <td>Interface protocol</td>
-<td><code>0x37</code> (<a aria-describedby="vz-card-item-ww-link-usb-interface-protocol-ww-link-src--a69969" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-usb-interface-protocol-ww-link-src--a69969" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L139-L139"><code>ww_link::USB_INTERFACE_PROTOCOL</code></a>)</td>
+<td><code>0x37</code> (<a aria-describedby="vz-card-item-ww-link-usb-interface-protocol-ww-link-src--a69969" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-usb-interface-protocol-ww-link-src--a69969" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L139-L139"><code>ww_link::USB_INTERFACE_PROTOCOL</code></a>)</td>
 <td>Names the framing; <code>0x38</code> is the framing with a frame counter, below.</td>
 </tr>
 <tr>
@@ -10370,8 +10486,8 @@ readable for people, and the serial number stays the same across firmware update
 a device's settings by its serial number. Linux, macOS and Windows all show interface strings without opening the
 device; on Windows that holds for composite devices, which <code>usb_init()</code> always builds.</p>
 <p>The generated server has the API id as a constant, <code>API_ID</code>, built at compile time. A label is only known at run
-time, for example after it is read from flash, so <a aria-describedby="vz-card-item-wire-weaver-api-id-with-label-wire-weaver-s-9c254b" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-api-id-with-label-wire-weaver-s-9c254b" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver/src/api_id.rs#L115-L142"><code>wire_weaver::api_id::with_label</code></a> appends it to the constant in a buffer. The blinky
-firmware in <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</code></a> does that before it starts the USB device:</p>
+time, for example after it is read from flash, so <a aria-describedby="vz-card-item-wire-weaver-api-id-with-label-wire-weaver-s-9c254b" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-api-id-with-label-wire-weaver-s-9c254b" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver/src/api_id.rs#L115-L142"><code>wire_weaver::api_id::with_label</code></a> appends it to the constant in a buffer. The blinky
+firmware in <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</code></a> does that before it starts the USB device:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// API id without a label is a constant: pass Blinky::API_ID directly.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="c1">// User label would normally be loaded from flash, it is shown in device listings without opening the device.</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;Nucleo on the desk&quot;</span><span class="p">;</span>
@@ -10380,12 +10496,12 @@ firmware in <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin
 <p><code>API_ID_BUF</code> is a static buffer of 126 bytes, the most text a string descriptor holds, and <code>with_label</code> cuts a longer
 label to fit. The USB control buffer must hold the longest string descriptor, <code>2 + 2 × 126</code> bytes; the 256 bytes of
 <code>UsbBuffers</code> are enough. A new label shows after the device enumerates again.</p>
-<p>On the host, the client fills a <a aria-describedby="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/device_info.rs#L11-L24"><code>wire_weaver_client::DeviceInfo</code></a> from these strings for every device it lists. The config's filters,
-such as <a aria-describedby="vz-card-item-bench-supply-clientconfig-user-label-eq-wir-7502c8" class="vz-ref vz-code" data-vz-card="vz-card-item-bench-supply-clientconfig-user-label-eq-wir-7502c8" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/config.rs#L1143-L1147"><code>ClientConfig::user_label_eq</code></a> and <a aria-describedby="vz-card-item-bench-supply-clientconfig-implements-api-wi-37387f" class="vz-ref vz-code" data-vz-card="vz-card-item-bench-supply-clientconfig-implements-api-wi-37387f" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/config.rs#L1165-L1172"><code>ClientConfig::implements_api</code></a>, read it, so choosing a device
-opens none of the others. <a aria-describedby="vz-card-item-wire-weaver-client-usb-list-devices-wire-we-c9ea65" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-usb-list-devices-wire-we-c9ea65" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/usb/connect.rs#L344-L348"><code>wire_weaver_client::list_usb_devices</code></a> returns every device whose interface string is an API id, as <code>ww
+<p>On the host, the client fills a <a aria-describedby="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/device_info.rs#L11-L24"><code>wire_weaver_client::DeviceInfo</code></a> from these strings for every device it lists. The config's filters,
+such as <a aria-describedby="vz-card-item-bench-supply-clientconfig-user-label-eq-wir-7502c8" class="vz-ref vz-code" data-vz-card="vz-card-item-bench-supply-clientconfig-user-label-eq-wir-7502c8" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/config.rs#L1143-L1147"><code>ClientConfig::user_label_eq</code></a> and <a aria-describedby="vz-card-item-bench-supply-clientconfig-implements-api-wi-37387f" class="vz-ref vz-code" data-vz-card="vz-card-item-bench-supply-clientconfig-implements-api-wi-37387f" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/config.rs#L1165-L1172"><code>ClientConfig::implements_api</code></a>, read it, so choosing a device
+opens none of the others. <a aria-describedby="vz-card-item-wire-weaver-client-usb-list-devices-wire-we-c9ea65" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-usb-list-devices-wire-we-c9ea65" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/usb/connect.rs#L344-L348"><code>wire_weaver_client::list_usb_devices</code></a> returns every device whose interface string is an API id, as <code>ww
 list</code> does. A device without one is matched by its product string instead.</p>
 <h2 id="messages-in-packets">Messages in packets<a class="headerlink" href="#messages-in-packets" title="Permanent link">&para;</a></h2>
-<p>The <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a> packs messages into USB packets with the framing <a aria-describedby="vz-card-item-ww-link-usbframing-ww-link-src-lib-rs-100-cebc04" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-usbframing-ww-link-src-lib-rs-100-cebc04" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L100-L100"><code>ww_link::UsbFraming</code></a>: a head of one or two bytes
+<p>The <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a> packs messages into USB packets with the framing <a aria-describedby="vz-card-item-ww-link-usbframing-ww-link-src-lib-rs-100-cebc04" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-usbframing-ww-link-src-lib-rs-100-cebc04" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L100-L100"><code>ww_link::UsbFraming</code></a>: a head of one or two bytes
 before each message, and no checksum and no tail. A short packet, smaller than the endpoint's size, ends a frame. USB
 already does what a checksum would: each packet has its own <abbr title="cyclic redundancy check">CRC</abbr>, the hardware retries a damaged one, and packets
 arrive in order. A bulk endpoint loses no packet within a session either; a host that can't keep up makes the device
@@ -10401,7 +10517,7 @@ link setup reply: the <code>packet_accumulation_time</code> of its <code>UsbTimi
 <h3 id="a-frame-counter-for-diagnostics">A frame counter for diagnostics<a class="headerlink" href="#a-frame-counter-for-diagnostics" title="Permanent link">&para;</a></h3>
 <p>A device built with the <code>seq-prefix</code> feature of <code>wire_weaver_usb_embassy</code> puts one byte at the start of every packet:
 a frame counter, modulo 16, and the session's epoch, modulo 4. It says so in its interface protocol, <code>0x38</code>
-(<a aria-describedby="vz-card-item-ww-link-usb-interface-protocol-seq-ww-link--738f97" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-usb-interface-protocol-seq-ww-link--738f97" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L141-L141"><code>ww_link::USB_INTERFACE_PROTOCOL_SEQ</code></a>) instead of <code>0x37</code>, and the host picks the framing <a aria-describedby="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L119-L119"><code>ww_link::UsbSeqFraming</code></a>
+(<a aria-describedby="vz-card-item-ww-link-usb-interface-protocol-seq-ww-link--738f97" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-usb-interface-protocol-seq-ww-link--738f97" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L141-L141"><code>ww_link::USB_INTERFACE_PROTOCOL_SEQ</code></a>) instead of <code>0x37</code>, and the host picks the framing <a aria-describedby="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L119-L119"><code>ww_link::UsbSeqFraming</code></a>
 from it when it opens the interface. The two sides therefore can't disagree.</p>
 <p>The <a href="../tap/">link tap</a> then counts lost, repeated and reordered packets. A working USB stack shows none, so the
 counter is for finding a broken driver, at the price of one byte per packet. The simulated device
@@ -10410,8 +10526,8 @@ counter is for finding a broken driver, at the price of one byte per packet. The
 <p>A USB transfer is asynchronous: the host submits a buffer and learns later that it completed. To keep the bus busy,
 several transfers must be in flight at once. That matters most for IN, where the host must be listening before the
 device can send anything. The host keeps a queue of transfers for each direction, as the figure shows.</p>
-<figure class="ww-figure" markdown="0">
-<svg class="ww-svg" viewBox="0 0 680 260" width="680" height="260" role="img" aria-labelledby="usb-queues-title usb-queues-desc" xmlns="http://www.w3.org/2000/svg">
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 260" width="680" height="260" role="img" aria-labelledby="usb-queues-title usb-queues-desc" xmlns="http://www.w3.org/2000/svg">
   <title id="usb-queues-title">The host keeps transfers in flight both ways</title>
   <desc id="usb-queues-desc">On the host, the framer packs messages into packets. Up to 4 OUT transfers are on the bus at once towards endpoint 0x01 of the device. In the other direction the host keeps 64 read transfers submitted, so the device can send up to 64 packets from endpoint 0x81 before the host has to catch up. Each completed read is resubmitted once its packet is handed to the framer.</desc>
   <text x="90" y="24" text-anchor="middle" class="strong small">host</text>
@@ -10486,12 +10602,12 @@ the host has to catch up.</figcaption>
 then reused. A completed IN buffer goes back to the bus as soon as the framer has its packet. A completed OUT buffer
 goes back to the pool.</p>
 <p>A single transfer has no timeout. A device that stops answering is found by the link layer instead: no message for
-10 s (<a aria-describedby="vz-card-item-ww-link-peer-timeout-ms-ww-link-src-lib-rs--7b74be" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-peer-timeout-ms-ww-link-src-lib-rs--7b74be" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L269-L269"><code>ww_link::PEER_TIMEOUT_MS</code></a>) ends the connection. A device that is busy for a moment, erasing flash for
+10 s (<a aria-describedby="vz-card-item-ww-link-peer-timeout-ms-ww-link-src-lib-rs--7b74be" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-peer-timeout-ms-ww-link-src-lib-rs--7b74be" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L269-L269"><code>ww_link::PEER_TIMEOUT_MS</code></a>) ends the connection. A device that is busy for a moment, erasing flash for
 example, is therefore not cut off.</p>
 <h2 id="disconnecting">Disconnecting<a class="headerlink" href="#disconnecting" title="Permanent link">&para;</a></h2>
 <p>When a connection ends, the host sends a disconnect message if it still can, waits a few milliseconds for the
 transfer to leave, and releases the interface. Requests still waiting for a reply fail with
-<a aria-describedby="vz-card-item-wire-weaver-client-error-disconnected-wire--1c7c4d" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-disconnected-wire--1c7c4d" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/error.rs#L149-L149"><code>wire_weaver_client::Error::Disconnected</code></a>. A program that calls <code>disconnect().keep_streams()</code> keeps its stream subscriptions, and they
+<a aria-describedby="vz-card-item-wire-weaver-client-error-disconnected-wire--1c7c4d" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-disconnected-wire--1c7c4d" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/error.rs#L149-L149"><code>wire_weaver_client::Error::Disconnected</code></a>. A program that calls <code>disconnect().keep_streams()</code> keeps its stream subscriptions, and they
 resume on the next connection. That connection may be to another device, or over another transport.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
@@ -10499,8 +10615,8 @@ resume on the next connection. That connection may be to another device, or over
 <li><a href="../framer/">The framer</a> explains heads, checksums and the latency of packing.</li>
 <li><a href="../tap/">Capturing traffic</a> records what crosses the link, the frame counter's statistics included.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-string-descriptor-46613f" role="tooltip"><strong>string descriptor</strong>: A short text of a USB device, such as its product name, serial number or API id, that the host reads without opening the device.</div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-api-id-with-label-wire-weaver-s-9c254b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver/src/api_id.rs#L115-L142">fn wire_weaver::api_id::with_label</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">with_label</span><span class="o">&lt;&#39;</span><span class="na">b</span><span class="o">&gt;</span><span class="p">(</span><span class="n">api_id</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="n">label</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">&#39;</span><span class="na">b</span><span class="w"> </span><span class="nc">mut</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">&#39;</span><span class="na">b</span><span class="w"> </span><span class="kt">str</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Copies <code>api_id</code> and appends <code>label</code> to it (if not empty) into <code>buf</code>.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">wire_weaver/src/api_id.rs:115</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver/src/api_id.rs#L115-L142">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver/src/api_id.rs">File on GitHub</a> · <a href="https://docs.rs/wire_weaver/latest/wire_weaver/api_id/fn.with_label.html">docs.rs</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the Nucleo G0B1RE, over USB: the user LED (PA5) is its</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-string-descriptor-46613f" role="tooltip"><strong>string descriptor</strong>: A short text of a USB device, such as its product name, serial number or API id, that the host reads without opening the device.</div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-api-id-with-label-wire-weaver-s-9c254b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver/src/api_id.rs#L115-L142">fn wire_weaver::api_id::with_label</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">with_label</span><span class="o">&lt;&#39;</span><span class="na">b</span><span class="o">&gt;</span><span class="p">(</span><span class="n">api_id</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="n">label</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">&#39;</span><span class="na">b</span><span class="w"> </span><span class="nc">mut</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">&#39;</span><span class="na">b</span><span class="w"> </span><span class="kt">str</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Copies <code>api_id</code> and appends <code>label</code> to it (if not empty) into <code>buf</code>.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">wire_weaver/src/api_id.rs:115</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver/src/api_id.rs#L115-L142">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver/src/api_id.rs">File on GitHub</a> · <a href="https://docs.rs/wire_weaver/latest/wire_weaver/api_id/fn.with_label.html">docs.rs</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the Nucleo G0B1RE, over USB: the user LED (PA5) is its</span>
 <span class="sd">//! LED. The server and its handlers are the simulated device&#39;s; only the LED differs.</span>
 <span class="sd">//!</span>
 <span class="sd">//! The Nucleo-64 has no USB connector for the STM32: wire a USB breakout to PA11 (D-), PA12 (D+) and GND. Run with</span>
@@ -10516,7 +10632,7 @@ resume on the next connection. That connection may be to another device, or over
 <span class="k">use</span><span class="w"> </span><span class="n">defmt_rtt</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">_</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_stm32</span><span class="p">::{</span>
 <span class="w">    </span><span class="n">Config</span><span class="p">,</span><span class="w"> </span><span class="n">bind_interrupts</span><span class="p">,</span>
-</code></pre></div></div><div class="vz-card-more">115 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs:1-131</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/device_info.rs#L11-L24">struct wire_weaver_client::DeviceInfo</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DeviceInfo</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div></div><div class="vz-card-more">115 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs:1-131</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/device_info.rs#L11-L24">struct wire_weaver_client::DeviceInfo</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DeviceInfo</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sd">/// Where the device is connected, e.g. `usb 3-1.2 c0de:cafe`.</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">location</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">manufacturer</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
@@ -10530,13 +10646,13 @@ resume on the next connection. That connection may be to another device, or over
 <span class="w">    </span><span class="sd">/// Bus, port chain and VID:PID for USB devices.</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">usb</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">UsbLocation</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Device information available without opening it (e.g., from USB string descriptors).</p></div><div class="vz-card-where">wire_weaver_client/src/device_info.rs:11</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/device_info.rs#L11-L24">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/device_info.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-bench-supply-clientconfig-user-label-eq-wir-7502c8" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/config.rs#L1143-L1147">fn bench_supply::ClientConfig::user_label_eq</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">user_label_eq</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">user_label</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Self</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Device information available without opening it (e.g., from USB string descriptors).</p></div><div class="vz-card-where">wire_weaver_client/src/device_info.rs:11</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/device_info.rs#L11-L24">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/device_info.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-bench-supply-clientconfig-user-label-eq-wir-7502c8" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/config.rs#L1143-L1147">fn bench_supply::ClientConfig::user_label_eq</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">user_label_eq</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">user_label</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Self</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">;</span>
 <span class="w">    </span><span class="n">f</span><span class="p">.</span><span class="n">pieces</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">ConfigPiece</span><span class="p">::</span><span class="n">UserLabelEq</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">user_label</span><span class="w"> </span><span class="p">});</span>
 <span class="w">    </span><span class="n">f</span>
 <span class="p">}</span>
 </code></pre></div></div><div class="vz-card-doc"><p>Filter out a device with the specified user label. Ignoring case.
-User labels are set by the firmware (see <a href="https://ww.vhrd.tech/transport/usb/">USB transport</a>), <code>ww list</code> shows them.</p></div><div class="vz-card-where">wire_weaver_client/src/config.rs:1143</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/config.rs#L1143-L1147">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/config.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-bench-supply-clientconfig-implements-api-wi-37387f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/config.rs#L1165-L1172">fn bench_supply::ClientConfig::implements_api</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">implements_api</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">api_gid</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span><span class="w"> </span><span class="n">version_req</span><span class="p">:</span><span class="w"> </span><span class="nc">VersionReq</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Self</span><span class="w"> </span><span class="p">{</span>
+User labels are set by the firmware (see <a href="https://ww.vhrd.tech/transport/usb/">USB transport</a>), <code>ww list</code> shows them.</p></div><div class="vz-card-where">wire_weaver_client/src/config.rs:1143</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/config.rs#L1143-L1147">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/config.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-bench-supply-clientconfig-implements-api-wi-37387f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/config.rs#L1165-L1172">fn bench_supply::ClientConfig::implements_api</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">implements_api</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">api_gid</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span><span class="w"> </span><span class="n">version_req</span><span class="p">:</span><span class="w"> </span><span class="nc">VersionReq</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Self</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">;</span>
 <span class="w">    </span><span class="n">f</span><span class="p">.</span><span class="n">pieces</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">ConfigPiece</span><span class="p">::</span><span class="n">ImplementsApi</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="n">api_gid</span><span class="p">,</span>
@@ -10544,20 +10660,20 @@ User labels are set by the firmware (see <a href="https://ww.vhrd.tech/transport
 <span class="w">    </span><span class="p">});</span>
 <span class="w">    </span><span class="n">f</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Filter out a device that implements specified WireWeaver API.</p></div><div class="vz-card-where">wire_weaver_client/src/config.rs:1165</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/config.rs#L1165-L1172">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/config.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-usb-list-devices-wire-we-c9ea65" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/usb/connect.rs#L344-L348">fn wire_weaver_client::usb::list_devices</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">list_devices</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nb">Vec</span><span class="o">&lt;</span><span class="k">crate</span><span class="p">::</span><span class="n">DeviceInfo</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">anyhow</span><span class="p">::</span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Filter out a device that implements specified WireWeaver API.</p></div><div class="vz-card-where">wire_weaver_client/src/config.rs:1165</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/config.rs#L1165-L1172">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/config.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-usb-list-devices-wire-we-c9ea65" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/usb/connect.rs#L344-L348">fn wire_weaver_client::usb::list_devices</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">list_devices</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nb">Vec</span><span class="o">&lt;</span><span class="k">crate</span><span class="p">::</span><span class="n">DeviceInfo</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">anyhow</span><span class="p">::</span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">devices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">list_all_devices</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 <span class="w">    </span><span class="n">devices</span><span class="p">.</span><span class="n">retain</span><span class="p">(</span><span class="o">|</span><span class="n">d</span><span class="o">|</span><span class="w"> </span><span class="n">d</span><span class="p">.</span><span class="n">api</span><span class="p">.</span><span class="n">is_some</span><span class="p">());</span>
 <span class="w">    </span><span class="nb">Ok</span><span class="p">(</span><span class="n">devices</span><span class="p">)</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>List connected USB devices that report WireWeaver API id, without opening them.</p></div><div class="vz-card-where">wire_weaver_client/src/usb/connect.rs:344</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/usb/connect.rs#L344-L348">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/usb/connect.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-usbframing-ww-link-src-lib-rs-100-cebc04" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L100-L100">struct ww_link::UsbFraming</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">UsbFraming</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-doc"><p>USB: one frame per packet, see <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L89-L89">UsbHead</a>, <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L93-L93">UsbChecksum</a>, <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L95-L95">UsbTail</a>, <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L97-L97">UsbPrefix</a>.</p></div><div class="vz-card-where">ww_link/src/lib.rs:100</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L100-L100">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-usb-interface-protocol-seq-ww-link--738f97" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L141-L141">const ww_link::USB_INTERFACE_PROTOCOL_SEQ</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">USB_INTERFACE_PROTOCOL_SEQ</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x38</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-doc"><p>USB interface protocol of a WireWeaver interface with <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L119-L119">UsbSeqFraming</a>.</p></div><div class="vz-card-where">ww_link/src/lib.rs:141</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L141-L141">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L119-L119">struct ww_link::UsbSeqFraming</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">UsbSeqFraming</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-doc"><p><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L100-L100">UsbFraming</a> with a <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_framer/src/prefix.rs#L184-L184">SeqPrefix</a> frame counter, as a diagnostic: counts lost, duplicated or reordered packets
-(which a working USB stack never has).</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_link/src/lib.rs:119</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L119-L119">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-peer-timeout-ms-ww-link-src-lib-rs--7b74be" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L269-L269">const ww_link::PEER_TIMEOUT_MS</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">PEER_TIMEOUT_MS</span><span class="p">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10_000</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Peer is considered gone if nothing at all was received for this long.</p></div><div class="vz-card-where">ww_link/src/lib.rs:269</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L269-L269">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-disconnected-wire--1c7c4d" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/error.rs#L149-L149">variant wire_weaver_client::Error::Disconnected</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">Disconnected</span><span class="p">,</span>
-</code></pre></div></div><div class="vz-card-where">wire_weaver_client/src/error.rs:149</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/error.rs#L149-L149">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-usb-interface-protocol-ww-link-src--a69969" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L139-L139">const ww_link::USB_INTERFACE_PROTOCOL</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">USB_INTERFACE_PROTOCOL</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x37</span><span class="p">;</span>
+</code></pre></div></div><div class="vz-card-doc"><p>List connected USB devices that report WireWeaver API id, without opening them.</p></div><div class="vz-card-where">wire_weaver_client/src/usb/connect.rs:344</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/usb/connect.rs#L344-L348">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/usb/connect.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-usbframing-ww-link-src-lib-rs-100-cebc04" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L100-L100">struct ww_link::UsbFraming</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">UsbFraming</span><span class="p">;</span>
+</code></pre></div></div><div class="vz-card-doc"><p>USB: one frame per packet, see <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L89-L89">UsbHead</a>, <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L93-L93">UsbChecksum</a>, <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L95-L95">UsbTail</a>, <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L97-L97">UsbPrefix</a>.</p></div><div class="vz-card-where">ww_link/src/lib.rs:100</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L100-L100">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-usb-interface-protocol-seq-ww-link--738f97" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L141-L141">const ww_link::USB_INTERFACE_PROTOCOL_SEQ</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">USB_INTERFACE_PROTOCOL_SEQ</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x38</span><span class="p">;</span>
+</code></pre></div></div><div class="vz-card-doc"><p>USB interface protocol of a WireWeaver interface with <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L119-L119">UsbSeqFraming</a>.</p></div><div class="vz-card-where">ww_link/src/lib.rs:141</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L141-L141">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L119-L119">struct ww_link::UsbSeqFraming</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">UsbSeqFraming</span><span class="p">;</span>
+</code></pre></div></div><div class="vz-card-doc"><p><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L100-L100">UsbFraming</a> with a <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_framer/src/prefix.rs#L184-L184">SeqPrefix</a> frame counter, as a diagnostic: counts lost, duplicated or reordered packets
+(which a working USB stack never has).</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_link/src/lib.rs:119</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L119-L119">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-peer-timeout-ms-ww-link-src-lib-rs--7b74be" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L269-L269">const ww_link::PEER_TIMEOUT_MS</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">PEER_TIMEOUT_MS</span><span class="p">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10_000</span><span class="p">;</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Peer is considered gone if nothing at all was received for this long.</p></div><div class="vz-card-where">ww_link/src/lib.rs:269</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L269-L269">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-disconnected-wire--1c7c4d" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/error.rs#L149-L149">variant wire_weaver_client::Error::Disconnected</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">Disconnected</span><span class="p">,</span>
+</code></pre></div></div><div class="vz-card-where">wire_weaver_client/src/error.rs:149</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/error.rs#L149-L149">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-usb-interface-protocol-ww-link-src--a69969" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L139-L139">const ww_link::USB_INTERFACE_PROTOCOL</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">USB_INTERFACE_PROTOCOL</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x37</span><span class="p">;</span>
 </code></pre></div></div><div class="vz-card-doc"><p>USB interface protocol (<code>bInterfaceProtocol</code>, class 0xFF, subclass 0) of a WireWeaver interface with
-[UsbFraming]: the host picks the framing from it.</p></div><div class="vz-card-where">ww_link/src/lib.rs:139</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs#L139-L139">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_link/src/lib.rs">File on GitHub</a></div></div></div>
+[UsbFraming]: the host picks the framing from it.</p></div><div class="vz-card-where">ww_link/src/lib.rs:139</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs#L139-L139">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_link/src/lib.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10650,7 +10766,7 @@ User labels are set by the firmware (see <a href="https://ww.vhrd.tech/transport
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795934646">wire_weaver 0.6.0 · a34d026 · built 2026-11-29 06:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795934851">wire_weaver 0.6.0 · b49e534 · built 2026-11-29 06:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

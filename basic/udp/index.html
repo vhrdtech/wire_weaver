@@ -7318,6 +7318,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7369,14 +7377,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../cli/" class="md-nav__link">
+      <a href="../../advanced/choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -7396,14 +7404,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../../python_advanced/" class="md-nav__link">
+      <a href="../../advanced/ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -10177,7 +10293,7 @@ of its own:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>thermometer<span class="w"> </span>--example<span class="w"> </span>thermometer_sim<span class="w"> </span>--<span class="w"> </span>--udp<span class="w"> </span><span class="m">9000</span>
 </span></code></pre></div>
 <p>It prints <code>thermometer at udp://127.0.0.1:9000</code>. The serving code is <code>simulated_udp()</code> in
-<a aria-describedby="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/examples/thermometer/src/lib.rs"><code>examples/thermometer/src/lib.rs</code></a>:</p>
+<a aria-describedby="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/examples/thermometer/src/lib.rs"><code>examples/thermometer/src/lib.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// Serves a thermometer on `board` to the one UDP host that talks to `socket` at a time, until `stop` resolves;</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="sd">/// returns what it dropped or refused. A host that starts link setup takes the slot over from the one before it.</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="sd">/// Not `Send`, like [simulated].</span>
@@ -10239,7 +10355,7 @@ and timeouts. Two things differ.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <p><a href="../../transport/udp/">UDP in depth</a> lets several hosts share one device port, and shows how the tests drop datagrams on
 purpose.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/examples/thermometer/src/lib.rs">examples/thermometer/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Client of the thermometer example device ([thermometer_api]), and the device simulated on a PC.</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/examples/thermometer/src/lib.rs">examples/thermometer/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Client of the thermometer example device ([thermometer_api]), and the device simulated on a PC.</span>
 <span class="sd">//!</span>
 <span class="sd">//! [Thermometer] is the host side: the generated calls, `read_once()`, `write_mode()`, `observe_gain()`,</span>
 <span class="sd">//! `samples()` and the rest. [simulated] runs the device itself, `thermometer_device` on its [SimBoard], over</span>
@@ -10255,7 +10371,7 @@ purpose.</p>
 <span class="k">use</span><span class="w"> </span><span class="n">futures_util</span><span class="p">::</span><span class="n">io</span><span class="p">::{</span><span class="n">AsyncRead</span><span class="p">,</span><span class="w"> </span><span class="n">AsyncWrite</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">thermometer_device</span><span class="p">::</span><span class="n">Thermometer</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">Device</span><span class="p">;</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">use</span><span class="w"> </span><span class="n">thermometer_device</span><span class="p">::{</span><span class="n">Counters</span><span class="p">,</span><span class="w"> </span><span class="n">SimBoard</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">98 more lines in the source</div><div class="vz-card-where">examples/thermometer/src/lib.rs:1-114</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/examples/thermometer/src/lib.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">98 more lines in the source</div><div class="vz-card-where">examples/thermometer/src/lib.rs:1-114</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/examples/thermometer/src/lib.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10348,7 +10464,7 @@ purpose.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795934646">wire_weaver 0.6.0 · a34d026 · built 2026-11-29 06:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795934851">wire_weaver 0.6.0 · b49e534 · built 2026-11-29 06:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

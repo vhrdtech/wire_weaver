@@ -7287,6 +7287,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7341,14 +7349,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../cli/" class="md-nav__link">
+      <a href="../choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -7368,14 +7376,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../../python_advanced/" class="md-nav__link">
+      <a href="../ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -10160,8 +10276,8 @@
 <p>A firmware can serve a mount slot from code in its own process: a <a aria-describedby="vz-card-term-module-c13d29" class="vz-ref vz-term" data-vz-card="vz-card-term-module-c13d29" href="/glossary/#term-module">module</a>. A module may be a WireWeaver server compiled to wasm and run by an interpreter, so the firmware can load, replace and unload an API while it runs. It may also be a server linked into the firmware, which keeps the slot's API apart from the parent's. Either way, nothing crosses a link: the slot calls the module with each request as bytes, and sends the module's replies and events to the client with the slot's path in front.</p>
 <p>This chapter builds on <a href="../mounts/">Mounts</a>, and a slot looks the same to a client whatever serves it. The example is the wasm slot firmware on B135B, a board with an STM32H725 at 540 MHz:</p>
 <ul>
-<li><code>wasm_slot_api</code> in <a aria-describedby="vz-card-file-examples-wasm-slot-api-src-lib-rs-23712f" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-wasm-slot-api-src-lib-rs-23712f" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/examples/wasm_slot_api/src/lib.rs"><code>examples/wasm_slot_api/src/lib.rs</code></a> is the firmware's API: a slot per interpreter, and methods to load, unload and measure.</li>
-<li><code>wasm_module_api</code> in <a aria-describedby="vz-card-file-examples-wasm-module-api-src-lib-rs-95815b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-wasm-module-api-src-lib-rs-95815b" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/examples/wasm_module_api/src/lib.rs"><code>examples/wasm_module_api/src/lib.rs</code></a> is the API of the module, a calculator. <code>wasm_module_api_evolved</code> adds <code>mul</code>.</li>
+<li><code>wasm_slot_api</code> in <a aria-describedby="vz-card-file-examples-wasm-slot-api-src-lib-rs-23712f" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-wasm-slot-api-src-lib-rs-23712f" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/examples/wasm_slot_api/src/lib.rs"><code>examples/wasm_slot_api/src/lib.rs</code></a> is the firmware's API: a slot per interpreter, and methods to load, unload and measure.</li>
+<li><code>wasm_module_api</code> in <a aria-describedby="vz-card-file-examples-wasm-module-api-src-lib-rs-95815b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-wasm-module-api-src-lib-rs-95815b" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/examples/wasm_module_api/src/lib.rs"><code>examples/wasm_module_api/src/lib.rs</code></a> is the API of the module, a calculator. <code>wasm_module_api_evolved</code> adds <code>mul</code>.</li>
 <li><code>examples_mcu/wasm_module</code> is the module itself, built to <code>wasm32-unknown-unknown</code>.</li>
 <li><code>stm32h725ig-wasm-slot</code> in <code>examples_mcu/usb_stm32h725ig</code> is the firmware, and <code>examples/wasm_slot</code> the host side that tests it on the board.</li>
 </ul>
@@ -10233,7 +10349,7 @@
 </tr>
 </tbody>
 </table>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-module-c13d29" role="tooltip"><strong>module</strong>: A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-wasm-slot-api-src-lib-rs-23712f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/examples/wasm_slot_api/src/lib.rs">examples/wasm_slot_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the wasm slot example firmware (`examples_mcu/usb_stm32h725ig`&#39;s `stm32h725ig-wasm-slot`): a mount slot per</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-module-c13d29" role="tooltip"><strong>module</strong>: A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-wasm-slot-api-src-lib-rs-23712f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/examples/wasm_slot_api/src/lib.rs">examples/wasm_slot_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the wasm slot example firmware (`examples_mcu/usb_stm32h725ig`&#39;s `stm32h725ig-wasm-slot`): a mount slot per</span>
 <span class="sd">//! wasm interpreter, each serving a module image the firmware carries in flash (`wasm_module_api` or</span>
 <span class="sd">//! `wasm_module_api_evolved`). A firmware built without an interpreter keeps its slot empty.</span>
 <span class="cp">#![cfg_attr(not(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), no_std)]</span>
@@ -10249,7 +10365,7 @@
 <span class="w">    </span><span class="sd">/// The module run by wasefire-interpreter.</span>
 <span class="w">    </span><span class="n">mount</span><span class="o">!</span><span class="p">(</span><span class="n">wasefire</span><span class="p">:</span><span class="w"> </span><span class="nc">wasm_module_api</span><span class="p">);</span>
 <span class="w">    </span><span class="sd">/// The module run by wasmi.</span>
-</code></pre></div></div><div class="vz-card-more">102 more lines in the source</div><div class="vz-card-where">examples/wasm_slot_api/src/lib.rs:1-118</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/examples/wasm_slot_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-wasm-module-api-src-lib-rs-95815b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/examples/wasm_module_api/src/lib.rs">examples/wasm_module_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the wasm module example: a calculator compiled to `wasm32-unknown-unknown` and served from a mount slot of</span>
+</code></pre></div></div><div class="vz-card-more">102 more lines in the source</div><div class="vz-card-where">examples/wasm_slot_api/src/lib.rs:1-118</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/examples/wasm_slot_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-wasm-module-api-src-lib-rs-95815b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/examples/wasm_module_api/src/lib.rs">examples/wasm_module_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the wasm module example: a calculator compiled to `wasm32-unknown-unknown` and served from a mount slot of</span>
 <span class="sd">//! a firmware (`examples_mcu/usb_stm32h725ig`&#39;s `stm32h725ig-wasm-slot`) by a wasm interpreter. `wasm_module_api_evolved`</span>
 <span class="sd">//! is the module after a change, loaded into the same slot.</span>
 <span class="cp">#![no_std]</span>
@@ -10265,7 +10381,7 @@
 <span class="w">    </span><span class="sd">/// Traps (`unreachable`): the slot unloads the module and its parent keeps running.</span>
 <span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">trap</span><span class="p">();</span>
 <span class="w">    </span><span class="sd">/// Never returns: an endless loop, stopped only by an interpreter that meters fuel.</span>
-</code></pre></div></div><div class="vz-card-more">3 more lines in the source</div><div class="vz-card-where">examples/wasm_module_api/src/lib.rs:1-19</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/examples/wasm_module_api/src/lib.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">3 more lines in the source</div><div class="vz-card-where">examples/wasm_module_api/src/lib.rs:1-19</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/examples/wasm_module_api/src/lib.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10358,7 +10474,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795934646">wire_weaver 0.6.0 · a34d026 · built 2026-11-29 06:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795934851">wire_weaver 0.6.0 · b49e534 · built 2026-11-29 06:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -10,6 +10,9 @@
         <loc>https://ww.vhrd.tech/advanced/call_context/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/choosing_a_device/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/device_time/</loc>
       </url>
       <url>
@@ -82,7 +85,19 @@
         <loc>https://ww.vhrd.tech/advanced/mounts/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/other_connections/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/pc_service/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/python_observing/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/python_offline/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/python_streams/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/serve_not_send/</loc>
@@ -116,6 +131,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/wasm_slot/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/ww_toml/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/addressing/</loc>
@@ -319,9 +337,6 @@
         <loc>https://ww.vhrd.tech/c/</loc>
       </url>
       <url>
-        <loc>https://ww.vhrd.tech/cli/</loc>
-      </url>
-      <url>
         <loc>https://ww.vhrd.tech/cli_reference/</loc>
       </url>
       <url>
@@ -422,9 +437,6 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/python/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/python_advanced/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/reference/</loc>

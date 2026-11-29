@@ -7318,6 +7318,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7372,14 +7380,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../cli/" class="md-nav__link">
+      <a href="../choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -7399,14 +7407,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../../python_advanced/" class="md-nav__link">
+      <a href="../ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -10206,7 +10322,7 @@
 the framer or back, and the events the bytes don't show, such as connected and disconnected. A capture tool
 implements the tap and stores what it gets. WireWeaver has no recorder of its own; it only calls the tap.</p>
 <h2 id="a-tap-of-your-own">A tap of your own<a class="headerlink" href="#a-tap-of-your-own" title="Permanent link">&para;</a></h2>
-<p>A tap is the trait <a aria-describedby="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_tap/src/lib.rs#L28-L45"><code>ww_tap::Tap</code></a> of the crate <code>ww_tap</code>, <code>no_std</code>. This one writes a line per record:</p>
+<p>A tap is the trait <a aria-describedby="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_tap/src/lib.rs#L28-L45"><code>ww_tap::Tap</code></a> of the crate <code>ww_tap</code>, <code>no_std</code>. This one writes a line per record:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Writes a line per record into a shared text.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">PrintTap</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">out</span><span class="p">:</span><span class="w"> </span><span class="nc">Arc</span><span class="o">&lt;</span><span class="nc">Mutex</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;&gt;</span><span class="p">,</span>
@@ -10249,7 +10365,7 @@ implements the tap and stores what it gets. WireWeaver has no recorder of its ow
 </span><span id="__span-0-40"><a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a><span class="w">    </span><span class="nc">TapSource</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="k">move</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">Box</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">PrintTap</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">out</span><span class="p">:</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="nf">clone</span><span class="p">()</span><span class="w"> </span><span class="p">}))</span>
 </span><span id="__span-0-41"><a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The host's client takes a <a aria-describedby="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/tap/mod.rs#L20-L20"><code>wire_weaver_client::tap::TapSource</code></a> in its config and makes a tap for each link it opens:</p>
+<p>The host's client takes a <a aria-describedby="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/tap/mod.rs#L20-L20"><code>wire_weaver_client::tap::TapSource</code></a> in its config and makes a tap for each link it opens:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Thermometer</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">c</span><span class="p">.</span><span class="nf">in_process_path</span><span class="p">(</span><span class="n">path</span><span class="p">.</span><span class="nf">to_owned</span><span class="p">())</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">        </span><span class="p">.</span><span class="nf">no_ww_usb</span><span class="p">()</span>
@@ -10267,7 +10383,7 @@ implements the tap and stores what it gets. WireWeaver has no recorder of its ow
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>Rx Nop, 0 bytes
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>Rx Hello, 16 bytes
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>Rx DeviceInfo, 61 bytes
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>Tx LinkSetup, 88 bytes
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>Tx LinkSetup, 33 bytes
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>Rx LinkReady, 8 bytes
 </span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>session: InProcessWebSocket None, peer thermometer/book_tap
 </span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>event: LinkReady
@@ -10344,9 +10460,9 @@ PC, without the device.</p>
 <p>Live records and saved blocks go through the same code, so a capture decodes exactly as the live session did. On USB,
 the frame counter of <a href="../usb_inside/#a-frame-counter-for-diagnostics">USB inside</a> adds lost and repeated packets to the
 statistics.</p>
-<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_tap/src/lib.rs#L28-L45">trait ww_tap::Tap</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Tap</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Where a transport reports what crosses the link it serves; one per link, see the crate docs.</p></div><div class="vz-card-where">ww_tap/src/lib.rs:28</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_tap/src/lib.rs#L28-L45">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_tap/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/tap/mod.rs#L20-L20">struct wire_weaver_client::tap::TapSource</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">TapSource</span><span class="p">(</span><span class="n">Arc</span><span class="o">&lt;</span><span class="n">Source</span><span class="o">&gt;</span><span class="p">);</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Makes the <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/ww_tap/src/lib.rs#L28-L45">Tap</a> of each link a client opens, <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/config.rs#L1028-L1032">ClientConfig::tap</a>.</p></div><div class="vz-card-where">wire_weaver_client/src/tap/mod.rs:20</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/tap/mod.rs#L20-L20">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/a34d026a1d44a449365791fd74d835321ae7de98/wire_weaver_client/src/tap/mod.rs">File on GitHub</a></div></div></div>
+<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_tap/src/lib.rs#L28-L45">trait ww_tap::Tap</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Tap</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Where a transport reports what crosses the link it serves; one per link, see the crate docs.</p></div><div class="vz-card-where">ww_tap/src/lib.rs:28</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_tap/src/lib.rs#L28-L45">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_tap/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/tap/mod.rs#L20-L20">struct wire_weaver_client::tap::TapSource</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">TapSource</span><span class="p">(</span><span class="n">Arc</span><span class="o">&lt;</span><span class="n">Source</span><span class="o">&gt;</span><span class="p">);</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Makes the <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/ww_tap/src/lib.rs#L28-L45">Tap</a> of each link a client opens, <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/config.rs#L1028-L1032">ClientConfig::tap</a>.</p></div><div class="vz-card-where">wire_weaver_client/src/tap/mod.rs:20</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/tap/mod.rs#L20-L20">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/b49e534d06980dbc28c4681621e342ae7d3e4a8b/wire_weaver_client/src/tap/mod.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10439,7 +10555,7 @@ statistics.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795934646">wire_weaver 0.6.0 · a34d026 · built 2026-11-29 06:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795934851">wire_weaver 0.6.0 · b49e534 · built 2026-11-29 06:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

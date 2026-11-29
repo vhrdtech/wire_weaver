@@ -1,4 +1,4 @@
-<svg class="ww-svg" viewBox="0 0 622 294" width="622" height="294" role="img" aria-labelledby="frames-title frames-desc" xmlns="http://www.w3.org/2000/svg">
+<svg class="vz-svg" viewBox="0 0 622 294" width="622" height="294" role="img" aria-labelledby="frames-title frames-desc" xmlns="http://www.w3.org/2000/svg">
   <title id="frames-title">Messages packed into 64 byte USB packets</title>
   <desc id="frames-desc">Four link messages sent over full-speed USB: a 12 byte request and a 20 byte event share the first packet, a 150 byte answer starts in the rest of it, fills the next packet and ends in a third one, which also carries a ping of a head alone. Each message and each piece starts with its head.</desc>
   <text x="90" y="22" class="small soft">one cell per byte; a short box before each payload is its head</text>

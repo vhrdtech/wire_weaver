@@ -7340,6 +7340,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7394,14 +7402,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../cli/" class="md-nav__link">
+      <a href="../choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -7421,14 +7429,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../../python_advanced/" class="md-nav__link">
+      <a href="../ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -10337,8 +10453,8 @@ median, with every call in flight or made in the gap failing.</p>
 hub goes on with the same link, and the device sees no reconnect: no new link setup, no <code>Disconnect</code>. The holder goes
 on through a tunnel to the hub with the same seqs, so its calls in flight are answered once, its streams go on, and the
 program sees no <code>ConnectionEvent</code> at all, only a pause of a few milliseconds.</p>
-<figure class="ww-figure" markdown="0">
-<svg class="ww-svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-labelledby="handover-title handover-desc" xmlns="http://www.w3.org/2000/svg">
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-labelledby="handover-title handover-desc" xmlns="http://www.w3.org/2000/svg">
   <title id="handover-title">A live link handed from a direct holder to the hub</title>
   <desc id="handover-desc">Before: a program holds a USB device directly, with its link to the device. Another program asks it to hand the device to the hub. The holder pauses, sends the hub the link's residual, and lets go of the interface. After: the hub drives the same link to the device, without a new link setup, and both programs reach the device through the hub. The holder keeps its seqs, so its calls in flight are answered once.</desc>
   <text x="20" y="24" class="strong">before</text>
@@ -10568,7 +10684,7 @@ third hub. A hub that can't hand over answers <code>Unimplemented</code>: the ne
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795934646">wire_weaver 0.6.0 · a34d026 · built 2026-11-29 06:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795934851">wire_weaver 0.6.0 · b49e534 · built 2026-11-29 06:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

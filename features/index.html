@@ -7187,6 +7187,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7238,14 +7246,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../cli/" class="md-nav__link">
+      <a href="../advanced/choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Command line tool in depth
+  Choosing a device
 
     
   </span>
@@ -7265,14 +7273,122 @@
   
   
     <li class="md-nav__item">
-      <a href="../python_advanced/" class="md-nav__link">
+      <a href="../advanced/ww_toml/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
 
     
   </span>
@@ -11516,7 +11632,7 @@ observing), SRV-46 (peer identity).
 - ✅ <strong>CLT-85 <code>ww</code> and Python over WebSocket</strong> · <code>v0.5</code> — <code>ww --websocket ws://HOST:PORT/PATH</code> (<code>WW_WEBSOCKET</code>,
   <code>websocket</code> in <code>ww.toml</code>) and Python's <code>connect(websocket_url=..)</code> reach a device at one WebSocket address, such as
   a device simulated on the PC (<code>examples/thermometer</code>). The USB filters don't apply; <code>--api</code> is checked once
-  connected, as over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>. See <code>docs/cli.md#device-selection</code>, <code>docs/python.md#connecting</code>.
+  connected, as over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>. See <code>docs/advanced/choosing_a_device.md</code>, <code>docs/python.md#connecting</code>.
 - 🚧 <strong>CLT-75 Keep-trying connections</strong> · <code>v0.5</code> — <code>PreparedConnection::connect_keep_trying()</code> returns the client at
   once and connects in the background, again whenever the link goes: each attempt races the config's addresses
   (<code>ClientConfig::websocket_urls</code>, <code>in_process_paths</code>; <code>connect()</code> and <code>reconnect()</code> too, CLT-80), backoff and give-up
@@ -12509,7 +12625,7 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
   (<code>docs/evolution/checker_tool.md#several-broken-items-one-cause-evo-21</code>; <code>wire_weaver_evolution</code> tests
   <code>tests::root_cause</code>, <code>tests/check.rs</code> <code>shared_dependency_type_is_named_once_for_every_item_it_reaches</code>).</li>
 <li>✅ <strong>TOOL-1 <code>ww</code> CLI</strong>: <code>list</code> with filters, <code>introspect</code> as a resource tree (<code>--raw-as-sent</code>, <code>--types</code>), dynamic shell
-  completions (<code>docs/cli.md</code>).</li>
+  completions (<code>docs/advanced/choosing_a_device.md</code>).</li>
 <li>✅ <strong>TOOL-2 <code>ww api save</code> / <code>check</code> / <code>diff</code></strong> for API bundles and snapshots.</li>
 <li>✅ <strong>TOOL-3 <code>ww api scaffold</code></strong> generates server handler stubs and the matching <code>ww_codegen!</code> call.</li>
 <li>✅ <strong>TOOL-4 Python module</strong> talking to any device, API built from introspection, dynamic values serdes, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> built in
@@ -12555,7 +12671,7 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
     <code>--probe-speed-khz</code>, as env variables (<code>WW_RTT</code>, ...) and <code>ww.toml</code> keys; USB filters next to it refused or left
     out by source, <code>--api</code> checked once connected; <code>ww list --probes</code> with who holds each; <code>ww sync</code> and <code>ww dfu</code> go
     through the hub with the key <code>rtt:&lt;probe serial&gt;:&lt;chip&gt;</code>; completion of chip names and live probe serials; a busy
-    probe names its holder (lock file, or <code>/proc</code> for probe-rs/OpenOCD). <code>docs/cli.md#through-a-debug-probe-rtt</code>.
+    probe names its holder (lock file, or <code>/proc</code> for probe-rs/OpenOCD). <code>docs/advanced/other_connections.md#through-a-debug-probe</code>.
     Tests: <code>wire_weaver_cli</code> <code>device::tests</code>, <code>tests/rtt.rs</code>; the <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> byte path itself in
     <code>wire_weaver_client/src/event_loop/device_e2e_tests.rs</code>. Hardware (one of our dev PCs, 23 Oct 2026, Nucleo G0B1RE with
     nucleo_g0b1re_template 5bcbba0 through its ST-LINK V2-1): <code>ww info</code> in 0.4 s with <code>--elf</code>, 1.7 s with the RAM scan;
@@ -13525,7 +13641,7 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795934646">wire_weaver 0.6.0 · a34d026 · built 2026-11-29 06:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795934851">wire_weaver 0.6.0 · b49e534 · built 2026-11-29 06:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

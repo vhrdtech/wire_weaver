@@ -16,10 +16,10 @@
       
       
       
-        <link rel="prev" href="../magnitude/">
+        <link rel="prev" href="../customary/">
       
       
-        <link rel="next" href="../run_time_scales/">
+        <link rel="next" href="../units_by_reference/">
       
       
         
@@ -2132,10 +2132,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -2357,60 +2353,6 @@
     
   
   Readings with their time
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../customary/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  exact_units: imperial and US customary
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_date_time/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_date_time
 
     
   </span>
@@ -4193,6 +4135,28 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -4254,7 +4218,7 @@
   <span class="md-ellipsis">
     
   
-  exact_units: units in the model
+  Units in the API model
 
     
   </span>
@@ -4490,6 +4454,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../quantities_in_the_model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Physical quantities and systems of units
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../points_and_origins/" class="md-nav__link">
         
   
@@ -4517,6 +4508,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../origins_in_the_model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Origins and references in the model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../indices/" class="md-nav__link">
         
   
@@ -4524,7 +4542,7 @@
   <span class="md-ellipsis">
     
   
-  exact_units: indices
+  Indices and sequence numbers on the wire
 
     
   </span>
@@ -4551,7 +4569,7 @@
   <span class="md-ellipsis">
     
   
-  exact_units: rounding
+  Rounding and overflow at run time
 
     
   </span>
@@ -4578,7 +4596,34 @@
   <span class="md-ellipsis">
     
   
-  exact_units: magnitudes
+  Exact magnitudes on the wire
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../customary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Imperial and US customary units
 
     
   </span>
@@ -4607,6 +4652,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Units known only at run time
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -4623,6 +4685,108 @@
 
       </a>
       
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#a-typed-quantity-as-an-anyquantity" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A typed quantity as an <code>AnyQuantity</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-an-siexpr-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What an <code>SIExpr</code> is
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-unit-nobody-listed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A unit nobody listed
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-unit-holds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a unit holds
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it costs
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../units_by_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Units by reference
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -4669,7 +4833,34 @@
   <span class="md-ellipsis">
     
   
-  Time points and the full time on the host
+  Time points on the device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../time_unwrapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The full time on the host
 
     
   </span>
@@ -4716,6 +4907,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../transfer_curves/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Transfer curves
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../unit_systems/" class="md-nav__link">
         
   
@@ -4723,7 +4941,7 @@
   <span class="md-ellipsis">
     
   
-  Serde, units and systems of units
+  Systems of units, serde and features
 
     
   </span>
@@ -4790,6 +5008,141 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../numeric_integers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Exact integers across number types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_date_time/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_date_time
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../date_time_sizes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sizes of a DateTime
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_version
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../version_on_the_wire/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Versions on the wire
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4807,8 +5160,6 @@
   
     
     
-      
-        
       
         
       
@@ -4915,33 +5266,6 @@
     
   
   Versioning
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_version/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_version
 
     
   </span>
@@ -5160,6 +5484,22 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -5268,7 +5608,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/usb_internals/" class="md-nav__link">
+      <a href="../../advanced/usb_inside/" class="md-nav__link">
         
   
   
@@ -5430,14 +5770,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/ww_link/" class="md-nav__link">
+      <a href="../../advanced/link_layer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link layer
+  The link layer
 
     
   </span>
@@ -5457,14 +5797,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/ww_framer/" class="md-nav__link">
+      <a href="../../advanced/link_sessions/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Framer
+  Link sessions
 
     
   </span>
@@ -5484,7 +5824,34 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/follow_reboot/" class="md-nav__link">
+      <a href="../../advanced/framer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/follow_reboot/" class="md-nav__link">
         
   
   
@@ -5511,14 +5878,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/tap/" class="md-nav__link">
+      <a href="../../advanced/tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link tap
+  Capturing traffic
 
     
   </span>
@@ -5538,14 +5905,203 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/hub/" class="md-nav__link">
+      <a href="../../advanced/hub_sharing/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Local sockets and the hub
+  Sharing a device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_reaching/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reaching devices through the hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python and notebooks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_tunnels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Device tunnels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_handover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Handover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_clock_sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clock sync in the hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_captures/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Captures and who holds a device
 
     
   </span>
@@ -5575,14 +6131,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
-      
-        
       
         
       
@@ -5667,7 +6215,7 @@
   <span class="md-ellipsis">
     
   
-  ww_dfu
+  Firmware update
 
     
   </span>
@@ -5694,7 +6242,7 @@
   <span class="md-ellipsis">
     
   
-  ww_dfu: A/B
+  Updates into two slots
 
     
   </span>
@@ -5721,7 +6269,7 @@
   <span class="md-ellipsis">
     
   
-  ww_dfu: one slot
+  Updates in one slot
 
     
   </span>
@@ -5748,7 +6296,34 @@
   <span class="md-ellipsis">
     
   
-  ww_recorder
+  Recording on the device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_recorder_tracks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracks and recorder settings
 
     
   </span>
@@ -5775,7 +6350,7 @@
   <span class="md-ellipsis">
     
   
-  ww_counters
+  Counters
 
     
   </span>
@@ -5795,14 +6370,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_timebase/" class="md-nav__link">
+      <a href="../../advanced/device_time/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  ww_timebase
+  Device time and clock sync
 
     
   </span>
@@ -5822,14 +6397,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_logic_analyzer/" class="md-nav__link">
+      <a href="../logic_capture/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  ww_logic_analyzer
+  A logic analyzer capture
 
     
   </span>
@@ -5849,14 +6424,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_adc/" class="md-nav__link">
+      <a href="../analog/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  ww_adc
+  Analog in and out
 
     
   </span>
@@ -5876,149 +6451,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_pwm/" class="md-nav__link">
+      <a href="../block_and_sd/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  ww_pwm
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_signal_generator/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_signal_generator
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_memory/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_memory
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_block/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_block
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_sd/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_sd
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_can_bus_reference/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_can_bus reference
+  Block devices and SD cards
 
     
   </span>
@@ -6045,7 +6485,7 @@
   <span class="md-ellipsis">
     
   
-  I2C and SPI slave engine
+  Being an I2C or SPI slave
 
     
   </span>
@@ -7314,6 +7754,24 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7724,6 +8182,249 @@
     
   
   ww_uid
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_timebase/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_timebase
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_logic_analyzer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_logic_analyzer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_adc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_adc
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_pwm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_pwm
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_signal_generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_signal_generator
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_block/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_block
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_sd
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_memory
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_can_bus_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_can_bus reference
 
     
   </span>
@@ -8471,6 +9172,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -8482,6 +9188,69 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#a-typed-quantity-as-an-anyquantity" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A typed quantity as an <code>AnyQuantity</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-an-siexpr-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What an <code>SIExpr</code> is
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-unit-nobody-listed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A unit nobody listed
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-unit-holds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a unit holds
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it costs
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -8597,6 +9366,28 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -8646,120 +9437,129 @@
 
 
 <h1 id="units-known-only-at-run-time">Units known only at run time<a class="headerlink" href="#units-known-only-at-run-time" title="Permanent link">&para;</a></h1>
-<p>Some units are not known when the API is written: an <abbr title="analog-to-digital converter">ADC</abbr> input whose unit is set by configuration, a generic sensor
-channel, a calibration that turns volts into bar. For those the unit goes on the wire as an <code>SIExpr</code>, and a value
-with one is an <code>AnyQuantity { prefix, value, unit }</code>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">units</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="nc">AngularVelocity</span><span class="p">,</span><span class="w"> </span><span class="nc">Per</span><span class="p">,</span><span class="w"> </span><span class="nc">Radian</span><span class="p">,</span><span class="w"> </span><span class="nc">Second</span><span class="p">,</span><span class="w"> </span><span class="nc">Torque</span><span class="p">};</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="nc">AnyQuantity</span><span class="p">,</span><span class="w"> </span><span class="nc">Magnitude</span><span class="p">,</span><span class="w"> </span><span class="nc">MarkerId</span><span class="p">,</span><span class="w"> </span><span class="nc">Prefix</span><span class="p">,</span><span class="w"> </span><span class="nc">PrefixPolicy</span><span class="p">,</span><span class="w"> </span><span class="nc">Provenance</span><span class="p">,</span><span class="w"> </span><span class="nc">SIExpr</span><span class="p">,</span><span class="w"> </span><span class="nc">Unit</span><span class="p">,</span><span class="w"> </span><span class="nc">UnitDef</span><span class="p">,</span><span class="w"> </span><span class="nc">UnitNames</span><span class="p">,</span><span class="w"> </span><span class="nc">Volt</span><span class="p">};</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1">// a ww_si unit, or a typed quantity turned into one: the unit&#39;s definition in full</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">AnyQuantity</span><span class="p">::</span><span class="nf">from</span><span class="p">(</span><span class="nc">Volt</span><span class="p">::</span><span class="nf">milli</span><span class="p">(</span><span class="mi">3300</span><span class="k">u16</span><span class="p">));</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="nf">to_string</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;3300 mV&quot;</span><span class="p">);</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="fm">format!</span><span class="p">(</span><span class="s">&quot;{v:#}&quot;</span><span class="p">),</span><span class="w"> </span><span class="s">&quot;3.3 V&quot;</span><span class="p">);</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="nf">to_quantity</span><span class="p">::</span><span class="o">&lt;</span><span class="n">units</span><span class="p">::</span><span class="nc">Volt</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="nc">Volt</span><span class="p">::</span><span class="nf">milli</span><span class="p">(</span><span class="mi">3300</span><span class="k">u16</span><span class="p">)));</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">SIExpr</span><span class="p">::</span><span class="nf">of</span><span class="p">::</span><span class="o">&lt;</span><span class="nc">Per</span><span class="o">&lt;</span><span class="nc">Torque</span><span class="p">,</span><span class="w"> </span><span class="nc">AngularVelocity</span><span class="o">&gt;&gt;</span><span class="p">();</span>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">unit</span><span class="p">.</span><span class="nf">to_string</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;N·m/(rad/s)&quot;</span><span class="p">);</span>
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="c1">// the same value naming its unit by reference, for a reader that has a table of the units (the API&#39;s model)</span>
-</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="kd">let</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="nf">compact_in</span><span class="p">(</span><span class="o">&amp;</span><span class="n">units</span><span class="p">::</span><span class="no">TABLE</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="p">[]).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">unit</span><span class="p">,</span><span class="w"> </span><span class="nc">SIExpr</span><span class="p">::</span><span class="nc">Ref</span><span class="p">(</span><span class="nc">MarkerId</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">crate_name</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;exact_units&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Volt&quot;</span><span class="w"> </span><span class="p">}));</span>
-</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="nf">to_si_f64</span><span class="p">(</span><span class="o">&amp;</span><span class="n">units</span><span class="p">::</span><span class="no">TABLE</span><span class="p">),</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="mf">3.3</span><span class="p">));</span>
-</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="nf">to_si_f64</span><span class="p">(</span><span class="o">&amp;</span><span class="p">()),</span><span class="w"> </span><span class="nb">None</span><span class="p">);</span><span class="w"> </span><span class="c1">// a table that doesn&#39;t list it: no factor</span>
-</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>
-</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="c1">// a unit no table lists, in full: its dimension and scale make it convertible to SI anyway</span>
-</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="kd">let</span><span class="w"> </span><span class="n">rpm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">SIExpr</span><span class="p">::</span><span class="nc">Def</span><span class="p">(</span><span class="nc">UnitDef</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">    </span><span class="n">id</span><span class="p">:</span><span class="w"> </span><span class="nc">MarkerId</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">crate_name</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;my_api&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Rpm&quot;</span><span class="w"> </span><span class="p">},</span>
-</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">    </span><span class="n">names</span><span class="p">:</span><span class="w"> </span><span class="nc">UnitNames</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="s">&quot;rpm&quot;</span><span class="p">,</span><span class="w"> </span><span class="nc">PrefixPolicy</span><span class="p">::</span><span class="nc">Decimal</span><span class="p">),</span>
-</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">    </span><span class="n">dim</span><span class="p">:</span><span class="w"> </span><span class="o">&lt;</span><span class="nc">Per</span><span class="o">&lt;</span><span class="nc">Radian</span><span class="p">,</span><span class="w"> </span><span class="nc">Second</span><span class="o">&gt;</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nc">Unit</span><span class="o">&gt;</span><span class="p">::</span><span class="no">DIM</span><span class="p">,</span>
-</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">    </span><span class="n">quantity</span><span class="p">:</span><span class="w"> </span><span class="nb">None</span><span class="p">,</span>
-</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">    </span><span class="c1">// exactly π/30 rad/s: 2π per 60 s</span>
-</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">    </span><span class="n">scale</span><span class="p">:</span><span class="w"> </span><span class="nc">Magnitude</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">),</span>
-</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="w">    </span><span class="n">provenance</span><span class="p">:</span><span class="w"> </span><span class="nc">Provenance</span><span class="p">::</span><span class="nc">Defined</span><span class="p">,</span>
-</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="p">});</span>
-</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="kd">let</span><span class="w"> </span><span class="n">speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">AnyQuantity</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">Prefix</span><span class="p">::</span><span class="nc">Kilo</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="k">u8</span><span class="p">,</span><span class="w"> </span><span class="n">rpm</span><span class="p">);</span>
-</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">speed</span><span class="p">.</span><span class="nf">to_string</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;3 krpm&quot;</span><span class="p">);</span>
+<p>Some units are not known when the API is written: an <abbr title="analog-to-digital converter">ADC</abbr> input whose unit comes from configuration, a generic sensor channel, a calibration that turns volts into bar. For those the unit goes on the wire as a value. A number with such a unit is an <code>AnyQuantity { prefix, value, unit }</code>, and the unit is an <code>SIExpr</code>.</p>
+<h2 id="a-typed-quantity-as-an-anyquantity">A typed quantity as an <code>AnyQuantity</code><a class="headerlink" href="#a-typed-quantity-as-an-anyquantity" title="Permanent link">&para;</a></h2>
+<p>A typed quantity turns into an <code>AnyQuantity</code>, and back when the unit matches:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// a typed quantity turned into one: the value carries the unit&#39;s whole definition</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">AnyQuantity</span><span class="p">::</span><span class="nf">from</span><span class="p">(</span><span class="nc">Volt</span><span class="p">::</span><span class="nf">milli</span><span class="p">(</span><span class="mi">3300</span><span class="k">u16</span><span class="p">));</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="nf">to_string</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;3300 mV&quot;</span><span class="p">);</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="fm">format!</span><span class="p">(</span><span class="s">&quot;{v:#}&quot;</span><span class="p">),</span><span class="w"> </span><span class="s">&quot;3.3 V&quot;</span><span class="p">);</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="nf">to_quantity</span><span class="p">::</span><span class="o">&lt;</span><span class="n">units</span><span class="p">::</span><span class="nc">Volt</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="nc">Volt</span><span class="p">::</span><span class="nf">milli</span><span class="p">(</span><span class="mi">3300</span><span class="k">u16</span><span class="p">)));</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="c1">// an expression of units, as the wire has it</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="kd">let</span><span class="w"> </span><span class="n">damping</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">SIExpr</span><span class="p">::</span><span class="nf">of</span><span class="p">::</span><span class="o">&lt;</span><span class="nc">Per</span><span class="o">&lt;</span><span class="nc">Torque</span><span class="p">,</span><span class="w"> </span><span class="nc">AngularVelocity</span><span class="o">&gt;&gt;</span><span class="p">();</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">damping</span><span class="p">.</span><span class="nf">to_string</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;N·m/(rad/s)&quot;</span><span class="p">);</span>
 </span></code></pre></div>
-<p><code>SIExpr</code> is the same model as the markers, put on the wire. A leaf is a named unit: <code>Def(UnitDef)</code>, its whole
-definition (identity, names, dimension, kind, exact scale, provenance), or <code>Ref(MarkerId)</code>, its identity alone, the
-declaring crate and the marker's name. Above them are <code>Mul</code>, <code>Div</code>, <code>Pow</code> and <code>Sqrt</code> of other <code>SIExpr</code>s (through
-<code>RefBox</code>, so decoding one reads only its top node). A marker's <code>UnitExpr</code> maps one to one onto an <code>SIExpr</code> with <code>Def</code>
-leaves (<code>Unit::SI_EXPR</code>, <code>SIExpr::of::&lt;U&gt;()</code>; <code>SIExprOwned::from(&amp;UnitExpr)</code> on a host), which reads alone anywhere.</p>
-<p>A <code>Ref</code> reads through a <code>UnitTable</code>, which maps an identity to its definition: <code>units::TABLE</code> lists the units of
-exact_units, a <code>UnitExpr</code> lists its own named units, a slice of tables chains them, and the API model a client has
-lists every unit the API uses, the device's own and exact_units' alike. So the walks take the table:
-<code>AnyQuantity::to_si_f64(&amp;table)</code>, <code>display(&amp;table)</code>, <code>SIExpr::dim</code>, <code>magnitude</code> and <code>same</code>. <code>Display</code> reads through
-<code>units::TABLE</code>, and <code>to_quantity::&lt;U&gt;()</code> through <code>U</code>'s own definition. A <code>Ref</code> the table doesn't list is shown by its
-name and has no dimension or factor, so a conversion over it refuses. Two crates' units of one name are two units:
-<code>my_api::Rpm</code> and <code>fan_api::Rpm</code> are told apart by their crate.</p>
-<p><code>compact_in(&amp;table, &amp;mut arena)</code> (no allocation; a named unit needs no arena) and <code>AnyQuantityOwned::compact(&amp;table)</code>
-turn each <code>Def</code> the table lists into a <code>Ref</code>, refusing a <code>Def</code> whose identity the table lists with another
-definition; <code>resolve</code> does the reverse. A value sent beside its API carries the compact form: <code>wire_weaver_client</code>
-compacts what it writes into an <code>AnyQuantity</code> against the API's model, and a device can compact against the units
-it uses. A tree that comes from another device is walked at most <code>MAX_UNIT_DEPTH</code> (32) levels deep: a deeper part has
-no dimension and is shown as <code>…</code>, it can't overflow the stack.</p>
-<p><code>Dim</code> is on the wire as <code>DimWire</code>: the seven exponents of s, m, kg, A, K, mol, cd as a list of <code>INib32</code> halves, then
-the distinguished bases as a sorted list of <code>BaseExp { base: MarkerId, exp: Exp }</code>, <code>final_structure</code>. <code>Dim::new</code> is
-<code>const</code>; <code>DimOwned::checked_mul</code>, <code>checked_div</code>, <code>checked_pow</code> and <code>checked_sqrt</code> give <code>None</code> for a run-time result
-whose exponents leave ±63½ or a root that isn't whole halves. A unit's names (<code>UnitNames</code>: symbol, ASCII form, long
-names, aliases, UCUM code, prefixes, exact_units IO-9) travel with its definition. A unit's scale is an exact
-<code>Magnitude</code>. These are the bytes (strings and their lengths are laid out as shrink_wrap does it, lengths at the end):</p>
+<p><code>{:#}</code> prints the value without its prefix: 3.3 V instead of 3300 mV. <code>to_quantity::&lt;U&gt;()</code> reads the value through the unit <code>U</code>, and gives <code>None</code> when it is another unit.</p>
+<h2 id="what-an-siexpr-is">What an <code>SIExpr</code> is<a class="headerlink" href="#what-an-siexpr-is" title="Permanent link">&para;</a></h2>
+<p><code>SIExpr</code> is the model of the markers, put on the wire. A leaf is a named unit, in one of two forms:</p>
+<table>
+<thead>
+<tr>
+<th>Leaf</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Def(UnitDef)</code></td>
+<td>the whole definition: identity, names, <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a>, kind, exact scale, provenance</td>
+</tr>
+<tr>
+<td><code>Ref(MarkerId)</code></td>
+<td>the identity alone: the declaring crate and the marker's name</td>
+</tr>
+</tbody>
+</table>
+<p>Above the leaves are <code>Mul</code>, <code>Div</code>, <code>Pow</code> and <code>Sqrt</code> of other <code>SIExpr</code>s, held through <code>RefBox</code>, so decoding one reads only its top node.</p>
+<p>A marker's <code>UnitExpr</code> maps one to one onto an <code>SIExpr</code> with <code>Def</code> leaves. <code>SIExpr::of::&lt;U&gt;()</code> builds it, and <code>SIExprOwned::from(&amp;UnitExpr)</code> does on a host. A <code>Def</code> reads alone anywhere, with no table.</p>
+<h2 id="a-unit-nobody-listed">A unit nobody listed<a class="headerlink" href="#a-unit-nobody-listed" title="Permanent link">&para;</a></h2>
+<p>A <code>Def</code> is enough for a unit that no table knows. Its dimension and exact scale let it convert to SI anyway:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// a unit no table lists, in full: its dimension and scale let it convert to SI anyway</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">rpm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">SIExpr</span><span class="p">::</span><span class="nc">Def</span><span class="p">(</span><span class="nc">UnitDef</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="n">id</span><span class="p">:</span><span class="w"> </span><span class="nc">MarkerId</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">        </span><span class="n">crate_name</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;my_api&quot;</span><span class="p">,</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">        </span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Rpm&quot;</span><span class="p">,</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="n">names</span><span class="p">:</span><span class="w"> </span><span class="nc">UnitNames</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="s">&quot;rpm&quot;</span><span class="p">,</span><span class="w"> </span><span class="nc">PrefixPolicy</span><span class="p">::</span><span class="nc">Decimal</span><span class="p">),</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="n">dim</span><span class="p">:</span><span class="w"> </span><span class="o">&lt;</span><span class="nc">Per</span><span class="o">&lt;</span><span class="nc">Radian</span><span class="p">,</span><span class="w"> </span><span class="nc">SecondUnit</span><span class="o">&gt;</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nc">Unit</span><span class="o">&gt;</span><span class="p">::</span><span class="no">DIM</span><span class="p">,</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="n">quantity</span><span class="p">:</span><span class="w"> </span><span class="nb">None</span><span class="p">,</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="c1">// exactly π/30 rad/s: 2π per 60 s</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="n">scale</span><span class="p">:</span><span class="w"> </span><span class="nc">Magnitude</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">),</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="n">provenance</span><span class="p">:</span><span class="w"> </span><span class="nc">Provenance</span><span class="p">::</span><span class="nc">Defined</span><span class="p">,</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="p">});</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="kd">let</span><span class="w"> </span><span class="n">speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">AnyQuantity</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">Prefix</span><span class="p">::</span><span class="nc">Kilo</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="k">u8</span><span class="p">,</span><span class="w"> </span><span class="n">rpm</span><span class="p">);</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">speed</span><span class="p">.</span><span class="nf">to_string</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;3 krpm&quot;</span><span class="p">);</span>
+</span></code></pre></div>
+<p>Two crates' units of one name are two units. <code>my_api::Rpm</code> and <code>fan_api::Rpm</code> are told apart by their crate.</p>
+<h2 id="what-a-unit-holds">What a unit holds<a class="headerlink" href="#what-a-unit-holds" title="Permanent link">&para;</a></h2>
+<p>A unit's names (<code>UnitNames</code>) travel with its definition: symbol, ASCII form, long names, aliases, UCUM code and prefixes. Its scale is an exact <a aria-describedby="vz-card-term-magnitude-11dd31" class="vz-ref vz-term" data-vz-card="vz-card-term-magnitude-11dd31" href="/glossary/#term-magnitude">magnitude</a>, as <a href="../magnitude/">Exact magnitudes on the wire</a> shows.</p>
+<p><code>Dim</code> is on the wire as <code>DimWire</code>, in <code>final_structure</code>:</p>
+<ol>
+<li>the seven exponents of s, m, kg, A, K, mol and cd, as a list of <code>INib32</code> halves;</li>
+<li>the distinguished bases, as a sorted list of <code>BaseExp { base: MarkerId, exp: Exp }</code>.</li>
+</ol>
+<p><code>Dim::new</code> is <code>const</code>. At run time <code>DimOwned::checked_mul</code>, <code>checked_div</code>, <code>checked_pow</code> and <code>checked_sqrt</code> give <code>None</code> when an exponent leaves ±63½ or a root isn't whole halves.</p>
+<h2 id="what-it-costs">What it costs<a class="headerlink" href="#what-it-costs" title="Permanent link">&para;</a></h2>
+<p>The unit costs bytes on every value. The table below comes from a test, so the counts stay right:</p>
 <table>
 <thead>
 <tr>
 <th>Value</th>
 <th>Bytes</th>
+<th>Count</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>Dim</code> of <code>Volt</code> (s⁻³ m² kg A⁻¹)</td>
-<td><code>b1 81 43 00 00 07</code></td>
+<td><code>Dim</code> of <code>Volt</code></td>
+<td><code>65 78 61 63 74 5f 75 6e 69 74 73 53 69 b1 81 43 00 00 72 39</code></td>
+<td>20</td>
 </tr>
 <tr>
-<td><code>Dim</code> of <code>Per&lt;Volt, Sqrt&lt;Hertz&gt;&gt;</code> (s⁻⁵ᐟ² m² kg A⁻¹)</td>
-<td><code>91 81 43 00 00 07</code></td>
+<td><code>Dim</code> of <code>Per&lt;Volt, Sqrt&lt;Hertz&gt;&gt;</code></td>
+<td><code>65 78 61 63 74 5f 75 6e 69 74 73 53 69 91 81 43 00 00 72 39</code></td>
+<td>20</td>
 </tr>
 <tr>
-<td><code>Dim</code> of <code>AngularVelocity</code> (s⁻¹ rad)</td>
-<td><code>30 00 00 00</code>, <code>exact_units</code>, <code>Radian</code>, <code>46 39 17</code>, 24 B</td>
-</tr>
-<tr>
-<td><code>Dim</code> of <code>Per&lt;Byte, Sample&gt;</code> (bit Sample⁻¹)</td>
-<td><code>00 00 00 00</code>, <code>exact_units</code>, <code>Bit</code>, <code>40</code>, <code>exact_units</code>, <code>Sample</code>, <code>30 63 93 39 27</code>, 41 B</td>
+<td><code>Dim</code> of <code>AngularVelocity</code></td>
+<td>(long)</td>
+<td>39</td>
 </tr>
 <tr>
 <td><code>Magnitude</code> one</td>
 <td><code>00 00</code></td>
+<td>2</td>
 </tr>
 <tr>
-<td><code>Magnitude</code> of a degree (π/180)</td>
-<td><code>fe 80 fe 80 02 00 00 00 00 83 fc 00 00</code></td>
+<td><code>SIExpr</code> of <code>Volt</code>, in full</td>
+<td>(long)</td>
+<td>60</td>
 </tr>
 <tr>
-<td><code>SIExpr::of::&lt;units::Volt&gt;()</code>, a <code>Def</code></td>
-<td><code>00</code>, <code>exact_units</code>, <code>Volt</code>, <code>V</code>, <code>00</code>, <code>volt</code>, <code>volts</code>, <code>80</code>, <code>V</code>, <code>11 05 41 b1 81 43 00 00 00 00 00 10 70 a4 39 3d</code>, 45 B</td>
+<td>the same compacted, a reference</td>
+<td><code>10 65 78 61 63 74 5f 75 6e 69 74 73 56 6f 6c 74 04 39</code></td>
+<td>18</td>
 </tr>
 <tr>
-<td>the same compacted, a <code>Ref</code></td>
-<td><code>10</code>, <code>exact_units</code>, <code>Volt</code>, <code>04 39</code>, 18 B</td>
+<td><code>AnyQuantity</code> of 3300 mV, unit in full</td>
+<td>(long)</td>
+<td>64</td>
 </tr>
 <tr>
-<td><code>SIExpr::of::&lt;Per&lt;Torque, AngularVelocity&gt;&gt;()</code></td>
-<td>204 B; compacted, two <code>Ref</code>s: 52 B</td>
+<td>the same, unit by reference</td>
+<td><code>12 e4 0c 10 65 78 61 63 74 5f 75 6e 69 74 73 56 6f 6c 74 04 39 2a</code></td>
+<td>22</td>
 </tr>
 <tr>
-<td><code>AnyQuantity::from(Volt::milli(3300u16))</code></td>
-<td><code>12 e4 0c</code>, the unit's 31 B, <code>7b</code>: 35 B</td>
-</tr>
-<tr>
-<td>the same compacted</td>
-<td><code>12 e4 0c</code>, the unit's 18 B, <code>2a</code>: 22 B</td>
+<td><code>Volt::milli(3300u16)</code>, unit in the type</td>
+<td><code>12 e4 0c</code></td>
+<td>3</td>
 </tr>
 </tbody>
 </table>
-<p>The unit costs bytes on every value (22 bytes by reference, 35 in full, instead of 3 for 3300 mV), so a value whose
-unit is known when the API is written stays a typed quantity, and a channel's unit is better sent once in its
-description than with every reading: <code>ww_adc</code> has <code>ChannelInfo::unit: SIExpr&lt;'i&gt;</code> and plain numbers in its readings.</p>
+<p>A <code>Dim</code> names its system, and a distinguished base such as the radian adds the crate and the marker's name. So <code>AngularVelocity</code> takes 39 bytes. The long rows show their size only.</p>
+<p>A value whose unit is known when the API is written stays a typed quantity: 3 bytes for 3300 mV. A channel's unit is better sent once, in its description, than with every reading. <code>ww_adc</code> has <code>ChannelInfo::unit: SIExpr&lt;'i&gt;</code> and plain numbers in its readings. A table can also shorten the unit to a reference: <a href="../units_by_reference/">Units by reference</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-magnitude-11dd31" role="tooltip"><strong>magnitude</strong>: An exact scale factor, a product of powers of 10, 2, π and other primes, kept in one canonical form.</div><div class="vz-card vz-card-term" id="vz-card-term-dimension-36ab23" role="tooltip"><strong>dimension</strong>: What a unit measures, as exponents of the seven SI base units, so volts and watts per ampere are one dimension.</div></div>
 
 
 
@@ -8803,7 +9603,7 @@ description than with every reading: <code>ww_adc</code> has <code>ChannelInfo::
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../magnitude/" class="md-footer__link md-footer__link--prev" aria-label="Previous: exact_units: magnitudes">
+          <a href="../customary/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Imperial and US customary units">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -8813,20 +9613,20 @@ description than with every reading: <code>ww_adc</code> has <code>ChannelInfo::
                 Previous
               </span>
               <div class="md-ellipsis">
-                exact_units: magnitudes
+                Imperial and US customary units
               </div>
             </div>
           </a>
         
         
           
-          <a href="../run_time_scales/" class="md-footer__link md-footer__link--next" aria-label="Next: Run-time scales">
+          <a href="../units_by_reference/" class="md-footer__link md-footer__link--next" aria-label="Next: Units by reference">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Run-time scales
+                Units by reference
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -8852,7 +9652,7 @@ description than with every reading: <code>ww_adc</code> has <code>ChannelInfo::
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795933033">wire_weaver 0.6.0 · 4c12b08 · built 2026-11-29 06:17 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933432">wire_weaver 0.6.0 · 61b13c6 · built 2026-11-29 06:23 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

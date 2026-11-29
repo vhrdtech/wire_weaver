@@ -30,7 +30,7 @@
     
     
       
-        <title>exact_units: rounding - WireWeaver</title>
+        <title>Rounding and overflow at run time - WireWeaver</title>
       
     
     
@@ -127,7 +127,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              exact_units: rounding
+              Rounding and overflow at run time
             
           </span>
         </div>
@@ -2132,10 +2132,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -2357,60 +2353,6 @@
     
   
   Readings with their time
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../customary/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  exact_units: imperial and US customary
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_date_time/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_date_time
 
     
   </span>
@@ -4193,6 +4135,28 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -4254,7 +4218,7 @@
   <span class="md-ellipsis">
     
   
-  exact_units: units in the model
+  Units in the API model
 
     
   </span>
@@ -4490,6 +4454,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../quantities_in_the_model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Physical quantities and systems of units
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../points_and_origins/" class="md-nav__link">
         
   
@@ -4517,6 +4508,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../origins_in_the_model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Origins and references in the model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../indices/" class="md-nav__link">
         
   
@@ -4524,7 +4542,7 @@
   <span class="md-ellipsis">
     
   
-  exact_units: indices
+  Indices and sequence numbers on the wire
 
     
   </span>
@@ -4560,7 +4578,7 @@
   <span class="md-ellipsis">
     
   
-  exact_units: rounding
+  Rounding and overflow at run time
 
     
   </span>
@@ -4577,7 +4595,7 @@
   <span class="md-ellipsis">
     
   
-  exact_units: rounding
+  Rounding and overflow at run time
 
     
   </span>
@@ -4603,10 +4621,32 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#naming-the-loss" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Naming the loss
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#at-run-time" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         At run time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#outside-rust" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Outside Rust
       </span>
     </span>
   </a>
@@ -4636,7 +4676,34 @@
   <span class="md-ellipsis">
     
   
-  exact_units: magnitudes
+  Exact magnitudes on the wire
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../customary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Imperial and US customary units
 
     
   </span>
@@ -4664,6 +4731,33 @@
     
   
   Units known only at run time
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../units_by_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Units by reference
 
     
   </span>
@@ -4717,7 +4811,34 @@
   <span class="md-ellipsis">
     
   
-  Time points and the full time on the host
+  Time points on the device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../time_unwrapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The full time on the host
 
     
   </span>
@@ -4764,6 +4885,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../transfer_curves/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Transfer curves
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../unit_systems/" class="md-nav__link">
         
   
@@ -4771,7 +4919,7 @@
   <span class="md-ellipsis">
     
   
-  Serde, units and systems of units
+  Systems of units, serde and features
 
     
   </span>
@@ -4838,6 +4986,141 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../numeric_integers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Exact integers across number types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_date_time/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_date_time
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../date_time_sizes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sizes of a DateTime
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_version
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../version_on_the_wire/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Versions on the wire
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4855,8 +5138,6 @@
   
     
     
-      
-        
       
         
       
@@ -4963,33 +5244,6 @@
     
   
   Versioning
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_version/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_version
 
     
   </span>
@@ -5208,6 +5462,22 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -5316,7 +5586,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/usb_internals/" class="md-nav__link">
+      <a href="../../advanced/usb_inside/" class="md-nav__link">
         
   
   
@@ -5478,14 +5748,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/ww_link/" class="md-nav__link">
+      <a href="../../advanced/link_layer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link layer
+  The link layer
 
     
   </span>
@@ -5505,14 +5775,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/ww_framer/" class="md-nav__link">
+      <a href="../../advanced/link_sessions/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Framer
+  Link sessions
 
     
   </span>
@@ -5532,7 +5802,34 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/follow_reboot/" class="md-nav__link">
+      <a href="../../advanced/framer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/follow_reboot/" class="md-nav__link">
         
   
   
@@ -5559,14 +5856,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/tap/" class="md-nav__link">
+      <a href="../../advanced/tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link tap
+  Capturing traffic
 
     
   </span>
@@ -5586,14 +5883,203 @@
   
   
     <li class="md-nav__item">
-      <a href="../../transport/hub/" class="md-nav__link">
+      <a href="../../advanced/hub_sharing/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Local sockets and the hub
+  Sharing a device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_reaching/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reaching devices through the hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python and notebooks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_tunnels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Device tunnels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_handover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Handover
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Claims
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_clock_sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clock sync in the hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/hub_captures/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Captures and who holds a device
 
     
   </span>
@@ -5623,14 +6109,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
-      
-        
       
         
       
@@ -5715,7 +6193,7 @@
   <span class="md-ellipsis">
     
   
-  ww_dfu
+  Firmware update
 
     
   </span>
@@ -5742,7 +6220,7 @@
   <span class="md-ellipsis">
     
   
-  ww_dfu: A/B
+  Updates into two slots
 
     
   </span>
@@ -5769,7 +6247,7 @@
   <span class="md-ellipsis">
     
   
-  ww_dfu: one slot
+  Updates in one slot
 
     
   </span>
@@ -5796,7 +6274,34 @@
   <span class="md-ellipsis">
     
   
-  ww_recorder
+  Recording on the device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_recorder_tracks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracks and recorder settings
 
     
   </span>
@@ -5823,7 +6328,7 @@
   <span class="md-ellipsis">
     
   
-  ww_counters
+  Counters
 
     
   </span>
@@ -5843,14 +6348,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_timebase/" class="md-nav__link">
+      <a href="../../advanced/device_time/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  ww_timebase
+  Device time and clock sync
 
     
   </span>
@@ -5870,14 +6375,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_logic_analyzer/" class="md-nav__link">
+      <a href="../logic_capture/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  ww_logic_analyzer
+  A logic analyzer capture
 
     
   </span>
@@ -5897,14 +6402,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_adc/" class="md-nav__link">
+      <a href="../analog/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  ww_adc
+  Analog in and out
 
     
   </span>
@@ -5924,149 +6429,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_pwm/" class="md-nav__link">
+      <a href="../block_and_sd/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  ww_pwm
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_signal_generator/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_signal_generator
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_memory/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_memory
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_block/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_block
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_sd/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_sd
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_can_bus_reference/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_can_bus reference
+  Block devices and SD cards
 
     
   </span>
@@ -6093,7 +6463,7 @@
   <span class="md-ellipsis">
     
   
-  I2C and SPI slave engine
+  Being an I2C or SPI slave
 
     
   </span>
@@ -7362,6 +7732,24 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7772,6 +8160,249 @@
     
   
   ww_uid
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_timebase/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_timebase
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_logic_analyzer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_logic_analyzer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_adc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_adc
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_pwm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_pwm
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_signal_generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_signal_generator
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_block/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_block
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_sd
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_memory
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ww_can_bus_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_can_bus reference
 
     
   </span>
@@ -8543,10 +9174,32 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#naming-the-loss" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Naming the loss
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#at-run-time" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         At run time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#outside-rust" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Outside Rust
       </span>
     </span>
   </a>
@@ -8669,6 +9322,28 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -8718,39 +9393,63 @@
 
 
 <h1 id="rounding-and-overflow-at-run-time">Rounding and overflow at run time<a class="headerlink" href="#rounding-and-overflow-at-run-time" title="Permanent link">&para;</a></h1>
-<p><code>Fixed::to</code> converts only when the result is exact. Where losing part of a step is the intent, the conversion
-names how it rounds (<code>Rounding</code>: <code>Truncate</code>, <code>Floor</code>, <code>Ceil</code>, <code>NearestEven</code>, <code>NearestAway</code>, <code>NearestCeil</code>) and what it does when
-the result doesn't fit (<code>Overflow</code>: <code>Checked</code>, <code>Saturate</code>, <code>Wrap</code>), or carries the overflow policy in its bounds
-type <code>B</code> (<code>Unbounded</code>, <code>Saturating</code>, <code>Wrapping</code>). See the book's
-<a href="https://exact.vhrd.tech/maths/rounding/">Rounding</a> and <a href="https://exact.vhrd.tech/maths/overflow/">Overflow</a>, and
-<a href="https://exact.vhrd.tech/fixed_point/cost/">Cost on Cortex-M</a> for the instruction counts.</p>
+<p><code>Fixed::to</code> converts only when the result is exact. Where losing part of a step is the intent, the conversion names it.</p>
+<h2 id="naming-the-loss">Naming the loss<a class="headerlink" href="#naming-the-loss" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>What it names</th>
+<th>Choices</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Rounding</code></td>
+<td><code>Truncate</code>, <code>Floor</code>, <code>Ceil</code>, <code>NearestEven</code>, <code>NearestAway</code>, <code>NearestCeil</code></td>
+</tr>
+<tr>
+<td><code>Overflow</code></td>
+<td><code>Checked</code>, <code>Saturate</code>, <code>Wrap</code></td>
+</tr>
+<tr>
+<td>bounds type</td>
+<td><code>Unbounded</code>, <code>Saturating</code>, <code>Wrapping</code> carry the overflow rule in the type</td>
+</tr>
+</tbody>
+</table>
+<p>The book's <a href="https://exact.vhrd.tech/maths/rounding/">Rounding</a> and <a href="https://exact.vhrd.tech/maths/overflow/">Overflow</a> pages explain each. <a href="https://exact.vhrd.tech/fixed_point/cost/">Cost on Cortex-M</a> has the instruction counts.</p>
 <h2 id="at-run-time">At run time<a class="headerlink" href="#at-run-time" title="Permanent link">&para;</a></h2>
-<p>A dynamic client, <code>ww</code> or a test bench has the scales and storages from the API model, not as types. <code>requantize</code>
-(or a <code>Requantizer</code> for a series of values) is the same conversion with the factor a <code>Magnitude</code> value and the
-target a <code>StorageKind</code>, and gives the same number as the typed one, bit for bit:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">use</span><span class="w"> </span><span class="n">exact_units</span><span class="p">::{</span><span class="nc">Magnitude</span><span class="p">,</span><span class="w"> </span><span class="nc">Overflow</span><span class="p">,</span><span class="w"> </span><span class="nc">Repr</span><span class="p">,</span><span class="w"> </span><span class="nc">Requantizer</span><span class="p">,</span><span class="w"> </span><span class="nc">Rounding</span><span class="p">,</span><span class="w"> </span><span class="nc">StorageKind</span><span class="p">};</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="c1">// mV to dV in an i8: the factor is 10⁻²</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Requantizer</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="o">&amp;</span><span class="nc">Magnitude</span><span class="p">::</span><span class="nf">pow10</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">),</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="nc">StorageKind</span><span class="p">::</span><span class="nc">Int</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">bits</span><span class="p">:</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="n">signed</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">},</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="nc">Rounding</span><span class="p">::</span><span class="nc">NearestEven</span><span class="p">,</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="nc">Overflow</span><span class="p">::</span><span class="nc">Checked</span><span class="p">,</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">);</span>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">q</span><span class="p">.</span><span class="nf">apply</span><span class="p">(</span><span class="nc">Repr</span><span class="p">::</span><span class="nc">Int</span><span class="p">(</span><span class="mi">1250</span><span class="p">)),</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="nc">Repr</span><span class="p">::</span><span class="nc">Int</span><span class="p">(</span><span class="mi">12</span><span class="p">)));</span>
+<p>A dynamic client, <code>ww</code> or a test bench knows the scales and storages from the API model, not as types. <code>requantize</code>, or a <code>Requantizer</code> for a series of values, does the same conversion. The factor is a <a aria-describedby="vz-card-term-magnitude-11dd31" class="vz-ref vz-term" data-vz-card="vz-card-term-magnitude-11dd31" href="/glossary/#term-magnitude">magnitude</a> value and the target a storage kind. It gives the same number as the typed conversion, bit for bit:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// mV to dV in an i8: the factor is 10⁻²</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">to_decivolts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Requantizer</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="o">&amp;</span><span class="nc">Magnitude</span><span class="p">::</span><span class="nf">pow10</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">),</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="nc">StorageKind</span><span class="p">::</span><span class="nc">Int</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">        </span><span class="n">bits</span><span class="p">:</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">        </span><span class="n">signed</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="nc">Rounding</span><span class="p">::</span><span class="nc">NearestEven</span><span class="p">,</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="nc">Overflow</span><span class="p">::</span><span class="nc">Checked</span><span class="p">,</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">);</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">to_decivolts</span><span class="p">.</span><span class="nf">apply</span><span class="p">(</span><span class="nc">Repr</span><span class="p">::</span><span class="nc">Int</span><span class="p">(</span><span class="mi">1250</span><span class="p">)),</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="nc">Repr</span><span class="p">::</span><span class="nc">Int</span><span class="p">(</span><span class="mi">12</span><span class="p">)));</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="c1">// 200 dV doesn&#39;t fit an i8: Checked gives None</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">to_decivolts</span><span class="p">.</span><span class="nf">apply</span><span class="p">(</span><span class="nc">Repr</span><span class="p">::</span><span class="nc">Int</span><span class="p">(</span><span class="mi">20_000</span><span class="p">)),</span><span class="w"> </span><span class="nb">None</span><span class="p">);</span>
 </span></code></pre></div>
-<p>The <a href="../../serdes/conformance/#a-requantize-case">conformance corpus</a> holds conversions over decimal, binary,
-rational and π scales in every mode and policy, run through the typed conversion, the run-time one, Python's
-<code>ww.requantize</code> and C's <code>sw_requantize()</code>.</p>
-<p>The same conversion outside Rust, bit for bit:</p>
-<ul>
-<li>Python: <code>ww.requantize(value, factor, to, rounding, overflow="checked")</code>, or <code>ww.Requantizer(factor, to, rounding,
-  overflow)</code> with <code>.apply(value)</code> for many values; the factor is a <code>Magnitude</code> as the model gives it, its bytes or
-  the <code>dict</code> <code>decode</code> gives (<code>{"pow10": -4, "rest": None}</code> is 1/100).</li>
-<li>C: <code>sw_requantize()</code> in <code>shrink_wrap/c/sw_requantize.h</code> and <code>.c</code> (C99, no <code>malloc</code>), with the factor as
-  constants worked out on the host: an exact ratio <code>num / den</code> of up to 128 bits, or <code>m * 2^shift</code> for π and other
-  factors that aren't fractions of integers. See <a href="../../c/#requantize">ShrinkWrap in C</a>.</li>
-</ul>
+<h2 id="outside-rust">Outside Rust<a class="headerlink" href="#outside-rust" title="Permanent link">&para;</a></h2>
+<p>Python has <code>ww.requantize</code> and a <code>ww.Requantizer</code>. The factor is a magnitude as the model gives it, its bytes or the <code>dict</code> that <code>decode</code> gives. In that <code>dict</code> every exponent is doubled, so <code>{"pow10": -4, "rest": None}</code> is 1/100:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># mV to dV in an i8: the factor is 10⁻²</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">factor</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;pow10&quot;</span><span class="p">:</span> <span class="o">-</span><span class="mi">4</span><span class="p">,</span> <span class="s2">&quot;rest&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span>  <span class="c1"># exponents are written doubled</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">print</span><span class="p">(</span><span class="n">ww</span><span class="o">.</span><span class="n">requantize</span><span class="p">(</span><span class="mi">1250</span><span class="p">,</span> <span class="n">factor</span><span class="p">,</span> <span class="s2">&quot;i8&quot;</span><span class="p">,</span> <span class="s2">&quot;nearest_even&quot;</span><span class="p">))</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># the same factor kept for many values</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">to_decivolts</span> <span class="o">=</span> <span class="n">ww</span><span class="o">.</span><span class="n">Requantizer</span><span class="p">(</span><span class="n">factor</span><span class="p">,</span> <span class="s2">&quot;i8&quot;</span><span class="p">,</span> <span class="s2">&quot;nearest_even&quot;</span><span class="p">,</span> <span class="s2">&quot;saturate&quot;</span><span class="p">)</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="nb">print</span><span class="p">([</span><span class="n">to_decivolts</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1250</span><span class="p">,</span> <span class="mi">1350</span><span class="p">,</span> <span class="mi">20_000</span><span class="p">)])</span>
+</span></code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>$ python quantities.py
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>12
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>[12, 14, 127]
+</span></code></pre></div>
+<p>C has <code>sw_requantize</code> in <code>shrink_wrap/c/sw_requantize.h</code> and <code>.c</code> (C99, no <code>malloc</code>). Its factor is worked out on the host: an exact ratio of up to 128 bits, or <code>m * 2^shift</code> for π and other factors that aren't ratios of integers. See <a href="../../c/#requantize">ShrinkWrap in C</a>.</p>
+<p>The <a href="../../serdes/conformance/#a-requantize-case">conformance corpus</a> runs decimal, binary, rational and π scales through all four: the typed conversion, the run-time one, Python and C.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-magnitude-11dd31" role="tooltip"><strong>magnitude</strong>: An exact scale factor, a product of powers of 10, 2, π and other primes, kept in one canonical form.</div></div>
 
 
 
@@ -8794,7 +9493,7 @@ rational and π scales in every mode and policy, run through the typed conversio
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../indices/" class="md-footer__link md-footer__link--prev" aria-label="Previous: exact_units: indices">
+          <a href="../indices/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Indices and sequence numbers on the wire">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -8804,20 +9503,20 @@ rational and π scales in every mode and policy, run through the typed conversio
                 Previous
               </span>
               <div class="md-ellipsis">
-                exact_units: indices
+                Indices and sequence numbers on the wire
               </div>
             </div>
           </a>
         
         
           
-          <a href="../magnitude/" class="md-footer__link md-footer__link--next" aria-label="Next: exact_units: magnitudes">
+          <a href="../magnitude/" class="md-footer__link md-footer__link--next" aria-label="Next: Exact magnitudes on the wire">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                exact_units: magnitudes
+                Exact magnitudes on the wire
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -8843,7 +9542,7 @@ rational and π scales in every mode and policy, run through the typed conversio
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795933033">wire_weaver 0.6.0 · 4c12b08 · built 2026-11-29 06:17 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933432">wire_weaver 0.6.0 · 61b13c6 · built 2026-11-29 06:23 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

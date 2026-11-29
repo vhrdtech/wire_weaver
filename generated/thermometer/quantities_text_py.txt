@@ -1,0 +1,5 @@
+$ python quantities.py
+3300 mV 3.3
+3300 Milli V {'kg': 1, 'm': 2, 's': -3, 'A': -1}
+3.3
+1.5

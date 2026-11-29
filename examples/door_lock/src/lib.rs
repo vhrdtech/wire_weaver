@@ -119,7 +119,9 @@ impl DoorLock for LocalDoorLock {
     }
 
     async fn door_valid_indices(&self, _cx: &CallContext) -> Result<ValidIndicesOwned, Error> {
-        Ok(ValidIndicesOwned::Range(UNib32(0)..UNib32(DOORS.len() as u32)))
+        Ok(ValidIndicesOwned::Range(
+            UNib32(0)..UNib32(DOORS.len() as u32),
+        ))
     }
     // --8<-- [end:accessor]
 
@@ -129,7 +131,10 @@ impl DoorLock for LocalDoorLock {
         _cx: &CallContext,
         key: DoorNameOwned,
     ) -> Result<Option<u32>, Error> {
-        Ok(DOORS.iter().position(|name| *name == key.0).map(|i| i as u32))
+        Ok(DOORS
+            .iter()
+            .position(|name| *name == key.0)
+            .map(|i| i as u32))
     }
 
     async fn door_key(&self, _cx: &CallContext, index: u32) -> Result<DoorNameOwned, Error> {
@@ -192,16 +197,19 @@ impl DoorLock for LocalDoorLock {
     // --8<-- [start:events]
     async fn events(&self, _cx: &CallContext) -> Result<ItemStream<LockEvent>, Error> {
         let rx = self.events.subscribe();
-        Ok(item_stream(futures_lite::stream::unfold(rx, |mut rx| async move {
-            match rx.recv().await {
-                Ok(event) => Some((Ok(event), rx)),
-                Err(broadcast::error::RecvError::Closed) => None,
-                // fell behind: the queue was full, as a device stream's queue on the host can be
-                Err(broadcast::error::RecvError::Lagged(_)) => {
-                    Some((Err(ErrorKind::Overloaded.into()), rx))
+        Ok(item_stream(futures_lite::stream::unfold(
+            rx,
+            |mut rx| async move {
+                match rx.recv().await {
+                    Ok(event) => Some((Ok(event), rx)),
+                    Err(broadcast::error::RecvError::Closed) => None,
+                    // fell behind: the queue was full, as a device stream's queue on the host can be
+                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                        Some((Err(ErrorKind::Overloaded.into()), rx))
+                    }
                 }
-            }
-        })))
+            },
+        )))
     }
     // --8<-- [end:events]
 }
@@ -245,10 +253,8 @@ pub async fn visit(
     let front_opened = front.read_is_open(cx).await?;
     front.close(cx).await?;
     lock.lock(cx).await?;
-    let refused_while_locked = matches!(
-        front.open(cx).await,
-        Err(CallError::Api(LockError::Locked))
-    );
+    let refused_while_locked =
+        matches!(front.open(cx).await, Err(CallError::Api(LockError::Locked)));
     // --8<-- [end:visit]
 
     // a local lock refuses the index at once, a remote one when the call reaches it

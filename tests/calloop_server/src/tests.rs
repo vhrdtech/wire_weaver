@@ -93,6 +93,7 @@ fn run_loop(
     stop: oneshot::Receiver<()>,
     stops: calloop::channel::Channel<std::sync::mpsc::SyncSender<()>>,
 ) -> Vec<Peer> {
+    // --8<-- [start:loop]
     let mut event_loop: EventLoop<'static, ()> = EventLoop::try_new().expect("a loop");
     let handle = event_loop.handle();
     let (executor, scheduler) = calloop::futures::executor().expect("an executor");
@@ -108,6 +109,8 @@ fn run_loop(
     let udp =
         bind_udp::<_, PEERS>(&handle, tcp_addr, counter::MESSAGE_LEN_MAX).expect("the UDP port");
     let udp_stop = udp.stop_handle();
+    // --8<-- [end:loop]
+    // --8<-- [start:stop]
     handle
         .insert_source(stops, move |event, _, ()| {
             if let calloop::channel::Event::Msg(done) = event {
@@ -117,7 +120,9 @@ fn run_loop(
             }
         })
         .expect("the loop takes the stop channel");
+    // --8<-- [end:stop]
 
+    // --8<-- [start:serve]
     // backends and what they share need not be `Send`: everything runs on this thread
     let peers = Rc::new(RefCell::new(Vec::new()));
     let make = {
@@ -142,6 +147,7 @@ fn run_loop(
             signal.stop();
         })
         .expect("the executor takes the server");
+    // --8<-- [end:serve]
 
     addr.send(tcp_addr).expect("the test waits for the address");
     event_loop

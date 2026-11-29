@@ -177,3 +177,34 @@ mod policy {
         assert!(!lock.status(&CallContext::local()).await.unwrap().locked);
     }
 }
+
+/// One hook in front of the local lock: reads pass, everything else is denied before the lock sees it.
+mod authorized {
+    use crate::{CODE, LocalDoorLock};
+    use door_lock_api::DoorLock;
+    use std::sync::Arc;
+    use wire_weaver::CallContext;
+    use wire_weaver::authorize::{Access, Authorized, Denied, Resource, from_fn};
+    use wire_weaver::call::ErrorKind;
+
+    #[tokio::test]
+    async fn the_hook_guards_local_calls() {
+        // --8<-- [start:authorized]
+        let reads_only = Arc::new(from_fn(|_: &CallContext, resource: &Resource<'_>| {
+            if resource.access == Access::Read || resource.effects().is_read() {
+                Ok(())
+            } else {
+                Err(Denied)
+            }
+        }));
+        let lock = Authorized::new(LocalDoorLock::new("guarded"), reads_only.clone());
+        let cx = CallContext::local();
+        // `status` is `#[effect(read)]`: it runs
+        assert!(lock.status(&cx).await.unwrap().locked);
+        // `unlock` is `#[effect(edit)]`: denied, and the lock never runs it
+        let denied = lock.unlock(&cx, CODE).await.unwrap_err();
+        assert_eq!(denied.kind(), Some(ErrorKind::Denied));
+        // --8<-- [end:authorized]
+        assert!(lock.inner().status(&cx).await.unwrap().locked);
+    }
+}

@@ -140,6 +140,12 @@ short = "The number of an enum's variant on the wire, in as many bits as the enu
 chapter = "../basic/structs_and_enums/"
 
 [[term]]
+name = "dispatcher"
+forms = ["dispatchers"]
+short = "The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler."
+chapter = "../articles/flash_budget/"
+
+[[term]]
 name = "effect"
 forms = ["effects"]
 short = "Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on."
@@ -379,6 +385,11 @@ name = "sequence number"
 forms = ["sequence numbers"]
 short = "A number that counts up by one per item and wraps, compared across the wrap: `Seq<Sample, u16>`."
 chapter = "../basic/temperatures/"
+
+[[term]]
+name = "serdes"
+short = "The code that serializes and deserializes a type: what writes it into bytes and reads it back."
+chapter = "../articles/flash_budget/"
 
 [[term]]
 name = "server"

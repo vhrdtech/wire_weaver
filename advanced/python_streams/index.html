@@ -7922,6 +7922,18 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -8000,6 +8012,141 @@
   
   
     <li class="md-nav__item">
+      <a href="../../nomicon/flash_harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How flash is measured
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_left_out/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Code a server leaves out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Smaller dispatcher arms
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_reply_paths/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One copy of each reply path
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/flash_plumbing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reader and writer code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../articles/units_budget/" class="md-nav__link">
         
   
@@ -8008,6 +8155,33 @@
     
   
   What Fixed costs on a microcontroller
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/fixed_proof/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Proving Fixed free from the binaries
 
     
   </span>
@@ -10403,7 +10577,7 @@ sent until you confirm it. The device is the logic analyzer of <code>examples/ca
 </span></code></pre></div>
 <h2 id="opening-a-reliable-stream">Opening a reliable stream<a class="headerlink" href="#opening-a-reliable-stream" title="Permanent link">&para;</a></h2>
 <p>The analyzer records into a reliable stream, <code>samples</code>. Its stream function takes a configuration and answers with
-what the device does. <a aria-describedby="vz-card-file-examples-capture-py-record-py-29807b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-py-record-py-29807b" href="https://github.com/vhrdtech/wire_weaver/blob/a1e893a009d7144edb83713ea1de2704925e7bbf/examples/capture_py/record.py"><code>examples/capture_py/record.py</code></a> opens it, records a burst of 300 samples and reads the blocks:</p>
+what the device does. <a aria-describedby="vz-card-file-examples-capture-py-record-py-29807b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-py-record-py-29807b" href="https://github.com/vhrdtech/wire_weaver/blob/8a39f5f4238ebe714024a1d2708242b5d9bfb174/examples/capture_py/record.py"><code>examples/capture_py/record.py</code></a> opens it, records a burst of 300 samples and reads the blocks:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">samples</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">samples</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c1"># the stream function&#39;s argument is its config; the answer is what the device recorded at</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">actual</span> <span class="o">=</span> <span class="n">samples</span><span class="o">.</span><span class="n">open</span><span class="p">({</span><span class="s2">&quot;rate&quot;</span><span class="p">:</span> <span class="mi">10_000_000</span><span class="p">,</span> <span class="s2">&quot;trigger&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span> <span class="n">ack</span><span class="o">=</span><span class="s2">&quot;explicit&quot;</span><span class="p">)</span>
@@ -10450,7 +10624,7 @@ a block is confirmed as soon as <code>recv()</code> hands it to you.</p>
 store, which makes an old cursor useless.</p>
 <h2 id="resuming-from-a-cursor">Resuming from a cursor<a class="headerlink" href="#resuming-from-a-cursor" title="Permanent link">&para;</a></h2>
 <p>A host may stop listening, because the program restarted or the link dropped. The device keeps the unconfirmed
-blocks in its store, and <code>open(cursor=...)</code> fetches them. <a aria-describedby="vz-card-file-examples-capture-py-resume-py-72281f" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-py-resume-py-72281f" href="https://github.com/vhrdtech/wire_weaver/blob/a1e893a009d7144edb83713ea1de2704925e7bbf/examples/capture_py/resume.py"><code>examples/capture_py/resume.py</code></a> closes the stream after
+blocks in its store, and <code>open(cursor=...)</code> fetches them. <a aria-describedby="vz-card-file-examples-capture-py-resume-py-72281f" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-py-resume-py-72281f" href="https://github.com/vhrdtech/wire_weaver/blob/8a39f5f4238ebe714024a1d2708242b5d9bfb174/examples/capture_py/resume.py"><code>examples/capture_py/resume.py</code></a> closes the stream after
 the first block:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">dev</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">ev</span> <span class="o">=</span> <span class="n">samples</span><span class="o">.</span><span class="n">recv_event</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
@@ -10486,7 +10660,7 @@ runs side by side: the newest blocks at once, with <code>run</code> set to <code
 <h2 id="counted-streams-knowing-what-was-missed">Counted streams: knowing what was missed<a class="headerlink" href="#counted-streams-knowing-what-was-missed" title="Permanent link">&para;</a></h2>
 <p>The <code>edges</code> stream has no store. The device numbers every edge and keeps nothing, so a host that is too slow, or an
 edge buffer that overflows, loses edges. What differs from a plain stream is that the loss is reported.
-<a aria-describedby="vz-card-file-examples-capture-py-edges-py-215491" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-py-edges-py-215491" href="https://github.com/vhrdtech/wire_weaver/blob/a1e893a009d7144edb83713ea1de2704925e7bbf/examples/capture_py/edges.py"><code>examples/capture_py/edges.py</code></a> records 100 samples of an input that changes at every sample. The simulated device
+<a aria-describedby="vz-card-file-examples-capture-py-edges-py-215491" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-py-edges-py-215491" href="https://github.com/vhrdtech/wire_weaver/blob/8a39f5f4238ebe714024a1d2708242b5d9bfb174/examples/capture_py/edges.py"><code>examples/capture_py/edges.py</code></a> records 100 samples of an input that changes at every sample. The simulated device
 holds eight edges per burst:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">edges</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">edges</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">edges</span><span class="o">.</span><span class="n">open</span><span class="p">()</span>
@@ -10564,7 +10738,7 @@ events. The edge after the gap has position 99, because the 91 edges the device 
 <li><a href="../../api/stream_reliability/">Stream delivery</a> explains the protocol: positions, acknowledgements and resends.</li>
 <li><a href="../python_observing/">Python: observing every sample</a> reads a value the device measures at each sample.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-py-record-py-29807b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a1e893a009d7144edb83713ea1de2704925e7bbf/examples/capture_py/record.py">examples/capture_py/record.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Records a burst from the logic analyzer and acknowledges each block once it is safe.</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-py-record-py-29807b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/8a39f5f4238ebe714024a1d2708242b5d9bfb174/examples/capture_py/record.py">examples/capture_py/record.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Records a burst from the logic analyzer and acknowledges each block once it is safe.</span>
 
 <span class="sd">Run the simulated device first (`cargo run -p capture --example capture_sim`), then `python record.py`, or</span>
 <span class="sd">`python record.py ws://ADDRESS:PORT/ww` for another address.</span>
@@ -10580,7 +10754,7 @@ events. The edge after the gap has position 99, because the 91 edges the device 
 
     <span class="c1"># --8&lt;-- [start:record]</span>
     <span class="n">samples</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">samples</span>
-</code></pre></div></div><div class="vz-card-more">29 more lines in the source</div><div class="vz-card-where">examples/capture_py/record.py:1-45</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a1e893a009d7144edb83713ea1de2704925e7bbf/examples/capture_py/record.py">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-py-resume-py-72281f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a1e893a009d7144edb83713ea1de2704925e7bbf/examples/capture_py/resume.py">examples/capture_py/resume.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Closes a recording halfway and resumes it from the saved cursor: what the device kept comes back.</span>
+</code></pre></div></div><div class="vz-card-more">29 more lines in the source</div><div class="vz-card-where">examples/capture_py/record.py:1-45</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/8a39f5f4238ebe714024a1d2708242b5d9bfb174/examples/capture_py/record.py">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-py-resume-py-72281f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/8a39f5f4238ebe714024a1d2708242b5d9bfb174/examples/capture_py/resume.py">examples/capture_py/resume.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Closes a recording halfway and resumes it from the saved cursor: what the device kept comes back.</span>
 
 <span class="sd">Run the simulated device first (`cargo run -p capture --example capture_sim`), then `python resume.py`, or</span>
 <span class="sd">`python resume.py ws://ADDRESS:PORT/ww` for another address.</span>
@@ -10595,7 +10769,7 @@ events. The edge after the gap has position 99, because the 91 edges the device 
     <span class="n">dev</span> <span class="o">=</span> <span class="n">ww</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">websocket_url</span><span class="o">=</span><span class="n">url</span><span class="p">)</span>
     <span class="n">samples</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">samples</span>
     <span class="n">samples</span><span class="o">.</span><span class="n">open</span><span class="p">({</span><span class="s2">&quot;rate&quot;</span><span class="p">:</span> <span class="mi">1_000_000</span><span class="p">,</span> <span class="s2">&quot;trigger&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span> <span class="n">ack</span><span class="o">=</span><span class="s2">&quot;explicit&quot;</span><span class="p">)</span>
-</code></pre></div></div><div class="vz-card-more">31 more lines in the source</div><div class="vz-card-where">examples/capture_py/resume.py:1-47</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a1e893a009d7144edb83713ea1de2704925e7bbf/examples/capture_py/resume.py">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-py-edges-py-215491" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a1e893a009d7144edb83713ea1de2704925e7bbf/examples/capture_py/edges.py">examples/capture_py/edges.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Reads the edges of the trigger input, a counted stream: what the device could not send shows up as a gap.</span>
+</code></pre></div></div><div class="vz-card-more">31 more lines in the source</div><div class="vz-card-where">examples/capture_py/resume.py:1-47</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/8a39f5f4238ebe714024a1d2708242b5d9bfb174/examples/capture_py/resume.py">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-py-edges-py-215491" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/8a39f5f4238ebe714024a1d2708242b5d9bfb174/examples/capture_py/edges.py">examples/capture_py/edges.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Reads the edges of the trigger input, a counted stream: what the device could not send shows up as a gap.</span>
 
 <span class="sd">Run the simulated device first (`cargo run -p capture --example capture_sim`), then `python edges.py`, or</span>
 <span class="sd">`python edges.py ws://ADDRESS:PORT/ww` for another address.</span>
@@ -10611,7 +10785,7 @@ events. The edge after the gap has position 99, because the 91 edges the device 
 
     <span class="c1"># --8&lt;-- [start:edges]</span>
     <span class="n">edges</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">edges</span>
-</code></pre></div></div><div class="vz-card-more">21 more lines in the source</div><div class="vz-card-where">examples/capture_py/edges.py:1-37</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a1e893a009d7144edb83713ea1de2704925e7bbf/examples/capture_py/edges.py">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">21 more lines in the source</div><div class="vz-card-where">examples/capture_py/edges.py:1-37</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/8a39f5f4238ebe714024a1d2708242b5d9bfb174/examples/capture_py/edges.py">File on GitHub</a></div></div></div>
 
 
 
@@ -10704,7 +10878,7 @@ events. The edge after the gap has position 99, because the 91 edges the device 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795937712">wire_weaver 0.6.0 · a1e893a · built 2026-11-29 07:35 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795938227">wire_weaver 0.6.0 · 8a39f5f · built 2026-11-29 07:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -332,8 +332,8 @@ book-outputs:
     WW_BOOK_OUTPUTS=write just test-bench-supply-py
 
 # docs/generated/compare_wire_formats/ (EX-20): compare_wire_formats is excluded from the workspace (its own
-# Cargo.lock, so ciborium/prost/wincode/planus/rasn stay out of every other build's lockfile), so it keeps its own
-# copy of book_outputs' stale check and is driven from its own directory instead of through nextest
+# Cargo.lock, so ciborium/prost/wincode/planus/rasn stay out of every other build's lockfile), so it takes
+# book_outputs by path and is driven from its own directory instead of through nextest
 [working-directory('examples/compare_wire_formats')]
 book-outputs-wire-sizes:
     WW_BOOK_OUTPUTS=write cargo run --quiet

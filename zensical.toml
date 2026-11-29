@@ -225,7 +225,9 @@ nav = [
                     "advanced/choosing_a_device.md",
                     "advanced/ww_toml.md",
                     "advanced/other_connections.md",
-                    { "Python: more" = "python_advanced.md" },
+                    "advanced/python_streams.md",
+                    "advanced/python_observing.md",
+                    "advanced/python_offline.md",
                     "dev_tool.md"
                 ]
             },

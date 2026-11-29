@@ -60,6 +60,12 @@ short = "The set of wire-format cases with their exact bytes that every implemen
 chapter = "../serdes/conformance/"
 
 [[term]]
+name = "counted stream"
+forms = ["counted streams"]
+short = "A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing."
+chapter = "../advanced/python_streams/"
+
+[[term]]
 name = "credit sink"
 forms = ["credit sinks"]
 short = "A sink with flow control: the device grants credit, and the host sends no more than the credit allows."
@@ -225,6 +231,12 @@ name = "reading level"
 forms = ["reading levels"]
 short = "How much a page assumes: Basic, Advanced or Nomicon, shown by the badge above its title."
 chapter = "../intro/reading/"
+
+[[term]]
+name = "reliable stream"
+forms = ["reliable streams"]
+short = "A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect."
+chapter = "../advanced/python_streams/"
 
 [[term]]
 name = "ring buffer"

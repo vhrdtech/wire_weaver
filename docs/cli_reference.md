@@ -305,7 +305,7 @@ with a workspace-inherited version can't be loaded.
 ## `ww observe`
 
 Observes a trait level's `+observe` properties ([Observing properties](api/observing.md)) from introspection
-alone, no generated code needed (TOOL-11, the same dynamic client [Python](python_advanced.md#observing) uses):
+alone, no generated code needed (TOOL-11, the same dynamic client [Python](advanced/python_observing.md) uses):
 
 ```
 $ ww observe motor --rate 10

@@ -3,6 +3,7 @@
 # directory), or by its git URL and branch (`git`, `branch`; no revision is pinned, as for a git dependency: `pages`
 # and `features` relative to the repository root of a checkout kept in ~/.cache/ww_book/, or $WW_BOOK_CHECKOUTS).
 # `just book-assemble` fetches the branch and prints the commit it took; offline it takes the existing checkout.
+# A page includes a file of its own repository, or one of this repository with the `@book/` prefix.
 # `into` is the directory under docs/ the pages go to, so their links to the rest of the book keep working.
 # `name` is the repository's name as the Features page shows it, the package's (or the URL's last part) when left out.
 # `features_page` is the file name the tracker gets under `into`, `features.md` when left out.

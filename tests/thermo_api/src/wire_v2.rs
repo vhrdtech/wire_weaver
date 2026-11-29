@@ -7,7 +7,9 @@
 //!
 //! `self_test` came in w2.1, so a w2.0 device doesn't have it.
 
+// --8<-- [start:use_common]
 use super::common::{Channel, Command, Config, Indication, Mode, RateError, Sample, SelfTestError};
+// --8<-- [end:use_common]
 use ww_api::prelude::*;
 use ww_si::prefix::{Centi, Milli, One};
 use ww_si::units::{Kelvin, Ratio, Second};

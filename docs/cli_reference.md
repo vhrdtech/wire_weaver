@@ -249,10 +249,10 @@ path; refused on a wire break unless `--accept-breaking`. See
 or re-exported from a module with `pub use` (each known by its path and name, `units::Volt`) into `<path>/api_snapshots/<crate>_<major>_<minor>_<patch>.ron`, for example
 `ww_gpio/api_snapshots/ww_gpio_0_1_0.ron` (in ww_stdlib). Commit the snapshot and never change it afterward.
 A crate with several API roots (a `[package.metadata.wire_weaver.roots]` table, [several lines in one
-crate](evolution/versions.md#several-lines-in-one-crate)) gets a snapshot per root instead,
+crate](evolution/multi_line_host.md#several-lines-in-one-crate)) gets a snapshot per root instead,
 `<path>/api_snapshots/<crate>_<major>_<minor>_<patch>.<module path>.<Trait>@w<line>.<revision>.ron`
 (`multi_root_api_0_1_0.wire_v2.Thermo@w2.1.ron`): the root and what it reaches, saved only when the root changed
-([Several API roots in one crate](evolution/checker_tool.md#several-api-roots-in-one-crate)).
+([Several API roots in one crate](evolution/checking_every_commit.md#a-crate-with-several-roots)).
 It is a regular API bundle in RON: the root is named after the crate and has one nested trait resource per trait,
 definitions from this crate are included, and traits and types from other crates are only referenced by crate
 version, path and name, and signature. Save a snapshot of each of those crates too.
@@ -294,9 +294,9 @@ snapshot and fails if the version is not bumped enough for what changed (breakin
 compatible position for anything else, doc comments included), naming the rule each breaking change breaks; with
 `--strict` a crate without a snapshot fails too. A crate with several API roots is checked root by root, each
 against its own latest snapshot, and `ww api save` records a root removed from the `roots` table ([checking each
-root](evolution/checker_tool.md#checking-each-root)). An API crate runs the same check from its own test, see
-[checking at every commit](evolution/checker_tool.md#checking-at-every-commit). `ww api diff <path>` compares the same versions and
-lists every change, doc comments included, see [listing all changes](evolution/checker_tool.md#listing-all-changes).
+root](evolution/checking_every_commit.md#a-crate-with-several-roots)). An API crate runs the same check from its own test, see
+[checking at every commit](evolution/checking_every_commit.md). `ww api diff <path>` compares the same versions and
+lists every change, doc comments included, see [listing all changes](evolution/checker_tool.md#listing-every-change).
 
 Current limitations, same as for codegen: traits are only found in `src/lib.rs`, a dependency reached through another
 crate's re-export is only resolved for the ones `wire_weaver` re-exports (`ww_version`, `shrink_wrap`), and crates

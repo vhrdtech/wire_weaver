@@ -11,12 +11,14 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Book figures of the transport chapters, Your own project, Folder structure and For writers redrawn with the figure classes (DOC-17).
 - Fix: a local trait with `ww_si` types compiles in its own API crate (CLT-57); see `wire_weaver_core`.
 - Example `door_lock` replaces `local_trait`: a door lock with typed numbers and doors by name, local and remote through one call site (CLT-57, CLT-58, SRV-49); see `examples/door_lock`.
 - Example `job_queue`: a print queue served on the PC to many programs at once, with who asked, observing, streams, holds and an authorization hook (SRV-49); see `examples/job_queue`.
 - Book chapter 2.29 and 2.30: the same API in process and a service on the PC, in twelve pages replacing "Local trait" and "Host server"; see `docs/advanced/`.
 - Book chapters Mounts and Wasm modules on the media box and the wasm slot firmware, with a figure; they replace `api/mounts.md` (DOC-17); see `docs/advanced`.
 - Example media box: a TV box's API with mount slots served by a home hub in another process (DOC-17); see `examples/media_box`.
+- Book part Evolution in depth rewritten on the temperature logger, with rules, checker and every-commit checks on pages of their own (DOC-17).
 - Motor controller demo in `examples/`: its own motor model, book numbers written by tests (EX-26).
 - Book chapter Firmware update, with the update chapters after it: nav titles and glossary terms (DOC-17).
 - Book chapters on the device recorder, counters, device time and the rest of the standard library: nav titles and glossary terms (DOC-17).
@@ -25,6 +27,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Unit-suffix hints of `ww api check` and `ww api scaffold` suggest `ww_si` types (TOOL-22); see `wire_weaver_core`.
 - Book figures follow the page's light and dark scheme; the call path and the four generated figures are redrawn (DOC-21).
 - Book figures of the Introduction and Basic parts are redrawn in the kit's style, inlined next to the text that needs them, without waivers (DOC-21).
+- Book figures of the sensor, instrument and API-change chapters are redrawn in the page's scheme, each with a caption (DOC-21).
 - The book's frame is checked by the kit's `vz check`, figures included; `ww-book check` is gone (DOC-21); see `ww_book`.
 - Nucleo G0B1RE bins keep a crash record across a reset and log the reset cause at boot; `settings` resets on a fault instead of spinning (EX-27); see `examples_mcu/nucleo_g0b1re`.
 - Book Advanced transport chapters: USB inside, the link layer, link sessions, the framer, following a reboot and capturing traffic, on the new `link_tour` example and a thermometer tap test (DOC-17); they replace `transport/usb_internals.md`, `ww_link.md`, `ww_framer.md`, `follow_reboot.md` and `tap.md`.

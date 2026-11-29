@@ -122,13 +122,14 @@ fn resource_path(expr: &Expr) -> Result<String> {
             Member::Unnamed(_) => bail!("`{}`: expected a name after `.`", text(expr)),
         },
         Expr::Index(index) => {
-            let Expr::Lit(syn::ExprLit {
-                lit: Lit::Int(i), ..
-            }) = unwrap(&index.index)
-            else {
-                bail!("`{}`: an index must be a number", text(expr));
+            // a number is an index, anything else the key of an element of a keyed array
+            let step = match unwrap(&index.index) {
+                Expr::Lit(syn::ExprLit {
+                    lit: Lit::Int(i), ..
+                }) => i.base10_digits().to_owned(),
+                key => text(key),
             };
-            format!("{}[{}]", resource_path(&index.expr)?, i.base10_digits())
+            format!("{}[{step}]", resource_path(&index.expr)?)
         }
         _ => bail!("`{}` is not a resource path", text(expr)),
     })
@@ -834,5 +835,22 @@ mod tests {
         assert_eq!(number(&NumericValue::F32(f32::NAN)).unwrap(), "f32::NAN");
         assert_eq!(float_lit(&syn::parse_str("u8::MAX").unwrap()), None);
         assert_eq!(float_lit(&syn::parse_str("f32::EPSILON").unwrap()), None);
+    }
+
+    /// A bracket holding something other than a number is a key step of a keyed array (CLT-72).
+    #[test]
+    fn call_path_keeps_a_key_step() {
+        let Call::Path { path } = parse_call("flow[FlowKey { port: Port(1) }].bytes").unwrap()
+        else {
+            panic!("not a path");
+        };
+        assert!(
+            path.starts_with("flow[FlowKey") && path.ends_with("].bytes"),
+            "{path}"
+        );
+        let Call::Path { path } = parse_call("bank[2].level").unwrap() else {
+            panic!("not a path");
+        };
+        assert_eq!(path, "bank[2].level");
     }
 }

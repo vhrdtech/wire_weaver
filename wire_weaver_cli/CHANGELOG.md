@@ -1,5 +1,9 @@
 ## Unreleased
 
+### 🚀 Features
+
+- `ww call` takes a key in a path, `flow[FlowKey { .. }].bytes`, as `ww stream` does (CLT-72).
+
 ### ⚠️ Breaking
 
 - `ww monitor`, `ww stats`, `ww capture` and `ww explain FILE` are removed, with `cmd::tap` and the `test-support` feature (TOOL-14).

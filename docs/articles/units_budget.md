@@ -98,7 +98,10 @@ the QEMU run.
   `Fixed` is 3 % faster (681.8 against 703.5). The decoders have the same instruction count, so the difference
   comes from where the linker put the code. [Proving `Fixed` free](../nomicon/fixed_proof.md) shows how much a
   rebuild moves it.
-- A cycle is not an instruction: at `fw-z` the struct encoder takes 297 to 299 cycles for 265 instructions, the
+- These cycles were counted before the struct encoder lost its `memcpy` call and the `Series` decoder its second
+  walk (see [Since the first baseline](#since-the-first-baseline)). They match the 264.8 and 660.8 instructions of
+  that build, not the ones above.
+- A cycle is not an instruction: at `fw-z` the struct encoder took 297 to 299 cycles for 265 instructions, the
   `Series` decoder 682 to 704 for 661, the range check 8.8 for 10.2. Only the range check, a few register
   instructions, runs faster than one instruction a cycle.
 - `fw-3` takes 0.5 to 0.8 times the cycles of `fw-z` for the struct and `Series` cases.
@@ -120,8 +123,8 @@ Flash of the whole image was 13 714 bytes with the plain cases only and 13 714 w
 `fw-z`), and the range check's frame was 16 bytes at `fw-z`. No wide arithmetic was linked for the `u64` field:
 `Fixed` has its own storage trait and doesn't turn on `ww_numeric`'s `u64`.
 
-The struct twins then differed by 5 to 7 % and their code was not the same. Today both twins match. Two costs have
-grown since, for plain integers and `Fixed` alike:
+The struct twins then differed by 5 to 7 % and their code was not the same. Today both twins match. Two costs
+grew since, for plain integers and `Fixed` alike:
 
 - Decoding a `Series` went from 424.0 to 464.2 instructions per item at `fw-z`, and from 324.0 to 329.2 at `fw-3`.
   SW-87 in `shrink_wrap` stopped keeping column cursors in a decoded `Series`, and `iter()` then walked every column
@@ -131,8 +134,12 @@ grown since, for plain integers and `Fixed` alike:
   a cost per `Series`, spread over its 32 items: the column header is read again and the cursors are built. The plain
   decoder's stack frame is 224 bytes at `fw-z` (256 before SW-87) and 192 at `fw-3` (280). The whole image is 272
   bytes larger at `fw-z` than before SW-87 and 128 at `fw-3`.
-- Encoding the struct went from 212.8 to 264.8 instructions at `fw-z`. At `fw-3` it didn't grow. The cause has not
-  been traced.
+- Encoding the struct went from 212.8 to 264.8 instructions at `fw-z` on 18 November 2026, and is 185.8 since
+  29 November. SW-83 in `shrink_wrap` added calls of `copy_from_slice` to `BufWriter`. With more call sites, LLVM
+  stopped inlining it at `opt-level = "z"`, so the 8 bytes of the `u64` field went through a call of `memcpy`: 52
+  more instructions per message. Since `shrink_wrap` 0f25992 the 8- and 16-byte numbers are a store of their width,
+  whatever the inliner decides. That took the struct encoder below the first baseline, to 185.8 at `fw-z` and
+  128.1 at `fw-3`, and the whole image 296 bytes smaller at `fw-z` and 92 at `fw-3`. Stack frames didn't change.
 
 ## Not measured yet
 

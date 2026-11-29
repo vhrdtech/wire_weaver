@@ -654,3 +654,20 @@ name = "running totals"
 forms = ["running total"]
 short = "Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had."
 chapter = "../advanced/totals/"
+
+[[term]]
+name = "compressed stream"
+forms = ["compressed streams"]
+short = "A counted stream whose device sends each item as an LZ4 block that copies from the items before it; the host decodes it, or asks for the items raw."
+chapter = "../advanced/stream_compression/"
+
+[[term]]
+name = "history"
+short = "The items before the current one that a compressed stream's encoder and decoder both keep, so a block can copy from them."
+chapter = "../advanced/stream_compression/"
+
+[[term]]
+name = "codec restart"
+forms = ["codec restarts"]
+short = "An event of a compressed stream that copies from nothing before it and is marked so: the device and the host start their history over there."
+chapter = "../advanced/stream_compression/"

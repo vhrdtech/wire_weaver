@@ -206,7 +206,7 @@ dependencies = [
  "bench_supply_api",
  "book_outputs",
  "clap",
- "console",
+ "console 0.16.4",
  "embassy-futures",
  "futures-util",
  "tests_common",
@@ -342,7 +342,7 @@ dependencies = [
  "blinky_device",
  "book_outputs",
  "clap",
- "console",
+ "console 0.16.4",
  "futures-util",
  "shlex",
  "tokio",
@@ -407,7 +407,7 @@ dependencies = [
  "blinky_api 0.1.1",
  "book_outputs",
  "clap",
- "console",
+ "console 0.16.4",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -872,6 +872,25 @@ dependencies = [
 
 [[package]]
 name = "console"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "book_outputs",
+ "console_api",
+ "shrink_wrap",
+ "static_cell",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_client_server",
+ "ww_device",
+ "ww_lz4",
+ "ww_si",
+ "ww_stream",
+]
+
+[[package]]
+name = "console"
 version = "0.16.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4fe5f465a4f6fee88fad41b85d990f84c835335e85b5d9e6e63e0d06d28cba7c"
@@ -880,6 +899,16 @@ dependencies = [
  "libc",
  "unicode-width",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "console_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver_core",
+ "wire_weaver_evolution",
+ "ww_api",
+ "ww_si",
 ]
 
 [[package]]
@@ -2150,7 +2179,7 @@ version = "0.18.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9433806cd6b4ec1aba79c021c7e4c58fb4c3b9977c085062e611ac929998fb0c"
 dependencies = [
- "console",
+ "console 0.16.4",
  "portable-atomic",
  "unicode-width",
  "unit-prefix",
@@ -2633,7 +2662,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "book_outputs",
- "console",
+ "console 0.16.4",
  "media_box_api",
  "media_hub_api",
  "tokio",
@@ -2767,7 +2796,7 @@ dependencies = [
  "book_outputs",
  "clap",
  "clap_complete",
- "console",
+ "console 0.16.4",
  "libm",
  "motor_demo_api",
  "tokio",
@@ -3441,7 +3470,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "book_outputs",
- "console",
+ "console 0.16.4",
  "fan_api",
  "quantities_api",
  "tests_common",
@@ -4336,6 +4365,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "static_cell"
+version = "2.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0530892bb4fa575ee0da4b86f86c667132a94b74bb72160f58ee5a4afec74c23"
+dependencies = [
+ "portable-atomic",
+]
+
+[[package]]
 name = "stdlib_evolution"
 version = "0.1.0"
 dependencies = [
@@ -4574,7 +4612,7 @@ name = "thermo"
 version = "0.1.0"
 dependencies = [
  "book_outputs",
- "console",
+ "console 0.16.4",
  "tests_common",
  "thermo_api 4.0.0",
  "thermo_devices",
@@ -4629,7 +4667,7 @@ dependencies = [
  "anyhow",
  "book_outputs",
  "clap",
- "console",
+ "console 0.16.4",
  "futures-util",
  "thermometer_api",
  "thermometer_device",
@@ -5531,7 +5569,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "cnt_core",
- "console",
+ "console 0.16.4",
  "crossterm",
  "hex",
  "human-repr",
@@ -6008,7 +6046,7 @@ dependencies = [
  "anyhow",
  "clap",
  "clap_complete",
- "console",
+ "console 0.16.4",
  "semver",
  "tokio",
  "toml",

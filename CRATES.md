@@ -82,6 +82,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`conformance`](tests/conformance) | runtime | Wire-format conformance matrix (TEST-23): every case of corpus.json through every consumer. |
 | [`conformance_api`](tests/conformance_api) | runtime | Types of the wire-format conformance matrix (TEST-23), one property per case type. |
 | [`conformance_py`](tests/conformance_py) | runtime | The conformance matrix's Python consumer (TEST-23): wire_weaver_py as an extension module, built by maturin. |
+| [`console`](examples/console) | runtime | The console example: a simulated device whose shell output goes out as a compressed counted stream, and its host side |
+| [`console_api`](examples/console_api) | runtime | API of the console example: a shell's text output sent as a counted stream, compressed by the device |
 | [`consts`](tests/consts) | runtime | Tests const items (API-36): served from the server's consts impl, read by clients once per connection |
 | [`consts_api`](tests/consts_api) | runtime | Test API with const items (API-36), used by tests/consts |
 | [`counted_stream_api`](tests/counted_stream_api) | runtime | Framework-only fixture (R10): a 2-level indexed resource (group[] -> item[]) with one counted event stream at the leaf, for examples_mcu/mcu_qemu's qemu-counted-stream (dispatch cost of counted streams and credit sinks through a nested resource array, API-20's qemu-global-paths is the sibling bench for global trait paths) |

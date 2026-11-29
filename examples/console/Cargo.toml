@@ -1,0 +1,39 @@
+[package]
+name = "console"
+version = "0.1.0"
+description = "The console example: a simulated device whose shell output goes out as a compressed counted stream, and its host side"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names shrink_wrap and ww_si
+ignored = ["shrink_wrap", "ww_si"]
+
+[dependencies]
+console_api = { workspace = true, features = ["std"] }
+shrink_wrap = { workspace = true, features = ["std"] }
+tokio = { workspace = true, features = ["sync", "rt", "time", "macros"] }
+wire_weaver = { workspace = true, features = ["std"] }
+wire_weaver_client = { workspace = true, features = ["in_process"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_device.workspace = true
+ww_lz4.workspace = true
+ww_si = { workspace = true, features = ["std"] }
+ww_stream = { workspace = true, features = ["std", "lz4"] }
+
+[dev-dependencies]
+anyhow.workspace = true
+book_outputs.workspace = true
+static_cell.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
+
+[[example]]
+name = "console_ratio"
+path = "examples/ratio.rs"
+
+[lints]
+workspace = true

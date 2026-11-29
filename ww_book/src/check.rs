@@ -10,7 +10,7 @@
 //!   rewritten yet are waived in [CHECKS_FILE] with their count, which may only go down;
 //! - a file under [GENERATED_DIR] that no page includes.
 
-use crate::{Located, find_page};
+use crate::{BOOK_PREFIX, Located, find_page};
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -277,7 +277,9 @@ fn includes(text: &str) -> impl Iterator<Item = &str> {
         let rest = line.trim().strip_prefix("--8<--")?.trim();
         let quoted = rest.strip_prefix('"')?;
         let path = &quoted[..quoted.find('"')?];
-        Some(path.split_once(':').map_or(path, |(path, _)| path))
+        let path = path.split_once(':').map_or(path, |(path, _)| path);
+        // a source page's include of this repository's file names it with the prefix
+        Some(path.strip_prefix(BOOK_PREFIX).unwrap_or(path))
     })
 }
 
@@ -695,6 +697,24 @@ level = "advanced"
             problems(&root),
             ["docs/generated/ex/orphan.txt: no page in the nav includes it"]
         );
+    }
+
+    #[test]
+    fn a_generated_file_included_with_the_book_prefix_counts() {
+        let root = book(
+            "generated_prefix",
+            r#"[{ "Basic" = ["a.md", "c.md"] }, { "Advanced" = ["b.md"] }]"#,
+            "",
+        );
+        fs::create_dir_all(root.join("docs/generated/ex")).unwrap();
+        fs::write(root.join("docs/generated/ex/used.txt"), "1\n").unwrap();
+        page(
+            &root,
+            "a.md",
+            "basic",
+            "```text\n--8<-- \"@book/docs/generated/ex/used.txt\"\n```\n",
+        );
+        assert!(problems(&root).is_empty(), "{:?}", problems(&root));
     }
 
     #[test]

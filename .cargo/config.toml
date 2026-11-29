@@ -1,2 +1,12 @@
 [alias]
 ww = 'run -p wire_weaver_cli --example ww_generic --'
+
+[patch."https://github.com/vhrdtech/ww_base"]
+ww_si = { path = "../ww_base/ww_si" }
+ww_numeric = { path = "../ww_base/ww_numeric" }
+ww_version = { path = "../ww_base/ww_version" }
+ww_global = { path = "../ww_base/ww_global" }
+ww_error = { path = "../ww_base/ww_error" }
+ww_date_time = { path = "../ww_base/ww_date_time" }
+ww_keyed = { path = "../ww_base/ww_keyed" }
+ww_crc = { path = "../ww_base/ww_crc" }

@@ -1,0 +1,862 @@
+# spirit_level configuration: https://github.com/romixlab/spirit_level (book: configuration)
+extends = ["big", "ai"]
+
+# The crate map is layers.toml, which tests/layers_lint reads too; its [api] and [[allow]] tables are that test's.
+[map-file]
+path = "layers.toml"
+foreign = ["api", "allow"]
+
+# Override a lint: a level and/or parameters, always with a reason, optionally an expiry.
+# [lints.crate-lines]
+# level = "deny"
+# reason = "why"
+# expires = "2027-06-30"
+
+# The book's pages, the READMEs and the crate docs are read by people. The feature tracker, the changelogs and the
+# agents' guide are records, not pages a reader reads through; the test crates are not read as pages either.
+[docs]
+skip = ["CHANGELOG.md", "FEATURES.md", "AGENTS.md", "CLAUDE.md", "**/CHANGELOG.md", "**/tests/**"]
+
+# The runtime crates that firmware links; the host crates beside them are not judged as firmware.
+[[crate-tiers]]
+tiers = ["embedded"]
+crates = [
+    "wire_weaver",
+    "ww_api",
+    "ww_client_server",
+    "ww_device",
+    "ww_framer",
+    "ww_link",
+    "ww_lz4",
+    "ww_self",
+    "ww_settings",
+    "ww_stream",
+    "ww_tap",
+    "ww_timebase",
+]
+reason = "the no_std device-side crates that firmware links"
+
+[[crate-tiers]]
+tiers = ["egui"]
+crates = ["wire_weaver_tool"]
+reason = "the egui viewer"
+
+# The framework crates are released to crates.io together (AGENTS.md, "Changelogs, commits and versions"); examples
+# and tests are publish = false.
+[lints.publish-false]
+published = [
+    "wire_weaver",
+    "wire_weaver_cli",
+    "wire_weaver_client",
+    "wire_weaver_core",
+    "wire_weaver_derive",
+    "wire_weaver_evolution",
+    "wire_weaver_server",
+    "ww_api",
+    "ww_calloop",
+    "ww_client_server",
+    "ww_clock_sync",
+    "ww_device",
+    "ww_dns_sd",
+    "ww_framer",
+    "ww_hub",
+    "ww_hub_api",
+    "ww_json",
+    "ww_link",
+    "ww_local_socket",
+    "ww_lz4",
+    "ww_plugin",
+    "ww_quantity",
+    "ww_self",
+    "ww_settings",
+    "ww_settings_derive",
+    "ww_snapshots",
+    "ww_stream",
+    "ww_tap",
+    "ww_timebase",
+]
+reason = "the framework crates are released together; every other crate is publish = false"
+
+# The crate table is generated into CRATES.md: its links are relative to the repository root, so it can't sit in a
+# docs/ page (the book's link check), and the README stays short.
+[lints.crate-table]
+file = "CRATES.md"
+reason = "the README points to CRATES.md; docs/architecture.md groups the crates for readers"
+
+# The README shows one crates.io badge; the badges of every published crate sit beside the crate table.
+[lints.readme-badges]
+file = "CRATES.md"
+reason = "a badge per published crate is a list, not a README header; CRATES.md is the crate list"
+
+# The records are not pages read through: these lints have a skip list of their own beside [docs] skip.
+[lints.sentence-words]
+skip = ["CHANGELOG.md", "FEATURES.md", "AGENTS.md", "CLAUDE.md", "**/CHANGELOG.md", "**/tests/**"]
+reason = "the records are not prose pages; their length is checked by changelog-entry-length and agent-file-lines"
+
+[lints.paragraph-sentences]
+skip = ["CHANGELOG.md", "FEATURES.md", "AGENTS.md", "CLAUDE.md", "**/CHANGELOG.md", "**/tests/**"]
+reason = "the records are not prose pages; their length is checked by changelog-entry-length and agent-file-lines"
+
+[lints.commit-subject-length]
+base = "origin/master"
+reason = "work merges into master; the local master branch may lag behind origin/master"
+
+[lints.commit-body-lines]
+base = "origin/master"
+reason = "work merges into master; the local master branch may lag behind origin/master"
+
+[lints.commit-mixed-move]
+base = "origin/master"
+reason = "work merges into master; the local master branch may lag behind origin/master"
+
+[lints.commit-prose]
+base = "origin/master"
+reason = "work merges into master; the local master branch may lag behind origin/master"
+
+[lints.commit-tested-line]
+base = "origin/master"
+reason = "work merges into master; the local master branch may lag behind origin/master"
+
+[lints.fixes-tag]
+base = "origin/master"
+reason = "work merges into master; the local master branch may lag behind origin/master"
+
+[lints.fix-without-test]
+base = "origin/master"
+reason = "work merges into master; the local master branch may lag behind origin/master"
+
+# Crates with C, assembly or a native library that stay, each with its reason in AGENTS.md ("Native code").
+[lints.no-sys-crates]
+level = "deny"
+allow = ["cc", "io-kit-sys", "pyo3", "pyo3-ffi", "ring", "wasm-bindgen-shared"]
+reason = "pure-Rust crates only, the listed ones named with their reason in AGENTS.md"
+
+[lints.contract-snapshot]
+base = "origin/master"
+reason = "work merges into master; the local master branch may lag behind origin/master"
+
+# Lints that cannot run yet. A deny-level lint that cannot run fails spl check, so each is off until its task.
+
+[lints.semver-checks-breaking]
+level = "allow"
+reason = "spl's run cannot build the wire_weaver 0.4.0 baseline's rustdoc; the CI semver-checks job checks the published crates"
+
+# No workspace-hack crate: it would build every member with the union of features, so the no_std feature-set checks
+# would stop catching a missing std forward, and the published crates would depend on it.
+[lints.hakari-generate]
+level = "allow"
+reason = "no workspace-hack crate here: unified features would hide a missing std forward from the feature-set checks"
+
+[lints.hakari-manage-deps]
+level = "allow"
+reason = "no workspace-hack crate here: unified features would hide a missing std forward from the feature-set checks"
+
+# The records use emoji with a fixed meaning: the changelogs' section headings (AGENTS.md, "Changelogs, commits and
+# versions") and the feature tracker's status marks.
+[lints.emoji]
+allow = ["✅", "🚧", "📋", "🐛", "🚀", "⚠", "⚠️", "💡", "🧪", "📚", "⚙", "⚙️", "⛔", "🔍", "⚡", "🗑", "🗑️"]
+reason = "changelog section headings and tracker status marks carry a fixed meaning"
+
+[[exceptions]]
+lint = "unsafe-allow-list"
+paths = [
+    "examples_mcu/ecc_flash_g0b1/Cargo.toml",
+    "examples_mcu/ecc_flash_h7/Cargo.toml",
+    "examples_mcu/mcu_qemu/Cargo.toml",
+    "examples_mcu/mcu_qemu_m4f/Cargo.toml",
+    "examples_mcu/nucleo_g0b1re/Cargo.toml",
+    "examples_mcu/nucleo_h743zi2/Cargo.toml",
+    "examples_mcu/rp2/Cargo.toml",
+    "examples_mcu/usb_stm32h725ig/Cargo.toml",
+    "ww_wasm/Cargo.toml",
+]
+level = "allow"
+reason = "a package outside any workspace that the map marks unsafe: its [lints.rust] is the workspace's and the crate's, and it allows the unsafe code it holds"
+
+# Every lint below still fires. Each entry names the task that removes it and expires with it: the book prose at the
+# end of January 2027, everything else mid-December 2026.
+
+[[exceptions]]
+lint = "git-dependency-pins"
+paths = ["Cargo.toml"]
+level = "allow"
+reason = "picoboot_host is pinned by tag v0.1.0; existing pins stay until the owner drops them, reviewed in P2401#20nov-1154c (dependencies)"
+expires = "2026-12-15"
+
+# --- comments and attributes: P2401#20nov-1154b removes these ---
+
+[[exceptions]]
+lint = "filler-phrases"
+crates = [
+    "wire_weaver",
+    "wire_weaver_client",
+    "wire_weaver_core",
+    "ww_framer",
+    "ww_self",
+]
+level = "allow"
+reason = "filler phrases; P2401#20nov-1154b (comments and attributes) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "restating-comments"
+crates = ["wire_weaver_core", "ww_client_server"]
+level = "allow"
+reason = "comments that restate the code; P2401#20nov-1154b (comments and attributes) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "thinking-comments"
+crates = [
+    "traits_api",
+    "wire_weaver_client",
+    "wire_weaver_core",
+    "ww_client_server",
+    "ww_framer",
+    "ww_hub",
+]
+level = "allow"
+reason = "comments that think aloud; P2401#20nov-1154b (comments and attributes) removes them"
+expires = "2026-12-15"
+
+# --- the Clippy set: P2401#20nov-1155 removes these ---
+
+[[exceptions]]
+lint = "tier-clippy-set"
+paths = ["Cargo.toml", "clippy.toml"]
+level = "allow"
+reason = "the tiers' Clippy set is not on; P2401#20nov-1155 (the Clippy set) removes them"
+expires = "2026-12-15"
+
+# --- locks and shared state: P2401#20nov-1155c removes these ---
+
+[[exceptions]]
+lint = "thread-local-state"
+crates = ["wire_weaver_core", "wire_weaver_evolution"]
+level = "allow"
+reason = "thread_local! state; P2401#20nov-1155c (locks and shared state) removes them"
+expires = "2026-12-15"
+
+# --- panics and prints: P2401#20nov-1155d removes these ---
+
+[[exceptions]]
+lint = "assert-message"
+crates = [
+    "lean_server",
+    "minimal_shrink_wrap",
+    "stm32_dfu_host",
+    "wire_weaver_client",
+    "wire_weaver_core",
+    "ww_device",
+    "ww_framer",
+    "ww_settings",
+    "ww_stream",
+]
+level = "allow"
+reason = "assertions without a message; P2401#20nov-1155d (panics and prints) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "compound-assert"
+crates = ["wire_weaver_evolution", "ww_lz4", "ww_settings"]
+level = "allow"
+reason = "compound assertions; P2401#20nov-1155d (panics and prints) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "error-enum-growth"
+crates = ["stm32_dfu_host", "wire_weaver_client"]
+level = "allow"
+reason = "flat error enums; P2401#20nov-1155d (panics and prints) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "panic-in-library"
+crates = [
+    "conformance",
+    "dispatch_golden",
+    "follow_reboot",
+    "hub",
+    "hub_reconnect",
+    "large_messages",
+    "properties_api",
+    "stm32_dfu_host",
+    "streams_batched",
+    "tests_common",
+    "thermo_devices",
+    "wire_weaver",
+    "wire_weaver_cli",
+    "wire_weaver_client",
+    "wire_weaver_core",
+    "wire_weaver_derive",
+    "wire_weaver_evolution",
+    "wire_weaver_py",
+    "ww_framer",
+    "ww_local_socket",
+    "ww_self",
+    "ww_settings",
+    "ww_stream",
+]
+level = "allow"
+reason = "panics in library code; P2401#20nov-1155d (panics and prints) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "print-in-library"
+crates = [
+    "wire_weaver_cli",
+    "wire_weaver_core",
+    "wire_weaver_derive",
+    "wire_weaver_evolution",
+    "ww_hub",
+    "ww_plugin",
+    "ww_quantity",
+    "ww_snapshots",
+]
+level = "allow"
+reason = "prints in library code; P2401#20nov-1155d (panics and prints) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "unbounded-read"
+crates = ["wire_weaver_client"]
+level = "allow"
+reason = "reads without a bound; P2401#20nov-1155d (panics and prints) removes them"
+expires = "2026-12-15"
+
+# --- size and duplicates: P2401#20nov-1155e removes these ---
+
+[[exceptions]]
+lint = "crate-folder-size"
+paths = ["Cargo.toml"]
+level = "allow"
+reason = "tests/ holds 111 crate folders; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "crate-lines"
+crates = ["wire_weaver_client", "wire_weaver_core"]
+level = "allow"
+reason = "large crates; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "dead-pub"
+crates = [
+    "bounded_api",
+    "consts_api",
+    "customary_api",
+    "flash_budget_api",
+    "hub_api",
+    "hub_reconnect",
+    "introspect_compressed_api",
+    "keyed",
+    "methods_api",
+    "module_paths_api",
+    "properties_api",
+    "quantities_api",
+    "shared_sub_level_api",
+    "shrink_wrap_c",
+    "standalone_api",
+    "stm32_dfu_host",
+    "streams_reliable_api",
+    "tests_common",
+    "thermo_api",
+    "thermo_devices",
+    "wire_weaver_py",
+    "ww_book",
+]
+level = "allow"
+reason = "pub items no other crate uses; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "function-complexity"
+crates = [
+    "conformance",
+    "dispatch_golden",
+    "hub_reconnect",
+    "shrink_wrap_c",
+    "stm32_dfu_host",
+    "wire_weaver_cli",
+    "wire_weaver_client",
+    "wire_weaver_core",
+    "wire_weaver_derive",
+    "wire_weaver_evolution",
+    "wire_weaver_py",
+    "ww_book",
+    "ww_client_server",
+    "ww_device",
+    "ww_framer",
+    "ww_hub",
+    "ww_link",
+    "ww_local_socket",
+    "ww_lz4",
+    "ww_self",
+    "ww_settings",
+    "ww_settings_derive",
+    "ww_snapshots",
+    "ww_stream",
+]
+level = "allow"
+reason = "complex functions; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "function-lines"
+crates = [
+    "conformance",
+    "wire_weaver_cli",
+    "wire_weaver_client",
+    "wire_weaver_core",
+    "wire_weaver_derive",
+    "wire_weaver_evolution",
+    "wire_weaver_py",
+    "ww_framer",
+    "ww_self",
+    "ww_settings_derive",
+]
+level = "allow"
+reason = "long functions; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "module-graph-scc"
+crates = [
+    "conformance",
+    "wire_weaver_cli",
+    "wire_weaver_client",
+    "wire_weaver_py",
+    "ww_hub",
+    "ww_self",
+    "ww_stream",
+]
+level = "allow"
+reason = "module cycles; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "module-lines"
+crates = [
+    "conformance",
+    "credit_sink",
+    "dynamic",
+    "hub",
+    "methods",
+    "observe",
+    "observe_batched",
+    "quantities",
+    "wire_weaver_client",
+    "wire_weaver_core",
+    "wire_weaver_evolution",
+    "ww_hub",
+    "ww_self",
+    "ww_stream",
+    "ww_tap",
+]
+level = "allow"
+reason = "long modules; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "near-duplicate-fns"
+crates = [
+    "dispatch_golden",
+    "follow_reboot",
+    "hub_pytest_device",
+    "hub_reconnect",
+    "keyed",
+    "large_messages",
+    "streams_batched",
+    "thermo",
+    "thermo_devices",
+    "traits",
+    "wire_weaver",
+    "wire_weaver_cli",
+    "wire_weaver_client",
+    "wire_weaver_core",
+    "wire_weaver_evolution",
+    "wire_weaver_py",
+    "ww_client_server",
+    "ww_device",
+    "ww_framer",
+    "ww_hub",
+    "ww_self",
+    "ww_snapshots",
+]
+level = "allow"
+reason = "near-duplicate functions; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "near-duplicate-modules"
+crates = ["dispatch_golden", "thermo_devices", "traits"]
+level = "allow"
+reason = "near-duplicate modules; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "orphan-source-file"
+crates = ["wire_weaver_client", "wire_weaver_core"]
+level = "allow"
+reason = "source files no mod declaration reaches; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "pub-surface"
+crates = [
+    "ww_client_server",
+    "ww_device",
+    "ww_snapshots",
+    "ww_stream",
+]
+level = "allow"
+reason = "wide pub surfaces; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "test-binaries"
+crates = [
+    "hub_reconnect",
+    "shrink_wrap_c",
+    "thermo",
+    "wire_weaver_evolution",
+    "ww_settings",
+    "ww_snapshots",
+]
+level = "allow"
+reason = "crates with several integration-test binaries; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "test-support-gated"
+crates = ["ww_settings"]
+level = "allow"
+reason = "test support not gated; P2401#20nov-1155e (size and duplicates) removes them"
+expires = "2026-12-15"
+
+# --- typed numbers: P2401#20nov-1155f removes these ---
+
+[[exceptions]]
+lint = "exact-units-quantity"
+crates = [
+    "conformance",
+    "conformance_api",
+    "cross_version_api",
+    "cross_version_old_api",
+    "dispatch_golden",
+    "hub",
+    "hub_reconnect",
+    "module_paths_api",
+    "observe_batched_api",
+    "settings",
+    "settings_api",
+    "shrink_wrap_c",
+    "stm32_dfu_host",
+    "streams_batched_api",
+    "tests_common",
+    "wire_weaver",
+    "wire_weaver_cli",
+    "wire_weaver_client",
+    "wire_weaver_core",
+    "wire_weaver_evolution",
+    "wire_weaver_py",
+    "ww_client_server",
+    "ww_device",
+    "ww_framer",
+    "ww_hub",
+    "ww_hub_api",
+    "ww_link",
+    "ww_local_socket",
+    "ww_lz4",
+    "ww_self",
+    "ww_settings",
+    "ww_snapshots",
+    "ww_stream",
+    "ww_tap",
+]
+level = "allow"
+reason = "bare numbers for quantities; P2401#20nov-1155f (typed numbers) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "unit-suffix"
+crates = [
+    "conformance_api",
+    "shrink_wrap_c",
+    "stm32_dfu_host",
+    "wire_weaver_cli",
+    "wire_weaver_client",
+    "ww_framer",
+    "ww_settings",
+    "ww_stream",
+    "ww_tap",
+]
+level = "allow"
+reason = "unit suffixes in names; P2401#20nov-1155f (typed numbers) removes them"
+expires = "2026-12-15"
+
+# --- records and repo: P2401#20nov-1155g removes these ---
+
+[[exceptions]]
+lint = "agent-file-lines"
+paths = ["AGENTS.md"]
+level = "allow"
+reason = "AGENTS.md over 150 lines; P2401#20nov-1155g (records and repo) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "book-build-stamp"
+paths = ["zensical.toml"]
+level = "allow"
+reason = "no build stamp in the book footer; P2401#20nov-1155g (records and repo) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "book-deploy"
+paths = ["zensical.toml"]
+level = "allow"
+reason = "no workflow builds the book strict; P2401#20nov-1155g (records and repo) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "changelog-describes-diff"
+paths = ["CHANGELOG.md"]
+level = "allow"
+reason = "changelog entries that describe the diff; P2401#20nov-1155g (records and repo) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "changelog-entry-length"
+paths = ["CHANGELOG.md"]
+level = "allow"
+reason = "long changelog entries; P2401#20nov-1155g (records and repo) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "ci-workflow"
+paths = [".github/workflows/ci.yml"]
+level = "allow"
+reason = "CI does not run just lint and just test; P2401#20nov-1155g (records and repo) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "core-crate-deps"
+crates = ["wire_weaver_core"]
+level = "allow"
+reason = "core here means the centre piece of WireWeaver (transform and codegen), not a types-only crate: it parses crates and reads manifests"
+
+[[exceptions]]
+lint = "core-crate-types"
+crates = ["wire_weaver_core"]
+level = "allow"
+reason = "core here means the centre piece of WireWeaver (transform and codegen), not a types-only crate: it parses crates and reads manifests"
+
+[[exceptions]]
+lint = "justfile-recipes"
+paths = ["justfile"]
+level = "allow"
+reason = "no install and deploy recipes; P2401#20nov-1155g (records and repo) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "justfile-simple"
+paths = ["justfile"]
+level = "allow"
+reason = "recipes over 8 command lines; P2401#20nov-1155g (records and repo) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "macro-compile-fail"
+crates = ["ww_settings_derive"]
+level = "allow"
+reason = "a proc-macro crate without compile-fail cases; P2401#20nov-1155g (records and repo) removes them"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "profile-defaults"
+paths = ["Cargo.toml"]
+level = "allow"
+reason = "the dev profile does not split debug info; P2401#20nov-1155g (records and repo) removes them"
+expires = "2026-12-15"
+
+# --- crate map: P2401#20nov-1155h removes these ---
+
+[[exceptions]]
+lint = "cargo-msrv"
+paths = ["Cargo.toml"]
+level = "allow"
+reason = "spl selects crates by name and two thermo_api versions (4.0.0, the 2.0.0 fixture) make -p thermo_api ambiguous; cargo +1.99 check of every crate with thermo_api@4.0.0 passes; goes when spl passes name@version"
+expires = "2026-12-15"
+
+[[exceptions]]
+lint = "tier-clippy-set"
+crates = [
+    "observe_batched",
+    "shrink_wrap_c",
+    "wire_weaver_client",
+    "ww_client_server",
+    "ww_device",
+    "ww_framer",
+    "ww_local_socket",
+    "ww_lz4",
+    "ww_settings",
+    "ww_stream",
+]
+level = "allow"
+reason = "the crates the map marks unsafe copy the workspace lints, which lack the Clippy set; P2401#20nov-1155 (the Clippy set) adds it to the workspace and these copies"
+expires = "2026-12-15"
+
+# --- book prose: P2401#20nov-1155i removes these ---
+
+[[exceptions]]
+lint = "abbreviation-first-use"
+paths = [
+    "README.md",
+    "docs/**",
+    "examples/README.md",
+    "wire_weaver_core/README.md",
+    "wire_weaver_py/README.md",
+    "ww_dns_sd/README.md",
+]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "code-block-language"
+paths = ["docs/**"]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "emoji"
+paths = ["docs/**"]
+level = "allow"
+reason = "emoji; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "filler-phrases"
+paths = ["docs/**", "examples_mcu/README.md"]
+level = "allow"
+reason = "filler phrases; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "glossary-terms"
+paths = ["docs/**"]
+level = "allow"
+reason = "pages written before docs/glossary.toml mark no terms; each book piece of P2401#20nov-1155i marks its pages' terms"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "heading-words"
+paths = ["docs/**"]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "narration"
+paths = ["docs/**"]
+level = "allow"
+reason = "narration on a page; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "orphan-pages"
+paths = ["docs/**"]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "page-headings"
+paths = ["docs/**"]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "page-reading-time"
+paths = ["docs/**"]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "page-title"
+paths = ["docs/**"]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "paragraph-sentences"
+paths = [
+    "README.md",
+    "docs/**",
+    "examples/README.md",
+    "wire_weaver_cli/README.md",
+    "wire_weaver_py/README.md",
+    "ww_book/README.md",
+    "ww_dns_sd/README.md",
+    "ww_snapshots/README.md",
+]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "passive-voice"
+paths = ["docs/**", "wire_weaver_cli/README.md", "wire_weaver_py/README.md"]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "prose-run-words"
+paths = ["docs/**"]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "sentence-words"
+paths = [
+    "README.md",
+    "docs/**",
+    "wire_weaver_cli/README.md",
+    "wire_weaver_py/README.md",
+    "ww_api/README.md",
+    "ww_book/README.md",
+    "ww_snapshots/README.md",
+]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "term-before-definition"
+paths = ["docs/**"]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+[[exceptions]]
+lint = "term-synonyms"
+paths = ["docs/**"]
+level = "allow"
+reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+expires = "2027-01-31"
+
+# --- lint false positives: each goes with the spl fix it names ---
+
+[[exceptions]]
+lint = "lock-held-across"
+paths = ["wire_weaver_client/src/client/mount.rs"]
+level = "allow"
+reason = "PreparedRead::read().await? returns a value, not a guard; spl takes it for a lock until P2645#23nov-1456 lands"
+expires = "2026-12-15"

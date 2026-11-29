@@ -49,6 +49,12 @@ short = "The host-side code generated from an API trait: a typed function per it
 chapter = "../basic/first_device/"
 
 [[term]]
+name = "codec"
+forms = ["codecs"]
+short = "A marker for a non-linear code, such as G.711 μ-law: the wire holds the code, the model holds how a client turns it into a number."
+chapter = "../std_library/coded_numbers/"
+
+[[term]]
 name = "common error"
 forms = ["common errors"]
 short = "One of the errors every device shares, such as `Busy`, `InUse` or `WrongState`: any item can return it without an error type of its own."
@@ -81,6 +87,12 @@ chapter = "../basic/pico2/"
 name = "device contract"
 short = "The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication."
 chapter = "../std_library/device_info/"
+
+[[term]]
+name = "dimension"
+forms = ["dimensions"]
+short = "What a unit measures, as exponents of the seven SI base units, so volts and watts per ampere are one dimension."
+chapter = "../std_library/dimensions/"
 
 [[term]]
 name = "discriminant"
@@ -147,6 +159,12 @@ short = "The layer (`ww_link`) under the framer that opens a session with a devi
 chapter = "../transport/ww_link/"
 
 [[term]]
+name = "magnitude"
+forms = ["magnitudes"]
+short = "An exact scale factor, a product of powers of 10, 2, π and other primes, kept in one canonical form."
+chapter = "../std_library/magnitude/"
+
+[[term]]
 name = "medium"
 short = "The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams."
 chapter = "../basic/transports/"
@@ -198,10 +216,22 @@ short = "Zero bits between a bit-sized value and the next value that starts on a
 chapter = "../basic/types_on_the_wire/"
 
 [[term]]
+name = "physical quantity"
+forms = ["physical quantities"]
+short = "What a number measures, such as torque or energy, which may share a dimension with another quantity."
+chapter = "../std_library/quantities_in_the_model/"
+
+[[term]]
 name = "point"
 forms = ["points"]
 short = "A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point."
 chapter = "../basic/temperatures/"
+
+[[term]]
+name = "prefix"
+forms = ["prefixes"]
+short = "The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one."
+chapter = "../std_library/prefixes/"
 
 [[term]]
 name = "property"
@@ -302,6 +332,12 @@ name = "transport"
 forms = ["transports"]
 short = "The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line."
 chapter = "../basic/transports/"
+
+[[term]]
+name = "unit marker"
+forms = ["unit markers"]
+short = "A type that names a unit and holds its definition: symbol, dimension and exact scale."
+chapter = "../std_library/units_in_the_model/"
 
 [[term]]
 name = "wire format"

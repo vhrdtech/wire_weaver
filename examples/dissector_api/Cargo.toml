@@ -13,13 +13,13 @@ repository.workspace = true
 [package.metadata.wire_weaver]
 wire = "w1.0"
 
-[features]
-# build against std instead of no_std, with owned types
-std = ["ww_api/std", "ww_keyed/std", "ww_si/std"]
-
 [package.metadata.cargo-machete]
 # the code `keyed!` generates names ww_keyed
 ignored = ["ww_keyed"]
+
+[features]
+# build against std instead of no_std, with owned types
+std = ["ww_api/std", "ww_keyed/std", "ww_si/std"]
 
 [dependencies]
 ww_api.workspace = true

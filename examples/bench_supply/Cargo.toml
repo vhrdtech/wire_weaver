@@ -36,10 +36,10 @@ anyhow.workspace = true
 book_outputs.workspace = true
 clap = { workspace = true, features = ["derive"] }
 console.workspace = true
+serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "signal", "test-util"] }
 tokio-util = { workspace = true, features = ["compat"] }
 wire_weaver_cli.workspace = true
-serde_json.workspace = true
 ww_json.workspace = true
 ww_self = { workspace = true, features = ["std"] }
 

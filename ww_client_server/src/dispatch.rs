@@ -205,6 +205,7 @@ pub fn start<const MULTI: bool>(
     }
 }
 
+// --8<-- [start:erased]
 /// A value to write with its type erased (SRV-55): a pointer to it and its type's serializer. The reply paths take
 /// this instead of being generic over the value's type, so a firmware has one copy of each path; what it has per
 /// type is only a small thunk around the type's own `ser_shrink_wrap`.
@@ -219,8 +220,10 @@ pub struct ErasedValue<'a> {
 }
 
 type ErasedSer = unsafe fn(*const (), &mut BufWriter<'_>) -> Result<(), ShrinkWrapError>;
+// --8<-- [end:erased]
 
 impl<'a> ErasedValue<'a> {
+    // --8<-- [start:erased_new]
     /// `value` and its type's serializer.
     #[inline(always)]
     pub fn new<T: SerializeShrinkWrap>(value: &'a T) -> Self {
@@ -230,6 +233,7 @@ impl<'a> ErasedValue<'a> {
             _value: PhantomData,
         }
     }
+    // --8<-- [end:erased_new]
 
     /// The value as the root of what follows, [SerializeShrinkWrap::ser_shrink_wrap].
     #[inline(always)]

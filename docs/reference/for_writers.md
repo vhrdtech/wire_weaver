@@ -47,6 +47,9 @@ A path that names no file, such as a folder or a file that a reader creates, sta
 - What a reader would see when running an example, such as a transcript, bytes or a chart's data, is written by a
   golden test into `docs/generated/` through the `book_outputs` crate and included the same way.
   `just book-outputs` writes them again, and a stale one fails `just test`.
+- Firmware budgets take minutes, a cross compiler and QEMU, so no test makes them: `just book-budgets` records them
+  into `docs/generated/measured/` with the commit they were taken on. Commit the sources first, then run it and read
+  the pages that include them, as their prose names numbers.
 - A page of another repository (ww_base, ww_stdlib) includes a file of this one, such as an API crate, a `ww` transcript or a Python script, with the `@book/` prefix: `--8<-- "@book/tests/quantities_api/src/lib.rs:rpm"`.
 - A transcript of `ww` goes into a `ww` fence, which colours its commands, API trees, numbers, versions and errors
   ([`docs_ext/ww_docs_ext/ww_lexer.py`]). Other shell sessions go into a `console` fence.

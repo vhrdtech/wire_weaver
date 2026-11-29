@@ -78,7 +78,7 @@ through `Event`'s serializer, which covers every `EventKind` and so would link t
 `RefBox<ObserveRequest>`, decoded only by the generated observe code, so a server without `+observe` properties has
 no `ObserveRequest` decoder either. No feature to turn on or off, and the bytes on the wire are the same: on a
 Cortex-M0+ this took the floor of a one-method server from 26.3 KB to 14.5 KB at `opt-level = "z"`
-([flash budget](../articles/flash_budget.md#observe-left-out-srv-54), SRV-54).
+([flash budget](../nomicon/flash_left_out.md#observe-left-out-srv-54), SRV-54).
 
 ## The device side
 
@@ -531,7 +531,7 @@ server.poll_properties(&mut ww_server.sink(), medium, now_us, &mut buf).await?;
   the device's other choices about batches are made (`observe_cells`, `observe_batch`), and it is fixed at build time.
 - **Cost**: on a Cortex-M0+ at `opt-level = "z"` the switch saves about 20 KB of flash on a level of four properties,
   and the `Batched` slots cost 72-80 B over plain ones
-  ([flash budget](../articles/flash_budget.md#no-samples-no-encoder-srv-56)).
+  ([flash budget](../nomicon/flash_left_out.md#no-samples-no-encoder-srv-56)).
 
 `ww api scaffold --no-observe-samples` writes the argument and the state without batches.
 

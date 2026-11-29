@@ -62,7 +62,7 @@ dependencies = [
 [[package]]
 name = "bedrock_crash"
 version = "0.1.0"
-source = "git+https://github.com/romixlab/embedded_bedrock#da52ad1226499bcca2b96d3052f02fe5ca8c1190"
+source = "git+https://github.com/romixlab/embedded_bedrock#7bf5ec48005708bf0c17f93eb34328c9d23d36a8"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",

@@ -5,6 +5,8 @@
 #[cfg(test)]
 mod tests {
     use quantities_api::{BoardTemp, DegreePerSecond, Mdps70, Rpm, Shaft};
+    use std::fmt::Write as _;
+    use wire_weaver_cli::cmd::introspect::{IntrospectView, render};
     use std::sync::{Arc, Mutex};
     use tests_common::TestDevice;
     use wire_weaver::prelude::*;
@@ -741,6 +743,101 @@ mod tests {
     async fn read_quantity(client: &DynClient, root: &DynResource, name: &str) -> DynQuantity {
         let (value, ty) = read(client, root, name).await;
         DynQuantity::from_value(&value, &ty, root.bundle()).expect("a quantity")
+    }
+
+    /// The tree `ww introspect -d` prints for this device, kept to the properties the units pages talk about.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn book_output_introspect() {
+        console::set_colors_enabled(false);
+        let (device, _values) = start("quantities/book_introspect");
+        let (client, _root) = connect(&device).await;
+        let view = IntrospectView {
+            skip_docs: true,
+            ..IntrospectView::default()
+        };
+        let tree = render(&client, view).await.expect("renders");
+        let shown = [
+            "timeout", "window", "uptime", "buffer", "voltage", "damping", "board_temp",
+        ];
+        let lines: Vec<&str> = tree
+            .lines()
+            .filter(|line| {
+                shown
+                    .iter()
+                    .any(|name| line.contains(&format!(" {name}: ")))
+            })
+            .collect();
+        book_outputs::check(
+            "quantities/introspect.txt",
+            &format!(
+                "$ ww introspect -d | rg '{}'\n{}\n",
+                shown.join("|"),
+                lines.join("\n")
+            ),
+        );
+    }
+
+    /// A value read through the dynamic client, and a point shown in its own origin, as the book's pages on units in
+    /// tools show them (`docs/generated/quantities/`).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn book_output_dynamic() {
+        let (device, _values) = start("quantities/book_dynamic");
+        let (client, root) = connect(&device).await;
+        let mut out = String::new();
+        macro_rules! println {
+            ($($t:tt)*) => { writeln!(out, $($t)*).unwrap() };
+        }
+        // --8<-- [start:dyn_read]
+        let (value, ty) = read(&client, &root, "uptime").await;
+        let uptime = DynQuantity::from_value(&value, &ty, root.bundle()).unwrap();
+        println!("{uptime}");
+        println!("unit: {}", uptime.symbol());
+        println!("in s: {}", uptime.to_si_f64().unwrap());
+        // --8<-- [end:dyn_read]
+        book_outputs::check("quantities/dyn_read.txt", &out);
+        out.clear();
+        // --8<-- [start:dyn_point]
+        let board = read_quantity(&client, &root, "board_temp").await;
+        println!("{board}");
+        println!("origin: {}", board.origin_name().unwrap());
+        println!("symbol: {}", board.symbol());
+        println!("stored: {:?}", board.value);
+        println!("in K:   {}", board.to_si_f64().unwrap());
+        // --8<-- [end:dyn_point]
+        book_outputs::check("quantities/dyn_point.txt", &out);
+    }
+
+    /// The writes a client refuses before it sends anything, with the text of each refusal.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn book_output_refused() {
+        use wire_weaver_client::expr::parse_value;
+        let (device, _values) = start("quantities/book_refused");
+        let (client, root) = connect(&device).await;
+        let mut out = String::new();
+        for (name, text) in [
+            ("uptime", "q!(1.5 ns)"),
+            ("timeout", "q!(70 s)"),
+            ("window", "q!(6 s)"),
+            ("sense", "f32::NAN"),
+            ("buffer", "q!(1000 B)"),
+        ] {
+            let (_, ty) = read(&client, &root, name).await;
+            let refusal = match parse_value(text, &ty, root.bundle()) {
+                Ok(value) => panic!("{name} took {text}: {value:?}"),
+                Err(error) => error.to_string(),
+            };
+            writeln!(out, "{name} = {text}\n  {refusal}").unwrap();
+        }
+        // a code of a non-linear codec: a value between two codes, the sample 31 of the voice property, is refused
+        let (value, ty) = read(&client, &root, "voice").await;
+        let voice = DynQuantity::from_value(&value, &ty, root.bundle()).unwrap();
+        let between = DynQuantity {
+            value: NumericValue::I16(31),
+            ..voice
+        };
+        let refusal = between.to_value(&ty, root.bundle()).unwrap_err();
+        writeln!(out, "voice = 31·2⁻¹³\n  {refusal}").unwrap();
+        book_outputs::check("quantities/refused.txt", &out);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

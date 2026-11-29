@@ -7,6 +7,7 @@ import errors
 import explore
 import observe
 import properties
+import quantities
 import streams
 import units
 import values
@@ -42,3 +43,7 @@ def test_values_prints_what_the_book_shows(still_sim_url):
 
 def test_errors_prints_what_the_book_shows(still_sim_url):
     check_output("errors.py", errors.main, still_sim_url, "errors_py.txt")
+
+
+def test_quantities_prints_what_the_book_shows():
+    check_output("quantities.py", lambda _url: quantities.main(), None, "quantities_py.txt")

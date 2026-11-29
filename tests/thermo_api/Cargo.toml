@@ -16,12 +16,14 @@ description = "The API of the multi-line bench (EVO-28, EVO-42): a small tempera
 # retired line 1 (`ww api line retire`): `wire_v1` stays behind `retired_wire_v1`, which `tests/thermo` and
 # `tests/thermo_devices` turn on to keep a host and a device of line 1. Line 0 stays retired, line 4 unspoken
 # (`tests/thermo`'s `a_fourth_line_is_refused`).
+# --8<-- [start:roots]
 [package.metadata.wire_weaver.roots]
 "wire_v2::Thermo" = "w2.1"
 "wire_v3::Thermo" = "w3.0"
 
 [package.metadata.wire_weaver.retired_roots]
 "wire_v1::Thermo" = "w1.2"
+# --8<-- [end:roots]
 
 [features]
 default = ["std"]

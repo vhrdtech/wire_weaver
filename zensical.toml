@@ -177,7 +177,6 @@ nav = [
             },
             { "Evolution in depth" = [
                     "evolution/versions.md",
-                    "api/versioning.md",
                     "std_library/ww_version.md",
                     "evolution/rules.md",
                     "evolution/checker_tool.md",

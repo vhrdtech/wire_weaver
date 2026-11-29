@@ -10,6 +10,9 @@ use wire_weaver::ww_version::WireVersion;
 use wire_weaver_cli::cmd::api::check::{self, CheckOptions};
 use wire_weaver_cli::cmd::api::diff;
 use wire_weaver_evolution::snapshot_files::{self, CrateFile};
+use ww_si::Fixed;
+use ww_si::prefix::Centi;
+use ww_si::units::Kelvin;
 
 const SNAPSHOTS: &str = "tests/thermo_api/api_snapshots";
 
@@ -223,4 +226,39 @@ fn wire_lines_svg() -> String {
 fn book_output_wire_lines() {
     at_repository_root();
     book_outputs::check("thermo/wire_lines.svg", &wire_lines_svg());
+}
+
+/// Line 1's generated client against firmware at w1.0: `calibrate`, marked `#[since = "w1.1"]`, is refused before
+/// anything is sent; `read_once`, there from w1.0, is answered.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn book_output_since_refused() {
+    let (shared, device) = thermo_devices::w1_0::start("thermo/book_since");
+    let t = thermo::Thermo::config(|c| {
+        c.in_process_path(device.path())
+            .resolver(tests_common::resolver())
+    })
+    .connect()
+    .await
+    .expect("connects");
+    let thermo::Thermo::V1(client) = &t else {
+        panic!("a w1.0 device is on line 1");
+    };
+    let before = shared.lock().expect("not poisoned").requests;
+    // --8<-- [start:since_refused]
+    let offset = Fixed::<Kelvin, Centi, i16>::new(250);
+    let e = client.calibrate(offset).call().await.unwrap_err();
+    println!("calibrate: {e}");
+    // --8<-- [end:since_refused]
+    assert!(
+        matches!(e, wire_weaver_client::Error::OlderProtocol { .. }),
+        "{e:?}"
+    );
+    assert_eq!(
+        shared.lock().expect("not poisoned").requests,
+        before,
+        "nothing sent"
+    );
+    let sample = client.read_once().call().await.expect("w1.0 has read_once");
+    assert_eq!(sample.temp.raw(), 2150);
+    book_outputs::check("thermo/since_refused.txt", &format!("calibrate: {e}\n"));
 }

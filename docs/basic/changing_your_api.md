@@ -83,7 +83,10 @@ question is what happens when the new host meets that old firmware.
 
 There are two hosts and two firmware versions, so four pairs. The figure shows what each pair can do.
 
-![Three pairs work fully; the new host on old firmware refuses led_toggle itself](../figures/versions_matrix.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/versions_matrix.svg"
+<figcaption>Only the new host on old firmware needs care, and the host takes it: it knows the firmware's wire version and refuses <code>led_toggle</code> without sending it.</figcaption>
+</figure>
 
 Three pairs work without a second thought: the API on both sides is the same, or the host doesn't know the new
 method at all. The fourth pair needs care. The new host knows `led_toggle`, and the old firmware doesn't have it.

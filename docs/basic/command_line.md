@@ -25,7 +25,10 @@ A device built with `introspect` in its `ww_codegen!` call carries a description
 name, its types and its doc comments. This is [[introspection]]. When `ww` connects, the device sends the
 description, and `ww` builds the calls from it.
 
-![ww connects to the device, which sends its API description once; ww keeps it in a cache, prints the tree from it, and encodes calls with it](../figures/introspection.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/introspection.svg"
+<figcaption>The device sends its API description once per API, and <code>ww</code> builds every call from it. A second device with the same API hash is served from the cache.</figcaption>
+</figure>
 
 The description is sent once per API. `ww` keeps it in a cache in `~/.wire_weaver/`, so the next connection to a
 device with the same API skips that step. The Python module of the [next chapter](python.md) works the same way.

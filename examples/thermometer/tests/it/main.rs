@@ -4,6 +4,7 @@
 //! their `main` only runs from `cargo run`.
 
 mod book;
+mod book_selection;
 mod connected;
 
 #[path = "../../examples/channels.rs"]

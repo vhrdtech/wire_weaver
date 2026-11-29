@@ -18,7 +18,7 @@ An API is shared by the device and every host program that talks to it, so it li
   generates the client; a hand-written, higher-level driver can sit on top of it (see `examples/blinky`).
 - **Applications**: CLIs, GUIs, test benches and scripts depend on the Rust driver. A typed Python package wraps the
   Rust driver with PyO3 (see `examples/blinky_py`); for quick scripts without generated code, the
-  [Python](../python.md) module and the [`ww` CLI](../cli.md) build the API at runtime from what the device sends.
+  [Python](../python.md) module and the [`ww` CLI](../basic/command_line.md) build the API at runtime from what the device sends.
 
 The [wire_weaver_template](https://github.com/vhrdtech/wire_weaver_template) repository has this shape ready to copy.
 

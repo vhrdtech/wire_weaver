@@ -1476,7 +1476,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 - ✅ **CLT-85 `ww` and Python over WebSocket** · `v0.5` — `ww --websocket ws://HOST:PORT/PATH` (`WW_WEBSOCKET`,
   `websocket` in `ww.toml`) and Python's `connect(websocket_url=..)` reach a device at one WebSocket address, such as
   a device simulated on the PC (`examples/thermometer`). The USB filters don't apply; `--api` is checked once
-  connected, as over RTT. See `docs/cli.md#device-selection`, `docs/python.md#connecting`.
+  connected, as over RTT. See `docs/advanced/choosing_a_device.md`, `docs/python.md#connecting`.
 - 🚧 **CLT-75 Keep-trying connections** · `v0.5` — `PreparedConnection::connect_keep_trying()` returns the client at
   once and connects in the background, again whenever the link goes: each attempt races the config's addresses
   (`ClientConfig::websocket_urls`, `in_process_paths`; `connect()` and `reconnect()` too, CLT-80), backoff and give-up
@@ -2469,7 +2469,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   (`docs/evolution/checker_tool.md#several-broken-items-one-cause-evo-21`; `wire_weaver_evolution` tests
   `tests::root_cause`, `tests/check.rs` `shared_dependency_type_is_named_once_for_every_item_it_reaches`).
 - ✅ **TOOL-1 `ww` CLI**: `list` with filters, `introspect` as a resource tree (`--raw-as-sent`, `--types`), dynamic shell
-  completions (`docs/cli.md`).
+  completions (`docs/advanced/choosing_a_device.md`).
 - ✅ **TOOL-2 `ww api save` / `check` / `diff`** for API bundles and snapshots.
 - ✅ **TOOL-3 `ww api scaffold`** generates server handler stubs and the matching `ww_codegen!` call.
 - ✅ **TOOL-4 Python module** talking to any device, API built from introspection, dynamic values serdes, RTT built in
@@ -2515,7 +2515,7 @@ Unicast Data0 to one node over the same bus is TR-6.
     `--probe-speed-khz`, as env variables (`WW_RTT`, ...) and `ww.toml` keys; USB filters next to it refused or left
     out by source, `--api` checked once connected; `ww list --probes` with who holds each; `ww sync` and `ww dfu` go
     through the hub with the key `rtt:<probe serial>:<chip>`; completion of chip names and live probe serials; a busy
-    probe names its holder (lock file, or `/proc` for probe-rs/OpenOCD). `docs/cli.md#through-a-debug-probe-rtt`.
+    probe names its holder (lock file, or `/proc` for probe-rs/OpenOCD). `docs/advanced/other_connections.md#through-a-debug-probe`.
     Tests: `wire_weaver_cli` `device::tests`, `tests/rtt.rs`; the RTT byte path itself in
     `wire_weaver_client/src/event_loop/device_e2e_tests.rs`. Hardware (one of our dev PCs, 23 Oct 2026, Nucleo G0B1RE with
     nucleo_g0b1re_template 5bcbba0 through its ST-LINK V2-1): `ww info` in 0.4 s with `--elf`, 1.7 s with the RAM scan;

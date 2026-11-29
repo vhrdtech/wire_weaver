@@ -28,7 +28,7 @@ as CSV.
   therefore names every track and decodes every item without the firmware.
 - logring writes to any medium behind `ww_stream`'s `LogMedium` trait. A WireWeaver stream can be served from the
   ring, so a host that reconnects receives what it missed.
-- The [`ww` command line tool](cli.md) includes logring's commands as `ww logring`. The
+- The [`ww` command line tool](cli_reference.md) includes logring's commands as `ww logring`. The
   [Python package](python.md#log-files-wire_weaverlogring) includes its API as `wire_weaver.logring`.
 
 ## Where to read more

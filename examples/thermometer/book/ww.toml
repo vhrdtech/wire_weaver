@@ -1,0 +1,6 @@
+# --8<-- [start:device]
+[device]
+api = "thermometer_api@^1.0"
+label = "Rack 3"
+timeout_ms = 2000
+# --8<-- [end:device]

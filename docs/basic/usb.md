@@ -47,7 +47,7 @@ table; the API column is the API id that the device put into its descriptor.
 | `LABEL` | A label that the device owner can store on the device. |
 
 `ww list --api thermometer_api@^1.0` keeps the devices that serve a compatible thermometer, and `--serial` and
-`--product` match a part of a text. The [command line tool](../cli.md) chapter has the other options.
+`--product` match a part of a text. [Choosing a device](../advanced/choosing_a_device.md) has the other filters.
 
 ## Serving over USB
 

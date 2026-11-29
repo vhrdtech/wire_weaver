@@ -10,10 +10,13 @@ use wire_weaver_client::{DynClient, Error, in_process};
 use ww_client_server::{ErrorKindOwned, ErrorOwned, PathKind};
 
 /// The URL a reader's simulated device serves at: `thermometer_sim`'s default.
-const SIM_URL: &str = "ws://127.0.0.1:8080/ww";
+pub(crate) const SIM_URL: &str = "ws://127.0.0.1:8080/ww";
 
 /// Runs `test` against a simulated thermometer at `path`, through the dynamic client `ww` and Python use.
-async fn with_dyn_device<F: Future<Output = ()>>(path: &str, test: impl FnOnce(DynClient) -> F) {
+pub(crate) async fn with_dyn_device<F: Future<Output = ()>>(
+    path: &str,
+    test: impl FnOnce(DynClient) -> F,
+) {
     let local = tokio::task::LocalSet::new();
     let (stop_tx, stop_rx) = oneshot::channel::<()>();
     let incoming = in_process::ws_device(path);

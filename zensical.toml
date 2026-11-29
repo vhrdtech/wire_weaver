@@ -222,7 +222,9 @@ nav = [
                 ]
             },
             { "Tools in depth" = [
-                    "cli.md",
+                    "advanced/choosing_a_device.md",
+                    "advanced/ww_toml.md",
+                    "advanced/other_connections.md",
                     { "Python: more" = "python_advanced.md" },
                     "dev_tool.md"
                 ]

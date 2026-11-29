@@ -168,7 +168,7 @@ as for `ww api save`.
 A newer wire_weaver may record more about an API than the one that saved a snapshot. A field of the API model that a
 snapshot file has nowhere was not recorded by its writer, and the checker compares both sides without it, saying so
 (`not compared: ItemEnum::future_version, ...`, see
-[the current version's snapshot](checker_tool.md#the-current-versions-snapshot)).
+[the current version's snapshot](checking_every_commit.md#the-current-versions-snapshot)).
 
 Signatures are the harder case. A snapshot saved before a field of the model that signatures include
 (`ApiBundle::wire`, EVO-24) holds signatures made over other bytes, so the checker doesn't require the two sides'

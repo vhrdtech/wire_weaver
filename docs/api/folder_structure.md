@@ -22,7 +22,7 @@ An API is shared by the device and every host program that talks to it, so it li
   generates the client; a hand-written, higher-level driver can sit on top of it (see `examples/blinky`).
 - **Applications**: CLIs, GUIs, test benches and scripts depend on the Rust driver. A typed Python package wraps the
   Rust driver with PyO3 (see `examples/blinky_py`); for quick scripts without generated code, the
-  [Python](../python.md) module and the [`ww` CLI](../cli.md) build the API at runtime from what the device sends.
+  [Python](../python.md) module and the [`ww` CLI](../basic/command_line.md) build the API at runtime from what the device sends.
 
 The [wire_weaver_template](https://github.com/vhrdtech/wire_weaver_template) repository has this shape ready to copy.
 
@@ -49,4 +49,4 @@ A new API starts on `w0.0`, the [design line](../evolution/versions.md#w0-the-de
 and no snapshots are kept; its first release moves to `w1.0`.
 
 What counts as a breaking change for each is in the [evolution rules](../evolution/rules.md); `ww api check` says
-which bumps a change needs. More in [Versioning](versioning.md).
+which bumps a change needs. More in [Versions and `#[since]`](../evolution/versions.md).

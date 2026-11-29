@@ -103,8 +103,8 @@ Who reads them:
   methods.
 - An `Authorize` hook gets each item's effects and metadata in `Resource::items`, a read by kind included
   (`resource.effects()` for the item itself): a server's for every request, `Authorized`'s for every call in the same
-  process ([Authorization](host_server.md#authorization)). A hook can hold an `outbound` or `destructive` call until
-  a person approves it ([Waiting for an answer](host_server.md#waiting-for-an-answer)).
+  process ([Authorization](../advanced/service_access.md#authorization)). A hook can hold an `outbound` or `destructive` call until
+  a person approves it ([Waiting for an answer](../advanced/service_access.md#waiting-for-an-answer)).
 - `ww info --effects` lists the device's items that change something, by effect; `ww api tree` shows the attribute
   in front of each item, rustdoc of a `#[ww_trait]` notes it.
 
@@ -222,7 +222,7 @@ pub trait Detector {
 The model names no tape type: a recorder maps `points` to `ww_tape`'s `EventsDef { ends: Instants }`, `spans` to
 `EventsDef { ends: Spans }` and `series` to a `SeriesDef`. Changing a stream's layout or `flags`, or dropping a name
 from `dims`, makes its tracks other tracks: `ww api check` reports a break of the API crate that keeps the wire,
-adding a name is compatible ([recorded streams](../evolution/rules.md#recorded-streams)).
+adding a name is compatible ([recorded streams](../evolution/rules_api.md#attributes-that-only-describe)).
 
 ## In the API model
 

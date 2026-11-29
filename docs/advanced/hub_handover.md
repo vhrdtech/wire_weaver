@@ -83,7 +83,7 @@ hub goes on with the same link, and the device sees no reconnect: no new link se
 on through a tunnel to the hub with the same seqs, so its calls in flight are answered once, its streams go on, and the
 program sees no `ConnectionEvent` at all, only a pause of a few milliseconds.
 
-<figure class="ww-figure" markdown="0">
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/handover.svg"
 <figcaption>A live handover. The holder pauses its link, sends the hub what the link and the USB medium hold, and lets
 go of the interface. The hub claims the interface and drives the same link; the holder goes on through a tunnel.</figcaption>
@@ -124,7 +124,7 @@ and the holder saw no `ConnectionEvent`. The same board by release and reopen lo
 ## Version skew
 
 Programs on one PC are built at different times, with different WireWeaver releases, and share one hub. Three
-layers keep that working, each under the [evolution rules](../evolution/versions.md#the-ww-hub-and-version-skew):
+layers keep that working, each under the [evolution rules](../evolution/crate_layers.md#the-hub-and-version-skew):
 
 1. **The preamble** is frozen ([the bytes of a connection](hub_tunnels.md#the-bytes-of-a-connection)), so any program
    and any hub can exchange their versions and a clear refusal.

@@ -238,6 +238,7 @@ blinky_api_evolved = { package = "blinky_api", version = "0.1.1", path = "./exam
 blinky_device = { version = "0.1.0", path = "./examples/blinky_device", default-features = false }
 book_outputs = { version = "0.1.0", path = "./tests/book_outputs" }
 bounded_api = { version = "0.1.0", path = "./tests/bounded_api" }
+capture_api = { version = "0.1.0", path = "./examples/capture_api" }
 cfg_variants_api = { version = "0.1.0", path = "./tests/cfg_variants_api" }
 cfg_variants_narrow_api = { version = "0.1.0", path = "./tests/cfg_variants_narrow_api", default-features = false, features = ["std"] }
 common_error = { version = "0.1.0", path = "./tests/common_error" }
@@ -249,6 +250,7 @@ cross_version_api = { version = "0.4.0", path = "./tests/cross_version_api" }
 cross_version_old_api = { version = "0.3.0", path = "./tests/cross_version_old_api" }
 customary_api = { version = "0.1.0", path = "./tests/customary_api" }
 dispatch_golden_api = { version = "0.1.0", path = "./tests/dispatch_golden_api" }
+door_lock_api = { version = "0.1.0", path = "./examples/door_lock_api" }
 dynamic_api = { version = "0.1.0", path = "./tests/dynamic_api" }
 fan_api = { version = "0.1.0", path = "./tests/fan_api" }
 flash_budget_api = { version = "0.1.0", path = "./tests/flash_budget_api", default-features = false }
@@ -263,11 +265,13 @@ hub_pytest_device_api = { version = "0.1.0", path = "./tests/hub_pytest_device_a
 hub_reconnect_api = { version = "0.1.0", path = "./tests/hub_reconnect_api" }
 introspect_compressed_api = { version = "0.1.0", path = "./tests/introspect_compressed_api" }
 io_timebase_api = { version = "0.1.0", path = "./tests/io_timebase_api" }
+job_queue_api = { version = "0.1.0", path = "./examples/job_queue_api" }
 keep_trying_api = { version = "0.1.0", path = "./tests/keep_trying_api" }
 keyed = { version = "0.1.0", path = "./tests/keyed" }
 keyed_api = { version = "0.1.0", path = "./tests/keyed_api" }
 large_messages_api = { version = "0.1.0", path = "./tests/large_messages_api" }
-local_trait_api = { version = "0.1.0", path = "./examples/local_trait_api" }
+media_box_api = { version = "0.1.0", path = "./examples/media_box_api" }
+media_hub_api = { version = "0.1.0", path = "./examples/media_hub_api" }
 methods_api = { version = "0.1.0", path = "./tests/methods_api" }
 module_paths_api = { version = "0.1.0", path = "./tests/module_paths_api" }
 motor_demo_api = { version = "0.1.0", path = "./examples/motor_demo_api" }

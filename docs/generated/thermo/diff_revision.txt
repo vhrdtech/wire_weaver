@@ -1,0 +1,5 @@
+$ ww api diff tests/thermo_api/api_snapshots/thermo_api_2_2_0.wire_v1.Thermo@w1.2.ron
+thermo_api 2.1.0 (tests/thermo_api/api_snapshots/thermo_api_2_1_0.wire_v1.Thermo@w1.1.ron) -> 2.2.0 (tests/thermo_api/api_snapshots/thermo_api_2_2_0.wire_v1.Thermo@w1.2.ron)
+  ~ trait thermo_api: wire version w1.1 -> w1.2
+  + Thermo::uptime: ro property uptime: Fixed<units::Second, prefix::One, u32, Unbounded>
+compatible changes, version is bumped enough

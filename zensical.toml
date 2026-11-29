@@ -145,9 +145,40 @@ nav = [
                 ]
             },
             { "In a process, a service, a slot" = [
-                    { "Local trait" = "api/local_trait.md" },
-                    { "Host server" = "api/host_server.md" },
-                    "api/mounts.md"
+                    { "The same API in process" = [
+                            "advanced/in_process.md",
+                            "advanced/call_context.md",
+                            "advanced/in_process_levels.md"
+                        ]
+                    },
+                    { "A service on the PC" = [
+                            "advanced/pc_service.md",
+                            "advanced/service_listeners.md",
+                            "advanced/service_local_socket.md",
+                            "advanced/service_udp_calloop.md",
+                            "advanced/service_access.md",
+                            "advanced/service_requests.md",
+                            "advanced/service_pushing.md",
+                            "advanced/serve_trait.md",
+                            "advanced/serve_not_send.md"
+                        ]
+                    },
+                    { "Mounts" = [
+                            "advanced/mounts.md",
+                            "advanced/mount_server.md",
+                            "advanced/forwarding.md",
+                            "advanced/mount_access.md",
+                            "advanced/mount_clients.md"
+                        ]
+                    },
+                    { "Wasm modules" = [
+                            "advanced/modules.md",
+                            "advanced/module_slot.md",
+                            "advanced/module_checks.md",
+                            "advanced/wasm_slot.md",
+                            "advanced/module_cost.md"
+                        ]
+                    }
                 ]
             },
             { "Units in depth" = [
@@ -186,9 +217,11 @@ nav = [
             },
             { "Evolution in depth" = [
                     "evolution/versions.md",
-                    "api/versioning.md",
                     "evolution/rules.md",
+                    "evolution/rules_api.md",
+                    "evolution/rules_settings.md",
                     "evolution/checker_tool.md",
+                    "evolution/checking_every_commit.md",
                     "evolution/snapshots.md",
                     "evolution/units_by_meaning.md",
                     "evolution/multi_line_host.md",
@@ -234,8 +267,12 @@ nav = [
                 ]
             },
             { "Tools in depth" = [
-                    "cli.md",
-                    { "Python: more" = "python_advanced.md" },
+                    "advanced/choosing_a_device.md",
+                    "advanced/ww_toml.md",
+                    "advanced/other_connections.md",
+                    "advanced/python_streams.md",
+                    "advanced/python_observing.md",
+                    "advanced/python_offline.md",
                     "dev_tool.md"
                 ]
             },
@@ -504,4 +541,4 @@ pymdownx.tilde = {}
 # [`Name`], [`file.rs`], [`file.rs:section`]: an item of these crates or any file git tracks, its code on hover,
 # its lines on GitHub on click; a name that matches nothing fails the build. The crates are the framework's and
 # the book's examples' (the thermometer's three)
-"vhrd_zensical.code_refs" = { crates = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive", "ww_api", "wire_weaver_client", "wire_weaver_cli", "wire_weaver_evolution", "thermometer_api", "thermometer_device", "thermometer", "link_tour", "ww_link", "ww_framer", "ww_tap", "bench_supply_api", "bench_supply", "settings_api", "settings"], on_crates_io = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive"], sources = "target/vz/sources.toml" }
+"vhrd_zensical.code_refs" = { crates = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive", "ww_api", "wire_weaver_client", "wire_weaver_cli", "wire_weaver_evolution", "thermometer_api", "thermometer_device", "thermometer", "link_tour", "ww_link", "ww_framer", "ww_tap", "bench_supply_api", "bench_supply", "settings_api", "settings", "door_lock_api", "door_lock", "job_queue_api", "job_queue", "wire_weaver_server", "capture_api", "capture"], on_crates_io = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive"], sources = "target/vz/sources.toml" }

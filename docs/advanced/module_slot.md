@@ -1,0 +1,67 @@
+---
+level: advanced
+---
+
+# A module slot
+
+`ww_device::mount` serves a slot from a module without a heap. It has three parts. `Module` is the trait a module implements. `ModuleSlot` holds one module for one front connection, with every buffer it needs. And the parent's handlers of the slot call the `ModuleSlot`, as the media box's handlers call its forwarder.
+
+## The `Module` trait
+
+A module is bytes in and bytes out, so an interpreter can implement the trait from its host calls:
+
+- `model()` returns the module's model: its server's introspection data, without docs and uncompressed.
+- `process(request, events, reply)` serves one request at the module's own absolute path, and writes the reply into `reply`.
+- `poll(events)` gives the module a turn outside of a request, for stream items, observed updates and deferred replies.
+
+A server linked into the firmware implements it in a few lines. Here is the hub of `mount_backend_api` as a module, from the `qemu-mount-module` bench in `examples_mcu/mcu_qemu`:
+
+```rust
+--8<-- "examples_mcu/mcu_qemu/src/bin/mount_module.rs:module"
+```
+
+`Linked<S>` does the same for any server generated with `use_async = false`: it takes the server and its `WW_SELF_BYTES_NO_DOCS`. Every generated server has that constant, and it takes flash only where it is used. A wasm module implements `Module` through `ww_wasm`, as [Wasm in a slot](wasm_slot.md) shows.
+
+## The slot
+
+`ModuleSlot<M, MSG, OUT>` holds a module of type `M`. `MSG` is the longest message in and out, normally the front link's message limit, and `OUT` is the room for the module's events in one turn. The slot is big, so it lives in a `static`, built in place by `ModuleSlot::init`:
+
+```rust
+--8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:slots"
+```
+
+```rust
+--8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:init"
+```
+
+A `static` of `ModuleSlot::new()` works too, but it is placed in `.data`, so its whole size also takes flash: the padding of its fields keeps it out of `.bss`.
+
+`load(module)` puts a module into the slot and returns the one loaded before, and `unload()` takes it out. The slot reads the crate, version and wire version from the model once, at `load`, and hashes the model itself. That hash is the server's own `API_HASH_NO_DOCS`, so a generated client of the module's API takes the slot's API as known. A client that sees a new hash after a reload learns this slot's API again, and only this slot's: the parent's hash and the other slots stay as they were.
+
+## The parent's handlers
+
+The parent answers the slot's `presence` from the slot, and hands each request below it to the slot's `forward`. The wasm slot firmware wraps `forward` to count its cycles and stack; without the counting, it is `self.wasefire.slot.forward(cx, &request).await`:
+
+```rust
+--8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:handlers"
+```
+
+A blocking parent calls `forward_blocking` and `poll_blocking` instead. The parent's event loop gives the slot its turn, and marks the slot's `presence` changed when `take_changed()` says so:
+
+```rust
+--8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:turn"
+```
+
+`presence` is `Up` with the module's API while a module is loaded, and `Absent` otherwise. When a module is replaced or unloaded, the old module's requests are answered `Unavailable`, and its streams and observed levels get a `Close` sideband, as when a backend process goes.
+
+## Global paths into modules
+
+A global trait path reaches a module's traits as it reaches a backend process's, in the same order: the firmware's own tree first, then the slots in path order, and inside a module the first trait depth first, never under a resource array, in a compatible version of its crate.
+
+The parent's backend rewrites such a request in `global_into_mount`, before dispatch. `ModuleTraits` does the rewrite with no heap, given the generated `has_global_trait` and the `api` path of each slot:
+
+```rust
+--8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:global"
+```
+
+`ww_device`'s `Server` and `blocking::Server` call it for every request, and the generated dispatch then routes the rewritten request to the slot's handler. The slot reads a module's traits from its model once, at `load`, into a table of fixed size: reaching an item of the model decodes everything before it, so a walk per request would cost a decode each time. A request with an absolute path is only peeked at, which costs every request about 500 instructions.

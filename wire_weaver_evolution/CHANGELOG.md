@@ -3,6 +3,7 @@
 ### 📚 Documentation
 
 - A README.
+- Rule and help links in findings and errors point at the rewritten Evolution in depth pages (DOC-17).
 
 ### ⚠️ Breaking
 

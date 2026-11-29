@@ -1,0 +1,37 @@
+[package]
+name = "door_lock_api"
+version = "0.1.0"
+description = "API of the door lock example: one API used through a device and as a plain Rust trait in the same process"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Wire version of the API (EVO-31): link setup decides on its line, `#[since]` names its revisions
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[package.metadata.cargo-machete]
+# keyed! resolves KeyEvent, the item of its `keys` stream, through this dependency
+ignored = ["ww_keyed"]
+
+[features]
+default = ["local"]
+# build against std instead of no_std, with owned types
+std = ["wire_weaver/std", "ww_keyed/std", "ww_si/std"]
+# --8<-- [start:feature]
+# The API as an async Rust trait (`DoorLock`), implemented by a local type and by the generated client (CLT-57);
+# its errors and streams are wire_weaver's (`wire_weaver::call`), no client runtime needed (SRV-48)
+local = ["std"]
+# --8<-- [end:feature]
+
+[dependencies]
+wire_weaver.workspace = true
+ww_api.workspace = true
+ww_keyed.workspace = true
+ww_si = { workspace = true, features = ["time"] }
+
+[lints]
+workspace = true

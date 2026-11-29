@@ -1,5 +1,5 @@
 //! The framework crates with API snapshots (`ww_link`, `ww_client_server`, `ww_timebase`, `ww_tap`) checked against
-//! their own `api_snapshots/` (docs/evolution/checker_tool.md), one test per crate, from this crate rather than each
+//! their own `api_snapshots/` (docs/evolution/checking_every_commit.md), one test per crate, from this crate rather than each
 //! crate's own `tests/evolution.rs` (TOOL-31): the `wire_weaver_evolution` dev-dependency turns on wide number
 //! features in shared deps (`ww_numeric`, `exact_units`) through cargo's feature unification, which broke narrow
 //! feature-set tests when the dependency sat on the crate itself. `WW_API_SAVE=1 cargo test -p stdlib_evolution
@@ -23,7 +23,7 @@ use ww_snapshots::ww_version::{FullVersionOwned, VersionOwned};
 fn check_at(path: &Path) {
     // `strict(true)` (TOOL-35): our own repo wants a reason on every `#[no_unit_hint]`, opted in explicitly
     // here rather than implied by `require_current` (external users copying the documented
-    // `tests/evolution.rs` template, docs/evolution/checker_tool.md, aren't forced into writing one).
+    // `tests/evolution.rs` template, docs/evolution/checking_every_commit.md, aren't forced into writing one).
     Check::new(
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")

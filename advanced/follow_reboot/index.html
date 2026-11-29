@@ -12,14 +12,14 @@
         <meta name="author" content="Roman Isaikin">
       
       
-        <link rel="canonical" href="https://ww.vhrd.tech/transport/usb_internals/">
+        <link rel="canonical" href="https://ww.vhrd.tech/advanced/follow_reboot/">
       
       
       
-        <link rel="prev" href="../usb/">
+        <link rel="prev" href="../framer/">
       
       
-        <link rel="next" href="../rtt/">
+        <link rel="next" href="../tap/">
       
       
         
@@ -30,7 +30,7 @@
     
     
       
-        <title>USB inside - WireWeaver</title>
+        <title>Following a reboot - WireWeaver</title>
       
     
     
@@ -125,7 +125,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              USB inside
+              Following a reboot
             
           </span>
         </div>
@@ -337,7 +337,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../../advanced/" class="md-tabs__link">
+        <a href="../" class="md-tabs__link">
           
   
   Advanced
@@ -2822,7 +2822,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../advanced/" class="md-nav__link ">
+            <a href="../" class="md-nav__link ">
               
   
   
@@ -5148,6 +5148,8 @@
       
         
       
+        
+      
     
     
     
@@ -5202,7 +5204,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../overview/" class="md-nav__link">
+      <a href="../../transport/overview/" class="md-nav__link">
         
   
   
@@ -5229,7 +5231,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../usb/" class="md-nav__link">
+      <a href="../../transport/usb/" class="md-nav__link">
         
   
   
@@ -5237,6 +5239,249 @@
     
   
   USB in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usb_inside/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  USB inside
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/rtt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  RTT in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/websocket/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WebSocket in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/udp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/byte_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Byte streams in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/keep_trying/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keep-trying connections in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../link_layer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The link layer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../link_sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Link sessions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../framer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer
 
     
   </span>
@@ -5272,7 +5517,7 @@
   <span class="md-ellipsis">
     
   
-  USB inside
+  Following a reboot
 
     
   </span>
@@ -5289,7 +5534,7 @@
   <span class="md-ellipsis">
     
   
-  USB inside
+  Following a reboot
 
     
   </span>
@@ -5315,10 +5560,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#device-layout" class="md-nav__link">
+  <a href="#the-same-serial-number-in-every-mode" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Device layout
+        The same serial number in every mode
       </span>
     </span>
   </a>
@@ -5326,10 +5571,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#device-identity-strings" class="md-nav__link">
+  <a href="#what-the-firmware-does" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Device identity strings
+        What the firmware does
       </span>
     </span>
   </a>
@@ -5337,38 +5582,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#framing" class="md-nav__link">
+  <a href="#what-the-host-does" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Framing
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Framing">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#frame-counter-diagnostic" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Frame counter (diagnostic)
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#nusb-transfer-queues" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        nusb transfer queues
+        What the host does
       </span>
     </span>
   </a>
@@ -5376,10 +5593,43 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#reconnection" class="md-nav__link">
+  <a href="#the-pieces-on-their-own" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Reconnection
+        The pieces on their own
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-the-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From the command line
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stm32-system-bootloader" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        STM32 system bootloader
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tests-without-hardware" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tests without hardware
       </span>
     </span>
   </a>
@@ -5402,222 +5652,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../rtt/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  RTT in depth
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../websocket/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  WebSocket in depth
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../udp/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  UDP in depth
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../byte_streams/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Byte streams in depth
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../keep_trying/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Keep-trying connections in depth
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_link/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Link layer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../ww_framer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Framer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../follow_reboot/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Following a reboot
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../tap/" class="md-nav__link">
         
   
@@ -5625,7 +5659,7 @@
   <span class="md-ellipsis">
     
   
-  The link tap
+  Capturing traffic
 
     
   </span>
@@ -5645,7 +5679,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../hub/" class="md-nav__link">
+      <a href="../../transport/hub/" class="md-nav__link">
         
   
   
@@ -7027,7 +7061,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_framer_wire/" class="md-nav__link">
+      <a href="../../transport/ww_framer_wire/" class="md-nav__link">
         
   
   
@@ -8602,10 +8636,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#device-layout" class="md-nav__link">
+  <a href="#the-same-serial-number-in-every-mode" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Device layout
+        The same serial number in every mode
       </span>
     </span>
   </a>
@@ -8613,10 +8647,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#device-identity-strings" class="md-nav__link">
+  <a href="#what-the-firmware-does" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Device identity strings
+        What the firmware does
       </span>
     </span>
   </a>
@@ -8624,38 +8658,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#framing" class="md-nav__link">
+  <a href="#what-the-host-does" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Framing
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Framing">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#frame-counter-diagnostic" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Frame counter (diagnostic)
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#nusb-transfer-queues" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        nusb transfer queues
+        What the host does
       </span>
     </span>
   </a>
@@ -8663,10 +8669,43 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#reconnection" class="md-nav__link">
+  <a href="#the-pieces-on-their-own" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Reconnection
+        The pieces on their own
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-the-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From the command line
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stm32-system-bootloader" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        STM32 system bootloader
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tests-without-hardware" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tests without hardware
       </span>
     </span>
   </a>
@@ -8730,7 +8769,7 @@
     
     
       <li class="md-path__item">
-        <a href="../../advanced/" class="md-path__link">
+        <a href="../" class="md-path__link">
           
   
   <span class="md-ellipsis">
@@ -8775,12 +8814,14 @@
       
         
       
+        
+      
     
     
     
     
       <li class="md-path__item">
-        <a href="../overview/" class="md-path__link">
+        <a href="../../transport/overview/" class="md-path__link">
           
   
   <span class="md-ellipsis">
@@ -8823,133 +8864,209 @@
   
 
 
-<h1 id="how-usb-works-inside">How USB works inside<a class="headerlink" href="#how-usb-works-inside" title="Permanent link">&para;</a></h1>
-<p>What the <a href="../usb/">USB</a> transport puts in the descriptors, how it frames messages and how the host keeps the bus
-busy. Read it to write a device without <code>wire_weaver_usb_embassy</code>, to tune throughput, or to debug enumeration.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a> application        wire_weaver_client                  device
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a> ───────────        ────────────────────────────        ──────────────────
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a> Request bytes ──► TxCore ──► ww_link msg ──► framer ──► OUT endpoint ──► embassy-usb
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a> Event bytes   ◄── RxCore ◄── ww_link msg ◄── framer ◄── IN endpoint  ◄── ...
-</span></code></pre></div>
-<p>The USB transport plugs into the generic event loop through a small message-level interface: it receives
-<code>(kind, bytes)</code> pairs from the tx side and hands decoded <code>(kind, bytes)</code> pairs to the rx side. Everything USB
-specific lives in the implementation of that interface.</p>
-<h2 id="device-layout">Device layout<a class="headerlink" href="#device-layout" title="Permanent link">&para;</a></h2>
-<p>Interface <code>0</code> with a pair of bulk (or interrupt) endpoints, <code>0x01</code> OUT and <code>0x81</code> IN; a vendor-specific class
-keeps the OS from attaching its own driver. Max packet size is read from the endpoint descriptor — 64 B on full
-speed, 512 B (Bulk) / 1024 B (Interrupt) on high speed — and used as the <a href="../ww_framer/">framer</a> frame size. Nothing
-else is assumed about the descriptor.</p>
-<p>TODO: Interrupt vs Bulk</p>
-<h2 id="device-identity-strings">Device identity strings<a class="headerlink" href="#device-identity-strings" title="Permanent link">&para;</a></h2>
-<p>Everything needed to tell devices apart is in string descriptors, which the OS reads during enumeration and
-exposes to anyone listing devices, so the host <strong>does not need to open a device</strong> to know what it is (on Linux,
-listing doesn't even need the udev rule):</p>
+<h1 id="following-a-reboot">Following a reboot<a class="headerlink" href="#following-a-reboot" title="Permanent link">&para;</a></h1>
+<p>A firmware update often leaves the work to the chip's boot <abbr title="read-only memory">ROM</abbr>. The app reboots into the <abbr title="read-only memory">ROM</abbr>'s bootloader, the host
+writes the new image, and the <abbr title="read-only memory">ROM</abbr> boots it. Nothing of WireWeaver runs in the bootloader, so the host must find the
+same board again after each reboot, speak the bootloader's protocol, and find the board once more when the new
+firmware is up. This chapter does that for the RP2350's BOOTSEL mode and for the STM32 system bootloader.</p>
+<p>The chapter uses the test crate <code>follow_reboot</code>, in <a aria-describedby="vz-card-file-tests-follow-reboot-src-tests-rs-899533" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-follow-reboot-src-tests-rs-899533" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/tests/follow_reboot/src/tests.rs"><code>tests/follow_reboot/src/tests.rs</code></a>. It runs the whole sequence
+on a simulated board, with no hardware.</p>
+<h2 id="the-same-serial-number-in-every-mode">The same serial number in every mode<a class="headerlink" href="#the-same-serial-number-in-every-mode" title="Permanent link">&para;</a></h2>
+<p>The host knows a board by its USB serial number, so the firmware reports the serial number the bootloader reports
+too. The sequence on an RP2350:</p>
 <table>
 <thead>
 <tr>
-<th>Descriptor</th>
-<th>Contents</th>
+<th>Step</th>
+<th>Runs</th>
+<th>Serial number</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Manufacturer (iManufacturer)</td>
-<td>Vendor name</td>
+<td>1</td>
+<td>The app, version 1, asked to reboot into its updater</td>
+<td>the chip id</td>
 </tr>
 <tr>
-<td>Product (iProduct)</td>
-<td>Device description, e.g. <code>Nucleo G0B1RE blinky</code></td>
+<td>2</td>
+<td>The boot <abbr title="read-only memory">ROM</abbr> in BOOTSEL mode: erase, write, verify, boot</td>
+<td>the chip id</td>
 </tr>
 <tr>
-<td>Serial (iSerialNumber)</td>
-<td>Unique serial number, e.g. <abbr title="microcontroller unit">MCU</abbr> UID</td>
-</tr>
-<tr>
-<td>WireWeaver interface (iInterface)</td>
-<td>API id: <code>ww:&lt;crate&gt;@&lt;version&gt; h=&lt;hash&gt;[ l=&lt;user label&gt;]</code></td>
+<td>3</td>
+<td>The app, version 2</td>
+<td>the chip id</td>
 </tr>
 </tbody>
 </table>
-<p>For example: <code>ww:blinky_api@0.1.0 h=042c28cc0c9da99b l=Nucleo on the desk</code>. <code>h=</code> is the first 8 bytes of the API
-hash without docs, the same one reported during link setup. <code>l=</code> is optional and always last, so the label may
-contain anything, including spaces. Unknown <code>key=value</code> fields are ignored by the parser, so more can be added
-later. See <code>wire_weaver::api_id</code> for the encoder and parser.</p>
-<p>The API id is an interface string rather than the product or serial string so that the product stays
-human-readable and the serial stays stable across firmware updates (Windows keys device instances by serial).
-Interface strings are available without opening the device on Linux (sysfs), macOS (IOKit) and Windows (for
-composite devices, which <code>usb_init()</code> always configures). The host falls back to the product string if no
-interface string is an API id.</p>
-<p>On the device, server codegen emits the <code>API_ID</code> constant, built entirely at compile time, and it is passed to
-<code>usb_init()</code>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">usb</span><span class="p">,</span><span class="w"> </span><span class="n">server</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">usb_init</span><span class="p">(</span><span class="n">driver</span><span class="p">,</span><span class="w"> </span><span class="n">buffers</span><span class="p">,</span><span class="w"> </span><span class="n">timings</span><span class="p">,</span><span class="w"> </span><span class="n">link_config</span><span class="p">,</span><span class="w"> </span><span class="n">server_impl</span><span class="p">::</span><span class="n">API_ID</span><span class="p">,</span><span class="w"> </span><span class="o">|</span><span class="n">config</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">config</span><span class="p">.</span><span class="n">product</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="s">&quot;Nucleo G0B1RE blinky&quot;</span><span class="p">);</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="n">config</span><span class="p">.</span><span class="n">serial_number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">embassy_stm32</span><span class="p">::</span><span class="n">uid</span><span class="p">::</span><span class="n">uid_hex</span><span class="p">());</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="p">});</span>
+<p>The RP2350's boot <abbr title="read-only memory">ROM</abbr> reports the chip's 64 bit id as 16 hex digits, high word first.
+<code>wire_weaver_client::follow::rp2350_serial(chip_id)</code> makes the same string on the host. Matching ignores case, as all
+device filters do.</p>
+<h2 id="what-the-firmware-does">What the firmware does<a class="headerlink" href="#what-the-firmware-does" title="Permanent link">&para;</a></h2>
+<p>The app implements <code>BootControl</code> of <a href="../../std_library/ww_dfu/">ww_dfu</a>, with <code>Role::App</code>, <code>Profile::InPlace</code> and
+<code>boot_control</code> in its offers. Its <code>reboot</code> handler of the test app records where to go:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">boot_reboot</span><span class="p">(</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="n">BlockingEventOut</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="n">into</span><span class="p">:</span><span class="w"> </span><span class="nc">BootTarget</span><span class="p">,</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RpcResult</span><span class="o">&lt;</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="n">Error</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">reboot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">into</span><span class="p">);</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="n">Ready</span><span class="p">(</span><span class="nb">Ok</span><span class="p">(()))</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A user label is only known at runtime (e.g., loaded from flash), <code>with_label</code> appends it into a buffer
-without any formatting, truncating it to the 126 UTF-16 characters a USB string descriptor can hold:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">static</span><span class="w"> </span><span class="n">API_ID_BUF</span><span class="p">:</span><span class="w"> </span><span class="nc">StaticCell</span><span class="o">&lt;</span><span class="p">[</span><span class="kt">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">126</span><span class="p">]</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">StaticCell</span><span class="p">::</span><span class="n">new</span><span class="p">();</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">api_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="n">api_id</span><span class="p">::</span><span class="n">with_label</span><span class="p">(</span><span class="n">server_impl</span><span class="p">::</span><span class="n">API_ID</span><span class="p">,</span><span class="w"> </span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="n">API_ID_BUF</span><span class="p">.</span><span class="n">init</span><span class="p">([</span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="mi">126</span><span class="p">]));</span>
+<p>The firmware replies first and reboots a few tens of milliseconds later, so the reply leaves. On an RP2350 it then
+calls the <abbr title="read-only memory">ROM</abbr>'s <code>reboot</code> into BOOTSEL. It must keep the PICOBOOT interface of BOOTSEL enabled: <code>picotool</code> and the
+host speak PICOBOOT to the boot <abbr title="read-only memory">ROM</abbr>.</p>
+<h2 id="what-the-host-does">What the host does<a class="headerlink" href="#what-the-host-does" title="Permanent link">&para;</a></h2>
+<p>The host asks the app to reboot and lets go of it:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">app</span><span class="p">.</span><span class="n">boot</span><span class="p">().</span><span class="n">reboot</span><span class="p">(</span><span class="n">BootTarget</span><span class="p">::</span><span class="n">Updater</span><span class="p">).</span><span class="n">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="n">unwrap</span><span class="p">();</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">drop</span><span class="p">(</span><span class="n">app</span><span class="p">);</span>
 </span></code></pre></div>
-<p>A changed label becomes visible after re-enumeration. The control buffer must hold the longest string
-descriptor (<code>2 + 2 * 126</code> bytes), <code>UsbBuffers</code> has 256 bytes for it.</p>
-<p>On the host, <code>DeviceInfo</code> (used for filtering and in <code>AmbiguousDeviceChoice</code> errors) is filled from these strings,
-so <code>.user_label_eq(..)</code> and <code>.implements_api(..)</code> filters work without opening devices.
-<code>wire_weaver_client::list_usb_devices()</code> lists all devices reporting an API id, the same as
-<a href="../usb/#host-side"><code>ww list</code></a>.</p>
-<h2 id="framing">Framing<a class="headerlink" href="#framing" title="Permanent link">&para;</a></h2>
-<p>Messages are packed into packets with <code>ww_framer</code> using <code>ww_link::UsbFraming</code>: <code>U2Head</code> (1–2 byte heads), no
-checksum, no tail, no frame prefix. Packet boundaries are significant: the framer relies on USB delivering each
-transfer as sent, and a short packet marks the end of a frame. USB already checks every packet with its own <abbr title="cyclic redundancy check">CRC</abbr>,
-retries a corrupted one and keeps them in order; a bulk endpoint doesn't lose packets within a session either (a full
-host just NAKs). What can still be stale is on the device side after a reconnect: a packet already armed in the IN
-endpoint for the previous host, and the rest of a split message half sent to it. The <a href="../ww_link/#setup-token">setup token</a>
-removes those: the host drops everything before the <code>DeviceInfo</code> carrying its token, and the device starts its reply in
-a fresh frame. A split message that lost a piece anyway is still dropped by the framer from the remaining lengths in
-its heads.</p>
-<h3 id="frame-counter-diagnostic">Frame counter (diagnostic)<a class="headerlink" href="#frame-counter-diagnostic" title="Permanent link">&para;</a></h3>
-<p>Built with the <code>seq-prefix</code> feature of <code>wire_weaver_usb_embassy</code>, a device puts a one-byte <code>SeqPrefix</code> (frame counter
-mod 16, session epoch mod 4) at the start of every packet (<code>ww_link::UsbSeqFraming</code>) and says so in its interface
-protocol: <code>0x38</code> instead of <code>0x37</code>. The host picks the same framing from it when it opens the interface, so the two
-can't disagree. Lost, duplicated or reordered packets then show up in the <a href="../tap/">link tap</a>'s statistics (a working USB stack
-has none); it costs one byte per packet. <code>in_process::usb_device_framed::&lt;UsbSeqFraming&gt;</code> simulates such a device.</p>
-<p>Small requests are accumulated for the window the device asks for in <code>DeviceInfo</code> (typically a few hundred µs)
-and flushed as one packet; control messages (link setup, ping, disconnect) are flushed immediately.</p>
-<h2 id="nusb-transfer-queues">nusb transfer queues<a class="headerlink" href="#nusb-transfer-queues" title="Permanent link">&para;</a></h2>
-<p>USB transfers are fire-and-forget: the host submits a buffer and gets a completion later. To keep the bus busy,
-several transfers must be <strong>in flight at once</strong>, especially for IN where the host has to be listening before the
-device can push anything. The transport keeps two independent queues, each driven by a small task that submits
-buffers and forwards completions over a channel:</p>
+<p>Then one call follows the board through the update:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">image</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Image</span><span class="p">::</span><span class="n">from_uf2</span><span class="p">(</span><span class="o">&amp;</span><span class="n">uf2</span><span class="p">(</span><span class="o">&amp;</span><span class="n">app_image</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">30_000</span><span class="p">)),</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="n">family</span><span class="p">::</span><span class="n">RP2350_ARM_S</span><span class="p">]).</span><span class="n">unwrap</span><span class="p">();</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">image</span><span class="p">.</span><span class="n">len</span><span class="p">(),</span><span class="w"> </span><span class="mi">30_000</span><span class="p">);</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">stages</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[];</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">opener</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bus</span><span class="p">.</span><span class="n">clone</span><span class="p">();</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">back</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">follow</span><span class="p">::</span><span class="n">rp2_update_with</span><span class="p">(</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="o">&amp;</span><span class="n">Follow</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">serial</span><span class="p">),</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">bus</span><span class="p">,</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="o">|</span><span class="n">info</span><span class="o">|</span><span class="w"> </span><span class="n">opener</span><span class="p">.</span><span class="n">open</span><span class="p">(</span><span class="n">info</span><span class="p">),</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="o">&amp;</span><span class="n">image</span><span class="p">,</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="o">|</span><span class="n">stage</span><span class="p">:</span><span class="w"> </span><span class="nc">Stage</span><span class="p">,</span><span class="w"> </span><span class="n">done</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">done</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">            </span><span class="n">stages</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">stage</span><span class="p">);</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="n">Timeouts</span><span class="p">::</span><span class="n">default</span><span class="p">(),</span>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="p">)</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">.</span><span class="k">await</span>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="p">.</span><span class="n">unwrap</span><span class="p">();</span>
+</span></code></pre></div>
+<p><code>rp2_update_with</code> takes the bus to watch and the opener of the PICOBOOT interface, here the simulated ones. On real
+USB, <code>follow::rp2_update(&amp;serial, &amp;image, &amp;mut progress)</code> does the same. Both need the <code>picoboot</code> feature of
+<code>wire_weaver_client</code>, which is off by default: most hosts never flash a boot <abbr title="read-only memory">ROM</abbr>.</p>
+<p>The call waits up to 10 s for the board in BOOTSEL mode with the serial number, then erases, writes and verifies the
+image. It boots the image as <code>picotool load -x</code> does, and waits up to 10 s for a WireWeaver device with the same
+serial number. It returns that device's <a aria-describedby="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/wire_weaver_client/src/device_info.rs#L11-L24"><code>wire_weaver_client::DeviceInfo</code></a>. A timeout says what was there instead, for example the old
+app, still running because it ignored the reboot request.</p>
+<p>The image comes from a UF2 file, from an <abbr title="Executable and Linkable Format">ELF</abbr> file straight from <code>cargo build</code>, or from raw bytes at an address
+(<code>Image::from_uf2</code>, <code>from_elf</code>, <code>from_bin</code>).</p>
+<h2 id="the-pieces-on-their-own">The pieces on their own<a class="headerlink" href="#the-pieces-on-their-own" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
-<th>Direction</th>
-<th>In flight</th>
-<th>Purpose</th>
+<th>Piece</th>
+<th>Does</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>IN (rx)</td>
-<td>64</td>
-<td>Pre-submitted read buffers; the device can burst up to 64 packets before the host must catch up.</td>
+<td><code>follow::Follow</code></td>
+<td>Waits on a bus for a serial number: <code>gone()</code> until the board left, <code>back_in_bootsel()</code>, <code>back_in_wire_weaver()</code>.</td>
 </tr>
 <tr>
-<td>OUT (tx)</td>
-<td>4</td>
-<td>A small pool of write buffers; a write waits for a completion when all four are on the wire.</td>
+<td><code>follow::UsbBus</code></td>
+<td>The bus of real USB devices.</td>
+</tr>
+<tr>
+<td><code>follow::Found</code></td>
+<td>What came back: <code>WireWeaver</code>, <code>RpBootsel</code> or <code>Other</code>.</td>
+</tr>
+<tr>
+<td><code>wire_weaver_client::ww_picoboot</code></td>
+<td>The PICOBOOT host alone: <code>flash</code>, <code>read</code>, <code>write</code>, <code>chip_id</code>, <code>reboot2</code>.</td>
 </tr>
 </tbody>
 </table>
-<p>Buffers are allocated once through nusb (so they can be <abbr title="direct memory access">DMA</abbr>-friendly where the platform supports it) and recycled:
-a completed IN buffer is resubmitted right after its payload is staged into the framer; a completed OUT buffer goes
-back into the pool. There are no timeouts on individual transfers — a device that stops responding is detected by
-the link-level peer timeout (10 s without any message), which keeps a device that is legitimately busy for a
-moment (flash erase, say) from being cut off.</p>
-<h2 id="reconnection">Reconnection<a class="headerlink" href="#reconnection" title="Permanent link">&para;</a></h2>
-<p>On any exit path the host sends <code>Disconnect</code> when it can, waits a few milliseconds for the transfer to leave, and
-releases the interface. Outstanding requests complete with <code>Disconnected</code>; stream subscriptions can be kept
-(<code>DisconnectKeepStreams</code>) and resume on the next connection, which may be to a different device or transport.</p>
+<p><code>gone()</code> matters when a board reboots into the same kind of firmware: the host must see it leave before it can tell
+the new run from the old one. <code>ww_picoboot</code> is the crate <a href="https://github.com/vhrdtech/picoboot_host">picoboot_host</a>,
+pure Rust over nusb, with no WireWeaver dependency.</p>
+<h2 id="from-the-command-line">From the command line<a class="headerlink" href="#from-the-command-line" title="Permanent link">&para;</a></h2>
+<p><code>ww dfu rp</code> does the same from a shell. <code>-s</code> selects the board by its serial number, as for every <code>ww</code> command; a
+part of it is enough when only one board matches.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ww dfu rp list</code></td>
+<td>Lists boot ROMs in BOOTSEL mode with their serial numbers.</td>
+</tr>
+<tr>
+<td><code>ww dfu rp info -s E661</code></td>
+<td>Reads the chip id over PICOBOOT.</td>
+</tr>
+<tr>
+<td><code>ww dfu rp flash app.uf2 -s E661</code></td>
+<td>Erases, writes, verifies and boots the image.</td>
+</tr>
+<tr>
+<td><code>ww dfu rp flash app.elf -s E661640843522C2F --follow</code></td>
+<td>Reboots the running app into BOOTSEL first, then flashes and waits for the app.</td>
+</tr>
+<tr>
+<td><code>ww dfu rp reboot -s E661 --bootsel</code></td>
+<td>Reboots the board.</td>
+</tr>
+</tbody>
+</table>
+<p><code>--follow</code> needs the full serial number, and checks the board's reworks against the image before it writes, as
+<a href="../../cli_reference/#checking-the-boards-reworks"><code>ww dfu</code></a> explains. On Linux the boot <abbr title="read-only memory">ROM</abbr>, <code>2e8a:000f</code>, needs a
+udev rule for access without root, as for <code>picotool</code>.</p>
+<h2 id="stm32-system-bootloader">STM32 system bootloader<a class="headerlink" href="#stm32-system-bootloader" title="Permanent link">&para;</a></h2>
+<p>The same sequence works with the <abbr title="read-only memory">ROM</abbr> bootloader of an STM32 (CLT-34 stm32-rom-dfu). The app replies to
+<code>reboot(Updater)</code>, sets what the chip needs to enter the bootloader, and resets. On the H72x that is a magic value in
+a backup register, checked first thing after reset. The bootloader enumerates as <code>0483:df11</code> and speaks <abbr title="device firmware update">DFU</abbr> with ST's
+DfuSe extension; it doesn't work under read protection level 1.</p>
+<p>The firmware reports the serial number the bootloader forms from the chip's unique id.
+<code>follow::stm32_serial([uid0, uid1, uid2])</code> makes that string on the host; it has not been compared with a real H72x
+yet, and <code>ww dfu stm32 list</code> shows the real one.</p>
+<p>On the host, <code>follow::stm32_dfu_update(&amp;serial, &amp;image, None, &amp;mut progress)</code> follows the board, with the <code>stm32_dfu</code>
+feature of <code>wire_weaver_client</code>. <code>ww dfu stm32</code> has the same commands as <code>ww dfu rp</code>, and <code>read</code> and <code>erase</code> besides.
+The sector sizes come from the device's own memory layout, so one tool fits every STM32 family.</p>
+<h2 id="tests-without-hardware">Tests without hardware<a class="headerlink" href="#tests-without-hardware" title="Permanent link">&para;</a></h2>
+<p><code>ww_picoboot::sim::SimRp2350</code> simulates the boot <abbr title="read-only memory">ROM</abbr> at the level of PICOBOOT's USB transfers, with flash that only
+clears bits when written. <code>ww_stm32_dfu::sim::SimStm32Dfu</code> simulates the STM32 bootloader at the level of its control
+requests. <code>tests/follow_reboot</code> puts each under a simulated board whose app boots from that flash, and runs the whole
+sequence: version 1, reboot, the bootloader under the same serial number, version 2 written, version 2 runs.</p>
+<p>Only hardware shows the real enumeration times, the <abbr title="read-only memory">ROM</abbr>'s exact serial number strings, and the drivers of Windows and
+macOS.</p>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-follow-reboot-src-tests-rs-899533" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/tests/follow_reboot/src/tests.rs">tests/follow_reboot/src/tests.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">Duration</span><span class="p">;</span>
+
+<span class="k">use</span><span class="w"> </span><span class="n">follow_reboot_api</span><span class="p">::</span><span class="n">BootTarget</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::</span><span class="n">follow</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">Follow</span><span class="p">,</span><span class="w"> </span><span class="n">FollowError</span><span class="p">,</span><span class="w"> </span><span class="n">Timeouts</span><span class="p">};</span>
+<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::{</span><span class="n">ClientConfig</span><span class="p">,</span><span class="w"> </span><span class="n">Commander</span><span class="p">,</span><span class="w"> </span><span class="n">WwClient</span><span class="p">};</span>
+<span class="k">use</span><span class="w"> </span><span class="n">ww_picoboot</span><span class="p">::</span><span class="n">image</span><span class="p">::</span><span class="n">family</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">ww_picoboot</span><span class="p">::</span><span class="n">proto</span><span class="p">::{</span><span class="n">FLASH_BASE</span><span class="p">,</span><span class="w"> </span><span class="n">REBOOT2_TYPE_FLASH_UPDATE</span><span class="p">,</span><span class="w"> </span><span class="n">REBOOT2_TYPE_MASK</span><span class="p">};</span>
+<span class="k">use</span><span class="w"> </span><span class="n">ww_picoboot</span><span class="p">::{</span><span class="n">Image</span><span class="p">,</span><span class="w"> </span><span class="n">Stage</span><span class="p">};</span>
+
+<span class="k">use</span><span class="w"> </span><span class="k">crate</span><span class="p">::{</span><span class="n">Mode</span><span class="p">,</span><span class="w"> </span><span class="n">Report</span><span class="p">,</span><span class="w"> </span><span class="n">app_image</span><span class="p">};</span>
+
+<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">LeanAppClient</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">cmd</span><span class="p">:</span><span class="w"> </span><span class="nc">Commander</span><span class="p">,</span>
+<span class="p">}</span>
+
+<span class="k">impl</span><span class="w"> </span><span class="n">WwClient</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">LeanAppClient</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div></div><div class="vz-card-more">320 more lines in the source</div><div class="vz-card-where">tests/follow_reboot/src/tests.rs:1-336</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/tests/follow_reboot/src/tests.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/wire_weaver_client/src/device_info.rs#L11-L24">struct wire_weaver_client::DeviceInfo</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DeviceInfo</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="sd">/// Where the device is connected, e.g. `usb 3-1.2 c0de:cafe`.</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">location</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">manufacturer</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
+<span class="w">    </span><span class="sd">/// Device description.</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">product</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">serials</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;</span><span class="p">,</span>
+<span class="w">    </span><span class="sd">/// User assigned label, empty if not set.</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">user_label</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
+<span class="w">    </span><span class="sd">/// API implemented by the device, if it reports one (see [wire_weaver::api_id]).</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">api</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">ApiInfo</span><span class="o">&gt;</span><span class="p">,</span>
+<span class="w">    </span><span class="sd">/// Bus, port chain and VID:PID for USB devices.</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">usb</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">UsbLocation</span><span class="o">&gt;</span><span class="p">,</span>
+<span class="p">}</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Device information available without opening it (e.g., from USB string descriptors).</p></div><div class="vz-card-where">wire_weaver_client/src/device_info.rs:11</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/wire_weaver_client/src/device_info.rs#L11-L24">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/wire_weaver_client/src/device_info.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -8993,7 +9110,7 @@ releases the interface. Outstanding requests complete with <code>Disconnected</c
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../usb/" class="md-footer__link md-footer__link--prev" aria-label="Previous: USB in depth">
+          <a href="../framer/" class="md-footer__link md-footer__link--prev" aria-label="Previous: The framer">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -9003,20 +9120,20 @@ releases the interface. Outstanding requests complete with <code>Disconnected</c
                 Previous
               </span>
               <div class="md-ellipsis">
-                USB in depth
+                The framer
               </div>
             </div>
           </a>
         
         
           
-          <a href="../rtt/" class="md-footer__link md-footer__link--next" aria-label="Next: RTT in depth">
+          <a href="../tap/" class="md-footer__link md-footer__link--next" aria-label="Next: Capturing traffic">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                RTT in depth
+                Capturing traffic
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -9042,7 +9159,7 @@ releases the interface. Outstanding requests complete with <code>Disconnected</c
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795930677">wire_weaver 0.6.0 · a57969f · built 2026-11-29 05:37 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795931840">wire_weaver 0.6.0 · 84d9844 · built 2026-11-29 05:57 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

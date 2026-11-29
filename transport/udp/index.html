@@ -5148,6 +5148,8 @@
       
         
       
+        
+      
     
     
     
@@ -5256,7 +5258,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../usb_internals/" class="md-nav__link">
+      <a href="../../advanced/usb_inside/" class="md-nav__link">
         
   
   
@@ -5537,14 +5539,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_link/" class="md-nav__link">
+      <a href="../../advanced/link_layer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link layer
+  The link layer
 
     
   </span>
@@ -5564,14 +5566,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_framer/" class="md-nav__link">
+      <a href="../../advanced/link_sessions/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Framer
+  Link sessions
 
     
   </span>
@@ -5591,7 +5593,34 @@
   
   
     <li class="md-nav__item">
-      <a href="../follow_reboot/" class="md-nav__link">
+      <a href="../../advanced/framer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/follow_reboot/" class="md-nav__link">
         
   
   
@@ -5618,14 +5647,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../tap/" class="md-nav__link">
+      <a href="../../advanced/tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link tap
+  Capturing traffic
 
     
   </span>
@@ -8775,6 +8804,8 @@
       
         
       
+        
+      
     
     
     
@@ -8836,7 +8867,7 @@ devices, where a lost stream event now and then is better than a stall while TCP
 </span></code></pre></div>
 <p>Host names are resolved when connecting (<code>my-device.local:9000</code>), the first address is used. IPv6 works too
 (<code>[fe80::1%2]:9000</code>).</p>
-<p>Everything above the medium is the same as with <a href="../usb/">USB</a> or <a href="../websocket/">WebSocket</a>: <a href="../ww_link/">link setup</a>,
+<p>Everything above the medium is the same as with <a href="../usb/">USB</a> or <a href="../websocket/">WebSocket</a>: <a href="../../advanced/link_layer/">link setup</a>,
 version check, introspection, pings, timeouts, streams. There is no discovery, so device filters (serial, label, ...)
 are not checked before connecting.</p>
 <p>The host socket is connected to the device address: datagrams from anyone else are dropped by the OS, and if nothing
@@ -8845,7 +8876,7 @@ link setup retries.</p>
 <h2 id="device-side">Device side<a class="headerlink" href="#device-side" title="Permanent link">&para;</a></h2>
 <p>The <code>udp</code> feature of <code>ww_device</code> is the device end: <code>ww_device::udp::UdpSink</code> / <code>UdpSource</code> send and receive
 datagrams on any <code>DatagramSocket</code> (receive from anyone, send to an address), and <code>FramedTx</code> / <code>FramedRx</code> do the
-framing on top, as over USB. They run the same <a href="../ww_link/#how-the-device-runs-it">Server</a> loop. The <code>embassy-net</code>
+framing on top, as over USB. They run the same <a href="../../advanced/link_sessions/#how-the-device-runs-a-session">Server</a> loop. The <code>embassy-net</code>
 feature adds <code>EmbassyNetUdpSocket</code> on an <code>embassy-net</code> UDP socket, and <code>udp_server()</code> puts it all together:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">UdpSocket</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">stack</span><span class="p">,</span><span class="w"> </span><span class="n">rx_meta</span><span class="p">,</span><span class="w"> </span><span class="n">rx_buf</span><span class="p">,</span><span class="w"> </span><span class="n">tx_meta</span><span class="p">,</span><span class="w"> </span><span class="n">tx_buf</span><span class="p">);</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">EmbassyNetUdpSocket</span><span class="p">::</span><span class="n">bind</span><span class="p">(</span><span class="n">socket</span><span class="p">,</span><span class="w"> </span><span class="mi">9000</span><span class="p">).</span><span class="n">unwrap</span><span class="p">();</span>
@@ -8860,7 +8891,7 @@ table. Each slot has its own <code>UdpSink</code> / <code>UdpSource</code>, fram
 its own pings, peer timeout and <code>LinkEvent</code>s:</p>
 <ul>
 <li>a host gets a slot when it starts link setup: its datagram is a <code>Nop</code> first or the
-  <a href="../ww_link/#the-frozen-hello">frozen hello</a>, which the host sends alone before anything else. That slot's server
+  <a href="../../advanced/link_sessions/#the-hello">frozen hello</a>, which the host sends alone before anything else. That slot's server
   reports <code>LinkEvent::Down(DownReason::Transport)</code> if it served another host, starts over and handles the datagram
   that started it, so the new host connects without waiting for a retry;</li>
 <li>datagrams from a host without a slot are dropped;</li>
@@ -8869,7 +8900,7 @@ its own pings, peer timeout and <code>LinkEvent</code>s:</p>
   a USB device.</li>
 </ul>
 <p>A firmware runs one server per slot for good and selects on all of their <code>wait()</code>s, passing the same backend to
-<code>handle()</code>, as with <a href="../ww_link/#how-the-device-runs-it">several media</a>:</p>
+<code>handle()</code>, as with <a href="../../advanced/link_sessions/#how-the-device-runs-a-session">several media</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">static</span><span class="w"> </span><span class="n">PEERS</span><span class="p">:</span><span class="w"> </span><span class="nc">StaticCell</span><span class="o">&lt;</span><span class="n">UdpPeers</span><span class="o">&lt;</span><span class="n">EmbassyNetUdpSocket</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">StaticCell</span><span class="p">::</span><span class="n">new</span><span class="p">();</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">peers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;*</span><span class="n">PEERS</span><span class="p">.</span><span class="n">init</span><span class="p">(</span><span class="n">UdpPeers</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">socket</span><span class="p">));</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">udp_server</span><span class="p">(</span><span class="n">link_config</span><span class="p">.</span><span class="n">clone</span><span class="p">(),</span><span class="w"> </span><span class="n">peers</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">EmbassyClock</span><span class="p">,</span><span class="w"> </span><span class="n">BUFFERS_A</span><span class="p">.</span><span class="n">init</span><span class="p">(</span><span class="n">UdpBuffers</span><span class="p">::</span><span class="n">new</span><span class="p">()));</span>
@@ -8966,7 +8997,7 @@ then blink from the host with <code>cargo run -p blinky --features udp --example
 <li>a lost request (or its reply) times out, as a request to a busy device would;</li>
 <li>a lost stream event is gone;</li>
 <li>every datagram starts with a frame counter: a duplicated datagram, one that comes late (after a later one), or one
-  from the previous session is dropped, a gap is counted as lost (the <a href="../tap/">link tap</a>'s statistics); the counter has 4 bits,
+  from the previous session is dropped, a gap is counted as lost (the <a href="../../advanced/tap/">link tap</a>'s statistics); the counter has 4 bits,
   so a datagram held back by more than 8 later ones is taken as new, and up to 8 datagrams after it are dropped as
   late (TR-33);</li>
 <li>a message split across datagrams is dropped if any piece of it is lost, the framer detects it from the frame counter,
@@ -8980,16 +9011,16 @@ then blink from the host with <code>cargo run -p blinky --features udp --example
 device can run TCP. Changes that add up (a pointer, a scroll wheel) go as <a href="../../api/totals/">running totals</a>: a lost write
 loses nothing.</p>
 <h2 id="wire-format">Wire format<a class="headerlink" href="#wire-format" title="Permanent link">&para;</a></h2>
-<p>Each datagram is one <a href="../ww_framer/">ww_framer</a> frame, with <code>ww_link::UdpFraming</code>: a one-byte
-<a href="../ww_framer/#frame-prefix">frame prefix</a> (<code>UdpPrefix</code>, <code>SeqPrefix</code>: frame counter mod 16 and session epoch mod 4),
+<p>Each datagram is one <a href="../../advanced/framer/">ww_framer</a> frame, with <code>ww_link::UdpFraming</code>: a one-byte
+<a href="../../advanced/framer/#frame-prefix">frame prefix</a> (<code>UdpPrefix</code>, <code>SeqPrefix</code>: frame counter mod 16 and session epoch mod 4),
 then the messages with <code>UdpHead</code> (<code>U2Head</code>) heads and <code>UdpChecksum</code>, a <abbr title="cyclic redundancy check">CRC</abbr>-32/ISO-HDLC (the <abbr title="cyclic redundancy check">CRC</abbr>-32 of zip and
 Ethernet, <code>ww_crc</code>'s <code>CRC32_ISO_HDLC</code>) after every message, covering the prefix, the head and the message, and <code>UdpTail</code>
 (none). Same as over USB, small messages accumulated by the event loop share a datagram and big ones are split across
 several. Byte examples are on <a href="../ww_framer_wire/#with-a-crc-32-on-every-message-udp">framer wire format</a>. The hello is
 the one datagram outside the framer: no frame prefix, its own <abbr title="cyclic redundancy check">CRC</abbr>, and it is not counted
-(<a href="../ww_link/#the-frozen-hello">the frozen hello</a>).</p>
+(<a href="../../advanced/link_sessions/#the-hello">the frozen hello</a>).</p>
 <p>The device starts a new session of its framer on every hello (the epoch goes up), and the host drops
-everything before the device's hello with its <a href="../ww_link/#setup-token">setup token</a>. A datagram only starts link setup
+everything before the device's hello with its <a href="../../advanced/link_sessions/#setup-token">setup token</a>. A datagram only starts link setup
 (and takes the device over from another host) when its <abbr title="cyclic redundancy check">CRC</abbr> is good.</p>
 <p>The host sends datagrams of at most <code>ww_link::UDP_MAX_DATAGRAM_LEN</code> (1452 B: Ethernet <abbr title="maximum transmission unit">MTU</abbr> minus IPv6 and UDP headers,
 so that nothing is fragmented over IPv4 or IPv6), the device must be able to receive datagrams of this size. The
@@ -9086,7 +9117,7 @@ host accepts datagrams of any size, the device picks its own frame size.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795930677">wire_weaver 0.6.0 · a57969f · built 2026-11-29 05:37 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795931840">wire_weaver 0.6.0 · 84d9844 · built 2026-11-29 05:57 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

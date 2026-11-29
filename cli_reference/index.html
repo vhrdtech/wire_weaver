@@ -5120,6 +5120,8 @@
       
         
       
+        
+      
     
     
     
@@ -5225,7 +5227,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/usb_internals/" class="md-nav__link">
+      <a href="../advanced/usb_inside/" class="md-nav__link">
         
   
   
@@ -5387,14 +5389,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/ww_link/" class="md-nav__link">
+      <a href="../advanced/link_layer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link layer
+  The link layer
 
     
   </span>
@@ -5414,14 +5416,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/ww_framer/" class="md-nav__link">
+      <a href="../advanced/link_sessions/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Framer
+  Link sessions
 
     
   </span>
@@ -5441,7 +5443,34 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/follow_reboot/" class="md-nav__link">
+      <a href="../advanced/framer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/follow_reboot/" class="md-nav__link">
         
   
   
@@ -5468,14 +5497,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/tap/" class="md-nav__link">
+      <a href="../advanced/tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link tap
+  Capturing traffic
 
     
   </span>
@@ -9640,7 +9669,7 @@ the tree shows how far it got and where it stopped.</p>
 <li><code>rx_speed</code>: device → host, the device answers each request with 64 messages (at most 2 requests in
    flight); gaps in their numbering are lost.</li>
 </ol>
-<p>The device's link layer answers (<code>Loopback</code> in <a href="../transport/ww_link/">ww_link</a>), so this works with any device,
+<p>The device's link layer answers (<code>Loopback</code> in <a href="../advanced/link_layer/">ww_link</a>), so this works with any device,
 whatever its API, without downloading its introspection. The command exits with an error when anything was lost or
 corrupted, or when the device stopped answering (3 timeouts in a row). The numbers above are defaults of the tuning
 options in the table below (<code>--help</code> lists them under "Test tuning"), e.g. for a slow transport or a device with
@@ -9898,7 +9927,7 @@ works straight from <code>cargo build</code>, no <code>objcopy</code>/<code>elf2
 is taken by its <code>PT_LOAD</code> segments' physical (flash) address; a segment that isn't in flash (a RAM-only image) is
 an error.</p>
 <p><code>--serial</code> selects the device as for other commands; part of it is enough when only one matches, <code>--wait</code> and
-<code>--follow</code> need the full one. See <a href="../transport/follow_reboot/">following a reboot</a>.</p>
+<code>--follow</code> need the full one. See <a href="../advanced/follow_reboot/">following a reboot</a>.</p>
 <h4 id="checking-the-boards-reworks">Checking the board's reworks<a class="headerlink" href="#checking-the-boards-reworks" title="Permanent link">&para;</a></h4>
 <p>A firmware never runs a board with a rework it doesn't know: it refuses to boot, blinks an error code and goes back
 to its <abbr title="read-only memory">ROM</abbr> bootloader (<a href="../std_library/ww_board_info/#the-rework-guard">the rework guard</a>, STD-101). So <code>ww dfu rp
@@ -9951,7 +9980,7 @@ bootloader, and to follow it back into the new firmware.</p>
 </span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a>ww<span class="w"> </span>dfu<span class="w"> </span>stm32<span class="w"> </span>erase<span class="w"> </span>--sectors<span class="w"> </span><span class="m">3</span>..<span class="o">=</span><span class="m">5</span><span class="w"> </span>-s<span class="w"> </span>3A0B<span class="w">        </span><span class="c1"># sectors by index (A..B excludes B, A..=B includes it)</span>
 </span></code></pre></div>
 <p>All options, and what the firmware does before the reboot:
-<a href="../transport/follow_reboot/#stm32-system-bootloader-rom-dfu">STM32 system bootloader</a>. <code>flash</code> checks the board's
+<a href="../advanced/follow_reboot/#stm32-system-bootloader">STM32 system bootloader</a>. <code>flash</code> checks the board's
 reworks against the image in the bootloader first, with the same <code>--allow-unknown-reworks</code>, <code>--yes</code> and <code>--board</code> as
 <a href="#checking-the-boards-reworks"><code>ww dfu rp flash</code></a>.</p>
 <h2 id="ww-counters"><code>ww counters</code><a class="headerlink" href="#ww-counters" title="Permanent link">&para;</a></h2>
@@ -10217,7 +10246,7 @@ version, no <abbr title="Executable and Linkable Format">ELF</abbr> needed).</p>
 </span><span id="__span-26-8"><a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a>Label      &quot;bench 2&quot; (kept over power cycles)
 </span><span id="__span-26-9"><a id="__codelineno-26-9" name="__codelineno-26-9" href="#__codelineno-26-9"></a>Last reset Panic, crash data 2 boots old, boot 3 since cleared, ran 2.5 s
 </span></code></pre></div>
-<p><code>API</code>'s crate version is for display; <code>wire w2.3</code> (<a href="../std_library/ww_version/"><code>WireVersion</code></a>) is what link setup and <code>#[since]</code> decide on. <code>Hello</code> is the per-layer generations (<a href="../transport/ww_link/#the-frozen-hello">framer, link, shrink_wrap,
+<p><code>API</code>'s crate version is for display; <code>wire w2.3</code> (<a href="../std_library/ww_version/"><code>WireVersion</code></a>) is what link setup and <code>#[since]</code> decide on. <code>Hello</code> is the per-layer generations (<a href="../advanced/link_sessions/#the-hello">framer, link, shrink_wrap,
 API model</a>) this connection agreed on; a device without a wire version omits
 the <code>(wire ..)</code> part.</p>
 <table>
@@ -10732,7 +10761,7 @@ is. <code>--json</code> output is not affected: JSON's own string escaping alrea
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795930677">wire_weaver 0.6.0 · a57969f · built 2026-11-29 05:37 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795931840">wire_weaver 0.6.0 · 84d9844 · built 2026-11-29 05:57 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

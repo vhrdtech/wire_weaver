@@ -5148,6 +5148,8 @@
       
         
       
+        
+      
     
     
     
@@ -5347,7 +5349,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../usb_internals/" class="md-nav__link">
+      <a href="../../advanced/usb_inside/" class="md-nav__link">
         
   
   
@@ -5509,14 +5511,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_link/" class="md-nav__link">
+      <a href="../../advanced/link_layer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link layer
+  The link layer
 
     
   </span>
@@ -5536,14 +5538,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_framer/" class="md-nav__link">
+      <a href="../../advanced/link_sessions/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Framer
+  Link sessions
 
     
   </span>
@@ -5563,7 +5565,34 @@
   
   
     <li class="md-nav__item">
-      <a href="../follow_reboot/" class="md-nav__link">
+      <a href="../../advanced/framer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/follow_reboot/" class="md-nav__link">
         
   
   
@@ -5590,14 +5619,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../tap/" class="md-nav__link">
+      <a href="../../advanced/tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link tap
+  Capturing traffic
 
     
   </span>
@@ -8719,6 +8748,8 @@
       
         
       
+        
+      
     
     
     
@@ -8875,8 +8906,8 @@ with the generated async or blocking client or <code>DynClient</code> (<code>--c
 It runs a new process with an empty cache, then one with the machine's own: the first round of each is a cold
 connect, later rounds are warm.</p>
 <h2 id="how-the-layers-fit">How the layers fit<a class="headerlink" href="#how-the-layers-fit" title="Permanent link">&para;</a></h2>
-<p>Messages from the generated code are packed into frames by the <a href="../ww_framer/">framer</a>: many small messages share
-one USB packet or UDP datagram, a big one is split across several. The <a href="../ww_link/">link layer</a> on top of it sets up
+<p>Messages from the generated code are packed into frames by the <a href="../../advanced/framer/">framer</a>: many small messages share
+one USB packet or UDP datagram, a big one is split across several. The <a href="../../advanced/link_layer/">link layer</a> on top of it sets up
 the session (versions, buffer sizes), keeps it alive with pings and ends it with a reason; it also has the device's
 event loop. WebSocket and in-process connections carry whole messages and skip the framer (the simulated USB device
 of <code>in_process::usb_device</code> keeps it, to test exactly what goes over USB).</p>
@@ -8972,7 +9003,7 @@ of <code>in_process::usb_device</code> keeps it, to test exactly what goes over 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795930677">wire_weaver 0.6.0 · a57969f · built 2026-11-29 05:37 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795931840">wire_weaver 0.6.0 · 84d9844 · built 2026-11-29 05:57 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

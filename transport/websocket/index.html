@@ -5148,6 +5148,8 @@
       
         
       
+        
+      
     
     
     
@@ -5256,7 +5258,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../usb_internals/" class="md-nav__link">
+      <a href="../../advanced/usb_inside/" class="md-nav__link">
         
   
   
@@ -5531,14 +5533,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_link/" class="md-nav__link">
+      <a href="../../advanced/link_layer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link layer
+  The link layer
 
     
   </span>
@@ -5558,14 +5560,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_framer/" class="md-nav__link">
+      <a href="../../advanced/link_sessions/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Framer
+  Link sessions
 
     
   </span>
@@ -5585,7 +5587,34 @@
   
   
     <li class="md-nav__item">
-      <a href="../follow_reboot/" class="md-nav__link">
+      <a href="../../advanced/framer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/follow_reboot/" class="md-nav__link">
         
   
   
@@ -5612,14 +5641,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../tap/" class="md-nav__link">
+      <a href="../../advanced/tap/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  The link tap
+  Capturing traffic
 
     
   </span>
@@ -8763,6 +8792,8 @@
       
         
       
+        
+      
     
     
     
@@ -8823,7 +8854,7 @@ or a gateway in front of devices on other media.</p>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p">.</span><span class="n">connect</span><span class="p">()</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p>Everything above the medium is the same as with <a href="../usb/">USB</a> or <a href="../rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a>: <a href="../ww_link/">link setup</a>, version
+<p>Everything above the medium is the same as with <a href="../usb/">USB</a> or <a href="../rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a>: <a href="../../advanced/link_layer/">link setup</a>, version
 check, introspection, pings, timeouts, streams. The client takes a URL: it doesn't browse for
 <a href="#announcing-on-the-lan">announced servers</a> yet, so device filters (serial, label, ...) are not checked before
 connecting, and only plain <code>ws://</code> is supported, no <code>wss://</code>.</p>
@@ -8832,7 +8863,7 @@ that connects when the device comes up and again whenever the link goes (<a href
 <h2 id="device-side">Device side<a class="headerlink" href="#device-side" title="Permanent link">&para;</a></h2>
 <p>The <code>ws</code> feature of <code>ww_device</code> is the device end: <code>ww_device::ws::WsTx</code> / <code>WsRx</code> implement <code>MessageTx</code> /
 <code>MessageRx</code> with the <a href="#wire-format">wire format</a> below, on top of any TCP-like <code>ws::Socket</code> (accept one client at a time, read, write).
-They run the same <a href="../ww_link/#how-the-device-runs-it">Server</a> loop as over USB. The <code>embassy-net</code> feature adds
+They run the same <a href="../../advanced/link_sessions/#how-the-device-runs-a-session">Server</a> loop as over USB. The <code>embassy-net</code> feature adds
 <code>EmbassyNetSocket</code> on an <code>embassy-net</code> TCP socket, and <code>ws_server()</code> puts it all together:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TcpSocket</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">stack</span><span class="p">,</span><span class="w"> </span><span class="n">rx_buf</span><span class="p">,</span><span class="w"> </span><span class="n">tx_buf</span><span class="p">);</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">socket</span><span class="p">.</span><span class="n">set_timeout</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="n">Duration</span><span class="p">::</span><span class="n">from_secs</span><span class="p">(</span><span class="mi">5</span><span class="p">)));</span>
@@ -9009,12 +9040,12 @@ of the host's and the device's frames is the same on every run. ww_stdlib's <cod
 this way (<code>1L-UPD-BULK</code>, <code>2R-APP-STEP</code>) and keeps one run over a real TCP socket, which checks that the update gets
 through. The same holds for UDP, see <a href="../udp/#simulated-udp-in-tests">Simulated UDP in tests</a>.</p>
 <h2 id="wire-format">Wire format<a class="headerlink" href="#wire-format" title="Permanent link">&para;</a></h2>
-<p>Each <a href="../ww_link/">ww_link</a> message is one binary WebSocket message:</p>
+<p>Each <a href="../../advanced/link_layer/">ww_link</a> message is one binary WebSocket message:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>| kind: u8 | payload ... |
 </span></code></pre></div>
 <p><code>kind</code> is <code>ww_link::Kind</code>, the payload is what the same message carries over other media. The hello is frozen in this form, kind
-<code>04</code> and its payload (<a href="../ww_link/#the-frozen-hello">the frozen hello</a>, <code>ww_link::hello::ws</code>). WebSocket has its own
-framing over a reliable stream, so <a href="../ww_framer/">ww_framer</a> is not used: messages are never split or packed
+<code>04</code> and its payload (<a href="../../advanced/link_sessions/#the-hello">the frozen hello</a>, <code>ww_link::hello::ws</code>). WebSocket has its own
+framing over a reliable stream, so <a href="../../advanced/framer/">ww_framer</a> is not used: messages are never split or packed
 together, and there is nothing to re-synchronize on. Small messages still share TCP segments: the host buffers them
 until the event loop flushes (after the accumulation time) and writes them out in one go. The host's socket has
 <code>TCP_NODELAY</code> set, so Nagle's algorithm doesn't hold back a flush while an earlier segment is waiting for its ACK,
@@ -9113,7 +9144,7 @@ are not needed to keep the link alive, <code>ww_link</code> pings do that.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795930677">wire_weaver 0.6.0 · a57969f · built 2026-11-29 05:37 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795931840">wire_weaver 0.6.0 · 84d9844 · built 2026-11-29 05:57 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

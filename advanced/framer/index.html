@@ -12,11 +12,11 @@
         <meta name="author" content="Roman Isaikin">
       
       
-        <link rel="canonical" href="https://ww.vhrd.tech/transport/ww_framer/">
+        <link rel="canonical" href="https://ww.vhrd.tech/advanced/framer/">
       
       
       
-        <link rel="prev" href="../ww_link/">
+        <link rel="prev" href="../link_sessions/">
       
       
         <link rel="next" href="../follow_reboot/">
@@ -30,7 +30,7 @@
     
     
       
-        <title>Framer - WireWeaver</title>
+        <title>The framer - WireWeaver</title>
       
     
     
@@ -125,7 +125,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Framer
+              The framer
             
           </span>
         </div>
@@ -337,7 +337,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../../advanced/" class="md-tabs__link">
+        <a href="../" class="md-tabs__link">
           
   
   Advanced
@@ -2822,7 +2822,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../advanced/" class="md-nav__link ">
+            <a href="../" class="md-nav__link ">
               
   
   
@@ -5148,6 +5148,8 @@
       
         
       
+        
+      
     
     
     
@@ -5202,7 +5204,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../overview/" class="md-nav__link">
+      <a href="../../transport/overview/" class="md-nav__link">
         
   
   
@@ -5229,7 +5231,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../usb/" class="md-nav__link">
+      <a href="../../transport/usb/" class="md-nav__link">
         
   
   
@@ -5256,7 +5258,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../usb_internals/" class="md-nav__link">
+      <a href="../usb_inside/" class="md-nav__link">
         
   
   
@@ -5283,7 +5285,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../rtt/" class="md-nav__link">
+      <a href="../../transport/rtt/" class="md-nav__link">
         
   
   
@@ -5310,7 +5312,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../websocket/" class="md-nav__link">
+      <a href="../../transport/websocket/" class="md-nav__link">
         
   
   
@@ -5337,7 +5339,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../udp/" class="md-nav__link">
+      <a href="../../transport/udp/" class="md-nav__link">
         
   
   
@@ -5364,7 +5366,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../byte_streams/" class="md-nav__link">
+      <a href="../../transport/byte_streams/" class="md-nav__link">
         
   
   
@@ -5391,7 +5393,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../keep_trying/" class="md-nav__link">
+      <a href="../../transport/keep_trying/" class="md-nav__link">
         
   
   
@@ -5418,14 +5420,41 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_link/" class="md-nav__link">
+      <a href="../link_layer/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Link layer
+  The link layer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../link_sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Link sessions
 
     
   </span>
@@ -5461,7 +5490,7 @@
   <span class="md-ellipsis">
     
   
-  Framer
+  The framer
 
     
   </span>
@@ -5478,7 +5507,7 @@
   <span class="md-ellipsis">
     
   
-  Framer
+  The framer
 
     
   </span>
@@ -5504,10 +5533,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#model" class="md-nav__link">
+  <a href="#packing-and-splitting" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Model
+        Packing and splitting
       </span>
     </span>
   </a>
@@ -5526,21 +5555,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#sending-a-partial-frame-early-latency" class="md-nav__link">
+  <a href="#latency" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Sending a partial frame early (latency)
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#latency-and-priority" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Latency and priority
+        Latency
       </span>
     </span>
   </a>
@@ -5555,34 +5573,6 @@
       </span>
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Checksum and tail">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#ready-made-crcs-ww_framercrc" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Ready-made CRCs: <code>ww_framer::crc</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#hand-rolled-example" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Hand-rolled example
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -5606,63 +5596,24 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="API summary">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#txh-c-t-p-nopprefix" class="md-nav__link">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testing" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>Tx&lt;H, C, T, P = NopPrefix&gt;</code>
+        Testing
       </span>
     </span>
   </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#framedrxh-c-t-p-nopprefix" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>FramedRx&lt;H, C, T, P = NopPrefix&gt;</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#traits" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Traits
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#cargo-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Cargo features
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#testing-and-fuzzing" class="md-nav__link">
+  <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Testing and Fuzzing
+        Where to go next
       </span>
     </span>
   </a>
@@ -5719,7 +5670,7 @@
   <span class="md-ellipsis">
     
   
-  The link tap
+  Capturing traffic
 
     
   </span>
@@ -5739,7 +5690,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../hub/" class="md-nav__link">
+      <a href="../../transport/hub/" class="md-nav__link">
         
   
   
@@ -7121,7 +7072,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../ww_framer_wire/" class="md-nav__link">
+      <a href="../../transport/ww_framer_wire/" class="md-nav__link">
         
   
   
@@ -8696,10 +8647,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#model" class="md-nav__link">
+  <a href="#packing-and-splitting" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Model
+        Packing and splitting
       </span>
     </span>
   </a>
@@ -8718,21 +8669,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#sending-a-partial-frame-early-latency" class="md-nav__link">
+  <a href="#latency" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Sending a partial frame early (latency)
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#latency-and-priority" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Latency and priority
+        Latency
       </span>
     </span>
   </a>
@@ -8747,34 +8687,6 @@
       </span>
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Checksum and tail">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#ready-made-crcs-ww_framercrc" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Ready-made CRCs: <code>ww_framer::crc</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#hand-rolled-example" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Hand-rolled example
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -8798,63 +8710,24 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="API summary">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#txh-c-t-p-nopprefix" class="md-nav__link">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testing" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>Tx&lt;H, C, T, P = NopPrefix&gt;</code>
+        Testing
       </span>
     </span>
   </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#framedrxh-c-t-p-nopprefix" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>FramedRx&lt;H, C, T, P = NopPrefix&gt;</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#traits" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Traits
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#cargo-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Cargo features
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#testing-and-fuzzing" class="md-nav__link">
+  <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Testing and Fuzzing
+        Where to go next
       </span>
     </span>
   </a>
@@ -8918,7 +8791,7 @@
     
     
       <li class="md-path__item">
-        <a href="../../advanced/" class="md-path__link">
+        <a href="../" class="md-path__link">
           
   
   <span class="md-ellipsis">
@@ -8963,12 +8836,14 @@
       
         
       
+        
+      
     
     
     
     
       <li class="md-path__item">
-        <a href="../overview/" class="md-path__link">
+        <a href="../../transport/overview/" class="md-path__link">
           
   
   <span class="md-ellipsis">
@@ -9011,39 +8886,58 @@
   
 
 
-<h1 id="framer">Framer<a class="headerlink" href="#framer" title="Permanent link">&para;</a></h1>
-<p><code>ww_framer</code> packs variable-length <strong>messages</strong> into fixed-size <strong>frames</strong> and unpacks them back on the other side.
-It is <code>no_std</code>, allocation-free and is meant to sit between the serialized bytes produced by
-<a href="../../serdes/shrink_wrap/">ShrinkWrap</a> and a physical link (USB, <abbr title="Controller Area Network">CAN</abbr>, <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, UDP, etc.).</p>
-<p>A <em>frame</em> is whatever the underlying medium can carry as one unit: a 512B USB bulk packet, a 8B <abbr title="Controller Area Network">CAN</abbr> frame,
-a <abbr title="direct memory access">DMA</abbr> buffer for <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, and so on. A <em>message</em> is what the application cares about: a request, a reply, a stream item.
-The two rarely have the same size, which is exactly the problem this crate solves:</p>
-<ul>
-<li>several <strong>small messages</strong> are packed into one frame, so that the link is not wasted on padding;</li>
-<li>a <strong>large message</strong> is split across as many frames as needed and re-assembled on the receiver;</li>
-<li>a frame <strong>does not have to be full</strong> before it is sent — flush early to trade bandwidth for latency.</li>
-</ul>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>Understanding the framer is optional. Client (<code>wire_weaver_client</code>) and server
-use it internally. Read on if you are implementing your own link or medium, or tuning one. The exact bytes are
-on <a href="../ww_framer_wire/">framer wire format</a>.</p>
-</div>
-<h2 id="model">Model<a class="headerlink" href="#model" title="Permanent link">&para;</a></h2>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a> application               ww_framer                   medium
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a> ──────────────            ──────────────────          ─────────────────
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a> message A ─┐                                          ┌─ frame 1 ─┐
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a> message B ─┼── Tx::write ─► [ hA A hB B hC C… ] ── ►  │ hA A hB B │
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a> message C ─┘                                          └───────────┘
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>                                                       ┌─ frame 2 ─┐
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>                                                       │ hC C  …   │
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>                                                       └───────────┘
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a> medium                    ww_framer                   application
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a> frame 1 ──► FramedRx::stage ─► reassemble ─► message() ──► A, B
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a> frame 2 ──► FramedRx::stage ─► reassemble ─► message() ──► C
-</span></code></pre></div>
-<p>Each message inside a frame is preceded by a small <strong>head</strong> that carries three things:</p>
+<h1 id="the-framer">The framer<a class="headerlink" href="#the-framer" title="Permanent link">&para;</a></h1>
+<p>A medium moves frames of a fixed largest size: 64 bytes in a full-speed USB packet, 8 bytes in a <abbr title="Controller Area Network">CAN</abbr> frame, a
+datagram on UDP. Messages rarely have that size. The <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a>, the crate <code>ww_framer</code>, packs small messages into one
+frame and splits a large one over several. It is <code>no_std</code> and needs no allocator. This chapter shows its frames and
+how to configure it for a medium of your own. It builds on <a href="../link_layer/">The link layer</a> and its example
+<code>link_tour</code>.</p>
+<h2 id="packing-and-splitting">Packing and splitting<a class="headerlink" href="#packing-and-splitting" title="Permanent link">&para;</a></h2>
+<p>The link layer chapter sent four messages over USB with 64 byte packets. The figure draws the four packets.</p>
+<figure class="ww-figure" markdown="0">
+<svg class="ww-svg" viewBox="0 0 622 294" width="622" height="294" role="img" aria-labelledby="frames-title frames-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="frames-title">Messages packed into 64 byte USB packets</title>
+  <desc id="frames-desc">Four link messages sent over full-speed USB: a 12 byte request and a 20 byte event share the first packet, a 150 byte answer starts in the rest of it, fills the next packet and ends in a third one, which also carries a ping of a head alone. Each message and each piece starts with its head.</desc>
+  <text x="90" y="22" class="small soft">one cell per byte; a short box before each payload is its head</text>
+  <text x="80" y="58" text-anchor="end" class="small">packet 1</text>
+  <rect x="90.5" y="40.5" width="512" height="26" class="hollow dash"/>
+  <rect x="90.5" y="40.5" width="16" height="26" class="tint-ink"/>
+  <rect x="106.5" y="40.5" width="96" height="26" class="tint-blue"/>
+  <text x="154" y="58" text-anchor="middle" class="small">12 bytes</text>
+  <rect x="202.5" y="40.5" width="16" height="26" class="tint-ink"/>
+  <rect x="218.5" y="40.5" width="160" height="26" class="tint-blue"/>
+  <text x="298" y="58" text-anchor="middle" class="small">20 bytes</text>
+  <rect x="378.5" y="40.5" width="16" height="26" class="tint-ink"/>
+  <rect x="394.5" y="40.5" width="208" height="26" class="tint-amber"/>
+  <text x="498" y="58" text-anchor="middle" class="small">Start: 26</text>
+  <text x="90" y="82" class="small soft">64 of 64 bytes</text>
+  <text x="80" y="114" text-anchor="end" class="small">packet 2</text>
+  <rect x="90.5" y="96.5" width="512" height="26" class="hollow dash"/>
+  <rect x="90.5" y="96.5" width="16" height="26" class="tint-ink"/>
+  <rect x="106.5" y="96.5" width="496" height="26" class="tint-amber"/>
+  <text x="354" y="114" text-anchor="middle" class="small">Continue: 62</text>
+  <text x="90" y="138" class="small soft">64 of 64 bytes</text>
+  <text x="80" y="170" text-anchor="end" class="small">packet 3</text>
+  <rect x="90.5" y="152.5" width="512" height="26" class="hollow dash"/>
+  <rect x="90.5" y="152.5" width="16" height="26" class="tint-ink"/>
+  <rect x="106.5" y="152.5" width="496" height="26" class="tint-amber"/>
+  <text x="354" y="170" text-anchor="middle" class="small">End: 62</text>
+  <text x="90" y="194" class="small soft">64 of 64 bytes</text>
+  <text x="80" y="226" text-anchor="end" class="small">packet 4</text>
+  <rect x="90.5" y="208.5" width="512" height="26" class="hollow dash"/>
+  <rect x="90.5" y="208.5" width="16" height="26" class="tint-ink"/>
+  <text x="90" y="250" class="small soft">2 of 64 bytes</text>
+  <rect x="90.5" y="272.5" width="14" height="14" class="tint-blue"/>
+  <text x="110" y="284" class="small">whole message</text>
+  <rect x="240.5" y="272.5" width="14" height="14" class="tint-amber"/>
+  <text x="260" y="284" class="small">piece of a split message</text>
+</svg>
+
+<figcaption>The request and the event share packet 1. The 150 byte answer starts in the rest of it and ends in
+packet 3, next to the ping's head.</figcaption>
+</figure>
+
+<p>Each message, and each piece of a split one, starts with a head. The head holds three things:</p>
 <table>
 <thead>
 <tr>
@@ -9053,331 +8947,245 @@ on <a href="../ww_framer_wire/">framer wire format</a>.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>kind</code></td>
-<td><code>Full</code>, <code>Start</code>, <code>Continue</code> or <code>End</code> — whether the message fits in this frame or is split</td>
+<td>kind</td>
+<td><code>Full</code> for a whole message; <code>Start</code>, <code>Continue</code> or <code>End</code> for a piece of a split one.</td>
 </tr>
 <tr>
-<td><code>user_kind</code></td>
-<td>Small integer chosen by the caller (sub-channel: e.g. <code>0</code> = data, <code>1</code> = control, <code>255</code> = link setup)</td>
+<td>user kind</td>
+<td>A number the layer above chooses: the <a href="../link_layer/#message-kinds">link message kind</a>.</td>
 </tr>
 <tr>
-<td><code>len</code></td>
-<td>Total message length for <code>Full</code> / <code>Start</code>, <strong>remaining</strong> length for <code>Continue</code> / <code>End</code></td>
+<td>length</td>
+<td>The whole length for <code>Full</code> and <code>Start</code>, the length still to come for <code>Continue</code> and <code>End</code>.</td>
 </tr>
 </tbody>
 </table>
-<p>Optionally a <strong>checksum</strong> over the message and a <strong>tail</strong> may follow the payload. Both are traits and default to
-no-ops (<code>NopChecksum</code>, <code>NopTail</code>), because frame-based media like USB and <abbr title="Controller Area Network">CAN</abbr> already check frame integrity.
-See <a href="#checksum-and-tail">Checksum and tail</a> for the ready-made CRCs and an example with both enabled.</p>
-<p>Once per frame, before the first head, a <strong>prefix</strong> may be written: a frame counter and a session epoch for media
-that lose, duplicate or reorder frames (UDP). It is a fourth generic parameter, <code>NopPrefix</code> (nothing) by default,
-see <a href="#frame-prefix">Frame prefix</a>.</p>
-<p>The pieces are generic parameters:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_framer</span><span class="p">::{</span><span class="n">Tx</span><span class="p">,</span><span class="w"> </span><span class="n">FramedRx</span><span class="p">};</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_framer</span><span class="p">::</span><span class="n">framed</span><span class="p">::</span><span class="n">U2Head</span><span class="p">;</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_framer</span><span class="p">::</span><span class="n">traits</span><span class="p">::{</span><span class="n">NopChecksum</span><span class="p">,</span><span class="w"> </span><span class="n">NopTail</span><span class="p">};</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="k">type</span><span class="w"> </span><span class="nc">LinkTx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Tx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">NopChecksum</span><span class="p">,</span><span class="w"> </span><span class="n">NopTail</span><span class="o">&gt;</span><span class="p">;</span><span class="w"> </span><span class="c1">// prefix: NopPrefix</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="k">type</span><span class="w"> </span><span class="nc">LinkRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FramedRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">NopChecksum</span><span class="p">,</span><span class="w"> </span><span class="n">NopTail</span><span class="o">&gt;</span><span class="p">;</span>
-</span></code></pre></div>
+<p>For data, a head is one byte for a length of up to 7 bytes and two bytes up to 1023 bytes, as in the
+<a href="../link_layer/#sending-messages">packing transcript</a>. The <code>large</code> and <code>very_large</code> features add longer forms, for
+messages of up to 16 MiB. A user kind of 3 or more, such as a link control message, takes one byte more. <code>Start</code> and <code>Continue</code> pieces fill their frame to its end. The receiver
+therefore needs every frame exactly as it was sent; USB, <abbr title="Controller Area Network">CAN</abbr> and UDP keep frame lengths. The bytes of each head form
+are on <a href="../../transport/ww_framer_wire/">Framer wire format</a>.</p>
 <h2 id="writing-and-reading">Writing and reading<a class="headerlink" href="#writing-and-reading" title="Permanent link">&para;</a></h2>
-<p><code>Tx::write</code> appends a message to the frame being assembled, <code>flush</code> hands the frame out. Three messages written into
-a 16-byte frame:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">16</span><span class="p">];</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">tx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LinkTx</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">tx</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="mh">0x01</span><span class="p">,</span><span class="w"> </span><span class="mh">0x02</span><span class="p">,</span><span class="w"> </span><span class="mh">0x03</span><span class="p">,</span><span class="w"> </span><span class="mh">0x04</span><span class="p">]);</span><span class="w">        </span><span class="c1">// Ok(true)  — fits</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">tx</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="mh">0x11</span><span class="p">,</span><span class="w"> </span><span class="mh">0x12</span><span class="p">,</span><span class="w"> </span><span class="mh">0x13</span><span class="p">,</span><span class="w"> </span><span class="mh">0x14</span><span class="p">,</span><span class="w"> </span><span class="mh">0x15</span><span class="p">]);</span><span class="w">  </span><span class="c1">// Ok(true)  — fits</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">tx</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="mh">0x21</span><span class="p">,</span><span class="w"> </span><span class="mh">0x22</span><span class="p">]);</span><span class="w">                    </span><span class="c1">// Ok(true)  — fits</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="kd">let</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tx</span><span class="p">.</span><span class="n">flush</span><span class="p">();</span><span class="w">                          </span><span class="c1">// 14</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">frame</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">tx</span><span class="p">.</span><span class="n">buf</span><span class="p">()[</span><span class="o">..</span><span class="n">len</span><span class="p">];</span>
-</span></code></pre></div>
-<p><code>write</code> returns <code>Ok(true)</code> when the whole message has been consumed, so a producer loop can simply keep
-writing until it gets <code>Ok(false)</code> (frame full, flush it) or runs out of messages (flush what is there).</p>
-<p>The receiver yields them one at a time:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">rx_buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">64</span><span class="p">];</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">rx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LinkRx</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">rx_buf</span><span class="p">);</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">rx</span><span class="p">.</span><span class="n">stage</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="n">rx</span><span class="p">.</span><span class="n">reassemble</span><span class="p">();</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">((</span><span class="n">user_kind</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">))</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rx</span><span class="p">.</span><span class="n">message</span><span class="p">()</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">break</span><span class="w"> </span><span class="p">};</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="c1">// (0, &amp;[01 02 03 04]) then (1, &amp;[11 12 13 14 15]) then (2, &amp;[21 22])</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="p">}</span>
-</span></code></pre></div>
-<p><code>Full</code> messages are returned <strong>in place</strong> from the staged frame — no copy is made.</p>
-<p>A message that does not fit into what is left of the frame is split: <code>write</code> fills the frame, returns <code>Ok(false)</code>,
-and is called again <strong>with the same message</strong> after the frame is sent. A 20-byte message over 8-byte frames:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">8</span><span class="p">];</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">tx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LinkTx</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">msg</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">20</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">core</span><span class="p">::</span><span class="n">array</span><span class="p">::</span><span class="n">from_fn</span><span class="p">(</span><span class="o">|</span><span class="n">i</span><span class="o">|</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">done</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tx</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">msg</span><span class="p">).</span><span class="n">unwrap</span><span class="p">();</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tx</span><span class="p">.</span><span class="n">flush</span><span class="p">();</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="n">send</span><span class="p">(</span><span class="o">&amp;</span><span class="n">tx</span><span class="p">.</span><span class="n">buf</span><span class="p">()[</span><span class="o">..</span><span class="n">len</span><span class="p">]);</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">done</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">break</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="p">}</span>
-</span></code></pre></div>
-<p>On the receiving side <code>stage</code> + <code>reassemble</code> must be called <strong>per frame</strong>, because frame boundaries carry meaning;
-the message is delivered once its last piece has arrived. How the pieces look in each frame, and what the receiver
-does with lost or reordered frames, is on <a href="../ww_framer_wire/#large-message-spanning-multiple-frames">framer wire format</a>.</p>
-<h2 id="sending-a-partial-frame-early-latency">Sending a partial frame early (latency)<a class="headerlink" href="#sending-a-partial-frame-early-latency" title="Permanent link">&para;</a></h2>
-<p><code>Tx</code> never sends anything by itself: it only fills the assembly buffer. <code>flush()</code> returns how many bytes are
-currently in it and rewinds to the start. That means the caller decides <em>when</em> a frame goes out:</p>
+<p><a aria-describedby="vz-card-item-ww-framer-tx-write-ww-framer-src-tx-rs-169-1baa3e" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-tx-write-ww-framer-src-tx-rs-169-1baa3e" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L169-L276"><code>ww_framer::Tx::write</code></a> appends a message to the frame being filled. It returns <code>true</code> when the whole message is in,
+and <code>false</code> when the frame is full: send the frame, then call <code>write</code> again with the same message. A message too
+large for any head is an error. <a aria-describedby="vz-card-item-ww-framer-tx-flush-ww-framer-src-tx-rs-329-a512f7" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-tx-flush-ww-framer-src-tx-rs-329-a512f7" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L329-L336"><code>ww_framer::Tx::flush</code></a> returns the frame's length and starts the next frame.</p>
+<p><code>Tx</code> never sends anything by itself, so the caller decides when a frame goes out. A frame doesn't have to be full: a
+message sent alone in a 64 byte packet costs a short packet, and arrives sooner.</p>
+<p><a aria-describedby="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs#L301-L313"><code>ww_framer::FramedRx::stage</code></a> copies a received frame in, and <code>reassemble</code> with <code>message</code> takes the messages out of
+it, one at a time, as the <a href="../link_layer/#receiving-messages">receive function</a> showed. Whole messages come out of the
+frame without a copy. A split message comes out once its last piece arrived, and a piece that doesn't follow the one
+before drops the message.</p>
+<p>Stream media, such as <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> or a <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, don't keep frame lengths. They use <a aria-describedby="vz-card-item-ww-framer-tx-write-full-ww-framer-src-tx-rs-fde0fe" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-tx-write-full-ww-framer-src-tx-rs-fde0fe" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L287-L316"><code>ww_framer::Tx::write_full</code></a>, which never
+splits a message: every message is <code>Full</code>, and the receiver cuts them out by length, wherever a read ends.</p>
+<h2 id="latency">Latency<a class="headerlink" href="#latency" title="Permanent link">&para;</a></h2>
+<p>The framer only fills frames. When a frame goes out is decided by the host's client and the device's server, by the
+same rules on both sides:</p>
 <ul>
-<li><strong>Throughput-oriented</strong>: keep calling <code>write</code> until it returns <code>Ok(false)</code>, then flush. Frames are as full as
-  possible, per-frame overhead is minimal.</li>
-<li><strong>Latency-oriented</strong>: flush as soon as there is nothing more to send <em>right now</em>, even if the frame is mostly
-  empty. The message is sent out immediately instead of waiting for enough traffic to fill the frame.</li>
+<li><strong>Default traffic</strong> goes out when the frame is full or the accumulation window is over, whichever comes first. The
+  device sets the window, 1 ms for full-speed USB with <code>UsbTimings::fs_higher_speed()</code>, and sends it to the host in
+  link setup. Requests made close together therefore share a packet.</li>
+<li><strong>Never later than the window.</strong> The host's timer is accurate to tens of microseconds, so a window of 1 ms costs at
+  most 1 ms.</li>
+<li><strong>Urgent requests</strong> go out at once, with what was already waiting. Every request has a priority from 0 to 7, 2 by
+  default; 4 and up is urgent. The device sends its reply to an urgent request at once too.</li>
 </ul>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">64</span><span class="p">];</span><span class="w">                      </span><span class="c1">// USB full-speed bulk packet</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">tx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LinkTx</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">tx</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="mh">0xAA</span><span class="p">,</span><span class="w"> </span><span class="mh">0xBB</span><span class="p">,</span><span class="w"> </span><span class="mh">0xCC</span><span class="p">,</span><span class="w"> </span><span class="mh">0xDD</span><span class="p">]);</span><span class="w">       </span><span class="c1">// Ok(true)</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tx</span><span class="p">.</span><span class="n">flush</span><span class="p">();</span><span class="w">                         </span><span class="c1">// 5, not 64</span>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="n">usb</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="o">&amp;</span><span class="n">tx</span><span class="p">.</span><span class="n">buf</span><span class="p">()[</span><span class="o">..</span><span class="n">len</span><span class="p">]).</span><span class="k">await</span><span class="p">;</span><span class="w">            </span><span class="c1">// short packet goes out now</span>
-</span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a> assembly buffer (64 B)
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a> ┌────┬────┬────┬────┬────┬─────────────────────────────────────── ─ ─ ─ ┐
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a> │ 04 │ AA │ BB │ CC │ DD │             59 bytes unused                  │
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a> └────┴────┴────┴────┴────┴─────────────────────────────────────── ─ ─ ─ ┘
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>  ◄──── sent: 5 bytes ────►◄───────────────── not sent ──────────────────►
-</span></code></pre></div>
-<p>A typical embedded loop is a hybrid: drain the outgoing queue into the frame, and flush when the queue is empty
-<em>or</em> the frame is full — whichever comes first. This gives full frames under load and minimal latency when idle.</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">pending</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">queue</span><span class="p">.</span><span class="n">peek</span><span class="p">();</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">((</span><span class="n">uk</span><span class="p">,</span><span class="w"> </span><span class="n">msg</span><span class="p">))</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pending</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">        </span><span class="k">match</span><span class="w"> </span><span class="n">tx</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="n">uk</span><span class="p">,</span><span class="w"> </span><span class="n">msg</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">            </span><span class="nb">Ok</span><span class="p">(</span><span class="kc">true</span><span class="p">)</span><span class="w">  </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">queue</span><span class="p">.</span><span class="n">pop</span><span class="p">();</span><span class="w"> </span><span class="n">pending</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">queue</span><span class="p">.</span><span class="n">peek</span><span class="p">();</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="c1">// fully written, next</span>
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">            </span><span class="nb">Ok</span><span class="p">(</span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">break</span><span class="p">,</span><span class="w">                                   </span><span class="c1">// frame full, ship it</span>
-</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">            </span><span class="nb">Err</span><span class="p">(())</span><span class="w">   </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">queue</span><span class="p">.</span><span class="n">pop</span><span class="p">();</span><span class="w"> </span><span class="n">pending</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">queue</span><span class="p">.</span><span class="n">peek</span><span class="p">();</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="c1">// too big, drop</span>
-</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tx</span><span class="p">.</span><span class="n">flush</span><span class="p">();</span>
-</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w">        </span><span class="n">link</span><span class="p">.</span><span class="n">send</span><span class="p">(</span><span class="o">&amp;</span><span class="n">tx</span><span class="p">.</span><span class="n">buf</span><span class="p">()[</span><span class="o">..</span><span class="n">len</span><span class="p">]).</span><span class="k">await</span><span class="p">;</span>
-</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="w">        </span><span class="n">queue</span><span class="p">.</span><span class="n">wait_non_empty</span><span class="p">().</span><span class="k">await</span><span class="p">;</span>
-</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="p">}</span>
-</span></code></pre></div>
-<div class="admonition warning">
-<p class="admonition-title">Frame length must be preserved</p>
-<p>A frame shorter than the maximum is fine, but the receiver must get exactly the bytes that were flushed,
-as one unit, because <code>Start</code>/<code>Continue</code> payloads are defined as "till the end of the frame". USB and <abbr title="Controller Area Network">CAN</abbr>
-guarantee this. Stream media (<abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, TCP) do not: use <code>write_full</code> there, which never splits a message,
-so that only <code>Full</code> messages are on the wire and the receiver cuts them out by length, wherever a read ends.</p>
-</div>
-<div class="admonition note">
-<p class="admonition-title">Frames can also be short for another reason</p>
-<p>If the remaining space in a frame is too small to fit even a head plus one payload byte, <code>write</code> returns
-<code>Ok(false)</code> without touching the frame, and the message starts at the beginning of the next one.
-Such a frame is a byte or two shorter than the maximum.</p>
-</div>
-<h2 id="latency-and-priority">Latency and priority<a class="headerlink" href="#latency-and-priority" title="Permanent link">&para;</a></h2>
-<p>The framer only fills frames; when one goes out is decided above it, by the WireWeaver host event loop
-(<code>wire_weaver_client</code>) and the device server (<code>ww_device</code>), with one rule on both ends:</p>
-<ul>
-<li><strong>Default traffic</strong> (requests at the default priority, their replies, stream and property updates): a frame goes
-  out when it is full or when the link's accumulation window is over, whichever comes first. The window is the
-  device's <code>LinkConfig::accumulation_time</code> (sent to the host in <code>DeviceInfo</code>): 1 ms with
-  <code>UsbTimings::fs_higher_speed()</code>, 250 µs on USB HS. A request or reply alone waits for the window too: it is
-  what lets requests made close together share one packet, and it keeps packetization the same from run to run.</li>
-<li><strong>Never later than the window</strong>: the host waits for it on a timer accurate to tens of microseconds (tokio's own
-  counts whole milliseconds and made a 1 ms window cost about 2), so a window of <code>W</code> costs at most <code>W</code> (CLT-53).</li>
-<li><strong>Urgent requests</strong> go out at once. Every request carries a 3-bit priority (<code>wire_weaver::Priority</code>, 0..=7,
-  2 by default, as many levels as <abbr title="Controller Area Network">CAN</abbr> and Cyphal carry in a frame's ID) and one reserved bit beside it (EVO-76);
-  the upper half, 4 and up (<code>Priority::URGENT</code>), is urgent: the host flushes the frame as soon as the request is in
-  it, taking what was already waiting along, and the device flushes its reply the same way, also a deferred reply
-  sent later through <code>Server::sink()</code> (SRV-42). <code>0..=1</code> are left for background traffic below the default and <code>3</code>
-  for batched traffic that should go first.</li>
-</ul>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="n">read_temperature</span><span class="p">().</span><span class="n">urgent</span><span class="p">().</span><span class="n">read</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w">           </span><span class="c1">// sent and answered at once</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="n">i2c_read</span><span class="p">(</span><span class="mh">0x48</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">).</span><span class="n">priority</span><span class="p">(</span><span class="n">Priority</span><span class="p">::</span><span class="n">HIGHEST</span><span class="p">).</span><span class="n">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">client</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Board</span><span class="p">::</span><span class="n">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">default_priority</span><span class="p">(</span><span class="n">Priority</span><span class="p">::</span><span class="n">URGENT</span><span class="p">)).</span><span class="n">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="c1">// every request</span>
-</span></code></pre></div>
-<p>A multi request goes at the highest priority of its items. Through the <a href="../hub/">hub</a> the priority stays as the
-client sent it, and the hub's link to the device flushes an urgent request at once as well.</p>
-<p>Handlers see the priority as <code>cx.priority()</code>, and a deferred method's <code>cx.reply_to()</code> keeps it, so
-<code>&lt;method&gt;_send_return(out, reply_to, ..)</code> answers urgent calls at once without anything else to do. Firmware that
-wants to send what waits right now calls <code>server.sink().sink.flush()</code> (<code>ww_device</code> <code>Sink::flush</code>).</p>
-<p>The level inside each half orders requests against each other; serving a queue by priority (the host's tx queue,
-the device's, the hub's across clients) is planned (CLT-52, SRV-44, SRV-45).</p>
+<p>A request is made urgent with <code>.urgent()</code> or <code>.priority(Priority::HIGHEST)</code> on its call, and every request of a client
+with <code>default_priority</code> in its config. A handler reads the priority as <code>cx.priority()</code>. Firmware sends what waits at
+once with <code>server.sink().sink.flush()</code>. Serving queues in priority order is planned: CLT-52
+host-priority-queue, SRV-44 device-priority-queue and SRV-45 hub-priority-queue in
+<a href="https://github.com/romixlab/wire_weaver/blob/main/FEATURES.md">FEATURES.md</a>.</p>
 <h2 id="checksum-and-tail">Checksum and tail<a class="headerlink" href="#checksum-and-tail" title="Permanent link">&para;</a></h2>
-<p>After the payload of a <code>Full</code> or <code>End</code> message, the framer writes the <code>Checksum</code> and then the <code>Tail</code>, both
-byte-aligned. <code>Start</code> and <code>Continue</code> carry neither — the checksum covers the <strong>whole</strong> re-assembled message and is
-verified once, when the <code>End</code> arrives.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a> ┌──────┬─────────────────┬──────────┬──────┐
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a> │ head │     payload     │ checksum │ tail │      Full / End
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a> └──────┴─────────────────┴──────────┴──────┘
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a> ┌──────┬───────────────────────────────────┐
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a> │ head │  payload … till the end of frame  │      Start / Continue
-</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a> └──────┴───────────────────────────────────┘
-</span></code></pre></div>
-<p>Both must be <strong>fixed length</strong>: <code>read</code> has to consume exactly <code>LEN_BYTES_*</code> bytes. The receiver uses these constants
-to decide upfront whether a whole message is present in a frame, and <code>Tx</code> uses them to decide whether an <code>End</code> fits.</p>
-<p>The checksum length is configured separately for <code>Full</code> and split messages. A medium that checks every frame and
-keeps them in order within a session (USB) needs none at all; one that loses frames but checks them (<abbr title="Controller Area Network">CAN</abbr>) can take a
-small one on split messages only, as a lost frame in between would not be detected by the medium alone; one whose
-frames may arrive corrupted (UDP: its 16-bit checksum is weak and optional over IPv4) takes a <abbr title="cyclic redundancy check">CRC</abbr> on every message.
-Byte-level examples with a checksum and a tail are on <a href="../ww_framer_wire/#with-a-checksum-and-a-tail">framer wire format</a>.</p>
-<p>A checksum covers more than the payload: <code>Checksum::write</code> / <code>read</code> get a <code>header</code> too, the frame's prefix followed by
-the head of the piece the checksum belongs to (the <code>Full</code>, or the <code>End</code> of a split message), so that a flipped bit in
-a user kind, a length or the prefix fails it as well.</p>
-<h3 id="ready-made-crcs-ww_framercrc">Ready-made CRCs: <code>ww_framer::crc</code><a class="headerlink" href="#ready-made-crcs-ww_framercrc" title="Permanent link">&para;</a></h3>
-<p>Instead of hand-rolling a checksum, use <code>CrcChecksum&lt;A, FULL&gt;</code>. <code>A</code> selects both the <strong>width</strong> (u8 / u16 / u32 /
-u64, written little endian) and the <strong>algorithm</strong>; the provided ones use the <a href="https://docs.rs/crc">crc</a> crate with a
-lookup table computed at compile time. <code>FULL</code> (default <code>false</code>) controls whether <code>Full</code> messages are checksummed too:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_framer</span><span class="p">::</span><span class="n">crc</span><span class="p">::{</span><span class="n">CrcChecksum</span><span class="p">,</span><span class="w"> </span><span class="n">Crc16Usb</span><span class="p">,</span><span class="w"> </span><span class="n">Crc32IsoHdlc</span><span class="p">};</span>
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="c1">// 2-byte CRC-16/USB on split messages only — e.g. for CAN, which may lose a frame between pieces</span>
-</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="k">type</span><span class="w"> </span><span class="nc">LinkTx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Tx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">CrcChecksum</span><span class="o">&lt;</span><span class="n">Crc16Usb</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">NopTail</span><span class="o">&gt;</span><span class="p">;</span>
-</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>
-</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="c1">// 4-byte CRC-32 on every message — for media without its own frame CRC</span>
-</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="k">type</span><span class="w"> </span><span class="nc">StreamTx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Tx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">CrcChecksum</span><span class="o">&lt;</span><span class="n">Crc32IsoHdlc</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">EndMarker</span><span class="o">&gt;</span><span class="p">;</span>
-</span></code></pre></div>
+<p>A checksum and a tail can follow the payload of a <code>Full</code> or an <code>End</code> piece. <code>Start</code> and <code>Continue</code> carry neither: the
+checksum covers the whole message and is checked once its end arrived. It covers the frame prefix and the piece's head
+too, so a flipped bit in a length fails it. Both are fixed in length, and both default to nothing (<code>NopChecksum</code>,
+<code>NopTail</code>).</p>
+<p>The length of the checksum is set apart for whole and for split messages, after what the medium checks itself:</p>
 <table>
 <thead>
 <tr>
-<th>Type</th>
-<th>Width</th>
+<th>Medium</th>
+<th>Checks itself</th>
+<th>Checksum</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>USB</td>
+<td>every packet, in order</td>
+<td>none</td>
+</tr>
+<tr>
+<td><abbr title="Controller Area Network">CAN</abbr></td>
+<td>every frame, but a frame can be lost</td>
+<td>a small one on split messages</td>
+</tr>
+<tr>
+<td>UDP</td>
+<td>weakly, if at all</td>
+<td>a <abbr title="cyclic redundancy check">CRC</abbr>-32 on every message</td>
+</tr>
+<tr>
+<td><abbr title="universal asynchronous receiver-transmitter">UART</abbr></td>
+<td>nothing</td>
+<td>a <abbr title="cyclic redundancy check">CRC</abbr> on every message, and an end marker</td>
+</tr>
+</tbody>
+</table>
+<p>The <abbr title="Controller Area Network">CAN</abbr> and <abbr title="universal asynchronous receiver-transmitter">UART</abbr> cases as framer types:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// A link over CAN: the bus checks each 8 byte frame, but a frame lost between the pieces of a split message would go</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">/// unseen, so split messages carry a CRC-16.</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">CanTx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Tx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">CrcChecksum</span><span class="o">&lt;</span><span class="n">Crc16Usb</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">NopTail</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="sd">/// The receiving side of [CanTx]: the same head, checksum and tail.</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">CanRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FramedRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">CrcChecksum</span><span class="o">&lt;</span><span class="n">Crc16Usb</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">NopTail</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="sd">/// A link over a UART: every message gets a CRC-32 and an end marker, since a byte stream checks nothing.</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">UartTx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Tx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">CrcChecksum</span><span class="o">&lt;</span><span class="n">Crc32IsoHdlc</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">ByteTail</span><span class="o">&lt;</span><span class="mh">0x7E</span><span class="o">&gt;&gt;</span><span class="p">;</span>
+</span></code></pre></div>
+<p><code>CrcChecksum&lt;A, FULL&gt;</code> takes the algorithm and, with <code>FULL</code>, checks whole messages too. A 20 byte message over 8 byte
+<abbr title="Controller Area Network">CAN</abbr> frames, received whole and then with frame 2 lost, then a message over the <abbr title="universal asynchronous receiver-transmitter">UART</abbr> framing and a split message with
+its own <abbr title="cyclic redundancy check">CRC</abbr>-8:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>frame 1: 48 14 01 02 03 04 05 06  Start
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>frame 2: 88 0e 07 08 09 0a 0b 0c  Continue
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>frame 3: 88 08 0d 0e 0f 10 11 12  Continue
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>frame 4: c2 13 14 e2 7a           End
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>received, all frames: messages of [20] bytes
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>received, frame 2 lost: no message
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>UART, 4 bytes: 04 aa aa aa aa 9f 6e 70 a7 7e
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>own CRC-8, last frame: c2 13 14 e5
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>hand-rolled tail, 3 bytes: 03 01 02 03 7e, read back Some([1, 2, 3])
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>plain, 3 bytes: 03 01 02 03
+</span></code></pre></div>
+<p>The <code>End</code> piece of frame 4 carries the <abbr title="cyclic redundancy check">CRC</abbr>-16 after its two bytes. The <abbr title="universal asynchronous receiver-transmitter">UART</abbr> message ends with its <abbr title="cyclic redundancy check">CRC</abbr>-32 and the end
+marker <code>7e</code>.</p>
+<table>
+<thead>
+<tr>
 <th>Algorithm</th>
+<th>Width</th>
+<th>Also known as</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>Crc8Smbus</code></td>
 <td>1 byte</td>
-<td><abbr title="cyclic redundancy check">CRC</abbr>-8/SMBUS, poly <code>0x07</code></td>
+<td><abbr title="cyclic redundancy check">CRC</abbr>-8, poly <code>0x07</code></td>
 </tr>
 <tr>
 <td><code>Crc16Usb</code></td>
 <td>2 bytes</td>
-<td><abbr title="cyclic redundancy check">CRC</abbr>-16/USB, poly <code>0x8005</code> reflected</td>
+<td><abbr title="cyclic redundancy check">CRC</abbr>-16/USB</td>
 </tr>
 <tr>
 <td><code>Crc16IbmSdlc</code></td>
 <td>2 bytes</td>
-<td><abbr title="cyclic redundancy check">CRC</abbr>-16/X-25 (HDLC, PPP), poly <code>0x1021</code></td>
+<td><abbr title="cyclic redundancy check">CRC</abbr>-16/X-25, used by HDLC and PPP</td>
 </tr>
 <tr>
 <td><code>Crc32IsoHdlc</code></td>
 <td>4 bytes</td>
-<td><abbr title="cyclic redundancy check">CRC</abbr>-32 (zlib, Ethernet), poly <code>0x04C11DB7</code></td>
+<td><abbr title="cyclic redundancy check">CRC</abbr>-32 of zlib and Ethernet</td>
 </tr>
 </tbody>
 </table>
-<p>These are statics of <code>ww_crc</code>, shared with the rest of the framework: a firmware links each table once (the
-<abbr title="cyclic redundancy check">CRC</abbr>-32 of <code>ww_link</code>'s UDP framing and of <code>ww_block</code>'s writes are one), and picks its size once with <code>ww_crc</code>'s
-<code>table-256</code> (1 KiB for a <abbr title="cyclic redundancy check">CRC</abbr>-32) or <code>table-slice16</code> (16 KiB) feature; without either the <abbr title="cyclic redundancy check">CRC</abbr> is computed bit by bit,
-the smallest flash. <code>ww_framer</code>'s <code>std</code> feature turns on <code>table-slice16</code> for hosts.</p>
-<p><code>CrcAlgorithm::checksum(header, message)</code> is a plain function, so any other algorithm from the <code>crc</code> catalog is a
-few lines, with the same table size, and the <abbr title="cyclic redundancy check">CRC</abbr> can also come from elsewhere, a hardware <abbr title="cyclic redundancy check">CRC</abbr> unit for one:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_framer</span><span class="p">::</span><span class="n">crc</span><span class="p">::{</span><span class="n">CrcAlgorithm</span><span class="p">,</span><span class="w"> </span><span class="n">crc_of</span><span class="p">};</span>
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>
-</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="k">static</span><span class="w"> </span><span class="n">CRC8_AUTOSAR</span><span class="p">:</span><span class="w"> </span><span class="nc">ww_crc</span><span class="p">::</span><span class="n">Crc</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ww_crc</span><span class="p">::</span><span class="n">Crc</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ww_crc</span><span class="p">::</span><span class="n">crc</span><span class="p">::</span><span class="n">CRC_8_AUTOSAR</span><span class="p">);</span>
-</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>
-</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Crc8Autosar</span><span class="p">;</span>
-</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="k">impl</span><span class="w"> </span><span class="n">CrcAlgorithm</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Crc8Autosar</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">    </span><span class="k">type</span><span class="w"> </span><span class="nc">Width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">u8</span><span class="p">;</span>
-</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">checksum</span><span class="p">(</span><span class="n">header</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span><span class="w"> </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-11-9"><a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="w">        </span><span class="n">crc_of</span><span class="p">(</span><span class="o">&amp;</span><span class="n">CRC8_AUTOSAR</span><span class="p">,</span><span class="w"> </span><span class="n">header</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">)</span>
-</span><span id="__span-11-10"><a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-11-11"><a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="p">}</span>
-</span><span id="__span-11-12"><a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="k">type</span><span class="w"> </span><span class="nc">LinkChecksum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CrcChecksum</span><span class="o">&lt;</span><span class="n">Crc8Autosar</span><span class="o">&gt;</span><span class="p">;</span>
+<p>These are tables of <code>ww_crc</code>, which the rest of the framework uses too, so a firmware links each table once. Its
+features choose the size: <code>table-256</code> takes 1 KiB for a <abbr title="cyclic redundancy check">CRC</abbr>-32, <code>table-slice16</code> takes 16 KiB and is fastest, and
+neither computes bit by bit in the least flash. <code>ww_framer</code>'s <code>std</code> feature turns on <code>table-slice16</code> for hosts.</p>
+<p>Another algorithm from the <code>crc</code> catalog is a few lines. It could as well come from a hardware <abbr title="cyclic redundancy check">CRC</abbr> unit:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// CRC-8/AUTOSAR from the `crc` catalog, its table computed at compile time.</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">static</span><span class="w"> </span><span class="n">CRC8_AUTOSAR</span><span class="p">:</span><span class="w"> </span><span class="nc">ww_crc</span><span class="p">::</span><span class="n">Crc</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ww_crc</span><span class="p">::</span><span class="n">Crc</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ww_crc</span><span class="p">::</span><span class="n">crc</span><span class="p">::</span><span class="n">CRC_8_AUTOSAR</span><span class="p">);</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="sd">/// A checksum algorithm the framer doesn&#39;t come with.</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Crc8Autosar</span><span class="p">;</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="k">impl</span><span class="w"> </span><span class="n">CrcAlgorithm</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Crc8Autosar</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="k">type</span><span class="w"> </span><span class="nc">Width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">u8</span><span class="p">;</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">checksum</span><span class="p">(</span><span class="n">header</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span><span class="w"> </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">        </span><span class="n">crc_of</span><span class="p">(</span><span class="o">&amp;</span><span class="n">CRC8_AUTOSAR</span><span class="p">,</span><span class="w"> </span><span class="n">header</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">)</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="p">}</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="sd">/// A link with a one byte CRC on split messages.</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">SmallTx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Tx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">CrcChecksum</span><span class="o">&lt;</span><span class="n">Crc8Autosar</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">NopTail</span><span class="o">&gt;</span><span class="p">;</span>
 </span></code></pre></div>
-<h3 id="hand-rolled-example">Hand-rolled example<a class="headerlink" href="#hand-rolled-example" title="Permanent link">&para;</a></h3>
-<p>The traits are small enough to implement directly. <abbr title="cyclic redundancy check">CRC</abbr>-8 (poly <code>0x07</code>) for split messages only, and a <code>0x7E</code> end
-marker after every message:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">use</span><span class="w"> </span><span class="n">shrink_wrap</span><span class="p">::{</span><span class="n">BufReader</span><span class="p">,</span><span class="w"> </span><span class="n">BufWriter</span><span class="p">};</span>
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_framer</span><span class="p">::</span><span class="n">traits</span><span class="p">::{</span><span class="n">Checksum</span><span class="p">,</span><span class="w"> </span><span class="n">RdError</span><span class="p">,</span><span class="w"> </span><span class="n">Tail</span><span class="p">,</span><span class="w"> </span><span class="n">WrError</span><span class="p">};</span>
-</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
-</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Crc8</span><span class="p">;</span>
-</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>
-</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="k">impl</span><span class="w"> </span><span class="n">Checksum</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Crc8</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">LEN_BYTES_FULL</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">   </span><span class="c1">// frame CRC is enough for Full messages</span>
-</span><span id="__span-12-8"><a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">LEN_BYTES_SPLIT</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
-</span><span id="__span-12-9"><a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a>
-</span><span id="__span-12-10"><a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="n">header</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span><span class="w"> </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span><span class="w"> </span><span class="n">is_split</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="n">wr</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">BufWriter</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">WrError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-12-11"><a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">is_split</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-12-12"><a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a><span class="w">            </span><span class="n">wr</span><span class="p">.</span><span class="n">write_u8</span><span class="p">(</span><span class="n">crc8</span><span class="p">(</span><span class="n">header</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">))</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-12-13"><a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-12-14"><a id="__codelineno-12-14" name="__codelineno-12-14" href="#__codelineno-12-14"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span>
-</span><span id="__span-12-15"><a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-12-16"><a id="__codelineno-12-16" name="__codelineno-12-16" href="#__codelineno-12-16"></a>
-</span><span id="__span-12-17"><a id="__codelineno-12-17" name="__codelineno-12-17" href="#__codelineno-12-17"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="n">header</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span><span class="w"> </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span><span class="w"> </span><span class="n">is_split</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="n">rd</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">BufReader</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">RdError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-12-18"><a id="__codelineno-12-18" name="__codelineno-12-18" href="#__codelineno-12-18"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">is_split</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">rd</span><span class="p">.</span><span class="n">read_u8</span><span class="p">()</span><span class="o">?</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">crc8</span><span class="p">(</span><span class="n">header</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-12-19"><a id="__codelineno-12-19" name="__codelineno-12-19" href="#__codelineno-12-19"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">RdError</span><span class="p">::</span><span class="n">ChecksumMismatch</span><span class="p">);</span>
-</span><span id="__span-12-20"><a id="__codelineno-12-20" name="__codelineno-12-20" href="#__codelineno-12-20"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-12-21"><a id="__codelineno-12-21" name="__codelineno-12-21" href="#__codelineno-12-21"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span>
-</span><span id="__span-12-22"><a id="__codelineno-12-22" name="__codelineno-12-22" href="#__codelineno-12-22"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-12-23"><a id="__codelineno-12-23" name="__codelineno-12-23" href="#__codelineno-12-23"></a><span class="p">}</span>
-</span><span id="__span-12-24"><a id="__codelineno-12-24" name="__codelineno-12-24" href="#__codelineno-12-24"></a>
-</span><span id="__span-12-25"><a id="__codelineno-12-25" name="__codelineno-12-25" href="#__codelineno-12-25"></a><span class="k">struct</span><span class="w"> </span><span class="nc">EndMarker</span><span class="p">;</span>
-</span><span id="__span-12-26"><a id="__codelineno-12-26" name="__codelineno-12-26" href="#__codelineno-12-26"></a>
-</span><span id="__span-12-27"><a id="__codelineno-12-27" name="__codelineno-12-27" href="#__codelineno-12-27"></a><span class="k">impl</span><span class="w"> </span><span class="n">Tail</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">EndMarker</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-12-28"><a id="__codelineno-12-28" name="__codelineno-12-28" href="#__codelineno-12-28"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">LEN_BYTES</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
-</span><span id="__span-12-29"><a id="__codelineno-12-29" name="__codelineno-12-29" href="#__codelineno-12-29"></a>
-</span><span id="__span-12-30"><a id="__codelineno-12-30" name="__codelineno-12-30" href="#__codelineno-12-30"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="n">wr</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">BufWriter</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">WrError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-12-31"><a id="__codelineno-12-31" name="__codelineno-12-31" href="#__codelineno-12-31"></a><span class="w">        </span><span class="n">wr</span><span class="p">.</span><span class="n">write_u8</span><span class="p">(</span><span class="mh">0x7E</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-12-32"><a id="__codelineno-12-32" name="__codelineno-12-32" href="#__codelineno-12-32"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span>
-</span><span id="__span-12-33"><a id="__codelineno-12-33" name="__codelineno-12-33" href="#__codelineno-12-33"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-12-34"><a id="__codelineno-12-34" name="__codelineno-12-34" href="#__codelineno-12-34"></a>
-</span><span id="__span-12-35"><a id="__codelineno-12-35" name="__codelineno-12-35" href="#__codelineno-12-35"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="n">rd</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">BufReader</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">RdError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-12-36"><a id="__codelineno-12-36" name="__codelineno-12-36" href="#__codelineno-12-36"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">rd</span><span class="p">.</span><span class="n">read_u8</span><span class="p">()</span><span class="o">?</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x7E</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(())</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">RdError</span><span class="p">::</span><span class="n">BadTail</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-12-37"><a id="__codelineno-12-37" name="__codelineno-12-37" href="#__codelineno-12-37"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-12-38"><a id="__codelineno-12-38" name="__codelineno-12-38" href="#__codelineno-12-38"></a><span class="p">}</span>
-</span><span id="__span-12-39"><a id="__codelineno-12-39" name="__codelineno-12-39" href="#__codelineno-12-39"></a>
-</span><span id="__span-12-40"><a id="__codelineno-12-40" name="__codelineno-12-40" href="#__codelineno-12-40"></a><span class="k">type</span><span class="w"> </span><span class="nc">LinkTx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Tx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">Crc8</span><span class="p">,</span><span class="w"> </span><span class="n">EndMarker</span><span class="o">&gt;</span><span class="p">;</span>
-</span><span id="__span-12-41"><a id="__codelineno-12-41" name="__codelineno-12-41" href="#__codelineno-12-41"></a><span class="k">type</span><span class="w"> </span><span class="nc">LinkRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FramedRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">Crc8</span><span class="p">,</span><span class="w"> </span><span class="n">EndMarker</span><span class="o">&gt;</span><span class="p">;</span>
+<p>For a check that is not a <abbr title="cyclic redundancy check">CRC</abbr>, the traits <code>Checksum</code> and <code>Tail</code> of <code>ww_framer::traits</code> are small enough to implement
+directly. A <abbr title="cyclic redundancy check">CRC</abbr>-8 on split messages and an end marker after every message:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">/// A one byte CRC on split messages only: the medium checks whole frames, but may lose one between pieces.</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Crc8</span><span class="p">;</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="k">impl</span><span class="w"> </span><span class="n">Checksum</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Crc8</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">LEN_BYTES_FULL</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">LEN_BYTES_SPLIT</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">        </span><span class="n">header</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">        </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">        </span><span class="n">is_split</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">        </span><span class="n">wr</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">BufWriter</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">WrError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">is_split</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">            </span><span class="n">wr</span><span class="p">.</span><span class="n">write_u8</span><span class="p">(</span><span class="n">crc_of</span><span class="p">(</span><span class="o">&amp;</span><span class="n">CRC8_SMBUS</span><span class="p">,</span><span class="w"> </span><span class="n">header</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">))</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span>
+</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>
+</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span>
+</span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="w">        </span><span class="n">header</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span>
+</span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="w">        </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span>
+</span><span id="__span-3-23"><a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="w">        </span><span class="n">is_split</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
+</span><span id="__span-3-24"><a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="w">        </span><span class="n">rd</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">BufReader</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-3-25"><a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">RdError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-26"><a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">is_split</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">rd</span><span class="p">.</span><span class="n">read_u8</span><span class="p">()</span><span class="o">?</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">crc_of</span><span class="p">(</span><span class="o">&amp;</span><span class="n">CRC8_SMBUS</span><span class="p">,</span><span class="w"> </span><span class="n">header</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-27"><a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">RdError</span><span class="p">::</span><span class="n">ChecksumMismatch</span><span class="p">);</span>
+</span><span id="__span-3-28"><a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-3-29"><a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span>
+</span><span id="__span-3-30"><a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-3-31"><a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a><span class="p">}</span>
+</span><span id="__span-3-32"><a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a>
+</span><span id="__span-3-33"><a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a><span class="sd">/// The byte `0x7E` after every message.</span>
+</span><span id="__span-3-34"><a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">EndMarker</span><span class="p">;</span>
+</span><span id="__span-3-35"><a id="__codelineno-3-35" name="__codelineno-3-35" href="#__codelineno-3-35"></a>
+</span><span id="__span-3-36"><a id="__codelineno-3-36" name="__codelineno-3-36" href="#__codelineno-3-36"></a><span class="k">impl</span><span class="w"> </span><span class="n">Tail</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">EndMarker</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-37"><a id="__codelineno-3-37" name="__codelineno-3-37" href="#__codelineno-3-37"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">LEN_BYTES</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-3-38"><a id="__codelineno-3-38" name="__codelineno-3-38" href="#__codelineno-3-38"></a>
+</span><span id="__span-3-39"><a id="__codelineno-3-39" name="__codelineno-3-39" href="#__codelineno-3-39"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="n">wr</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">BufWriter</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">WrError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-40"><a id="__codelineno-3-40" name="__codelineno-3-40" href="#__codelineno-3-40"></a><span class="w">        </span><span class="n">wr</span><span class="p">.</span><span class="n">write_u8</span><span class="p">(</span><span class="mh">0x7E</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-3-41"><a id="__codelineno-3-41" name="__codelineno-3-41" href="#__codelineno-3-41"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span>
+</span><span id="__span-3-42"><a id="__codelineno-3-42" name="__codelineno-3-42" href="#__codelineno-3-42"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-3-43"><a id="__codelineno-3-43" name="__codelineno-3-43" href="#__codelineno-3-43"></a>
+</span><span id="__span-3-44"><a id="__codelineno-3-44" name="__codelineno-3-44" href="#__codelineno-3-44"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="n">rd</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">BufReader</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">RdError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-45"><a id="__codelineno-3-45" name="__codelineno-3-45" href="#__codelineno-3-45"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">rd</span><span class="p">.</span><span class="n">read_u8</span><span class="p">()</span><span class="o">?</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x7E</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-46"><a id="__codelineno-3-46" name="__codelineno-3-46" href="#__codelineno-3-46"></a><span class="w">            </span><span class="nb">Ok</span><span class="p">(())</span>
+</span><span id="__span-3-47"><a id="__codelineno-3-47" name="__codelineno-3-47" href="#__codelineno-3-47"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-48"><a id="__codelineno-3-48" name="__codelineno-3-48" href="#__codelineno-3-48"></a><span class="w">            </span><span class="nb">Err</span><span class="p">(</span><span class="n">RdError</span><span class="p">::</span><span class="n">BadTail</span><span class="p">)</span>
+</span><span id="__span-3-49"><a id="__codelineno-3-49" name="__codelineno-3-49" href="#__codelineno-3-49"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-3-50"><a id="__codelineno-3-50" name="__codelineno-3-50" href="#__codelineno-3-50"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-3-51"><a id="__codelineno-3-51" name="__codelineno-3-51" href="#__codelineno-3-51"></a><span class="p">}</span>
+</span><span id="__span-3-52"><a id="__codelineno-3-52" name="__codelineno-3-52" href="#__codelineno-3-52"></a>
+</span><span id="__span-3-53"><a id="__codelineno-3-53" name="__codelineno-3-53" href="#__codelineno-3-53"></a><span class="sd">/// A link with both.</span>
+</span><span id="__span-3-54"><a id="__codelineno-3-54" name="__codelineno-3-54" href="#__codelineno-3-54"></a><span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">MarkedTx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Tx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">Crc8</span><span class="p">,</span><span class="w"> </span><span class="n">EndMarker</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-3-55"><a id="__codelineno-3-55" name="__codelineno-3-55" href="#__codelineno-3-55"></a><span class="sd">/// The receiving side of [MarkedTx].</span>
+</span><span id="__span-3-56"><a id="__codelineno-3-56" name="__codelineno-3-56" href="#__codelineno-3-56"></a><span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">MarkedRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FramedRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">Crc8</span><span class="p">,</span><span class="w"> </span><span class="n">EndMarker</span><span class="o">&gt;</span><span class="p">;</span>
 </span></code></pre></div>
-<p><code>message</code> passed to <code>Checksum::write</code> / <code>read</code> is always the <strong>complete</strong> message, even for <code>End</code>, so the <abbr title="cyclic redundancy check">CRC</abbr> does
-not need to be incremental; <code>crc8(header, message)</code> is the <abbr title="cyclic redundancy check">CRC</abbr>-8 of <code>header</code> followed by <code>message</code>.</p>
+<p>The <code>message</code> passed to <code>write</code> and <code>read</code> is always the whole message, also for an <code>End</code> piece, so the checksum
+needn't be computed piece by piece. The <code>header</code> is the frame prefix followed by the piece's head.</p>
 <h2 id="frame-prefix">Frame prefix<a class="headerlink" href="#frame-prefix" title="Permanent link">&para;</a></h2>
-<p>A frame prefix is written by <code>Tx</code> once at the start of every frame and read by <code>FramedRx</code> once, before the first
-head; heads, checksums and tails stay as they are (a checksum covers the prefix, see above). <code>Tx</code> keeps a <code>u32</code> frame
-counter (from 0, up by one per non-empty <code>flush()</code>) and a session epoch (up by one per <code>new_session()</code>) and hands
-them to the prefix, which decides what to write. The trait is <code>ww_framer::prefix::FramePrefix</code>:</p>
-<table>
-<thead>
-<tr>
-<th>Prefix</th>
-<th>Bytes</th>
-<th>What it carries</th>
-<th>For</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>NopPrefix</code> (default)</td>
-<td>0</td>
-<td>nothing</td>
-<td>USB, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, byte streams</td>
-</tr>
-<tr>
-<td><code>SeqPrefix</code></td>
-<td>1</td>
-<td><code>00ee_ssss</code>: frame counter mod 16, epoch mod 4, 2 spare bits (sent as 0, ignored)</td>
-<td>UDP, and USB as an optional diagnostic</td>
-</tr>
-</tbody>
-</table>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_framer</span><span class="p">::</span><span class="n">prefix</span><span class="p">::{</span><span class="n">FrameReport</span><span class="p">,</span><span class="w"> </span><span class="n">SeqPrefix</span><span class="p">};</span>
-</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
-</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="k">type</span><span class="w"> </span><span class="nc">UdpTx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Tx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">CrcChecksum</span><span class="o">&lt;</span><span class="n">Crc32IsoHdlc</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">NopTail</span><span class="p">,</span><span class="w"> </span><span class="n">SeqPrefix</span><span class="o">&gt;</span><span class="p">;</span>
-</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="k">type</span><span class="w"> </span><span class="nc">UdpRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FramedRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">CrcChecksum</span><span class="o">&lt;</span><span class="n">Crc32IsoHdlc</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">NopTail</span><span class="p">,</span><span class="w"> </span><span class="n">SeqPrefix</span><span class="o">&gt;</span><span class="p">;</span>
-</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>
-</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="k">match</span><span class="w"> </span><span class="n">rx</span><span class="p">.</span><span class="n">stage</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span><span class="o">?</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="w">    </span><span class="n">FrameReport</span><span class="p">::</span><span class="n">Gap</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">lost</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">warn!</span><span class="p">(</span><span class="s">&quot;{lost} frames lost&quot;</span><span class="p">),</span>
-</span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="w">    </span><span class="n">report</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">report</span><span class="p">.</span><span class="n">is_dropped</span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(()),</span><span class="w"> </span><span class="c1">// duplicate, late, stale, too short: not staged</span>
-</span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{}</span>
-</span><span id="__span-13-10"><a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a><span class="p">}</span>
+<p>A frame prefix is a byte or more at the start of every frame, before the first head. <code>SeqPrefix</code> is one byte: a frame
+counter modulo 16 and the session's epoch modulo 4. UDP uses it, since datagrams can be lost, repeated and reordered.
+<code>Tx</code> counts the frames and moves the epoch on with <code>new_session</code>.</p>
+<p>Four datagrams of the example, the second lost on the way and the fourth received twice:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>datagram 1, 15 bytes: 00 08 08 01 01 01 01 01 01 01 01 ba ae 0b 88
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>datagram 2, 15 bytes: 01 08 08 02 02 02 02 02 02 02 02 b4 77 01 95
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>datagram 3, 15 bytes: 02 08 08 03 03 03 03 03 03 03 03 0f ec 60 47
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>datagram 4, 15 bytes: 03 08 08 04 04 04 04 04 04 04 04 a8 c5 14 af
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>received datagram 1: Synced           messages [1]
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>received datagram 3: Gap { lost: 1 }  messages [3]
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>received datagram 4: InOrder          messages [4]
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>received datagram 4: Duplicate        messages []
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>frames 3, lost 1, duplicate 1
 </span></code></pre></div>
-<p><code>stage</code> (and <code>commit_staged</code>) check the prefix and say what they found in a <code>FrameReport</code>. <code>SeqPrefix</code>'s receiver
-rebuilds the full counter from its low bits, as the nearest value to the expected one:</p>
+<p>Each datagram starts with its counter, <code>00</code> to <code>03</code>, and ends with the <abbr title="cyclic redundancy check">CRC</abbr>-32 of its message.
+<a aria-describedby="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs#L301-L313"><code>ww_framer::FramedRx::stage</code></a> says what it found in a <code>FrameReport</code>:</p>
 <table>
 <thead>
 <tr>
@@ -9389,223 +9197,181 @@ rebuilds the full counter from its low bits, as the nearest value to the expecte
 <tbody>
 <tr>
 <td><code>Synced</code></td>
-<td>first frame after <code>new</code>, <code>reset</code> or <code>resync</code>: taken as the reference</td>
-<td>decoded</td>
+<td>The first frame: taken as the reference.</td>
+<td>read</td>
 </tr>
 <tr>
 <td><code>InOrder</code></td>
-<td>the expected frame</td>
-<td>decoded</td>
+<td>The frame expected next.</td>
+<td>read</td>
 </tr>
 <tr>
 <td><code>Gap { lost }</code></td>
-<td>up to 7 frames missing before it</td>
-<td>decoded; a split message in progress is dropped</td>
+<td>Up to 7 frames missing before it.</td>
+<td>read; a split message in progress is dropped</td>
 </tr>
 <tr>
 <td><code>NewEpoch</code></td>
-<td>the sender started a new session (epoch one or two on)</td>
-<td>decoded; a split message in progress is dropped</td>
+<td>The sender started a new session.</td>
+<td>read; a split message in progress is dropped</td>
 </tr>
 <tr>
 <td><code>Duplicate</code></td>
-<td>received before (a bitmap of the last 16 frames)</td>
+<td>Received before.</td>
 <td>dropped</td>
 </tr>
 <tr>
 <td><code>Late</code></td>
-<td>from before the expected one, not received before: reordered</td>
-<td>dropped (already counted lost)</td>
+<td>Older than the one expected, not received before.</td>
+<td>dropped</td>
 </tr>
 <tr>
 <td><code>StaleEpoch</code></td>
-<td>from the sender's previous session</td>
+<td>From the sender's previous session.</td>
 <td>dropped</td>
 </tr>
 <tr>
 <td><code>Resynced</code></td>
-<td>the second of two frames in a row that look received and follow each other: 8 or more frames were lost</td>
-<td>dropped, taken as the new reference</td>
+<td>8 or more frames were lost: the counter starts anew.</td>
+<td>dropped</td>
 </tr>
 <tr>
 <td><code>TooShort</code></td>
-<td>shorter than the prefix</td>
+<td>Shorter than the prefix.</td>
 <td>dropped</td>
 </tr>
 </tbody>
 </table>
-<p>So with a prefix, messages never come out twice or out of order, and a split message never gets a piece from
-another session. <code>prefix_stats()</code> counts each case (<code>PrefixStats</code>), <code>resync()</code> takes the next frame as it is (a new
-peer), and <code>Tx::new_session()</code> drops a half-written message and starts the next frame in a new epoch, so that the
-receiver drops whatever of the old session is still on the way. Process every frame (reassemble until <code>message()</code>
-is <code>None</code>) before staging the next one, as with split messages. The bytes are on
-<a href="../ww_framer_wire/#frame-prefix">framer wire format</a>.</p>
-<p>Limits of 4 + 2 bits: losing 8 or more frames in a row costs two more (the receiver needs two frames to see it), or
-up to 8 more when the frames before were lost too; a frame delayed across two session changes is taken as new; a
-corrupted prefix can move the receiver to a wrong position before the <abbr title="cyclic redundancy check">CRC</abbr> rejects its frame, after which order is
-not guaranteed for a few frames (integrity still is: every message passes its <abbr title="cyclic redundancy check">CRC</abbr>).</p>
+<p>With a prefix, messages never come out twice or out of order, and a split message never mixes pieces of two sessions.
+<code>prefix_stats</code> counts each case. Losing 8 or more frames in a row costs two frames more, which the receiver needs to
+find its place again.</p>
+<p>USB doesn't lose or reorder packets, but <a aria-describedby="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_link/src/lib.rs#L119-L119"><code>ww_link::UsbSeqFraming</code></a> adds the same prefix to find a broken driver, as
+<a href="../usb_inside/#a-frame-counter-for-diagnostics">USB inside</a> explains.</p>
 <h2 id="api-summary">API summary<a class="headerlink" href="#api-summary" title="Permanent link">&para;</a></h2>
-<h3 id="txh-c-t-p-nopprefix"><code>Tx&lt;H, C, T, P = NopPrefix&gt;</code><a class="headerlink" href="#txh-c-t-p-nopprefix" title="Permanent link">&para;</a></h3>
+<p><code>Tx&lt;H, C, T, P&gt;</code> and <code>FramedRx&lt;H, C, T, P&gt;</code> take the head, the checksum, the tail and the prefix as type parameters.
+The prefix defaults to none. The framer as USB uses it, which <a href="../../transport/ww_framer_wire/">Framer wire format</a>
+calls <code>LinkTx</code> and <code>LinkRx</code>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="sd">/// The framer as USB uses it: a head before each message, no checksum, no tail, no prefix.</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">LinkTx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Tx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">NopChecksum</span><span class="p">,</span><span class="w"> </span><span class="n">NopTail</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="sd">/// The receiving side of [LinkTx].</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">LinkRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FramedRx</span><span class="o">&lt;&#39;</span><span class="na">a</span><span class="p">,</span><span class="w"> </span><span class="n">U2Head</span><span class="p">,</span><span class="w"> </span><span class="n">NopChecksum</span><span class="p">,</span><span class="w"> </span><span class="n">NopTail</span><span class="o">&gt;</span><span class="p">;</span>
+</span></code></pre></div>
 <table>
 <thead>
 <tr>
-<th>Method</th>
-<th>Description</th>
+<th><code>Tx</code></th>
+<th>Does</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>new(buf)</code></td>
-<td>Wrap an assembly buffer. Its length <strong>is</strong> the maximum frame size (e.g. the <abbr title="direct memory access">DMA</abbr> / endpoint size).</td>
+<td>Wraps a buffer; its length is the largest frame.</td>
 </tr>
 <tr>
-<td><code>write(user_kind, msg) -&gt; Result&lt;bool, ()&gt;</code></td>
-<td>Append a message. <code>Ok(true)</code> — fully written. <code>Ok(false)</code> — frame is full, <code>flush()</code> and call again with the <strong>same</strong> message. <code>Err(())</code> — the message can never be sent (too large for the head encoding, or head alone fills the frame).</td>
+<td><code>write(user_kind, msg)</code></td>
+<td>Appends a message, see <a href="#writing-and-reading">Writing and reading</a>.</td>
 </tr>
 <tr>
-<td><code>write_full(user_kind, msg) -&gt; Result&lt;bool, ()&gt;</code></td>
-<td>Same, but never splits: <code>Ok(false)</code> if the message does not fit into what is left of the frame, <code>Err(())</code> if it does not fit into an empty one. For stream media, where frame boundaries are not preserved.</td>
+<td><code>write_full(user_kind, msg)</code></td>
+<td>The same, but never splits: <code>false</code> when the message doesn't fit what is left.</td>
 </tr>
 <tr>
-<td><code>flush() -&gt; usize</code></td>
-<td>Length of the frame accumulated so far; resets the buffer. Returns 0 if nothing was written. A non-empty frame moves the frame counter on.</td>
+<td><code>flush()</code></td>
+<td>The length of the frame, 0 when empty; starts the next frame.</td>
+</tr>
+<tr>
+<td><code>buf()</code></td>
+<td>The buffer: the frame is <code>&amp;buf()[..len]</code> right after <code>flush</code>.</td>
 </tr>
 <tr>
 <td><code>new_session()</code></td>
-<td><code>reset()</code>, the epoch goes up by one and frames are counted from 0, see <a href="#frame-prefix">Frame prefix</a>.</td>
+<td>Drops a half-written message; the epoch goes up, frames count from 0.</td>
 </tr>
 <tr>
-<td><code>frame_ctx() -&gt; FrameCtx</code></td>
-<td>Counter and epoch of the frame being assembled.</td>
-</tr>
-<tr>
-<td><code>buf() -&gt; &amp;[u8]</code></td>
-<td>The assembly buffer. Frame bytes are <code>&amp;buf()[..len]</code> right after <code>flush()</code>.</td>
+<td><code>reset()</code></td>
+<td>Drops a half-written message.</td>
 </tr>
 </tbody>
 </table>
-<h3 id="framedrxh-c-t-p-nopprefix"><code>FramedRx&lt;H, C, T, P = NopPrefix&gt;</code><a class="headerlink" href="#framedrxh-c-t-p-nopprefix" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
-<th>Method</th>
-<th>Description</th>
+<th><code>FramedRx</code></th>
+<th>Does</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>new(buf)</code></td>
-<td>Wrap a receive buffer. Must hold at least one maximum re-assembled message <strong>plus</strong> one maximum frame.</td>
+<td>Wraps a buffer: it must hold the largest message plus one frame.</td>
 </tr>
 <tr>
-<td><code>stage(frame) -&gt; Result&lt;FrameReport, ()&gt;</code></td>
-<td>Copy a received frame in, checking its prefix (<code>FrameReport::Unchecked</code> without one; a dropped frame is not staged). <code>Err(())</code> if <code>free()</code> is too small.</td>
+<td><code>stage(frame)</code></td>
+<td>Copies a frame in and checks its prefix; a dropped frame is not staged.</td>
 </tr>
 <tr>
-<td><code>staging_buf()</code> / <code>commit_staged(len)</code></td>
-<td>Receive a frame straight into the free part of the buffer, then stage it (same report).</td>
+<td><code>staging_buf()</code>, <code>commit_staged(len)</code></td>
+<td>Receives a frame straight into the buffer, then stages it.</td>
 </tr>
 <tr>
-<td><code>resync()</code> / <code>prefix_stats()</code></td>
-<td>Take the next frame's prefix as it is; counters of what the prefixes showed.</td>
+<td><code>reassemble()</code>, <code>message()</code></td>
+<td>Takes the next message out; it stays valid until the next <code>reassemble</code>.</td>
 </tr>
 <tr>
-<td><code>free() -&gt; usize</code></td>
-<td>Bytes available for staging.</td>
+<td><code>resync()</code>, <code>prefix_stats()</code></td>
+<td>Takes the next prefix as it is; counts what the prefixes showed.</td>
 </tr>
 <tr>
-<td><code>reassemble()</code></td>
-<td>Process staged bytes until a message is ready or the frame is exhausted. Also discards the previously returned message.</td>
-</tr>
-<tr>
-<td><code>message() -&gt; Option&lt;(UserKind, &amp;[u8])&gt;</code></td>
-<td>The ready message, if any. Valid until the next <code>reassemble()</code>.</td>
+<td><code>reset()</code></td>
+<td>Drops a half-assembled message, on a reconnect for example.</td>
 </tr>
 </tbody>
 </table>
-<p>Intended receive loop:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">rx</span><span class="p">.</span><span class="n">stage</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">    </span><span class="n">rx</span><span class="p">.</span><span class="n">reassemble</span><span class="p">();</span>
-</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">((</span><span class="n">user_kind</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">))</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rx</span><span class="p">.</span><span class="n">message</span><span class="p">()</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">break</span><span class="w"> </span><span class="p">};</span>
-</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">    </span><span class="n">handle</span><span class="p">(</span><span class="n">user_kind</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">);</span>
-</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="p">}</span>
-</span></code></pre></div>
-<p>Both also have <code>reset()</code> (drop whatever is half-written or half-assembled, e.g. on a reconnect) and
-<code>into_parts()</code> / <code>from_parts()</code> to keep the state apart from the buffer. With the <code>std</code> feature, <code>TxOwned</code> and
-<code>FramedRxOwned</code> own a <code>Vec</code> buffer and have the same methods (<code>TxOwned::new(frame_size)</code>,
-<code>FramedRxOwned::new(assembly_size)</code>); the host transports use them.</p>
-<h3 id="traits">Traits<a class="headerlink" href="#traits" title="Permanent link">&para;</a></h3>
-<p>Everything above is generic over these traits (in <code>ww_framer::traits</code> and <code>ww_framer::prefix</code>), so a different medium can plug in its own
-encoding without touching the packing/splitting logic:</p>
-<table>
-<thead>
-<tr>
-<th>Trait</th>
-<th>Purpose</th>
-<th>Provided implementations</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Head</code></td>
-<td>Serialize / parse <code>(MessageKind, user_kind, len)</code>; declares <code>MAX_HEAD_SIZE</code></td>
-<td><code>framed::U2Head</code></td>
-</tr>
-<tr>
-<td><code>Checksum</code></td>
-<td>Optional fixed-length checksum after each message, separately configurable for <code>Full</code> and split messages</td>
-<td><code>NopChecksum</code>, <code>crc::CrcChecksum</code></td>
-</tr>
-<tr>
-<td><code>Tail</code></td>
-<td>Optional fixed-length bytes after each message (e.g. an end marker for stream media)</td>
-<td><code>NopTail</code>, <code>ByteTail</code></td>
-</tr>
-<tr>
-<td><code>prefix::FramePrefix</code></td>
-<td>Optional fixed-length bytes at the start of every frame, with its own receiver state</td>
-<td><code>NopPrefix</code>, <code>SeqPrefix</code></td>
-</tr>
-</tbody>
-</table>
-<p>See <a href="#checksum-and-tail">Checksum and tail</a> for an example implementation of the last two.</p>
-<h3 id="cargo-features">Cargo features<a class="headerlink" href="#cargo-features" title="Permanent link">&para;</a></h3>
-<table>
-<thead>
-<tr>
-<th>Feature</th>
-<th>Effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>std</code></td>
-<td><code>TxOwned</code> / <code>FramedRxOwned</code>, backed by a <code>Vec</code></td>
-</tr>
-<tr>
-<td><code>defmt</code></td>
-<td><code>defmt::Format</code> for the prefix types (<code>FrameReport</code>, <code>PrefixStats</code>)</td>
-</tr>
-<tr>
-<td><code>large</code></td>
-<td>Enables the 3-byte head form: messages up to 128 KiB</td>
-</tr>
-<tr>
-<td><code>very_large</code></td>
-<td>Enables the 4-byte head form: messages up to 16 MiB (requires <code>large</code>)</td>
-</tr>
-</tbody>
-</table>
-<p>Without either feature, the maximum message size is 1023 bytes and the head is at most 2 bytes (3 with an extended
-user kind), which is what most microcontroller links need.</p>
-<h2 id="testing-and-fuzzing">Testing and Fuzzing<a class="headerlink" href="#testing-and-fuzzing" title="Permanent link">&para;</a></h2>
-<p>The framer carries every message over USB, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> and UDP (WebSocket has framing of its own), so it has to be right.
-Unit tests cover the head forms, splitting, the prefix cases and the receiver failure modes listed on the
-<a href="../ww_framer_wire/#receiver-robustness">wire format page</a>. Two fuzz targets (from <code>fuzz/</code>): <code>framer-tx-rx</code> round-trips
-random messages over random frame sizes (<code>just fuzz-framer</code>), <code>framer-lossy</code> runs <code>SeqPrefix</code> with a <abbr title="cyclic redundancy check">CRC</abbr>-32 on every
-message over a channel that loses, duplicates, delays and corrupts frames, with new sessions on the sender: the
-receiver must deliver only sent messages, and in order unless a frame was corrupted (<code>just fuzz-framer-lossy</code>).</p>
+<p>With the <code>std</code> feature, <code>TxOwned</code> and <code>FramedRxOwned</code> own a <code>Vec</code> and have the same methods; the host's transports
+use them. The <code>defmt</code> feature formats the prefix types for firmware logs.</p>
+<h2 id="testing">Testing<a class="headerlink" href="#testing" title="Permanent link">&para;</a></h2>
+<p>Unit tests cover the head forms, splitting, the prefix cases and the receiver's failure modes. Two fuzz targets run in
+<code>fuzz/</code>: <code>just fuzz-framer</code> sends random messages over random frame sizes and back, and <code>just fuzz-framer-lossy</code> runs
+the UDP framing over a channel that loses, repeats, delays and corrupts frames. The receiver must deliver only messages
+that were sent, in order unless a frame was corrupted.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../../transport/ww_framer_wire/">Framer wire format</a> has the bytes of every head form and of the prefix.</li>
+<li><a href="../follow_reboot/">Following a reboot</a> keeps a host connected while the device starts again.</li>
+</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-framer-tx-write-ww-framer-src-tx-rs-169-1baa3e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L169-L276">fn ww_framer::Tx::write</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">user_kind</span><span class="p">:</span><span class="w"> </span><span class="nc">H</span><span class="p">::</span><span class="n">UserKind</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Call repeatedly with the same message until Ok(true) is returned.
+While getting Ok(false), call <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L329-L336">Self::flush</a> and send out the frame, before calling write again.
+Err(()) means the message is too large.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_framer/src/tx.rs:169</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L169-L276">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-framer-tx-flush-ww-framer-src-tx-rs-329-a512f7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L329-L336">fn ww_framer::Tx::flush</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">flush</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">wr</span><span class="p">.</span><span class="n">pos</span><span class="p">().</span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">wr</span><span class="p">.</span><span class="n">reset</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">frame</span><span class="p">.</span><span class="n">seq</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">frame</span><span class="p">.</span><span class="n">seq</span><span class="p">.</span><span class="n">wrapping_add</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">len</span>
+<span class="p">}</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Get next assembled frame size or 0 if called again without writing new messages.
+Frame bytes can be obtained via <code>&amp;Self::buf()[..len]</code>.</p>
+<p>Note that frame can be shorter than the maximum, as at least head + length + 1 byte must fit.
+Or if called before whole frame is accumulated to lower delays.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_framer/src/tx.rs:329</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L329-L336">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-framer-framedrx-stage-ww-framer-src-fram-92845a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs#L301-L313">fn ww_framer::FramedRx::stage</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">stage</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">frame</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">FrameReport</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">frame</span><span class="p">.</span><span class="n">len</span><span class="p">().</span><span class="n">saturating_sub</span><span class="p">(</span><span class="n">P</span><span class="p">::</span><span class="n">LEN</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">free</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(());</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">report</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">check_prefix</span><span class="p">(</span><span class="n">frame</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">report</span><span class="p">.</span><span class="n">is_dropped</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="n">report</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">body</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">frame</span><span class="p">[</span><span class="n">P</span><span class="p">::</span><span class="n">LEN</span><span class="o">..</span><span class="p">];</span>
+<span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">assembly_buf</span><span class="p">[</span><span class="bp">self</span><span class="p">.</span><span class="n">staging_end</span><span class="o">..</span><span class="bp">self</span><span class="p">.</span><span class="n">staging_end</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">body</span><span class="p">.</span><span class="n">len</span><span class="p">()].</span><span class="n">copy_from_slice</span><span class="p">(</span><span class="n">body</span><span class="p">);</span>
+<span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">staging_end</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">body</span><span class="p">.</span><span class="n">len</span><span class="p">();</span>
+<span class="w">    </span><span class="nb">Ok</span><span class="p">(</span><span class="n">report</span><span class="p">)</span>
+<span class="p">}</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Call with a next received frame, then call <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs#L357-L381">Self::reassemble</a> and
+<a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs#L393-L396">Self::message</a> in a loop until getting None.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_framer/src/framed_rx.rs:301</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs#L301-L313">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/framed_rx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-framer-tx-write-full-ww-framer-src-tx-rs-fde0fe" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L287-L316">fn ww_framer::Tx::write_full</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">write_full</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">user_kind</span><span class="p">:</span><span class="w"> </span><span class="nc">H</span><span class="p">::</span><span class="n">UserKind</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Write a message only if it fits fully into the current frame, never splitting it.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_framer/src/tx.rs:287</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs#L287-L316">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/tx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-link-usbseqframing-ww-link-src-lib-rs-11-c6677a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_link/src/lib.rs#L119-L119">struct ww_link::UsbSeqFraming</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">UsbSeqFraming</span><span class="p">;</span>
+</code></pre></div></div><div class="vz-card-doc"><p><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_link/src/lib.rs#L100-L100">UsbFraming</a> with a <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_framer/src/prefix.rs#L184-L184">SeqPrefix</a> frame counter, as a diagnostic: counts lost, duplicated or reordered packets
+(which a working USB stack never has).</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_link/src/lib.rs:119</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_link/src/lib.rs#L119-L119">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/84d984424352eabdd9880e6419a7f5292edbe584/ww_link/src/lib.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -9649,7 +9415,7 @@ receiver must deliver only sent messages, and in order unless a frame was corrup
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../ww_link/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Link layer">
+          <a href="../link_sessions/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Link sessions">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -9659,7 +9425,7 @@ receiver must deliver only sent messages, and in order unless a frame was corrup
                 Previous
               </span>
               <div class="md-ellipsis">
-                Link layer
+                Link sessions
               </div>
             </div>
           </a>
@@ -9698,7 +9464,7 @@ receiver must deliver only sent messages, and in order unless a frame was corrup
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795930677">wire_weaver 0.6.0 · a57969f · built 2026-11-29 05:37 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795931840">wire_weaver 0.6.0 · 84d9844 · built 2026-11-29 05:57 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

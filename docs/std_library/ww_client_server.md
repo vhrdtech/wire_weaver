@@ -73,7 +73,7 @@ Generated server code often doesn't know yet which `EventKind`/`ErrorKind` varia
 payload is already (partly) written - a call might succeed or fail partway through serializing its answer.
 `EventBuilder`, `EventKindBuilder` and `ErrorBuilder` (`builder` module) use `BufWriter::save_state`/
 `restore_state` to reserve space for a result flag / discriminant up front and patch it in afterwards, the same
-[discriminant-patching trick](../serdes/showcase.md#patching-a-discriminant-after-youve-already-started-writing-its-payload)
+[discriminant-patching trick](../serdes/showcase_borrow.md#choosing-the-variant-after-the-payload)
 used elsewhere in the wire format - the crate's own tests check the result is byte-for-byte identical to building
 the value up front and calling `.to_ww_bytes()`.
 

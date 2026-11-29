@@ -33,7 +33,7 @@ observed level in its update's `missed`.
 
 The event loop gives the batcher a byte budget per event, and the push seals at the most items that fit it. Before
 anything was encoded, the batcher uses the worst case: the most bytes a series of that many items can take, from the
-type's [size bounds](../serdes/series.md#size-bounds). That is always safe but far from what real data takes. After
+type's [size bounds](../serdes/series_sizes.md#the-most-a-batch-can-take). That is always safe but far from what real data takes. After
 the first batch, it uses the measured bytes per item of the last batch, with a margin that aims at 80 % of the
 budget. Real data is almost always much smaller than the worst case, so the measured limit soon lets a batch hold
 its whole `N` items.
@@ -49,7 +49,7 @@ counted as missed.
 
 A batcher's stores keep their items as a struct of arrays: one array per field of the item, with no padding between
 items. That is usually less RAM than two arrays of whole items, and encoding reads each column straight from its
-array. The [`SeriesStore` section](../serdes/series.md#collecting-items-on-a-device-seriesstore) of the `Series` page
+array. The [`SeriesStore` section](../serdes/series_store.md) of the `Series` page
 has the size per item.
 
 Columns where an enum's or an `Option`'s tag changes are rebuilt in the shared `Scratch` and written from there.
@@ -76,7 +76,7 @@ with fat LTO, counted under QEMU with a `Timed<Ampere>` item:
 No interrupt is masked: the swap uses the core's exclusive load and store. Cortex-M0 and M0+ cores have no
 compare-and-swap, and there a short critical section takes its place.
 
-Encoding is where the cost grows with the batch. [CPU and flash on an MCU](../serdes/series.md#cpu-and-flash-on-an-mcu)
+Encoding is where the cost grows with the batch. [CPU and flash on an MCU](../serdes/series_cost.md)
 on the `Series` page has the measured table per codec and core. The `DeltaPacked` codec, the default without `std`,
 costs about 341 instructions per item at 32 items on a Cortex-M3, and links about 15 KB of flash there. The batcher's
 own work, rebuilding a batch into the scratch, is a small part of the encode.
@@ -137,7 +137,7 @@ per batch, with the codec `std` uses:
 
 A `ww_si` quantity sent alone is bigger on the wire than a bare `f32`: its prefix and number type come with it. In a
 batch the series pays those once per column, and what is left is each value's change from the one before. Quantities
-pay off once they are batched, as [integer storage](../serdes/series.md#integer-storage-beats-floats) on the `Series`
+pay off once they are batched, as [integer storage](../serdes/series_sizes.md#integers-beat-floats) on the `Series`
 page explains.
 
 ## Where to go next

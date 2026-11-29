@@ -4234,6 +4234,7 @@ dependencies = [
 name = "shrink_wrap_c"
 version = "0.1.0"
 dependencies = [
+ "book_outputs",
  "cc",
  "exact_units",
  "hex-literal",

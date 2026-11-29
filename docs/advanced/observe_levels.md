@@ -151,7 +151,7 @@ cargo run --release -p motor_demo -- observe --compare
 ## On the wire
 
 An update is a `PropertyUpdate` event: the level's path, the time `t`, the `missed` count, and the update's data.
-The data is a [`sparse` struct](../serdes/layouts.md#sparse-a-struct-of-optional-fields): a header of presence
+The data is a [`sparse` struct](../serdes/sparse.md): a header of presence
 bits, then the present values in declaration order.
 
 A `bool` takes one bit, but a value of a byte or more starts on a byte. A `bool` between two currents therefore

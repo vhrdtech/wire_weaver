@@ -2,9 +2,11 @@
 //! by `tests/standalone`.
 #![cfg_attr(not(feature = "std"), no_std)]
 
+// --8<-- [start:reexport]
 /// Re-exported, so crates depending on this one name its types (and generated code in them does) without a
 /// dependency of their own.
 pub use standalone_units;
+// --8<-- [end:reexport]
 use standalone_units::units::{Ampere, Volt};
 use standalone_units::{Milli, Reading, Source};
 use ww_api::prelude::*;

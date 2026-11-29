@@ -30,10 +30,10 @@ The first four bytes are the header in every row: format 1, then `01 00 10`, the
 nibbles. With nothing set, the header is the whole record. With `meter_window` set, the field's value 250 appears as
 the bytes `fa 00`, a `u16` in little-endian order. The bytes around it say which slot holds it and how long it is.
 
-The slots are an [OptionAnyVec](../serdes/special_types.md#optionanyvec-sparse-slots-of-any-types) whose every
+The slots are an [OptionAnyVec](../serdes/sparse_slots.md) whose every
 entry is a blob: a length, then the field's bytes. The length is what lets a firmware step over a slot it doesn't
 know, copy it unchanged into its next record, and drop a retired one. A plain
-[`sparse`](../serdes/layouts.md#sparse-a-struct-of-optional-fields) struct can't do that, because its values carry no
+[`sparse`](../serdes/sparse.md) struct can't do that, because its values carry no
 length. The price is a length of one or two nibbles and a byte boundary per stored field.
 
 ## Items in a page

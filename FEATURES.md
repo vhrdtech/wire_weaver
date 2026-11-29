@@ -96,7 +96,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   cycles through generic definitions, nesting depth, number and size of instances bounded; dynamic decoding bounded
   by a value budget), so the
   dynamic client, `ww` and Python see concrete types; the evolution check compares parameters by position and kind
-  (`docs/types.md#generic-types-in-an-api`, `docs/evolution/rules.md#generic-types`; tests `tests/generics`,
+  (`docs/advanced/generic_types.md#generic-types-in-an-api`, `docs/evolution/rules.md#generic-types`; tests `tests/generics`,
   `ww_self` unit tests, `fuzz` target `introspection`). Breaks the introspection format: hosts and devices must be
   built with the same `ww_self`. Generic traits (`#[ww_trait] trait T<X>`) are not supported.
 - ✅ **API-44 Self-referential types in APIs** · `v0.5` — types that contain themselves through `RefBox` or a list
@@ -108,7 +108,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   definitions), and every walk over types stops at a definition it is already in (layout, compatibility check, names,
   definitions, default values: the first enum variant that doesn't contain the enum); values decode as deep as the
   reader allows (`MAX_DECODE_DEPTH`, ~90 levels on a 2 MiB stack in a debug build), Python objects are depth bounded
-  (`docs/types.md#self-referential-types-refbox`; tests `tests/recursive`, `ww_self`/`wire_weaver_core`/
+  (`docs/advanced/recursive_types.md`; tests `tests/recursive`, `ww_self`/`wire_weaver_core`/
   `wire_weaver_client` unit tests, `fuzz` target `introspection`). `ww_si::SIExpr` is one (STD-37).
 - ✅ **API-45 Type aliases in APIs** · `v0.5` — `pub type Volt = Quantity<VoltUnit>;` and generic aliases
   (`type Reading<T> = Timed<Quantity<T>>`, const parameters too) in every API position, found like structs and enums
@@ -117,7 +117,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   ww_si generic D2 a); alias definitions in `ww_self` are an idea for later. `PhantomData` fields (DER-15) are left
   out of a struct's definition, the parameter stays in its generics (`ww_self::generics::prepare` accepts that). Tests
   `tests/generics` (property, method argument, inside `Timed`, a `PhantomData` marker, dynamic client),
-  `wire_weaver_core` unit tests, `ww api tree` (`docs/types.md#type-aliases`). `use .. as ..` renames are followed
+  `wire_weaver_core` unit tests, `ww api tree` (`docs/advanced/generic_types.md#type-aliases`). `use .. as ..` renames are followed
   (API-46).
 - ✅ **API-47 Resend and resume from inside a multi-unit event** · `v0.5` — an event of several units (a block, a
   batch, API-41) may be asked for again from a position inside it: a `Resend` there, or a resume from a cursor
@@ -143,7 +143,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   two modules deep, rename, root re-export, re-export under another name, two equal `Point`s,
   `Quantity<units::Volt>` next to a root `Volt`), `tests/generics` (ww_si layout as property, method argument,
   inside `Timed`), `wire_weaver_core` unit tests (a snapshot with `units::Volt` and a root `Volt` saved through RON
-  and put back in an API) (`docs/types.md#types-in-modules`).
+  and put back in an API) (`docs/advanced/types_from_crates.md#types-in-modules`).
 - ✅ **API-31 Stream functions** — `#[stream(T, counted)] fn name(args) -> Result<A, E>` and `#[counted]` /
   `#[reliable] stream!(name: T)`: every stream (plain ones too) is opened by calling it (`RequestKind::StreamOpen`),
   with typed arguments and result; the device's handler named like the stream decides, `Ok` starts a session,
@@ -295,7 +295,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   of them has a walkable `CodecDef` yet either. Using `Coded<Transfer<Narrow10, Pq>, ..>` in an API fails with "not
   a codec" instead of walking. Needs generic-marker resolution like `Per<A, B>`/`Pow10<E>`'s `BUILT_IN` table and
   `generics::prepare` (API-43), not the attribute-literal mechanism STD-111 extended.
-- ✅ **API-65 Parameter defaults through an associated type** · `v0.5` — a generic type whose parameter default names another parameter's associated type, `Niched<V, N, T = <V as RawValue>::Raw>` (exact_units), `Coded<C, V = <C as Codec>::Linear, T = <C as Codec>::Raw>`, can be used with that parameter left out. The walker converts a default with the arguments before it in scope and resolves `<X as Trait>::Assoc` and the shorthand `V::Assoc` (`Clipped`'s `type Raw = V::Raw`, the trait taken from `V`'s bounds) by finding the `impl Trait for X` in the trait's crate or `X`'s, in any module (an index of a crate's trait impls, built when a projection first asks), matching the impl's self type against `X` to bind its parameters. A projection of a parameter of the generic definition being converted, or one no impl answers, is an error naming it. Tests in `wire_weaver_core` (`transform/projection.rs`) and `tests/generics` (`default_through_an_associated_type`, the dynamic client). `docs/types.md#generic-types-in-an-api`.
+- ✅ **API-65 Parameter defaults through an associated type** · `v0.5` — a generic type whose parameter default names another parameter's associated type, `Niched<V, N, T = <V as RawValue>::Raw>` (exact_units), `Coded<C, V = <C as Codec>::Linear, T = <C as Codec>::Raw>`, can be used with that parameter left out. The walker converts a default with the arguments before it in scope and resolves `<X as Trait>::Assoc` and the shorthand `V::Assoc` (`Clipped`'s `type Raw = V::Raw`, the trait taken from `V`'s bounds) by finding the `impl Trait for X` in the trait's crate or `X`'s, in any module (an index of a crate's trait impls, built when a projection first asks), matching the impl's self type against `X` to bind its parameters. A projection of a parameter of the generic definition being converted, or one no impl answers, is an error naming it. Tests in `wire_weaver_core` (`transform/projection.rs`) and `tests/generics` (`default_through_an_associated_type`, the dynamic client). `docs/advanced/generic_types.md#generic-types-in-an-api`.
 - 💡 **API-37 Const values in the introspection blob** — a codegen option putting the values of `const` items into
   the device's introspection data, so `ww info` gets them with the link setup and no extra reads. Costs flash per
   device, so not a default.
@@ -366,7 +366,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   a compile error where it doesn't; other field and variant attributes pass through to the generated type. Tests
   `tests/standalone` (server and client without a dependency on `standalone_units`), `wire_weaver_core` unit tests,
   `shrink_wrap/tests/cfg_attr.rs` and `field_attributes.rs`, conformance `cfg_attr.*`
-  (`docs/types.md#types-from-crates-that-arent-api-crates`).
+  (`docs/advanced/types_from_crates.md#types-from-crates-that-arent-api-crates`).
 - ✅ **API-14 API crates with git and crates.io dependencies** · `v0.5` — the crate walker (`#[ww_api_root]`,
   `#[ww_trait]`, `ww_codegen!`, `ww api`) follows `{ git = .. }` and `"version"` / `{ version = .. }` dependencies
   (also through `[workspace.dependencies]` and `package = ".."` renames), not only path ones: the exact package from
@@ -1204,7 +1204,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   costs no bytes); `ww` shows the items, Python decodes the items or numpy columns (`decode_columns`, masked where an
   item is in another variant or `None`). Dyn equals typed on the design's examples, on generated and on fuzzed series
   (fuzz target `series-dynamic`, `tests/series`, `wire_weaver_py/tests/test_offline.py`,
-  `docs/serdes/series.md#introspection-and-dynamic-clients`). Writing too: `ValueOwned::ser_shrink_wrap_dyn` (and
+  `docs/serdes/series.md#reading-it-without-the-type`). Writing too: `ValueOwned::ser_shrink_wrap_dyn` (and
   `ser_series_dyn` with a `CodecPolicy`) writes a `Series` from its items, the typed writer's bytes for the same
   policy (codec choice, restarts, struct heads, generics), so a dynamic client and Python write `Series` arguments
   and properties.

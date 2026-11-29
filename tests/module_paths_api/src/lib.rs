@@ -11,6 +11,7 @@ use core::ops::Range;
 use geometry::Point as Spot;
 use ww_api::prelude::*;
 
+// --8<-- [start:modules_trait]
 #[ww_api_root]
 #[effect(edit)]
 trait ModulePaths {
@@ -29,7 +30,9 @@ trait ModulePaths {
     /// `x` limited to `0..=10`, then moved by `shift.start`
     fn clamp(shift: Range<i32>, x: limits::Range<0, 10>) -> limits::Range<0, 10>;
 }
+// --8<-- [end:modules_trait]
 
+// --8<-- [start:modules]
 pub mod geometry {
     use ww_api::prelude::*;
 
@@ -111,6 +114,7 @@ pub use private::limits;
 
 pub use hidden::Hidden;
 pub use hidden::Inner as Renamed;
+// --8<-- [end:modules]
 
 /// A value of the unit `U`, the unit only in the type
 #[derive_shrink_wrap(

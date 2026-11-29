@@ -72,7 +72,7 @@ for the raw codec, whose answer it can read whole.
 
 ## Maximum lengths
 
-A [`MaxLen<T, N>`](../types.md#bounded-lists-and-strings-maxlent-n) has the same bytes as `T`, so a bound never
+A [`MaxLen<T, N>`](../advanced/bounded_values.md#bounded-lists-and-strings-maxlent-n) has the same bytes as `T`, so a bound never
 changes the wire. It changes which values a reader accepts: a longer one is an error, never truncated. Whether a
 change is compatible depends on what the old version writes:
 
@@ -136,7 +136,7 @@ and kind:
 
 ## Sparse structs
 
-A [`sparse` struct](../serdes/layouts.md#sparse-a-struct-of-optional-fields) has a slot per field, each an
+A [`sparse` struct](../serdes/sparse.md) has a slot per field, each an
 `Option<T>`. New fields can be appended after the last slot, without `#[default]`: older data reads them as `None`,
 and older readers ignore them. A field can't be inserted before the last slot, also not into a gap. A reader that
 doesn't know the slot can't step over a value in it. A field's slot and type stay as they are, while its name may

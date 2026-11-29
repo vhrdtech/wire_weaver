@@ -46,7 +46,7 @@ ww_self = "0.2"
   `Result { ok_ty, err_ty }`, `Box` (self-referential types), `Range`/`RangeInclusive`, `MaxLen { max_len, ty }`,
   `Series` (a list written column by column, SW-60), `OutOfLine {
   type_idx }` (a reference into `ApiBundle::types`, how recursive and shared types stay out of the inline tree),
-  and `Flag` (a relocated `Option`/`Result` presence bit, [`#[flag]`](../serdes/showcase.md#relocating-presence-flags-with-flag) -
+  and `Flag` (a relocated `Option`/`Result` presence bit, [`#[flag]`](../serdes/showcase_flags.md#moving-a-flag-next-to-other-small-fields) -
   marks a named field, never appears in a value).
 * `Value<'i>` - a value matching some `Type`: `Bool`, `Numeric(NumericValue)`, `String`, `Vec`/`Array`/`Tuple` (of
   `Value`s), `Struct { fields: FieldsValue }`, `Enum { variant, fields }`, `Option`, `Result`, `Range`/

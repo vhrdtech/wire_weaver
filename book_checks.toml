@@ -56,14 +56,7 @@ level = "nomicon"
 "evolution/snapshots.md" = 2
 "evolution/units_by_meaning.md" = 1
 "serdes/code_size.md" = 1
-"serdes/derive.md" = 3
 "serdes/derive_reference.md" = 23
-"serdes/layouts.md" = 3
-"serdes/series.md" = 5
-"serdes/showcase.md" = 33
-"serdes/size_assumptions.md" = 1
-"serdes/special_types.md" = 8
-"serdes/use_cases.md" = 5
 "serdes/wire_format.md" = 6
 "std_library/device_contract.md" = 1
 "std_library/errors_lists.md" = 6
@@ -99,7 +92,6 @@ level = "nomicon"
 "transport/usb.md" = 2
 "transport/websocket.md" = 5
 "transport/ww_framer_wire.md" = 1
-"types.md" = 8
 
 [figure_waivers]
 "target/ww_book/snippets/ww_base/docs/assets/bounds_line.svg" = "ww_base's, redrawn there"

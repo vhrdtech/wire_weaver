@@ -55,6 +55,7 @@ pub enum Source {
 }
 
 /// A reading with fields added later, their defaults behind the feature as well.
+// --8<-- [start:cfg_attr_type]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
     feature = "shrink_wrap",
@@ -65,3 +66,4 @@ pub struct Reading {
     #[cfg_attr(feature = "shrink_wrap", default = 1)]
     pub samples: u8,
 }
+// --8<-- [end:cfg_attr_type]

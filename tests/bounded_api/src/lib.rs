@@ -3,6 +3,7 @@
 
 use ww_api::prelude::*;
 
+// --8<-- [start:bounded_trait]
 /// Largest piece `write` takes, the bound is read from this const.
 pub const MAX_PIECE: usize = 8;
 
@@ -25,9 +26,12 @@ trait Bounded {
     /// Sends `len` bytes to `chunks`, returns whether that worked
     fn emit_chunk(len: u8) -> bool;
 }
+// --8<-- [end:bounded_trait]
 
+// --8<-- [start:bounded_struct]
 #[derive_shrink_wrap(owned(feature = "std"), derive(Debug, PartialEq, Clone))]
 pub struct Piece<'i> {
     pub offset: u32,
     pub data: MaxLen<RefVec<'i, u8>, 3>,
 }
+// --8<-- [end:bounded_struct]

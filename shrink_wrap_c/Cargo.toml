@@ -17,6 +17,7 @@ shrink_wrap = { workspace = true, features = ["std"] }
 cc.workspace = true
 
 [dev-dependencies]
+book_outputs.workspace = true
 hex-literal.workspace = true
 proptest.workspace = true
 

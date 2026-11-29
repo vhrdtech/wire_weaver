@@ -22,7 +22,7 @@ Methods can't be arrays, put them in an array of traits instead. The length isn'
 which indices exist with a `valid_indices_root_<name>()` handler returning `ValidIndices` (a range or a list), and
 a request for another index is answered `ErrorKind::BadIndex`. Bounds in the API itself (`adc[8]`,
 `motor[1..=4]`) are not supported yet. The length of a list or string inside a resource's type is bounded with
-[`MaxLen`](../types.md#bounded-lists-and-strings-maxlent-n) instead.
+[`MaxLen`](../advanced/bounded_values.md#bounded-lists-and-strings-maxlent-n) instead.
 
 On the host, an array item takes its index first: `device.port(0).pin(3).read_pull()`, `device.adc(2).call()`. On the
 device, every handler of an item inside arrays, at any depth, gets the indices leading to it as one more argument,

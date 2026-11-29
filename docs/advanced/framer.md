@@ -14,7 +14,7 @@ how to configure it for a medium of your own. It builds on [The link layer](link
 
 The link layer chapter sent four messages over USB with 64 byte packets. The figure draws the four packets.
 
-<figure class="ww-figure" markdown="0">
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/generated/link_tour/frames.svg"
 <figcaption>The request and the event share packet 1. The 150 byte answer starts in the rest of it and ends in
 packet 3, next to the ping's head.</figcaption>

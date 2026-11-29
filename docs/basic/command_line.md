@@ -89,6 +89,6 @@ with an error, since `1` is not a `bool`, and the device never sees the call.
 ## Where to go next
 
 - [From Python](python.md) calls the same device from a script, with the same API description.
-- [Command line tool in depth](../cli.md) covers device selection, a project's `ww.toml`, and devices behind a
-  debug probe.
+- [Choosing a device](../advanced/choosing_a_device.md) shows every filter, and leads on to a project's `ww.toml`
+  and to devices behind a debug probe.
 - The [command reference](../cli_reference.md) lists every command and flag.

@@ -20,6 +20,7 @@ New to WireWeaver: start with `blinky_api` and `blinky` (an API with two methods
 | `sensor_packet`                                   | A sensor node's [reading on a radio link](../basic/types_on_the_wire.md) with ShrinkWrap alone, and the next firmware that adds a field |
 | `blinky_api`, `blinky`                            | Smallest API with two methods, and its client                               |
 | `thermometer_api`, `thermometer_device`, `thermometer` | A sensor with units, properties, an observed value, a stream and a sink; one server for the simulated device and the firmware |
+| `capture_api`, `capture`                          | A logic analyzer: a reliable recording that loses nothing, counted edges that say what was missed, and a supply voltage observed sample by sample |
 | `bench_supply_api`, `bench_supply`                | Output channels with voltage and current limits, an output switch that refuses, and a [pytest bench](https://github.com/vhrdtech/wire_weaver/tree/master/examples/bench_supply_py) through the ww hub |
 | `shared_bench_api`, `shared_bench`, `shared_bench_py` | A test fixture [shared through the ww hub](../advanced/hub_sharing.md): a bit rate sweep claims one bus, a viewer and a Python monitor run beside it |
 | `blinky_api_evolved`, `blinky_evolved`            | The same API [evolved](../evolution/rules.md) with a new method, used with old firmware|
@@ -28,6 +29,7 @@ New to WireWeaver: start with `blinky_api` and `blinky` (an API with two methods
 | `uart_api`, `uart`                                | USB/Ethernet/CAN to UART bridge                                             |
 | `settings_api`, `settings`                        | Two properties kept across a reboot by [`ww_settings`](../basic/settings.md), on a simulated flash |
 | `defmt_log_api`, `defmt_log`                      | The firmware's `defmt` log streamed to the host with [`ww_log`](../std_library/ww_log.md) (firmware: `rp2`) |
+| `media_hub_api`, `media_box_api`, `media_box`     | A TV box whose API has [mount slots](../advanced/mounts.md) served by a home hub, another process on the same PC |
 | `motor_demo_api`, `motor_demo`                    | [Motor controller demo](motor_demo.md): about 50 properties observed in three rate tiers, on a simulated motor |
 
 `minimal_shrink_wrap` writes a `bool` and a `u8` by hand:
@@ -62,4 +64,4 @@ A firmware short of flash or RAM for code: linker relaxation on RISC-V saves abo
 targets a byte-wise `memcpy` about 320 bytes, with downsides, see
 [code size on small CPUs](../serdes/code_size.md#build-settings).
 
-A connected device can be inspected with the [command line tool](../cli.md): `ww list`, then `ww introspect`.
+A connected device can be inspected with the [command line tool](../basic/command_line.md): `ww list`, then `ww introspect`.

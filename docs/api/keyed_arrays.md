@@ -79,7 +79,7 @@ A server without an allocator takes and returns the key as written, so it can an
 --8<-- "examples/dissector/src/lib.rs:borrowed"
 ```
 
-Everything that keeps a key uses its owned form instead, here `DetectorNameOwned`. That covers a server with an allocator, the client and its key cache, the [local trait](local_trait.md#keyed-arrays) and `serve_trait`. The key type therefore needs `owned` in its `derive_shrink_wrap`, and without it `keyed!` is refused with that hint.
+Everything that keeps a key uses its owned form instead, here `DetectorNameOwned`. That covers a server with an allocator, the client and its key cache, the [local trait](../advanced/in_process_levels.md#keyed-arrays) and `serve_trait`. The key type therefore needs `owned` in its `derive_shrink_wrap`, and without it `keyed!` is refused with that hint.
 
 Both forms write the same bytes. The name `"east"` is `65 61 73 74 04`, the string followed by its length. A tape hashes these bytes into a `Segment::Key`, so a track of that detector keeps its identity whatever index the device gave it. `tests/keyed` pins the bytes.
 
@@ -95,7 +95,7 @@ The generated client finds an element by its key. This program looks the web flo
 --8<-- "examples/dissector/examples/flows.rs:lookups"
 ```
 
-`flow_by` returns the element's client, or `None` when the device has no element with that key. For an array of properties, streams or sinks it returns the index. `flow_index_of` returns the index for any array, and `flow_key` returns the key of an index. Each call has a `_blocking` twin, and the key type needs `Clone`. The API's [local trait](local_trait.md#keyed-arrays) has the same lookups.
+`flow_by` returns the element's client, or `None` when the device has no element with that key. For an array of properties, streams or sinks it returns the index. `flow_index_of` returns the index for any array, and `flow_key` returns the key of an index. Each call has a `_blocking` twin, and the key type needs `Clone`. The API's [local trait](../advanced/in_process_levels.md#keyed-arrays) has the same lookups.
 
 `flow_keys` opens the `keys` stream. The next part asks the device to read its capture again, newest flow first, so every flow gets a new index. The stream reports each change:
 

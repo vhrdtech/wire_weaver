@@ -120,7 +120,7 @@ These crates run on a computer. A host can be a client of a device, a server wit
 ### Layer 5: examples, tests and support
 
 - **`examples/`** holds paired crates: `<name>_api` with the trait and types, and `<name>` with the server and
-  client. `blinky` is the smallest; `local_trait` shows one call site that works against a local struct or a remote
+  client. `blinky` is the smallest; `door_lock` shows one call site that works against a local struct or a remote
   client. [Examples](examples/examples.md) lists them.
 - **`examples_mcu/`** holds firmware per board (STM32G0, STM32H7, RP2350) and the QEMU benches for instruction
   counts and flash size. Each is its own workspace.

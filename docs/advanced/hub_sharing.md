@@ -13,7 +13,7 @@ The chapters after this one build on it. [Reaching devices through the hub](hub_
 there, [Python and notebooks](hub_python.md) does the same from Python, and [Claims](hub_claims.md) lets one program
 have part of a shared device to itself for a while.
 
-<figure class="ww-figure" markdown="0">
+<figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/hub.svg"
 <figcaption>Three programs share the bench through the hub. The hub holds the one link to the device and answers
 the monitor's send on a claimed bus itself.</figcaption>

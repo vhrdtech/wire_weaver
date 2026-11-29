@@ -60,8 +60,8 @@ Who reads them:
   methods.
 - An `Authorize` hook gets each item's effects and metadata in `Resource::items`, a read by kind included
   (`resource.effects()` for the item itself): a server's for every request, `Authorized`'s for every call in the same
-  process ([Authorization](host_server.md#authorization)). A hook can hold an `outbound` or `destructive` call until
-  a person approves it ([Waiting for an answer](host_server.md#waiting-for-an-answer)).
+  process ([Authorization](../advanced/service_access.md#authorization)). A hook can hold an `outbound` or `destructive` call until
+  a person approves it ([Waiting for an answer](../advanced/service_access.md#waiting-for-an-answer)).
 - `ww info --effects` lists the device's items that change something, by effect; `ww api tree` shows the attribute
   in front of each item, rustdoc of a `#[ww_trait]` notes it.
 

@@ -1,0 +1,5 @@
+ann submits report: JobId(1)
+bob submits photo:  JobId(2)
+bob cancels report: NotYours
+bob cancels photo:  Ok(())
+queued: Queued { jobs: Item(1 item u16), pages: Page(12 page u32) }

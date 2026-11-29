@@ -1,0 +1,5 @@
+# --8<-- [start:device]
+[device]
+rtt = "STM32G0B1RETx"
+elf = "target/thumbv6m-none-eabi/debug/thermometer"
+# --8<-- [end:device]

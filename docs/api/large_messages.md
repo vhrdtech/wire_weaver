@@ -42,7 +42,7 @@ Both reach the caller as `Error::MessageTooBig`. Its text names both numbers and
 reply is over the link's message limit of 16384 bytes, set by the host (device 65536 from its DeviceInfo, host 16384 from ClientConfig::max_message_len)
 ```
 
-Through a [local trait](local_trait.md#errors) the same error is `ErrorKind::MessageTooBig` (and `CallError::MessageTooBig`), which carries the numbers. `error.too_big()` gives which message it was (`MessageKind::Request` or `Reply`), its length when known and the link's limit, as `Bytes<u32>`. The test checks both forms:
+Through a [local trait](../advanced/call_context.md#errors) the same error is `ErrorKind::MessageTooBig` (and `CallError::MessageTooBig`), which carries the numbers. `error.too_big()` gives which message it was (`MessageKind::Request` or `Reply`), its length when known and the link's limit, as `Bytes<u32>`. The test checks both forms:
 
 ```rust
 --8<-- "tests/large_messages/src/lib.rs:over_limit"
@@ -90,7 +90,7 @@ The device sends the rows after the open is answered, then closes the stream:
 ```
 
 On the host, the end of the result is the end of the stream. A plain `Stream` shows the device's `Close` to `recv_any()`
-as `Sideband(Close)`. The [local trait](local_trait.md) maps the stream form to an `ItemStream`, which simply ends
+as `Sideband(Close)`. The [local trait](../advanced/in_process.md) maps the stream form to an `ItemStream`, which simply ends
 there, so a local implementation and the client look the same to a call site:
 
 ```rust

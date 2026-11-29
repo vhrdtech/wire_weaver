@@ -2,7 +2,7 @@
 
 pub mod api;
 pub mod call;
-pub(crate) mod config;
+pub mod config;
 pub(crate) mod elf;
 pub(crate) mod explain;
 pub(crate) mod hub;

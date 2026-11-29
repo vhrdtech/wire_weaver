@@ -1,0 +1,51 @@
+[package]
+name = "media_box"
+version = "0.1.0"
+description = "The media box example: a TV box server whose hub slot forwards to the hub's own process, the hub, and a client"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names ww_si, ww_keyed and ww_stream
+ignored = ["ww_keyed", "ww_si", "ww_stream"]
+
+[dependencies]
+anyhow.workspace = true
+media_box_api = { workspace = true, features = ["std"] }
+media_hub_api = { workspace = true, features = ["std"] }
+tokio = { workspace = true, features = ["sync", "rt", "macros", "net"] }
+wire_weaver.workspace = true
+wire_weaver_client = { workspace = true, features = ["in_process", "ws"] }
+wire_weaver_server = { workspace = true, features = ["in_process", "local_socket", "tokio"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_device.workspace = true
+ww_keyed = { workspace = true, features = ["std"] }
+ww_local_socket = { workspace = true, features = ["socket"] }
+ww_self = { workspace = true, features = ["std"] }
+ww_si = { workspace = true, features = ["std"] }
+ww_stream = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+book_outputs.workspace = true
+console.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+wire_weaver_cli.workspace = true
+
+[[example]]
+name = "media_hub"
+path = "examples/hub.rs"
+
+[[example]]
+name = "media_box"
+path = "examples/media_box.rs"
+
+[[example]]
+name = "media_box_client"
+path = "examples/client.rs"
+
+[lints]
+workspace = true

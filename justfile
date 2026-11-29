@@ -8,7 +8,7 @@ export NEXTEST_TEST_THREADS := if jobs != "" { jobs } else { env_var_or_default(
 # The book kit: cards, glossary, abbreviations, lexers, figures, the footer stamp and the `vz` command, with its
 # tested Zensical pinned as an extra, so this one pin covers both. A commit not yet released, taken by git: uv builds
 # its Rust part once per commit (vhrd_zensical's README, "Use in a book").
-kit := "vhrd-zensical[zensical] @ git+https://github.com/vhrdtech/vhrd_zensical@6ddb79ffef906224f1da414d36f5c5cd36038d21"
+kit := "vhrd-zensical[zensical]==0.5.0"
 
 # List all available targets
 default:
@@ -31,6 +31,8 @@ test-all:
     just test-conformance-py
     # the thermometer's Python scripts, the book's Python outputs
     just test-thermometer-py
+    # the logic analyzer's Python scripts, the book's streams and observing outputs
+    just test-capture-py
     # the blinky example's Python script, the book's Python output of chapter 1.9
     just test-blinky-py
     # the bench supply example's pytest bench (EX-19)
@@ -110,6 +112,11 @@ test-conformance-py:
 # The thermometer's Python scripts against its simulated device, their output checked against docs/generated/
 [working-directory('examples/thermometer_py')]
 test-thermometer-py:
+    uv run --group dev pytest -q tests
+
+# The logic analyzer's Python scripts against its simulated device, their output checked against docs/generated/
+[working-directory('examples/capture_py')]
+test-capture-py:
     uv run --group dev pytest -q tests
 
 # The blinky example's Python script against its simulated device, its output checked against docs/generated/
@@ -276,7 +283,7 @@ flash-wasm-slot:
     cargo run --release --features wasefire,wasmi --bin stm32h725ig-wasm-slot
 
 # Hardware check of the wasm slot firmware on B135B over USB, flashed by flash-wasm-slot: calls, a reload the client
-# relearns, a trap unloading the module, wasmi's fuel, and the numbers of docs/api/mounts.md#wasm-modules
+# relearns, a trap unloading the module, wasmi's fuel, and the numbers of docs/advanced/module_cost.md
 hw-wasm-slot:
     cargo nextest run -p wasm_slot --run-ignored only --no-capture
 
@@ -336,6 +343,7 @@ book-outputs:
     WW_BOOK_OUTPUTS=write cargo nextest run --workspace -E 'test(/book_output/)'
     just book-outputs-wire-sizes
     WW_BOOK_OUTPUTS=write just test-thermometer-py
+    WW_BOOK_OUTPUTS=write just test-capture-py
     WW_BOOK_OUTPUTS=write just test-blinky-py
     WW_BOOK_OUTPUTS=write just test-bench-supply-py
     WW_BOOK_OUTPUTS=write just test-shared-bench-py

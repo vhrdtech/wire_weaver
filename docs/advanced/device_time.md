@@ -106,7 +106,7 @@ You rarely write this yourself. A program that connects directly to a device ste
 --8<-- "tests/io_timebase/src/lib.rs:steering"
 ```
 
-To switch the steering off, call `ClientConfig::clock_sync(false)` or set `WW_CLOCK_SYNC=off`. A program that steers a device through the [ww hub](../transport/hub.md#clock-sync-in-the-hub-srv-31) does not steer it directly, because the hub is the one steerer for the devices it holds.
+To switch the steering off, call `ClientConfig::clock_sync(false)` or set `WW_CLOCK_SYNC=off`. A program that steers a device through the [ww hub](hub_clock_sync.md) does not steer it directly, because the hub is the one steerer for the devices it holds.
 
 A device follows one steerer at a time. Each point carries the identity of its sender: a random identifier, the host, the program and the process. While the followed steerer keeps sending, the points of another one are only noted and appear in `SyncStatus::noted`. The next steerer takes over when the first has been quiet for the holdover time of the device. A host can therefore see whether it is the steerer that is followed.
 

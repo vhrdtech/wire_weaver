@@ -93,3 +93,7 @@ know (`Effects::unknown`), treating the item as the most restrictive case. `ApiI
 `ApiItemOwned::effects()` its effects. `Track` is a `TrackLayout`, the `dims` names and `flags`; the codegen stores
 on each stream its own or its trait's, nothing on a stream without either (model format 0.6.0). `ww api
 tree` shows the attributes in front of the item, and rustdoc of a `#[ww_trait]` notes them.
+
+## Track: how a stream is recorded
+
+A `#[track]` attribute names the layout in which a stream is recorded, and `Meta::track` holds it. The layouts and the recording rules have a page of their own: [Tracks](tracks.md).

@@ -52,9 +52,11 @@ fn local_service_and_client_answer_alike_on_one_thread() {
         let for_servers = service.clone();
         // the service is an `Rc`: the server runs on this thread
         let serving = tokio::task::spawn_local(async move {
+            // --8<-- [start:local]
             let make = Local(move |connection: &LocalConnection| {
                 server::Server::new(for_servers.clone(), connection)
             });
+            // --8<-- [end:local]
             Server::new(TokioClock::new())
                 .serve(crate::server::link_config(), listener, make, async {
                     let _ = stopped.await;

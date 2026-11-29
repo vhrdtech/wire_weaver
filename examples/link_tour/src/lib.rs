@@ -514,7 +514,7 @@ pub fn frames_svg() -> String {
     let width = LEFT + USB_FS_PACKET * BYTE + 20;
     let height = 40 + frames.len() * ROW + 30;
     let mut svg = format!(
-        "<svg class=\"ww-svg\" viewBox=\"0 0 {width} {height}\" width=\"{width}\" height=\"{height}\" role=\"img\" \
+        "<svg class=\"vz-svg\" viewBox=\"0 0 {width} {height}\" width=\"{width}\" height=\"{height}\" role=\"img\" \
          aria-labelledby=\"frames-title frames-desc\" xmlns=\"http://www.w3.org/2000/svg\">\n  \
          <title id=\"frames-title\">Messages packed into 64 byte USB packets</title>\n  \
          <desc id=\"frames-desc\">Four link messages sent over full-speed USB: a 12 byte request and a 20 byte event \

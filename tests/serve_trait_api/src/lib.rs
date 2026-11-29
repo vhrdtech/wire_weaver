@@ -71,6 +71,7 @@ pub use local::{Served, ServedDyn};
 
 /// `LocalServed`, the API as an async trait without `Send`.
 #[cfg(feature = "local")]
+// --8<-- [start:not_send]
 mod local_not_send {
     wire_weaver::ww_codegen!(
         crate::ServeTrait,
@@ -80,3 +81,4 @@ mod local_not_send {
 }
 #[cfg(feature = "local")]
 pub use local_not_send::{LocalServed, LocalServedDyn};
+// --8<-- [end:not_send]

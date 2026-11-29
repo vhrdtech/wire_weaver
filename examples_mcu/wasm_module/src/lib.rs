@@ -38,6 +38,7 @@ impl Calc {
     }
 }
 
+// --8<-- [start:server]
 #[cfg(not(feature = "evolved"))]
 mod server_impl {
     wire_weaver::ww_codegen!(
@@ -47,6 +48,7 @@ mod server_impl {
         introspect = "no_docs"
     );
 }
+// --8<-- [end:server]
 
 #[cfg(feature = "evolved")]
 mod server_impl {
@@ -79,11 +81,13 @@ impl WireWeaverApiBackend for Calc {
     }
 }
 
+// --8<-- [start:guest]
 ww_wasm::guest_module!(
     Calc = Calc,
     model = server_impl::WW_SELF_BYTES_NO_DOCS,
     buf_len = 512
 );
+// --8<-- [end:guest]
 
 /// A wasm trap: the interpreter stops the module and the slot unloads it.
 fn trap() -> ! {

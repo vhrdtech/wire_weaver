@@ -83,12 +83,12 @@ fn load_own_with_paths_walked(
     let mut scratch = Scratch::default();
     let manifest = ManifestContext::load(crate_path)?;
     let features = manifest.default_features();
-    let bundle = load_inner(manifest, features, root, &mut scratch)?;
-    let mut paths = CratePaths::default().with_trait_modules(&scratch);
-    paths.insert(
-        bundle.root.crate_name(&bundle)?.to_string(),
-        vec!["crate".to_string()],
-    );
+    let bundle = load_inner(manifest.clone(), features, root, &mut scratch)?;
+    let own_name = bundle.root.crate_name(&bundle)?.to_string();
+    // crates the API crate reaches only through a re-export (`exact_units` through `ww_si`) are named by it
+    let mut paths =
+        CratePaths::find(&manifest, &own_name, &bundle, &scratch).with_trait_modules(&scratch);
+    paths.insert(own_name, vec!["crate".to_string()]);
     Ok((bundle, paths))
 }
 
@@ -2719,6 +2719,43 @@ mod tests {
             Some(&["api".to_string(), "units".to_string()][..])
         );
         assert_eq!(paths.get("api"), None);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Code generated in the API crate itself (`ww_codegen!(crate :: Api, local_trait = ..)`, CLT-57) names a crate
+    /// it reaches only through a dependency's root re-export by that path, as `exact_units` through `ww_si`.
+    #[test]
+    fn own_crate_names_a_crate_through_a_reexport() {
+        let dir = scratch_dir("own_reexport");
+        write(
+            &dir.join("units/Cargo.toml"),
+            "[package]\nname = \"units\"\nversion = \"0.2.0\"\nedition = \"2024\"\n",
+        );
+        write(
+            &dir.join("units/src/lib.rs"),
+            "pub mod scale {\n    #[derive_shrink_wrap(sized)]\n    pub struct Milli { pub raw: i32 }\n}\n",
+        );
+        write(
+            &dir.join("si/Cargo.toml"),
+            "[package]\nname = \"si\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n\
+             [dependencies]\nunits = { path = \"../units\" }\n",
+        );
+        write(&dir.join("si/src/lib.rs"), "pub use units;\n");
+        write(
+            &dir.join("api/Cargo.toml"),
+            "[package]\nname = \"api\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n\
+             [workspace]\n\n[dependencies]\nsi = { path = \"../si\" }\n",
+        );
+        write(
+            &dir.join("api/src/lib.rs"),
+            "#[ww_api_root] #[effect(edit)]\npub trait Api {\n    fn get() -> si::units::scale::Milli;\n}\n",
+        );
+        let (_, paths) = load_own_with_paths_walked(&dir.join("api"), None).unwrap();
+        assert_eq!(
+            paths.get("units"),
+            Some(&["si".to_string(), "units".to_string()][..])
+        );
+        assert_eq!(paths.get("api"), Some(&["crate".to_string()][..]));
         fs::remove_dir_all(&dir).unwrap();
     }
 

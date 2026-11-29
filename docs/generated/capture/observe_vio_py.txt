@@ -1,0 +1,6 @@
+$ python observe_vio.py
+observable: ['threshold', 'vio']
++0 us: 3300 mV
++64 us: 3295 mV
++128 us: 3290 mV
+['t', 'value'] {'value': 3, 't': 3}

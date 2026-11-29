@@ -1,0 +1,4 @@
+$ python resume.py
+saved cursor: (1, 64)
+resumed in session 1
+got 128 samples after the cursor

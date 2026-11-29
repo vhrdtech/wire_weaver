@@ -555,7 +555,7 @@ while let Ok(s) = i_a.recv().await {
 
 The dynamic client decodes the same slots from introspection (`DynObserved::samples`), `ww observe --samples MS`
 prints one line per sample, and Python gets them per update or as numpy columns
-([`recv_batch()`](../python_advanced.md#observing)).
+([`recv_batch()`](../advanced/python_observing.md)).
 
 ### Which rates fit an MCU
 
@@ -631,7 +631,7 @@ Ctrl+C to stop
 {speed: 1500, current: 3, position: 1024}  rate 98.2/s  link 982/s
 ```
 
-and [`wire_weaver_py`](../python_advanced.md#observing)'s `Node.observe(cfg)` iterates the same updates as dicts:
+and [`wire_weaver_py`](../advanced/python_observing.md)'s `Node.observe(cfg)` iterates the same updates as dicts:
 
 ```python
 m = dev.motor

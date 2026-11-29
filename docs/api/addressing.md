@@ -55,7 +55,7 @@ boot.reboot(BootTarget::Updater).call().await?;
 ```
 
 A `traits_only` connection refuses absolute paths (`Error::AbsolutePathInTraitsOnly`): without the device's API they
-could mean anything. `ww dfu reboot` in the [CLI](../cli.md) does exactly this.
+could mean anything. `ww dfu reboot` in the [CLI](../cli_reference.md#ww-dfu) does exactly this.
 
 ## Global trait addressing (CompactVersion)
 

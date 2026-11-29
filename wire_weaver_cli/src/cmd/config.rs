@@ -35,24 +35,35 @@ pub(crate) fn config(cmd: ConfigCommand, selection: &Selection) -> Result<()> {
 }
 
 fn show(selection: &Selection) -> Result<()> {
-    match (&selection.file, &selection.explicit_file) {
-        (Some(path), _) => println!("Config file: {}", path.display()),
-        (None, Some(path)) => println!("Config file: {} (not found)", path.display()),
-        (None, None) => println!("Config file: none"),
-    }
-    println!();
+    print!("{}", render(selection));
+    Ok(())
+}
+
+/// The text `ww config show` prints.
+///
+/// It names the config file in use, then every setting with its value and the flag, env variable or file it came
+/// from. A setting without a value names the flag and the env variable that would set it.
+#[must_use]
+pub fn render(selection: &Selection) -> String {
+    let file = match (&selection.file, &selection.explicit_file) {
+        (Some(path), _) => path.display().to_string(),
+        (None, Some(path)) => format!("{} (not found)", path.display()),
+        (None, None) => "none".to_owned(),
+    };
+    let mut text = format!("Config file: {file}\n\n");
     let width = KEYS.iter().map(|k| k.len()).max().unwrap_or(0);
     for key in KEYS {
-        match selection.settings.iter().find(|s| s.key == key) {
-            Some(s) => println!("{key:width$}  {}  ({})", s.value, s.source.describe(key)),
-            None => println!(
-                "{key:width$}  -  (--{} / {})",
+        let line = match selection.settings.iter().find(|s| s.key == key) {
+            Some(s) => format!("{key:width$}  {}  ({})\n", s.value, s.source.describe(key)),
+            None => format!(
+                "{key:width$}  -  (--{} / {})\n",
                 key.replace('_', "-"),
                 env_var(key)
             ),
-        }
+        };
+        text.push_str(&line);
     }
-    Ok(())
+    text
 }
 
 fn save(selection: &Selection) -> Result<()> {

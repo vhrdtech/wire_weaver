@@ -42,7 +42,7 @@ Streams and sinks come in kinds that differ in what they promise about delivery:
 
 The kind is part of the API and visible in introspection, so it is chosen in the API crate. This page shows the
 common case, plain streams and sinks, and what every kind shares. The others have pages of their own:
-[Counted and reliable streams](counted_streams.md) (what they guarantee: [Stream delivery](stream_reliability.md))
+[Streams that lose nothing](../advanced/lossless.md) (what they guarantee: [Stream delivery](stream_reliability.md))
 and [Credit sinks and sideband](credit_sinks.md).
 
 ## Stream functions
@@ -92,7 +92,7 @@ All handlers get `cx: &mut Context<'_, impl EventOut, Medium>` (`impl BlockingEv
 streams in [arrays](#arrays-of-streams) get their index chain after it. The open handler answers right away:
 `Ready(..)` with the result, `Unimplemented` refuses it; a deferred answer is not supported for an open. How
 counted and reliable streams keep their state and send is in
-[Counted and reliable streams](counted_streams.md#counted-streams).
+[The device side](../advanced/lossless_device.md).
 
 ### Plain streams
 
@@ -156,7 +156,7 @@ The host queues at most `ClientConfig::stream_queue_bytes` (4 MiB by default) of
 doesn't read; what comes beyond is dropped, counted in `dropped()` and reported once as `Dropped`.
 
 Counted and reliable streams return a `PositionedStream<T>` instead, with positions, gaps and resuming, see
-[Counted and reliable streams](counted_streams.md#host-side-positionedstreamt).
+[Reading on the host](../advanced/lossless_host.md).
 
 ## Sinks
 
@@ -243,7 +243,7 @@ An `ro` or `rw` property sends its changes as stream data on its own path:
 
 ## More on streams
 
-- [Counted and reliable streams](counted_streams.md): device state, producers, `PositionedStream`, resuming.
+- [Streams that lose nothing](../advanced/lossless.md): device state, producers, `PositionedStream`, resuming.
 - [Stream delivery](stream_reliability.md): what counted and reliable streams guarantee, sessions, timestamps.
 - [Stream stores](stream_stores.md): where a reliable stream keeps its data (RAM, SD card, flash).
 - [Credit sinks and sideband](credit_sinks.md): flow control into the device, the sideband channel.

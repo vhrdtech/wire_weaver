@@ -57,7 +57,7 @@ The item is then `Timed<Sample, DeviceMillis<u32>>`, and the time point is part 
 
 The stream field's type becomes `ww_stream::batch::Batched<Sink, Timed<Sample>, N>` (or `Batched<Sink, Frame, N>`
 untimed), built as `Batched::new(sink, policy)` from the same `Sink` an unbatched stream would use - `Plain`,
-`Counted`, or `Reliable<Store>` (see [Counted and reliable streams](counted_streams.md)) - and a
+`Counted`, or `Reliable<Store>` (see [Counted and reliable streams](../advanced/lossless_device.md)) - and a
 [`SeriesPolicy`](../serdes/series.md#cpu-and-flash-on-an-mcu), `ww_stream::batch::DEFAULT_POLICY` usually. `N` is
 the batch size (`DEFAULT_BATCH` = 32), a compile-time constant of the server, not part of the API.
 

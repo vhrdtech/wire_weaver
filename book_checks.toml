@@ -35,7 +35,6 @@ level = "nomicon"
 "api/addressing.md" = 2
 "api/arrays.md" = 7
 "api/batching.md" = 3
-"api/counted_streams.md" = 6
 "api/credit_sinks.md" = 6
 "api/ecc_flash.md" = 3
 "api/errors.md" = 5

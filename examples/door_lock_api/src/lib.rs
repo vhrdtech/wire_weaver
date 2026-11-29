@@ -53,7 +53,11 @@ pub trait DoorApi {
 pub type AutoLock = Fixed<Second, One, u16, Range<1, 600>>;
 
 /// The code that unlocks the doors.
-#[derive_shrink_wrap(borrowed, owned(feature = "std"), derive(Debug, Clone, Copy, PartialEq, Eq))]
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Debug, Clone, Copy, PartialEq, Eq)
+)]
 pub struct PinCode(pub u32);
 
 /// What names a door, whatever its index.

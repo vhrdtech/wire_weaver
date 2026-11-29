@@ -17,6 +17,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Book chapter 2.29 and 2.30: the same API in process and a service on the PC, in twelve pages replacing "Local trait" and "Host server"; see `docs/advanced/`.
 - Book chapters Mounts and Wasm modules on the media box and the wasm slot firmware, with a figure; they replace `api/mounts.md` (DOC-17); see `docs/advanced`.
 - Example media box: a TV box's API with mount slots served by a home hub in another process (DOC-17); see `examples/media_box`.
+- `ww api scaffold` writes unit types through `ww_si`, which a server depends on, not `exact_units` (TOOL-3); see `wire_weaver_core`.
+- Unit-suffix hints of `ww api check` and `ww api scaffold` suggest `ww_si` types (TOOL-22); see `wire_weaver_core`.
 - Book page "On a Pico 2" with the Pico 2's blinky firmware run once on a board; the firmware sets a product name and label (DOC-17); see `examples_mcu/rp2`.
 - Blinky after a change: `blinky_api` 0.1.1 beside 0.1.0, old and new hosts and firmware in one test (DOC-17); see `examples/blinky_evolved`.
 - Book chapter Changing your API on blinky: old and new hosts and firmware, the checker's verdict, a figure (DOC-17); replaces `evolution/overview.md`.

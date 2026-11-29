@@ -49,6 +49,32 @@ impl<'a> CodegenBundle<'a> {
         };
         quote::quote! { #(#segments)::* }
     }
+
+    /// How generated code names `ident` in the modules `modules` of the crate `crate_name`: through a re-export of
+    /// the item at the crate's root where there is one, else under [crate_path](Self::crate_path).
+    pub(crate) fn item_path(
+        &self,
+        crate_name: &str,
+        modules: &[String],
+        ident: &proc_macro2::Ident,
+    ) -> proc_macro2::TokenStream {
+        let mut rest: Vec<proc_macro2::Ident> = modules
+            .iter()
+            .map(|m| quote::format_ident!("{m}"))
+            .collect();
+        rest.push(ident.clone());
+        match self.crate_paths.item(crate_name, &rest[0].to_string()) {
+            Some(path) => {
+                let path = path.iter().map(|s| quote::format_ident!("{s}"));
+                let rest = &rest[1..];
+                quote::quote! { #(#path)::* #(::#rest)* }
+            }
+            None => {
+                let crate_path = self.crate_path(crate_name);
+                quote::quote! { #crate_path #(::#rest)* }
+            }
+        }
+    }
 }
 
 impl CodegenBundle<'_> {

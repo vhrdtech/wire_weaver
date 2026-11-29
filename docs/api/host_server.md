@@ -228,7 +228,7 @@ not taken yet, the next client is refused as busy.
 ### Connections the program opened
 
 A program that answers each client's opening itself, because it serves several things on one socket, hands the
-connections of one API to a server through `opened`. The [ww hub](../transport/hub.md#its-api) works this way: its
+connections of one API to a server through `opened`. The [ww hub](../advanced/hub_sharing.md#the-hubs-api) works this way: its
 preamble picks the hub's own API or a tunnel to a device, and only the API's connections go to the server.
 
 ```rust
@@ -246,7 +246,7 @@ after its connections once every sender is dropped.
 
 `LocalSocketIncoming` (feature `local_socket`) accepts programs of the same user on a local socket: a Unix domain
 socket on Linux and macOS, a named pipe on Windows. A client connects with `ClientConfig::ipc_path`, the same way it
-reaches a device that another process serves ([the hub](../transport/hub.md) uses these sockets too).
+reaches a device that another process serves ([the hub](../advanced/hub_sharing.md) uses these sockets too).
 
 ```rust
 let socket = ww_local_socket::listen(&path, false)?;

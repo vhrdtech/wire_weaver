@@ -1,0 +1,45 @@
+<svg class="ww-svg" viewBox="0 0 680 270" width="680" height="270" role="img" aria-labelledby="hub-title hub-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="hub-title">Three programs share one device through the ww hub</title>
+  <desc id="hub-desc">Three programs on the left connect to the ww hub over local sockets. The hub holds the one link to the shared bench on the right. The sweep holds a claim on bus 0, so the hub refuses the monitor's send there with InUse; the monitor's send on bus 1 and every program's reads go through.</desc>
+  <rect x="20.5" y="40.5" width="160" height="48" rx="4" class="tint-blue"/>
+  <text x="100" y="60" text-anchor="middle" class="strong mono small">shared_bench_sweep</text>
+  <text x="100" y="78" text-anchor="middle" class="accent small">claim on bus[0]</text>
+  <rect x="20.5" y="110.5" width="160" height="48" rx="4" class="tint-blue"/>
+  <text x="100" y="130" text-anchor="middle" class="strong mono small">shared_bench_viewer</text>
+  <text x="100" y="148" text-anchor="middle" class="soft small">supply, clients, claims</text>
+  <rect x="20.5" y="180.5" width="160" height="48" rx="4" class="tint-blue"/>
+  <text x="100" y="200" text-anchor="middle" class="strong mono small">monitor.py</text>
+  <text x="100" y="218" text-anchor="middle" class="soft small">reads bus[0], sends on bus[1]</text>
+  <text x="100" y="26" text-anchor="middle" class="soft small">programs of one user</text>
+  <rect x="260.5" y="40.5" width="160" height="188" rx="4" class="tint-ink"/>
+  <text x="340" y="64" text-anchor="middle" class="strong">ww hub</text>
+  <text x="340" y="84" text-anchor="middle" class="soft small mono">hub.sock</text>
+  <rect x="276.5" y="100.5" width="128" height="26" rx="3" class="hollow"/>
+  <text x="340" y="118" text-anchor="middle" class="small">registry</text>
+  <rect x="276.5" y="136.5" width="128" height="26" rx="3" class="hollow"/>
+  <text x="340" y="154" text-anchor="middle" class="accent small">claims: bus[0]</text>
+  <rect x="276.5" y="172.5" width="128" height="26" rx="3" class="hollow"/>
+  <text x="340" y="190" text-anchor="middle" class="small">one link per device</text>
+  <text x="340" y="26" text-anchor="middle" class="soft small">holds the devices</text>
+  <rect x="500.5" y="40.5" width="160" height="188" rx="4" class="tint-green"/>
+  <text x="580" y="64" text-anchor="middle" class="strong">shared bench</text>
+  <text x="580" y="84" text-anchor="middle" class="soft small mono">ipc:…/shared-bench.sock</text>
+  <rect x="516.5" y="100.5" width="128" height="26" rx="3" class="tint-accent"/>
+  <text x="580" y="118" text-anchor="middle" class="small mono">bus[0]</text>
+  <rect x="516.5" y="136.5" width="128" height="26" rx="3" class="hollow"/>
+  <text x="580" y="154" text-anchor="middle" class="small mono">bus[1]</text>
+  <rect x="516.5" y="172.5" width="128" height="26" rx="3" class="hollow"/>
+  <text x="580" y="190" text-anchor="middle" class="small mono">supply</text>
+  <text x="580" y="26" text-anchor="middle" class="soft small">a device</text>
+  <path d="M181 64 L260 100" class="thin"/>
+  <path d="M181 134 L260 134" class="thin"/>
+  <path d="M181 204 L260 168" class="thin"/>
+  <path d="M421 185 L500 185" class="line"/>
+  <path d="M181 74 Q230 130 276 149" class="accent-line"/>
+  <path d="M276.0 149.0 L268.3 149.0 L271.3 142.7 Z" class="accent-line head"/>
+  <path d="M405 149 Q460 120 516 113" class="accent-line dash"/>
+  <path d="M260 214 Q220 240 181 222" class="accent-line"/>
+  <path d="M181.0 222.0 L188.7 221.5 L185.8 227.8 Z" class="accent-line head"/>
+  <text x="220" y="256" text-anchor="middle" class="accent small">bus[0].send: InUse</text>
+  <text x="460" y="214" text-anchor="middle" class="soft small">local socket</text>
+</svg>

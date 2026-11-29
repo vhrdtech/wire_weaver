@@ -35,6 +35,8 @@ test-all:
     just test-blinky-py
     # the bench supply example's pytest bench (EX-19)
     just test-bench-supply-py
+    # the shared bench example's Python monitor through the ww hub (A10)
+    just test-shared-bench-py
     # the docs site's Markdown extensions (the `bits` fence)
     uv run --group dev pytest -q docs_ext
     # ww_lz4's blocks decoded by C liblz4
@@ -120,6 +122,12 @@ test-blinky-py:
 # scripts against the simulated device, their output checked against docs/generated/
 [working-directory('examples/bench_supply_py')]
 test-bench-supply-py:
+    uv run --group dev pytest -q tests
+
+# The shared bench example's Python monitor (A10) against shared_bench_hub_device (the ww hub, the simulated fixture
+# and a sweep holding bus 0), its output checked against docs/generated/
+[working-directory('examples/shared_bench_py')]
+test-shared-bench-py:
     uv run --group dev pytest -q tests
 
 # Fill in the golden bytes of new conformance cases ("bytes": "?") from the derive and write docs/serdes/conformance_matrix.md (TEST-23)
@@ -330,6 +338,7 @@ book-outputs:
     WW_BOOK_OUTPUTS=write just test-thermometer-py
     WW_BOOK_OUTPUTS=write just test-blinky-py
     WW_BOOK_OUTPUTS=write just test-bench-supply-py
+    WW_BOOK_OUTPUTS=write just test-shared-bench-py
 
 # docs/generated/compare_wire_formats/ (EX-20): compare_wire_formats is excluded from the workspace (its own
 # Cargo.lock, so ciborium/prost/wincode/planus/rasn stay out of every other build's lockfile), so it takes

@@ -90,7 +90,7 @@ Without `rtt_elf`, RTT attaching scans the target RAM for the control block, see
 `connect()` goes through the ww hub when it already holds the device or `WW_HUB`/the open counter say so, the
 wheel's `python -m wire_weaver.hub` serving it when no other one is found; `wire_weaver.hub()` is a client of the
 hub itself. A notebook kernel restart then reconnects in no time with the device still open — see
-[Python and notebooks](transport/hub.md#python-and-notebooks-tool-18).
+[Python and notebooks](advanced/hub_python.md).
 
 ## Using the API
 

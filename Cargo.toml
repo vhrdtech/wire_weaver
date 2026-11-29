@@ -289,6 +289,7 @@ serve_trait_api = { version = "0.1.0", path = "./tests/serve_trait_api" }
 serve_trait_gauge_api = { version = "0.1.0", path = "./tests/serve_trait_gauge_api" }
 serve_trait_levels_api = { version = "0.1.0", path = "./tests/serve_trait_levels_api" }
 settings_api = { version = "0.1.0", path = "./examples/settings_api" }
+shared_bench_api = { version = "1.0.0", path = "./examples/shared_bench_api" }
 shared_handlers_api = { version = "0.1.0", path = "./tests/shared_handlers_api" }
 shared_sub_level_api = { version = "0.1.0", path = "./tests/shared_sub_level_api" }
 shrink_wrap_c = { version = "0.1.0", path = "./shrink_wrap_c" }

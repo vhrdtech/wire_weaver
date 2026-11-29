@@ -4,12 +4,12 @@ level: nomicon
 
 # Framer wire format
 
-The exact bytes [ww_framer](ww_framer.md) puts into a frame: the head layout, how small messages share a frame,
+The exact bytes [ww_framer](../advanced/framer.md) puts into a frame: the head layout, how small messages share a frame,
 how a big one is split, what the receiver does with lost frames, where the checksum and tail go, and the frame
 prefix. For
 debugging bytes on the wire, writing a framer in another language, or changing this one.
 
-The examples use the types from the [framer page](ww_framer.md#model): `LinkTx` / `LinkRx` with `U2Head` and no
+The examples use the types from the [framer page](../advanced/framer.md#api-summary): `LinkTx` / `LinkRx` with `U2Head` and no
 checksum or tail, unless said otherwise.
 
 ## Head layout (`U2Head`)
@@ -136,7 +136,7 @@ remaining length is there to detect lost frames and to skip an `End` whose `Star
 (see [Receiver robustness](#receiver-robustness)).
 
 A 20-byte message over 8-byte frames, written with the loop from
-[writing and reading](ww_framer.md#writing-and-reading):
+[writing and reading](../advanced/framer.md#writing-and-reading):
 
 ```
  frame 0 (Start, total = 20)
@@ -206,7 +206,7 @@ message on `user_kind = 1`:
   total=10                                   rem=4                    Full uk=1 len=1
 ```
 
-Frame B is 7 bytes — shorter than the maximum — see [sending a partial frame early](ww_framer.md#sending-a-partial-frame-early-latency).
+Frame B is 7 bytes — shorter than the maximum — see [sending a partial frame early](../advanced/framer.md#writing-and-reading).
 
 ### Receiver robustness
 
@@ -235,7 +235,7 @@ counter drops a split message in progress right away.
 ## With a checksum and a tail
 
 The examples below use the `Crc8` checksum (CRC-8/SMBUS, on split messages only) and the `0x7E` `EndMarker` tail
-from the [hand-rolled example](ww_framer.md#hand-rolled-example). After the payload of a `Full` or `End` message
+from the [hand-rolled example](../advanced/framer.md#checksum-and-tail). After the payload of a `Full` or `End` message
 come the checksum, then the tail; `Start` and `Continue` carry neither. A checksum covers the frame prefix (none
 here), the head of its `Full` or `End` and the whole message.
 
@@ -302,7 +302,7 @@ Frame 1 is sent short instead of being filled with a byte that would force `End`
 
 ## Frame prefix
 
-With a [prefix](ww_framer.md#frame-prefix), every frame starts with it and the first head comes right after.
+With a [prefix](../advanced/framer.md#frame-prefix), every frame starts with it and the first head comes right after.
 `SeqPrefix` is one byte:
 
 ```

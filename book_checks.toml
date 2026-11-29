@@ -124,18 +124,13 @@ level = "nomicon"
 "std_library/ww_uid.md" = 1
 "std_library/ww_user_info.md" = 1
 "transport/byte_streams.md" = 1
-"transport/follow_reboot.md" = 2
-"transport/hub.md" = 13
 "transport/keep_trying.md" = 1
 "transport/overview.md" = 1
 "transport/rtt.md" = 2
 "transport/udp.md" = 5
 "transport/usb.md" = 2
-"transport/usb_internals.md" = 2
 "transport/websocket.md" = 5
-"transport/ww_framer.md" = 12
 "transport/ww_framer_wire.md" = 1
-"transport/ww_link.md" = 4
 "types.md" = 8
 
 [figure_waivers]

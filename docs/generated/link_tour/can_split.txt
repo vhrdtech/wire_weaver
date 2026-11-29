@@ -1,0 +1,10 @@
+frame 1: 48 14 01 02 03 04 05 06  Start
+frame 2: 88 0e 07 08 09 0a 0b 0c  Continue
+frame 3: 88 08 0d 0e 0f 10 11 12  Continue
+frame 4: c2 13 14 e2 7a           End
+received, all frames: messages of [20] bytes
+received, frame 2 lost: no message
+UART, 4 bytes: 04 aa aa aa aa 9f 6e 70 a7 7e
+own CRC-8, last frame: c2 13 14 e5
+hand-rolled tail, 3 bytes: 03 01 02 03 7e, read back Some([1, 2, 3])
+plain, 3 bytes: 03 01 02 03

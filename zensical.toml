@@ -190,17 +190,25 @@ nav = [
             { "Transport in depth" = [
                     { "Connecting in depth" = "transport/overview.md" },
                     { "USB in depth" = "transport/usb.md" },
-                    { "USB inside" = "transport/usb_internals.md" },
+                    { "USB inside" = "advanced/usb_inside.md" },
                     { "RTT in depth" = "transport/rtt.md" },
                     { "WebSocket in depth" = "transport/websocket.md" },
                     { "UDP in depth" = "transport/udp.md" },
                     { "Byte streams in depth" = "transport/byte_streams.md" },
                     { "Keep-trying connections in depth" = "transport/keep_trying.md" },
-                    "transport/ww_link.md",
-                    "transport/ww_framer.md",
-                    { "Following a reboot" = "transport/follow_reboot.md" },
-                    "transport/tap.md",
-                    { "Local sockets and the hub" = "transport/hub.md" }
+                    { "The link layer" = "advanced/link_layer.md" },
+                    { "Link sessions" = "advanced/link_sessions.md" },
+                    { "The framer" = "advanced/framer.md" },
+                    { "Following a reboot" = "advanced/follow_reboot.md" },
+                    { "Capturing traffic" = "advanced/tap.md" },
+                    { "Sharing a device" = "advanced/hub_sharing.md" },
+                    { "Reaching devices through the hub" = "advanced/hub_reaching.md" },
+                    { "Python and notebooks" = "advanced/hub_python.md" },
+                    { "Device tunnels" = "advanced/hub_tunnels.md" },
+                    { "Handover" = "advanced/hub_handover.md" },
+                    { "Claims" = "advanced/hub_claims.md" },
+                    { "Clock sync in the hub" = "advanced/hub_clock_sync.md" },
+                    { "Captures and who holds a device" = "advanced/hub_captures.md" }
                 ]
             },
             { "Standard library in depth" = [
@@ -483,4 +491,4 @@ pymdownx.tilde = {}
 # [`Name`], [`file.rs`], [`file.rs:section`]: an item of these crates or any file git tracks, its code on hover,
 # its lines on GitHub on click; a name that matches nothing fails the build. The crates are the framework's and
 # the book's examples' (the thermometer's three)
-"vhrd_zensical.code_refs" = { crates = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive", "ww_api", "wire_weaver_client", "wire_weaver_cli", "wire_weaver_evolution", "thermometer_api", "thermometer_device", "thermometer", "bench_supply_api", "bench_supply", "settings_api", "settings"], on_crates_io = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive"], sources = "target/vz/sources.toml" }
+"vhrd_zensical.code_refs" = { crates = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive", "ww_api", "wire_weaver_client", "wire_weaver_cli", "wire_weaver_evolution", "thermometer_api", "thermometer_device", "thermometer", "link_tour", "ww_link", "ww_framer", "ww_tap", "bench_supply_api", "bench_supply", "settings_api", "settings"], on_crates_io = ["wire_weaver", "wire_weaver_core", "wire_weaver_derive"], sources = "target/vz/sources.toml" }

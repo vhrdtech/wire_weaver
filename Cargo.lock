@@ -2447,6 +2447,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2e126dda6f34391ab7b444f9922055facc83c07a910da3eb16f1e4d9c45dc777"
 
 [[package]]
+name = "link_tour"
+version = "0.1.0"
+dependencies = [
+ "book_outputs",
+ "shrink_wrap",
+ "ww_client_server",
+ "ww_crc",
+ "ww_framer",
+ "ww_link",
+]
+
+[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3938,6 +3950,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "shared_bench"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "book_outputs",
+ "embassy-futures",
+ "shared_bench_api",
+ "tests_common",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_client_server",
+ "ww_device",
+ "ww_hub",
+ "ww_local_socket",
+ "ww_si",
+]
+
+[[package]]
+name = "shared_bench_api"
+version = "1.0.0"
+dependencies = [
+ "wire_weaver_core",
+ "wire_weaver_evolution",
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
+name = "shared_bench_py"
+version = "0.1.0"
+dependencies = [
+ "pyo3",
+ "wire_weaver_py",
+]
+
+[[package]]
 name = "shared_handlers"
 version = "0.1.0"
 dependencies = [
@@ -4469,6 +4518,7 @@ dependencies = [
  "wire_weaver_server",
  "ww_client_server",
  "ww_device",
+ "ww_link",
  "ww_si",
 ]
 

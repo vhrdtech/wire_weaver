@@ -112,7 +112,13 @@ chapter = "../basic/units/"
 [[term]]
 name = "framer"
 short = "The layer (`ww_framer`) that packs small messages into one packet and splits a large message over several."
-chapter = "../transport/ww_framer/"
+chapter = "../advanced/framer/"
+
+[[term]]
+name = "generation"
+forms = ["generations"]
+short = "A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name."
+chapter = "../advanced/link_sessions/"
 
 [[term]]
 name = "global trait path"
@@ -128,7 +134,7 @@ chapter = "../basic/first_device/"
 [[term]]
 name = "hub"
 short = "The per-user process that holds the links to devices and shares them between several programs on one PC."
-chapter = "../transport/hub/"
+chapter = "../advanced/hub_sharing/"
 
 [[term]]
 name = "introspection"
@@ -143,8 +149,14 @@ chapter = "../basic/effects/"
 
 [[term]]
 name = "link layer"
-short = "The layer (`ww_link`) under the framer that opens a session with a device, checks versions and carries packets."
-chapter = "../transport/ww_link/"
+short = "The layer (`ww_link`) above the framer that opens a session with a device, checks versions and gives each message a kind; the framer below it packs the messages into packets."
+chapter = "../advanced/link_layer/"
+
+[[term]]
+name = "link session"
+forms = ["link sessions"]
+short = "One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout."
+chapter = "../advanced/link_sessions/"
 
 [[term]]
 name = "medium"
@@ -240,6 +252,12 @@ short = "The device-side code generated from an API trait: it decodes requests a
 chapter = "../basic/first_device/"
 
 [[term]]
+name = "setup token"
+forms = ["setup tokens"]
+short = "A random, non-zero 64 bit number a host picks per connection and the device echoes in link setup, so that nothing left of a previous session is taken for the new one."
+chapter = "../advanced/link_sessions/#setup-token"
+
+[[term]]
 name = "ShrinkWrap"
 forms = ["shrink_wrap"]
 short = "The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable."
@@ -320,3 +338,38 @@ name = "wire line"
 forms = ["wire lines"]
 short = "A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several."
 chapter = "../evolution/versions/"
+
+[[term]]
+name = "local socket"
+forms = ["local sockets"]
+short = "A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it."
+chapter = "../advanced/hub_sharing/"
+
+[[term]]
+name = "device key"
+forms = ["device keys"]
+short = "The string the hub and the lock files name a device by, such as `usb:c0de:cafe:<serial>` or `ipc:<socket path>`."
+chapter = "../advanced/hub_sharing/"
+
+[[term]]
+name = "device tunnel"
+forms = ["device tunnels"]
+short = "A program's connection to a device through the hub, which to the program is the device itself."
+chapter = "../advanced/hub_tunnels/"
+
+[[term]]
+name = "handover"
+forms = ["handovers"]
+short = "A device or the hub itself passing from one process to another while the programs that use it carry on."
+chapter = "../advanced/hub_handover/"
+
+[[term]]
+name = "client meta"
+short = "What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission."
+chapter = "../advanced/hub_captures/"
+
+[[term]]
+name = "capture"
+forms = ["captures"]
+short = "A recording of a device's link traffic that the hub makes while programs ask it to."
+chapter = "../advanced/hub_captures/"

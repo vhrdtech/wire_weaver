@@ -1,0 +1,29 @@
+[package]
+name = "shared_bench_api"
+version = "1.0.0"
+description = "API of the shared bench example device: a test fixture with two claimable CAN buses and a supply voltage stream, shared through the ww hub"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Wire version of the API (EVO-31): the first release.
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+# build against std instead of no_std, with owned types
+std = ["ww_api/std", "ww_si/std"]
+
+[dependencies]
+ww_api.workspace = true
+ww_si = { workspace = true, features = ["counting", "electrical", "information", "time"] }
+
+[dev-dependencies]
+wire_weaver_core.workspace = true
+wire_weaver_evolution = { workspace = true, features = ["source"] }
+
+[lints]
+workspace = true

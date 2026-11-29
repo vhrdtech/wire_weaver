@@ -72,7 +72,10 @@ board's own count.
 A script learns the API every time it connects. A changed API therefore needs no new Python code: rebuild the
 device, run the script again, and the new item is there. This makes Python the quickest way to try a new method.
 
-![Edit the trait and its handler; restart the simulated device or flash the board; the script connects, receives the new API description and calls the new method](../figures/api_change_loop.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/api_change_loop.svg"
+<figcaption>Only the Rust side is rebuilt. The script learns the new method when it connects, so the loop from an edit to a call has no Python step.</figcaption>
+</figure>
 
 Try it with a method that toggles the LED:
 

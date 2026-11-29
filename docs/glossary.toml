@@ -37,6 +37,17 @@ short = "The smallest and largest value a number's type accepts, such as `Range<
 chapter = "../basic/properties/"
 
 [[term]]
+name = "build id"
+short = "A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it."
+chapter = "../std_library/ww_counters/"
+
+[[term]]
+name = "chunk"
+forms = ["chunks"]
+short = "The fixed-size unit of a firmware image that one step of an update plan reads or writes."
+chapter = "../std_library/ww_dfu/"
+
+[[term]]
 name = "claim"
 forms = ["claims"]
 short = "A host's exclusive hold on a resource of a device, so that only one script drives it at a time."
@@ -105,6 +116,12 @@ short = "The tool behind `ww api check` and `ww api diff` that compares two snap
 chapter = "../evolution/checker_tool/"
 
 [[term]]
+name = "firmware image"
+forms = ["firmware images"]
+short = "The bytes of one version of a program, as they are stored in flash and run."
+chapter = "../std_library/ww_dfu/"
+
+[[term]]
 name = "Fixed"
 short = "A number whose unit, step, storage type and bounds are in its type, such as `Fixed<Hertz, One, u16, Range<1, 1000>>`; on the wire it is exactly its storage integer."
 chapter = "../basic/units/"
@@ -157,6 +174,18 @@ name = "link session"
 forms = ["link sessions"]
 short = "One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout."
 chapter = "../advanced/link_sessions/"
+
+[[term]]
+name = "manifest"
+forms = ["manifests"]
+short = "The list of chunks that a device holds, with their hashes; a host plans a delta update against it."
+chapter = "../std_library/ww_dfu/"
+
+[[term]]
+name = "marker"
+forms = ["markers"]
+short = "A single moment in the log of a recorder that you want to find again, such as a button press."
+chapter = "../std_library/ww_recorder/"
 
 [[term]]
 name = "medium"
@@ -232,6 +261,18 @@ name = "reading level"
 forms = ["reading levels"]
 short = "How much a page assumes: Basic, Advanced or Nomicon, shown by the badge above its title."
 chapter = "../intro/reading/"
+
+[[term]]
+name = "recorder"
+forms = ["recorders"]
+short = "A device that logs its own streams to a card or flash chip."
+chapter = "../std_library/ww_recorder/"
+
+[[term]]
+name = "recording"
+forms = ["recordings"]
+short = "A labelled span of the log of a recorder."
+chapter = "../std_library/ww_recorder/"
 
 [[term]]
 name = "ring buffer"
@@ -316,10 +357,28 @@ short = "A short text of a USB device, such as its product name, serial number o
 chapter = "../basic/usb/"
 
 [[term]]
+name = "track"
+forms = ["tracks"]
+short = "One stream that a recorder logs."
+chapter = "../std_library/ww_recorder/"
+
+[[term]]
 name = "transport"
 forms = ["transports"]
 short = "The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line."
 chapter = "../basic/transports/"
+
+[[term]]
+name = "update plan"
+forms = ["update plans"]
+short = "A signed header and the list of erase, copy and write steps that turn what a device holds into a new firmware image."
+chapter = "../std_library/ww_dfu/"
+
+[[term]]
+name = "update session"
+forms = ["update sessions"]
+short = "One update from its plan header to the finished image; it survives a lost link and continues where it stopped."
+chapter = "../std_library/ww_dfu/"
 
 [[term]]
 name = "wire format"

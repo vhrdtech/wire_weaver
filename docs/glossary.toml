@@ -446,12 +446,6 @@ short = "An enum over a host's generated clients of several wire lines, which pi
 chapter = "../evolution/multi_line_host/"
 
 [[term]]
-name = "generation"
-forms = ["generations"]
-short = "The wire line of a foundation layer (`shrink_wrap`, `ww_framer`, `ww_link`, `ww_client_server`), one byte per layer in the frozen hello of every link."
-chapter = "../evolution/crate_layers/"
-
-[[term]]
 name = "local socket"
 forms = ["local sockets"]
 short = "A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it."

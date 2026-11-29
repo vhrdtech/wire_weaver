@@ -9,6 +9,10 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names ww_si, ww_keyed and ww_stream
+ignored = ["ww_keyed", "ww_si", "ww_stream"]
+
 [dependencies]
 anyhow.workspace = true
 media_box_api = { workspace = true, features = ["std"] }

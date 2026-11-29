@@ -15,5 +15,5 @@ cargo run -p media_box --example media_box_client
 ww --websocket ws://127.0.0.1:8090/ introspect
 ```
 
-The tests in `tests/it` run the same with the hub on a socket in a temporary folder and the box in process; they
+The tests in `tests/it` run the same with the hub on a socket in a temporary folder and the box in process. They
 check what the book shows against `docs/generated/media_box/`.

@@ -125,6 +125,9 @@ layers_lint = { layer = "runtime" }
 lean_server = { layer = "runtime", no_std = true }
 local_trait = { layer = "runtime" }
 local_trait_api = { layer = "runtime", no_std = true }
+media_box = { layer = "runtime" }
+media_box_api = { layer = "runtime", no_std = true }
+media_hub_api = { layer = "runtime", no_std = true }
 methods = { layer = "runtime" }
 methods_api = { layer = "runtime" }
 minimal_shrink_wrap = { layer = "runtime" }

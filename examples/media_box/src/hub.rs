@@ -1,7 +1,7 @@
 //! The home hub: serves `media_hub_api` on a local socket, as a process of its own.
 
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use media_hub_api::Brightness;
 use wire_weaver::prelude::*;
@@ -27,14 +27,18 @@ pub struct Hub {
     observe: api_impl::ObserveState,
 }
 
+impl Hub {
+    /// The lamp, also after a handler panicked with it held: its state is two plain values, valid either way.
+    fn lamp(&self) -> MutexGuard<'_, LampState> {
+        self.lamp.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 // --8<-- [start:handlers]
 impl Hub {
     async fn lamp_toggle(&mut self, _cx: &mut Context<'_, impl EventOut>) -> RpcResult<bool> {
         let on = {
-            let mut lamp = self
-                .lamp
-                .lock()
-                .expect("no handler panics with the lamp held");
+            let mut lamp = self.lamp();
             lamp.on = !lamp.on;
             lamp.on
         };
@@ -46,12 +50,7 @@ impl Hub {
         &mut self,
         _cx: &mut Context<'_, impl EventOut>,
     ) -> GetResult<bool, CommonError<'_>> {
-        Value(
-            self.lamp
-                .lock()
-                .expect("no handler panics with the lamp held")
-                .on,
-        )
+        Value(self.lamp().on)
     }
     // --8<-- [end:handlers]
 
@@ -60,10 +59,7 @@ impl Hub {
         _cx: &mut Context<'_, impl EventOut>,
         value: Brightness,
     ) -> SetResult<CommonError<'_>> {
-        self.lamp
-            .lock()
-            .expect("no handler panics with the lamp held")
-            .brightness = value;
+        self.lamp().brightness = value;
         Set
     }
 
@@ -71,12 +67,7 @@ impl Hub {
         &mut self,
         _cx: &mut Context<'_, impl EventOut>,
     ) -> GetResult<Brightness, CommonError<'_>> {
-        Value(
-            self.lamp
-                .lock()
-                .expect("no handler panics with the lamp held")
-                .brightness,
-        )
+        Value(self.lamp().brightness)
     }
 
     fn observe_state(&mut self) -> &mut api_impl::ObserveState {

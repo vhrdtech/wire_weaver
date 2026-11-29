@@ -4011,6 +4011,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "book_outputs",
+ "embassy-futures",
+ "embedded-storage-async",
  "settings_api",
  "tokio",
  "wire_weaver",

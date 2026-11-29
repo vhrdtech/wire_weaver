@@ -1,0 +1,6 @@
+| Record | Bytes | STM32G0, 8 / 2 KiB | STM32F4, 4 / 16 KiB | STM32H7, 32 / 128 KiB | SPI NOR, 1 / 4 KiB |
+|---|---|---|---|---|---|
+| user, nothing set | 4 | 16 / 127 | 16 / 1023 | 32 / 4095 | 16 / 255 |
+| user, `led_on_at_boot` set | 8 | 24 / 84 | 20 / 818 | 32 / 4095 | 20 / 204 |
+| user, both set | 9 | 24 / 84 | 24 / 682 | 32 / 4095 | 21 / 194 |
+| factory, 16-character serial | 29 | 48 / 42 | 44 / 372 | 64 / 2047 | 41 / 99 |

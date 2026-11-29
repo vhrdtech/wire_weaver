@@ -10398,7 +10398,7 @@ chapter shows how a client reaches such a server, and why a serial line is not a
 </tbody>
 </table>
 <p>The three targets need the <code>byte_stream</code> feature of <code>wire_weaver_client</code>. The example
-<a aria-describedby="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" href="https://github.com/vhrdtech/wire_weaver/blob/a17a3989a569472087a2cf4dbc0f756b520b1561/examples/blinky/examples/byte_stream.rs"><code>examples/blinky/examples/byte_stream.rs</code></a> uses the first two. A TCP server is selected by its address:</p>
+<a aria-describedby="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" href="https://github.com/vhrdtech/wire_weaver/blob/d9888cd1f495d595c3fca360f66ea3832354e349/examples/blinky/examples/byte_stream.rs"><code>examples/blinky/examples/byte_stream.rs</code></a> uses the first two. A TCP server is selected by its address:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">tcp</span><span class="p">(</span><span class="n">addr</span><span class="p">.</span><span class="nf">clone</span><span class="p">()).</span><span class="nf">no_ww_usb</span><span class="p">())</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">connect</span><span class="p">()</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="o">?</span>
@@ -10418,7 +10418,41 @@ machine <code>nas</code>:</p>
 <h2 id="what-goes-over-the-stream">What goes over the stream<a class="headerlink" href="#what-goes-over-the-stream" title="Permanent link">&para;</a></h2>
 <p>The client connects first, and the server answers at once, so a refusal is an error immediately and not a timeout. The
 figure shows the three steps.</p>
-<p><img alt="The client names a service in a preamble, the server accepts or refuses, and then both send length-prefixed messages" src="../../figures/byte_stream.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 240" width="680" height="240" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>A client and a server over a byte stream</title>
+  <desc>Two lanes, the client and the server. First the client sends a preamble that names the service it wants, such as blinky. Then the server answers at once: Ok, or a refusal such as UnknownService, which is an error on the client right away. After that both sides send link messages, each with its length in front, in both directions.</desc>
+  <!-- the lanes -->
+  <rect x="190.5" y="10" width="120" height="30" rx="4" class="faint"/>
+  <text x="250.5" y="29.5" text-anchor="middle" class="strong">client</text>
+  <rect x="530.5" y="10" width="120" height="30" rx="4" class="faint"/>
+  <text x="590.5" y="29.5" text-anchor="middle" class="strong">server</text>
+  <path d="M250.5 40 V226 M590.5 40 V226" class="thin dash"/>
+  <!-- 1: the preamble -->
+  <text x="176" y="84" text-anchor="end" class="small soft">1. names a service</text>
+  <path d="M251 80 H581" class="accent-line"/>
+  <path d="M590 80 l-9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="420" y="72" text-anchor="middle" class="mono small accent">preamble: service "blinky"</text>
+  <!-- 2: the answer -->
+  <text x="176" y="124" text-anchor="end" class="small soft">2. accepts or refuses</text>
+  <path d="M590 120 H259" class="line dash"/>
+  <path d="M251 120 l8 -4 v8 Z" class="line head"/>
+  <text x="420" y="112" text-anchor="middle" class="mono small">Ok</text>
+  <text x="420" y="138" text-anchor="middle" class="small soft">or UnknownService: an error at once</text>
+  <!-- 3: length-prefixed messages both ways -->
+  <text x="176" y="194" text-anchor="end" class="small soft">3. messages, both ways</text>
+  <path d="M251 176 H582" class="line"/>
+  <path d="M590 176 l-8 -4 v8 Z" class="line head"/>
+  <text x="420" y="168" text-anchor="middle" class="mono small">length | message</text>
+  <path d="M590 212 H259" class="line"/>
+  <path d="M251 212 l8 -4 v8 Z" class="line head"/>
+  <text x="420" y="204" text-anchor="middle" class="mono small">length | message</text>
+</svg>
+
+<figcaption>The server answers the preamble at once, so a wrong service is an error right away, not a timeout. After
+that the stream carries only length-prefixed messages.</figcaption>
+</figure>
+
 <p>After the preamble, every message of the <a href="../../advanced/link_layer/">link layer</a> has its length in front. The stream is trusted to be reliable, so there is no checksum. One lost or changed byte puts the reader out of step,
 and the connection ends. That is right for TCP, pipes and <abbr title="a connection protocol on top of UDP">QUIC</abbr>, which never lose a byte. The server's side of this is
 described in <a href="../../advanced/service_listeners/#byte-streams">Where clients come from</a>.</p>
@@ -10438,7 +10472,7 @@ with <code>command()</code>.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <p><a href="../../transport/byte_streams/">Byte streams in depth</a> covers the framing options of the listener and what a handler
 learns about its peer.</p>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a17a3989a569472087a2cf4dbc0f756b520b1561/examples/blinky/examples/byte_stream.rs">examples/blinky/examples/byte_stream.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Blinks a device served by a host server over a byte stream: TCP, or a command&#39;s stdin and stdout.</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/d9888cd1f495d595c3fca360f66ea3832354e349/examples/blinky/examples/byte_stream.rs">examples/blinky/examples/byte_stream.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Blinks a device served by a host server over a byte stream: TCP, or a command&#39;s stdin and stdout.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p blinky --features byte_stream --example blinky_byte_stream -- tcp 10.0.0.7:7700`, or</span>
 <span class="sd">//! `-- command ssh nas blinky-service --stdio` to run the server through ssh.</span>
@@ -10454,7 +10488,7 @@ learns about its peer.</p>
 <span class="w">    </span><span class="sd">/// The service of the server to ask for; the server&#39;s default API when left out</span>
 <span class="w">    </span><span class="cp">#[arg(long, global = true)]</span>
 <span class="w">    </span><span class="n">service</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;</span><span class="p">,</span>
-</code></pre></div></div><div class="vz-card-more">38 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/byte_stream.rs:1-54</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a17a3989a569472087a2cf4dbc0f756b520b1561/examples/blinky/examples/byte_stream.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">38 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/byte_stream.rs:1-54</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/d9888cd1f495d595c3fca360f66ea3832354e349/examples/blinky/examples/byte_stream.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10547,7 +10581,7 @@ learns about its peer.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795937471">wire_weaver 0.6.0 · a17a398 · built 2026-11-29 07:31 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795937648">wire_weaver 0.6.0 · d9888cd · built 2026-11-29 07:34 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

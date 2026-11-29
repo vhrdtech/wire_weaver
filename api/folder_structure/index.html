@@ -10278,7 +10278,46 @@
 
 <h1 id="folder-structure">Folder structure<a class="headerlink" href="#folder-structure" title="Permanent link">&para;</a></h1>
 <p>An API is shared by the device and every host program that talks to it, so it lives in a crate of its own:</p>
-<p><img alt="API crates diagram" src="../../figures/api_crates.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 270" width="680" height="270" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>The crates around an API crate</title>
+  <desc>my_device_api, the API trait and its types, builds for no_std and is at the top. The firmware, with the server and its handlers, depends on it. The Rust driver my_device, with the generated client and a driver on top, depends on it with std. Applications such as CLIs, GUIs and test benches, and a Python package made with PyO3, depend on the driver. ww and the Python module depend on no crate of the project: they read the API from the device.</desc>
+  <!-- the API crate -->
+  <rect x="230.5" y="10" width="220" height="44" rx="4" class="tint-amber"/>
+  <text x="340.5" y="29" text-anchor="middle" class="mono strong">my_device_api</text>
+  <text x="340.5" y="46" text-anchor="middle" class="small soft">the trait and its types, no_std</text>
+  <!-- the two sides -->
+  <rect x="60.5" y="100" width="220" height="44" rx="4" class="tint-amber"/>
+  <text x="170.5" y="119" text-anchor="middle" class="strong">firmware</text>
+  <text x="170.5" y="136" text-anchor="middle" class="small soft">the server and its handlers</text>
+  <rect x="400.5" y="100" width="220" height="44" rx="4" class="tint-amber"/>
+  <text x="510.5" y="119" text-anchor="middle" class="mono strong">my_device</text>
+  <text x="510.5" y="136" text-anchor="middle" class="small soft">the client and a driver, std</text>
+  <!-- what sits on the driver, and the tools that need no crate of the project -->
+  <rect x="60.5" y="190" width="220" height="44" rx="4" class="thin dash"/>
+  <text x="170.5" y="209" text-anchor="middle" class="strong">ww, Python module</text>
+  <text x="170.5" y="226" text-anchor="middle" class="small soft">read the API from the device</text>
+  <rect x="340.5" y="190" width="150" height="44" rx="4" class="tint-amber"/>
+  <text x="415.5" y="209" text-anchor="middle" class="strong">applications</text>
+  <text x="415.5" y="226" text-anchor="middle" class="small soft">CLI, GUI, test bench</text>
+  <rect x="510.5" y="190" width="150" height="44" rx="4" class="tint-amber"/>
+  <text x="585.5" y="209" text-anchor="middle" class="strong">Python package</text>
+  <text x="585.5" y="226" text-anchor="middle" class="small soft">PyO3, typed</text>
+  <!-- depends on -->
+  <path d="M170.5 100 V32 H222 M510.5 100 V32 H459 M415.5 190 V153 M585.5 190 V153" class="line"/>
+  <path d="M230 32 l-8 -4 v8 Z M451 32 l8 -4 v8 Z M415.5 145 l-4 8 h8 Z M585.5 145 l-4 8 h8 Z" class="line head"/>
+  <!-- the legend -->
+  <path d="M190 260 H220" class="line"/>
+  <path d="M228 260 l-8 -4 v8 Z" class="line head"/>
+  <text x="236" y="264" class="small">depends on</text>
+  <rect x="340.5" y="254" width="20" height="12" rx="2" class="thin dash"/>
+  <text x="368" y="264" class="small">no crate of the project</text>
+</svg>
+
+<figcaption>The API crate is the root that both sides depend on. Applications build on the Rust driver;
+<code>ww</code> and the Python module need no crate of the project.</figcaption>
+</figure>
+
 <ul>
 <li><strong><code>my_device_api</code></strong>: the API trait and its data types, nothing else. Used by the firmware and the host, so it must
   build for <code>no_std</code>, with an optional <code>std</code> feature for owned types (see <code>examples/blinky_api</code>). Its one WireWeaver
@@ -10403,7 +10442,7 @@ which bumps a change needs. More in <a href="../../evolution/versions/">Versions
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795937471">wire_weaver 0.6.0 · a17a398 · built 2026-11-29 07:31 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795937648">wire_weaver 0.6.0 · d9888cd · built 2026-11-29 07:34 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

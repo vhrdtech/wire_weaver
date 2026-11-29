@@ -16,7 +16,8 @@ ignored = ["ww_stream"]
 [dependencies]
 futures-util.workspace = true
 job_queue_api = { workspace = true, features = ["std"] }
-tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "sync"] }
+tokio-util = { workspace = true }
 wire_weaver = { workspace = true, features = ["std"] }
 wire_weaver_client = { workspace = true, features = ["clock_sync", "in_process", "usb"] }
 wire_weaver_server = { workspace = true, features = ["in_process", "local_socket", "tokio", "udp"] }

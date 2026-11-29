@@ -2292,6 +2292,7 @@ dependencies = [
  "job_queue_api",
  "tests_common",
  "tokio",
+ "tokio-util",
  "wire_weaver",
  "wire_weaver_client",
  "wire_weaver_server",

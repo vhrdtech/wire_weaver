@@ -7,8 +7,9 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::mpsc;
+use wire_weaver::Peer;
 use wire_weaver_client::in_process::TokioClock;
-use wire_weaver_server::byte_stream::{PreambleFraming, TcpIncoming, listen, stdio};
+use wire_weaver_server::byte_stream::{PreambleFraming, TcpIncoming, handed_in, listen, stdio};
 use wire_weaver_server::in_process::InProcessListener;
 use wire_weaver_server::local_socket::LocalSocketIncoming;
 use wire_weaver_server::udp::UdpListener;
@@ -210,3 +211,37 @@ pub fn small_server() -> Server<TokioClock> {
     Server::new(TokioClock::new()).limits(limits)
 }
 // --8<-- [end:limits]
+
+// --8<-- [start:handed_in]
+/// Serves `queue` to the TCP clients the program accepts in its own loop, here to keep a log of every client.
+pub async fn serve_handed_in(
+    queue: Arc<Queue>,
+    socket: tokio::net::TcpListener,
+    shutdown: impl Future<Output = ()>,
+) -> Result<(), Error> {
+    use tokio_util::compat::TokioAsyncReadCompatExt;
+    let clock = TokioClock::new();
+    let (mut sender, streams) = handed_in(16);
+    let accept_loop = async move {
+        while let Ok((stream, addr)) = socket.accept().await {
+            eprintln!("job_queue: a client from {addr}");
+            if sender
+                .serve_stream(stream.compat(), Peer::Addr(addr))
+                .await
+                .is_err()
+            {
+                break; // the server is gone
+            }
+        }
+    };
+    let framing = PreambleFraming::new(VERSION, MESSAGE_LEN_MAX);
+    let listener = listen(streams, framing, clock);
+    let server = Server::new(clock);
+    let server = server.serve(link(), listener, make(queue), shutdown);
+    tokio::select! {
+        served = server => served?,
+        () = accept_loop => {}
+    }
+    Ok(())
+}
+// --8<-- [end:handed_in]

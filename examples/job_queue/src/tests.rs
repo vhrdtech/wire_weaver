@@ -293,3 +293,22 @@ async fn a_program_on_the_local_socket() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A TCP client the program accepted itself is served with the address it came from.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_the_program_accepted() {
+    tests_common::api!(crate::backend::api_impl).seed();
+    let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = socket.local_addr().unwrap().to_string();
+    let queue = Queue::new();
+    let (_stop, stopped) = stop();
+    tokio::spawn(serve::serve_handed_in(queue.clone(), socket, stopped));
+    let client = QueueClient::config(|c| c.tcp(addr.clone()).resolver(tests_common::resolver()))
+        .connect()
+        .await
+        .expect("connect");
+    client.submit("memo".into(), pages(4)).call().await.unwrap();
+    // no user on the network: the job is nobody's
+    assert_eq!(client.whoami().call().await.unwrap(), UserId(0));
+    assert_eq!(queue.queued().pages.get(), 4);
+}

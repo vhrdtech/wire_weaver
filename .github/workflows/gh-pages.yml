@@ -2,6 +2,8 @@ name: Publish Documentation
 
 on:
   push:
+    # only master is the published book: session branches and next would replace it with their own state
+    branches: [master]
     paths:
       - 'zensical.toml'
       - 'docs/**'

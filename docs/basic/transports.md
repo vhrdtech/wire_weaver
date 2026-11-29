@@ -16,7 +16,11 @@ chapters after it cover each transport on its own.
 A call from your program passes through four layers on its way to the device, and through the same four on the way
 back. The figure shows them for each transport.
 
-![The generated client and the link layer are the same for every transport; the framer and the medium differ](../figures/transports.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/transports.svg"
+<figcaption>The top two layers are the same on every transport; only the framer and the medium change. WebSocket needs
+no framer, since its messages already have a length.</figcaption>
+</figure>
 
 - The generated client and server turn a call into a message and a message into a call. They are the same for every
   transport.

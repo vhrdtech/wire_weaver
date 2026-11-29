@@ -28,5 +28,5 @@ A recorder that writes a device's streams to a tape (`ww_tape`, through `ww_tape
 The model names no tape type: a recorder maps `points` to `ww_tape`'s `EventsDef { ends: Instants }`, `spans` to
 `EventsDef { ends: Spans }` and `series` to a `SeriesDef`. Changing a stream's layout or `flags`, or dropping a name
 from `dims`, makes its tracks other tracks: `ww api check` reports a break of the API crate that keeps the wire,
-adding a name is compatible ([recorded streams](../evolution/rules.md#recorded-streams)).
+adding a name is compatible ([recorded streams](../evolution/rules_api.md#attributes-that-only-describe)).
 

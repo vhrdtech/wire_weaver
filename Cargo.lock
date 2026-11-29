@@ -4603,6 +4603,8 @@ dependencies = [
 name = "thermo"
 version = "0.1.0"
 dependencies = [
+ "book_outputs",
+ "console",
  "tests_common",
  "thermo_api 4.0.0",
  "thermo_devices",
@@ -4610,6 +4612,7 @@ dependencies = [
  "tokio",
  "tracing-subscriber",
  "wire_weaver",
+ "wire_weaver_cli",
  "wire_weaver_client",
  "wire_weaver_core",
  "wire_weaver_evolution",

@@ -224,9 +224,11 @@ nav = [
             },
             { "Evolution in depth" = [
                     "evolution/versions.md",
-                    "api/versioning.md",
                     "evolution/rules.md",
+                    "evolution/rules_api.md",
+                    "evolution/rules_settings.md",
                     "evolution/checker_tool.md",
+                    "evolution/checking_every_commit.md",
                     "evolution/snapshots.md",
                     "evolution/units_by_meaning.md",
                     "evolution/multi_line_host.md",
@@ -294,7 +296,13 @@ nav = [
             },
             { "What it costs" = [
                     { "What a server costs in flash" = "articles/flash_budget.md" },
-                    { "What Fixed costs on a microcontroller" = "articles/units_budget.md" }
+                    "nomicon/flash_harness.md",
+                    "nomicon/flash_left_out.md",
+                    "nomicon/flash_dispatcher.md",
+                    "nomicon/flash_reply_paths.md",
+                    "nomicon/flash_plumbing.md",
+                    { "What Fixed costs on a microcontroller" = "articles/units_budget.md" },
+                    "nomicon/fixed_proof.md"
                 ]
             },
             { "Protocol and model" = [

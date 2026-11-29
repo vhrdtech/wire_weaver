@@ -116,15 +116,17 @@ fn write_hints(out: &mut String, hints: &[wire_weaver_evolution::UnitHint]) -> s
 }
 
 /// Old and new versions of a crate to compare, as `ww api check` does, one per API root of a crate with several
-/// (named, EVO-39); empty (with a note printed) if there is no snapshot to compare with.
+/// (named, EVO-39); empty (with a note written to `out`) if there is no snapshot to compare with. A root without
+/// one gets the same note.
 pub(crate) fn compared(
+    out: &mut String,
     path: PathBuf,
     against: Option<PathBuf>,
 ) -> Result<Vec<(Option<String>, Comparison)>> {
     match load(path, against)?.run().map_err(|e| anyhow!(e))? {
         Outcome::Compared(c) => Ok(vec![(None, *c)]),
         outcome @ Outcome::NoSnapshot(_) => {
-            println!("{}", outcome.verdict().map_err(|e| anyhow!(e))?);
+            writeln!(out, "{}", outcome.verdict().map_err(|e| anyhow!(e))?)?;
             Ok(vec![])
         }
         Outcome::Roots(roots) => {
@@ -133,7 +135,7 @@ pub(crate) fn compared(
                 let label = format!("API root `{}` ({})", root.root, root.wire);
                 match root.outcome {
                     Outcome::Compared(c) => compared.push((Some(label), *c)),
-                    outcome => println!("{label}: {outcome}"),
+                    outcome => writeln!(out, "{label}: {outcome}")?,
                 }
             }
             Ok(compared)

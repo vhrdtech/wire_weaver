@@ -124,6 +124,11 @@ short = "The standard traits every device should offer: firmware and board infor
 chapter = "../std_library/device_info/"
 
 [[term]]
+name = "design line"
+short = "Wire line 0, `w0`, where an API lives before its first release: breaks need no new line and no snapshot is kept."
+chapter = "../evolution/versions/"
+
+[[term]]
 name = "device selection"
 short = "The settings that name the device `ww` connects to, from its flags, the environment and a project's `ww.toml`."
 chapter = "../advanced/choosing_a_device/"
@@ -144,6 +149,12 @@ chapter = "../basic/structs_and_enums/"
 name = "dynamic client"
 short = "A client that learns a device's API from its introspection data at run time, instead of from code generated at build time."
 chapter = "../api/dynamic_client/"
+
+[[term]]
+name = "dispatcher"
+forms = ["dispatchers"]
+short = "The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler."
+chapter = "../articles/flash_budget/"
 
 [[term]]
 name = "effect"
@@ -393,6 +404,11 @@ short = "A number that counts up by one per item and wraps, compared across the 
 chapter = "../basic/temperatures/"
 
 [[term]]
+name = "serdes"
+short = "The code that serializes and deserializes a type: what writes it into bytes and reads it back."
+chapter = "../articles/flash_budget/"
+
+[[term]]
 name = "server"
 forms = ["servers"]
 short = "The device-side code generated from an API trait: it decodes requests and calls your handlers, `no_std` and without allocation."
@@ -521,6 +537,12 @@ name = "keyed array"
 forms = ["keyed arrays"]
 short = "An array of resources whose elements a host also finds by a key, declared with `keyed!` after the array."
 chapter = "../api/keyed_arrays/"
+
+[[term]]
+name = "facade"
+forms = ["facades"]
+short = "An enum over a host's generated clients of several wire lines, which picks the one matching the connected device's line."
+chapter = "../evolution/multi_line_host/"
 
 [[term]]
 name = "local socket"

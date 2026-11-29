@@ -15,7 +15,7 @@ The part assumes the Basic and Advanced parts. Every page in this part has the N
 | Chapter | What it teaches |
 |---|---|
 | [Inside shrink_wrap](../serdes/wire_format.md) | How values are laid out in bytes, the corpus that keeps every implementation identical, and code size. |
-| [What it costs](../articles/flash_budget.md) | The flash a server takes, and what `Fixed` costs on a microcontroller, measured. |
+| [What it costs](../articles/flash_budget.md) | The flash a server takes and what each change to it saved, and what `Fixed` costs on a microcontroller, measured and proved. |
 | [Protocol and model](../std_library/ww_client_server.md) | Requests and events, the API model, addressing, the stream protocol and the framer's bytes. |
 | [Inside the tools](../evolution/inside_the_checker.md) | How the evolution checker decides, and how a firmware update works inside. |
 

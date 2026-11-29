@@ -120,10 +120,10 @@ parameter more. The API crate's Rust API breaks, so its breaking version positio
 a change as `breaking (Rust only, the wire is compatible)`. The [[wire version]] gets a new revision at most, so
 devices and hosts of both versions keep talking.
 
-The [evolution rules for arguments](../evolution/rules.md#arguments) list every change and what it breaks, including
+The [evolution rules for arguments](../evolution/rules_api.md#arguments) list every change and what it breaks, including
 the changes that do break the wire, such as an argument added without a default.
 
 ## Where to go next
 
 - [Constants](constants.md) covers values that never change while the firmware runs.
-- [Rules for APIs](../evolution/rules.md#arguments) covers argument changes that break old programs.
+- [Rules for APIs](../evolution/rules_api.md#arguments) covers argument changes that break old programs.

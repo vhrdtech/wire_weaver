@@ -57,7 +57,10 @@ A call to a device can fail in three different ways, and a host program has to t
 
 The figure follows each kind from the device to the host program.
 
-![The API's own error travels as the Err of the reply and becomes CallError::Device; a common error travels as an error event and becomes CallError::Common; a call that does not go through becomes CallError::Client; one ? takes all three](../figures/error_flow.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/error_flow.svg"
+<figcaption>The API's own error and a common error both come from a handler that ran, but travel differently: one as the reply's value, one as an error event. A call that did not go through gets no answer at all. The client turns each into a <code>CallError</code>, so one <code>?</code> takes all three.</figcaption>
+</figure>
 
 The first two travel differently on the wire. The API's own error is part of the method's return value, a normal
 value of its `Result`. A common error is an error event of the protocol, so it needs no place in the API's types.

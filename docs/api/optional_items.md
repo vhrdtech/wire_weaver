@@ -28,7 +28,7 @@ A device that has none of the optional items leaves them out when it generates i
 - An item keeps its resource index whether a device has it or not, so clients address it the same way everywhere.
 - The marker is part of the trait's signature: marking an item optional later changes the API model, and its
   snapshot has to be saved again.
-- Changing the marker later follows the [evolution rules](../evolution/rules.md#optional-items): making an item
+- Changing the marker later follows the [evolution rules](../evolution/rules_api.md#optional-items): making an item
   optional is compatible, making it required again or moving it to another group is a break.
 
 ## Leaving items out

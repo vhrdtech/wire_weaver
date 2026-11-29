@@ -39,6 +39,7 @@ pub struct Code(pub u16);
 #[derive_shrink_wrap(borrowed, derive(Debug, Clone, Copy, PartialEq, Eq))]
 pub struct Reading(pub u32);
 
+// --8<-- [start:roots]
 /// What any server costs: one method.
 #[ww_api_root]
 #[effect(edit)]
@@ -65,6 +66,7 @@ pub trait Base {
 pub trait BaseOnly {
     ww_impl!(base: Base);
 }
+// --8<-- [end:roots]
 
 /// [Base] and 8 calls without arguments or output.
 #[ww_api_root]
@@ -104,6 +106,7 @@ pub trait Calls16 {
     fn x15();
 }
 
+// --8<-- [start:calls_args8]
 /// [Base] and 8 calls with an argument and an output.
 #[ww_api_root]
 #[effect(edit)]
@@ -118,6 +121,7 @@ pub trait CallsArgs8 {
     fn x6(code: Code) -> Reading;
     fn x7(code: Code) -> Reading;
 }
+// --8<-- [end:calls_args8]
 
 /// [Base] and 16 calls with an argument and an output.
 #[ww_api_root]

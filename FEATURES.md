@@ -169,7 +169,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `omit_if`), its consts out of (or cfg-gated in) the consts trait, its streams not sent by `poll_streams` (one per
   `omit_if` combination, same signature), the device's model marks it left out so clients fail every call below it
   locally; `ww api scaffold` and `ww api tree` show it, `ww api check` classifies `#[optional]` changes
-  (`docs/api/optional_items.md#optional-traits`, `docs/evolution/rules.md#optional-items`, `tests/traits`,
+  (`docs/api/optional_items.md#optional-traits`, `docs/evolution/rules_api.md#optional-items`, `tests/traits`,
   `tests/streams_batched`). Not yet: `+observe` properties of a trait left out with `omit_if` aren't observed in
   either build.
 - ✅ **API-32 Per-method error lists** — `#[errors(CommonError(InUse), Nack, ..)]` on a trait method, a stream function
@@ -891,7 +891,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 - 🧪 **SRV-30 Hub version skew and handover** · `v0.5.x` — a hub serves every client whose link and API model
   versions its build can serve; a client that can start a newer hub asks the running one to hand over (only strictly
   newer replaces older, so it converges); a refusal names both versions and the fix. Built
-  (`docs/transport/hub.md#version-skew-and-handover-srv-30`, `docs/evolution/versions.md#the-ww-hub-and-version-skew`):
+  (`docs/transport/hub.md#version-skew-and-handover-srv-30`, `docs/evolution/crate_layers.md#the-hub-and-version-skew`):
   preamble version 2 with a skippable trailer carrying the client's `ww_link` and `ww_client_server` versions (version
   1 still read: versions unknown; a client asks a v1-only hub again in v1), the hub's window (`ww_hub/src/window.rs`:
   SemVer-compatible with its build, plus earlier majors it keeps after a break, none yet) and status 4 with
@@ -1060,7 +1060,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     `DeviceInfo`; 112 B of it is the size slot that lets the record grow. Off image on the same base: 287,316 ->
     264,404 B, 65,396 -> 62,004 B RAM. Tests `no_samples_is_refused_before_sending`, `image_facts_across_versions`,
     `image_facts_reach_a_client_through_the_hub`, corpus cases `device_info.*`.
-    [Choices of one firmware image](docs/evolution/rules.md#choices-of-one-firmware-image).
+    [Choices of one firmware image](docs/evolution/rules_api.md#choices-of-one-firmware-image).
   - **Known limit.** Without the facts (an older host or device) the refusal is the answer, and observers of one level
     merge into `Samples` if any asks for it, so a refused `Samples` also takes the property from another observer of
     the level that asked for a period. A device with no producer behaved the same before the switch, granting
@@ -1995,7 +1995,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   `wire_weaver_evolution` `snapshot_does_not_depend_on_layout_or_item_order`,
   `snapshot_in_another_order_is_saved_again_once`,
   `moving_definitions_into_modules_changes_nothing`; `docs/evolution/checker_tool.md`.
-- ✅ **EVO-1 Evolution rules** in `docs/evolution/rules.md`: crate layers and version bumping.
+- ✅ **EVO-1 Evolution rules** in `docs/evolution/rules.md`, `rules_api.md` and `rules_settings.md`: crate layers and version bumping.
 - ✅ **EVO-2 SHA signatures** of APIs and types, hashing only the major version (or `0.minor`), version independent.
 - ✅ **EVO-3 Crate version recorded in bundles**.
 - ✅ **EVO-5 API snapshots** of `ww_global` and `ww_stdlib` (each crate's `api_snapshots/`, `ww api save`), left out
@@ -2014,14 +2014,14 @@ Unicast Data0 to one node over the same bus is TR-6.
   `cargo test`, CI and a pre-commit hook check the same way. Strict mode fails a crate without snapshots, naming the
   `ww api save` to run; every breaking change names the rule it breaks with its docs section, and a failed check the
   version to bump to. `ww api check --strict` runs the same library. Template setup (test, just recipes, CI step,
-  pre-commit hook) in `docs/evolution/checker_tool.md#checking-at-every-commit`; `examples/blinky_api` does it.
+  pre-commit hook) in `docs/evolution/checking_every_commit.md`; `examples/blinky_api` does it.
 - ✅ **EVO-12 Current version's snapshot required** — `Check::require_current(true)` (and `ww api check
   --require-current`) fails when the crate's current version has no snapshot or the source differs from it, and checks
   the bump from the previous version's snapshot to it, so a version can't ship without its snapshot (the
   `nucleo_g0b1re_template` 0.1.5 shipped API 0.2.0 without one). The snapshot is saved from the API crate's own test
   (`WW_API_SAVE=1 cargo test --test evolution`, `Check::save`), with the checker the lock file pins; `ww api save`
   refreshes the current version's snapshot too, never an older one
-  (`docs/evolution/checker_tool.md#checking-at-every-commit`, `wire_weaver_evolution/tests/check.rs`).
+  (`docs/evolution/checking_every_commit.md`, `wire_weaver_evolution/tests/check.rs`).
 - ✅ **EVO-10 Checker knows the `Unknown(u32)` catch-all** — `ww_self::ItemEnum::future_version` records an enum's
   `#[future_version]` catch-all (SW-47), set by codegen; the evolution checker (`ww api check`), the client's runtime
   compat check and the dynamic decoder use it: a variant appended to an enum with the catch-all is compatible, an
@@ -2034,7 +2034,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   recorded, and the checker compares both sides without it and says so, instead of the unchanged source counting as
   changed and `require_current` failing (G0's `nucleo_g0b1re_api` 0.4.0 after EVO-10). Read from the file itself, no
   list of fields or `ww_self` versions: the next model field gets it too, also a non-`Option` one, which DER-17 makes
-  readable (`docs/evolution/checker_tool.md#the-current-versions-snapshot`, `wire_weaver_evolution/tests/check.rs`
+  readable (`docs/evolution/checking_every_commit.md#the-current-versions-snapshot`, `wire_weaver_evolution/tests/check.rs`
   with G0's old-format snapshots as a fixture).
 - ✅ **EVO-76 Priority in 3 bits plus a reserved bit** · `v0.5` — **wire break** of `ww_client_server`'s `Request`:
   the `priority` nibble becomes `priority: U3` and `reserved: bool` (the same 4 bits after `seq`), and
@@ -2095,7 +2095,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   companion is matched by the array it keys, so it follows a moved or `#[moved_from]`-renamed array. `ww api diff`
   prints `keyed!(flow by FlowKey)`; `ww api` trees print `flow[] keyed by FlowKey` on the array line (API-67).
   Tests in `wire_weaver_evolution/src/tests/keyed.rs`, the tree of `tests/keyed_api`.
-  [Docs](docs/evolution/rules.md#keyed-arrays).
+  [Docs](docs/evolution/rules_api.md#keyed-arrays).
 - ✅ **EVO-79 `tests/dispatch_golden`'s global trait is a local fixture, not `ww_user_info`** · `v0.5` — R7
   (framework tests stop using `ww_stdlib` API crates as fixtures): the `info` resource of `dispatch_golden_api`
   moves from `ww_user_info::UserInfo` to a new `global_fixture_api::GlobalDemo` (one `const` next to one property),
@@ -2112,7 +2112,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   that it is the intended move. A skipped `ww_si` definition is read from the embedded snapshot, also on prepared
   bundles (the client at connect time), and so is a wrapper of any crate with an embedded snapshot (`ww_block::Lease`
   in `ww_sd`); one that no snapshot holds is an error naming it
-  (`docs/evolution/rules.md#transparent-wrappers-units-and-scales`, `#bounds`; `wire_weaver_evolution` tests
+  (`docs/evolution/rules.md#units-scales-and-wrappers`, `#bounds`; `wire_weaver_evolution` tests
   `tests::transparent`, `tests::ww_si_fixed`, `tests::foreign_wrapper`).
 - ✅ **EVO-22 Arguments that evolve** · `v0.5` — the arguments of a method or stream function are the fields of
   an `Unsized` args struct, and evolve as its fields do: a trailing argument with a default is wire-compatible
@@ -2122,7 +2122,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   puts the defaults on the args struct, the dynamic client, Python and `ww explain` see a flattened struct's fields
   as the arguments and may leave out trailing defaults. The checker compares argument lists like struct fields
   and reports an added or promoted argument with the wire intact as `Rule::Signature`, a Rust-only break
-  (`docs/api/arguments.md`, `docs/evolution/rules.md#arguments`; tests `tests/args_evolution`,
+  (`docs/api/arguments.md`, `docs/evolution/rules_api.md#arguments`; tests `tests/args_evolution`,
   `wire_weaver_evolution` `tests::args`, conformance `args.*`).
 - ✅ **EVO-23 Frozen hello in link setup** · `v0.5` — link setup opens with a hello of plain bytes at fixed
   positions, read before any evolvable layer: magic `WW`, role, one generation byte per foundation layer (framer,
@@ -2183,7 +2183,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   newer than the crate's wire version (was a warning). The report prints both on a `needs:` line, a failed check
   names what to change for each and where the wire version is declared (the root's attribute or `Cargo.toml`), and
   `ww api save` refuses the same. A `ww_stdlib` crate on a new wire line is one reason with the breaks it causes
-  named under it (EVO-21) (`docs/evolution/checker_tool.md#two-bumps-the-wire-and-the-crate`,
+  named under it (EVO-21) (`docs/evolution/checker_tool.md#when-the-check-fails`,
   `docs/evolution/versions.md#which-bump-a-change-needs`; `wire_weaver_evolution` tests `tests::both_bumps`,
   `tests::wire_lines`, `check::both_bumps_named_in_the_verdict`, and `snapshot_pairs`, every saved snapshot of
   `ww_global`, `ww_tap` and the `ww_stdlib` crates against the one before it).
@@ -2237,7 +2237,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   the crate has older ones is saved with a warning naming what was looked for and what is there. Crates with one
   root or none and `ww_stdlib` keep whole-crate files; per-root files for `ww_snapshots` and `just
   save-snapshots` are EVO-46, `ww api check` of such a crate EVO-39. Docs:
-  `docs/evolution/checker_tool.md#several-api-roots-in-one-crate`; tests `wire_weaver_evolution` `snapshots_per_root`,
+  `docs/evolution/checking_every_commit.md#a-crate-with-several-roots`; tests `wire_weaver_evolution` `snapshots_per_root`,
   `crate_snapshot_is_a_roots_previous_one`, `renamed_root_is_saved_with_a_warning`, `wire_weaver_core`
   `snapshot_per_root`.
 - ✅ **EVO-41 `w0`, the design line** · `v0.5` — a crate or root on `w0.x` accepts breaks without a new line.
@@ -2247,7 +2247,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   released lines' revisions). A client whose device's API hash differs compares the device's introspection data
   and, without it, refuses every call with `Error::DesignLineUnchecked`; equal hashes stay identical, the hash being
   over the device's own introspection bytes. `ww api scaffold` suggests `w0.0`; moving to `w1.0` saves the first
-  snapshot. Docs: `docs/evolution/versions.md#w0-the-design-line`, `docs/evolution/checker_tool.md#the-design-line-w0`;
+  snapshot. Docs: `docs/evolution/versions.md#w0-the-design-line`, `docs/evolution/versions.md#w0-the-design-line`;
   tests `wire_weaver_evolution` `design_line_*`, `wire_weaver_core` `since_refused_on_the_design_line`,
   `design_line_root_shares_with_a_released_one`, `wire_version_note`, `wire_weaver_client`
   `design_line_checks_the_device_or_refuses`, `any_revision_of_the_line_is_taken`.
@@ -2260,7 +2260,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   which `ww api save` records in a `.removed` file (`RemovedRoot`, `SaveStatus::Removed`). `--against` takes a root's
   file. All loads of one run or save share a `wire_weaver_core::CrateCache` (EVO-50): a repeated `load_crate` of `tests/thermo_api/w3`
   takes 80 ms instead of 198 ms. A whole-crate snapshot's line that no root continues is not reported as removed.
-  Docs: `docs/evolution/checker_tool.md#checking-each-root`; tests `wire_weaver_evolution` `checker_per_root`,
+  Docs: `docs/evolution/checking_every_commit.md#a-crate-with-several-roots`; tests `wire_weaver_evolution` `checker_per_root`,
   `removed_root_needs_a_breaking_bump`, `unchanged_roots_snapshot_stands_for_the_saved_version`, `wire_weaver_core`
   `crate_cache_gives_the_same_bundles`.
 - ✅ **EVO-50 A shared crate cache that sees edits** · `v0.5` — `wire_weaver_core::CrateCache` is `Clone`, `Send` and `Sync`: each load's bundle is kept with the size and modification time of every file and directory its walk read, and used only while all of them are unchanged, so an edit is seen by the next load and a cache can live as long as a tool. Clones share the bundles across threads; parsed source (`syn` trees aren't `Send`) and the walk state built from it stay per thread, also stamp-checked. `Check` holds one again (`Check::cache`). A repeated load of unchanged `tests/quantities_api` takes 0.2 ms instead of 31 ms (release); the first load costs the same. Caching file text was measured and left out: parsing, not reading, is the cost (a cold `quantities_api` load 211 ms, 67 ms with the source already parsed). Tests `wire_weaver_core` `crate_cache_sees_an_edit`, `crate_cache_is_shared_across_threads`, `wire_weaver_evolution` `a_check_sees_the_source_as_it_is_now`.
@@ -2280,7 +2280,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   later revisions of the new line, a warning when the line has no snapshot. A new line's root in a crate with several is
   compared with the previous line's root of the same name for its moves (`NoSnapshot::previous_line`). Read from the
   source (`wire_weaver_core::SourceNotes`, `load_crate_with_notes`), not part of the `ww_self` model, so the dynamic
-  client doesn't see it. Docs: `docs/evolution/rules.md#moving-a-resource-to-another-place`, `docs/api/traits.md`; tests
+  client doesn't see it. Docs: `docs/evolution/rules_api.md#moving-a-resource-across-a-line-break`, `docs/api/traits.md`; tests
   `wire_weaver_evolution` `tests::moved_from::*`, `moved_from_is_read_from_the_source`, `moved_from_of_a_new_root`, `moved_from_chain_over_two_breaks`,
   `moved_from_on_a_trait_outside_the_root_tree`,
   `wire_weaver_core` `moved_from_parses`, `tests/thermo` `checker_agrees_on_both_bumps`.
@@ -2349,7 +2349,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   `[package.metadata.wire_weaver.roots]` (`"wire_v2::Thermo" = "w2.1"`). `ww_codegen!(api::wire_v2::Thermo ..)`
   names a root by its module path, `#[ww_api_root]` in a module finds itself from its source file, a line's module
   names shared items with `super::`, and `#[since = "w1.2, w2.1"]` on a shared item names a revision per line.
-  Snapshots per root are EVO-38, checks per root EVO-39. Docs: `docs/evolution/versions.md#several-lines-in-one-crate`;
+  Snapshots per root are EVO-38, checks per root EVO-39. Docs: `docs/evolution/multi_line_host.md#several-lines-in-one-crate`;
   tests `tests/multi_root`.
 - ✅ **EVO-45 Quantity specs in the model** · `v0.5` — the wire change of exact_units UNIT-8: a `UnitDef` names the quantity it measures by the quantity marker's `MarkerId` (`exact_units::Resistance` for `Ohm`) instead of an English name; `MarkerDef::Quantity(QuantityDef)` is new (id, parent by id, dimension, `is_kind`, character), appended after `Base`, and `MarkerDef::Of` (`units::Of<Q, U>`) takes `Phase`'s place, `Phase<A>` being the alias `Of<PhaseAngle, A>`. The walker reads `quantity!` lines and `quantity X` on `unit!` lines and checks them against `quantities::ALL`, describes `QuantityRef` by `MarkerId`'s shape, and refuses two open roots of one dimension; a bundle keeps every quantity a marker names by id, on the device and when a client puts skipped definitions back. `ww_self::units` resolves a unit's quantity (`CanonicalUnit::quantity`, a `QuantityExprOwned` for `UnitKind`) with the bundle as the table, `factor_to` takes exact_units' conversion rule (a height converts to a length, not to a width), the evolution checker compares quantities, and the dynamic client shows `Of<Q, U>` as `U`. Conformance case `model.marker_def.unit_kind` carries the mark; `model.marker_def.of`, `.quantity` and `.quantity_kind` are new; tests in `tests/quantities` (`quantities_of_the_model`). No device or host uses the format. [Docs](docs/std_library/units_in_the_model.md#quantities).
 - ✅ **EVO-47 Systems of units in the model** · `v0.5` — the wire change of exact_units UNIT-9: a `Dim` starts with the `MarkerId` of its system (`exact_units::Si`, `Natural`, `Gaussian`), then as many exponents as the system has (SI seven, Gaussian six of g, cm, s, K, mol, cd, Natural five); a dimension without true exponents is written as SI's. `MarkerDef::System(SystemDef)` is new, appended after `Quantity`: the base symbols, what the system sets to 1, the rule per SI base and the rows by quantity. The walker reads a system before a dimension's colon (`[Gaussian: g 1/2, cm -1/2, s -1]`, the three built-in systems by name), checks Natural's and Gaussian's units and quantities against their compiled `ALL` lists, describes `SystemRef` by `MarkerId`'s shape, and a bundle keeps the system other than SI that a unit or quantity counts in, as it keeps a named quantity; SI is never listed. `ww_si` re-exports `System`, `SystemDef`, `systems`, `Crossing` and the bridge types, with a `systems` feature (on with `std`). Conformance cases `stdlib.si.dim.*` and every case holding a `UnitDef` carry the mark; `stdlib.si.dim.gaussian_half`, `.gaussian.count.rejected`, `.gaussian.ratio.rejected` and `model.marker_def.system` are new. No device or host uses the format. Python's `Quantity.system` names the system and `dim` counts in its bases; the evolution checker finds a unit that moved to another system breaking; tests in `tests/quantities` (`systems_of_the_model`). [Docs](docs/std_library/units_in_the_model.md#systems-of-units).
@@ -2466,7 +2466,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   changed:` before the items it reaches. Doesn't group a plain field or argument changed in the checked crate's own
   code (each item is already named by itself), nor a same-crate redefinition the checker has no name for yet (a
   unit or scale of the crate's own redefined under the same name, EVO-17): open for later
-  (`docs/evolution/checker_tool.md#several-broken-items-one-cause-evo-21`; `wire_weaver_evolution` tests
+  (`docs/evolution/checker_tool.md#several-breaks-one-cause`; `wire_weaver_evolution` tests
   `tests::root_cause`, `tests/check.rs` `shared_dependency_type_is_named_once_for_every_item_it_reaches`).
 - ✅ **TOOL-1 `ww` CLI**: `list` with filters, `introspect` as a resource tree (`--raw-as-sent`, `--types`), dynamic shell
   completions (`docs/advanced/choosing_a_device.md`).
@@ -2539,13 +2539,13 @@ Unicast Data0 to one node over the same bus is TR-6.
   fallback ("in bytes", "in bits", "in tenths of a percent") when the name gives no hint, a narrow slice of
   TOOL-23's bigger doc-comment reading. Missed most of ww_can_bus's items (counted units with no shared
   marker yet, Q3; typed by hand in STD-114) and `ww_client_server`'s walker-fails-first crate (TOOL-22b).
-  `docs/evolution/checker_tool.md#unit-suffix-hints-tool-22`.
+  `docs/evolution/checker_tool.md#unit-suffix-hints`.
 - ✅ **TOOL-31 Warning for an API crate without an evolution test** — `ww api check` and `ww api save` print a
   `warning:` when the crate directory has no `tests/evolution.rs` calling `wire_weaver_evolution::Check` (checked
   by reading the file and looking for that call, `wire_weaver_evolution::missing_test_warning`), so a wire break
   is caught by `cargo test` and a pre-commit hook, not only when someone remembers to run `ww api check` by hand
   (`portwright_api` and `b135_api` had no such test and STD-98's wire break was found only by
-  hand). Never affects the verdict, like the TOOL-22 hints. `docs/evolution/checker_tool.md#a-missing-test-warning-tool-31`.
+  hand). Never affects the verdict, like the TOOL-22 hints. `docs/evolution/checking_every_commit.md#the-evolution-test`.
 - ✅ **TOOL-33 `ww api line new` / `retire`** — copies `wire_vN.rs` to `wire_vN+1.rs` at `w(N+1).0` with its
   `roots` entry, and retires a line once no device runs it, keeping its module behind a Cargo feature unless `--delete`, with the breaking crate bump (EVO-37). `wire_weaver_cli` `cmd::api::line`: top-level single-file modules only (a
   `src/<mod>/mod.rs` root is refused with a message), the bump is made in `Cargo.toml` unless `--no-bump`, a
@@ -2579,7 +2579,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   unmodified template). A reason never changes the wire or a snapshot. Every existing use in the repo (`ww_can_bus`'s `Status`
   fault-confinement counters, `TtConfig`'s TURCF/TTOCF register fields, `XlFrame`'s protocol code and acceptance
   field) got a real one; none of them turned out to want a unit instead.
-  `docs/evolution/checker_tool.md#unit-suffix-hints-tool-22`.
+  `docs/evolution/checker_tool.md#unit-suffix-hints`.
 - ✅ **TOOL-41 `ww call`: call a method, read or write a property** · `v0.6` — `ww call led_on`,
   `ww call 'set_led(true)'`, `ww call gain`, `ww call 'gain = 8'` on any device, from its introspection data alone,
   with the expressions `ww explain` reads (`wire_weaver_client::expr`). It prints the return value or the value read,
@@ -2743,7 +2743,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   seq in every item, page headers with crc, current records copied off a page before it is erased, loads never
   write, `maintain()` to erase ahead): power-cut safe at every word written and byte erased in any erase order, which
   `sequential-storage` 8 isn't. Docs `docs/api/settings.md` (pages, erase stalls on G0 / F4 / H7, big-sector
-  options) and `docs/evolution/rules.md#settings-stored-on-a-device`, tests `ww_settings/tests` (`just
+  options) and `docs/evolution/rules_settings.md`, tests `ww_settings/tests` (`just
   test-power-cut`). Hardware check open: real power cuts on a G0B1 (TEST-21), dump decoder (TOOL-12), demo (EX).
 - 💡 **STD-33 `ww_settings` single-sector mode** — a store in one sector with a RAM copy, for a part with exactly
   one sector to spare; a power cut during its erase loses every group (the window is the whole erase, 1 to 4 s on a
@@ -2963,7 +2963,8 @@ Unicast Data0 to one node over the same bus is TR-6.
   `docs/figures/` (logos stay in `docs/assets/`); generated ones are drawn by `book_outputs::svg::Svg`. The kit's
   `vz check` fails a figure shown as an image, with a colour or font, or without a label; `[figure_waivers]` in
   `book_checks.toml` lists the hand-drawn figures not redrawn yet and only shrinks. Done: the call path and the four
-  generated figures; open: the remaining hand-drawn figures.
+  generated figures, the figures of the sensor, instrument and API-change chapters; open: the remaining hand-drawn
+  figures.
 - 🚧 **DOC-17 Book chapters built on the examples** — each chapter runs on one example device, shows code only as
   includes of marked sections of compiled sources, and shows output (a `ww` transcript, a Python run) written by a
   golden test into `docs/generated/`. Done: Basic 1.1 to 1.4, "Your data on the wire"

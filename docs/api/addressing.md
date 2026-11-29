@@ -134,7 +134,7 @@ Not given, it is `"full"` without introspection and `"none"` with it.
 
 Per trait reachable this way, a server without introspection spends 80 bytes at `fw-z` on a Cortex-M0+ (its level
 included), 40 bytes less than matching the names did; one with introspection carries no lookup at all, 120-156 bytes
-less. See [What a server costs in flash](../articles/flash_budget.md#global-trait-paths-by-hash-srv-53).
+less. See [What a server costs in flash](../nomicon/flash_reply_paths.md#global-trait-paths-by-hash-srv-53).
 
 ## API report
 

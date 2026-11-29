@@ -1,0 +1,5 @@
+production wrote the factory group, the user set meter_window
+boot: meter_window 250 ms
+factory reset: meter_window 100 ms
+next boot: user group found true, 0 fields stored
+next boot: factory group 3 fields stored, serial SD-2611-00042, sensor Probe, offset -1250 µV

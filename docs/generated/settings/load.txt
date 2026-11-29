@@ -1,0 +1,2 @@
+empty flash: LoadReport { found: false, writer: None, newest: None, stats: DecodeStats { fields: 0, bad_fields: 0, unknown: 0, retired: 0 }, unreadable: None }
+after a write: LoadReport { found: true, writer: Some(Version { major: 0, minor: 1, patch: 0 }), newest: Some(Version { major: 0, minor: 1, patch: 0 }), stats: DecodeStats { fields: 1, bad_fields: 0, unknown: 0, retired: 0 }, unreadable: None }

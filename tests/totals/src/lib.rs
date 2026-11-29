@@ -40,6 +40,7 @@ mod tests {
         }
 
         impl Server {
+            // --8<-- [start:receive]
             async fn write_motion(
                 &mut self,
                 _cx: &mut Context<'_, impl EventOut>,
@@ -53,6 +54,7 @@ mod tests {
                     }
                 }
             }
+            // --8<-- [end:receive]
 
             async fn sideband_motion(
                 &mut self,
@@ -207,9 +209,11 @@ mod tests {
             .wait_for(|s| matches!(s, ConnectionState::Connected { .. }))
             .await
             .expect("connects");
+        // --8<-- [start:sender]
         let sender = TotalsSender::new();
         let sink = client.motion().await.expect("the motion sink");
         tokio::task::spawn_local(sender.run(sink, &client.cmd));
+        // --8<-- [end:sender]
         sender
     }
 

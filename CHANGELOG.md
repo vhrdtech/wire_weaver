@@ -13,6 +13,10 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 - Book Advanced: Types in depth is split into small pages with tested code: types in an API, special types, layouts, series, showcase, use cases and C (`docs/advanced/`, `shrink_wrap_c/tests/book.rs`); `docs/types.md` is gone.
 - Fix: `ww-book assemble` runs at the same time wait for each other on a shared book checkout; see `ww_book`.
+- Book chapters 2.20 to 2.23 and 2.26: observing at rate, every sample, batching and running totals (DOC-17); see `docs/advanced/`.
+- Book chapter 2.25 Streams that lose nothing: five pages on the capture example, Rust examples and a positions figure; see `docs/advanced/`.
+- Book chapters 2.27, 2.28: settings store and ECC-safe flash in seven pages; Nucleo G0B1RE settings firmware uses `EccSafeFlash`.
+- Book chapter 2.24 Stream compression on the new `console` example, a shell whose output streams LZ4-compressed (API-55); see `docs/advanced/`.
 - Book chapter 2.9, arguments that evolve; bench supply gains `set_limits` and `reset` (DOC-17, EX-19); see `examples/bench_supply`.
 - Book chapter 2.10, constants; bench supply reports its serial number and channel ratings (DOC-17, EX-19).
 - Book chapter 2.11, keyed arrays, with the new `dissector_api` and `dissector` examples; `ww call` takes keys in paths (DOC-17, CLT-72).

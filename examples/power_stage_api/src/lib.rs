@@ -7,6 +7,7 @@
 use ww_api::prelude::*;
 use ww_si::{Ampere, Volt};
 
+// --8<-- [start:api]
 #[ww_api_root]
 pub trait PowerStage {
     /// Inductor current, the period's average: `Milli` `I32`.
@@ -16,6 +17,7 @@ pub trait PowerStage {
     /// Input voltage: `Milli` `I32`.
     property!(ro+observe+batched v_in: Volt);
 }
+// --8<-- [end:api]
 
 /// The same stage with two values, for the fastest rate.
 #[ww_trait]

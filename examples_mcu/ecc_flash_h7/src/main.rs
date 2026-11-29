@@ -129,6 +129,8 @@ fn main() -> ! {
     }
 
     // strict mode
+    // --8<-- [start:strict]
+    // SAFETY: offsets of embassy's `Flash` start at FLASH_BASE
     let mut flash = unsafe { EccSafeFlash::new_strict(flash.into_inner(), FLASH_BASE as u32) };
     let first_failed = failed.iter().position(|&f| f).unwrap();
     let mut all = [0u8; WORD * WORDS];
@@ -139,6 +141,7 @@ fn main() -> ! {
         }),
         "strict read of the whole range"
     );
+    // --8<-- [end:strict]
     for i in 0..WORDS {
         let mut w = [0xAA; WORD];
         // a single byte in the middle of the word is enough to hit it

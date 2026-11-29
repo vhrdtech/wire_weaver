@@ -53,7 +53,7 @@ Updates go out from the device's event loop. Each time the thermometer wakes up 
 ```
 
 `now` is the device's time, so `poll_properties` knows which modes are due. The loop also asks the `ObserveState`
-when the next update is due, and wakes up then. [The thermometer's loop](../api/observing.md#the-server-loop) is one
+when the next update is due, and wakes up then. [The thermometer's loop](../advanced/observe_device.md#waking-only-when-something-is-due) is one
 function, `serve`, in [`examples/thermometer_device/src/lib.rs`].
 
 ## Watching from Rust
@@ -107,7 +107,7 @@ The mode says when the device sends an update. Each observed property has a mode
 `min` keeps a value that changes often from flooding the link: with `on_change(Duration::from_millis(100))`, the host
 gets at most ten updates per second, the last one always carrying the newest value. Every mode sends the value once
 right after the request. The device has a budget of bytes per second for all updates, and it can raise a period that
-is too short; [Observing in depth](../api/observing.md#budget) covers both.
+is too short; [Observing in depth](../advanced/observe_budget.md) covers both.
 
 ## From the command line
 
@@ -142,5 +142,5 @@ The gain is a `Quantity` without a unit, stored as a `u8`.
 ## Where to go next
 
 - [Streams and sinks](streams.md) sends every reading to the host, not only the latest value of a property.
-- [Observing in depth](../api/observing.md) covers budgets, observing a whole level in one request, and every sample
+- [Observing in depth](../advanced/observe_levels.md) covers budgets, observing a whole level in one request, and every sample
   of a value that changes faster than the link can carry.

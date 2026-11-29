@@ -80,10 +80,12 @@ impl SimAnalyzer {
             edges_stream: Counted::new(),
             samples_stream: Reliable::new(RamRing::new()),
             sessions: 0,
+            // --8<-- [start:batches]
             observe: api_impl::ObserveState::new(
                 ObserveLimits::DEFAULT,
                 api_impl::ObserveBatches::new(DEFAULT_POLICY),
             ),
+            // --8<-- [end:batches]
             rate_hz: SAMPLE_CLOCK.get(),
             trigger: 0,
             recorded: 0,
@@ -122,6 +124,7 @@ impl SimAnalyzer {
         Second::micro(self.now.as_micros() + since_us)
     }
 
+    // --8<-- [start:vio_sample]
     /// Measures the supply: 3.3 V with a ripple of up to 15 mV.
     fn measure_vio(&mut self, t: Second) {
         let ripple_mv = u16::from(self.vio_reads.to_le_bytes()[0] % 4) * 5;
@@ -134,6 +137,7 @@ impl SimAnalyzer {
             },
         );
     }
+    // --8<-- [end:vio_sample]
 
     // --8<-- [start:samples]
     async fn samples(

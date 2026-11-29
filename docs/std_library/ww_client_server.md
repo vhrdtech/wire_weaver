@@ -19,7 +19,7 @@ ww_client_server = { version = "0.2", default-features = false }
 Two features add request kinds a firmware may not serve, both on with `std`: `multi` (`MultiCall`, `MultiRead`,
 `MultiWrite`, `MultiIndex`, `MultiArgs`; for a server with `multi_req = true`, see
 [Multi requests](../api/multi_requests.md)) and `streams` (`SinkWrite`, `StreamItem` and the `Ack` / `Resend` /
-`Query` sideband of [counted and reliable streams](../api/counted_streams.md#device-side) and credit sinks). Plain
+`Query` sideband of [counted and reliable streams](../advanced/lossless.md) and credit sinks). Plain
 streams, observe and introspection are in every build. The discriminants are fixed, so a build without a feature
 reads such a request as `RequestKind::Unknown` (`StreamSideband::Unknown`) and the generated server answers it with
 `OperationNotSupported`. What leaving them out saves: [Code size](../serdes/code_size.md#request-kinds-a-firmware-leaves-out-multi-and-streams).
@@ -43,7 +43,7 @@ reads such a request as `RequestKind::Unknown` (`StreamSideband::Unknown`) and t
   (send the `ww_self::ApiBundle` of the addressed resource), `StreamOpen { resume, args }` (open a
   [counted or reliable stream](../api/stream_reliability.md), optionally resuming a `StreamCursor`),
   `Observe { cfg }` (how a trait level's properties are sent, see [below](#observing-properties) and
-  [Observing properties](../api/observing.md)). Arguments and written values travel as `TailBytes<'i>` - already
+  [Observing properties](../advanced/observe_levels.md)). Arguments and written values travel as `TailBytes<'i>` - already
   ShrinkWrap-serialized by the generated code on either end, opaque to this crate.
 * `MultiIndex<'i>` / `MultiArgs<'i>` - which resources a multi-request covers (`Range`, a `List` of
   `ResourceIndex`es, or `Mask32`; `Range` holds plain `UNib32`s, as a range in the API model holds only plain
@@ -95,7 +95,7 @@ the value up front and calling `.to_ww_bytes()`.
 The `observe` module (API-38) is the protocol for sending a trait level's properties at the rates a host asks for,
 any subset of them in one event. A level is one trait (the root API or a `ww_impl!` trait), addressed by its path;
 its properties are named by their resource index within the level, as in the introspection data. Only properties
-declared with `+observe` can be observed. See [Observing properties](../api/observing.md) for the device/host APIs
+declared with `+observe` can be observed. See [Observing properties](../advanced/observe_levels.md) for the device/host APIs
 built on this protocol and the full wire-format picture; this section is the raw types.
 
 * `ObserveRequest<'i>` - body of `RequestKind::Observe`: `entries` (an `ObserveEntry { index, mode }` per

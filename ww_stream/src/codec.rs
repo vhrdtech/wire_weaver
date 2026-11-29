@@ -1,6 +1,6 @@
 //! Compressed counted streams (API-55): a counted stream's events carry their serialized item through a codec that
 //! keeps history across events (LZ4 with the items before as its dictionary), declared by the device when the host
-//! opens the stream. Design: `docs/api/stream_compression.md`.
+//! opens the stream. Book chapter: `docs/advanced/stream_compression.md`.
 //!
 //! A counted stream's state is anything that implements [CountedState]: a plain [Counted] sends items as they are,
 //! [Compressed] puts them through an [ItemCodec] unless the host asked for them `raw`. Generated code goes through the

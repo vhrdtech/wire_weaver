@@ -206,7 +206,7 @@ dependencies = [
  "bench_supply_api",
  "book_outputs",
  "clap",
- "console",
+ "console 0.16.4",
  "embassy-futures",
  "futures-util",
  "serde_json",
@@ -345,7 +345,7 @@ dependencies = [
  "blinky_device",
  "book_outputs",
  "clap",
- "console",
+ "console 0.16.4",
  "futures-util",
  "shlex",
  "tokio",
@@ -410,7 +410,7 @@ dependencies = [
  "blinky_api 0.1.1",
  "book_outputs",
  "clap",
- "console",
+ "console 0.16.4",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -555,6 +555,7 @@ name = "capture"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "book_outputs",
  "capture_api",
  "clap",
  "embassy-futures",
@@ -874,6 +875,25 @@ dependencies = [
 
 [[package]]
 name = "console"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "book_outputs",
+ "console_api",
+ "shrink_wrap",
+ "static_cell",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_client_server",
+ "ww_device",
+ "ww_lz4",
+ "ww_si",
+ "ww_stream",
+]
+
+[[package]]
+name = "console"
 version = "0.16.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4fe5f465a4f6fee88fad41b85d990f84c835335e85b5d9e6e63e0d06d28cba7c"
@@ -882,6 +902,16 @@ dependencies = [
  "libc",
  "unicode-width",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "console_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver_core",
+ "wire_weaver_evolution",
+ "ww_api",
+ "ww_si",
 ]
 
 [[package]]
@@ -2182,7 +2212,7 @@ version = "0.18.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9433806cd6b4ec1aba79c021c7e4c58fb4c3b9977c085062e611ac929998fb0c"
 dependencies = [
- "console",
+ "console 0.16.4",
  "portable-atomic",
  "unicode-width",
  "unit-prefix",
@@ -2665,7 +2695,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "book_outputs",
- "console",
+ "console 0.16.4",
  "media_box_api",
  "media_hub_api",
  "tokio",
@@ -2799,7 +2829,7 @@ dependencies = [
  "book_outputs",
  "clap",
  "clap_complete",
- "console",
+ "console 0.16.4",
  "libm",
  "motor_demo_api",
  "tokio",
@@ -3473,7 +3503,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "book_outputs",
- "console",
+ "console 0.16.4",
  "fan_api",
  "quantities_api",
  "tests_common",
@@ -4043,6 +4073,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "book_outputs",
+ "embassy-futures",
+ "embedded-storage-async",
  "settings_api",
  "tokio",
  "wire_weaver",
@@ -4189,7 +4221,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 [[package]]
 name = "shrink_wrap"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#2c989d35cf85367ad4bcbfad320b4965217e4c61"
+source = "git+https://github.com/romixlab/shrink_wrap#40bf437a56ae9d9a898c908871671ea11bb39cac"
 dependencies = [
  "defmt 1.1.1",
  "either",
@@ -4213,7 +4245,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap_derive"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#2c989d35cf85367ad4bcbfad320b4965217e4c61"
+source = "git+https://github.com/romixlab/shrink_wrap#40bf437a56ae9d9a898c908871671ea11bb39cac"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -4364,6 +4396,15 @@ name = "standalone_units"
 version = "0.1.0"
 dependencies = [
  "shrink_wrap",
+]
+
+[[package]]
+name = "static_cell"
+version = "2.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0530892bb4fa575ee0da4b86f86c667132a94b74bb72160f58ee5a4afec74c23"
+dependencies = [
+ "portable-atomic",
 ]
 
 [[package]]
@@ -4605,7 +4646,7 @@ name = "thermo"
 version = "0.1.0"
 dependencies = [
  "book_outputs",
- "console",
+ "console 0.16.4",
  "tests_common",
  "thermo_api 4.0.0",
  "thermo_devices",
@@ -4660,7 +4701,7 @@ dependencies = [
  "anyhow",
  "book_outputs",
  "clap",
- "console",
+ "console 0.16.4",
  "futures-util",
  "thermometer_api",
  "thermometer_device",
@@ -5562,7 +5603,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "cnt_core",
- "console",
+ "console 0.16.4",
  "crossterm",
  "hex",
  "human-repr",
@@ -5826,7 +5867,7 @@ dependencies = [
 [[package]]
 name = "ww_crc"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#bda2aa4231b0158b526754cf2b7a18552937859b"
+source = "git+https://github.com/vhrdtech/ww_base#74ccc0cdfd3eb038a00c35f47f24248a9e284d7a"
 dependencies = [
  "crc",
 ]
@@ -5834,7 +5875,7 @@ dependencies = [
 [[package]]
 name = "ww_date_time"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#bda2aa4231b0158b526754cf2b7a18552937859b"
+source = "git+https://github.com/vhrdtech/ww_base#74ccc0cdfd3eb038a00c35f47f24248a9e284d7a"
 dependencies = [
  "defmt 1.1.1",
  "exact_units",
@@ -5883,7 +5924,7 @@ dependencies = [
 [[package]]
 name = "ww_error"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#bda2aa4231b0158b526754cf2b7a18552937859b"
+source = "git+https://github.com/vhrdtech/ww_base#74ccc0cdfd3eb038a00c35f47f24248a9e284d7a"
 dependencies = [
  "defmt 1.1.1",
  "shrink_wrap",
@@ -5902,7 +5943,7 @@ dependencies = [
 [[package]]
 name = "ww_global"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#bda2aa4231b0158b526754cf2b7a18552937859b"
+source = "git+https://github.com/vhrdtech/ww_base#74ccc0cdfd3eb038a00c35f47f24248a9e284d7a"
 dependencies = [
  "convert_case",
  "serde_json",
@@ -5972,7 +6013,7 @@ dependencies = [
 [[package]]
 name = "ww_keyed"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#bda2aa4231b0158b526754cf2b7a18552937859b"
+source = "git+https://github.com/vhrdtech/ww_base#74ccc0cdfd3eb038a00c35f47f24248a9e284d7a"
 dependencies = [
  "shrink_wrap",
 ]
@@ -6025,7 +6066,7 @@ dependencies = [
 [[package]]
 name = "ww_numeric"
 version = "0.3.0"
-source = "git+https://github.com/vhrdtech/ww_base#bda2aa4231b0158b526754cf2b7a18552937859b"
+source = "git+https://github.com/vhrdtech/ww_base#74ccc0cdfd3eb038a00c35f47f24248a9e284d7a"
 dependencies = [
  "defmt 1.1.1",
  "serde",
@@ -6039,7 +6080,7 @@ dependencies = [
  "anyhow",
  "clap",
  "clap_complete",
- "console",
+ "console 0.16.4",
  "semver",
  "tokio",
  "toml",
@@ -6098,7 +6139,7 @@ dependencies = [
 [[package]]
 name = "ww_si"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#bda2aa4231b0158b526754cf2b7a18552937859b"
+source = "git+https://github.com/vhrdtech/ww_base#74ccc0cdfd3eb038a00c35f47f24248a9e284d7a"
 dependencies = [
  "defmt 1.1.1",
  "exact_units",
@@ -6173,7 +6214,7 @@ dependencies = [
 [[package]]
 name = "ww_version"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#bda2aa4231b0158b526754cf2b7a18552937859b"
+source = "git+https://github.com/vhrdtech/ww_base#74ccc0cdfd3eb038a00c35f47f24248a9e284d7a"
 dependencies = [
  "defmt 1.1.1",
  "hex",

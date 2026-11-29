@@ -8,7 +8,7 @@ level: advanced
 the analyzer's supply voltage, changes between two updates. If you need each measurement, not only the latest, the
 property is declared `+batched`, and you can observe every sample of it. This chapter observes a whole trait level
 from Python, with the `vio` property of `examples/capture`. It shows the API's side in
-[Observing properties](../api/observing.md#every-sample-batched).
+[Observing properties](every_sample.md).
 
 Start the simulated analyzer in a terminal of its own, and run each script from `examples/capture_py`:
 
@@ -61,5 +61,5 @@ Dropping the last observer of a level, or leaving its `with` block, unsubscribes
 
 ## Where to go next
 
-- [Observing properties](../api/observing.md) explains budgets, tiers and the cost of every sample.
+- [Observing properties](observe_levels.md) explains budgets, tiers and the cost of every sample.
 - [Python: streams that lose nothing](python_streams.md) reads the recording that the supply voltage is measured with.

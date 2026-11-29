@@ -17,8 +17,8 @@ their own than the Basic ones, so you can read the one you need. Every page in t
 |---|---|
 | [Types in depth](../serdes/derive.md) | Derive in depth, size assumptions, types in an API, special types, layouts, `Series`, the showcase, use cases, and reading the wire format from C. |
 | [The API in depth](../api/arguments.md) | Arguments that evolve, constants, arrays and keyed arrays, handlers, large messages, optional items, several requests at once, claims, tracks, introspection, JSON and errors. |
-| [Streams and observing](../api/observing.md) | Observing values at rate, batching, running totals and compression, shown on a motor controller. |
-| [Settings and flash](../api/settings.md) | Settings kept across a reboot, and flash that survives a power cut. |
+| [Streams and observing](observe_levels.md) | Observing values at rate, batching, running totals and compression, shown on a motor controller. |
+| [Settings and flash](settings_store.md) | Settings kept across a reboot, and flash that survives a power cut. |
 | [In a process, a service, a slot](in_process.md) | The same API as a plain Rust trait, as a service on the PC, and mounted from elsewhere. |
 | [Units in depth](../std_library/units_in_the_model.md) | Units in the API model, points, indices, rounding, magnitudes, run-time units, numbers, dates and versions. |
 | [Evolution in depth](../evolution/versions.md) | Versions and `#[since]`, the rules for types, APIs and settings, the checker at every commit, snapshots, hosts of several wire lines and the crate layers. |

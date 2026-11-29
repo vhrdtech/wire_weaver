@@ -8,7 +8,7 @@ level: advanced
 A recording must arrive complete and in order. This chapter reads the two kinds of stream that promise that from
 Python: a [[counted stream]] says exactly what it missed, and a [[reliable stream]] makes the device keep what it
 sent until you confirm it. The device is the logic analyzer of `examples/capture`, which
-[Streams that lose nothing](../api/counted_streams.md) shows from the device side.
+[Streams that lose nothing](lossless.md) shows from Rust.
 
 Start the simulated analyzer in a terminal of its own, and run each script from `examples/capture_py` with
 `uv run python SCRIPT.py`:
@@ -107,6 +107,6 @@ events. The edge after the gap has position 99, because the 91 edges the device 
 
 ## Where to go next
 
-- [Streams that lose nothing](../api/counted_streams.md) shows the device side of this example.
+- [The device side](lossless_device.md) shows the device side of this example.
 - [Stream delivery](../api/stream_reliability.md) explains the protocol: positions, acknowledgements and resends.
 - [Python: observing every sample](python_observing.md) reads a value the device measures at each sample.

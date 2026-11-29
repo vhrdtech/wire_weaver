@@ -1,0 +1,7 @@
+edges 0 to 2
+gap at 3: 4 edges, cause Link
+edges 7 to 18
+closed, cursor at 19
+resumed from 19
+gap at 19: 8 edges, cause Device
+edges 27 to 30

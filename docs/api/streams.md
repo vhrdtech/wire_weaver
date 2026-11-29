@@ -42,7 +42,7 @@ Streams and sinks come in kinds that differ in what they promise about delivery:
 
 The kind is part of the API and visible in introspection, so it is chosen in the API crate. This page shows the
 common case, plain streams and sinks, and what every kind shares. The others have pages of their own:
-[Counted and reliable streams](counted_streams.md) (what they guarantee: [Stream delivery](stream_reliability.md))
+[Streams that lose nothing](../advanced/lossless.md) (what they guarantee: [Stream delivery](stream_reliability.md))
 and [Credit sinks and sideband](credit_sinks.md).
 
 ## Stream functions
@@ -92,7 +92,7 @@ All handlers get `cx: &mut Context<'_, impl EventOut, Medium>` (`impl BlockingEv
 streams in [arrays](#arrays-of-streams) get their index chain after it. The open handler answers right away:
 `Ready(..)` with the result, `Unimplemented` refuses it; a deferred answer is not supported for an open. How
 counted and reliable streams keep their state and send is in
-[Counted and reliable streams](counted_streams.md#counted-streams).
+[The device side](../advanced/lossless_device.md).
 
 ### Plain streams
 
@@ -156,7 +156,7 @@ The host queues at most `ClientConfig::stream_queue_bytes` (4 MiB by default) of
 doesn't read; what comes beyond is dropped, counted in `dropped()` and reported once as `Dropped`.
 
 Counted and reliable streams return a `PositionedStream<T>` instead, with positions, gaps and resuming, see
-[Counted and reliable streams](counted_streams.md#host-side-positionedstreamt).
+[Reading on the host](../advanced/lossless_host.md).
 
 ## Sinks
 
@@ -189,7 +189,7 @@ A plain sink's writes are sent without a request id: the device sends nothing ba
 plain sink needs no opening, `send()` works right away; `open()` and `close()` send the `Open` and `Close` sideband,
 which reach the device's `sideband_<name>` handler, for devices that want to know.
 
-A plain sink of [running totals](totals.md) (`sink!(motion: Totals<Delta>)`) loses no change on a lossy link: each
+A plain sink of [running totals](../advanced/totals.md) (`sink!(motion: Totals<Delta>)`) loses no change on a lossy link: each
 write carries the sum of all changes so far, so the next write brings what a lost one had.
 
 ## Flow control
@@ -239,15 +239,15 @@ Reliable streams can't be in arrays yet: `poll_streams` refuses them with a comp
 
 An `ro` or `rw` property sends its changes as stream data on its own path:
 `stream_data_ser().<property>_send(&value, out)` on the device, `observe_<property>()` on the host, a plain
-`Stream<T>`. See [Observing properties](observing.md), superseded by `+observe` for properties that have it.
+`Stream<T>`. See [Observing properties](../advanced/observe_levels.md), superseded by `+observe` for properties that have it.
 
 ## More on streams
 
-- [Counted and reliable streams](counted_streams.md): device state, producers, `PositionedStream`, resuming.
+- [Streams that lose nothing](../advanced/lossless.md): device state, producers, `PositionedStream`, resuming.
 - [Stream delivery](stream_reliability.md): what counted and reliable streams guarantee, sessions, timestamps.
 - [Stream stores](stream_stores.md): where a reliable stream keeps its data (RAM, SD card, flash).
 - [Credit sinks and sideband](credit_sinks.md): flow control into the device, the sideband channel.
-- [Running totals](totals.md): pointer, scroll or jog dial changes over a lossy link, without resends.
+- [Running totals](../advanced/totals.md): pointer, scroll or jog dial changes over a lossy link, without resends.
 - [Stream protocol](stream_protocol.md): the bytes on the wire, acknowledgements, the `ww_stream` crate.
-- [Batching](batching.md): a plain, counted or reliable stream of a `series` type can opt into sending samples in
+- [Batching](../advanced/batched_streams.md): a plain, counted or reliable stream of a `series` type can opt into sending samples in
   `Series` batches instead of one item per event.

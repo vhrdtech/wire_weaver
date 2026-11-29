@@ -334,7 +334,7 @@ mod api_v2 {
   `aux(i)`) returns the shared client and no per-line client is generated for it. Code over the trait is written
   once: `async fn blink(i: IndicationClient<'_>)` takes it from any line.
 * Under a resource array (`aux[i]`) the accessor returns the same `ChannelClient<'_>`: an element of an array is
-  observed by its own path ([API-63](../api/observing.md#levels-under-resource-arrays)), so the observe methods are
+  observed by its own path ([API-63](../advanced/observe_arrays.md)), so the observe methods are
   the same everywhere.
 * The calls go by path, as every other call of the line: nothing changes on the device, and global trait paths are
   not needed. A `trait_client` can't take `sub_levels`, its paths start at its own trait.

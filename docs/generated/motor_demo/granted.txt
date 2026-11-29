@@ -1,0 +1,6 @@
+foc: budget 4000000 B/s
+  i_q: every 40 µs
+telemetry: budget 20000 B/s
+  time: on change, at most every 40 µs
+  fault: not observed
+  refused: index 11 ModeNotSupported

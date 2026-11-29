@@ -62,7 +62,7 @@ Of the floor's 11.8 KB at `z` (sync), the events written in place are about 11.2
 
 ## No samples, no encoder (SRV-56)
 
-A `+batched` property links a batcher, an outbox and the `Series` encoder for every column of its level, also on a firmware that never produces a row. [`observe_samples = false`](../api/observing.md#a-firmware-that-takes-no-samples) leaves them out and keeps the property's `Batched` slot, its API and its wire shape. Three servers with the same 8 resources and 4 observed properties of `i32`, flash of the whole image on thumbv6m, bytes:
+A `+batched` property links a batcher, an outbox and the `Series` encoder for every column of its level, also on a firmware that never produces a row. [`observe_samples = false`](../advanced/observe_cells.md#a-firmware-that-takes-no-samples) leaves them out and keeps the property's `Batched` slot, its API and its wire shape. Three servers with the same 8 resources and 4 observed properties of `i32`, flash of the whole image on thumbv6m, bytes:
 
 | thumbv6m                                   | z, sync | z, async | 3, sync | 3, async |
 |--------------------------------------------|--------:|---------:|--------:|---------:|

@@ -2,10 +2,10 @@
 level: advanced
 ---
 
-# Motor controller demo
+# The motor controller
 
 A field oriented controller like the VESC firmware's drives a simulated motor, and a host
-[observes](../api/observing.md) its 52 variables. The host asks for each variable at the rate it wants, within a
+[observes](../advanced/observe_levels.md) its 52 variables. The host asks for each variable at the rate it wants, within a
 budget of bytes per second for each trait level. The demo shows what observing many fast variables costs on the link,
 and what the same values cost as one `StreamData` event each.
 
@@ -98,7 +98,7 @@ The device's clock is simulated time, one PWM period of 40 µs per step. Simulat
    loop runs every 25th step and the counters every 500th. The motor model then steps with the duties it gives.
 2. Every value of a tier that ran and changed is marked, `mark_changed_<name>()`, so that `change:` observers get
    it. Every sample also goes to the batches a `samples:` observer gets. `foc` writes its 21 values into its
-   [observe cells](../api/observing.md#cells-sampling-from-an-interrupt) and commits the row, as a current loop
+   [observe cells](../advanced/observe_cells.md) and commits the row, as a current loop
    interrupt would. `control` hands its row to `sample(t, ControlSamples { .. })`.
 3. `poll_properties` sends what is due, with the simulated microseconds as the time.
 
@@ -150,7 +150,7 @@ after a header that says which are present.
 
 A current in mA is a quantity of 5 bytes: its prefix and number type, then 4 bytes of integer. The `foc` and
 `control` values are `+batched`, so a value sent by itself in an update also carries a tag byte that says it is one
-sample, and half a byte for its length. [Batched observing](../api/batching.md) sends the samples of a property
+sample, and half a byte for its length. [Every sample](../advanced/every_sample.md) sends the samples of a property
 together and pays that once per batch. There the cost of a value is its change from the previous one, not its width.
 
 ## A level short of budget
@@ -192,3 +192,14 @@ but the difference: the device falls behind and says so.
   is asked for, slow motion and fast forward, every sample in batches, an injected fault, UDP.
 - `tests/it/cli.rs`: the command as a person runs it.
 - `tests/it/book.rs`: the outputs this page includes.
+
+## Where the demo appears
+
+| Chapter | What it shows of the demo |
+|---|---|
+| [Observing a whole level](../advanced/observe_levels.md) | the three levels observed at their own rates |
+| [Budgets and missed updates](../advanced/observe_budget.md) | the device's limits, and a level short of its budget |
+| [The device's side of observing](../advanced/observe_device.md) | the state, the marks and the poll after each PWM period |
+| [Every sample](../advanced/every_sample.md) | the speed loop's values, sample by sample, in batches |
+| [Sampling in an interrupt](../advanced/observe_cells.md) | the `foc` level on observe cells |
+| [Inside batching](../advanced/batching_inside.md) | what batches of the `foc` level cost a microcontroller |

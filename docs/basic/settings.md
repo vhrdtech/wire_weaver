@@ -135,13 +135,13 @@ Everything else is the code of the simulated device: the same group, the same `c
 check in the main loop. Flash it with `just run nucleo settings`, as [On a real board](board.md) shows for blinky.
 Its doc comment says how a host connects over RTT.
 
-This firmware uses the chip's plain flash driver. That is fine on a desk, but a product needs more care: a power
-cut while a word is written leaves a word that faults when read on this chip. [The settings store](../api/settings.md)
-explains why, and which driver avoids it.
+The store reads the flash through `EccSafeFlash`, not the chip's plain driver. On this chip, a power cut while a
+word is written leaves a word that faults when read, and the next boot would hang on it. [ECC-safe
+flash](../advanced/ecc_flash.md) explains why, and how the driver turns such a word into one the store skips.
 
 ## Where to go next
 
-- [The settings store](../api/settings.md) covers what is stored, power cuts, how many pages to give the store,
-  writing before a reply, a factory reset, and chips with large flash sectors.
+- [The settings store](../advanced/settings_store.md) covers the store in full: groups and keys, when a write
+  happens, what is stored, how much flash to give it, and power cuts.
 - [Changing your API](../basic/changing_your_api.md) keeps an API working while it changes. Settings follow their own
   rules there: add fields at new slots, and never reuse a removed field's slot.

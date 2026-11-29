@@ -24,5 +24,6 @@ pub struct UserSettings {
 }
 ```
 
-See `docs/api/settings.md` in the [main repo](https://github.com/vhrdtech/wire_weaver) for how many pages to
-give it, what an erase stalls on STM32G0/F4/H7, and how fields may change between firmware versions.
+See `docs/advanced/settings_store.md` and the chapters after it in the [main repo](https://github.com/vhrdtech/wire_weaver)
+for how many pages to give it, what an erase stalls on STM32G0/F4/H7, and `docs/evolution/rules_settings.md` for how
+fields may change between firmware versions.

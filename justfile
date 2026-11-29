@@ -359,6 +359,14 @@ book-budgets:
     just units-budget --profile fw-3 > docs/generated/measured/units_fw_3.txt
     just units-elf > docs/generated/measured/units_elf.txt
 
+# Record the DWT cycles the Nomicon pages include (docs/generated/measured/): on the STM32H725 board behind the J-Link
+# PROBE (VID:PID), replacing the board's firmware. Needs probe-rs; no QEMU. Commit the sources first
+[group('docs')]
+book-cycles probe='1366:0105':
+    just dispatch-budget --cycles --no-qemu --probe {{ probe }} --profiles fw-z,fw-3 2>/dev/null | rg -v '^$' > docs/generated/measured/dispatch_cycles.txt
+    just units-budget --cycles --no-qemu --probe {{ probe }} 2>/dev/null | sed -n '/^DWT/,/^$/p' > docs/generated/measured/units_cycles_fw_z.txt
+    just units-budget --profile fw-3 --cycles --no-qemu --probe {{ probe }} 2>/dev/null | sed -n '/^DWT/,/^$/p' > docs/generated/measured/units_cycles_fw_3.txt
+
 # docs/generated/compare_wire_formats/ (EX-20): compare_wire_formats is excluded from the workspace (its own
 # Cargo.lock, so ciborium/prost/wincode/planus/rasn stay out of every other build's lockfile), so it takes
 # book_outputs by path and is driven from its own directory instead of through nextest

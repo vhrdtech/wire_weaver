@@ -113,7 +113,26 @@ bytes on the wire shows up here.
 
 Instructions are not cycles. `--cycles` runs the same requests to the same server on an STM32H725 board (Cortex-M7 at
 540 MHz, caches on) and prints the cycles of each, for blocking handlers only. It replaces the firmware on that board.
-`--qemu-host HOST` runs QEMU on another PC, and `--probe-host HOST` runs probe-rs on the PC the board's probe is on.
+`--qemu-host HOST` runs QEMU on another PC, `--probe-host HOST` runs probe-rs on the PC the board's probe is on,
+`--probe VID:PID` names the probe, and `--no-qemu` skips the instruction count on a PC without QEMU.
+
+## Cycles per request
+
+Core clock cycles from the DWT cycle counter, measured on 29 November 2026 on an STM32H725IG at 540 MHz with the
+instruction and data caches on, at both profiles. The first number is the warm run, the smallest of the runs after
+the first; the cold run, the first one, is in brackets. The dispatcher and the code it calls are the same as above,
+and every reply has the same length and hash as under QEMU.
+
+```console
+--8<-- "docs/generated/measured/dispatch_cycles.txt"
+```
+
+- A warm request takes 1.33 to 1.43 cycles per instruction at `fw-z` and 1.30 to 1.40 at `fw-3`.
+- The first request after reset pays for the empty caches: 4208 cycles cold against 2764 warm at `fw-z`, and 3604
+  against 1967 at `fw-3`. The other requests are 0 to 534 cycles slower cold than warm, because the first one has
+  already loaded the dispatcher.
+- `fw-3` is 1.37 to 1.50 times faster than `fw-z` when warm, with 1.34 to 1.47 times fewer instructions.
+- At 540 MHz a warm request is 4.9 to 7.4 µs at `fw-z` and 3.6 to 5.0 µs at `fw-3`.
 
 ## Finding the bytes
 

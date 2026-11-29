@@ -284,16 +284,14 @@ fn git(dir: Option<&Path>, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
-/// Clones `url` at `branch` into `dir`: into a directory of its own beside it first, then renamed, so a process
-/// running at the same time (tests do) never sees a half-made checkout; when another one got there first, its
-/// checkout is kept.
+/// Clones `url` at `branch` into `dir`: into a directory of its own beside it first, then renamed, so an
+/// interrupted clone never leaves a half-made checkout. The caller holds the checkout's [lock].
 fn clone(url: &str, branch: &str, dir: &Path) -> Result<()> {
     let parent = dir
         .parent()
         .with_context(|| format!("{} has no parent directory", dir.display()))?;
-    fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
     let name = dir.file_name().unwrap_or_default().to_string_lossy();
-    let staging = parent.join(format!(".{name}.clone-{}", std::process::id()));
+    let staging = parent.join(format!(".{name}.clone"));
     if staging.exists() {
         fs::remove_dir_all(&staging).with_context(|| format!("removing {}", staging.display()))?;
     }
@@ -311,20 +309,28 @@ fn clone(url: &str, branch: &str, dir: &Path) -> Result<()> {
         ],
     )
     .with_context(|| format!("cloning {url} for the book"))?;
-    if fs::rename(&staging, dir).is_err() {
-        ensure!(
-            dir.join(".git").exists(),
-            "moving the clone of {url} to {} failed",
-            dir.display()
-        );
-        fs::remove_dir_all(&staging).with_context(|| format!("removing {}", staging.display()))?;
-    }
-    Ok(())
+    fs::rename(&staging, dir)
+        .with_context(|| format!("moving the clone of {url} to {}", dir.display()))
+}
+
+/// Locks the checkout at `dir` until the returned file is dropped: the checkouts are shared by every worktree on
+/// the machine, and two git commands in one of them collide on its index. The lock file lies beside `dir`.
+fn lock(dir: &Path) -> Result<fs::File> {
+    let parent = dir
+        .parent()
+        .with_context(|| format!("{} has no parent directory", dir.display()))?;
+    fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
+    let name = dir.file_name().unwrap_or_default().to_string_lossy();
+    let path = parent.join(format!(".{name}.lock"));
+    let file = fs::File::create(&path).with_context(|| format!("creating {}", path.display()))?;
+    file.lock()
+        .with_context(|| format!("locking {}", path.display()))?;
+    Ok(file)
 }
 
 /// Brings the checkout of `url` at `dir` to `branch`: a clone when it is missing, else a fetch when `update` asks
 /// for one, which leaves the checkout as it is when it fails. Returns the checkout's commit and, when a fetch failed,
-/// why.
+/// why. Waits for another process working on the same checkout.
 fn checkout(
     url: &str,
     branch: &str,
@@ -332,6 +338,7 @@ fn checkout(
     update: Update,
 ) -> Result<(String, Option<String>)> {
     let tracking = format!("refs/remotes/origin/{branch}");
+    let _lock = lock(dir)?;
     if !dir.join(".git").exists() {
         clone(url, branch, dir)?;
         return Ok((git(Some(dir), &["rev-parse", "HEAD"])?, None));
@@ -1137,6 +1144,54 @@ mod tests {
         );
         fs::remove_dir_all(&dir).unwrap();
         assert!(format!("{:#}", other.unwrap_err()).contains("remove it"));
+    }
+
+    #[test]
+    fn checkouts_at_the_same_time_wait_for_each_other() {
+        let dir = scratch("shared_checkout");
+        let upstream = dir.join("upstream");
+        fs::create_dir_all(&upstream).unwrap();
+        fs::write(upstream.join("page.md"), "# One\n").unwrap();
+        git(Some(&upstream), &["init", "-q", "-b", "main"]).unwrap();
+        git(Some(&upstream), &["add", "-A"]).unwrap();
+        git(
+            Some(&upstream),
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-qm",
+                "one",
+            ],
+        )
+        .unwrap();
+        let commit = git(Some(&upstream), &["rev-parse", "HEAD"]).unwrap();
+        let url = upstream.to_string_lossy().into_owned();
+        let checkout_dir = dir.join("checkouts/upstream");
+
+        let results: Vec<_> = std::thread::scope(|scope| {
+            let threads: Vec<_> = (0..8)
+                .map(|_| {
+                    scope.spawn(|| {
+                        (0..4)
+                            .map(|_| checkout(&url, "main", &checkout_dir, Update::Fetch))
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            threads
+                .into_iter()
+                .flat_map(|thread| thread.join().unwrap())
+                .collect()
+        });
+        fs::remove_dir_all(&dir).unwrap();
+        for result in results {
+            assert_eq!(result.unwrap(), (commit.clone(), None));
+        }
     }
 
     #[test]

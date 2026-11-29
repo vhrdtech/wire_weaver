@@ -69,7 +69,7 @@ trait Blinky {
 
 The handler and the client call get the new parameters, so this is a break of the API crate's Rust API, not of
 the wire: `ww api check` reports it as `breaking (Rust only, the wire is compatible)`, see
-[the evolution rules](../evolution/rules.md#arguments).
+[the evolution rules](../evolution/rules_api.md#arguments).
 
 ### Arguments as one struct: `#[flatten]`
 

@@ -8,6 +8,7 @@ use ww_si::prefix::{Centi, One};
 use ww_si::units::{Hertz, Item, Kelvin, Ratio, Sample as SampleUnit, Second};
 use ww_si::{Fixed, IndexFrom1, Point, Range, Seq};
 
+// --8<-- [start:root]
 #[ww_api_root]
 #[effect(edit)]
 pub trait Thermo {
@@ -33,6 +34,7 @@ pub trait Thermo {
     #[since = "w1.2"]
     property!(ro uptime: Fixed<Second, One, u32>);
 }
+// --8<-- [end:root]
 
 #[ww_trait]
 #[effect(edit)]

@@ -21,7 +21,7 @@ let blinky = Blinky::config(|c| c.websocket_url("ws://192.168.1.10:8080/ww"))
     .await?;
 ```
 
-Everything above the medium is the same as with [USB](usb.md) or [RTT](rtt.md): [link setup](ww_link.md), version
+Everything above the medium is the same as with [USB](usb.md) or [RTT](rtt.md): [link setup](../advanced/link_layer.md), version
 check, introspection, pings, timeouts, streams. The client takes a URL: it doesn't browse for
 [announced servers](#announcing-on-the-lan) yet, so device filters (serial, label, ...) are not checked before
 connecting, and only plain `ws://` is supported, no `wss://`.
@@ -33,7 +33,7 @@ that connects when the device comes up and again whenever the link goes ([keep-t
 
 The `ws` feature of `ww_device` is the device end: `ww_device::ws::WsTx` / `WsRx` implement `MessageTx` /
 `MessageRx` with the [wire format](#wire-format) below, on top of any TCP-like `ws::Socket` (accept one client at a time, read, write).
-They run the same [Server](ww_link.md#how-the-device-runs-it) loop as over USB. The `embassy-net` feature adds
+They run the same [Server](../advanced/link_sessions.md#how-the-device-runs-a-session) loop as over USB. The `embassy-net` feature adds
 `EmbassyNetSocket` on an `embassy-net` TCP socket, and `ws_server()` puts it all together:
 
 ```rust
@@ -205,15 +205,15 @@ through. The same holds for UDP, see [Simulated UDP in tests](udp.md#simulated-u
 
 ## Wire format
 
-Each [ww_link](ww_link.md) message is one binary WebSocket message:
+Each [ww_link](../advanced/link_layer.md) message is one binary WebSocket message:
 
 ```
 | kind: u8 | payload ... |
 ```
 
 `kind` is `ww_link::Kind`, the payload is what the same message carries over other media. The hello is frozen in this form, kind
-`04` and its payload ([the frozen hello](ww_link.md#the-frozen-hello), `ww_link::hello::ws`). WebSocket has its own
-framing over a reliable stream, so [ww_framer](ww_framer.md) is not used: messages are never split or packed
+`04` and its payload ([the frozen hello](../advanced/link_sessions.md#the-hello), `ww_link::hello::ws`). WebSocket has its own
+framing over a reliable stream, so [ww_framer](../advanced/framer.md) is not used: messages are never split or packed
 together, and there is nothing to re-synchronize on. Small messages still share TCP segments: the host buffers them
 until the event loop flushes (after the accumulation time) and writes them out in one go. The host's socket has
 `TCP_NODELAY` set, so Nagle's algorithm doesn't hold back a flush while an earlier segment is waiting for its ACK,

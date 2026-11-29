@@ -161,7 +161,7 @@ fn breaking_change_is_caught_with_rule_and_bump() {
     for expected in [
         "Api::led_off removed",
         "rule: traits, resources and types are never removed",
-        "docs/evolution/rules.md#api",
+        "docs/evolution/rules_api.md#adding-and-removing-resources",
     ] {
         assert!(report.contains(expected), "'{expected}' not in:\n{report}");
     }
@@ -471,7 +471,7 @@ fn any_field_a_snapshot_lacks_is_not_recorded() {
 }
 
 /// TOOL-22: a plain integer field whose name ends in a known unit suffix is noted, never an error, and the note
-/// names the `exact_units::Fixed` it could become and the name without its suffix; silenced per field by
+/// names the `ww_si::Fixed` it could become and the name without its suffix; silenced per field by
 /// `#[no_unit_hint]`.
 #[test]
 fn unit_suffix_hint_is_noted_and_silenced() {
@@ -489,8 +489,8 @@ pub struct SteerPoint {
     let hint = hints[0].to_string();
     for expected in [
         "SteerPoint::shared_us",
-        "exact_units::Fixed<Second, Micro, u64>",
-        "exact_units::Micros<u64>",
+        "ww_si::Fixed<Second, Micro, u64>",
+        "ww_si::Micros<u64>",
         "renamed to `shared`",
         "#[no_unit_hint]",
     ] {
@@ -629,7 +629,7 @@ pub struct SteerPoint {
     Check::new(c.path()).strict(true).assert();
 }
 
-/// `require_current` alone (the documented `tests/evolution.rs` template, `docs/evolution/checker_tool.md`)
+/// `require_current` alone (the documented `tests/evolution.rs` template, `docs/evolution/checking_every_commit.md`)
 /// does not need a reason: only `strict` opts into that, so external users copying the template aren't forced.
 #[test]
 fn require_current_alone_accepts_a_bare_no_unit_hint() {
@@ -1765,7 +1765,7 @@ fn moved_from_is_read_from_the_source() {
         &text,
         &[
             "breaking: Api::self_test moved to Health::self_test (#[moved_from], the same signature)",
-            "rules.md#moving-a-resource-to-another-place",
+            "rules_api.md#moving-a-resource-across-a-line-break",
             "breaking: Api::uptime removed",
             "proposal: Health::uptime is named like Api::uptime of w2.1, removed, but its signature differs",
         ],

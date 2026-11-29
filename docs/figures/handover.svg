@@ -1,0 +1,39 @@
+<svg class="vz-svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-labelledby="handover-title handover-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="handover-title">A live link handed from a direct holder to the hub</title>
+  <desc id="handover-desc">Before: a program holds a USB device directly, with its link to the device. Another program asks it to hand the device to the hub. The holder pauses, sends the hub the link's residual, and lets go of the interface. After: the hub drives the same link to the device, without a new link setup, and both programs reach the device through the hub. The holder keeps its seqs, so its calls in flight are answered once.</desc>
+  <text x="20" y="24" class="strong">before</text>
+  <rect x="20.5" y="40.5" width="150" height="44" rx="4" class="tint-blue"/>
+  <text x="95" y="58" text-anchor="middle" class="strong small">holder</text>
+  <text x="95" y="75" text-anchor="middle" class="soft small">holds the device directly</text>
+  <rect x="510.5" y="40.5" width="150" height="44" rx="4" class="tint-green"/>
+  <text x="585" y="67" text-anchor="middle" class="strong small">USB device</text>
+  <path d="M171 62 L510 62" class="accent-line"/>
+  <text x="340" y="55" text-anchor="middle" class="accent small">link: token, seqs, streams, framer state</text>
+  <rect x="20.5" y="115.5" width="150" height="34" rx="4" class="tint-purple"/>
+  <text x="95" y="137" text-anchor="middle" class="strong small">asker</text>
+  <path d="M60 115 L60 87" class="thin dash"/>
+  <path d="M60.0 86.0 L64.0 94.0 L56.0 94.0 Z" class="thin head"/>
+  <text x="66" y="106" class="soft small">1: HandToHub</text>
+  <path d="M171 76 Q290 110 300 198" class="accent-line"/>
+  <path d="M300.0 199.0 L295.6 191.6 L302.6 191.0 Z" class="accent-line head"/>
+  <text x="310" y="132" class="accent small">2: pause, then prepare: the residual</text>
+  <text x="660" y="104" text-anchor="end" class="soft small">3: let go of the interface</text>
+  <path d="M20 165 L660 165" class="thin dash"/>
+  <text x="20" y="190" class="strong">after</text>
+  <rect x="20.5" y="200.5" width="150" height="34" rx="4" class="tint-blue"/>
+  <text x="95" y="222" text-anchor="middle" class="strong small">holder</text>
+  <rect x="20.5" y="250.5" width="150" height="34" rx="4" class="tint-purple"/>
+  <text x="95" y="272" text-anchor="middle" class="strong small">asker</text>
+  <rect x="265.5" y="200.5" width="150" height="84" rx="4" class="tint-ink"/>
+  <text x="340" y="238" text-anchor="middle" class="strong">ww hub</text>
+  <text x="340" y="256" text-anchor="middle" class="soft small">adopted the link</text>
+  <rect x="510.5" y="200.5" width="150" height="84" rx="4" class="tint-green"/>
+  <text x="585" y="246" text-anchor="middle" class="strong small">USB device</text>
+  <path d="M171 217 L265 217" class="thin"/>
+  <path d="M171 267 L265 267" class="thin"/>
+  <text x="218" y="210" text-anchor="middle" class="soft small">5: tunnel</text>
+  <path d="M416 242 L510 242" class="accent-line"/>
+  <text x="463" y="234" text-anchor="middle" class="accent small">same link</text>
+  <text x="463" y="262" text-anchor="middle" class="soft small">4: commit</text>
+  <text x="463" y="278" text-anchor="middle" class="soft small">no new setup</text>
+</svg>

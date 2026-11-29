@@ -18,7 +18,7 @@ A USB device describes itself in [[string descriptors]], short texts that the op
 plugged in. WireWeaver puts the API into one of them, so a host knows what a device does without opening it. Each
 filter of a client config looks at one descriptor, as the figure shows.
 
-![The descriptors of a USB device and the client config filters that read them](../assets/usb_filters.svg)
+![The descriptors of a USB device and the client config filters that read them](../figures/usb_filters.svg)
 
 The filters combine: a device must pass all the filters of different kinds, and any one of several filters of the
 same kind. With no filter at all, `usb()` accepts any WireWeaver device. The thermometer's host program connects to
@@ -47,7 +47,7 @@ table; the API column is the API id that the device put into its descriptor.
 | `LABEL` | A label that the device owner can store on the device. |
 
 `ww list --api thermometer_api@^1.0` keeps the devices that serve a compatible thermometer, and `--serial` and
-`--product` match a part of a text. The [command line tool](../cli.md) chapter has the other options.
+`--product` match a part of a text. [Choosing a device](../advanced/choosing_a_device.md) has the other filters.
 
 ## Serving over USB
 
@@ -96,5 +96,5 @@ Then run the host program above.
 ## Where to go next
 
 [USB in depth](../transport/usb.md) covers a driver that `usb_init()` doesn't know, your own VID and PID, and the
-accumulation window. [How USB works inside](../transport/usb_internals.md) lists the descriptors and the framing, for
+accumulation window. [How USB works inside](../advanced/usb_inside.md) lists the descriptors and the framing, for
 anyone who writes a device without `wire_weaver_usb_embassy`.

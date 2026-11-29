@@ -1,0 +1,3 @@
+0.000000 [INFO ] last reset: Fault, boot 3 (nucleo_board nucleo_g0b1re/src/lib.rs:30)
+0.000000 [ERROR] crash 0 boot(s) ago, 3005 ms after its boot: HardFault (nucleo_board nucleo_g0b1re/src/lib.rs:32)
+0.000000 [ERROR] pc=0x08003b6a lr=0x0800969d sp=0x20023718 xpsr=0x61000000 (nucleo_board nucleo_g0b1re/src/lib.rs:39)

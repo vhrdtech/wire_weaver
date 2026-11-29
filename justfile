@@ -5,9 +5,10 @@ jobs := ""
 export CARGO_BUILD_JOBS := if jobs != "" { jobs } else { env_var_or_default('CARGO_BUILD_JOBS', num_cpus()) }
 export NEXTEST_TEST_THREADS := if jobs != "" { jobs } else { env_var_or_default('NEXTEST_TEST_THREADS', 'num-cpus') }
 
-# The book kit: cards, glossary, abbreviations, lexers, the footer stamp and the `vz` command, with its tested
-# Zensical pinned as an extra, so this one pin covers both. The PyPI wheel: CI installs it without compiling Rust.
-kit := "vhrd-zensical[zensical]==0.3.0"
+# The book kit: cards, glossary, abbreviations, lexers, figures, the footer stamp and the `vz` command, with its
+# tested Zensical pinned as an extra, so this one pin covers both. A commit not yet released, taken by git: uv builds
+# its Rust part once per commit (vhrd_zensical's README, "Use in a book").
+kit := "vhrd-zensical[zensical]==0.5.0"
 
 # List all available targets
 default:
@@ -30,10 +31,14 @@ test-all:
     just test-conformance-py
     # the thermometer's Python scripts, the book's Python outputs
     just test-thermometer-py
+    # the logic analyzer's Python scripts, the book's streams and observing outputs
+    just test-capture-py
     # the blinky example's Python script, the book's Python output of chapter 1.9
     just test-blinky-py
     # the bench supply example's pytest bench (EX-19)
     just test-bench-supply-py
+    # the shared bench example's Python monitor through the ww hub (A10)
+    just test-shared-bench-py
     # the docs site's Markdown extensions (the `bits` fence)
     uv run --group dev pytest -q docs_ext
     # ww_lz4's blocks decoded by C liblz4
@@ -52,6 +57,8 @@ test-all:
     just no-float-guard
     # docs/generated/compare_wire_formats/ not stale (EX-20); excluded workspace, so not covered by the nextest run above
     just test-wire-sizes
+    # the book's frame and figures (book_checks.toml), by the kit's vz check over the assembled pages
+    just book-check
 
 # A server with ww_client_server built without `multi` and `streams`, as in a firmware, refusing the corpus's multi,
 # credit sink and Ack requests as not supported (SRV-60); alone, since a workspace build turns the features on
@@ -107,6 +114,11 @@ test-conformance-py:
 test-thermometer-py:
     uv run --group dev pytest -q tests
 
+# The logic analyzer's Python scripts against its simulated device, their output checked against docs/generated/
+[working-directory('examples/capture_py')]
+test-capture-py:
+    uv run --group dev pytest -q tests
+
 # The blinky example's Python script against its simulated device, its output checked against docs/generated/
 [working-directory('examples/blinky_dyn_py')]
 test-blinky-py:
@@ -117,6 +129,12 @@ test-blinky-py:
 # scripts against the simulated device, their output checked against docs/generated/
 [working-directory('examples/bench_supply_py')]
 test-bench-supply-py:
+    uv run --group dev pytest -q tests
+
+# The shared bench example's Python monitor (A10) against shared_bench_hub_device (the ww hub, the simulated fixture
+# and a sweep holding bus 0), its output checked against docs/generated/
+[working-directory('examples/shared_bench_py')]
+test-shared-bench-py:
     uv run --group dev pytest -q tests
 
 # Fill in the golden bytes of new conformance cases ("bytes": "?") from the derive and write docs/serdes/conformance_matrix.md (TEST-23)
@@ -265,7 +283,7 @@ flash-wasm-slot:
     cargo run --release --features wasefire,wasmi --bin stm32h725ig-wasm-slot
 
 # Hardware check of the wasm slot firmware on B135B over USB, flashed by flash-wasm-slot: calls, a reload the client
-# relearns, a trap unloading the module, wasmi's fuel, and the numbers of docs/api/mounts.md#wasm-modules
+# relearns, a trap unloading the module, wasmi's fuel, and the numbers of docs/advanced/module_cost.md
 hw-wasm-slot:
     cargo nextest run -p wasm_slot --run-ignored only --no-capture
 
@@ -309,11 +327,12 @@ pre-commit:
 book-assemble:
     cargo run -q -p ww_book -- assemble
 
-# The book's frame (book_checks.toml): the nav in level order, a level on every page, no page twice, no bare `rust`
-# fence beyond the waived ones, no generated file that no page includes (ww_book; also in `just test`)
+# The book's frame (book_checks.toml), by the kit's `vz check` over the assembled pages: the nav in level order, a
+# level on every page, no page twice, no bare `rust` fence beyond the waived ones, no generated file that no page
+# includes, figures inlined with classes only and labelled, beyond the waived ones (also in `just test`)
 [group('docs')]
-book-check:
-    cargo run -q -p ww_book -- check
+book-check: book-assemble
+    uv run --with "{{ kit }}" vz check
 
 # Write the book's generated outputs (docs/generated/) again: every test named `book_output*`, through the
 # book_outputs crate; a stale file fails `just test`. Transcripts recorded on a board (`*/board/`) stay: no test
@@ -324,12 +343,14 @@ book-outputs:
     WW_BOOK_OUTPUTS=write cargo nextest run --workspace -E 'test(/book_output/)'
     just book-outputs-wire-sizes
     WW_BOOK_OUTPUTS=write just test-thermometer-py
+    WW_BOOK_OUTPUTS=write just test-capture-py
     WW_BOOK_OUTPUTS=write just test-blinky-py
     WW_BOOK_OUTPUTS=write just test-bench-supply-py
+    WW_BOOK_OUTPUTS=write just test-shared-bench-py
 
 # docs/generated/compare_wire_formats/ (EX-20): compare_wire_formats is excluded from the workspace (its own
-# Cargo.lock, so ciborium/prost/wincode/planus/rasn stay out of every other build's lockfile), so it keeps its own
-# copy of book_outputs' stale check and is driven from its own directory instead of through nextest
+# Cargo.lock, so ciborium/prost/wincode/planus/rasn stay out of every other build's lockfile), so it takes
+# book_outputs by path and is driven from its own directory instead of through nextest
 [working-directory('examples/compare_wire_formats')]
 book-outputs-wire-sizes:
     WW_BOOK_OUTPUTS=write cargo run --quiet

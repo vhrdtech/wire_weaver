@@ -201,6 +201,7 @@ impl App {
         })
     }
 
+    // --8<-- [start:handler]
     fn boot_reboot(
         &mut self,
         _cx: &mut Context<'_, impl BlockingEventOut>,
@@ -209,6 +210,7 @@ impl App {
         self.reboot = Some(into);
         Ready(Ok(()))
     }
+    // --8<-- [end:handler]
 }
 
 impl App {

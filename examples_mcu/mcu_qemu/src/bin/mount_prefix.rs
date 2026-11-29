@@ -33,9 +33,11 @@ const PAINT: u32 = 0xA5A5_A5A5;
 #[entry]
 fn main() -> ! {
     let mut stdout = hio::hstdout().expect("semihosting stdout");
+    // --8<-- [start:prefix]
     let slot: [ResourceIndex; 2] = resource_path([3, 1]);
     let mut prefix =
         MountPrefix::new(PathArray::<PATH_LEN_MAX>::new(), &slot).expect("the slot path fits");
+    // --8<-- [end:prefix]
     let below: [ResourceIndex; 2] = resource_path([0, 4]);
     let times = [
         Second::micro(1_000u32),
@@ -93,6 +95,7 @@ fn update<'i>(path: &'i [ResourceIndex], sample_times: Option<Series<'i, Second>
     }
 }
 
+// --8<-- [start:rewrite]
 #[inline(never)]
 fn rewrite<'b>(
     prefix: &mut MountPrefix<PathArray<PATH_LEN_MAX>>,
@@ -101,6 +104,7 @@ fn rewrite<'b>(
 ) -> Result<&'b [u8], RewriteError> {
     prefix.event_out(event, buf)
 }
+// --8<-- [end:rewrite]
 
 /// Decodes an `Event`, kept whole by `black_box`; true when it decoded.
 #[inline(never)]

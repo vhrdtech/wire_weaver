@@ -1,13 +1,12 @@
 //! Wire size of one message set in `shrink_wrap` and eight other pure-Rust formats (EX-20).
 //!
 //! Every message in `msgs/` is encoded by every format at the setting a project would pick to be small; the
-//! tables in `docs/generated/compare_wire_formats/` come from here and are stale-checked by `book_output`.
+//! tables in `docs/generated/compare_wire_formats/` come from here and are stale-checked by `book_outputs::check`.
 
 use rows::{Message, Row};
 use std::fmt::Write as _;
 
 mod asn1;
-mod book_output;
 mod chart;
 #[expect(
     dead_code,
@@ -121,15 +120,15 @@ fn main() {
     for message in &messages {
         let text = transcript(message);
         print!("== {}\n{text}", message.title);
-        book_output::check(&format!("compare_wire_formats/{}.txt", message.name), &text);
-        book_output::check(
+        book_outputs::check(&format!("compare_wire_formats/{}.txt", message.name), &text);
+        book_outputs::check(
             &format!("compare_wire_formats/{}.csv", message.name),
             &table(message),
         );
     }
-    book_output::check("compare_wire_formats/summary.csv", &matrix(&messages));
-    book_output::check("compare_wire_formats/winners.csv", &winners(&messages));
-    book_output::check(
+    book_outputs::check("compare_wire_formats/summary.csv", &matrix(&messages));
+    book_outputs::check("compare_wire_formats/winners.csv", &winners(&messages));
+    book_outputs::check(
         "compare_wire_formats/wire_sizes.svg",
         &chart::svg(&messages),
     );

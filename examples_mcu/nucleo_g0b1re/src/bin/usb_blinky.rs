@@ -7,8 +7,6 @@
 #![no_main]
 #![feature(impl_trait_in_assoc_type)]
 
-use core::sync::atomic::{AtomicI16, Ordering};
-
 use blinky_device::{Blinky, Led};
 use cnt as _; // the linker script cnt.x that .cargo/config.toml names comes with it
 use cortex_m_rt::exception;
@@ -22,7 +20,6 @@ use embassy_stm32::{
     usb::Driver,
 };
 use embassy_time::Timer;
-use panic_probe as _;
 use static_cell::StaticCell;
 use wire_weaver_usb_embassy::{UsbBuffers, UsbDevice, UsbServer, UsbTimings, usb_init};
 
@@ -71,6 +68,7 @@ impl Led for BoardLed {
 #[embassy_executor::main]
 async fn main(spawner: embassy_executor::Spawner) {
     info!("blinky on STM32G0B1 starting...");
+    nucleo_board::boot(); // logs the reset cause and a crash saved before it
 
     let p = embassy_stm32::init(Config::default());
     info!("RCC and RAM init done");
@@ -87,11 +85,12 @@ async fn main(spawner: embassy_executor::Spawner) {
     // --8<-- [start:usb]
     let driver = Driver::new(p.USB, Irqs, p.PA12, p.PA11);
     let buffers = USB_BUFFERS.init(UsbBuffers::default());
+    // --8<-- [start:api_id]
     // API id without a label is a constant: pass Blinky::API_ID directly.
     // User label would normally be loaded from flash, it is shown in device listings without opening the device.
     let label = "Nucleo on the desk";
-    let api_id =
-        wire_weaver::api_id::with_label(Blinky::API_ID, label, API_ID_BUF.init([0; 126]));
+    let api_id = wire_weaver::api_id::with_label(Blinky::API_ID, label, API_ID_BUF.init([0; 126]));
+    // --8<-- [end:api_id]
     info!("API id: {}", api_id);
     let (usb, server) = usb_init(
         driver,
@@ -116,17 +115,17 @@ async fn main(spawner: embassy_executor::Spawner) {
     }
 }
 
-/// The last interrupt that has no handler, as its raw IRQ number, for a debugger to read. A handler of an
-/// exception can't log or count: that may fault again.
-static UNHANDLED_IRQ: AtomicI16 = AtomicI16::new(0);
-
 #[exception]
 unsafe fn DefaultHandler(irqn: i16) {
-    UNHANDLED_IRQ.store(irqn, Ordering::Relaxed);
+    nucleo_board::unhandled_irq(irqn);
 }
 
-/// A fault resets the chip instead of spinning, so the device comes back on USB.
+// --8<-- [start:hard_fault]
+/// A fault saves a crash record and resets instead of spinning, so the device comes back; the next boot logs it.
 #[exception]
-unsafe fn HardFault(_ef: &cortex_m_rt::ExceptionFrame) -> ! {
-    cortex_m::peripheral::SCB::sys_reset()
+unsafe fn HardFault(ef: &cortex_m_rt::ExceptionFrame) -> ! {
+    let exc_return = bedrock_crash::exc_return!(); // first: lr still holds EXC_RETURN here
+    // SAFETY: the HardFault handler, with cortex-m-rt's frame
+    unsafe { nucleo_board::hard_fault(ef, exc_return) }
 }
+// --8<-- [end:hard_fault]

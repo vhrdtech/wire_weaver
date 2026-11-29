@@ -41,7 +41,7 @@ one with `U3::new(5)`, which returns `None` for a value that needs more bits.
 A value of whole bytes always starts on a fresh byte. The bits left over before it are [[padding]], and they are
 zero. The figure shows the last two rows bit by bit:
 
-![A U3 and a U7 share two bytes; a bool is followed by seven bits of padding and a u8 on the next byte](../assets/bit_packing.svg)
+![A U3 and a U7 share two bytes; a bool is followed by seven bits of padding and a u8 on the next byte](../figures/bit_packing.svg)
 
 `Nibble` is a 4-bit value that starts on a 4-bit boundary.
 

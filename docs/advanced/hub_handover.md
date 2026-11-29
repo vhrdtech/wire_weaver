@@ -1,0 +1,170 @@
+---
+level: advanced
+---
+
+# Handover
+
+Programs that share a device through the [[hub]] depend on it: when the hub goes, their tunnels end. This chapter
+shows how they carry on. A program reconnects by itself after a hub restart, a program that holds a device directly
+can hand it to the hub when another one wants it, and a newer hub takes over from an older one. Each of these is a
+[[handover]]. The chapter builds on [Device tunnels](hub_tunnels.md).
+
+## Reconnect after a hub restart
+
+To a program, its hub going away looks like an unplugged device: the socket ends. A connection through the hub, by
+`connect()` or by `hub_device`, connects again by itself instead, and the program goes on.
+
+- **What triggers it.** The hub exited, crashed or was killed, handed over to a newer one, lent the device to
+  another program, or stopped answering. A disconnect the program asks for doesn't.
+- **Calls.** Calls in flight fail with `Error::Disconnected`, and so does every call until the link is back. None is
+  sent again by itself: a call may have reached the device before the link went, and calls are not idempotent in
+  general.
+- **Reconnecting.** The client tries at once, then with a [[backoff]] from 10 ms doubling to 1 s. It goes through a
+  hub again, starting one when none runs, with link setup and the version checks as on the first connect. A device
+  on another wire line than before ends it.
+- **Streams.** Counted and reliable streams wait and resume from their cursor, observed levels are subscribed again,
+  and sinks are registered again, as [stream delivery](../api/stream_reliability.md) describes. The device keeps its
+  streams' sessions while the hub is gone, so only what didn't fit its store is lost. Plain streams end with the link,
+  as on an unplug: open them again after `Reconnected`.
+- **Giving up.** After `ClientConfig::hub_reconnect(Some(give_up))` without a link, 60 s by default, the client stops.
+  Time the device is lent doesn't count. `hub_reconnect(None)` turns reconnecting off.
+
+The program hears about it from `Commander::connection_events()`, the same events as a
+[keep-trying connection](../basic/connection_loss.md) sends. `Disconnected` carries a `GapReason` that says why:
+
+| `GapReason` | Why the link went |
+|---|---|
+| `Lost(why)` | the socket ended, an IO error, or the peer timeout |
+| `HubHandover` | the hub handed over to a newer one |
+| `Lent` | the hub lent the device to another program |
+| `HandedToHub` | this program handed a device it held directly to the hub |
+| `Disconnect(reason)` | the hub or the device ended the link for another reason |
+
+Measured on Linux (`tests/hub_reconnect`, `kill.rs`), with calls in flight all the time and a counted stream open, the
+hub was killed with `SIGKILL` twice. Each time the client was back in about 90 ms with a hub it started itself, and
+the stream went on from where it was. The calls in flight failed with `Disconnected`, and none reached the device
+twice.
+
+## Polite handover
+
+A program that holds a device directly, because it opened it before the hub took an interest, can hand it to the hub
+when another program wants it. The other program then doesn't fail with "busy": both go on through the hub.
+
+- **Who hands over.** `ClientConfig::allow_handover(bool)` decides. By default the client's kind does: command line
+  tools, notebooks and tests hand over, while GUIs and services don't, since they hold a device for long and a gap
+  buys them nothing. It works only where the holder can reconnect through the hub: `connect()`, not
+  `connect_blocking()`, and a `HubMode` other than `Direct`.
+- **The holder's socket.** While it holds the device, a direct holder listens on
+  `<runtime dir>/ww/holders/<key>.sock` and names that socket in its lock file. A holder that refuses listens too, so
+  that it can say no and who it is.
+- **Asking.** Before it opens a device, `connect()` looks for a direct holder. With a hub running or startable, it
+  asks the holder to hand the device to the hub. Without a hub nobody is asked, and the open fails as busy, naming
+  the holder.
+- **Handing over.** The holder's event loop lets go of the device, keeping its streams, and answers `Released`. The
+  asker reaches the device through the hub, and the holder reconnects through the hub by itself, as after a hub
+  restart, with `GapReason::HandedToHub`. Calls in flight fail with `Error::Disconnected`.
+- **Refusing.** A holder that doesn't allow it answers `Refused` with its client meta and keeps the device. The
+  asker's connect fails naming it:
+
+```text
+ipc:/tmp/dev.sock is held by rePort, pid 4711, Gui, roman@pc1, direct, since 14:02:03 UTC; asked to hand the
+device to the ww hub, it doesn't hand it over (kind Gui): close it, or let it hand over
+(ClientConfig::allow_handover(true))
+```
+
+This is a release and reopen. Measured on Linux with a simulated device on a local socket, the holder's gap was
+4.6 ms median, from the link going to its stream resumed through the hub. On a full-speed USB board it was 9.7 ms
+median, with every call in flight or made in the gap failing.
+
+## Live handover
+
+On Linux, a direct holder asked to hand its USB device to the hub hands over its live link instead of closing it. The
+hub goes on with the same link, and the device sees no reconnect: no new link setup, no `Disconnect`. The holder goes
+on through a tunnel to the hub with the same seqs, so its calls in flight are answered once, its streams go on, and the
+program sees no `ConnectionEvent` at all, only a pause of a few milliseconds.
+
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/handover.svg"
+<figcaption>A live handover. The holder pauses its link, sends the hub what the link and the USB medium hold, and lets
+go of the interface. The hub claims the interface and drives the same link; the holder goes on through a tunnel.</figcaption>
+</figure>
+
+1. **Connect.** The holder connects to the hub's API on a task of its own, while its link runs on.
+2. **Pause.** Its event loop holds new requests, sends what it has, and cancels its USB reads. What the device sends
+   after that waits in the device.
+3. **Prepare.** The holder sends the hub the link's residual: its token, the device's info, the next seq and the
+   requests in flight, the open streams and observed levels, and what the USB medium holds between frames. The hub
+   checks it and reserves the device, so no other program opens it meanwhile.
+4. **Let go.** The holder releases the USB interface and drops its lock file, so the asker hears `Released`.
+   Releasing an interface sends nothing on the bus.
+5. **Commit.** The hub opens the device, claims the interface and starts its event loop with the residual's link,
+   without a link setup.
+6. **Switch.** The holder opens a tunnel that names the adoption and puts it in place of the device in its event loop,
+   keeping its seqs and what waits for answers. Nothing is sent again.
+
+The residual has two parts, so that nothing about the link depends on the medium it ran on. The link residual is the
+same on every medium. The medium residual is bytes only a medium of the same kind decodes, and the hub refuses a kind
+it can't open the device key with.
+
+A live handover needs a hub with the same minor version of `wire_weaver_client` as the holder, since the residual is
+that crate's internal state. On other OSes, for other media such as RTT, and with `WW_LIVE_HANDOVER=off` in the
+holder's environment, the handover is the release and reopen above.
+
+| What happens | Result |
+|---|---|
+| The hub refuses: another version, the device busy, an older hub | the holder takes the device back and hands it over by release and reopen |
+| The hub goes before it answered the prepare | the holder goes on directly, nothing lost; the asker hears `Failed` |
+| The hub goes in the commit, before it holds the interface | the holder takes the lock file and the interface back, nothing lost |
+| The holder goes after the prepare | the reservation goes with its connection |
+| The holder goes during or after the commit | after 5 s without its tunnel, its requests are dropped and its streams closed |
+
+On a full-speed USB board with 20 calls in flight all the time, a live handover took 16.7 ms median. No call failed,
+and the holder saw no `ConnectionEvent`. The same board by release and reopen lost 104 to 2068 calls per run.
+
+## Version skew
+
+Programs on one PC are built at different times, with different WireWeaver releases, and share one hub. Three
+layers keep that working, each under the [evolution rules](../evolution/crate_layers.md#the-hub-and-version-skew):
+
+1. **The preamble** is frozen ([the bytes of a connection](hub_tunnels.md#the-bytes-of-a-connection)), so any program
+   and any hub can exchange their versions and a clear refusal.
+2. **The envelope.** The hub reads only what is around a user API: link messages and the envelope of requests and
+   events. A program says its generations in the preamble, and the hub serves it when its link, wire format and API
+   model generations are the hub's own. A generation counts only breaks, so a newer hub keeps serving older programs.
+   The user API itself is end to end between program and device, checked as without a hub.
+3. **The hub's own API** evolves like any API: a program newer than the hub gets `Unimplemented` for methods the hub
+   doesn't have yet.
+
+A hub that doesn't serve a program's versions answers status 4. The program's `connect()` fails with
+`Error::HubRefused`, naming both sides and what to do:
+
+```text
+…/hub.sock: the ww hub 0.6.0 doesn't serve this program's ww_link 0.5.0 and ww_client_server 0.2.0: rebuild this
+program with WireWeaver 0.6.0 or newer (it is built with 0.5.0), or stop the hub (`ww hub stop`) and connect directly
+with WW_HUB=off while it is stopped (ww hub 0.6.0)
+```
+
+The program doesn't fall back to opening the device directly then: the hub holds it, so the open would only find it
+busy.
+
+## Handover to a newer hub
+
+Only a strictly newer hub replaces an older one. The hub on a PC so converges on the newest one and never flaps
+between two.
+
+1. A program that can host a hub newer than the one running takes `hub.start.lock` and starts itself with
+   `WW_HUB_SERVE` and `WW_HUB_HANDOVER` set.
+2. The new hub listens on a socket of its own and asks the running one to hand over.
+3. The old hub checks that the new one is strictly newer. It then stops accepting, tells the registry's listeners,
+   closes every connection with the reason `HubHandover`, closes its devices and exits.
+4. The new hub takes `hub.lock` and moves its socket into place.
+5. The programs reconnect to it by themselves, with `GapReason::HubHandover`.
+
+The start lock is held through all of it, so a program reconnecting in the gap waits for it instead of starting a
+third hub. A hub that can't hand over answers `Unimplemented`: the new one exits and the old one keeps serving.
+
+## Where to go next
+
+- [Claims](hub_claims.md): resources one program has to itself, and lending a device to a program that isn't
+  WireWeaver.
+- [Captures and who holds a device](hub_captures.md): the lock files a holder writes, and who connects.

@@ -22,6 +22,12 @@ short = "An item of an API trait marked `[]`, such as `channel[]`: one resource 
 chapter = "../basic/channels/"
 
 [[term]]
+name = "backend"
+forms = ["backends"]
+short = "What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware."
+chapter = "../advanced/mounts/"
+
+[[term]]
 name = "backoff"
 short = "The wait between two connection attempts, doubled after each failure up to a limit, so that a long outage doesn't flood the network."
 chapter = "../basic/connection_loss/"
@@ -37,6 +43,17 @@ short = "The smallest and largest value a number's type accepts, such as `Range<
 chapter = "../basic/properties/"
 
 [[term]]
+name = "build id"
+short = "A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it."
+chapter = "../std_library/ww_counters/"
+
+[[term]]
+name = "chunk"
+forms = ["chunks"]
+short = "The fixed-size unit of a firmware image that one step of an update plan reads or writes."
+chapter = "../std_library/ww_dfu/"
+
+[[term]]
 name = "claim"
 forms = ["claims"]
 short = "A host's exclusive hold on a resource of a device, so that only one script drives it at a time."
@@ -49,6 +66,12 @@ short = "The host-side code generated from an API trait: a typed function per it
 chapter = "../basic/first_device/"
 
 [[term]]
+name = "codec"
+forms = ["codecs"]
+short = "A marker for a non-linear code, such as G.711 μ-law: the wire holds the code, the model holds how a client turns it into a number."
+chapter = "../std_library/coded_numbers/"
+
+[[term]]
 name = "common error"
 forms = ["common errors"]
 short = "One of the errors every device shares, such as `Busy`, `InUse` or `WrongState`: any item can return it without an error type of its own."
@@ -58,6 +81,18 @@ chapter = "../basic/errors/"
 name = "conformance corpus"
 short = "The set of wire-format cases with their exact bytes that every implementation (the derive, the dynamic client, Python and C) must reproduce."
 chapter = "../serdes/conformance/"
+
+[[term]]
+name = "connection"
+forms = ["connections"]
+short = "One client's link to a service on the PC, from its link setup until the link goes down, with a backend of its own."
+chapter = "../advanced/pc_service/"
+
+[[term]]
+name = "counted stream"
+forms = ["counted streams"]
+short = "A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing."
+chapter = "../advanced/python_streams/"
 
 [[term]]
 name = "credit sink"
@@ -83,6 +118,22 @@ short = "The standard traits every device should offer: firmware and board infor
 chapter = "../std_library/device_info/"
 
 [[term]]
+name = "design line"
+short = "Wire line 0, `w0`, where an API lives before its first release: breaks need no new line and no snapshot is kept."
+chapter = "../evolution/versions/"
+
+[[term]]
+name = "device selection"
+short = "The settings that name the device `ww` connects to, from its flags, the environment and a project's `ww.toml`."
+chapter = "../advanced/choosing_a_device/"
+
+[[term]]
+name = "dimension"
+forms = ["dimensions"]
+short = "What a unit measures, as exponents of the seven SI base units, so volts and watts per ampere are one dimension."
+chapter = "../std_library/dimensions/"
+
+[[term]]
 name = "discriminant"
 forms = ["discriminants"]
 short = "The number of an enum's variant on the wire, in as many bits as the enum's `ww_repr` says; variants are numbered from 0 in declaration order."
@@ -105,14 +156,32 @@ short = "The tool behind `ww api check` and `ww api diff` that compares two snap
 chapter = "../evolution/checker_tool/"
 
 [[term]]
+name = "firmware image"
+forms = ["firmware images"]
+short = "The bytes of one version of a program, as they are stored in flash and run."
+chapter = "../std_library/ww_dfu/"
+
+[[term]]
 name = "Fixed"
 short = "A number whose unit, step, storage type and bounds are in its type, such as `Fixed<Hertz, One, u16, Range<1, 1000>>`; on the wire it is exactly its storage integer."
 chapter = "../basic/units/"
 
 [[term]]
+name = "forwarder"
+forms = ["forwarders"]
+short = "The part of a server with mount slots that sends each request below a slot on to its backend and the backend's answers back, rewriting only the paths."
+chapter = "../advanced/forwarding/"
+
+[[term]]
 name = "framer"
 short = "The layer (`ww_framer`) that packs small messages into one packet and splits a large message over several."
-chapter = "../transport/ww_framer/"
+chapter = "../advanced/framer/"
+
+[[term]]
+name = "generation"
+forms = ["generations"]
+short = "A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name."
+chapter = "../advanced/link_sessions/"
 
 [[term]]
 name = "global trait path"
@@ -128,7 +197,7 @@ chapter = "../basic/first_device/"
 [[term]]
 name = "hub"
 short = "The per-user process that holds the links to devices and shares them between several programs on one PC."
-chapter = "../transport/hub/"
+chapter = "../advanced/hub_sharing/"
 
 [[term]]
 name = "introspection"
@@ -143,8 +212,38 @@ chapter = "../basic/effects/"
 
 [[term]]
 name = "link layer"
-short = "The layer (`ww_link`) under the framer that opens a session with a device, checks versions and carries packets."
-chapter = "../transport/ww_link/"
+short = "The layer (`ww_link`) above the framer that opens a session with a device, checks versions and gives each message a kind; the framer below it packs the messages into packets."
+chapter = "../advanced/link_layer/"
+
+[[term]]
+name = "link session"
+forms = ["link sessions"]
+short = "One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout."
+chapter = "../advanced/link_sessions/"
+
+[[term]]
+name = "manifest"
+forms = ["manifests"]
+short = "The list of chunks that a device holds, with their hashes; a host plans a delta update against it."
+chapter = "../std_library/ww_dfu/"
+
+[[term]]
+name = "marker"
+forms = ["markers"]
+short = "A single moment in the log of a recorder that you want to find again, such as a button press."
+chapter = "../std_library/ww_recorder/"
+
+[[term]]
+name = "magnitude"
+forms = ["magnitudes"]
+short = "An exact scale factor, a product of powers of 10, 2, π and other primes, kept in one canonical form."
+chapter = "../std_library/magnitude/"
+
+[[term]]
+name = "local trait"
+forms = ["local traits"]
+short = "A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process."
+chapter = "../advanced/in_process/"
 
 [[term]]
 name = "medium"
@@ -158,10 +257,28 @@ short = "An item of an API trait that a host calls with arguments and that answe
 chapter = "../basic/methods/"
 
 [[term]]
+name = "module"
+forms = ["modules"]
+short = "A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link."
+chapter = "../advanced/modules/"
+
+[[term]]
 name = "mount"
 forms = ["mounts", "mounted"]
 short = "An API served by another process or a loaded module and attached into a device's API at run time."
-chapter = "../api/mounts/"
+chapter = "../advanced/mounts/"
+
+[[term]]
+name = "mount slot"
+forms = ["mount slots"]
+short = "A place in an API, declared with `mount!` or `mounts!`, whose own API is known only at run time from the backend mounted there."
+chapter = "../advanced/mounts/"
+
+[[term]]
+name = "mount view"
+forms = ["mount views"]
+short = "A client's handle on the API mounted at a slot: a commander whose paths are in the mounted API, with that API's own facts."
+chapter = "../advanced/mount_clients/"
 
 [[term]]
 name = "observe"
@@ -198,10 +315,22 @@ short = "Zero bits between a bit-sized value and the next value that starts on a
 chapter = "../basic/types_on_the_wire/"
 
 [[term]]
+name = "physical quantity"
+forms = ["physical quantities"]
+short = "What a number measures, such as torque or energy, which may share a dimension with another quantity."
+chapter = "../std_library/quantities_in_the_model/"
+
+[[term]]
 name = "point"
 forms = ["points"]
 short = "A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point."
 chapter = "../basic/temperatures/"
+
+[[term]]
+name = "prefix"
+forms = ["prefixes"]
+short = "The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one."
+chapter = "../std_library/prefixes/"
 
 [[term]]
 name = "property"
@@ -222,6 +351,24 @@ short = "How much a page assumes: Basic, Advanced or Nomicon, shown by the badge
 chapter = "../intro/reading/"
 
 [[term]]
+name = "recorder"
+forms = ["recorders"]
+short = "A device that logs its own streams to a card or flash chip."
+chapter = "../std_library/ww_recorder/"
+
+[[term]]
+name = "recording"
+forms = ["recordings"]
+short = "A labelled span of the log of a recorder."
+chapter = "../std_library/ww_recorder/"
+
+[[term]]
+name = "reliable stream"
+forms = ["reliable streams"]
+short = "A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect."
+chapter = "../advanced/python_streams/"
+
+[[term]]
 name = "ring buffer"
 forms = ["ring buffers"]
 short = "A fixed region of memory that one side writes and the other reads, wrapping around at its end; RTT's channels are two of them."
@@ -238,6 +385,12 @@ name = "server"
 forms = ["servers"]
 short = "The device-side code generated from an API trait: it decodes requests and calls your handlers, `no_std` and without allocation."
 chapter = "../basic/first_device/"
+
+[[term]]
+name = "setup token"
+forms = ["setup tokens"]
+short = "A random, non-zero 64 bit number a host picks per connection and the device echoes in link setup, so that nothing left of a previous session is taken for the new one."
+chapter = "../advanced/link_sessions/#setup-token"
 
 [[term]]
 name = "ShrinkWrap"
@@ -298,10 +451,34 @@ short = "A short text of a USB device, such as its product name, serial number o
 chapter = "../basic/usb/"
 
 [[term]]
+name = "track"
+forms = ["tracks"]
+short = "One stream that a recorder logs."
+chapter = "../std_library/ww_recorder/"
+
+[[term]]
 name = "transport"
 forms = ["transports"]
 short = "The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line."
 chapter = "../basic/transports/"
+
+[[term]]
+name = "update plan"
+forms = ["update plans"]
+short = "A signed header and the list of erase, copy and write steps that turn what a device holds into a new firmware image."
+chapter = "../std_library/ww_dfu/"
+
+[[term]]
+name = "update session"
+forms = ["update sessions"]
+short = "One update from its plan header to the finished image; it survives a lost link and continues where it stopped."
+chapter = "../std_library/ww_dfu/"
+
+[[term]]
+name = "unit marker"
+forms = ["unit markers"]
+short = "A type that names a unit and holds its definition: symbol, dimension and exact scale."
+chapter = "../std_library/units_in_the_model/"
 
 [[term]]
 name = "wire format"
@@ -320,3 +497,44 @@ name = "wire line"
 forms = ["wire lines"]
 short = "A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several."
 chapter = "../evolution/versions/"
+
+[[term]]
+name = "facade"
+forms = ["facades"]
+short = "An enum over a host's generated clients of several wire lines, which picks the one matching the connected device's line."
+chapter = "../evolution/multi_line_host/"
+
+[[term]]
+name = "local socket"
+forms = ["local sockets"]
+short = "A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it."
+chapter = "../advanced/hub_sharing/"
+
+[[term]]
+name = "device key"
+forms = ["device keys"]
+short = "The string the hub and the lock files name a device by, such as `usb:c0de:cafe:<serial>` or `ipc:<socket path>`."
+chapter = "../advanced/hub_sharing/"
+
+[[term]]
+name = "device tunnel"
+forms = ["device tunnels"]
+short = "A program's connection to a device through the hub, which to the program is the device itself."
+chapter = "../advanced/hub_tunnels/"
+
+[[term]]
+name = "handover"
+forms = ["handovers"]
+short = "A device or the hub itself passing from one process to another while the programs that use it carry on."
+chapter = "../advanced/hub_handover/"
+
+[[term]]
+name = "client meta"
+short = "What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission."
+chapter = "../advanced/hub_captures/"
+
+[[term]]
+name = "capture"
+forms = ["captures"]
+short = "A recording of a device's link traffic that the hub makes while programs ask it to."
+chapter = "../advanced/hub_captures/"

@@ -19,7 +19,7 @@ any transport hardware exists.
 
 Device support is in `ww_device` behind the `rtt` feature, on top of the
 [rtt-target](https://docs.rs/rtt-target) crate. Create the channels with `rtt_init!`, hand one pair to
-`rtt_server()` and run the same [Server](ww_link.md#how-the-device-runs-it) loop as for USB:
+`rtt_server()` and run the same [Server](../advanced/link_sessions.md#how-the-device-runs-a-session) loop as for USB:
 
 ```rust
 use ww_device::rtt::{RttBuffers, RttConfig, rtt_server};
@@ -113,7 +113,7 @@ interval, SWD clock) rather than by the device.
 ## Framing
 
 RTT is a byte stream: what the device writes as one chunk may be read by the host in any number of pieces, and
-the other way around, so the [framer](ww_framer.md) is used in _stream mode_ — every message is a `Full` one, never
+the other way around, so the [framer](../advanced/framer.md) is used in _stream mode_ — every message is a `Full` one, never
 split across chunks (`Tx::write_full`), and the receiver cuts messages out of the stream by their length
 (`StreamTx` / `StreamRx` in `ww_device`). The configuration is `RttHead` / `RttChecksum` / `RttTail` from
 `ww_link`: `U2Head`, no checksum and no tail, since the ring buffers are in RAM and cannot corrupt bytes, and
@@ -121,7 +121,7 @@ split across chunks (`Tx::write_full`), and the receiver cuts messages out of th
 
 Without a delimiter there is nothing to re-synchronize on: a message larger than the receiver's buffer is skipped,
 but the bytes that follow are misinterpreted until the transport is reset. The one exception is the hello: both sides scan
-every read for the peer's [frozen hello](ww_link.md#the-frozen-hello) before the framer sees it, so a new session
+every read for the peer's [frozen hello](../advanced/link_sessions.md#the-hello) before the framer sees it, so a new session
 starts cleanly from it, and a peer whose framer is of another generation still has its hello read.
 
 The stream has no checksum, so a message payload that itself holds a whole hello frame of the peer's role (head, magic,
@@ -150,6 +150,6 @@ Many small messages are still packed into one chunk, accumulated for the window 
 
 ## See also
 
-- [ww_link](ww_link.md) — session lifecycle, messages, how the device runs it
-- [ww_framer](ww_framer.md) — head layout, `write_full` for stream media
+- [ww_link](../advanced/link_layer.md) — session lifecycle, messages, how the device runs it
+- [ww_framer](../advanced/framer.md) — head layout, `write_full` for stream media
 - [USB](usb.md) — the primary transport

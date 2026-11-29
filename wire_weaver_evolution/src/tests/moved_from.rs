@@ -101,7 +101,7 @@ fn move_across_a_break() {
     assert!(
         moved
             .to_string()
-            .contains("rules.md#moving-a-resource-to-another-place")
+            .contains("rules_api.md#moving-a-resource-across-a-line-break")
     );
     assert_eq!(
         report.proposals,

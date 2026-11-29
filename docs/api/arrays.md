@@ -122,7 +122,7 @@ pub struct DetectorName<'i>(pub &'i str);
 A server without an allocator takes and gives the key as written, `detector_index_of(cx, key: DetectorName<'_>)`
 and `get_detector_key(..) -> GetResult<DetectorName<'_>, CommonError<'_>>`, so it can answer from a `&'static str`
 table. Everything that keeps a key takes its owned form, `DetectorNameOwned`: a server with an allocator, the
-client and its key cache, the [local trait](local_trait.md#keyed-arrays) and `serve_trait`. The key type therefore
+client and its key cache, the [local trait](../advanced/in_process_levels.md#keyed-arrays) and `serve_trait`. The key type therefore
 needs `owned` in its `derive_shrink_wrap`; without it `keyed!` is refused with that hint.
 
 Both forms write the same bytes: `"east"` is `65 61 73 74 04`, the string with its length at the back. These bytes
@@ -143,7 +143,7 @@ let mut keys = client.flow_keys().await?; // KeyEvent::Added and Removed as they
 
 `flow_by` returns the element's client, `None` when the device has no element with that key; it returns the index
 for an array of properties, streams or sinks. `flow_index_of(&key)` returns the index for any array. Each has a
-`_blocking` twin. The key type needs `Clone`. The API's [local trait](local_trait.md#keyed-arrays) has the same
+`_blocking` twin. The key type needs `Clone`. The API's [local trait](../advanced/in_process_levels.md#keyed-arrays) has the same
 lookups, for a local implementation and the client alike.
 
 `flow_by` asks the device's `index_of` once per key and keeps the answer in the connection's key cache, shared by

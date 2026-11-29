@@ -55,6 +55,7 @@ async fn calls_reload_and_trap() {
     let slot = connect().await;
     let own = slot.cmd.device_api_info();
     for interpreter in BOTH {
+        // --8<-- [start:calls]
         slot.load(interpreter, Image::Calc).call().await.unwrap();
         let line = Calc::client_line();
         let view = view_of(&slot, interpreter, &line).await;
@@ -62,7 +63,9 @@ async fn calls_reload_and_trap() {
         let calc = Calc::on_mount(&view).unwrap();
         assert_eq!(calc.add(2, 3).call().await.unwrap(), 5);
         assert_eq!(calc.add(u32::MAX, 2).call().await.unwrap(), 1, "wraps");
+        // --8<-- [end:calls]
 
+        // --8<-- [start:reload]
         // the evolved module: the view relearns this slot, the firmware's own facts stay
         slot.load(interpreter, Image::CalcEvolved)
             .call()
@@ -80,7 +83,9 @@ async fn calls_reload_and_trap() {
         let after = slot.cmd.device_api_info();
         assert_eq!(after.user_api_hash.no_docs, own.user_api_hash.no_docs);
         assert_eq!(after.user_api_version, own.user_api_version);
+        // --8<-- [end:reload]
 
+        // --8<-- [start:trap]
         // a trap unloads the module, the firmware answers on
         let faults = slot.counters(interpreter).call().await.unwrap().faults;
         assert!(
@@ -97,6 +102,7 @@ async fn calls_reload_and_trap() {
         .await
         .expect("the slot empties")
         .unwrap();
+        // --8<-- [end:trap]
     }
     for interpreter in BOTH {
         slot.unload(interpreter).call().await.unwrap();

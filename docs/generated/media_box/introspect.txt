@@ -1,0 +1,11 @@
+$ ww --websocket ws://127.0.0.1:8090/ introspect -d
+trait MediaBox media_box_api@0.1.0
+├─ 0 mount hub: media_hub_api
+├─ 1 mount apps[] keyed by MountName
+├─ 2 keyed apps_keys: apps by MountName
+├─ 3 #[effect(edit)] rw property volume: Fixed<Ratio, Centi, u8, Range<0, 100>> [%, 0..=100] observable
+└─ 4 #[effect(edit)] rw property input: IndexFrom1<Item, u8, Range<1, 4>> observable
+
+5 resources, 0 traits, 19 types, 12697 bytes full, 634 bytes sent
+crates: media_box_api@0.1.0, ww_version@0.2.0, ww_api@0.6.0, ww_keyed@0.1.0, exact_units@0.1.0
+api hash: 0ab295e9e134d2cb

@@ -25,7 +25,7 @@ A device built with `introspect` in its `ww_codegen!` call carries a description
 name, its types and its doc comments. This is [[introspection]]. When `ww` connects, the device sends the
 description, and `ww` builds the calls from it.
 
-![ww connects to the device, which sends its API description once; ww keeps it in a cache, prints the tree from it, and encodes calls with it](../assets/introspection.svg)
+![ww connects to the device, which sends its API description once; ww keeps it in a cache, prints the tree from it, and encodes calls with it](../figures/introspection.svg)
 
 The description is sent once per API. `ww` keeps it in a cache in `~/.wire_weaver/`, so the next connection to a
 device with the same API skips that step. The Python module of the [next chapter](python.md) works the same way.
@@ -89,6 +89,6 @@ with an error, since `1` is not a `bool`, and the device never sees the call.
 ## Where to go next
 
 - [From Python](python.md) calls the same device from a script, with the same API description.
-- [Command line tool in depth](../cli.md) covers device selection, a project's `ww.toml`, and devices behind a
-  debug probe.
+- [Choosing a device](../advanced/choosing_a_device.md) shows every filter, and leads on to a project's `ww.toml`
+  and to devices behind a debug probe.
 - The [command reference](../cli_reference.md) lists every command and flag.

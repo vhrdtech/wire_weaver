@@ -1,0 +1,45 @@
+<svg class="vz-svg" viewBox="0 0 680 260" width="680" height="260" role="img" aria-labelledby="usb-queues-title usb-queues-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="usb-queues-title">The host keeps transfers in flight both ways</title>
+  <desc id="usb-queues-desc">On the host, the framer packs messages into packets. Up to 4 OUT transfers are on the bus at once towards endpoint 0x01 of the device. In the other direction the host keeps 64 read transfers submitted, so the device can send up to 64 packets from endpoint 0x81 before the host has to catch up. Each completed read is resubmitted once its packet is handed to the framer.</desc>
+  <text x="90" y="24" text-anchor="middle" class="strong small">host</text>
+  <text x="590" y="24" text-anchor="middle" class="strong small">device</text>
+  <rect x="20.5" y="36" width="140" height="190" rx="3" class="faint"/>
+  <rect x="520.5" y="36" width="140" height="190" rx="3" class="faint"/>
+  <rect x="35.5" y="56" width="110" height="34" rx="3" class="tint-blue"/>
+  <text x="90" y="77" text-anchor="middle" class="small">framer: packs</text>
+  <rect x="35.5" y="166" width="110" height="34" rx="3" class="tint-blue"/>
+  <text x="90" y="187" text-anchor="middle" class="small">framer: unpacks</text>
+  <rect x="535.5" y="56" width="110" height="34" rx="3" class="tint-green"/>
+  <text x="590" y="72" text-anchor="middle" class="mono small">0x01</text>
+  <text x="590" y="85" text-anchor="middle" class="small">OUT endpoint</text>
+  <rect x="535.5" y="166" width="110" height="34" rx="3" class="tint-green"/>
+  <text x="590" y="182" text-anchor="middle" class="mono small">0x81</text>
+  <text x="590" y="195" text-anchor="middle" class="small">IN endpoint</text>
+  <rect x="200.5" y="60" width="56" height="26" rx="2" class="tint-amber"/>
+  <rect x="270.5" y="60" width="56" height="26" rx="2" class="tint-amber"/>
+  <rect x="340.5" y="60" width="56" height="26" rx="2" class="tint-amber"/>
+  <rect x="410.5" y="60" width="56" height="26" rx="2" class="tint-amber"/>
+  <text x="340" y="112" text-anchor="middle" class="small">OUT: 4 transfers in flight; a write waits when all 4 are out</text>
+  <path d="M150 73 H190" class="line"/>
+  <path d="M196 73 l-8 -4 v8 Z" class="line head"/>
+  <path d="M482 73 H526" class="line"/>
+  <path d="M532 73 l-8 -4 v8 Z" class="line head"/>
+  <rect x="200.5" y="170" width="18" height="26" rx="2" class="tint-purple"/>
+  <rect x="224.5" y="170" width="18" height="26" rx="2" class="tint-purple"/>
+  <rect x="248.5" y="170" width="18" height="26" rx="2" class="tint-purple"/>
+  <rect x="272.5" y="170" width="18" height="26" rx="2" class="tint-purple"/>
+  <rect x="296.5" y="170" width="18" height="26" rx="2" class="tint-purple"/>
+  <rect x="320.5" y="170" width="18" height="26" rx="2" class="tint-purple"/>
+  <rect x="344.5" y="170" width="18" height="26" rx="2" class="tint-purple"/>
+  <rect x="368.5" y="170" width="18" height="26" rx="2" class="tint-purple"/>
+  <rect x="392.5" y="170" width="18" height="26" rx="2" class="tint-purple"/>
+  <rect x="416.5" y="170" width="18" height="26" rx="2" class="tint-purple"/>
+  <rect x="440.5" y="170" width="18" height="26" rx="2" class="tint-purple"/>
+  <rect x="464.5" y="170" width="18" height="26" rx="2" class="tint-purple"/>
+  <text x="497" y="188" text-anchor="middle" class="soft">…</text>
+  <text x="340" y="222" text-anchor="middle" class="small">IN: 64 reads submitted ahead; each one is resubmitted once its packet is unpacked</text>
+  <path d="M530 183 H514" class="line"/>
+  <path d="M190 183 H156" class="line"/>
+  <path d="M150 183 l8 -4 v8 Z" class="line head"/>
+  <text x="340" y="146" text-anchor="middle" class="soft small">the USB bus: each packet checked by its CRC, retried and kept in order by the hardware</text>
+</svg>

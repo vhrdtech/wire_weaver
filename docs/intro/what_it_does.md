@@ -11,7 +11,7 @@ to find the chapter for a task.
 The figure follows one call from a host program to a device and back. Each layer of the call is one area of this
 chapter.
 
-![A call goes down the host's layers (your program, ww or Python; the generated client; framer and link; a transport) and up the device's (transport, framer and link, the generated server, your handlers); ShrinkWrap encodes every message, and the evolution checker compares the API's versions](../assets/what_it_does.svg)
+![A call goes down the host's layers (your program, ww or Python; the generated client; framer and link; a transport) and up the device's (transport, framer and link, the generated server, your handlers); ShrinkWrap encodes every message, and the evolution checker compares the API's versions](../figures/what_it_does.svg)
 
 ## Your data on the wire
 
@@ -33,7 +33,7 @@ bytes.
 An [[API trait]] lists what a device offers. It has four kinds of items, and the figure shows which way each one
 goes:
 
-![A method is a request from the host and a reply from the device; a property is read or written by the host; a stream carries values up from the device; a sink carries them down to it](../assets/api_items.svg)
+![A method is a request from the host and a reply from the device; a property is read or written by the host; a stream carries values up from the device; a sink carries them down to it](../figures/api_items.svg)
 
 - A [[method]] is a call with arguments and a return value: `fn set_led(on: bool) -> bool`.
 - A [[property]] is a value a host reads, writes or both, such as a mode or a gain.
@@ -130,12 +130,12 @@ compress series of samples. Counted streams tell the host when an item was lost.
 The same API can be served by more than a device:
 
 - A program can use the API as a plain Rust trait in the same process, and switch to a remote device without changing
-  its calls ([local trait](../api/local_trait.md)).
-- A service on a computer can serve its API to many clients at once ([host server](../api/host_server.md)).
+  its calls ([local trait](../advanced/in_process.md)).
+- A service on a computer can serve its API to many clients at once ([A service on the PC](../advanced/pc_service.md)).
 - A slot in an API can hold an API known only at run time, such as an extension served by another process or a
-  WebAssembly module loaded onto the device ([mounts](../api/mounts.md)).
+  WebAssembly module loaded onto the device ([mounts](../advanced/mounts.md), [wasm modules](../advanced/modules.md)).
 - The per-user [[hub]] holds the devices of a computer and shares each of them between several programs
-  ([local sockets and the hub](../transport/hub.md)).
+  ([local sockets and the hub](../advanced/hub_sharing.md)).
 
 ## What it costs on a microcontroller
 

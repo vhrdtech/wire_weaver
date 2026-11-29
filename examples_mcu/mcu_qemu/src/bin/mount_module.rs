@@ -22,8 +22,8 @@ use static_cell::StaticCell;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UVlq32Backfill;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
-use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_client_server::dispatch::{GlobalTrait, global_full_path};
+use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_client_server::{PathKind, Priority, Request, RequestKind, ResourceIndex, resource_path};
 use ww_device::mount::{Module, ModuleError, ModuleSlot, ModuleTraits, Outbox};
 
@@ -113,6 +113,7 @@ mod hub_impl {
     );
 }
 
+// --8<-- [start:module]
 impl Module for HubModule {
     fn model(&self) -> &[u8] {
         &hub_impl::WW_SELF_BYTES_NO_DOCS
@@ -136,6 +137,7 @@ impl Module for HubModule {
         Ok(())
     }
 }
+// --8<-- [end:module]
 
 /// The slot, set up in place by `ModuleSlot::init`: in `.bss`, never on the stack.
 static SLOT: StaticCell<ModuleSlot<HubModule, MSG, OUT>> = StaticCell::new();
@@ -351,16 +353,22 @@ fn main() -> ! {
     let absolute = into_mount(slot, black_box(add_bytes), &mut buf).is_some();
     mark_end();
     let stack = high_water(top);
-    writeln!(stdout, "global hook, absolute: rewritten {absolute}, stack {stack} B")
-        .expect("semihosting write");
+    writeln!(
+        stdout,
+        "global hook, absolute: rewritten {absolute}, stack {stack} B"
+    )
+    .expect("semihosting write");
 
     let top = paint();
     mark_start();
     let rewritten = into_mount(slot, black_box(lamp_bytes), &mut buf).map(<[u8]>::len);
     mark_end();
     let stack = high_water(top);
-    writeln!(stdout, "global hook, Lamp: rewritten {rewritten:?} B, stack {stack} B")
-        .expect("semihosting write");
+    writeln!(
+        stdout,
+        "global hook, Lamp: rewritten {rewritten:?} B, stack {stack} B"
+    )
+    .expect("semihosting write");
 
     let rewritten = into_mount(slot, lamp_bytes, &mut buf).expect("rewritten");
     let rewritten = Request::from_ww_bytes(rewritten).expect("a request");

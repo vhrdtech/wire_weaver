@@ -32,7 +32,7 @@ A crash, a torn write or a flipped bit costs only the bytes it touched. A reader
 
 ## Where tapes meet WireWeaver
 
-- The [link tap](transport/tap.md) names the tracks of a WireWeaver link's records in a tape, and its decoder reads
+- The [link tap](advanced/tap.md) names the tracks of a WireWeaver link's records in a tape, and its decoder reads
   them back.
 - A tape's items are [shrink_wrap](serdes/shrink_wrap.md) values. A series track stores the sample batches of a
   [`Series<T>`](serdes/series.md) as columns.

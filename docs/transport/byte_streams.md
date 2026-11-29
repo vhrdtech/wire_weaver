@@ -9,10 +9,10 @@ adds the listener's framing and what a handler learns about its peer.
 
 Connects a client to a server over any reliable byte stream (TR-19): a TCP connection, the stdin and stdout of a
 command (`ssh host my-service --stdio`), or a stream the program opens itself, such as an iroh bi-stream. The bytes
-are the same as on a [local socket](hub.md#wire-format): a preamble that names what the client asks for, an answer,
-then length-prefixed [ww_link](ww_link.md) messages. One listener can serve several APIs, each a named service.
+are the same as on a [local socket](../advanced/hub_tunnels.md#the-bytes-of-a-connection): a preamble that names what the client asks for, an answer,
+then length-prefixed [ww_link](../advanced/link_layer.md) messages. One listener can serve several APIs, each a named service.
 
-The server side is `wire_weaver_server`'s byte-stream listeners, described with the [host server](../api/host_server.md#byte-streams).
+The server side is `wire_weaver_server`'s byte-stream listeners, described in [Where clients come from](../advanced/service_listeners.md#byte-streams).
 
 ## Client side
 
@@ -56,4 +56,4 @@ A byte-stream server takes anyone who can reach the stream. On a local socket on
 authentication or encryption yet (TLS is TR-20), so bind a TCP listener to a trusted network only, or reach the
 server through ssh with `command`. Handlers see who connected in `cx.call().peer`: the TCP address, the local
 socket's process, or the peer the program passed with a stream it accepted itself. A host server decides who may
-do what with [listener policies and an authorization hook](../api/host_server.md#who-may-call).
+do what with [listener policies and an authorization hook](../advanced/service_access.md).

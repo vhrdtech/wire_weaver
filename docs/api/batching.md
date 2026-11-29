@@ -238,9 +238,11 @@ store (the sampler returns before copying): skip them with `is_sampling()`. Both
 
 ### The motor demo, measured
 
-The [motor demo](../examples/motor_demo.md) (`motor_sim` repo) has every `Foc` property and `Control`'s 13
-measured values `+observe+batched`. Measured through the real generated code (one level observed per session, at
-its own level budget so budget never throttles what's measured, `CodecPolicy::SMALLEST` as `std` uses, batch 32):
+The [motor demo](../examples/motor_demo.md) has every `Foc` property and `Control`'s 13 measured values
+`+observe+batched`. The numbers below come from the same demo with the full simulator of the
+[motor_sim](https://github.com/vhrdtech/motor_sim) repository, measured through the real generated code (one level
+observed per session, at its own level budget so budget never throttles what's measured, `CodecPolicy::SMALLEST` as
+`std` uses, batch 32):
 
 | | `foc` (21 properties) | `control` (13 measured) |
 |---|---|---|
@@ -268,7 +270,7 @@ and the gain above for what it looks like once they are.
 
 Adding or removing `batched`/`batched(untimed)` on a stream, or switching between timed and untimed, changes its
 item type on the wire (one `Series<Timed<T>>` or `Series<T>` per event instead of one `T`) - a break of the API
-crate, same as any other item-type change; see [evolution rules: API](../evolution/rules.md#api). Making a property
+crate, same as any other item-type change; see [evolution rules: API](../evolution/rules_api.md#adding-and-removing-resources). Making a property
 `+batched` or not changes its observe slot (a `Batched<T>` instead of a `T`): a break too. The times of a level's
 samples travel in the `PropertyUpdate` event (`sample_times`), not in a slot, so adding resources to such a level
 follows the usual rules. The batch size (`N`) is the device's own and isn't in the API at all, so changing it is

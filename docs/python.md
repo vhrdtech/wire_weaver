@@ -79,7 +79,7 @@ dev.disconnect()                               # or `with ww.connect(...) as dev
 | `websocket_url="ws://127.0.0.1:8080/ww"`     | the device at that WebSocket address, such as one simulated on this PC; the USB filters above don't apply |
 | `hub_device="usb:c0de:cafe:0042"`             | a device key straight through the ww hub, skipping enumeration and the filters above |
 | `timeout`                                     | default request timeout in seconds                                       |
-| `api`                                         | API from [`load_api()`](python_advanced.md#api-from-source-offline-use), for a device with introspection disabled |
+| `api`                                         | API from [`load_api()`](advanced/python_offline.md#loading-an-api-from-its-source), for a device with introspection disabled |
 
 The introspection data is cached in `~/.wire_weaver/`, so reconnecting to a device with the same API is quick.
 Definitions the device leaves out are put back from the snapshots, or from the
@@ -90,7 +90,7 @@ Without `rtt_elf`, RTT attaching scans the target RAM for the control block, see
 `connect()` goes through the ww hub when it already holds the device or `WW_HUB`/the open counter say so, the
 wheel's `python -m wire_weaver.hub` serving it when no other one is found; `wire_weaver.hub()` is a client of the
 hub itself. A notebook kernel restart then reconnects in no time with the device still open — see
-[Python and notebooks](transport/hub.md#python-and-notebooks-tool-18).
+[Python and notebooks](advanced/hub_python.md).
 
 ## Using the API
 
@@ -189,8 +189,8 @@ log.track("sensor_0").to_pandas()
 
 ## More
 
-- [Counted and reliable streams](python_advanced.md#counted-and-reliable-streams): positions, gaps, resuming from a cursor
-- [Observing](python_advanced.md#observing) a trait level's properties as a group
-- [API from source, offline use](python_advanced.md#api-from-source-offline-use): a device without introspection,
+- [Counted and reliable streams](advanced/python_streams.md): positions, gaps, resuming from a cursor
+- [Observing](advanced/python_observing.md) a trait level's properties as a group
+- [API from source, offline use](advanced/python_offline.md#loading-an-api-from-its-source): a device without introspection,
   encoding and decoding without a device
-- [Not supported yet](python_advanced.md#not-supported-yet)
+- [Not supported yet](advanced/python_offline.md#not-supported-yet)

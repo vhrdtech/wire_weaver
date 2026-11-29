@@ -4,9 +4,45 @@ level: advanced
 
 # Command reference
 
-Every `ww` command with its options. Start with the [command line tool](cli.md) page: installation, the first
-session with a device, and the device selection flags all commands share. `ww help <command>` or
-`ww <command> --help` prints the options of the installed version.
+Every `ww` command with its options. [From the command line](basic/command_line.md) installs `ww` and runs its
+first commands, and [Choosing a device](advanced/choosing_a_device.md) describes the flags that the commands share.
+`ww help <command>` or `ww <command> --help` prints the options of the installed version.
+
+## Where `ww` comes from
+
+The `ww` program lives in the [vhrdtech/ww_tools](https://github.com/vhrdtech/ww_tools) repository, with its recipes.
+It links the generic commands, the commands of the standard library (`ww_std_cli`), `ww logring` and `ww chunky`.
+The wire_weaver repository holds the library of the generic commands, `wire_weaver_cli`. In a checkout of it,
+`cargo ww <args>` runs the generic commands only, which is useful when you change that library.
+
+!!! note "Linux permissions"
+    Listing devices works without any setup. Opening one, as `introspect` or `info` does, needs read and write access
+    to its file under `/dev/bus/usb`, usually granted to your user with a udev rule. See [USB](basic/usb.md#limits).
+
+## Commands at a glance
+
+| Command                                  | Needs a device      | What it does                                                        |
+|------------------------------------------|---------------------|---------------------------------------------------------------------|
+| [`ww list`](#ww-list)                    | no (not opened)     | Lists the connected devices that fit the device selection           |
+| [`ww introspect`](#ww-introspect)        | yes                 | Prints the device's resource tree from its introspection data       |
+| [`ww call`](#ww-call)                    | yes                 | Calls a method, reads a property or writes one                      |
+| [`ww api`](#ww-api)                      | no                  | Works from an API crate's source: tree, AST, server scaffold, snapshots |
+| [`ww observe`](#ww-observe)              | yes                 | Observes the `+observe` properties of a trait level                 |
+| [`ww explain`](#ww-explain)              | no                  | Shows which bits of a buffer hold which value                       |
+| [`ww usb-loopback`](#ww-usb-loopback)    | yes, any API        | Runs link loopback and throughput tests                             |
+| [`ww dfu`](#ww-dfu)                      | yes, any API        | Updates firmware through the `ww_dfu` traits                        |
+| [`ww dfu rp`](#ww-dfu-rp)                | a boot ROM          | RP2040 and RP2350 in BOOTSEL mode: list, flash, reboot              |
+| [`ww dfu stm32`](#ww-dfu-stm32)          | a boot ROM          | The STM32 system bootloader: list, layout, flash, read, erase       |
+| [`ww counters`](#ww-counters)            | yes, any API        | Reads, watches and resets the device's counters                     |
+| [`ww sync`](#ww-sync)                    | yes, with `Clock`   | Keeps the clocks of several devices on the host's time              |
+| [`ww hub`](#ww-hub)                      | no                  | Shows and steers the hub, and says who holds a device               |
+| [`ww info`](#ww-info)                    | yes, any API        | Shows what the device is: firmware, board, ids, label, last reset   |
+| [`ww report`](#ww-report)                | yes, any API        | Writes a bug report: information, counters, stored log, crash       |
+| [`ww board`](#ww-board)                  | yes, with `BoardInfo` | Records the rework done on a board                                |
+| [`ww pins`](#ww-pins)                    | yes, with `PinDiag` | Tests pins for shorts and pulls                                     |
+| [`ww elf`](#ww-elf)                      | no                  | Keeps the directory of firmware ELF files                           |
+| [`ww settings`](#ww-settings)            | no                  | Decodes a flash dump of a settings store                            |
+| [`ww config`](#ww-config)                | no                  | Shows or saves the device selection of a project's `ww.toml`        |
 
 ## `ww list`
 
@@ -25,7 +61,7 @@ usb 003-1 c0de:cafe  WireWeaver Generic  09000F000251313438333634  all_gpio_api@
   show it without connecting; `ww info` does, once the link is set up.
 - `LABEL`: user label set by the firmware, if any.
 
-Only devices matching the [device selection](cli.md#device-selection) are shown, so `ww list` is also the way to check
+Only devices matching the [device selection](advanced/choosing_a_device.md#the-filters) are shown, so `ww list` is also the way to check
 what a set of filters (or a `ww.toml`) selects. When some of the filters come from `ww.toml`, a note saying so is
 printed to stderr.
 
@@ -33,7 +69,7 @@ printed to stderr.
 |---------------|---------------------------------------------------------------------------|
 | `-a`, `--all` | Also list USB devices not reporting a WireWeaver API id                   |
 | `--plain`     | One device per line with `key=value` fields, without table formatting     |
-| `--probes`    | List debug probes for [`--rtt`](cli.md#through-a-debug-probe-rtt) instead, with who holds each (also when `--rtt` is given) |
+| `--probes`    | List debug probes for [`--rtt`](advanced/other_connections.md#through-a-debug-probe) instead, with who holds each (also when `--rtt` is given) |
 
 ```
 $ ww list --plain
@@ -90,7 +126,7 @@ The values of [`const` items](api/properties.md#const-items) outside of arrays o
 and shown after their type, `const property SERIAL: String = "E661A410"` (byte vectors as hex, struct and enum names
 left out); `--no-values` skips the reads.
 
-An [`exact_units::Fixed`](std_library/units_in_tools.md#fixed-in-clients) shows what its numbers are in
+An [`exact_units::Fixed`](std_library/units_in_tools.md#a-fixed-in-ww) shows what its numbers are in
 and its bounds after the type, `rw property window: Fixed<Second, Milli, u16, Range<1, 5000>> [ms, 1..=5000]`, and its
 values with their unit, exactly as stored (`1730000000000000 µs`, `4 KiB`); indices and sequence numbers show what they
 count (`#3 (Sample)`, `seq 41 (Frame)`). `ww observe`, `ww stream` and `ww explain` print values the same way.
@@ -157,7 +193,7 @@ options, so pass the same ones the `ww_codegen!` call uses:
 | `--use-async`              |                 | Async handlers                                                              |
 | `--handler-model <M>`      |                 | With `--use-async`: which handlers are `async fn`, the rest plain `fn`, see [sync and async handlers](api/handlers.md) |
 | `--receiver-model <M>`     |                 | Which items run side by side through `&self` handlers, the rest `&mut self`, see [shared and exclusive handlers](api/handlers.md#shared-and-exclusive-handlers) |
-| `--alloc`                  |                 | Handlers for `no_alloc = false`, taking and returning owned types (`String` instead of `&str`, see [the ww hub](transport/hub.md#servers-on-std-no_alloc-false)) |
+| `--alloc`                  |                 | Handlers for `no_alloc = false`, taking and returning owned types (`String` instead of `&str`, see [the ww hub](advanced/hub_sharing.md#servers-on-a-pc)) |
 | `--method-model <M>`       | `_=immediate`   | As `method_model` in `ww_codegen!`, see [methods](api/methods.md)           |
 | `--property-model <M>`     | `_=get_set`     | As `property_model`, see [properties](api/properties.md)                    |
 | `--const-model <M>`        |                 | `BOARD=fn` and the like: `const` items fixed at boot or link time, see [const items](api/properties.md#const-items) |
@@ -213,10 +249,10 @@ path; refused on a wire break unless `--accept-breaking`. See
 or re-exported from a module with `pub use` (each known by its path and name, `units::Volt`) into `<path>/api_snapshots/<crate>_<major>_<minor>_<patch>.ron`, for example
 `ww_gpio/api_snapshots/ww_gpio_0_1_0.ron` (in ww_stdlib). Commit the snapshot and never change it afterward.
 A crate with several API roots (a `[package.metadata.wire_weaver.roots]` table, [several lines in one
-crate](evolution/versions.md#several-lines-in-one-crate)) gets a snapshot per root instead,
+crate](evolution/multi_line_host.md#several-lines-in-one-crate)) gets a snapshot per root instead,
 `<path>/api_snapshots/<crate>_<major>_<minor>_<patch>.<module path>.<Trait>@w<line>.<revision>.ron`
 (`multi_root_api_0_1_0.wire_v2.Thermo@w2.1.ron`): the root and what it reaches, saved only when the root changed
-([Several API roots in one crate](evolution/checker_tool.md#several-api-roots-in-one-crate)).
+([Several API roots in one crate](evolution/checking_every_commit.md#a-crate-with-several-roots)).
 It is a regular API bundle in RON: the root is named after the crate and has one nested trait resource per trait,
 definitions from this crate are included, and traits and types from other crates are only referenced by crate
 version, path and name, and signature. Save a snapshot of each of those crates too.
@@ -258,9 +294,9 @@ snapshot and fails if the version is not bumped enough for what changed (breakin
 compatible position for anything else, doc comments included), naming the rule each breaking change breaks; with
 `--strict` a crate without a snapshot fails too. A crate with several API roots is checked root by root, each
 against its own latest snapshot, and `ww api save` records a root removed from the `roots` table ([checking each
-root](evolution/checker_tool.md#checking-each-root)). An API crate runs the same check from its own test, see
-[checking at every commit](evolution/checker_tool.md#checking-at-every-commit). `ww api diff <path>` compares the same versions and
-lists every change, doc comments included, see [listing all changes](evolution/checker_tool.md#listing-all-changes).
+root](evolution/checking_every_commit.md#a-crate-with-several-roots)). An API crate runs the same check from its own test, see
+[checking at every commit](evolution/checking_every_commit.md). `ww api diff <path>` compares the same versions and
+lists every change, doc comments included, see [listing all changes](evolution/checker_tool.md#listing-every-change).
 
 Current limitations, same as for codegen: traits are only found in `src/lib.rs`, a dependency reached through another
 crate's re-export is only resolved for the ones `wire_weaver` re-exports (`ww_version`, `shrink_wrap`), and crates
@@ -269,7 +305,7 @@ with a workspace-inherited version can't be loaded.
 ## `ww observe`
 
 Observes a trait level's `+observe` properties ([Observing properties](api/observing.md)) from introspection
-alone, no generated code needed (TOOL-11, the same dynamic client [Python](python_advanced.md#observing) uses):
+alone, no generated code needed (TOOL-11, the same dynamic client [Python](advanced/python_observing.md) uses):
 
 ```
 $ ww observe motor --rate 10
@@ -350,7 +386,7 @@ Literals take the type of their field: `5` is a `u16`, a `ub3` or an `f32` as th
 range is an error naming the field (`argument a: 200 is out of range for ub7`). Struct literals (`Name { a: 1 }`,
 `..Default::default()` for the rest), enum variants (`Mode::Fast` or `Fast`), `Some`/`None`, `Ok`/`Err`, tuples,
 arrays (`[0; 4]`, `vec![..]`, `b"bytes"`, `0xa102` for bytes), ranges and negative numbers work. The values `ww`
-prints (`ww introspect`, `ww observe`) are written the same way and can be pasted back; quantities go in `q!(..)`: `q!(3300 mV)`, `q!(1.2e-4 N*m/(rad/s))` (`*` for `·`, `u` for `µ`, a string for other symbols: `q!("20 °C")`), and a plain number is in the unit itself. Into an [`exact_units::Fixed`](std_library/units_in_tools.md#fixed-in-clients) a quantity converts exactly into its scale and number type (`q!(5 ms)` into `Fixed<Second, Micro, u64>` is 5000) or is an error naming the type (`not a whole number of µs`, `70000 is out of range for u16`, `6000 is out of 1..=5000`); a plain number there is the stored number, as are an index's and a sequence number's (an `IndexFrom1` refuses 0).
+prints (`ww introspect`, `ww observe`) are written the same way and can be pasted back; quantities go in `q!(..)`: `q!(3300 mV)`, `q!(1.2e-4 N*m/(rad/s))` (`*` for `·`, `u` for `µ`, a string for other symbols: `q!("20 °C")`), and a plain number is in the unit itself. Into an [`exact_units::Fixed`](std_library/units_in_tools.md#a-fixed-in-ww) a quantity converts exactly into its scale and number type (`q!(5 ms)` into `Fixed<Second, Micro, u64>` is 5000) or is an error naming the type (`not a whole number of µs`, `70000 is out of range for u16`, `6000 is out of 1..=5000`); a plain number there is the stored number, as are an index's and a sequence number's (an `IndexFrom1` refuses 0).
 
 A whole message as it goes over the link, envelope and payload: `ww explain request HEX` for a request,
 `ww explain event HEX` for an event (`--for PATH` names the method or property it answers; a stream's data names its
@@ -396,7 +432,7 @@ Checks the link to the selected device in three stages, each with a progress bar
 3. `rx_speed`: device → host, the device answers each request with 64 messages (at most 2 requests in
    flight); gaps in their numbering are lost.
 
-The device's link layer answers (`Loopback` in [ww_link](transport/ww_link.md)), so this works with any device,
+The device's link layer answers (`Loopback` in [ww_link](advanced/link_layer.md)), so this works with any device,
 whatever its API, without downloading its introspection. The command exits with an error when anything was lost or
 corrupted, or when the device stopped answering (3 timeouts in a row). The numbers above are defaults of the tuning
 options in the table below (`--help` lists them under "Test tuning"), e.g. for a slow transport or a device with
@@ -437,8 +473,8 @@ blinky_api@0.1.0 reboots into the updater
 | `confirm`                    |           | `BootControl::confirm`: keep the trial image (the firmware normally does this itself after its self-test) |
 | `revert`                     |           | `BootControl::revert`: give up the trial image (the old one runs after the next reset), or withdraw a staged one |
 
-When a [ww hub](transport/hub.md) serves the device to other programs too, `reboot`, `flash`, `confirm` and `revert`
-take it whole while they run ([exclusive access](transport/hub.md#the-whole-device-exclusive-access-and-lending-srv-32)):
+When a [ww hub](advanced/hub_sharing.md) serves the device to other programs too, `reboot`, `flash`, `confirm` and `revert`
+take it whole while they run ([exclusive access](advanced/hub_claims.md#the-whole-device)):
 other programs' calls and writes are refused naming `ww dfu`, and the hub doesn't steer the device's clock. `flash`
 keeps it across the device's reset into the trial.
 
@@ -521,7 +557,7 @@ is taken by its `PT_LOAD` segments' physical (flash) address; a segment that isn
 an error.
 
 `--serial` selects the device as for other commands; part of it is enough when only one matches, `--wait` and
-`--follow` need the full one. See [following a reboot](transport/follow_reboot.md).
+`--follow` need the full one. See [following a reboot](advanced/follow_reboot.md).
 
 #### Checking the board's reworks
 
@@ -585,7 +621,7 @@ ww dfu stm32 erase --sectors 3..=5 -s 3A0B        # sectors by index (A..B exclu
 ```
 
 All options, and what the firmware does before the reboot:
-[STM32 system bootloader](transport/follow_reboot.md#stm32-system-bootloader-rom-dfu). `flash` checks the board's
+[STM32 system bootloader](advanced/follow_reboot.md#stm32-system-bootloader). `flash` checks the board's
 reworks against the image in the bootloader first, with the same `--allow-unknown-reworks`, `--yes` and `--board` as
 [`ww dfu rp flash`](#checking-the-boards-reworks).
 
@@ -654,7 +690,7 @@ or falls out and when all of them are within, and the table once at the end:
 Until `q`, Ctrl+C or `--duration`; the last view stays on screen. Without a hub nothing steers the devices after
 that: they go on in holdover from their last steer point (`ww sync` says so when it starts and when it stops).
 
-With a [ww hub](transport/hub.md#clock-sync-in-the-hub-srv-31) running, the hub is the steerer: `ww sync` opens each
+With a [ww hub](advanced/hub_clock_sync.md) running, the hub is the steerer: `ww sync` opens each
 device through the hub (which then steers it), shows the hub's steering from its `sync().stats()` stream, and never
 steers itself, so there is never a second steerer on the PC. `--poll-ms` and `--steer-ms` are then the hub's own
 pace; after Ctrl+C the hub keeps steering the devices for its sync linger (30 min). Without a hub, or with
@@ -694,7 +730,7 @@ The device selection flags (`--product`, `--api`, ...) narrow which devices `DEV
 
 ## `ww hub`
 
-Looks at and steers the per-user [ww hub](transport/hub.md#the-ww-hub-command-tool-17) (TOOL-17): the process that
+Looks at and steers the per-user [ww hub](advanced/hub_reaching.md#the-ww-hub-command) (TOOL-17): the process that
 holds devices and serves every program, and the question "who has my device?" for any device, hub or not.
 
 ```
@@ -722,7 +758,7 @@ usb:c0de:cafe:344533413431      B135 USB-FDCAN  held by pw (pid 4690, direct)  0
 | `stop`                  | Stop the hub and wait until it is gone; says so when none runs                                       |
 | `who [DEVICE]`          | Every device and who holds it: the hub, a ww program using it directly (from its lock file), or on Linux any other program (from `/proc`); `DEVICE` is a key, serial, label or product. With a hub running, the programs connected to it follow |
 | `keep [DURATION]`       | Keep the hub up without programs, for a bench: `30m`, `2h`, `1d`, plain seconds, `forever` (the default) or `off` for the idle timeout again; needs a running hub |
-| `lend DEVICE -- CMD`    | Lend the device to a program that isn't a WireWeaver one (probe-rs, dfu-util): the hub closes it, runs `CMD`, opens it again after; Ctrl+C reaches `CMD`, its exit code is `ww`'s. Without a hub `CMD` just runs ([more](transport/hub.md#the-whole-device-exclusive-access-and-lending-srv-32)) |
+| `lend DEVICE -- CMD`    | Lend the device to a program that isn't a WireWeaver one (probe-rs, dfu-util): the hub closes it, runs `CMD`, opens it again after; Ctrl+C reaches `CMD`, its exit code is `ww`'s. Without a hub `CMD` just runs ([more](advanced/hub_claims.md#lending-to-another-program)) |
 
 `ww list` asks a running hub instead of USB: the same columns plus `STATE` (`free`, `open (hub)`, `held by <program>
 (pid ..)`), so a device somebody holds shows up too. `--direct` enumerates USB anyway; device selection flags and
@@ -757,7 +793,7 @@ Last reset Panic, crash data 2 boots old, boot 3 since cleared, ran 2.5 s
 ```
 
 `API`'s crate version is for display; `wire w2.3` ([`WireVersion`](std_library/ww_version.md)) is what link setup and `#[since]` decide on. `Hello` is the per-layer generations ([framer, link, shrink_wrap,
-API model](transport/ww_link.md#the-frozen-hello)) this connection agreed on; a device without a wire version omits
+API model](advanced/link_sessions.md#the-hello)) this connection agreed on; a device without a wire version omits
 the `(wire ..)` part.
 
 | Option            | Default | Description                                                                          |
@@ -960,7 +996,7 @@ A device without `PinDiag` but with [`ww_gpio`](std_library/ww_gpio.md) banks is
 every bank (arrays by their valid indices) is a point, named as its capabilities name it or by bank and index
 (`PA3`), with the bank as its group. A pin's mode and pull are saved when it is first set and put back on release;
 the device's GPIO has no board rules, so nothing stops a drive the board can't take: that is what `PinDiag` is for.
-Both work over whatever link `ww` connects through: USB, UDP, WebSocket, or RTT through a debug probe ([`--rtt CHIP`](cli.md#through-a-debug-probe-rtt)), as on the Nucleo-64 boards, whose only USB is the ST-LINK.
+Both work over whatever link `ww` connects through: USB, UDP, WebSocket, or RTT through a debug probe ([`--rtt CHIP`](advanced/other_connections.md#through-a-debug-probe)), as on the Nucleo-64 boards, whose only USB is the ST-LINK.
 
 The preset is a board description of boardmap (embedded_bedrock's `bedrock_board`), read as it is: from it `ww`
 takes `[board] name` and `geometry`, the connectors of `[[view.connector]]` (`ref`, `label`), `[aliases]` and
@@ -1045,7 +1081,7 @@ with an error saying so. Until then write the rule by hand, see [USB](transport/
 
 ## `ww config`
 
-Manages the [project config file](cli.md#project-config-wwtoml):
+Manages the [project config file](advanced/ww_toml.md):
 
 ```sh
 ww config save --api blinky_api@^0.1 --serial 4B333720  # write flags into ww.toml (comments are kept)

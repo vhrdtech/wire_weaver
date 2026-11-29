@@ -57,7 +57,11 @@ handler with its exact signature, so a new method's handler starts from a stub t
 The figure follows one call of `set_led(true)` from the host program to the handler and back. Nothing on the way
 needs code of yours except the handler.
 
-![The host's client encodes set_led(true) into a request; the transport carries it; the device's server decodes the argument and calls the handler; the return value goes back the same way](../assets/call_path.svg)
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/call_path.svg"
+<figcaption>One call of <code>set_led(true)</code> and its reply. Only the host program and the handler are your
+code; the client and the server are generated from the API trait. The numbers are the steps below.</figcaption>
+</figure>
 
 1. The client encodes the argument `true` and a request that names the method, and sends it.
 2. The [[transport]], WebSocket here and USB on a board, carries the bytes to the device.

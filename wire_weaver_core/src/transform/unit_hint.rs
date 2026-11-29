@@ -1,7 +1,7 @@
 //! TOOL-22: a plain integer field, argument or property whose name ends in a known unit suffix (`_us`, `_ms`,
 //! `_ns`, `_s`, `_hz`, `_khz`, `_ppb`, `_ppm`, `_bytes`, `_bits`, `_kib`, ambiguous `_kb`/`_mb`/`_gb`, ...), is named after a unit alone
 //! (`bytes`, `bits`), reads as a per-second rate (`_kib_s`, `_b_s`, ...) or whose doc comment says what it counts
-//! ("in bytes", "in tenths of a percent") notes the `exact_units::Fixed<U, P, T>` it could become: a note, never an
+//! ("in bytes", "in tenths of a percent") notes the `ww_si::Fixed<U, P, T>` it could become: a note, never an
 //! error, found by [suggest] while the crate walker (`load_crate`/`load`) runs, and silenced per item with
 //! `#[no_unit_hint]` (bare on a struct/enum field, bare or naming arguments `#[no_unit_hint(a, b)]` on a trait
 //! method, bare on a `property!`/`stream!`/`sink!`/`ww_impl!` item).
@@ -21,7 +21,7 @@ pub struct UnitHint {
     pub item: String,
     /// The plain Rust type found, e.g. `u64` or `Option<UVlq64>`.
     pub ty: String,
-    /// What it could become, e.g. `exact_units::Fixed<Second, Micro, u64>` (`exact_units::Micros<u64>`).
+    /// What it could become, e.g. `ww_si::Fixed<Second, Micro, u64>` (`ww_si::Micros<u64>`).
     pub suggestion: String,
     /// The name without its unit suffix, e.g. `shared`; the same as the field's own name when nothing about it
     /// changes (a bare unit name, or a hint read from the doc comment rather than the name).
@@ -63,8 +63,8 @@ impl std::fmt::Display for UnreasonedSilence {
     }
 }
 
-/// `(suffix, unit, prefix, alias)`, `exact_units::units::{unit}` and `exact_units::prefix::{prefix}`; `alias` is
-/// the matching `exact_units` alias, if there is one. Checked after [RATE_SUFFIXES], so a rate's own `_s` is read
+/// `(suffix, unit, prefix, alias)`, `ww_si::units::{unit}` and `ww_si::prefix::{prefix}`; `alias` is
+/// the matching `ww_si` alias, if there is one. Checked after [RATE_SUFFIXES], so a rate's own `_s` is read
 /// as a per-second rate, not these seconds.
 const SUFFIXES: &[(&str, &str, &str, Option<&str>)] = &[
     ("_khz", "Hertz", "Kilo", None),
@@ -80,7 +80,7 @@ const SUFFIXES: &[(&str, &str, &str, Option<&str>)] = &[
     ("_s", "Second", "One", None),
 ];
 
-/// `(suffix, unit, prefix)`: a per-something-per-second rate, read as `exact_units::Fixed<Per<{unit}, Second>, ..>`
+/// `(suffix, unit, prefix)`: a per-something-per-second rate, read as `ww_si::Fixed<Per<{unit}, Second>, ..>`
 /// rather than as plain seconds (TOOL-22 gap: `write_kib_s` was hinted as `Second`, the `_kib` lost).
 const RATE_SUFFIXES: &[(&str, &str, &str)] = &[
     ("_kib_s", "Byte", "Kibi"),
@@ -145,7 +145,7 @@ struct Shape {
     optional: bool,
 }
 
-/// `item` (a path for messages, e.g. `MyStruct::shared_us`) suggested as an `exact_units::Fixed`, if `name` or
+/// `item` (a path for messages, e.g. `MyStruct::shared_us`) suggested as a `ww_si::Fixed`, if `name` or
 /// `docs` (the item's own doc comment, outer to inner) says what it is and `ty` is a bare integer, a `shrink_wrap`
 /// variable-length integer, or an `Option` of either (not already a `Fixed`, `Quantity` or other wrapper).
 pub(crate) fn suggest(item: &str, name: &str, ty: &Type, docs: &[String]) -> Option<UnitHint> {
@@ -214,10 +214,10 @@ fn build_hint(
     alias: Option<&str>,
 ) -> UnitHint {
     let int_name = shape.int_name;
-    let main = format!("exact_units::Fixed<{unit}, {prefix}, {int_name}>");
+    let main = format!("ww_si::Fixed<{unit}, {prefix}, {int_name}>");
     let suggestion = match alias {
         Some(alias) => {
-            let aliased = format!("exact_units::{alias}<{int_name}>");
+            let aliased = format!("ww_si::{alias}<{int_name}>");
             format!(
                 "{} ({})",
                 wrap_optional(shape.optional, &main),
@@ -493,11 +493,8 @@ mod tests {
         let ty: Type = parse_quote!(Option<u32>);
         let hint = suggest("S::timeout_ms", "timeout_ms", &ty, &[]).unwrap();
         assert_eq!(hint.ty, "Option<u32>");
-        assert!(hint.suggestion.starts_with("Option<exact_units::Fixed"));
-        assert!(
-            hint.suggestion
-                .contains("(Option<exact_units::Millis<u32>>)")
-        );
+        assert!(hint.suggestion.starts_with("Option<ww_si::Fixed"));
+        assert!(hint.suggestion.contains("(Option<ww_si::Millis<u32>>)"));
     }
 
     #[test]

@@ -251,6 +251,6 @@ the start marker doesn't: it assumes the start marker clears first, which a sect
 ## Evolution
 
 The rules for changing a settings struct between firmware versions are in
-[evolution rules](../evolution/rules.md#settings-stored-on-a-device). In short: add fields at new slots (also in gaps),
+[evolution rules](../evolution/rules_settings.md). In short: add fields at new slots (also in gaps),
 retire removed ones, never change a slot's type except by that type's own rules, and know that changing a default
 changes the value of every device that never set the field.

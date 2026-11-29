@@ -1,0 +1,2 @@
+$ ww --probe 066D info
+Error: probe=066D (--probe) needs rtt: pass --rtt CHIP to connect through a debug probe

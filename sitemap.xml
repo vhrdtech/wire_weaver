@@ -7,10 +7,19 @@
         <loc>https://ww.vhrd.tech/advanced/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/call_context/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/choosing_a_device/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/device_time/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/follow_reboot/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/forwarding/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/framer/</loc>
@@ -40,16 +49,91 @@
         <loc>https://ww.vhrd.tech/advanced/hub_tunnels/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/in_process/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/in_process_levels/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/link_layer/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/link_sessions/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/module_checks/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/module_cost/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/module_slot/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/modules/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/mount_access/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/mount_clients/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/mount_server/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/mounts/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/other_connections/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/pc_service/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/python_observing/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/python_offline/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/python_streams/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/serve_not_send/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/serve_trait/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/service_access/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/service_listeners/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/service_local_socket/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/service_pushing/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/service_requests/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/service_udp_calloop/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/tap/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/usb_inside/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/wasm_slot/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/ww_toml/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/addressing/</loc>
@@ -79,9 +163,6 @@
         <loc>https://ww.vhrd.tech/api/handlers/</loc>
       </url>
       <url>
-        <loc>https://ww.vhrd.tech/api/host_server/</loc>
-      </url>
-      <url>
         <loc>https://ww.vhrd.tech/api/introspection/</loc>
       </url>
       <url>
@@ -91,16 +172,10 @@
         <loc>https://ww.vhrd.tech/api/large_messages/</loc>
       </url>
       <url>
-        <loc>https://ww.vhrd.tech/api/local_trait/</loc>
-      </url>
-      <url>
         <loc>https://ww.vhrd.tech/api/metadata/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/methods/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/api/mounts/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/multi_requests/</loc>
@@ -259,9 +334,6 @@
         <loc>https://ww.vhrd.tech/c/</loc>
       </url>
       <url>
-        <loc>https://ww.vhrd.tech/cli/</loc>
-      </url>
-      <url>
         <loc>https://ww.vhrd.tech/cli_reference/</loc>
       </url>
       <url>
@@ -371,9 +443,6 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/python/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/python_advanced/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/reference/</loc>

@@ -1,0 +1,5 @@
+$ python offline.py
+2c01
+7206
+1650 mV
+3

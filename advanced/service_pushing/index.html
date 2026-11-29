@@ -12,37 +12,37 @@
         <meta name="author" content="Roman Isaikin">
       
       
-        <link rel="canonical" href="https://ww.vhrd.tech/cli/">
+        <link rel="canonical" href="https://ww.vhrd.tech/advanced/service_pushing/">
       
       
       
-        <link rel="prev" href="../std_library/bus_slave/">
+        <link rel="prev" href="../service_requests/">
       
       
-        <link rel="next" href="../python_advanced/">
+        <link rel="next" href="../serve_trait/">
       
       
         
       
       
-      <link rel="icon" href="../assets/wire_weaver_favicon.svg">
+      <link rel="icon" href="../../assets/wire_weaver_favicon.svg">
       <meta name="generator" content="zensical-0.1.2">
     
     
       
-        <title>Command line tool in depth - WireWeaver</title>
+        <title>Sending without being asked - WireWeaver</title>
       
     
     
       
         
       
-      <link rel="stylesheet" href="../assets/stylesheets/modern/main.ebb7f775.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.ebb7f775.min.css">
       
         
           
         
-        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.b60ce83d.min.css">
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
       
       
 
@@ -61,17 +61,17 @@
       
     
     
-      <link rel="stylesheet" href="../stylesheets/vhrd.css">
+      <link rel="stylesheet" href="../../stylesheets/vhrd.css">
     
-      <link rel="stylesheet" href="../stylesheets/ww_highlight.css">
+      <link rel="stylesheet" href="../../stylesheets/ww_highlight.css">
     
-      <link rel="stylesheet" href="../stylesheets/vz-refs.css">
+      <link rel="stylesheet" href="../../stylesheets/vz-refs.css">
     
-      <link rel="stylesheet" href="../stylesheets/vz-code.css">
+      <link rel="stylesheet" href="../../stylesheets/vz-code.css">
     
-      <link rel="stylesheet" href="../stylesheets/vz-figures.css">
+      <link rel="stylesheet" href="../../stylesheets/vz-figures.css">
     
-    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
 
@@ -107,9 +107,9 @@
 
 <header class="md-header" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="./.." title="WireWeaver" class="md-header__button md-logo" aria-label="WireWeaver" data-md-component="logo">
+    <a href="../.." title="WireWeaver" class="md-header__button md-logo" aria-label="WireWeaver" data-md-component="logo">
       
-  <img src="../assets/wire_weaver_icon_small.svg" alt="WireWeaver">
+  <img src="../../assets/wire_weaver_icon_small.svg" alt="WireWeaver">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -127,7 +127,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Command line tool in depth
+              Sending without being asked
             
           </span>
         </div>
@@ -241,7 +241,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="./.." class="md-tabs__link">
+        <a href="../.." class="md-tabs__link">
           
   
   Introduction
@@ -287,7 +287,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../basic/" class="md-tabs__link">
+        <a href="../../basic/" class="md-tabs__link">
           
   
   Basic
@@ -339,7 +339,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../advanced/" class="md-tabs__link">
+        <a href="../" class="md-tabs__link">
           
   
   Advanced
@@ -375,7 +375,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../nomicon/" class="md-tabs__link">
+        <a href="../../nomicon/" class="md-tabs__link">
           
   
   Nomicon
@@ -423,7 +423,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../reference/" class="md-tabs__link">
+        <a href="../../reference/" class="md-tabs__link">
           
   
   Reference
@@ -449,7 +449,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../articles/series/" class="md-tabs__link">
+        <a href="../../articles/series/" class="md-tabs__link">
           
   
   Articles
@@ -482,9 +482,9 @@
 
 <nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="./.." title="WireWeaver" class="md-nav__button md-logo" aria-label="WireWeaver" data-md-component="logo">
+    <a href="../.." title="WireWeaver" class="md-nav__button md-logo" aria-label="WireWeaver" data-md-component="logo">
       
-  <img src="../assets/wire_weaver_icon_small.svg" alt="WireWeaver">
+  <img src="../../assets/wire_weaver_icon_small.svg" alt="WireWeaver">
 
     </a>
     WireWeaver
@@ -542,7 +542,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="./.." class="md-nav__link ">
+            <a href="../.." class="md-nav__link ">
               
   
   
@@ -587,7 +587,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../intro/what_it_does/" class="md-nav__link">
+      <a href="../../intro/what_it_does/" class="md-nav__link">
         
   
   
@@ -614,7 +614,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../intro/first_look/" class="md-nav__link">
+      <a href="../../intro/first_look/" class="md-nav__link">
         
   
   
@@ -641,7 +641,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../intro/wire_format/" class="md-nav__link">
+      <a href="../../intro/wire_format/" class="md-nav__link">
         
   
   
@@ -668,7 +668,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../intro/reading/" class="md-nav__link">
+      <a href="../../intro/reading/" class="md-nav__link">
         
   
   
@@ -744,7 +744,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../basic/" class="md-nav__link ">
+            <a href="../../basic/" class="md-nav__link ">
               
   
   
@@ -850,7 +850,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/types_on_the_wire/" class="md-nav__link">
+      <a href="../../basic/types_on_the_wire/" class="md-nav__link">
         
   
   
@@ -877,7 +877,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/borrowed_and_owned/" class="md-nav__link">
+      <a href="../../basic/borrowed_and_owned/" class="md-nav__link">
         
   
   
@@ -904,7 +904,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/built_in_types/" class="md-nav__link">
+      <a href="../../basic/built_in_types/" class="md-nav__link">
         
   
   
@@ -931,7 +931,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/structs_and_enums/" class="md-nav__link">
+      <a href="../../basic/structs_and_enums/" class="md-nav__link">
         
   
   
@@ -958,7 +958,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/types_that_change/" class="md-nav__link">
+      <a href="../../basic/types_that_change/" class="md-nav__link">
         
   
   
@@ -1063,7 +1063,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/first_device/" class="md-nav__link">
+      <a href="../../basic/first_device/" class="md-nav__link">
         
   
   
@@ -1090,7 +1090,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/methods/" class="md-nav__link">
+      <a href="../../basic/methods/" class="md-nav__link">
         
   
   
@@ -1117,7 +1117,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/board/" class="md-nav__link">
+      <a href="../../basic/board/" class="md-nav__link">
         
   
   
@@ -1144,7 +1144,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/pico2/" class="md-nav__link">
+      <a href="../../basic/pico2/" class="md-nav__link">
         
   
   
@@ -1171,7 +1171,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/command_line/" class="md-nav__link">
+      <a href="../../basic/command_line/" class="md-nav__link">
         
   
   
@@ -1198,7 +1198,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/python/" class="md-nav__link">
+      <a href="../../basic/python/" class="md-nav__link">
         
   
   
@@ -1225,7 +1225,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/overview/" class="md-nav__link">
+      <a href="../../api/overview/" class="md-nav__link">
         
   
   
@@ -1252,7 +1252,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/folder_structure/" class="md-nav__link">
+      <a href="../../api/folder_structure/" class="md-nav__link">
         
   
   
@@ -1343,7 +1343,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../python/" class="md-nav__link">
+      <a href="../../python/" class="md-nav__link">
         
   
   
@@ -1444,7 +1444,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/units/" class="md-nav__link">
+      <a href="../../basic/units/" class="md-nav__link">
         
   
   
@@ -1471,7 +1471,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/temperatures/" class="md-nav__link">
+      <a href="../../basic/temperatures/" class="md-nav__link">
         
   
   
@@ -1498,7 +1498,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/properties/" class="md-nav__link">
+      <a href="../../basic/properties/" class="md-nav__link">
         
   
   
@@ -1525,7 +1525,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/observing/" class="md-nav__link">
+      <a href="../../basic/observing/" class="md-nav__link">
         
   
   
@@ -1552,7 +1552,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/streams/" class="md-nav__link">
+      <a href="../../basic/streams/" class="md-nav__link">
         
   
   
@@ -1579,7 +1579,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/channels/" class="md-nav__link">
+      <a href="../../basic/channels/" class="md-nav__link">
         
   
   
@@ -1680,7 +1680,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/errors/" class="md-nav__link">
+      <a href="../../basic/errors/" class="md-nav__link">
         
   
   
@@ -1707,7 +1707,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_error/" class="md-nav__link">
+      <a href="../../std_library/ww_error/" class="md-nav__link">
         
   
   
@@ -1734,7 +1734,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_error_in_an_api/" class="md-nav__link">
+      <a href="../../std_library/ww_error_in_an_api/" class="md-nav__link">
         
   
   
@@ -1761,7 +1761,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/effects/" class="md-nav__link">
+      <a href="../../basic/effects/" class="md-nav__link">
         
   
   
@@ -1788,7 +1788,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/test_bench/" class="md-nav__link">
+      <a href="../../basic/test_bench/" class="md-nav__link">
         
   
   
@@ -1815,7 +1815,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/settings/" class="md-nav__link">
+      <a href="../../basic/settings/" class="md-nav__link">
         
   
   
@@ -1918,7 +1918,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/transports/" class="md-nav__link">
+      <a href="../../basic/transports/" class="md-nav__link">
         
   
   
@@ -1945,7 +1945,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/usb/" class="md-nav__link">
+      <a href="../../basic/usb/" class="md-nav__link">
         
   
   
@@ -1972,7 +1972,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/udp/" class="md-nav__link">
+      <a href="../../basic/udp/" class="md-nav__link">
         
   
   
@@ -1999,7 +1999,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/websocket/" class="md-nav__link">
+      <a href="../../basic/websocket/" class="md-nav__link">
         
   
   
@@ -2026,7 +2026,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/rtt/" class="md-nav__link">
+      <a href="../../basic/rtt/" class="md-nav__link">
         
   
   
@@ -2053,7 +2053,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/byte_streams/" class="md-nav__link">
+      <a href="../../basic/byte_streams/" class="md-nav__link">
         
   
   
@@ -2080,7 +2080,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/connection_loss/" class="md-nav__link">
+      <a href="../../basic/connection_loss/" class="md-nav__link">
         
   
   
@@ -2183,7 +2183,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_si/" class="md-nav__link">
+      <a href="../../std_library/ww_si/" class="md-nav__link">
         
   
   
@@ -2210,7 +2210,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/exact_units/" class="md-nav__link">
+      <a href="../../std_library/exact_units/" class="md-nav__link">
         
   
   
@@ -2237,7 +2237,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/bounds/" class="md-nav__link">
+      <a href="../../std_library/bounds/" class="md-nav__link">
         
   
   
@@ -2264,7 +2264,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/quantity/" class="md-nav__link">
+      <a href="../../std_library/quantity/" class="md-nav__link">
         
   
   
@@ -2291,7 +2291,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/points/" class="md-nav__link">
+      <a href="../../std_library/points/" class="md-nav__link">
         
   
   
@@ -2318,7 +2318,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/timestamps/" class="md-nav__link">
+      <a href="../../std_library/timestamps/" class="md-nav__link">
         
   
   
@@ -2345,7 +2345,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/timed/" class="md-nav__link">
+      <a href="../../std_library/timed/" class="md-nav__link">
         
   
   
@@ -2442,7 +2442,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/using/" class="md-nav__link">
+      <a href="../../std_library/using/" class="md-nav__link">
         
   
   
@@ -2469,7 +2469,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/gpio_expander/" class="md-nav__link">
+      <a href="../../std_library/gpio_expander/" class="md-nav__link">
         
   
   
@@ -2496,7 +2496,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/uart_bridge/" class="md-nav__link">
+      <a href="../../std_library/uart_bridge/" class="md-nav__link">
         
   
   
@@ -2523,7 +2523,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/device_info/" class="md-nav__link">
+      <a href="../../std_library/device_info/" class="md-nav__link">
         
   
   
@@ -2618,7 +2618,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/changing_your_api/" class="md-nav__link">
+      <a href="../../basic/changing_your_api/" class="md-nav__link">
         
   
   
@@ -2645,7 +2645,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/your_own_project/" class="md-nav__link">
+      <a href="../../basic/your_own_project/" class="md-nav__link">
         
   
   
@@ -2672,7 +2672,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../basic/python_in_full/" class="md-nav__link">
+      <a href="../../basic/python_in_full/" class="md-nav__link">
         
   
   
@@ -2766,7 +2766,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../advanced/" class="md-nav__link ">
+            <a href="../" class="md-nav__link ">
               
   
   
@@ -2883,7 +2883,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../types/" class="md-nav__link">
+      <a href="../../types/" class="md-nav__link">
         
   
   
@@ -2910,7 +2910,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/derive/" class="md-nav__link">
+      <a href="../../serdes/derive/" class="md-nav__link">
         
   
   
@@ -2937,7 +2937,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/size_assumptions/" class="md-nav__link">
+      <a href="../../serdes/size_assumptions/" class="md-nav__link">
         
   
   
@@ -2964,7 +2964,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/special_types/" class="md-nav__link">
+      <a href="../../serdes/special_types/" class="md-nav__link">
         
   
   
@@ -2991,7 +2991,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/series/" class="md-nav__link">
+      <a href="../../serdes/series/" class="md-nav__link">
         
   
   
@@ -3018,7 +3018,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/layouts/" class="md-nav__link">
+      <a href="../../serdes/layouts/" class="md-nav__link">
         
   
   
@@ -3045,7 +3045,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/showcase/" class="md-nav__link">
+      <a href="../../serdes/showcase/" class="md-nav__link">
         
   
   
@@ -3072,7 +3072,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/use_cases/" class="md-nav__link">
+      <a href="../../serdes/use_cases/" class="md-nav__link">
         
   
   
@@ -3099,7 +3099,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../c/" class="md-nav__link">
+      <a href="../../c/" class="md-nav__link">
         
   
   
@@ -3217,7 +3217,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/methods/" class="md-nav__link">
+      <a href="../../api/methods/" class="md-nav__link">
         
   
   
@@ -3244,7 +3244,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/properties/" class="md-nav__link">
+      <a href="../../api/properties/" class="md-nav__link">
         
   
   
@@ -3271,7 +3271,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/traits/" class="md-nav__link">
+      <a href="../../api/traits/" class="md-nav__link">
         
   
   
@@ -3298,7 +3298,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/arrays/" class="md-nav__link">
+      <a href="../../api/arrays/" class="md-nav__link">
         
   
   
@@ -3325,7 +3325,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/handlers/" class="md-nav__link">
+      <a href="../../api/handlers/" class="md-nav__link">
         
   
   
@@ -3352,7 +3352,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/large_messages/" class="md-nav__link">
+      <a href="../../api/large_messages/" class="md-nav__link">
         
   
   
@@ -3379,7 +3379,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/optional_items/" class="md-nav__link">
+      <a href="../../api/optional_items/" class="md-nav__link">
         
   
   
@@ -3406,7 +3406,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/errors/" class="md-nav__link">
+      <a href="../../api/errors/" class="md-nav__link">
         
   
   
@@ -3433,7 +3433,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/errors_lists/" class="md-nav__link">
+      <a href="../../std_library/errors_lists/" class="md-nav__link">
         
   
   
@@ -3460,7 +3460,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/multi_requests/" class="md-nav__link">
+      <a href="../../api/multi_requests/" class="md-nav__link">
         
   
   
@@ -3487,7 +3487,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/metadata/" class="md-nav__link">
+      <a href="../../api/metadata/" class="md-nav__link">
         
   
   
@@ -3514,7 +3514,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/introspection/" class="md-nav__link">
+      <a href="../../api/introspection/" class="md-nav__link">
         
   
   
@@ -3541,7 +3541,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/json/" class="md-nav__link">
+      <a href="../../api/json/" class="md-nav__link">
         
   
   
@@ -3645,7 +3645,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/streams/" class="md-nav__link">
+      <a href="../../api/streams/" class="md-nav__link">
         
   
   
@@ -3672,7 +3672,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/observing/" class="md-nav__link">
+      <a href="../../api/observing/" class="md-nav__link">
         
   
   
@@ -3699,7 +3699,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/batching/" class="md-nav__link">
+      <a href="../../api/batching/" class="md-nav__link">
         
   
   
@@ -3726,7 +3726,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/totals/" class="md-nav__link">
+      <a href="../../api/totals/" class="md-nav__link">
         
   
   
@@ -3753,7 +3753,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/stream_compression/" class="md-nav__link">
+      <a href="../../api/stream_compression/" class="md-nav__link">
         
   
   
@@ -3780,7 +3780,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../examples/motor_demo/" class="md-nav__link">
+      <a href="../../examples/motor_demo/" class="md-nav__link">
         
   
   
@@ -3876,7 +3876,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/settings/" class="md-nav__link">
+      <a href="../../api/settings/" class="md-nav__link">
         
   
   
@@ -3903,7 +3903,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/ecc_flash/" class="md-nav__link">
+      <a href="../../api/ecc_flash/" class="md-nav__link">
         
   
   
@@ -3911,6 +3911,648 @@
     
   
   ECC-safe flash
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  In a process, a service, a slot
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  In a process, a service, a slot
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_6_1" id="__nav_3_6_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The same API in process
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The same API in process
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../in_process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The same API in process
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../call_context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Errors and who asked
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../in_process_levels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Levels and arrays in process
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3_6_2" id="__nav_3_6_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A service on the PC
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3_6_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  A service on the PC
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pc_service/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A service on the PC
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../service_listeners/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Where clients come from
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../service_local_socket/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Programs on the same computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../service_udp_calloop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UDP and other event loops
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../service_access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Who may call
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../service_requests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Requests, limits and shutdown
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sending without being asked
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sending without being asked
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#streams-are-pumps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Streams are pumps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-backends-own-turn" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The backend's own turn
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-value-for-all-clients" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        One value for all clients
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-connection-ends" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When a connection ends
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serve_trait/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Serving a trait
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serve_not_send/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A service without Send
 
     
   </span>
@@ -3947,33 +4589,34 @@
       
         
       
+        
+      
+        
+      
     
     
     
       
       
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_3" >
         
           
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3_6_3" id="__nav_3_6_3_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  In a process, a service, a slot
+  Mounts
 
     
   </span>
@@ -3984,12 +4627,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_6">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_3">
               <span class="md-nav__icon md-icon"></span>
               
   
-  In a process, a service, a slot
+  Mounts
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -4001,14 +4644,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/local_trait/" class="md-nav__link">
+      <a href="../mounts/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Local trait
+  Mounts
 
     
   </span>
@@ -4028,14 +4671,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/host_server/" class="md-nav__link">
+      <a href="../mount_server/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Host server
+  Serving a slot
 
     
   </span>
@@ -4055,14 +4698,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/mounts/" class="md-nav__link">
+      <a href="../forwarding/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Mount slots
+  Forwarding
 
     
   </span>
@@ -4070,6 +4713,276 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mount_access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Who calls through a slot
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mount_clients/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients of a slot
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Wasm modules
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Wasm modules
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../modules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Wasm modules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../module_slot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A module slot
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../module_checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the slot checks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm_slot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Wasm in a slot
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../module_cost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Limits and cost
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
     </li>
   
 
@@ -4209,7 +5122,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/units_in_the_model/" class="md-nav__link">
+      <a href="../../std_library/units_in_the_model/" class="md-nav__link">
         
   
   
@@ -4236,7 +5149,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/quantity_type/" class="md-nav__link">
+      <a href="../../std_library/quantity_type/" class="md-nav__link">
         
   
   
@@ -4263,7 +5176,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/quantity_reference/" class="md-nav__link">
+      <a href="../../std_library/quantity_reference/" class="md-nav__link">
         
   
   
@@ -4290,7 +5203,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/conversions/" class="md-nav__link">
+      <a href="../../std_library/conversions/" class="md-nav__link">
         
   
   
@@ -4317,7 +5230,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/unit_algebra/" class="md-nav__link">
+      <a href="../../std_library/unit_algebra/" class="md-nav__link">
         
   
   
@@ -4344,7 +5257,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/dimensions/" class="md-nav__link">
+      <a href="../../std_library/dimensions/" class="md-nav__link">
         
   
   
@@ -4371,7 +5284,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/prefixes/" class="md-nav__link">
+      <a href="../../std_library/prefixes/" class="md-nav__link">
         
   
   
@@ -4398,7 +5311,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/units_in_an_api/" class="md-nav__link">
+      <a href="../../std_library/units_in_an_api/" class="md-nav__link">
         
   
   
@@ -4425,7 +5338,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/units_in_tools/" class="md-nav__link">
+      <a href="../../std_library/units_in_tools/" class="md-nav__link">
         
   
   
@@ -4452,7 +5365,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/quantities_in_the_model/" class="md-nav__link">
+      <a href="../../std_library/quantities_in_the_model/" class="md-nav__link">
         
   
   
@@ -4479,7 +5392,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/points_and_origins/" class="md-nav__link">
+      <a href="../../std_library/points_and_origins/" class="md-nav__link">
         
   
   
@@ -4506,7 +5419,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/origins_in_the_model/" class="md-nav__link">
+      <a href="../../std_library/origins_in_the_model/" class="md-nav__link">
         
   
   
@@ -4533,7 +5446,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/indices/" class="md-nav__link">
+      <a href="../../std_library/indices/" class="md-nav__link">
         
   
   
@@ -4560,7 +5473,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/rounding/" class="md-nav__link">
+      <a href="../../std_library/rounding/" class="md-nav__link">
         
   
   
@@ -4587,7 +5500,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/magnitude/" class="md-nav__link">
+      <a href="../../std_library/magnitude/" class="md-nav__link">
         
   
   
@@ -4614,7 +5527,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/customary/" class="md-nav__link">
+      <a href="../../std_library/customary/" class="md-nav__link">
         
   
   
@@ -4641,7 +5554,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/runtime_units/" class="md-nav__link">
+      <a href="../../std_library/runtime_units/" class="md-nav__link">
         
   
   
@@ -4668,7 +5581,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/units_by_reference/" class="md-nav__link">
+      <a href="../../std_library/units_by_reference/" class="md-nav__link">
         
   
   
@@ -4695,7 +5608,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/run_time_scales/" class="md-nav__link">
+      <a href="../../std_library/run_time_scales/" class="md-nav__link">
         
   
   
@@ -4722,7 +5635,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/time_points/" class="md-nav__link">
+      <a href="../../std_library/time_points/" class="md-nav__link">
         
   
   
@@ -4749,7 +5662,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/time_unwrapping/" class="md-nav__link">
+      <a href="../../std_library/time_unwrapping/" class="md-nav__link">
         
   
   
@@ -4776,7 +5689,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/coded_numbers/" class="md-nav__link">
+      <a href="../../std_library/coded_numbers/" class="md-nav__link">
         
   
   
@@ -4803,7 +5716,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/transfer_curves/" class="md-nav__link">
+      <a href="../../std_library/transfer_curves/" class="md-nav__link">
         
   
   
@@ -4830,7 +5743,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/unit_systems/" class="md-nav__link">
+      <a href="../../std_library/unit_systems/" class="md-nav__link">
         
   
   
@@ -4857,7 +5770,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_si_features/" class="md-nav__link">
+      <a href="../../std_library/ww_si_features/" class="md-nav__link">
         
   
   
@@ -4884,7 +5797,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_numeric/" class="md-nav__link">
+      <a href="../../std_library/ww_numeric/" class="md-nav__link">
         
   
   
@@ -4911,7 +5824,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/numeric_integers/" class="md-nav__link">
+      <a href="../../std_library/numeric_integers/" class="md-nav__link">
         
   
   
@@ -4938,7 +5851,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_date_time/" class="md-nav__link">
+      <a href="../../std_library/ww_date_time/" class="md-nav__link">
         
   
   
@@ -4965,7 +5878,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/date_time_sizes/" class="md-nav__link">
+      <a href="../../std_library/date_time_sizes/" class="md-nav__link">
         
   
   
@@ -4992,7 +5905,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_version/" class="md-nav__link">
+      <a href="../../std_library/ww_version/" class="md-nav__link">
         
   
   
@@ -5019,7 +5932,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/version_on_the_wire/" class="md-nav__link">
+      <a href="../../std_library/version_on_the_wire/" class="md-nav__link">
         
   
   
@@ -5131,7 +6044,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../evolution/versions/" class="md-nav__link">
+      <a href="../../evolution/versions/" class="md-nav__link">
         
   
   
@@ -5158,7 +6071,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../evolution/rules/" class="md-nav__link">
+      <a href="../../evolution/rules/" class="md-nav__link">
         
   
   
@@ -5185,7 +6098,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../evolution/rules_api/" class="md-nav__link">
+      <a href="../../evolution/rules_api/" class="md-nav__link">
         
   
   
@@ -5212,7 +6125,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../evolution/rules_settings/" class="md-nav__link">
+      <a href="../../evolution/rules_settings/" class="md-nav__link">
         
   
   
@@ -5239,7 +6152,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../evolution/checker_tool/" class="md-nav__link">
+      <a href="../../evolution/checker_tool/" class="md-nav__link">
         
   
   
@@ -5266,7 +6179,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../evolution/checking_every_commit/" class="md-nav__link">
+      <a href="../../evolution/checking_every_commit/" class="md-nav__link">
         
   
   
@@ -5293,7 +6206,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../evolution/snapshots/" class="md-nav__link">
+      <a href="../../evolution/snapshots/" class="md-nav__link">
         
   
   
@@ -5320,7 +6233,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../evolution/units_by_meaning/" class="md-nav__link">
+      <a href="../../evolution/units_by_meaning/" class="md-nav__link">
         
   
   
@@ -5347,7 +6260,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../evolution/multi_line_host/" class="md-nav__link">
+      <a href="../../evolution/multi_line_host/" class="md-nav__link">
         
   
   
@@ -5374,7 +6287,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../evolution/crate_layers/" class="md-nav__link">
+      <a href="../../evolution/crate_layers/" class="md-nav__link">
         
   
   
@@ -5508,7 +6421,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/overview/" class="md-nav__link">
+      <a href="../../transport/overview/" class="md-nav__link">
         
   
   
@@ -5535,7 +6448,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/usb/" class="md-nav__link">
+      <a href="../../transport/usb/" class="md-nav__link">
         
   
   
@@ -5562,7 +6475,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/usb_inside/" class="md-nav__link">
+      <a href="../usb_inside/" class="md-nav__link">
         
   
   
@@ -5589,7 +6502,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/rtt/" class="md-nav__link">
+      <a href="../../transport/rtt/" class="md-nav__link">
         
   
   
@@ -5616,7 +6529,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/websocket/" class="md-nav__link">
+      <a href="../../transport/websocket/" class="md-nav__link">
         
   
   
@@ -5643,7 +6556,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/udp/" class="md-nav__link">
+      <a href="../../transport/udp/" class="md-nav__link">
         
   
   
@@ -5670,7 +6583,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/byte_streams/" class="md-nav__link">
+      <a href="../../transport/byte_streams/" class="md-nav__link">
         
   
   
@@ -5697,7 +6610,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/keep_trying/" class="md-nav__link">
+      <a href="../../transport/keep_trying/" class="md-nav__link">
         
   
   
@@ -5724,7 +6637,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/link_layer/" class="md-nav__link">
+      <a href="../link_layer/" class="md-nav__link">
         
   
   
@@ -5751,7 +6664,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/link_sessions/" class="md-nav__link">
+      <a href="../link_sessions/" class="md-nav__link">
         
   
   
@@ -5778,7 +6691,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/framer/" class="md-nav__link">
+      <a href="../framer/" class="md-nav__link">
         
   
   
@@ -5805,7 +6718,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/follow_reboot/" class="md-nav__link">
+      <a href="../follow_reboot/" class="md-nav__link">
         
   
   
@@ -5832,7 +6745,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/tap/" class="md-nav__link">
+      <a href="../tap/" class="md-nav__link">
         
   
   
@@ -5859,7 +6772,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/hub_sharing/" class="md-nav__link">
+      <a href="../hub_sharing/" class="md-nav__link">
         
   
   
@@ -5886,7 +6799,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/hub_reaching/" class="md-nav__link">
+      <a href="../hub_reaching/" class="md-nav__link">
         
   
   
@@ -5913,7 +6826,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/hub_python/" class="md-nav__link">
+      <a href="../hub_python/" class="md-nav__link">
         
   
   
@@ -5940,7 +6853,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/hub_tunnels/" class="md-nav__link">
+      <a href="../hub_tunnels/" class="md-nav__link">
         
   
   
@@ -5967,7 +6880,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/hub_handover/" class="md-nav__link">
+      <a href="../hub_handover/" class="md-nav__link">
         
   
   
@@ -5994,7 +6907,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/hub_claims/" class="md-nav__link">
+      <a href="../hub_claims/" class="md-nav__link">
         
   
   
@@ -6021,7 +6934,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/hub_clock_sync/" class="md-nav__link">
+      <a href="../hub_clock_sync/" class="md-nav__link">
         
   
   
@@ -6048,7 +6961,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/hub_captures/" class="md-nav__link">
+      <a href="../hub_captures/" class="md-nav__link">
         
   
   
@@ -6162,7 +7075,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_dfu/" class="md-nav__link">
+      <a href="../../std_library/ww_dfu/" class="md-nav__link">
         
   
   
@@ -6189,7 +7102,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_dfu_ab/" class="md-nav__link">
+      <a href="../../std_library/ww_dfu_ab/" class="md-nav__link">
         
   
   
@@ -6216,7 +7129,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_dfu_one_slot/" class="md-nav__link">
+      <a href="../../std_library/ww_dfu_one_slot/" class="md-nav__link">
         
   
   
@@ -6243,7 +7156,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_recorder/" class="md-nav__link">
+      <a href="../../std_library/ww_recorder/" class="md-nav__link">
         
   
   
@@ -6270,7 +7183,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_recorder_tracks/" class="md-nav__link">
+      <a href="../../std_library/ww_recorder_tracks/" class="md-nav__link">
         
   
   
@@ -6297,7 +7210,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_counters/" class="md-nav__link">
+      <a href="../../std_library/ww_counters/" class="md-nav__link">
         
   
   
@@ -6324,7 +7237,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../advanced/device_time/" class="md-nav__link">
+      <a href="../device_time/" class="md-nav__link">
         
   
   
@@ -6351,7 +7264,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/logic_capture/" class="md-nav__link">
+      <a href="../../std_library/logic_capture/" class="md-nav__link">
         
   
   
@@ -6378,7 +7291,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/analog/" class="md-nav__link">
+      <a href="../../std_library/analog/" class="md-nav__link">
         
   
   
@@ -6405,7 +7318,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/block_and_sd/" class="md-nav__link">
+      <a href="../../std_library/block_and_sd/" class="md-nav__link">
         
   
   
@@ -6432,7 +7345,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/bus_slave/" class="md-nav__link">
+      <a href="../../std_library/bus_slave/" class="md-nav__link">
         
   
   
@@ -6465,12 +7378,18 @@
                   
   
   
-    
-  
   
   
     
     
+      
+        
+      
+        
+      
+        
+      
+        
       
         
       
@@ -6490,11 +7409,11 @@
       
     
     
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_11" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_11" >
         
           
           <label class="md-nav__link" for="__nav_3_11" id="__nav_3_11_label" tabindex="">
@@ -6515,7 +7434,7 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_11_label" aria-expanded="true">
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_11_label" aria-expanded="false">
             <label class="md-nav__title" for="__nav_3_11">
               <span class="md-nav__icon md-icon"></span>
               
@@ -6529,180 +7448,17 @@
                   
   
   
-    
-  
-  
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Command line tool in depth
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="././" class="md-nav__link md-nav__link--active">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Command line tool in depth
-
-    
-  </span>
-  
-  
-
-      </a>
-      
-        
-
-
-<nav class="md-nav md-nav--secondary" aria-label="On this page">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      On this page
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#installation" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Installation
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Installation">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#shell-completions" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Shell completions
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#commands" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Commands
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#device-selection" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Device selection
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Device selection">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#through-a-debug-probe-rtt" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Through a debug probe (RTT)
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#project-config-wwtoml" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Project config: <code>ww.toml</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        See also
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
   
   
     <li class="md-nav__item">
-      <a href="../python_advanced/" class="md-nav__link">
+      <a href="../choosing_a_device/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Python: more
+  Choosing a device
 
     
   </span>
@@ -6722,7 +7478,142 @@
   
   
     <li class="md-nav__item">
-      <a href="../dev_tool/" class="md-nav__link">
+      <a href="../ww_toml/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A project's ww.toml
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../other_connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices that are not on USB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_streams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: streams that lose nothing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_observing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: observing every sample
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python_offline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python: working without a device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../dev_tool/" class="md-nav__link">
         
   
   
@@ -6758,7 +7649,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../architecture/" class="md-nav__link">
+      <a href="../../architecture/" class="md-nav__link">
         
   
   
@@ -6824,7 +7715,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../nomicon/" class="md-nav__link ">
+            <a href="../../nomicon/" class="md-nav__link ">
               
   
   
@@ -6926,7 +7817,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/wire_format/" class="md-nav__link">
+      <a href="../../serdes/wire_format/" class="md-nav__link">
         
   
   
@@ -6953,7 +7844,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/conformance/" class="md-nav__link">
+      <a href="../../serdes/conformance/" class="md-nav__link">
         
   
   
@@ -6980,7 +7871,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/code_size/" class="md-nav__link">
+      <a href="../../serdes/code_size/" class="md-nav__link">
         
   
   
@@ -7073,7 +7964,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../articles/flash_budget/" class="md-nav__link">
+      <a href="../../articles/flash_budget/" class="md-nav__link">
         
   
   
@@ -7100,7 +7991,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../articles/units_budget/" class="md-nav__link">
+      <a href="../../articles/units_budget/" class="md-nav__link">
         
   
   
@@ -7209,7 +8100,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_client_server/" class="md-nav__link">
+      <a href="../../std_library/ww_client_server/" class="md-nav__link">
         
   
   
@@ -7236,7 +8127,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_self/" class="md-nav__link">
+      <a href="../../std_library/ww_self/" class="md-nav__link">
         
   
   
@@ -7263,7 +8154,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/addressing/" class="md-nav__link">
+      <a href="../../api/addressing/" class="md-nav__link">
         
   
   
@@ -7290,7 +8181,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/trait_attachments/" class="md-nav__link">
+      <a href="../../api/trait_attachments/" class="md-nav__link">
         
   
   
@@ -7317,7 +8208,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/stream_protocol/" class="md-nav__link">
+      <a href="../../api/stream_protocol/" class="md-nav__link">
         
   
   
@@ -7344,7 +8235,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/counted_streams/" class="md-nav__link">
+      <a href="../../api/counted_streams/" class="md-nav__link">
         
   
   
@@ -7371,7 +8262,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/stream_reliability/" class="md-nav__link">
+      <a href="../../api/stream_reliability/" class="md-nav__link">
         
   
   
@@ -7398,7 +8289,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/stream_stores/" class="md-nav__link">
+      <a href="../../api/stream_stores/" class="md-nav__link">
         
   
   
@@ -7425,7 +8316,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/credit_sinks/" class="md-nav__link">
+      <a href="../../api/credit_sinks/" class="md-nav__link">
         
   
   
@@ -7452,7 +8343,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../transport/ww_framer_wire/" class="md-nav__link">
+      <a href="../../transport/ww_framer_wire/" class="md-nav__link">
         
   
   
@@ -7545,7 +8436,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../evolution/inside_the_checker/" class="md-nav__link">
+      <a href="../../evolution/inside_the_checker/" class="md-nav__link">
         
   
   
@@ -7572,7 +8463,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_dfu_internals/" class="md-nav__link">
+      <a href="../../std_library/ww_dfu_internals/" class="md-nav__link">
         
   
   
@@ -7659,7 +8550,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../reference/" class="md-nav__link ">
+            <a href="../../reference/" class="md-nav__link ">
               
   
   
@@ -7702,7 +8593,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/shrink_wrap/" class="md-nav__link">
+      <a href="../../serdes/shrink_wrap/" class="md-nav__link">
         
   
   
@@ -7729,7 +8620,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/derive_reference/" class="md-nav__link">
+      <a href="../../serdes/derive_reference/" class="md-nav__link">
         
   
   
@@ -7756,7 +8647,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../cli_reference/" class="md-nav__link">
+      <a href="../../cli_reference/" class="md-nav__link">
         
   
   
@@ -7783,7 +8674,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../serdes/conformance_matrix/" class="md-nav__link">
+      <a href="../../serdes/conformance_matrix/" class="md-nav__link">
         
   
   
@@ -7915,7 +8806,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/overview/" class="md-nav__link">
+      <a href="../../std_library/overview/" class="md-nav__link">
         
   
   
@@ -7942,7 +8833,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/io_family/" class="md-nav__link">
+      <a href="../../std_library/io_family/" class="md-nav__link">
         
   
   
@@ -7969,7 +8860,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_gpio/" class="md-nav__link">
+      <a href="../../std_library/ww_gpio/" class="md-nav__link">
         
   
   
@@ -7996,7 +8887,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_uart/" class="md-nav__link">
+      <a href="../../std_library/ww_uart/" class="md-nav__link">
         
   
   
@@ -8023,7 +8914,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_can_bus/" class="md-nav__link">
+      <a href="../../std_library/ww_can_bus/" class="md-nav__link">
         
   
   
@@ -8050,7 +8941,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_i2c/" class="md-nav__link">
+      <a href="../../std_library/ww_i2c/" class="md-nav__link">
         
   
   
@@ -8077,7 +8968,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_i2c_hl/" class="md-nav__link">
+      <a href="../../std_library/ww_i2c_hl/" class="md-nav__link">
         
   
   
@@ -8104,7 +8995,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_spi/" class="md-nav__link">
+      <a href="../../std_library/ww_spi/" class="md-nav__link">
         
   
   
@@ -8131,7 +9022,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_onewire/" class="md-nav__link">
+      <a href="../../std_library/ww_onewire/" class="md-nav__link">
         
   
   
@@ -8158,7 +9049,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_pin_diag/" class="md-nav__link">
+      <a href="../../std_library/ww_pin_diag/" class="md-nav__link">
         
   
   
@@ -8185,7 +9076,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/device_contract/" class="md-nav__link">
+      <a href="../../std_library/device_contract/" class="md-nav__link">
         
   
   
@@ -8212,7 +9103,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_firmware_info/" class="md-nav__link">
+      <a href="../../std_library/ww_firmware_info/" class="md-nav__link">
         
   
   
@@ -8239,7 +9130,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_board_info/" class="md-nav__link">
+      <a href="../../std_library/ww_board_info/" class="md-nav__link">
         
   
   
@@ -8266,7 +9157,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_uid/" class="md-nav__link">
+      <a href="../../std_library/ww_uid/" class="md-nav__link">
         
   
   
@@ -8293,7 +9184,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_timebase/" class="md-nav__link">
+      <a href="../../std_library/ww_timebase/" class="md-nav__link">
         
   
   
@@ -8320,7 +9211,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_logic_analyzer/" class="md-nav__link">
+      <a href="../../std_library/ww_logic_analyzer/" class="md-nav__link">
         
   
   
@@ -8347,7 +9238,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_adc/" class="md-nav__link">
+      <a href="../../std_library/ww_adc/" class="md-nav__link">
         
   
   
@@ -8374,7 +9265,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_pwm/" class="md-nav__link">
+      <a href="../../std_library/ww_pwm/" class="md-nav__link">
         
   
   
@@ -8401,7 +9292,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_signal_generator/" class="md-nav__link">
+      <a href="../../std_library/ww_signal_generator/" class="md-nav__link">
         
   
   
@@ -8428,7 +9319,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_block/" class="md-nav__link">
+      <a href="../../std_library/ww_block/" class="md-nav__link">
         
   
   
@@ -8455,7 +9346,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_sd/" class="md-nav__link">
+      <a href="../../std_library/ww_sd/" class="md-nav__link">
         
   
   
@@ -8482,7 +9373,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_memory/" class="md-nav__link">
+      <a href="../../std_library/ww_memory/" class="md-nav__link">
         
   
   
@@ -8509,7 +9400,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_can_bus_reference/" class="md-nav__link">
+      <a href="../../std_library/ww_can_bus_reference/" class="md-nav__link">
         
   
   
@@ -8536,7 +9427,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_user_info/" class="md-nav__link">
+      <a href="../../std_library/ww_user_info/" class="md-nav__link">
         
   
   
@@ -8563,7 +9454,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_log/" class="md-nav__link">
+      <a href="../../std_library/ww_log/" class="md-nav__link">
         
   
   
@@ -8590,7 +9481,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../std_library/ww_indication/" class="md-nav__link">
+      <a href="../../std_library/ww_indication/" class="md-nav__link">
         
   
   
@@ -8626,7 +9517,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../glossary/" class="md-nav__link">
+      <a href="../../glossary/" class="md-nav__link">
         
   
   
@@ -8653,7 +9544,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../reference/for_writers/" class="md-nav__link">
+      <a href="../../reference/for_writers/" class="md-nav__link">
         
   
   
@@ -8739,7 +9630,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../examples/examples/" class="md-nav__link">
+      <a href="../../examples/examples/" class="md-nav__link">
         
   
   
@@ -8766,7 +9657,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../examples/wire_sizes/" class="md-nav__link">
+      <a href="../../examples/wire_sizes/" class="md-nav__link">
         
   
   
@@ -8886,7 +9777,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../tapes/" class="md-nav__link">
+      <a href="../../tapes/" class="md-nav__link">
         
   
   
@@ -8913,7 +9804,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../logring/" class="md-nav__link">
+      <a href="../../logring/" class="md-nav__link">
         
   
   
@@ -9219,7 +10110,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../articles/series/" class="md-nav__link">
+      <a href="../../articles/series/" class="md-nav__link">
         
   
   
@@ -9288,38 +10179,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#installation" class="md-nav__link">
+  <a href="#streams-are-pumps" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Installation
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Installation">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#shell-completions" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Shell completions
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#commands" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Commands
+        Streams are pumps
       </span>
     </span>
   </a>
@@ -9327,49 +10190,43 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#device-selection" class="md-nav__link">
+  <a href="#the-backends-own-turn" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Device selection
+        The backend's own turn
       </span>
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Device selection">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#through-a-debug-probe-rtt" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Through a debug probe (RTT)
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#project-config-wwtoml" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Project config: <code>ww.toml</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
+  <a href="#one-value-for-all-clients" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        See also
+        One value for all clients
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-connection-ends" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When a connection ends
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
       </span>
     </span>
   </a>
@@ -9433,7 +10290,7 @@
     
     
       <li class="md-path__item">
-        <a href="../advanced/" class="md-path__link">
+        <a href="../" class="md-path__link">
           
   
   <span class="md-ellipsis">
@@ -9458,16 +10315,79 @@
       
         
       
+        
+      
+    
+    
+    
+    
+      
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
     
     
     
     
       <li class="md-path__item">
-        <a href="././" class="md-path__link">
+        <a href="../in_process/" class="md-path__link">
           
   
   <span class="md-ellipsis">
-    Tools in depth
+    In a process, a service, a slot
+  </span>
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+        
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-path__item">
+        <a href="../pc_service/" class="md-path__link">
+          
+  
+  <span class="md-ellipsis">
+    A service on the PC
   </span>
 
         </a>
@@ -9489,7 +10409,7 @@
   
 
 
-  <a class="ww-level ww-level--advanced" href="../intro/reading/" title="Reading level: Advanced. What the levels mean">
+  <a class="ww-level ww-level--advanced" href="../../intro/reading/" title="Reading level: Advanced. What the levels mean">
     <svg class="ww-level__icon" viewBox="0 0 14 12" aria-hidden="true">
       <rect x="0" y="7" width="3.2" height="5" rx="0.6"/>
       <rect x="5.4" y="3.5" width="3.2" height="8.5" rx="0.6"/>
@@ -9506,291 +10426,148 @@
   
 
 
-<h1 id="command-line-tool-in-depth">Command line tool in depth<a class="headerlink" href="#command-line-tool-in-depth" title="Permanent link">&para;</a></h1>
-<p><a href="../basic/command_line/">From the command line</a> finds a device with <code>ww list</code>, reads its API with <code>ww introspect</code> and
-calls it with <code>ww call</code>. This page covers the rest: installing <code>ww</code> and its shell completion, every command at a
-glance, and the device selection, with devices behind a debug probe and a project's <code>ww.toml</code>.</p>
-<h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h2>
-<p>Install from git with cargo (the binary ends up in <code>~/.cargo/bin</code>):</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>install<span class="w"> </span>--git<span class="w"> </span>https://github.com/vhrdtech/ww_tools<span class="w"> </span>ww
+<h1 id="sending-without-being-asked">Sending without being asked<a class="headerlink" href="#sending-without-being-asked" title="Permanent link">&para;</a></h1>
+<p>A service also sends on its own: stream items when something happens, and the values of observed properties when
+they change. A device does this in its main loop, between requests. A service on the PC sends stream items through
+pumps, which run whatever else runs, and everything else in the methods of the <code>Backend</code> trait. This page shows both
+with the job queue's <code>printed</code> stream and <code>paused</code> property.</p>
+<h2 id="streams-are-pumps">Streams are pumps<a class="headerlink" href="#streams-are-pumps" title="Permanent link">&para;</a></h2>
+<p>A pump is a stream of items that the connection serializes and sends as they come, also while calls run. A stream's
+open handler adds one to the connection's <code>Pumps</code>, and its close handler removes it. The job queue's <code>printed</code> stream
+follows the queue's <code>printed</code> fanout:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">printed</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RpcResult</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="c1">// a slow client misses the oldest items rather than holding up the queue</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">        </span><span class="p">.</span><span class="n">queue</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">        </span><span class="p">.</span><span class="n">printed</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">        </span><span class="p">.</span><span class="nf">subscribe</span><span class="p">()</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">        </span><span class="p">.</span><span class="nf">filter_map</span><span class="p">(</span><span class="o">|</span><span class="n">item</span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">future</span><span class="p">::</span><span class="nf">ready</span><span class="p">(</span><span class="n">item</span><span class="p">.</span><span class="nf">ok</span><span class="p">()));</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">pumps</span><span class="p">.</span><span class="nf">add</span><span class="p">(</span><span class="no">PRINTED</span><span class="p">,</span><span class="w"> </span><span class="n">items</span><span class="p">,</span><span class="w"> </span><span class="o">|</span><span class="n">item</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">        </span><span class="n">api_impl</span><span class="p">::</span><span class="nf">stream_data_ser</span><span class="p">()</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">            </span><span class="p">.</span><span class="nf">printed</span><span class="p">(</span><span class="n">item</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">)</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">            </span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="o">&lt;</span><span class="p">[</span><span class="kt">u8</span><span class="p">]</span><span class="o">&gt;</span><span class="p">::</span><span class="n">len</span><span class="p">)</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="p">});</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="nc">Ready</span><span class="p">(())</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="p">}</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">close_printed</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">pumps</span><span class="p">.</span><span class="nf">remove</span><span class="p">(</span><span class="no">PRINTED</span><span class="p">);</span>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The <code>ww</code> binary, which links the commands of ww_stdlib (<code>ww_std_cli</code>), logring (<code>ww logring</code>) and chunky_mcu_updater
-(<code>ww chunky</code>), and its recipes (install, deploy, test, lint) live in the
-<a href="https://github.com/vhrdtech/ww_tools">vhrdtech/ww_tools</a> repository. This repository holds the library of the generic
-commands (<code>wire_weaver_cli</code>). Inside it, <code>cargo ww &lt;args&gt;</code> runs the generic commands only (alias from
-<code>.cargo/config.toml</code>, the example <code>ww_generic</code>), which is handy when testing changes to the library itself.</p>
-<div class="admonition note">
-<p class="admonition-title">Linux permissions</p>
-<p>Listing devices works without any setup, but opening one (<code>introspect</code>, <code>info</code>, ...) needs read/write access
-to <code>/dev/bus/usb/...</code>, usually granted to your user with a udev rule. See <a href="../basic/usb/#limits">USB</a>.</p>
-</div>
-<h3 id="shell-completions">Shell completions<a class="headerlink" href="#shell-completions" title="Permanent link">&para;</a></h3>
-<p>Completions are produced by <code>ww</code> itself, so they always match the installed version. Values of the device
-selection flags (<code>--serial</code>, <code>--label</code>, <code>--api</code>, <code>--usb-path</code>, ...) are completed from the devices connected right
-now, with the product and label of each shown as a hint. Register them once in the shell's startup file:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">&#39;source &lt;(COMPLETE=bash ww)&#39;</span><span class="w"> </span>&gt;&gt;<span class="w"> </span>~/.bashrc<span class="w">                  </span><span class="c1"># bash</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">&#39;source &lt;(COMPLETE=zsh ww)&#39;</span><span class="w"> </span>&gt;&gt;<span class="w"> </span>~/.zshrc<span class="w">                    </span><span class="c1"># zsh</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">&#39;COMPLETE=fish ww | source&#39;</span><span class="w"> </span>&gt;&gt;<span class="w"> </span>~/.config/fish/config.fish<span class="w">  </span><span class="c1"># fish</span>
-</span></code></pre></div>
-<p>Elvish and PowerShell are supported as well (<code>COMPLETE=elvish</code>, <code>COMPLETE=powershell</code>). In bash, values containing
-spaces or quotes are inserted quoted, and values after <code>@</code> or <code>:</code> complete too (<code>--api blinky_api@&lt;TAB&gt;</code>,
-<code>--vid-pid c0de:&lt;TAB&gt;</code>).</p>
-<h2 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
+<p>The backend keeps the handle that comes with <code>Connection::pumps</code>. A pump starts once the answer of the request that
+added it went out, so the client knows the stream before its first item. It waits while the connection's event queue
+is full, and it ends with its stream or with the connection, whichever ends first. An item longer than the link's
+message limit is skipped.</p>
+<p><code>add_ending</code> adds a pump that sends one more event when its stream ends, such as the stream's <code>Close</code> sideband
+(<code>stream_data_ser().printed_sideband(StreamSideband::Close, buf)</code>). The client's stream then ends with it.</p>
+<h2 id="the-backends-own-turn">The backend's own turn<a class="headerlink" href="#the-backends-own-turn" title="Permanent link">&para;</a></h2>
+<p>The <code>Backend</code> trait has four methods for the rest, such as observed properties and what a client leaves behind:</p>
 <table>
 <thead>
 <tr>
-<th>Command</th>
-<th>Needs a device</th>
-<th>What it does</th>
+<th>Method</th>
+<th>What it is for</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><a href="../cli_reference/#ww-list"><code>ww list</code></a></td>
-<td>no (not opened)</td>
-<td>Lists connected devices matching the device selection</td>
+<td><code>wait</code></td>
+<td>Completes when the backend has something to send. The connection waits on it while no request runs.</td>
 </tr>
 <tr>
-<td><a href="../cli_reference/#ww-introspect"><code>ww introspect</code></a></td>
-<td>yes</td>
-<td>Prints the device's resource tree from its introspection data</td>
+<td><code>next_wake</code></td>
+<td>The time the backend wants to send next, such as the time an observed property is due.</td>
 </tr>
 <tr>
-<td><a href="../cli_reference/#ww-call"><code>ww call</code></a></td>
-<td>yes</td>
-<td>Calls a method, reads a property or writes one, from introspection data</td>
+<td><code>poll</code></td>
+<td>Sends what is due. It runs after every request, when <code>wait</code> completes and at <code>next_wake</code>.</td>
 </tr>
 <tr>
-<td><a href="../cli_reference/#ww-api"><code>ww api</code></a></td>
-<td>no</td>
-<td>From an API crate's source: resource tree, AST, server scaffold, snapshots (save, check, diff)</td>
-</tr>
-<tr>
-<td><a href="../cli_reference/#ww-observe"><code>ww observe</code></a></td>
-<td>yes</td>
-<td>Observes a trait level's <code>+observe</code> properties: values, rate, link bytes/s</td>
-</tr>
-<tr>
-<td><a href="../cli_reference/#ww-usb-loopback"><code>ww usb-loopback</code></a></td>
-<td>yes, any API</td>
-<td>Runs link loopback and throughput tests</td>
-</tr>
-<tr>
-<td><a href="../cli_reference/#ww-dfu"><code>ww dfu</code></a></td>
-<td>yes, any API</td>
-<td>Firmware updates through <code>ww_dfu</code> traits: <code>reboot</code>, <code>status</code>, <code>confirm</code>, <code>revert</code>; <code>flash</code> a chunky device</td>
-</tr>
-<tr>
-<td><a href="../cli_reference/#ww-dfu-rp"><code>ww dfu rp</code></a></td>
-<td>a boot <abbr title="read-only memory">ROM</abbr></td>
-<td>RP2040 / RP2350 in BOOTSEL mode: list, flash, reboot, follow back</td>
-</tr>
-<tr>
-<td><a href="../cli_reference/#ww-dfu-stm32"><code>ww dfu stm32</code></a></td>
-<td>a boot <abbr title="read-only memory">ROM</abbr></td>
-<td>STM32 system bootloader in <abbr title="device firmware update">DFU</abbr> mode: list, layout, flash, read, erase, follow back</td>
-</tr>
-<tr>
-<td><a href="../cli_reference/#ww-counters"><code>ww counters</code></a></td>
-<td>yes, any API</td>
-<td>The device's <code>cnt</code> counters, decoded with its <abbr title="Executable and Linkable Format">ELF</abbr>: read, watch, TUI, reset</td>
-</tr>
-<tr>
-<td><a href="../cli_reference/#ww-info"><code>ww info</code></a></td>
-<td>yes, any API</td>
-<td>What the device is: firmware, board, ids, label, last reset</td>
-</tr>
-<tr>
-<td><a href="../cli_reference/#ww-report"><code>ww report</code></a></td>
-<td>yes, any API</td>
-<td>A bug report in one file: info, counters, stored log, crash, decoded with the <abbr title="Executable and Linkable Format">ELF</abbr></td>
-</tr>
-<tr>
-<td><a href="../cli_reference/#ww-pins"><code>ww pins</code></a></td>
-<td>yes, with <code>PinDiag</code></td>
-<td>Pin tests: shorts to GND, the supply and each other, pulls; plan files</td>
-</tr>
-<tr>
-<td><a href="../cli_reference/#ww-elf"><code>ww elf</code></a></td>
-<td>no</td>
-<td>The <abbr title="Executable and Linkable Format">ELF</abbr> directory: <code>ww elf add</code> a release archive, <code>ww elf id</code></td>
-</tr>
-<tr>
-<td><a href="../cli_reference/#ww-settings"><code>ww settings</code></a></td>
-<td>no</td>
-<td>Decodes a <code>ww_settings::Store</code> flash dump</td>
-</tr>
-<tr>
-<td><a href="../cli_reference/#ww-config"><code>ww config</code></a></td>
-<td>no</td>
-<td>Shows or saves the device selection in a project <code>ww.toml</code></td>
+<td><code>end</code></td>
+<td>Lets go of what the client held, once the connection ends.</td>
 </tr>
 </tbody>
 </table>
-<p><code>ww help &lt;command&gt;</code> or <code>ww &lt;command&gt; --help</code> prints all options of a command; the
-<a href="../cli_reference/">command reference</a> explains each one with examples.</p>
-<h2 id="device-selection">Device selection<a class="headerlink" href="#device-selection" title="Permanent link">&para;</a></h2>
-<p>Commands working with a device (<code>introspect</code>, <code>observe</code>, <code>info</code>, ...) connect to the only device matching the selection,
-and <code>ww list</code> shows all the devices it matches. With no selection, the only connected device reporting a WireWeaver
-API id is used; if several match, they are all printed and nothing is opened, run <code>ww list</code> to see them and narrow
-the selection.</p>
-<table>
-<thead>
-<tr>
-<th>Flag</th>
-<th>Env variable</th>
-<th><code>ww.toml</code> key</th>
-<th>Matches</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>-s, --serial</code></td>
-<td><code>WW_SERIAL</code></td>
-<td><code>serial</code></td>
-<td>Serial number containing the value</td>
-</tr>
-<tr>
-<td><code>-l, --label</code></td>
-<td><code>WW_LABEL</code></td>
-<td><code>label</code></td>
-<td>User label, whole</td>
-</tr>
-<tr>
-<td><code>-p, --product</code></td>
-<td><code>WW_PRODUCT</code></td>
-<td><code>product</code></td>
-<td>Product description containing the value</td>
-</tr>
-<tr>
-<td><code>--manufacturer</code></td>
-<td><code>WW_MANUFACTURER</code></td>
-<td><code>manufacturer</code></td>
-<td>Manufacturer containing the value</td>
-</tr>
-<tr>
-<td><code>--api</code></td>
-<td><code>WW_API</code></td>
-<td><code>api</code></td>
-<td>Implemented API: <code>name[@req]</code>, e.g. <code>blinky_api@^0.1</code></td>
-</tr>
-<tr>
-<td><code>--vid-pid</code></td>
-<td><code>WW_VID_PID</code></td>
-<td><code>vid_pid</code></td>
-<td>USB <abbr title="vendor ID">VID</abbr>:<abbr title="product ID">PID</abbr> in hex, e.g. <code>c0de:cafe</code></td>
-</tr>
-<tr>
-<td><code>--usb-path</code></td>
-<td><code>WW_USB_PATH</code></td>
-<td><code>usb_path</code></td>
-<td>USB bus and port chain as shown by <code>ww list</code>, e.g. <code>003-1.2</code></td>
-</tr>
-<tr>
-<td><code>--rtt</code></td>
-<td><code>WW_RTT</code></td>
-<td><code>rtt</code></td>
-<td>Connect over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> through a debug probe: the probe-rs chip name, e.g. <code>STM32G0B1RETx</code>, see <a href="#through-a-debug-probe-rtt">below</a></td>
-</tr>
-<tr>
-<td><code>--websocket</code></td>
-<td><code>WW_WEBSOCKET</code></td>
-<td><code>websocket</code></td>
-<td>Connect over WebSocket to the device at this <code>ws://</code> URL instead of USB, e.g. <code>ws://127.0.0.1:8080/ww</code>; the USB filters don't apply and <code>--api</code> is checked once connected</td>
-</tr>
-<tr>
-<td><code>--probe</code></td>
-<td><code>WW_PROBE</code></td>
-<td><code>probe</code></td>
-<td>With <code>--rtt</code>, the probe: serial containing the value, <code>VID:PID</code> in hex or <code>VID:PID:SERIAL</code></td>
-</tr>
-<tr>
-<td><code>--elf</code></td>
-<td><code>WW_ELF</code></td>
-<td><code>elf</code></td>
-<td>The firmware <abbr title="Executable and Linkable Format">ELF</abbr> file: with <code>--rtt</code> the <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> control block address is taken from it instead of scanning RAM; <code>counters</code> and <code>report</code> decode with it when given on the command line</td>
-</tr>
-<tr>
-<td><code>--probe-speed-khz</code></td>
-<td><code>WW_PROBE_SPEED_KHZ</code></td>
-<td><code>probe_speed_khz</code></td>
-<td>With <code>--rtt</code>, the <abbr title="Serial Wire Debug">SWD</abbr> clock in kHz, not a filter (the probe's default without it)</td>
-</tr>
-<tr>
-<td><code>--timeout-ms</code></td>
-<td><code>WW_TIMEOUT_MS</code></td>
-<td><code>timeout_ms</code></td>
-<td>Request timeout in milliseconds, not a filter</td>
-</tr>
-<tr>
-<td><code>--link-setup-timeout-ms</code></td>
-<td><code>WW_LINK_SETUP_TIMEOUT_MS</code></td>
-<td><code>link_setup_timeout_ms</code></td>
-<td>How long to wait for the device to answer when connecting, in milliseconds, not a filter. Default: USB 1000, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> 10000</td>
-</tr>
-</tbody>
-</table>
-<ul>
-<li>All text matching ignores case.</li>
-<li>The version requirement in <code>--api</code> uses Cargo's <a href="https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#version-requirement-syntax">SemVer syntax</a>;
-  without it, any version matches.</li>
-<li><code>--usb-path</code> pins a physical port, so it keeps selecting the same device across re-enumeration, and tells apart
-  identical devices without serial numbers.</li>
-<li>The flags are global: they can be given before or after the subcommand (<code>ww --serial 2100 list</code> and
-  <code>ww list --serial 2100</code> are the same).</li>
-</ul>
-<p>Settings of different kinds are combined, so for example <code>api</code> from <code>ww.toml</code> and <code>--serial</code> on the command line
-narrow the selection together. Each setting is taken from the first place that has it:
-<strong>command line flag &gt; environment variable &gt; <code>ww.toml</code></strong>.</p>
-<h3 id="through-a-debug-probe-rtt">Through a debug probe (<abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>)<a class="headerlink" href="#through-a-debug-probe-rtt" title="Permanent link">&para;</a></h3>
-<p>A board with no USB of its own (a Nucleo-64 has only its ST-LINK) is reached over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> through the debug probe, with
-<a href="https://probe.rs">probe-rs</a>: <code>--rtt CHIP</code> connects every command (<code>info</code>, <code>counters</code>, <code>sync</code>, <code>pins</code>, <code>dfu reboot</code>,
-<code>observe</code>, <code>report</code>, ...) through it instead of USB. The firmware serves WireWeaver on the <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> channels <code>ww_up</code> and
-<code>ww_down</code> (see <a href="../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a>); a running firmware is attached to as it is, without a reset.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>ww<span class="w"> </span>--rtt<span class="w"> </span>STM32G0B1RETx<span class="w"> </span>info<span class="w">                                     </span><span class="c1"># the only probe</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>ww<span class="w"> </span>--rtt<span class="w"> </span>STM32G0B1RETx<span class="w"> </span>--probe<span class="w"> </span>066D<span class="w"> </span>counters<span class="w"> </span><span class="nb">read</span><span class="w">                </span><span class="c1"># one of several, by a part of its serial</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>ww<span class="w"> </span>--rtt<span class="w"> </span>STM32G0B1RETx<span class="w"> </span>--elf<span class="w"> </span>target/thumbv6m-none-eabi/debug/fw<span class="w"> </span>sync<span class="w">   </span><span class="c1"># control block from the ELF, no RAM scan</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>ww<span class="w"> </span>list<span class="w"> </span>--probes<span class="w">                                                 </span><span class="c1"># the probes, and who holds each</span>
+<p>All four have defaults that do nothing, so a backend that only answers requests needs one line: <code>impl
+wire_weaver_server::Backend for MyBackend {}</code>.</p>
+<p><code>wait</code> is dropped whenever a request arrives, so it must be cancel-safe: anything it took in before it was dropped
+stays in the backend. <code>poll</code> always runs to its end before the next request starts. All four take <code>&amp;mut self</code>, so
+they run only while no request runs, shared ones included.</p>
+<h2 id="one-value-for-all-clients">One value for all clients<a class="headerlink" href="#one-value-for-all-clients" title="Permanent link">&para;</a></h2>
+<p>An observed property of a service usually belongs to the service, and any client may change it. Each connection has
+its own <code>ObserveState</code>, because each client chooses what it observes and how often. A write therefore has to reach
+the backends of the other connections.</p>
+<p><code>Fanout&lt;T&gt;</code> carries such news. It gives every subscriber a queue of its own. A subscriber that reads slowly loses its
+oldest items and learns how many, and it never delays the sender or the other subscribers. The job queue's write of
+<code>paused</code> sends on the queue's <code>paused_changed</code>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_paused</span><span class="p">(</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="n">value</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">SetResult</span><span class="o">&lt;</span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="c1">// every other connection hears of it in its `wait`</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">queue</span><span class="p">.</span><span class="nf">set_paused</span><span class="p">(</span><span class="n">value</span><span class="p">);</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nc">Set</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<ul>
-<li>Without <code>--elf</code> the RAM is scanned for the <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> control block (about 1.5 s for 144 KiB through an ST-LINK); with it
-  the address is read from the <code>_SEGGER_RTT</code> symbol. A firmware that doesn't match the file is still found by a scan,
-  with a warning.</li>
-<li>The USB filters (<code>--serial</code>, <code>--label</code>, <code>--product</code>, <code>--manufacturer</code>, <code>--vid-pid</code>, <code>--usb-path</code>) describe a USB
-  device and are refused next to <code>--rtt</code> from the same or a stronger source; from <code>ww.toml</code> under a <code>--rtt</code> flag
-  they are left out (<code>ww</code> names them in its messages). <code>--api</code> is checked on the device once connected.</li>
-<li><code>--probe</code> and <code>--probe-speed-khz</code> without <code>--rtt</code> are an error.</li>
-<li>A probe is held by one program at a time. When another WireWeaver program has it, the error names it (<code>held by
-  g0b1re, pid 4242, ...</code> from its lock file); a program that writes no lock file (<code>probe-rs run</code>, OpenOCD) is named
-  on Linux from <code>/proc</code>. With a <a href="../advanced/hub_sharing/">ww hub</a> holding it (<code>ww hub take rtt:&lt;probe serial&gt;:&lt;chip&gt;</code>),
-  several programs share the probe.</li>
-<li>Shell completion offers the chip names (from what is typed so far) and the serials of the connected probes.</li>
-</ul>
-<p>A board project keeps it in <code>ww.toml</code>; a relative <code>elf</code> path there is relative to the file:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">[device]</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">rtt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;STM32G0B1RETx&quot;</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">elf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;target/thumbv6m-none-eabi/debug/nucleo_g0b1re_template&quot;</span>
+<p>Every backend subscribes to it when it is made, and the backend's turn marks the property changed and sends what its
+observers are due:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">wire_weaver_server</span><span class="p">::</span><span class="nc">Backend</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">QueueBackend</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="sd">/// Completes when another client wrote `paused`; cancel-safe, the news stays in `paused_changed`.</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">wait</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">paused_changes</span><span class="p">.</span><span class="nf">recv</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">is_some</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">            </span><span class="bp">self</span><span class="p">.</span><span class="n">paused_changed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">next_wake</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">now</span><span class="p">:</span><span class="w"> </span><span class="nc">Instant</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">Instant</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">observe</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">            </span><span class="p">.</span><span class="nf">next_wake</span><span class="p">(</span><span class="n">now</span><span class="p">.</span><span class="nf">as_micros</span><span class="p">())</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">            </span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nc">Instant</span><span class="p">::</span><span class="n">from_micros</span><span class="p">)</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">poll</span><span class="p">(</span>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">        </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">        </span><span class="n">out</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">EventWriter</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">MessageSink</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">        </span><span class="n">medium</span><span class="p">:</span><span class="w"> </span><span class="p">(),</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">        </span><span class="n">now</span><span class="p">:</span><span class="w"> </span><span class="nc">Instant</span><span class="p">,</span>
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">mem</span><span class="p">::</span><span class="nf">take</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">paused_changed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="w">            </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_paused</span><span class="p">();</span>
+</span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">mem</span><span class="p">::</span><span class="nf">take</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">update_buf</span><span class="p">);</span>
+</span><span id="__span-2-25"><a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span>
+</span><span id="__span-2-26"><a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a><span class="w">            </span><span class="p">.</span><span class="nf">poll_properties</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">medium</span><span class="p">,</span><span class="w"> </span><span class="n">now</span><span class="p">.</span><span class="nf">as_micros</span><span class="p">(),</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">)</span>
+</span><span id="__span-2-27"><a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="w">            </span><span class="p">.</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-2-28"><a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">update_buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">buf</span><span class="p">;</span>
+</span><span id="__span-2-29"><a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-2-30"><a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a>
+</span><span id="__span-2-31"><a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a><span class="w">    </span><span class="sd">/// The client is gone: its hold goes with it.</span>
+</span><span id="__span-2-32"><a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">end</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-33"><a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">queue</span><span class="p">.</span><span class="nf">release</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">connection</span><span class="p">);</span>
+</span><span id="__span-2-34"><a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-2-35"><a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a><span class="p">}</span>
 </span></code></pre></div>
-<h3 id="project-config-wwtoml">Project config: <code>ww.toml</code><a class="headerlink" href="#project-config-wwtoml" title="Permanent link">&para;</a></h3>
-<p>Device selection that stays the same for a project goes into the <code>[device]</code> table of a <code>ww.toml</code>, using the keys
-from the table above:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># ww.toml</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">[device]</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;blinky_api@^0.1&quot;</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">serial</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;4B333720&quot;</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">timeout_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2000</span>
-</span></code></pre></div>
-<p><code>ww.toml</code> is looked up in the current directory and then its parents, so one file at the project root covers the
-whole project. <code>--config &lt;path&gt;</code> (or <code>WW_CONFIG</code>) uses another file, <code>--no-config</code> ignores it. Unknown keys are
-reported as errors rather than ignored. <code>ww config show</code> prints the config file in use, then every setting with its
-resolved value and where it came from (flag, env variable or file), so it answers "why is this device (not)
-selected".</p>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<p><a href="../../basic/observing/">Observing values</a> explains <code>ObserveState</code>, <code>mark_changed_&lt;name&gt;</code> and <code>poll_properties</code>. A
+<code>Subscription</code> is also a <code>Stream</code>, so a stream that every listening client follows is a pump over one, as <code>printed</code>
+is.</p>
+<h2 id="when-a-connection-ends">When a connection ends<a class="headerlink" href="#when-a-connection-ends" title="Permanent link">&para;</a></h2>
+<p>A client may hold something in the service while it is connected: a lock it took, keys it pressed, a region of the
+screen it covered. A job queue client holds the queue with <code>hold</code>. When the connection ends, the backend's <code>end</code>
+method lets go of it, as the <code>end</code> above releases the hold.</p>
+<p><code>end</code> runs once, after the last request of the connection ended and before the backend is dropped. It runs whatever
+ended the connection: the client left, its link timed out, or the server shut down. The client hears nothing from
+<code>end</code>, since its link is gone already.</p>
+<p>The server gives <code>end</code> at most <code>shutdown_grace</code> and then drops it, so a backend that waits on something that never
+comes can't hold up the server. <code>end</code> doesn't run when the connection's future itself is dropped before it finished:
+when the program drops the future of <code>serve</code>, or aborts a task that <a href="../pc_service/#connections-as-tasks"><code>accepting</code></a>
+handed out.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../cli_reference/">Command reference</a>: every command and option</li>
-<li><a href="../basic/usb/">USB</a>: how devices report their API id and user label, and how the host finds them</li>
-<li><a href="../std_library/ww_self/">ww_self</a>: introspection data format</li>
+<li><a href="../serve_trait/">Serving a trait</a>: a service whose handlers are generated from a <a aria-describedby="vz-card-term-local-trait-092cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-local-trait-092cd8" href="/glossary/#term-local-trait">local trait</a>.</li>
+<li><a href="../serve_not_send/">A service without <code>Send</code></a>: a service on one thread, with its state in <code>Rc</code>.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div></div>
 
 
 
@@ -9834,7 +10611,7 @@ selected".</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../std_library/bus_slave/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Being an I2C or SPI slave">
+          <a href="../service_requests/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Requests, limits and shutdown">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -9844,20 +10621,20 @@ selected".</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Being an I2C or SPI slave
+                Requests, limits and shutdown
               </div>
             </div>
           </a>
         
         
           
-          <a href="../python_advanced/" class="md-footer__link md-footer__link--next" aria-label="Next: Python: more">
+          <a href="../serve_trait/" class="md-footer__link md-footer__link--next" aria-label="Next: Serving a trait">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Python: more
+                Serving a trait
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -9883,7 +10660,7 @@ selected".</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795936630">wire_weaver 0.6.0 · 29a897e · built 2026-11-29 07:17 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795936651">wire_weaver 0.6.0 · 822a3b4 · built 2026-11-29 07:17 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         
@@ -9932,16 +10709,16 @@ selected".</p>
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["announce.dismiss","content.code.annotate","content.code.copy","content.code.select","content.footnote.tooltips","content.tabs.link","content.tooltips","navigation.footer","navigation.indexes","navigation.instant","navigation.instant.prefetch","navigation.path","navigation.sections","navigation.tabs","navigation.top","navigation.tracking","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["announce.dismiss","content.code.annotate","content.code.copy","content.code.select","content.footnote.tooltips","content.tabs.link","content.tooltips","navigation.footer","navigation.indexes","navigation.instant","navigation.instant.prefetch","navigation.path","navigation.sections","navigation.tabs","navigation.top","navigation.tracking","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
-      <script src="../assets/javascripts/bundle.3cb411a8.min.js"></script>
+      <script src="../../assets/javascripts/bundle.3cb411a8.min.js"></script>
       
-        <script src="../javascripts/ww_highlight.js"></script>
+        <script src="../../javascripts/ww_highlight.js"></script>
       
-        <script src="../javascripts/vz-refs.js"></script>
+        <script src="../../javascripts/vz-refs.js"></script>
       
-        <script src="../javascripts/vz-stamp-age.js"></script>
+        <script src="../../javascripts/vz-stamp-age.js"></script>
       
     
   </body>

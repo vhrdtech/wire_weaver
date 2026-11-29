@@ -316,16 +316,27 @@ book-check:
     cargo run -q -p ww_book -- check
 
 # Write the book's generated outputs (docs/generated/) again: every test named `book_output*`, through the
-# book_outputs crate; a stale file fails `just test`. Transcripts recorded on a board (`*/board/`) stay: no test
-# can write them again
+# book_outputs crate; a stale file fails `just test`. Transcripts recorded on a board (`*/board/`) and measurements
+# (`measured/`, `just book-budgets`) stay: no test can write them again
 [group('docs')]
 book-outputs:
-    fd -t f -E board . docs/generated -X rm
+    fd -t f -E board -E measured . docs/generated -X rm
     WW_BOOK_OUTPUTS=write cargo nextest run --workspace -E 'test(/book_output/)'
     just book-outputs-wire-sizes
     WW_BOOK_OUTPUTS=write just test-thermometer-py
     WW_BOOK_OUTPUTS=write just test-blinky-py
     WW_BOOK_OUTPUTS=write just test-bench-supply-py
+
+# Record the budgets the Nomicon pages include (docs/generated/measured/): several minutes; needs
+# qemu-system-arm and the Cortex-M targets. Commit the sources first, the record names the commit
+[group('docs')]
+book-budgets:
+    git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/commit.txt
+    just flash-budget > docs/generated/measured/flash.txt
+    just dispatch-budget > docs/generated/measured/dispatch.txt
+    just units-budget > docs/generated/measured/units_fw_z.txt
+    just units-budget --profile fw-3 > docs/generated/measured/units_fw_3.txt
+    just units-elf > docs/generated/measured/units_elf.txt
 
 # docs/generated/compare_wire_formats/ (EX-20): compare_wire_formats is excluded from the workspace (its own
 # Cargo.lock, so ciborium/prost/wincode/planus/rasn stay out of every other build's lockfile), so it keeps its own

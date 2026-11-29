@@ -29,6 +29,7 @@ const MSGS: usize = 16;
 const VALUES: usize = 64;
 const ITEMS: usize = 32;
 
+// --8<-- [start:types]
 type Micros64 = Fixed<Second, prefix::Micro, u64>;
 type Micros32 = Fixed<Second, prefix::Micro, u32>;
 type Hz32 = Fixed<Hertz, prefix::One, u32>;
@@ -49,6 +50,7 @@ struct FixedStatus {
     rate: Hz32,
     duty: Duty16,
 }
+// --8<-- [end:types]
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Case {
@@ -342,6 +344,7 @@ fn fixed_series_decode(buf: &[u8]) -> u32 {
     sum
 }
 
+// --8<-- [start:check]
 /// Per mille values accepted, summed: what a setter does with a value from outside.
 #[inline(never)]
 fn plain_check(values: &[u32]) -> u32 {
@@ -352,6 +355,7 @@ fn plain_check(values: &[u32]) -> u32 {
     }
     sum
 }
+// --8<-- [end:check]
 
 #[inline(never)]
 fn fixed_check(values: &[u32]) -> u32 {

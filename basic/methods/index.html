@@ -69,6 +69,8 @@
     
       <link rel="stylesheet" href="../../stylesheets/vz-code.css">
     
+      <link rel="stylesheet" href="../../stylesheets/vz-figures.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -8782,13 +8784,13 @@ without either. This chapter uses blinky's other two: <code>set_led</code> takes
 </span></code></pre></div>
 <h2 id="arguments-and-return-values">Arguments and return values<a class="headerlink" href="#arguments-and-return-values" title="Permanent link">&para;</a></h2>
 <p>A method's arguments and its return type are written as in any Rust function. Here are the two methods in
-<a aria-describedby="vz-card-file-examples-blinky-api-src-lib-rs-d7c1b7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-src-lib-rs-d7c1b7" href="https://github.com/vhrdtech/wire_weaver/blob/40ff5c2fa4f69a871b0ca6ffeecd498b70b65eda/examples/blinky_api/src/lib.rs"><code>examples/blinky_api/src/lib.rs</code></a>:</p>
+<a aria-describedby="vz-card-file-examples-blinky-api-src-lib-rs-d7c1b7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-src-lib-rs-d7c1b7" href="https://github.com/vhrdtech/wire_weaver/blob/4c12b08b118bfff0535cc90f3321abd82d20f74e/examples/blinky_api/src/lib.rs"><code>examples/blinky_api/src/lib.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// Turns the LED on or off, and returns whether it was on before.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[effect(actuate)]</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">fn</span><span class="w"> </span><span class="nf">set_led</span><span class="p">(</span><span class="n">on</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">bool</span><span class="p">;</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="sd">/// How many times the LED went from off to on since the device started.</span>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="cp">#[effect(read)]</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="k">fn</span><span class="w"> </span><span class="nf">blinks</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="n">Item</span><span class="p">,</span><span class="w"> </span><span class="n">One</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="k">fn</span><span class="w"> </span><span class="nf">blinks</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Item</span><span class="p">,</span><span class="w"> </span><span class="nc">One</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">;</span>
 </span></code></pre></div>
 <p><code>set_led</code> takes one argument, <code>on</code>, and returns whether the LED was on before the call. A host that only wants to
 switch the LED ignores the answer. A host that wants to restore the LED later keeps it.</p>
@@ -8802,12 +8804,12 @@ shows. A method that can fail returns <code>Result&lt;T, E&gt;</code>, as <a hre
 <h2 id="the-handlers">The handlers<a class="headerlink" href="#the-handlers" title="Permanent link">&para;</a></h2>
 <p>The device answers each method with a handler of the same name. A handler's arguments are the method's, after
 <code>self</code> and <code>cx</code>, and its return value is the method's, inside <code>RpcResult</code>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_led</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="n">EventOut</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">on</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RpcResult</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="n">Ready</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">switch</span><span class="p">(</span><span class="n">on</span><span class="p">))</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_led</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">on</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RpcResult</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="nc">Ready</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="nf">switch</span><span class="p">(</span><span class="n">on</span><span class="p">))</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="p">}</span>
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">blinks</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="n">EventOut</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RpcResult</span><span class="o">&lt;</span><span class="n">Blinks</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="n">Ready</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">blinks</span><span class="p">)</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">blinks</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RpcResult</span><span class="o">&lt;</span><span class="nc">Blinks</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="nc">Ready</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">blinks</span><span class="p">)</span>
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>set_led</code> passes <code>on</code> to the helper <code>switch</code>, which switches the LED, counts a blink when it goes on, and returns
@@ -8818,7 +8820,67 @@ handler with its exact signature, so a new method's handler starts from a stub t
 <h2 id="the-path-of-a-call">The path of a call<a class="headerlink" href="#the-path-of-a-call" title="Permanent link">&para;</a></h2>
 <p>The figure follows one call of <code>set_led(true)</code> from the host program to the handler and back. Nothing on the way
 needs code of yours except the handler.</p>
-<p><img alt="The host's client encodes set_led(true) into a request; the transport carries it; the device's server decodes the argument and calls the handler; the return value goes back the same way" src="../../assets/call_path.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 372" width="680" height="372" role="img" aria-label="One call of set_led(true) across four lanes: the host program calls the generated client, which encodes a request naming method 2 with on = true; the transport carries it to the device's generated server, which decodes it and calls the handler set_led; the handler returns false; the server encodes the reply, the transport carries it back, and the client decodes it and returns Ok(false) to the host program" xmlns="http://www.w3.org/2000/svg">
+  <!-- the host and device halves -->
+  <rect x="16.5" y="10" width="314" height="308" rx="6" class="faint"/>
+  <rect x="350.5" y="10" width="314" height="308" rx="6" class="faint"/>
+  <!-- the lanes: your code amber, generated code blue -->
+  <rect x="25.5" y="22" width="120" height="30" rx="4" class="tint-amber"/>
+  <text x="85" y="41.5" text-anchor="middle" class="strong">host program</text>
+  <rect x="185.5" y="22" width="120" height="30" rx="4" class="tint-blue"/>
+  <text x="245" y="41.5" text-anchor="middle" class="strong">client</text>
+  <rect x="375.5" y="22" width="120" height="30" rx="4" class="tint-blue"/>
+  <text x="435" y="41.5" text-anchor="middle" class="strong">server</text>
+  <rect x="535.5" y="22" width="120" height="30" rx="4" class="tint-amber"/>
+  <text x="595" y="41.5" text-anchor="middle" class="strong">handler</text>
+  <path d="M85.5 52 V306 M245.5 52 V306 M435.5 52 V306 M595.5 52 V306" class="thin dash"/>
+  <!-- the request -->
+  <path d="M86 92 H237" class="line"/>
+  <path d="M245 92 l-8 -4 v8 Z" class="line head"/>
+  <text x="165" y="84" text-anchor="middle" class="mono small">set_led(true)</text>
+  <path d="M246 132 H427" class="accent-line"/>
+  <path d="M435 132 l-9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="340" y="124" text-anchor="middle" class="accent small">request: method 2, on = true</text>
+  <path d="M436 172 H587" class="line"/>
+  <path d="M595 172 l-8 -4 v8 Z" class="line head"/>
+  <text x="515" y="164" text-anchor="middle" class="mono small">set_led(cx, true)</text>
+  <!-- the reply -->
+  <path d="M594 212 H444" class="line dash"/>
+  <path d="M436 212 l8 -4 v8 Z" class="line head"/>
+  <text x="515" y="204" text-anchor="middle" class="mono small">Ready(false)</text>
+  <path d="M434 252 H254" class="accent-line dash"/>
+  <path d="M245 252 l9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="340" y="244" text-anchor="middle" class="accent small">reply: false</text>
+  <path d="M244 292 H94" class="line dash"/>
+  <path d="M86 292 l8 -4 v8 Z" class="line head"/>
+  <text x="165" y="284" text-anchor="middle" class="mono small">Ok(false)</text>
+  <!-- the steps, numbered as in the list under the figure -->
+  <circle cx="245.5" cy="112" r="9" class="hollow"/>
+  <text x="245.5" y="116" text-anchor="middle" class="small strong">1</text>
+  <circle cx="340.5" cy="152" r="9" class="hollow"/>
+  <text x="340.5" y="156" text-anchor="middle" class="small strong">2</text>
+  <circle cx="435.5" cy="152" r="9" class="hollow"/>
+  <text x="435.5" y="156" text-anchor="middle" class="small strong">3</text>
+  <circle cx="595.5" cy="192" r="9" class="hollow"/>
+  <text x="595.5" y="196" text-anchor="middle" class="small strong">4</text>
+  <circle cx="340.5" cy="272" r="9" class="hollow"/>
+  <text x="340.5" y="276" text-anchor="middle" class="small strong">5</text>
+  <circle cx="245.5" cy="272" r="9" class="hollow"/>
+  <text x="245.5" y="276" text-anchor="middle" class="small strong">6</text>
+  <!-- the halves and the legend -->
+  <text x="173" y="338" text-anchor="middle" class="soft small">host</text>
+  <text x="507" y="338" text-anchor="middle" class="soft small">device</text>
+  <rect x="190.5" y="352" width="12" height="12" rx="2" class="tint-amber"/>
+  <text x="208" y="362" class="small">your code</text>
+  <rect x="300.5" y="352" width="12" height="12" rx="2" class="tint-blue"/>
+  <text x="318" y="362" class="small">generated from the API trait</text>
+</svg>
+
+<figcaption>One call of <code>set_led(true)</code> and its reply. Only the host program and the handler are your
+code; the client and the server are generated from the API trait. The numbers are the steps below.</figcaption>
+</figure>
+
 <ol>
 <li>The client encodes the argument <code>true</code> and a request that names the method, and sends it.</li>
 <li>The <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a>, WebSocket here and USB on a board, carries the bytes to the device.</li>
@@ -8831,12 +8893,12 @@ needs code of yours except the handler.</p>
 on both sides. A request names the method by its place in the trait, not by its name, which keeps it short.</p>
 <h2 id="calling-from-the-host">Calling from the host<a class="headerlink" href="#calling-from-the-host" title="Permanent link">&para;</a></h2>
 <p>The client has one function per method. Each takes the method's arguments and returns a prepared call, which
-<code>.call().await</code> sends. The host program in <a aria-describedby="vz-card-file-examples-blinky-examples-host-rs-cd54ef" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-host-rs-cd54ef" href="https://github.com/vhrdtech/wire_weaver/blob/40ff5c2fa4f69a871b0ca6ffeecd498b70b65eda/examples/blinky/examples/host.rs"><code>examples/blinky/examples/host.rs</code></a> calls both methods and prints
+<code>.call().await</code> sends. The host program in <a aria-describedby="vz-card-file-examples-blinky-examples-host-rs-cd54ef" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-host-rs-cd54ef" href="https://github.com/vhrdtech/wire_weaver/blob/4c12b08b118bfff0535cc90f3321abd82d20f74e/examples/blinky/examples/host.rs"><code>examples/blinky/examples/host.rs</code></a> calls both methods and prints
 their answers:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">was_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="n">set_led</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="n">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">was_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">set_led</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;set_led(true): the LED was on before: {was_on}&quot;</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="n">blinks</span><span class="p">().</span><span class="n">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;blinks: {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">blinks</span><span class="p">.</span><span class="n">get</span><span class="p">())</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">blinks</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;blinks: {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">blinks</span><span class="p">.</span><span class="nf">get</span><span class="p">())</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
 <p><code>.call().await</code> returns a <code>Result</code>. The <code>Ok</code> value is the method's return value; an <code>Err</code> means that the call did
 not go through, because the link failed or the device did not answer in time. <code>?</code> passes that error on.</p>
@@ -8859,7 +8921,7 @@ nothing. <a href="../../api/methods/">Methods in depth</a> covers these and the 
 <li><a href="../../api/methods/">Methods in depth</a> covers arguments added in later versions, answers sent later, and the
   handler's context.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-src-lib-rs-d7c1b7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/40ff5c2fa4f69a871b0ca6ffeecd498b70b65eda/examples/blinky_api/src/lib.rs">examples/blinky_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the blinky example device: an LED that a host turns on and off, the first device of the book. Start here</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-src-lib-rs-d7c1b7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/4c12b08b118bfff0535cc90f3321abd82d20f74e/examples/blinky_api/src/lib.rs">examples/blinky_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the blinky example device: an LED that a host turns on and off, the first device of the book. Start here</span>
 <span class="sd">//! when new to WireWeaver; `blinky_api_evolved` shows the same API after a change.</span>
 <span class="cp">#![cfg_attr(not(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), no_std)]</span>
 
@@ -8875,7 +8937,7 @@ nothing. <a href="../../api/methods/">Methods in depth</a> covers these and the 
 <span class="sd">/// An LED on a board.</span>
 <span class="cp">#[ww_api_root]</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">BlinkyApi</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">16 more lines in the source</div><div class="vz-card-where">examples/blinky_api/src/lib.rs:1-32</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/40ff5c2fa4f69a871b0ca6ffeecd498b70b65eda/examples/blinky_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-host-rs-cd54ef" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/40ff5c2fa4f69a871b0ca6ffeecd498b70b65eda/examples/blinky/examples/host.rs">examples/blinky/examples/host.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A host program for the blinky device: turns the LED on and off, then calls the methods with an argument and a</span>
+</code></pre></div></div><div class="vz-card-more">16 more lines in the source</div><div class="vz-card-where">examples/blinky_api/src/lib.rs:1-32</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/4c12b08b118bfff0535cc90f3321abd82d20f74e/examples/blinky_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-host-rs-cd54ef" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/4c12b08b118bfff0535cc90f3321abd82d20f74e/examples/blinky/examples/host.rs">examples/blinky/examples/host.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A host program for the blinky device: turns the LED on and off, then calls the methods with an argument and a</span>
 <span class="sd">//! return value. It connects to the simulated device by default, or to a board over USB with `--usb`.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p blinky --example blinky_sim` in one terminal, `cargo run -p blinky --example blinky_host` in</span>
@@ -8891,7 +8953,7 @@ nothing. <a href="../../api/methods/">Methods in depth</a> covers these and the 
 <span class="cp">#[derive(Parser)]</span>
 <span class="k">struct</span><span class="w"> </span><span class="nc">Args</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sd">/// The simulated device&#39;s address</span>
-</code></pre></div></div><div class="vz-card-more">40 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/host.rs:1-56</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/40ff5c2fa4f69a871b0ca6ffeecd498b70b65eda/examples/blinky/examples/host.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div></div>
+</code></pre></div></div><div class="vz-card-more">40 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/host.rs:1-56</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/4c12b08b118bfff0535cc90f3321abd82d20f74e/examples/blinky/examples/host.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div></div>
 
 
 
@@ -8984,7 +9046,7 @@ nothing. <a href="../../api/methods/">Methods in depth</a> covers these and the 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932989">wire_weaver 0.6.0 · 40ff5c2 · built 2026-11-29 06:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933033">wire_weaver 0.6.0 · 4c12b08 · built 2026-11-29 06:17 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

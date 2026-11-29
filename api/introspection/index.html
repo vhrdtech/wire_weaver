@@ -69,6 +69,8 @@
     
       <link rel="stylesheet" href="../../stylesheets/vz-code.css">
     
+      <link rel="stylesheet" href="../../stylesheets/vz-figures.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -8808,7 +8810,7 @@
 when the device kept them. The dynamic client, <code>ww</code>, Python and the hub work from it, so they talk to a device
 without its API crate.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">wire_weaver</span><span class="p">::</span><span class="fm">ww_codegen!</span><span class="p">(</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">my_api</span><span class="w"> </span><span class="p">::</span><span class="w"> </span><span class="nc">MyApi</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="n">Server</span><span class="p">,</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">my_api</span><span class="w"> </span><span class="p">::</span><span class="w"> </span><span class="nc">MyApi</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="nc">Server</span><span class="p">,</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="n">no_alloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="n">use_async</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="n">introspect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;with_docs&quot;</span><span class="p">,</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="n">introspect_compression</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;lz4&quot;</span><span class="p">,</span><span class="w"> </span><span class="c1">// optional, see below</span>
@@ -8997,7 +8999,7 @@ they fail to decode compressed data with a deserialization error.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932989">wire_weaver 0.6.0 · 40ff5c2 · built 2026-11-29 06:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933033">wire_weaver 0.6.0 · 4c12b08 · built 2026-11-29 06:17 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

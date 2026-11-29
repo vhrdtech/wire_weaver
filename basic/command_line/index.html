@@ -69,6 +69,8 @@
     
       <link rel="stylesheet" href="../../stylesheets/vz-code.css">
     
+      <link rel="stylesheet" href="../../stylesheets/vz-figures.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -8808,7 +8810,7 @@ a host program of your own. This chapter uses it on the simulated blinky device,
 A device built with <code>introspect</code> in its <code>ww_codegen!</code> call carries a description of its API: every item with its
 name, its types and its doc comments. This is <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>. When <code>ww</code> connects, the device sends the
 description, and <code>ww</code> builds the calls from it.</p>
-<p><img alt="ww connects to the device, which sends its API description once; ww keeps it in a cache, prints the tree from it, and encodes calls with it" src="../../assets/introspection.svg" /></p>
+<p><img alt="ww connects to the device, which sends its API description once; ww keeps it in a cache, prints the tree from it, and encodes calls with it" src="../../figures/introspection.svg" /></p>
 <p>The description is sent once per API. <code>ww</code> keeps it in a cache in <code>~/.wire_weaver/</code>, so the next connection to a
 device with the same API skips that step. The Python module of the <a href="../python/">next chapter</a> works the same way.</p>
 <h2 id="finding-a-device">Finding a device<a class="headerlink" href="#finding-a-device" title="Permanent link">&para;</a></h2>
@@ -8969,7 +8971,7 @@ with an error, since <code>1</code> is not a <code>bool</code>, and the device n
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932989">wire_weaver 0.6.0 · 40ff5c2 · built 2026-11-29 06:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933033">wire_weaver 0.6.0 · 4c12b08 · built 2026-11-29 06:17 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

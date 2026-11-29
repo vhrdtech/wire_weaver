@@ -65,6 +65,8 @@
     
       <link rel="stylesheet" href="../stylesheets/vz-code.css">
     
+      <link rel="stylesheet" href="../stylesheets/vz-figures.css">
+    
     <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -11433,8 +11435,7 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
   than real time, in-process and over UDP; the <code>motor_demo</code> CLI observes chosen sets at chosen rates and shows
   achieved rates, updates and bytes per second against the budget, missed sends and the cost as one <code>StreamData</code>
   per value (<code>docs/examples/motor_demo.md</code>). The code moved to the <a href="https://github.com/vhrdtech/motor_sim">motor_sim</a>
-  repo (its DEMO-1) on 18 Oct 2026, so the demo can grow <abbr title="graphical user interface">GUI</abbr> dependencies there; <code>tests/observe</code> covers observe here.
-  EX-26 is a small copy of it back in <code>examples/</code>, for the book.</li>
+  repo (its DEMO-1) on 18 Oct 2026, so the demo can grow <abbr title="graphical user interface">GUI</abbr> dependencies there; <code>tests/observe</code> covers observe here.</li>
 <li>✅ <strong>EX-14 cnt counters in <abbr title="microcontroller unit">MCU</abbr> examples</strong>: <code>cnt</code> dependency, <code>-Tcnt.x</code> and <code>runner = "cnt run --chip ..."</code> on every probe-rs board (rp2, nucleo_g0b1re, nucleo_h743zi2, usb_stm32h725ig); <code>unhandled_exceptions</code> counter in <code>DefaultHandler</code>. <code>mcu_qemu</code> has no probe, so no counters.</li>
 <li>✅ <strong>EX-15 <code>ww_settings</code> demo</strong>: <code>examples/settings_api</code> (<code>SettingsDemo</code>, two <code>value_on_changed</code> properties) +
   <code>examples/settings</code> (host, a simulated flash over the real client/server codepath, <code>tests/reboot.rs</code> checks
@@ -11478,10 +11479,6 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
   <code>blinky_host</code> and in-process tests; <code>examples/blinky_dyn_py</code> calls it from Python (<code>just test-blinky-py</code>). Every
   firmware serving the API (<code>examples_mcu/nucleo_g0b1re</code>, <code>rp2</code>, <code>nucleo_h743zi2</code>, <code>usb_stm32h725ig</code>) uses
   <code>blinky_device</code>, except <code>no_introspect</code>, which shows <code>introspect = "disabled"</code>.</li>
-<li>✅ <strong>EX-26 Motor demo as a book example</strong>: <code>examples/motor_demo_api</code> (the motor_sim demo's API, 52 <code>+observe</code>
-  properties in three rate tiers, counts and the phase number typed) and <code>examples/motor_demo</code> (its controller, host,
-  CLI, a small motor model in place of the <code>motor_sim</code> crate). Its tests run device and host on tokio's paused clock
-  and write the book's numbers into <code>docs/generated/motor_demo/</code>.</li>
 <li>📋 <strong>EX-6 Example without async</strong> · <code>v0.5</code> — <code>ww_device::blocking::Server</code> exists, no example uses it.</li>
 <li>📋 <strong>EX-7 Example with two media</strong> · <code>v0.5</code>.</li>
 <li>📋 <strong>EX-8 NCM WebSocket + UDP example</strong> · <code>v0.5</code> — both media on one stack, sharing the backend.</li>
@@ -11559,8 +11556,8 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
 <li>✅ <strong>DOC-16 The book in level order</strong>: the nav is four parts, Introduction, Basic, Advanced and Nomicon, each
   holding pages of one level and opening with a landing page, then the Reference (derive and CLI references, the
   conformance matrix, the glossary, examples, other books, links to the five feature trackers on GitHub) and
-  Articles, outside that order. <code>ww-book check</code> (<code>just book-check</code>, and ww_book's test in <code>just test</code>) reads the nav
-  and every page from the repository that owns it, and fails a step down, a page in a part of another level, a page
+  Articles, outside that order. The kit's <code>vz check</code> (<code>just book-check</code>, also in <code>just test</code>) reads the nav and every
+  page assembled into <code>docs/</code>, and fails a step down, a page in a part of another level, a page
   without a level or listed twice, a bare <code>rust</code> fence (outside the Nomicon only includes of marked sections;
   Nomicon sketches marked <code>title="sketch: ..."</code>; pages not rewritten yet waived by count in <code>book_checks.toml</code>), and a
   file under <code>docs/generated/</code> that no page includes. <code>docs/glossary.toml</code> (<code>vhrd_zensical.glossary</code>, <code>glossary.md</code>)
@@ -11572,6 +11569,13 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
   output numbers, versions, <code>crate@version</code>, hashes and error labels. Every file a rewritten page names is a file
   link with a card (<code>vhrd_zensical.code_refs</code>, REFS-1), and <code>code_refs</code> indexes the thermometer's crates beside the
   framework's. <code>docs/levels.md</code> tells readers and writers; chapter 1.12 uses both.</li>
+<li>🚧 <strong>DOC-21 Book figures in the page's scheme</strong>: every figure is an SVG inlined into its page in a
+  <code>&lt;figure class="vz-figure"&gt;</code> with a caption, drawn in the classes of the kit's <code>vz-figures.css</code> (accent the brand
+  red, <code>docs/stylesheets/vhrd.css</code>), so it follows the light and dark scheme. Hand-drawn figures live in
+  <code>docs/figures/</code> (logos stay in <code>docs/assets/</code>); generated ones are drawn by <code>book_outputs::svg::Svg</code>. The kit's
+  <code>vz check</code> fails a figure shown as an image, with a colour or font, or without a label; <code>[figure_waivers]</code> in
+  <code>book_checks.toml</code> lists the hand-drawn figures not redrawn yet and only shrinks. Done: the call path and the four
+  generated figures; open: the remaining hand-drawn figures.</li>
 <li>🚧 <strong>DOC-17 Book chapters built on the examples</strong> — each chapter runs on one example device, shows code only as
   includes of marked sections of compiled sources, and shows output (a <code>ww</code> transcript, a Python run) written by a
   golden test into <code>docs/generated/</code>. Done: Basic 1.1 to 1.4, "Your data on the wire"
@@ -12095,7 +12099,7 @@ Unicast Data0 to one node over the same bus is TR-6.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932989">wire_weaver 0.6.0 · 40ff5c2 · built 2026-11-29 06:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933033">wire_weaver 0.6.0 · 4c12b08 · built 2026-11-29 06:17 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -1,0 +1,155 @@
+/* vz: the figures' stylesheet, written by `vz` (do not edit). A figure is an SVG inlined into a page with --8<--
+   inside <figure class="vz-figure" markdown="0">, its root <svg class="vz-svg">. Its elements carry classes, never
+   colours or fonts, so it takes the page's scheme and font: the tokens below, one set for light and one for dark.
+   The accent follows the theme's accent colour; a book sets its own in its stylesheet:
+   :root { --vz-fig-accent-light: #c8141c; --vz-fig-accent-dark: #f24c44; } */
+[data-md-color-scheme="default"] {
+  --vz-fig-ink: #1a1a1a;
+  --vz-fig-soft: #646a70;
+  --vz-fig-faint: #ececec;
+  --vz-fig-accent: var(--vz-fig-accent-light, var(--md-accent-fg-color));
+  --vz-fig-blue: #2f5f9e;
+  --vz-fig-green: #2e7d43;
+  --vz-fig-purple: #7a3fa0;
+  --vz-fig-amber: #96570a;
+  --vz-fig-teal: #1f7070;
+  --vz-fig-tint: 0.22;
+}
+[data-md-color-scheme="slate"] {
+  --vz-fig-ink: #ececec;
+  --vz-fig-soft: #a6a8aa;
+  --vz-fig-faint: #26272a;
+  --vz-fig-accent: var(--vz-fig-accent-dark, var(--md-accent-fg-color));
+  --vz-fig-blue: #9cc0ee;
+  --vz-fig-green: #8fd6a1;
+  --vz-fig-purple: #cdaeea;
+  --vz-fig-amber: #ecbd6a;
+  --vz-fig-teal: #86d6d6;
+  --vz-fig-tint: 0.24;
+}
+
+.md-typeset figure.vz-figure {
+  margin: 1.5em auto;
+  max-width: 100%;
+}
+.md-typeset figure.vz-figure svg,
+.md-typeset figure.vz-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.md-typeset figure.vz-figure figcaption {
+  max-width: 36rem;
+  margin: 0.4em auto 0;
+  color: var(--md-default-fg-color--light);
+  font-size: 0.7rem;
+}
+
+/* The drawing: text in the page's font, 13 px, in the ink colour unless a class says otherwise */
+.vz-svg {
+  color: var(--vz-fig-ink);
+  font-family: var(--md-text-font-family);
+}
+.vz-svg text {
+  fill: currentColor;
+  stroke: none;
+  font-size: 13px;
+}
+.vz-svg text.small {
+  font-size: 11.5px;
+}
+.vz-svg text.strong {
+  font-weight: 600;
+}
+.vz-svg .mono {
+  font-family: var(--md-code-font-family);
+}
+.vz-svg text.soft {
+  fill: var(--vz-fig-soft);
+}
+/* lines */
+.vz-svg .line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.vz-svg .thin {
+  fill: none;
+  stroke: var(--vz-fig-soft);
+  stroke-width: 1;
+}
+.vz-svg .dash {
+  stroke-dasharray: 4 3;
+}
+.vz-svg .accent-line {
+  fill: none;
+  stroke: var(--vz-fig-accent);
+  stroke-width: 2;
+}
+.vz-svg .head {
+  stroke: none;
+}
+.vz-svg .thin.head {
+  fill: var(--vz-fig-soft);
+}
+.vz-svg .line.head {
+  fill: currentColor;
+}
+.vz-svg .accent-line.head {
+  fill: var(--vz-fig-accent);
+}
+/* filled shapes: a solid colour, or a tint of it behind text */
+.vz-svg .faint {
+  fill: var(--vz-fig-faint);
+  stroke: none;
+}
+.vz-svg .hatch {
+  stroke: var(--vz-fig-soft);
+  stroke-width: 0.6;
+  stroke-dasharray: 2 2;
+}
+.vz-svg .hollow {
+  fill: var(--md-default-bg-color);
+  stroke: var(--vz-fig-blue);
+  stroke-width: 1.2;
+}
+.vz-svg rect.ink,
+.vz-svg circle.ink {
+  fill: currentColor;
+}
+.vz-svg .blue:not(text) { fill: var(--vz-fig-blue); stroke: none; }
+.vz-svg .green:not(text) { fill: var(--vz-fig-green); stroke: none; }
+.vz-svg .purple:not(text) { fill: var(--vz-fig-purple); stroke: none; }
+.vz-svg .amber:not(text) { fill: var(--vz-fig-amber); stroke: none; }
+.vz-svg .teal:not(text) { fill: var(--vz-fig-teal); stroke: none; }
+.vz-svg .accent:not(text) { fill: var(--vz-fig-accent); stroke: none; }
+.vz-svg path.blue, .vz-svg path.green, .vz-svg path.purple, .vz-svg path.amber, .vz-svg path.teal,
+.vz-svg path.accent, .vz-svg path.ink {
+  fill: none;
+  stroke-width: 1.5;
+}
+.vz-svg path.blue { stroke: var(--vz-fig-blue); }
+.vz-svg path.green { stroke: var(--vz-fig-green); }
+.vz-svg path.purple { stroke: var(--vz-fig-purple); }
+.vz-svg path.amber { stroke: var(--vz-fig-amber); }
+.vz-svg path.teal { stroke: var(--vz-fig-teal); }
+.vz-svg path.accent { stroke: var(--vz-fig-accent); }
+.vz-svg path.ink { stroke: currentColor; }
+.vz-svg text.blue { fill: var(--vz-fig-blue); }
+.vz-svg text.green { fill: var(--vz-fig-green); }
+.vz-svg text.purple { fill: var(--vz-fig-purple); }
+.vz-svg text.amber { fill: var(--vz-fig-amber); }
+.vz-svg text.teal { fill: var(--vz-fig-teal); }
+.vz-svg text.accent { fill: var(--vz-fig-accent); }
+.vz-svg [class*="tint-"] {
+  fill-opacity: var(--vz-fig-tint);
+  stroke: none;
+}
+.vz-svg .tint-ink { fill: currentColor; }
+.vz-svg .tint-blue { fill: var(--vz-fig-blue); }
+.vz-svg .tint-green { fill: var(--vz-fig-green); }
+.vz-svg .tint-purple { fill: var(--vz-fig-purple); }
+.vz-svg .tint-amber { fill: var(--vz-fig-amber); }
+.vz-svg .tint-teal { fill: var(--vz-fig-teal); }
+.vz-svg .tint-accent { fill: var(--vz-fig-accent); }

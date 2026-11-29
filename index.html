@@ -67,6 +67,8 @@
     
       <link rel="stylesheet" href="./stylesheets/vz-code.css">
     
+      <link rel="stylesheet" href="./stylesheets/vz-figures.css">
+    
     <script>__md_scope=new URL(".",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -8551,7 +8553,7 @@ format of its own.</p>
 <p>A device's API is a list of what a host may do with it: call a function, read or write a value, receive a stream of
 readings. In WireWeaver that list is an <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a>, a Rust trait marked <code>#[ww_api_root]</code>, in a crate of its own.
 The figure shows what grows from it.</p>
-<p><img alt="One API crate; ww_codegen! makes a server on the device, where your handlers run, and a client on the host; shrink_wrap bytes travel between them over USB, UDP, WebSocket, RTT or a serial line; ww and Python read the API from the device" src="assets/overview.svg" /></p>
+<p><img alt="One API crate; ww_codegen! makes a server on the device, where your handlers run, and a client on the host; shrink_wrap bytes travel between them over USB, UDP, WebSocket, RTT or a serial line; ww and Python read the API from the device" src="figures/overview.svg" /></p>
 <p>The <code>ww_codegen!</code> macro reads the trait and writes the server on the device side. The server decodes each request,
 calls the function you wrote for it, a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>, and encodes the reply. On the host side the same macro writes a
 client with one Rust function per item of the trait. Neither side hand-writes a byte of the protocol, so the two
@@ -8664,7 +8666,7 @@ instrument, a board on a test bench. It assumes that the firmware is written in 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932989">wire_weaver 0.6.0 · 40ff5c2 · built 2026-11-29 06:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933033">wire_weaver 0.6.0 · 4c12b08 · built 2026-11-29 06:17 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

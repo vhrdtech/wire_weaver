@@ -69,6 +69,8 @@
     
       <link rel="stylesheet" href="../../stylesheets/vz-code.css">
     
+      <link rel="stylesheet" href="../../stylesheets/vz-figures.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -8801,12 +8803,12 @@ shows what a program can ask of the client.</p>
 <h2 id="a-client-that-keeps-trying">A client that keeps trying<a class="headerlink" href="#a-client-that-keeps-trying" title="Permanent link">&para;</a></h2>
 <p>The only change from a plain connect is the last call, and a <code>keep_trying()</code> setting in the config:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// returns at once: every attempt, the first one too, runs in the background</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Thermometer</span><span class="p">::</span><span class="n">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">c</span><span class="p">.</span><span class="n">websocket_url</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">url</span><span class="p">.</span><span class="n">clone</span><span class="p">())</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">        </span><span class="p">.</span><span class="n">no_ww_usb</span><span class="p">()</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">        </span><span class="p">.</span><span class="n">keep_trying</span><span class="p">(</span><span class="n">KeepTrying</span><span class="p">::</span><span class="n">default</span><span class="p">())</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Thermometer</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">c</span><span class="p">.</span><span class="nf">websocket_url</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">url</span><span class="p">.</span><span class="nf">clone</span><span class="p">())</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">        </span><span class="p">.</span><span class="nf">no_ww_usb</span><span class="p">()</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">        </span><span class="p">.</span><span class="nf">keep_trying</span><span class="p">(</span><span class="nc">KeepTrying</span><span class="p">::</span><span class="nf">default</span><span class="p">())</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="p">})</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">.</span><span class="n">connect_keep_trying</span><span class="p">()</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">.</span><span class="nf">connect_keep_trying</span><span class="p">()</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
 <p><code>connect_keep_trying()</code> returns the client at once, before any connection exists. The first attempt runs in a task of
 its own, so the program needs a tokio runtime. The device doesn't have to be up yet: the client keeps trying until it
@@ -8818,70 +8820,70 @@ is.</p>
 <p>Stop the simulated device with Ctrl-C, wait a few seconds, and start it again. The program reports each step and
 goes on without being restarted.</p>
 <h2 id="what-happens-while-the-device-is-away">What happens while the device is away<a class="headerlink" href="#what-happens-while-the-device-is-away" title="Permanent link">&para;</a></h2>
-<p>The test <code>book_output_keep_trying</code> in <a aria-describedby="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" href="https://github.com/vhrdtech/wire_weaver/blob/40ff5c2fa4f69a871b0ca6ffeecd498b70b65eda/examples/thermometer/tests/it/connected.rs"><code>examples/thermometer/tests/it/connected.rs</code></a> runs the same client against a
+<p>The test <code>book_output_keep_trying</code> in <a aria-describedby="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" href="https://github.com/vhrdtech/wire_weaver/blob/4c12b08b118bfff0535cc90f3321abd82d20f74e/examples/thermometer/tests/it/connected.rs"><code>examples/thermometer/tests/it/connected.rs</code></a> runs the same client against a
 simulated thermometer. The test controls the clock, so the numbers are the same on every run. The board is not
 plugged in when the host starts. It is plugged in at 350 ms and reset at 2 000 ms, and it is back 250 ms later. At
 5 000 ms it is unplugged for 3 seconds.</p>
 <p>The figure shows the board, the link and every attempt on one time axis. A red mark is a failed attempt, and a green
 one is an attempt that connected.</p>
-<figure>
-<svg xmlns="http://www.w3.org/2000/svg" width="740" height="285" viewBox="0 0 740 285" style="max-width: 100%; height: auto" font-family="Helvetica, Arial, sans-serif" font-size="13">
-  <title>A host that keeps trying while a board is plugged in late, reset and unplugged</title>
-  <desc>Three rows on a time axis. The board row is filled while the board is plugged in. The link row is filled while the host is connected. The attempts row has a mark for each connection attempt: red for a failed one, green for the one that connected. The waits between attempts double, from 100 ms up to 5 s, and start again at 100 ms after each connection.</desc>
-  <rect width="740" height="285" rx="10" fill="#ffffff"/>
-  <g fill="#222"><text x="10" y="64">board</text><text x="10" y="124">link</text><text x="10" y="184">attempts</text></g>
-  <rect x="80" y="45" width="645.225" height="28" fill="#f2f4f7" stroke="#bbb"/>
-  <rect x="106.2" y="45" width="123.8" height="28" fill="#9fb8d6" stroke="#222"/>
-  <rect x="248.8" y="45" width="206.2" height="28" fill="#9fb8d6" stroke="#222"/>
-  <rect x="680.0" y="45" width="45.2" height="28" fill="#9fb8d6" stroke="#222"/>
-  <rect x="80" y="105" width="645.225" height="28" fill="#f2f4f7" stroke="#bbb"/>
-  <rect x="132.5" y="105" width="97.7" height="28" fill="#8cc9a0" stroke="#222"/>
-  <rect x="252.7" y="105" width="202.5" height="28" fill="#8cc9a0" stroke="#222"/>
-  <rect x="687.7" y="105" width="37.5" height="28" fill="#8cc9a0" stroke="#222"/>
-  <line x1="80.0" y1="165" x2="80.0" y2="195" stroke="#b03a2e" stroke-width="3"/>
-  <line x1="87.5" y1="165" x2="87.5" y2="195" stroke="#b03a2e" stroke-width="3"/>
-  <line x1="102.5" y1="165" x2="102.5" y2="195" stroke="#b03a2e" stroke-width="3"/>
-  <line x1="132.5" y1="165" x2="132.5" y2="195" stroke="#2e7d46" stroke-width="3"/>
-  <line x1="230.2" y1="165" x2="230.2" y2="195" stroke="#b03a2e" stroke-width="3"/>
-  <line x1="237.7" y1="165" x2="237.7" y2="195" stroke="#b03a2e" stroke-width="3"/>
-  <line x1="252.7" y1="165" x2="252.7" y2="195" stroke="#2e7d46" stroke-width="3"/>
-  <line x1="455.2" y1="165" x2="455.2" y2="195" stroke="#b03a2e" stroke-width="3"/>
-  <line x1="462.7" y1="165" x2="462.7" y2="195" stroke="#b03a2e" stroke-width="3"/>
-  <line x1="477.7" y1="165" x2="477.7" y2="195" stroke="#b03a2e" stroke-width="3"/>
-  <line x1="507.7" y1="165" x2="507.7" y2="195" stroke="#b03a2e" stroke-width="3"/>
-  <line x1="567.7" y1="165" x2="567.7" y2="195" stroke="#b03a2e" stroke-width="3"/>
-  <line x1="687.7" y1="165" x2="687.7" y2="195" stroke="#2e7d46" stroke-width="3"/>
-  <line x1="80" y1="205" x2="725.2" y2="205" stroke="#666"/>
-  <line x1="80.0" y1="205" x2="80.0" y2="211" stroke="#666"/>
-  <text x="80.0" y="225" text-anchor="middle" fill="#555" font-size="11">0 s</text>
-  <line x1="155.0" y1="205" x2="155.0" y2="211" stroke="#666"/>
-  <text x="155.0" y="225" text-anchor="middle" fill="#555" font-size="11">1 s</text>
-  <line x1="230.0" y1="205" x2="230.0" y2="211" stroke="#666"/>
-  <text x="230.0" y="225" text-anchor="middle" fill="#555" font-size="11">2 s</text>
-  <line x1="305.0" y1="205" x2="305.0" y2="211" stroke="#666"/>
-  <text x="305.0" y="225" text-anchor="middle" fill="#555" font-size="11">3 s</text>
-  <line x1="380.0" y1="205" x2="380.0" y2="211" stroke="#666"/>
-  <text x="380.0" y="225" text-anchor="middle" fill="#555" font-size="11">4 s</text>
-  <line x1="455.0" y1="205" x2="455.0" y2="211" stroke="#666"/>
-  <text x="455.0" y="225" text-anchor="middle" fill="#555" font-size="11">5 s</text>
-  <line x1="530.0" y1="205" x2="530.0" y2="211" stroke="#666"/>
-  <text x="530.0" y="225" text-anchor="middle" fill="#555" font-size="11">6 s</text>
-  <line x1="605.0" y1="205" x2="605.0" y2="211" stroke="#666"/>
-  <text x="605.0" y="225" text-anchor="middle" fill="#555" font-size="11">7 s</text>
-  <line x1="680.0" y1="205" x2="680.0" y2="211" stroke="#666"/>
-  <text x="680.0" y="225" text-anchor="middle" fill="#555" font-size="11">8 s</text>
-  <line x1="106.2" y1="35" x2="106.2" y2="205" stroke="#666" stroke-dasharray="4 4"/>
-  <text x="106.2" y="248" fill="#222" text-anchor="start">plugged in, 350 ms</text>
-  <line x1="230.0" y1="35" x2="230.0" y2="205" stroke="#666" stroke-dasharray="4 4"/>
-  <text x="230.0" y="264" fill="#222" text-anchor="start">reset, 2000 ms</text>
-  <line x1="248.8" y1="35" x2="248.8" y2="205" stroke="#666" stroke-dasharray="4 4"/>
-  <text x="248.8" y="248" fill="#222" text-anchor="start">plugged in, 2250 ms</text>
-  <line x1="455.0" y1="35" x2="455.0" y2="205" stroke="#666" stroke-dasharray="4 4"/>
-  <text x="455.0" y="264" fill="#222" text-anchor="start">unplugged, 5000 ms</text>
-  <line x1="680.0" y1="35" x2="680.0" y2="205" stroke="#666" stroke-dasharray="4 4"/>
-  <text x="680.0" y="248" fill="#222" text-anchor="end">plugged in, 8000 ms</text>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 740 285" width="740" height="285" role="img" aria-label="A host that keeps trying while a board is plugged in late, reset and unplugged. Three rows on a time axis: the board row is filled while the board is plugged in, the link row while the host is connected, and the attempts row has a mark for each connection attempt, red for a failed one and green for the one that connected. The waits between attempts double, from 100 ms up to 5 s, and start again at 100 ms after each connection." xmlns="http://www.w3.org/2000/svg">
+<text x="10.0" y="64.0" text-anchor="start">board</text>
+<text x="10.0" y="124.0" text-anchor="start">link</text>
+<text x="10.0" y="184.0" text-anchor="start">attempts</text>
+<rect x="80.0" y="45.0" width="645.2" height="28.0" rx="0" class="faint"/>
+<rect x="106.2" y="45.0" width="123.8" height="28.0" rx="0" class="tint-blue"/>
+<rect x="248.8" y="45.0" width="206.2" height="28.0" rx="0" class="tint-blue"/>
+<rect x="680.0" y="45.0" width="45.2" height="28.0" rx="0" class="tint-blue"/>
+<rect x="80.0" y="105.0" width="645.2" height="28.0" rx="0" class="faint"/>
+<rect x="132.5" y="105.0" width="97.7" height="28.0" rx="0" class="tint-green"/>
+<rect x="252.7" y="105.0" width="202.5" height="28.0" rx="0" class="tint-green"/>
+<rect x="687.7" y="105.0" width="37.5" height="28.0" rx="0" class="tint-green"/>
+<rect x="78.5" y="165.0" width="3.0" height="30.0" rx="0" class="accent"/>
+<rect x="86.0" y="165.0" width="3.0" height="30.0" rx="0" class="accent"/>
+<rect x="101.0" y="165.0" width="3.0" height="30.0" rx="0" class="accent"/>
+<rect x="131.0" y="165.0" width="3.0" height="30.0" rx="0" class="green"/>
+<rect x="228.7" y="165.0" width="3.0" height="30.0" rx="0" class="accent"/>
+<rect x="236.2" y="165.0" width="3.0" height="30.0" rx="0" class="accent"/>
+<rect x="251.2" y="165.0" width="3.0" height="30.0" rx="0" class="green"/>
+<rect x="453.7" y="165.0" width="3.0" height="30.0" rx="0" class="accent"/>
+<rect x="461.2" y="165.0" width="3.0" height="30.0" rx="0" class="accent"/>
+<rect x="476.2" y="165.0" width="3.0" height="30.0" rx="0" class="accent"/>
+<rect x="506.2" y="165.0" width="3.0" height="30.0" rx="0" class="accent"/>
+<rect x="566.2" y="165.0" width="3.0" height="30.0" rx="0" class="accent"/>
+<rect x="686.2" y="165.0" width="3.0" height="30.0" rx="0" class="green"/>
+<path d="M80.0 205.0 L725.2 205.0" class="thin"/>
+<path d="M80.0 205.0 L80.0 211.0" class="thin"/>
+<text x="80.0" y="225.0" text-anchor="middle" class="soft small">0 s</text>
+<path d="M155.0 205.0 L155.0 211.0" class="thin"/>
+<text x="155.0" y="225.0" text-anchor="middle" class="soft small">1 s</text>
+<path d="M230.0 205.0 L230.0 211.0" class="thin"/>
+<text x="230.0" y="225.0" text-anchor="middle" class="soft small">2 s</text>
+<path d="M305.0 205.0 L305.0 211.0" class="thin"/>
+<text x="305.0" y="225.0" text-anchor="middle" class="soft small">3 s</text>
+<path d="M380.0 205.0 L380.0 211.0" class="thin"/>
+<text x="380.0" y="225.0" text-anchor="middle" class="soft small">4 s</text>
+<path d="M455.0 205.0 L455.0 211.0" class="thin"/>
+<text x="455.0" y="225.0" text-anchor="middle" class="soft small">5 s</text>
+<path d="M530.0 205.0 L530.0 211.0" class="thin"/>
+<text x="530.0" y="225.0" text-anchor="middle" class="soft small">6 s</text>
+<path d="M605.0 205.0 L605.0 211.0" class="thin"/>
+<text x="605.0" y="225.0" text-anchor="middle" class="soft small">7 s</text>
+<path d="M680.0 205.0 L680.0 211.0" class="thin"/>
+<text x="680.0" y="225.0" text-anchor="middle" class="soft small">8 s</text>
+<path d="M106.2 35.0 L106.2 205.0" class="thin dash"/>
+<text x="106.2" y="248.0" text-anchor="start">plugged in, 350 ms</text>
+<path d="M230.0 35.0 L230.0 205.0" class="thin dash"/>
+<text x="230.0" y="264.0" text-anchor="start">reset, 2000 ms</text>
+<path d="M248.8 35.0 L248.8 205.0" class="thin dash"/>
+<text x="248.8" y="248.0" text-anchor="start">plugged in, 2250 ms</text>
+<path d="M455.0 35.0 L455.0 205.0" class="thin dash"/>
+<text x="455.0" y="264.0" text-anchor="start">unplugged, 5000 ms</text>
+<path d="M680.0 35.0 L680.0 205.0" class="thin dash"/>
+<text x="680.0" y="248.0" text-anchor="end">plugged in, 8000 ms</text>
 </svg>
 
+<figcaption>A host that keeps trying: the board, the link and every connection attempt on one time axis.</figcaption>
 </figure>
 
 <p>The same run as text:</p>
@@ -8924,20 +8926,20 @@ one is an attempt that connected.</p>
 <h2 id="following-the-connection">Following the connection<a class="headerlink" href="#following-the-connection" title="Permanent link">&para;</a></h2>
 <p>A program that shows the state of the connection reads its events. <code>connection_events()</code> is a broadcast channel of what
 happens from the moment it is called:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">events</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="n">cmd</span><span class="p">().</span><span class="n">connection_events</span><span class="p">();</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">tokio</span><span class="p">::</span><span class="n">spawn</span><span class="p">(</span><span class="k">async</span><span class="w"> </span><span class="k">move</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="n">event</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">events</span><span class="p">.</span><span class="n">recv</span><span class="p">().</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">events</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">cmd</span><span class="p">().</span><span class="nf">connection_events</span><span class="p">();</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">tokio</span><span class="p">::</span><span class="nf">spawn</span><span class="p">(</span><span class="k">async</span><span class="w"> </span><span class="k">move</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="n">event</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">events</span><span class="p">.</span><span class="nf">recv</span><span class="p">().</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">        </span><span class="k">match</span><span class="w"> </span><span class="n">event</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">            </span><span class="n">ConnectionEvent</span><span class="p">::</span><span class="n">Connecting</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">attempt</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;trying, attempt {attempt}&quot;</span><span class="p">),</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">            </span><span class="n">ConnectionEvent</span><span class="p">::</span><span class="n">AttemptFailed</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">retry_in</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">                </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;failed, next attempt in {} ms&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">retry_in</span><span class="p">.</span><span class="n">as_millis</span><span class="p">())</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">            </span><span class="nc">ConnectionEvent</span><span class="p">::</span><span class="nc">Connecting</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">attempt</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;trying, attempt {attempt}&quot;</span><span class="p">),</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">            </span><span class="nc">ConnectionEvent</span><span class="p">::</span><span class="nc">AttemptFailed</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">retry_in</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">                </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;failed, next attempt in {} ms&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">retry_in</span><span class="p">.</span><span class="nf">as_millis</span><span class="p">())</span>
 </span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">            </span><span class="p">}</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">            </span><span class="n">ConnectionEvent</span><span class="p">::</span><span class="n">Connected</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">address</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;connected to {address}&quot;</span><span class="p">),</span>
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">            </span><span class="n">ConnectionEvent</span><span class="p">::</span><span class="n">Disconnected</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;the link is gone&quot;</span><span class="p">),</span>
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">            </span><span class="n">ConnectionEvent</span><span class="p">::</span><span class="n">Reconnected</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">attempts</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">            </span><span class="nc">ConnectionEvent</span><span class="p">::</span><span class="nc">Connected</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">address</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;connected to {address}&quot;</span><span class="p">),</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">            </span><span class="nc">ConnectionEvent</span><span class="p">::</span><span class="nc">Disconnected</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;the link is gone&quot;</span><span class="p">),</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">            </span><span class="nc">ConnectionEvent</span><span class="p">::</span><span class="nc">Reconnected</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">attempts</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">                </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;connected again, after {attempts} attempts&quot;</span><span class="p">)</span>
 </span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">            </span><span class="p">}</span>
-</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">            </span><span class="n">ConnectionEvent</span><span class="p">::</span><span class="n">GaveUp</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">error</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;gave up: {error}&quot;</span><span class="p">),</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">            </span><span class="nc">ConnectionEvent</span><span class="p">::</span><span class="nc">GaveUp</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">error</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;gave up: {error}&quot;</span><span class="p">),</span>
 </span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">            </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{}</span>
 </span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">        </span><span class="p">}</span>
 </span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">    </span><span class="p">}</span>
@@ -8983,12 +8985,12 @@ starts late might.</p>
 <p>The calls in the example loop are ordinary. While there is no link they fail with the error that the log shows,
 <code>Submitted a command requiring active connection, when there was none</code>, and the loop goes on:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="n">read_once</span><span class="p">().</span><span class="n">call</span><span class="p">().</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;input {}: {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">sample</span><span class="p">.</span><span class="n">input</span><span class="p">.</span><span class="n">get</span><span class="p">(),</span><span class="w"> </span><span class="n">sample</span><span class="p">.</span><span class="n">temp</span><span class="p">),</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">read_once</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;input {}: {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">sample</span><span class="p">.</span><span class="n">input</span><span class="p">.</span><span class="nf">get</span><span class="p">(),</span><span class="w"> </span><span class="n">sample</span><span class="p">.</span><span class="n">temp</span><span class="p">),</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">        </span><span class="c1">// while there is no link, a call fails at once instead of waiting</span>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">        </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;no reading: {e}&quot;</span><span class="p">),</span>
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="n">tokio</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">sleep</span><span class="p">(</span><span class="n">Duration</span><span class="p">::</span><span class="n">from_secs</span><span class="p">(</span><span class="mi">1</span><span class="p">)).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="n">tokio</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="nf">sleep</span><span class="p">(</span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_secs</span><span class="p">(</span><span class="mi">1</span><span class="p">)).</span><span class="k">await</span><span class="p">;</span>
 </span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="retry-now">Retry now<a class="headerlink" href="#retry-now" title="Permanent link">&para;</a></h2>
@@ -9027,7 +9029,7 @@ client ends everything.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <p><a href="../../transport/keep_trying/">Keep-trying connections in depth</a> covers several addresses per attempt, a device that
 comes back with another revision of its API, and connections through the hub.</p>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/40ff5c2fa4f69a871b0ca6ffeecd498b70b65eda/examples/thermometer/tests/it/connected.rs">examples/thermometer/tests/it/connected.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the &quot;Getting connected&quot; chapters show, checked against `docs/generated/thermometer/`: one call over two</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-tests-it-connected-rs-c38db1" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/4c12b08b118bfff0535cc90f3321abd82d20f74e/examples/thermometer/tests/it/connected.rs">examples/thermometer/tests/it/connected.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the &quot;Getting connected&quot; chapters show, checked against `docs/generated/thermometer/`: one call over two</span>
 <span class="sd">//! media, and a host that keeps trying while the device is unplugged, reset and unplugged again, on tokio&#39;s paused</span>
 <span class="sd">//! clock.</span>
 
@@ -9036,14 +9038,13 @@ comes back with another revision of its API, and connections through the hub.</p
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">rc</span><span class="p">::</span><span class="n">Rc</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">Duration</span><span class="p">;</span>
 
+<span class="k">use</span><span class="w"> </span><span class="n">book_outputs</span><span class="p">::</span><span class="n">svg</span><span class="p">::</span><span class="n">Svg</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">thermometer</span><span class="p">::{</span><span class="n">SimBoard</span><span class="p">,</span><span class="w"> </span><span class="n">Thermometer</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">sync</span><span class="p">::</span><span class="n">oneshot</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">task</span><span class="p">::</span><span class="n">JoinHandle</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">time</span><span class="p">::{</span><span class="n">Instant</span><span class="p">,</span><span class="w"> </span><span class="n">sleep</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::{</span><span class="n">ConnectionEvent</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="p">,</span><span class="w"> </span><span class="n">KeepTrying</span><span class="p">,</span><span class="w"> </span><span class="n">in_process</span><span class="p">};</span>
-
-<span class="sd">/// A simulated thermometer that can be plugged in and out: its stop signal and its task.</span>
-</code></pre></div></div><div class="vz-card-more">321 more lines in the source</div><div class="vz-card-where">examples/thermometer/tests/it/connected.rs:1-337</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/40ff5c2fa4f69a871b0ca6ffeecd498b70b65eda/examples/thermometer/tests/it/connected.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-backoff-bdd533" role="tooltip"><strong>backoff</strong>: The wait between two connection attempts, doubled after each failure up to a limit, so that a long outage doesn't flood the network.</div></div>
+</code></pre></div></div><div class="vz-card-more">320 more lines in the source</div><div class="vz-card-where">examples/thermometer/tests/it/connected.rs:1-336</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/4c12b08b118bfff0535cc90f3321abd82d20f74e/examples/thermometer/tests/it/connected.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-backoff-bdd533" role="tooltip"><strong>backoff</strong>: The wait between two connection attempts, doubled after each failure up to a limit, so that a long outage doesn't flood the network.</div></div>
 
 
 
@@ -9136,7 +9137,7 @@ comes back with another revision of its API, and connections through the hub.</p
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795932989">wire_weaver 0.6.0 · 40ff5c2 · built 2026-11-29 06:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795933033">wire_weaver 0.6.0 · 4c12b08 · built 2026-11-29 06:17 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

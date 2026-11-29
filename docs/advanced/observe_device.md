@@ -138,7 +138,7 @@ stops everything, for example when a new host connects. A host that reconnects a
 Nothing to speak of. The code that decodes an observe request and writes updates is generated only for an API with
 `+observe` properties, and the server writes each kind of event it sends in place. On a Cortex-M0+ this took the
 smallest server, one method and no `+observe`, from 26.3 KB to 14.5 KB of flash at `opt-level = "z"`, as
-[the flash budget](../articles/flash_budget.md#observe-left-out-srv-54) measures.
+[the flash budget](../nomicon/flash_left_out.md#observe-left-out-srv-54) measures.
 
 ## Where to go next
 

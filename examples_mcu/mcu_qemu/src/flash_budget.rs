@@ -21,6 +21,7 @@ pub use wire_weaver::BlockingEventOut as Out;
 #[cfg(feature = "flash-async")]
 pub use wire_weaver::EventOut as Out;
 
+// --8<-- [start:handlers]
 /// Makes a handler's body differ from every other's, by a static of its own: LLVM merges identical functions, and
 /// then the dispatcher arms that call them.
 macro_rules! distinct {
@@ -56,6 +57,8 @@ macro_rules! calls_args {
         }
     )*};
 }
+
+// --8<-- [end:handlers]
 
 /// Handlers of calls with arguments and outputs of their own types.
 macro_rules! calls_typed {

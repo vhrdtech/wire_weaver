@@ -120,7 +120,7 @@ because they are an optional feature of the product, leaves them out with `obser
 The batches, the samplers, the outboxes and the scratch are then not generated. `ObserveState` and `poll_properties`
 are those of an API without `+batched` properties, so no batch or `Series` encoder is linked. On a Cortex-M0+ at
 `opt-level = "z"` this saves about 20 KB of flash on a level of four properties, as [the flash
-budget](../articles/flash_budget.md#no-samples-no-encoder-srv-56) measures. `observe_batch`, `observe_outbox` and
+budget](../nomicon/flash_left_out.md#no-samples-no-encoder-srv-56) measures. `observe_batch`, `observe_outbox` and
 `observe_cells` size batches that no longer exist, so each is a compile error next to it.
 
 Everything a host sees of the API stays the same: the introspection data, the API hash and the snapshot. The other

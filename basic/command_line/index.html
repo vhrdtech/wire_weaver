@@ -10400,7 +10400,44 @@ a host program of your own. This chapter uses it on the simulated blinky device,
 A device built with <code>introspect</code> in its <code>ww_codegen!</code> call carries a description of its API: every item with its
 name, its types and its doc comments. This is <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>. When <code>ww</code> connects, the device sends the
 description, and <code>ww</code> builds the calls from it.</p>
-<p><img alt="ww connects to the device, which sends its API description once; ww keeps it in a cache, prints the tree from it, and encodes calls with it" src="../../figures/introspection.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-labelledby="introspection-title introspection-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="introspection-title">How ww learns a device's API</title>
+  <desc id="introspection-desc">Two lanes, ww and the device, with time running down. ww connects. The device, built with introspect in its ww_codegen! call, sends its API description, once per API. ww keeps it in a cache in ~/.wire_weaver/, by the API's hash. Then ww builds a call from the description, and the device answers it. The next connection to a device with the same API takes the description from the cache.</desc>
+  <!-- the lanes -->
+  <rect x="200.5" y="22" width="120" height="30" rx="4" class="tint-blue"/>
+  <text x="260" y="41.5" text-anchor="middle" class="strong mono">ww</text>
+  <rect x="480.5" y="22" width="120" height="30" rx="4" class="tint-amber"/>
+  <text x="540" y="41.5" text-anchor="middle" class="strong">device</text>
+  <path d="M260.5 52 V270 M540.5 52 V270" class="thin dash"/>
+  <!-- connect and learn the API -->
+  <path d="M261 92 H532" class="line"/>
+  <path d="M540 92 l-8 -4 v8 Z" class="line head"/>
+  <text x="400" y="84" text-anchor="middle" class="small">connect</text>
+  <path d="M539 132 H270" class="accent-line"/>
+  <path d="M261 132 l9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="400" y="124" text-anchor="middle" class="accent small">API description, once per API</text>
+  <text x="552" y="136" class="soft small">built in by <tspan class="mono">ww_codegen!</tspan></text>
+  <!-- the cache -->
+  <path d="M260 152 V164 H204" class="thin"/>
+  <path d="M196 164 l8 -4 v8 Z" class="thin head"/>
+  <rect x="20.5" y="140" width="176" height="48" rx="4" class="faint"/>
+  <text x="32" y="159" class="strong">cache</text>
+  <text x="32" y="177" class="soft small"><tspan class="mono">~/.wire_weaver/</tspan>, by hash</text>
+  <!-- a call built from the description -->
+  <path d="M261 220 H532" class="line"/>
+  <path d="M540 220 l-8 -4 v8 Z" class="line head"/>
+  <text x="400" y="212" text-anchor="middle" class="small">a call, built from the description</text>
+  <path d="M539 256 H269" class="line dash"/>
+  <path d="M261 256 l8 -4 v8 Z" class="line head"/>
+  <text x="400" y="248" text-anchor="middle" class="small">reply</text>
+  <text x="108" y="210" text-anchor="middle" class="soft small">same API next time:</text>
+  <text x="108" y="226" text-anchor="middle" class="soft small">no description sent</text>
+</svg>
+
+<figcaption>The device sends its API description once per API, and <code>ww</code> builds every call from it. A second device with the same API hash is served from the cache.</figcaption>
+</figure>
+
 <p>The description is sent once per API. <code>ww</code> keeps it in a cache in <code>~/.wire_weaver/</code>, so the next connection to a
 device with the same API skips that step. The Python module of the <a href="../python/">next chapter</a> works the same way.</p>
 <h2 id="finding-a-device">Finding a device<a class="headerlink" href="#finding-a-device" title="Permanent link">&para;</a></h2>
@@ -10561,7 +10598,7 @@ with an error, since <code>1</code> is not a <code>bool</code>, and the device n
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795936651">wire_weaver 0.6.0 · 822a3b4 · built 2026-11-29 07:17 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795937447">wire_weaver 0.6.0 · 2a92c04 · built 2026-11-29 07:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

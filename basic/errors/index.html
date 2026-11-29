@@ -10432,8 +10432,8 @@ load than its limit allows, and a test script that drives it must learn why it r
 bench supply an error type of its own, returns it from the device, and handles it in Rust, in <code>ww</code> and in Python. It
 also shows the <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> that every item can return without a type of its own.</p>
 <p>The chapter uses the bench supply example in three crates. <code>bench_supply_api</code> holds the API in
-<a aria-describedby="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/bench_supply_api/src/lib.rs"><code>examples/bench_supply_api/src/lib.rs</code></a>, and <code>bench_supply</code> holds the device simulated on your PC, in
-<a aria-describedby="vz-card-file-examples-bench-supply-src-lib-rs-d4a90b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-src-lib-rs-d4a90b" href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/bench_supply/src/lib.rs"><code>examples/bench_supply/src/lib.rs</code></a>, and the host programs. Start the simulated device in a terminal of its own,
+<a aria-describedby="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/bench_supply_api/src/lib.rs"><code>examples/bench_supply_api/src/lib.rs</code></a>, and <code>bench_supply</code> holds the device simulated on your PC, in
+<a aria-describedby="vz-card-file-examples-bench-supply-src-lib-rs-d4a90b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-src-lib-rs-d4a90b" href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/bench_supply/src/lib.rs"><code>examples/bench_supply/src/lib.rs</code></a>, and the host programs. Start the simulated device in a terminal of its own,
 and leave it running while you read:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>bench_supply<span class="w"> </span>--example<span class="w"> </span>bench_supply_sim
 </span></code></pre></div>
@@ -10486,7 +10486,62 @@ current is above the current limit.</p>
   handler ran.</li>
 </ul>
 <p>The figure follows each kind from the device to the host program.</p>
-<p><img alt="The API's own error travels as the Err of the reply and becomes CallError::Device; a common error travels as an error event and becomes CallError::Common; a call that does not go through becomes CallError::Client; one ? takes all three" src="../../figures/error_flow.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 290" width="680" height="290" role="img" aria-labelledby="error_flow-title error_flow-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="error_flow-title">Three ways a call to the bench supply fails, and the one ? that takes them</title>
+  <desc id="error_flow-desc">Three rows, each from the device's handler on the right to the host's client on the left. The API's own error: set_output answers Err(OverCurrent), it travels as the Err of the method's reply, and the client returns CallError::Device. A common error: the write handler of a limit answers SetError(WrongState), it travels as an error event of the protocol, and the client returns CallError::Common. A call that does not go through: the link drops or the request times out, no answer comes, and the client returns CallError::Client. All three reach one ? in the script.</desc>
+  <!-- the lanes: your code amber, generated code blue -->
+  <rect x="20.5" y="22" width="56" height="30" rx="4" class="tint-amber"/>
+  <text x="48.5" y="41.5" text-anchor="middle" class="strong">script</text>
+  <rect x="110.5" y="22" width="170" height="30" rx="4" class="tint-blue"/>
+  <text x="195.5" y="41.5" text-anchor="middle" class="strong">client</text>
+  <text x="376" y="41.5" text-anchor="middle" class="soft small">on the wire</text>
+  <rect x="470.5" y="22" width="190" height="30" rx="4" class="tint-amber"/>
+  <text x="565.5" y="41.5" text-anchor="middle" class="strong">handler</text>
+  <!-- the API's own error -->
+  <rect x="470.5" y="78" width="190" height="36" rx="4" class="tint-amber"/>
+  <text x="565.5" y="100" text-anchor="middle" class="mono small">Err(OverCurrent {..})</text>
+  <path d="M470 96 H290" class="line"/>
+  <path d="M282 96 l8 -4 v8 Z" class="line head"/>
+  <text x="376" y="88" text-anchor="middle" class="strong small">the API's own error</text>
+  <text x="376" y="112" text-anchor="middle" class="soft small">the Err of the reply</text>
+  <rect x="110.5" y="78" width="170" height="36" rx="4" class="tint-blue"/>
+  <text x="195.5" y="100" text-anchor="middle" class="mono small">CallError::Device</text>
+  <!-- a common error -->
+  <rect x="470.5" y="138" width="190" height="36" rx="4" class="tint-amber"/>
+  <text x="565.5" y="160" text-anchor="middle" class="mono small">SetError(WrongState {..})</text>
+  <path d="M470 156 H290" class="line"/>
+  <path d="M282 156 l8 -4 v8 Z" class="line head"/>
+  <text x="376" y="148" text-anchor="middle" class="strong small">a common error</text>
+  <text x="376" y="172" text-anchor="middle" class="soft small">an error event</text>
+  <rect x="110.5" y="138" width="170" height="36" rx="4" class="tint-blue"/>
+  <text x="195.5" y="160" text-anchor="middle" class="mono small">CallError::Common</text>
+  <!-- a call that does not go through -->
+  <rect x="470.5" y="198" width="190" height="36" rx="4" class="thin dash"/>
+  <text x="565.5" y="220" text-anchor="middle" class="soft small">no answer</text>
+  <path d="M470 216 H430 M322 216 H290" class="line dash"/>
+  <path d="M282 216 l8 -4 v8 Z" class="line head"/>
+  <path d="M368 208 l16 16 M384 208 l-16 16" class="accent-line"/>
+  <text x="376" y="200" text-anchor="middle" class="strong small">did not go through</text>
+  <text x="376" y="240" text-anchor="middle" class="soft small">link drops, request times out</text>
+  <rect x="110.5" y="198" width="170" height="36" rx="4" class="tint-blue"/>
+  <text x="195.5" y="220" text-anchor="middle" class="mono small">CallError::Client</text>
+  <!-- one ? takes all three -->
+  <path d="M110 96 C84 96 60 120 54 140" class="accent-line"/>
+  <path d="M110 216 C84 216 60 192 54 172" class="accent-line"/>
+  <path d="M110 156 H66" class="accent-line"/>
+  <circle cx="48.5" cy="156" r="14" class="hollow"/>
+  <text x="48.5" y="161" text-anchor="middle" class="strong accent">?</text>
+  <!-- the legend -->
+  <rect x="190.5" y="266" width="12" height="12" rx="2" class="tint-amber"/>
+  <text x="208" y="276" class="small">your code</text>
+  <rect x="300.5" y="266" width="12" height="12" rx="2" class="tint-blue"/>
+  <text x="318" y="276" class="small">generated from the API trait</text>
+</svg>
+
+<figcaption>The API's own error and a common error both come from a handler that ran, but travel differently: one as the reply's value, one as an error event. A call that did not go through gets no answer at all. The client turns each into a <code>CallError</code>, so one <code>?</code> takes all three.</figcaption>
+</figure>
+
 <p>The first two travel differently on the wire. The API's own error is part of the method's return value, a normal
 value of its <code>Result</code>. A common error is an error event of the protocol, so it needs no place in the API's types.
 The host's generated code turns all three into one error type, so a script handles them with a single <code>?</code>.</p>
@@ -10606,7 +10661,7 @@ and a variant of the API's own enum when it has.</p>
 </span></code></pre></div>
 <p><code>Unimplemented</code> is the fourth case: the device has no code for the item at all. A device built from a scaffold
 answers it until its handlers are written.</p>
-<p>The host program <a aria-describedby="vz-card-file-examples-bench-supply-examples-errors-rs-24e982" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-examples-errors-rs-24e982" href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/bench_supply/examples/errors.rs"><code>examples/bench_supply/examples/errors.rs</code></a> makes the first channel refuse in each way. To act on
+<p>The host program <a aria-describedby="vz-card-file-examples-bench-supply-examples-errors-rs-24e982" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-examples-errors-rs-24e982" href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/bench_supply/examples/errors.rs"><code>examples/bench_supply/examples/errors.rs</code></a> makes the first channel refuse in each way. To act on
 one case, match it. Here the script tells the user what to do when no voltage is set, and passes on every other
 error:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">match</span><span class="w"> </span><span class="n">channel</span><span class="p">.</span><span class="nf">set_output</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
@@ -10726,7 +10781,7 @@ in the device's generated code that sent it: site 2 is the handler.</p>
 </span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;value:&quot;</span><span class="p">,</span> <span class="n">e</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
 </span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;common:&quot;</span><span class="p">,</span> <span class="n">e</span><span class="o">.</span><span class="n">common</span><span class="p">)</span>
 </span></code></pre></div>
-<p>The whole script is <a aria-describedby="vz-card-file-examples-bench-supply-py-errors-py-f7bfba" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-py-errors-py-f7bfba" href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/bench_supply_py/errors.py"><code>examples/bench_supply_py/errors.py</code></a>. With the simulated device running, it prints:</p>
+<p>The whole script is <a aria-describedby="vz-card-file-examples-bench-supply-py-errors-py-f7bfba" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-py-errors-py-f7bfba" href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/bench_supply_py/errors.py"><code>examples/bench_supply_py/errors.py</code></a>. With the simulated device running, it prints:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="gp">$ </span><span class="nf">python</span><span class="w"> </span>errors.py
 </span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="go">value: NoVoltageSet</span>
 </span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="go">message: channel[0].set_output() returned an error: `voltage_limit` is still 0 V: nothing to turn on</span>
@@ -10744,7 +10799,7 @@ bounds raises <code>ValueError</code> before anything is sent.</p>
   <code>Unimplemented</code>, where on the device a framework error came from, and errors from devices of other versions.</li>
 <li><a href="../effects/">What a call does</a> marks what <code>set_output</code> does to the world, so that tools know to ask first.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/bench_supply_api/src/lib.rs">examples/bench_supply_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the bench supply example device: a lab instrument with independent output channels, each with a</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/bench_supply_api/src/lib.rs">examples/bench_supply_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the bench supply example device: a lab instrument with independent output channels, each with a</span>
 <span class="sd">//! voltage and current limit, and an output switch that refuses instead of overloading the load (EX-19).</span>
 <span class="sd">//!</span>
 <span class="sd">//! Every number carries its unit, step and bounds in its type: a limit is `Fixed&lt;Volt, Milli, u16, Range&lt;0,</span>
@@ -10760,7 +10815,7 @@ bounds raises <code>ValueError</code> before anything is sent.</p>
 <span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Voltage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="o">&lt;</span><span class="n">Volt</span><span class="p">,</span><span class="w"> </span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">30_000</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 <span class="sd">/// 0 to 5.000 A in steps of 1 mA.</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Current</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="o">&lt;</span><span class="n">Ampere</span><span class="p">,</span><span class="w"> </span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">5_000</span><span class="o">&gt;&gt;</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">63 more lines in the source</div><div class="vz-card-where">examples/bench_supply_api/src/lib.rs:1-79</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/bench_supply_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-src-lib-rs-d4a90b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/bench_supply/src/lib.rs">examples/bench_supply/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Client of the bench supply example device ([bench_supply_api]), and the device simulated on a PC: [simulated]</span>
+</code></pre></div></div><div class="vz-card-more">63 more lines in the source</div><div class="vz-card-where">examples/bench_supply_api/src/lib.rs:1-79</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/bench_supply_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-src-lib-rs-d4a90b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/bench_supply/src/lib.rs">examples/bench_supply/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Client of the bench supply example device ([bench_supply_api]), and the device simulated on a PC: [simulated]</span>
 <span class="sd">//! serves it over WebSocket for [BenchSupply] to connect to; `bench_supply_hub_device` (`src/bin/hub_device.rs`)</span>
 <span class="sd">//! hosts the same server and the ww hub in one process, for the pytest bench (EX-19, `examples/bench_supply_py`).</span>
 <span class="sd">//!</span>
@@ -10776,7 +10831,7 @@ bounds raises <code>ValueError</code> before anything is sent.</p>
 <span class="k">use</span><span class="w"> </span><span class="n">bench_supply_api</span><span class="p">::{</span><span class="n">Current</span><span class="p">,</span><span class="w"> </span><span class="n">Measurement</span><span class="p">,</span><span class="w"> </span><span class="n">OutputError</span><span class="p">,</span><span class="w"> </span><span class="n">Voltage</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_futures</span><span class="p">::</span><span class="n">select</span><span class="p">::{</span><span class="n">Either</span><span class="p">,</span><span class="w"> </span><span class="n">select</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">futures_util</span><span class="p">::</span><span class="n">Stream</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">315 more lines in the source</div><div class="vz-card-where">examples/bench_supply/src/lib.rs:1-331</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/bench_supply/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-examples-errors-rs-24e982" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/bench_supply/examples/errors.rs">examples/bench_supply/examples/errors.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The errors of the bench supply as a host program sees them: the API&#39;s own `OutputError`, a common error the</span>
+</code></pre></div></div><div class="vz-card-more">315 more lines in the source</div><div class="vz-card-where">examples/bench_supply/src/lib.rs:1-331</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/bench_supply/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-examples-errors-rs-24e982" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/bench_supply/examples/errors.rs">examples/bench_supply/examples/errors.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The errors of the bench supply as a host program sees them: the API&#39;s own `OutputError`, a common error the</span>
 <span class="sd">//! device answers a property write with, and one `?` that takes both.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p bench_supply --example bench_supply_errors` against `bench_supply_sim` on this PC, or</span>
@@ -10792,7 +10847,7 @@ bounds raises <code>ValueError</code> before anything is sent.</p>
 <span class="cp">#[tokio::main]</span>
 <span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">env</span><span class="p">::</span><span class="n">args</span><span class="p">()</span>
-</code></pre></div></div><div class="vz-card-more">85 more lines in the source</div><div class="vz-card-where">examples/bench_supply/examples/errors.rs:1-101</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/bench_supply/examples/errors.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-py-errors-py-f7bfba" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/bench_supply_py/errors.py">examples/bench_supply_py/errors.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;The bench supply&#39;s refusals from Python: the API&#39;s own error and a common error, both as `RemoteError`.</span>
+</code></pre></div></div><div class="vz-card-more">85 more lines in the source</div><div class="vz-card-where">examples/bench_supply/examples/errors.rs:1-101</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/bench_supply/examples/errors.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-py-errors-py-f7bfba" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/bench_supply_py/errors.py">examples/bench_supply_py/errors.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;The bench supply&#39;s refusals from Python: the API&#39;s own error and a common error, both as `RemoteError`.</span>
 
 <span class="sd">Run the simulated device first (`cargo run -p bench_supply --example bench_supply_sim`), then</span>
 <span class="sd">`python errors.py`, or `python errors.py ws://ADDRESS:PORT/ww` for another address.</span>
@@ -10808,7 +10863,7 @@ bounds raises <code>ValueError</code> before anything is sent.</p>
     <span class="n">channel</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
     <span class="c1"># --8&lt;-- [start:own]</span>
-</code></pre></div></div><div class="vz-card-more">32 more lines in the source</div><div class="vz-card-where">examples/bench_supply_py/errors.py:1-48</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/bench_supply_py/errors.py">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">32 more lines in the source</div><div class="vz-card-where">examples/bench_supply_py/errors.py:1-48</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/bench_supply_py/errors.py">File on GitHub</a></div></div></div>
 
 
 
@@ -10901,7 +10956,7 @@ bounds raises <code>ValueError</code> before anything is sent.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795936651">wire_weaver 0.6.0 · 822a3b4 · built 2026-11-29 07:17 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795937447">wire_weaver 0.6.0 · 2a92c04 · built 2026-11-29 07:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

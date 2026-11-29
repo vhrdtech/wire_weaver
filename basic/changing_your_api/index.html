@@ -10404,8 +10404,8 @@ every version of your API meets versions that are older and newer than itself. T
 by one method, <code>led_toggle</code>, in a way that keeps all of them talking. It then lets the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> confirm
 that the change is safe and say which versions to write.</p>
 <p>The chapter uses the blinky example from <a href="../../api/overview/">A first device</a>. Its first release is the crate
-<code>blinky_api</code> 0.1.0, in <a aria-describedby="vz-card-file-examples-blinky-api-cargo-toml-9f60ed" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-cargo-toml-9f60ed" href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/blinky_api/Cargo.toml"><code>examples/blinky_api/Cargo.toml</code></a>. The changed API is the same crate at version 0.1.1, in
-<a aria-describedby="vz-card-file-examples-blinky-api-evolved-cargo-toml-358a52" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-evolved-cargo-toml-358a52" href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/blinky_api_evolved/Cargo.toml"><code>examples/blinky_api_evolved/Cargo.toml</code></a>. The repository keeps both side by side, so that old and new firmware and
+<code>blinky_api</code> 0.1.0, in <a aria-describedby="vz-card-file-examples-blinky-api-cargo-toml-9f60ed" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-cargo-toml-9f60ed" href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/blinky_api/Cargo.toml"><code>examples/blinky_api/Cargo.toml</code></a>. The changed API is the same crate at version 0.1.1, in
+<a aria-describedby="vz-card-file-examples-blinky-api-evolved-cargo-toml-358a52" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-evolved-cargo-toml-358a52" href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/blinky_api_evolved/Cargo.toml"><code>examples/blinky_api_evolved/Cargo.toml</code></a>. The repository keeps both side by side, so that old and new firmware and
 hosts can meet in one test. In your own project, you change the API crate in place.</p>
 <h2 id="two-kinds-of-break">Two kinds of break<a class="headerlink" href="#two-kinds-of-break" title="Permanent link">&para;</a></h2>
 <p>A change to an API crate can break two different things. The <strong>wire</strong> breaks when bytes that one version writes
@@ -10477,7 +10477,39 @@ that <code>led_on</code>, <code>led_off</code> and <code>set_led</code> set:</p>
 question is what happens when the new host meets that old firmware.</p>
 <h2 id="old-and-new-together">Old and new together<a class="headerlink" href="#old-and-new-together" title="Permanent link">&para;</a></h2>
 <p>There are two hosts and two firmware versions, so four pairs. The figure shows what each pair can do.</p>
-<p><img alt="Three pairs work fully; the new host on old firmware refuses led_toggle itself" src="../../figures/versions_matrix.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 236" width="680" height="236" role="img" aria-labelledby="versions_matrix-title versions_matrix-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="versions_matrix-title">Old and new hosts against old and new firmware</title>
+  <desc id="versions_matrix-desc">A grid of two hosts, blinky_api 0.1.0 and 0.1.1, against two firmware versions, 0.1.0 at wire version w1.0 and 0.1.1 at w1.1, which adds led_toggle. Three pairs work fully. The new host on the old firmware calls the four methods of 0.1.0, and refuses led_toggle itself before sending it, because the firmware said w1.0 when the host connected.</desc>
+  <!-- the firmware columns -->
+  <text x="310" y="34" text-anchor="middle" class="strong">firmware 0.1.0</text>
+  <text x="310" y="52" text-anchor="middle" class="soft small"><tspan class="mono">w1.0</tspan>, four methods</text>
+  <text x="550" y="34" text-anchor="middle" class="strong">firmware 0.1.1</text>
+  <text x="550" y="52" text-anchor="middle" class="soft small"><tspan class="mono">w1.1</tspan>, adds <tspan class="mono">led_toggle</tspan></text>
+  <!-- the host rows -->
+  <text x="20" y="100" class="strong">host 0.1.0</text>
+  <text x="20" y="118" class="soft small">four methods</text>
+  <text x="20" y="180" class="strong">host 0.1.1</text>
+  <text x="20" y="198" class="soft small">and <tspan class="mono">led_toggle</tspan></text>
+  <!-- the pairs -->
+  <rect x="200.5" y="70" width="220" height="70" rx="4" class="tint-green"/>
+  <text x="310" y="102" text-anchor="middle" class="strong">works</text>
+  <text x="310" y="120" text-anchor="middle" class="soft small">the same API on both sides</text>
+  <rect x="440.5" y="70" width="220" height="70" rx="4" class="tint-green"/>
+  <text x="550" y="102" text-anchor="middle" class="strong">works</text>
+  <text x="550" y="120" text-anchor="middle" class="soft small">the host never calls <tspan class="mono">led_toggle</tspan></text>
+  <rect x="200.5" y="150" width="220" height="70" rx="4" class="tint-accent"/>
+  <text x="310" y="174" text-anchor="middle" class="strong accent">four methods work</text>
+  <text x="310" y="192" text-anchor="middle" class="small"><tspan class="mono">led_toggle</tspan> refused by the host,</text>
+  <text x="310" y="208" text-anchor="middle" class="small">nothing sent</text>
+  <rect x="440.5" y="150" width="220" height="70" rx="4" class="tint-green"/>
+  <text x="550" y="182" text-anchor="middle" class="strong">works</text>
+  <text x="550" y="200" text-anchor="middle" class="soft small">the same API on both sides</text>
+</svg>
+
+<figcaption>Only the new host on old firmware needs care, and the host takes it: it knows the firmware's wire version and refuses <code>led_toggle</code> without sending it.</figcaption>
+</figure>
+
 <p>Three pairs work without a second thought: the API on both sides is the same, or the host doesn't know the new
 method at all. The fourth pair needs care. The new host knows <code>led_toggle</code>, and the old firmware doesn't have it.</p>
 <p>When a host connects, the device tells it its wire version, <code>w1.0</code> for the old firmware. Before each call, the host
@@ -10488,7 +10520,7 @@ and sends nothing. Your program gets an error it can handle, as here:</p>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">&quot;refused: {e}&quot;</span><span class="p">),</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="p">};</span>
 </span></code></pre></div>
-<p>The test <code>book_output_versions</code> in <a aria-describedby="vz-card-file-examples-blinky-evolved-tests-it-book-rs-d152eb" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-evolved-tests-it-book-rs-d152eb" href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/blinky_evolved/tests/it/book.rs"><code>examples/blinky_evolved/tests/it/book.rs</code></a> runs every pair: each host turns the
+<p>The test <code>book_output_versions</code> in <a aria-describedby="vz-card-file-examples-blinky-evolved-tests-it-book-rs-d152eb" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-evolved-tests-it-book-rs-d152eb" href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/blinky_evolved/tests/it/book.rs"><code>examples/blinky_evolved/tests/it/book.rs</code></a> runs every pair: each host turns the
 LED on, and the new host then tries <code>led_toggle</code>. It serves both firmware versions on your PC, in the test's own
 process. This is what it prints:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>host 0.1.0 and firmware 0.1.0 (w1.0)
@@ -10528,7 +10560,7 @@ takes it as a development dependency:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">[dev-dependencies]</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">wire_weaver_evolution</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">workspace</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div>
-<p>The test itself is one call, in <a aria-describedby="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/blinky_api/tests/evolution.rs"><code>examples/blinky_api/tests/evolution.rs</code></a>:</p>
+<p>The test itself is one call, in <a aria-describedby="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/blinky_api/tests/evolution.rs"><code>examples/blinky_api/tests/evolution.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="sd">//! The API compared with its snapshots in `api_snapshots/` (docs/evolution/checking_every_commit.md): fails when the snapshot</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="sd">//! of the current version is missing or differs from the source, and when it changed without the version bump the</span>
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="sd">//! change needs. `WW_API_SAVE=1 cargo test -p blinky_api --test evolution` saves the current version&#39;s snapshot.</span>
@@ -10558,7 +10590,7 @@ takes it as a development dependency:</p>
 <li><a href="../../evolution/multi_line_host/">A host for several wire lines</a> tells the thermometer's later life: three wire
   lines, and one host for all of them.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-cargo-toml-9f60ed" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/blinky_api/Cargo.toml">examples/blinky_api/Cargo.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="k">[package]</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-cargo-toml-9f60ed" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/blinky_api/Cargo.toml">examples/blinky_api/Cargo.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="k">[package]</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;blinky_api&quot;</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1.0&quot;</span>
 <span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;API of the blinky example device: an LED turned on and off, the first device of the book&quot;</span>
@@ -10574,7 +10606,7 @@ takes it as a development dependency:</p>
 <span class="k">[package.metadata.wire_weaver]</span>
 <span class="n">wire</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;w1.0&quot;</span>
 <span class="c1"># --8&lt;-- [end:wire]</span>
-</code></pre></div></div><div class="vz-card-more">18 more lines in the source</div><div class="vz-card-where">examples/blinky_api/Cargo.toml:1-34</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/blinky_api/Cargo.toml">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-evolved-cargo-toml-358a52" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/blinky_api_evolved/Cargo.toml">examples/blinky_api_evolved/Cargo.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="c1"># `blinky_api` after its first change: 0.1.1 at wire w1.1, with `led_toggle` added. Built as the newer API beside</span>
+</code></pre></div></div><div class="vz-card-more">18 more lines in the source</div><div class="vz-card-where">examples/blinky_api/Cargo.toml:1-34</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/blinky_api/Cargo.toml">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-evolved-cargo-toml-358a52" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/blinky_api_evolved/Cargo.toml">examples/blinky_api_evolved/Cargo.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="c1"># `blinky_api` after its first change: 0.1.1 at wire w1.1, with `led_toggle` added. Built as the newer API beside</span>
 <span class="c1"># the workspace&#39;s `blinky_api` 0.1.0, so old and new firmware and hosts meet in one test. Outside the workspace</span>
 <span class="c1"># (`exclude` in the root Cargo.toml), which can&#39;t hold two packages of one name; fields members inherit are written out.</span>
 <span class="c1"># --8&lt;-- [start:version]</span>
@@ -10590,7 +10622,7 @@ takes it as a development dependency:</p>
 <span class="c1"># Wire version of the API (EVO-31): link setup decides on its line, `#[since]` names its revisions</span>
 <span class="c1"># --8&lt;-- [start:wire]</span>
 <span class="k">[package.metadata.wire_weaver]</span>
-</code></pre></div></div><div class="vz-card-more">15 more lines in the source</div><div class="vz-card-where">examples/blinky_api_evolved/Cargo.toml:1-31</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/blinky_api_evolved/Cargo.toml">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-evolved-tests-it-book-rs-d152eb" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/blinky_evolved/tests/it/book.rs">examples/blinky_evolved/tests/it/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book&#39;s chapter &quot;Changing your API&quot; shows, checked against `docs/generated/blinky_evolved/`: old and new</span>
+</code></pre></div></div><div class="vz-card-more">15 more lines in the source</div><div class="vz-card-where">examples/blinky_api_evolved/Cargo.toml:1-31</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/blinky_api_evolved/Cargo.toml">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-evolved-tests-it-book-rs-d152eb" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/blinky_evolved/tests/it/book.rs">examples/blinky_evolved/tests/it/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book&#39;s chapter &quot;Changing your API&quot; shows, checked against `docs/generated/blinky_evolved/`: old and new</span>
 <span class="sd">//! hosts against old and new firmware, served in process, and the checker&#39;s verdict on the change.</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">future</span><span class="p">::</span><span class="n">Future</span><span class="p">;</span>
@@ -10606,7 +10638,7 @@ takes it as a development dependency:</p>
 <span class="w">    </span><span class="n">W1_0</span><span class="p">,</span>
 <span class="w">    </span><span class="n">W1_1</span><span class="p">,</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-more">128 more lines in the source</div><div class="vz-card-where">examples/blinky_evolved/tests/it/book.rs:1-144</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/blinky_evolved/tests/it/book.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/blinky_api/tests/evolution.rs">examples/blinky_api/tests/evolution.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The API compared with its snapshots in `api_snapshots/` (docs/evolution/checking_every_commit.md): fails when the snapshot</span>
+</code></pre></div></div><div class="vz-card-more">128 more lines in the source</div><div class="vz-card-where">examples/blinky_evolved/tests/it/book.rs:1-144</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/blinky_evolved/tests/it/book.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/blinky_api/tests/evolution.rs">examples/blinky_api/tests/evolution.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The API compared with its snapshots in `api_snapshots/` (docs/evolution/checking_every_commit.md): fails when the snapshot</span>
 <span class="sd">//! of the current version is missing or differs from the source, and when it changed without the version bump the</span>
 <span class="sd">//! change needs. `WW_API_SAVE=1 cargo test -p blinky_api --test evolution` saves the current version&#39;s snapshot.</span>
 
@@ -10618,7 +10650,7 @@ takes it as a development dependency:</p>
 <span class="w">        </span><span class="p">.</span><span class="n">assert</span><span class="p">();</span>
 <span class="p">}</span>
 <span class="c1">// --8&lt;-- [end:test]</span>
-</code></pre></div></div><div class="vz-card-where">examples/blinky_api/tests/evolution.rs:1-12</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/blinky_api/tests/evolution.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-where">examples/blinky_api/tests/evolution.rs:1-12</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/blinky_api/tests/evolution.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -10711,7 +10743,7 @@ takes it as a development dependency:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795936651">wire_weaver 0.6.0 · 822a3b4 · built 2026-11-29 07:17 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795937447">wire_weaver 0.6.0 · 2a92c04 · built 2026-11-29 07:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

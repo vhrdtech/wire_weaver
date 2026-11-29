@@ -10432,7 +10432,49 @@ sequence number it carries.</p>
 <p>The figure shows what travels between the host and the device. A host opens the stream with a call, and the device
 answers it. After that, each sample goes up as an event of its own, and nothing comes back for it. Each command goes
 down as a write of its own, also without a reply.</p>
-<p><img alt="The host opens the samples stream with a call; then samples flow up as events, and commands flow down as writes, neither with a reply" src="../../figures/stream_sink.svg" /></p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 332" width="680" height="332" role="img" aria-labelledby="stream_sink-title stream_sink-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="stream_sink-title">The thermometer's stream and sink</title>
+  <desc id="stream_sink-desc">Two lanes, the host program and the device, with time running down. The host opens the samples stream with a call, and the device answers it. Then three samples go up from the device, one event each, with nothing coming back. Two commands, Mark and Trigger, go down the sink, one write each, with no reply.</desc>
+  <!-- the lanes -->
+  <rect x="40.5" y="22" width="120" height="30" rx="4" class="tint-amber"/>
+  <text x="100" y="41.5" text-anchor="middle" class="strong">host program</text>
+  <rect x="360.5" y="22" width="120" height="30" rx="4" class="tint-blue"/>
+  <text x="420" y="41.5" text-anchor="middle" class="strong">device</text>
+  <path d="M100.5 52 V316 M420.5 52 V316" class="thin dash"/>
+  <!-- opening the stream: a call and its reply -->
+  <path d="M101 92 H412" class="line"/>
+  <path d="M420 92 l-8 -4 v8 Z" class="line head"/>
+  <text x="260" y="84" text-anchor="middle" class="mono small">samples().call()</text>
+  <path d="M419 128 H109" class="line dash"/>
+  <path d="M101 128 l8 -4 v8 Z" class="line head"/>
+  <text x="260" y="120" text-anchor="middle" class="small">opened</text>
+  <text x="504" y="104" class="strong">open</text>
+  <text x="504" y="122" class="soft small">a call and its reply</text>
+  <!-- the stream: events up, nothing back -->
+  <path d="M419 172 H110" class="accent-line"/>
+  <path d="M101 172 l9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="260" y="164" text-anchor="middle" class="accent mono small">Sample</text>
+  <path d="M419 196 H110" class="accent-line"/>
+  <path d="M101 196 l9 -4.5 v9 Z" class="accent-line head"/>
+  <path d="M419 220 H110" class="accent-line"/>
+  <path d="M101 220 l9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="504" y="190" class="strong accent">stream samples</text>
+  <text x="504" y="208" class="soft small">an event each, nothing back</text>
+  <!-- the sink: writes down, no reply -->
+  <path d="M101 264 H412" class="line"/>
+  <path d="M420 264 l-8 -4 v8 Z" class="line head"/>
+  <text x="260" y="256" text-anchor="middle" class="mono small">Command::Mark</text>
+  <path d="M101 300 H412" class="line"/>
+  <path d="M420 300 l-8 -4 v8 Z" class="line head"/>
+  <text x="260" y="292" text-anchor="middle" class="mono small">Command::Trigger</text>
+  <text x="504" y="276" class="strong">sink commands</text>
+  <text x="504" y="294" class="soft small">a write each, no reply</text>
+</svg>
+
+<figcaption>Opening the stream is the one exchange with a reply. After it, each <code>Sample</code> goes up and each <code>Command</code> goes down on its own, and nothing answers them.</figcaption>
+</figure>
+
 <p>Each value arrives as the one value it was sent as, in the order it was sent. A stream or sink of this plain kind
 promises nothing more: a value lost on the way is gone, and nobody is told. Kinds of streams that count or resend
 their values are in <a href="../../api/streams/">Streams in depth</a>.</p>
@@ -10484,7 +10526,7 @@ it, because there is no reply to refuse it with, so it counts it instead. <code>
 newer host knows and this firmware doesn't.</p>
 <h2 id="streaming-from-rust">Streaming from Rust<a class="headerlink" href="#streaming-from-rust" title="Permanent link">&para;</a></h2>
 <p>The generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> has <code>samples()</code> for the stream. <code>.call()</code> opens it and returns a handle, whose <code>recv()</code>
-waits for the next sample. The program <a aria-describedby="vz-card-file-examples-thermometer-examples-stream-rs-e04f17" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-examples-stream-rs-e04f17" href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/thermometer/examples/stream.rs"><code>examples/thermometer/examples/stream.rs</code></a> opens the stream, starts the
+waits for the next sample. The program <a aria-describedby="vz-card-file-examples-thermometer-examples-stream-rs-e04f17" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-examples-stream-rs-e04f17" href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/thermometer/examples/stream.rs"><code>examples/thermometer/examples/stream.rs</code></a> opens the stream, starts the
 sampler at 5 Hz and receives two rounds of samples:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1">// open the stream first: only samples sent after the open reach the host</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">samples</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
@@ -10560,7 +10602,7 @@ variant with fields:</p>
 </span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    <span class="n">s</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">samples</span><span class="p">)</span>
 </span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;triggered: sample&quot;</span><span class="p">,</span> <span class="n">s</span><span class="p">[</span><span class="s2">&quot;seq&quot;</span><span class="p">][</span><span class="s2">&quot;seq&quot;</span><span class="p">],</span> <span class="s2">&quot;input&quot;</span><span class="p">,</span> <span class="n">s</span><span class="p">[</span><span class="s2">&quot;input&quot;</span><span class="p">][</span><span class="s2">&quot;number&quot;</span><span class="p">])</span>
 </span></code></pre></div>
-<p>The whole script is <a aria-describedby="vz-card-file-examples-thermometer-py-streams-py-6dccc7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-py-streams-py-6dccc7" href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/thermometer_py/streams.py"><code>examples/thermometer_py/streams.py</code></a>. With the simulated device running, it prints:</p>
+<p>The whole script is <a aria-describedby="vz-card-file-examples-thermometer-py-streams-py-6dccc7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-py-streams-py-6dccc7" href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/thermometer_py/streams.py"><code>examples/thermometer_py/streams.py</code></a>. With the simulated device running, it prints:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>$ python streams.py
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>sample 0 input 1 in °C
 </span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>sample 1 input 2 in °C
@@ -10575,7 +10617,7 @@ variant with fields:</p>
 <li><a href="../../api/streams/">Streams in depth</a> covers streams with arguments, streams that count or resend their values,
   sinks with flow control, and arrays of streams.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-examples-stream-rs-e04f17" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/thermometer/examples/stream.rs">examples/thermometer/examples/stream.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Streams the thermometer&#39;s samples and sends it commands: continuous samples at 5 Hz, then one triggered sample,</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-examples-stream-rs-e04f17" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/thermometer/examples/stream.rs">examples/thermometer/examples/stream.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Streams the thermometer&#39;s samples and sends it commands: continuous samples at 5 Hz, then one triggered sample,</span>
 <span class="sd">//! then a triggered sample after the numbering was restarted.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p thermometer --example thermometer_stream` against `thermometer_sim` on this PC, or</span>
@@ -10591,7 +10633,7 @@ variant with fields:</p>
 
 <span class="cp">#[tokio::main]</span>
 <span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">55 more lines in the source</div><div class="vz-card-where">examples/thermometer/examples/stream.rs:1-71</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/thermometer/examples/stream.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-py-streams-py-6dccc7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/thermometer_py/streams.py">examples/thermometer_py/streams.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Streams the thermometer&#39;s samples into Python and sends it commands.</span>
+</code></pre></div></div><div class="vz-card-more">55 more lines in the source</div><div class="vz-card-where">examples/thermometer/examples/stream.rs:1-71</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/thermometer/examples/stream.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-py-streams-py-6dccc7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/thermometer_py/streams.py">examples/thermometer_py/streams.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Streams the thermometer&#39;s samples into Python and sends it commands.</span>
 
 <span class="sd">Run the simulated device first (`cargo run -p thermometer --example thermometer_sim`), then</span>
 <span class="sd">`python streams.py`, or `python streams.py ws://ADDRESS:PORT/ww` for another address.</span>
@@ -10607,7 +10649,7 @@ variant with fields:</p>
 
     <span class="c1"># --8&lt;-- [start:stream]</span>
     <span class="k">with</span> <span class="n">dev</span><span class="o">.</span><span class="n">samples</span> <span class="k">as</span> <span class="n">samples</span><span class="p">:</span>
-</code></pre></div></div><div class="vz-card-more">23 more lines in the source</div><div class="vz-card-where">examples/thermometer_py/streams.py:1-39</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/822a3b4d60b0aca544162ca811cb4031c50712aa/examples/thermometer_py/streams.py">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">23 more lines in the source</div><div class="vz-card-where">examples/thermometer_py/streams.py:1-39</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2a92c0436b7f4ba90fc00c41045304b7cbbcabea/examples/thermometer_py/streams.py">File on GitHub</a></div></div></div>
 
 
 
@@ -10700,7 +10742,7 @@ variant with fields:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795936651">wire_weaver 0.6.0 · 822a3b4 · built 2026-11-29 07:17 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1795937447">wire_weaver 0.6.0 · 2a92c04 · built 2026-11-29 07:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

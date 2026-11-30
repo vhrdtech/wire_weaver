@@ -4,7 +4,7 @@ level: basic
 
 # Errors
 
-A lab instrument has to say no. A bench supply must not switch on an output that would push more current into the
+A lab instrument has to be able to refuse. A bench supply must not switch on an output that would push more current into the
 load than its limit allows. A test script that drives the supply must learn why it refused.
 
 This chapter gives the bench supply an error type of its own and returns it from the device. It handles the error in

@@ -179,7 +179,7 @@ same from the [[dynamic client]], the `ww` tool and Python, with no generated co
 
 ## Const items
 
-A value that never changes while the firmware runs is a [[constant]], not a property. [Constants](constants.md), the page
+A value that never changes while the firmware runs is a [[constant]], not a [[property]]. [Constants](constants.md), the page
 before this one, shows how to declare one and how a host reads it.
 
 ## Where to go next

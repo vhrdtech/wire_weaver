@@ -96,8 +96,8 @@ The host does nothing to get compressed items. When the device names a codec at 
 [[event]] before its item reaches the [[stream]]'s queue. Generated [[clients]], the [[dynamic client]] and Python get the same
 items as from a stream that doesn't compress.
 
-A host can still ask for the items as they are. It may want to look at the raw events while debugging, or
-to spare a busy device's CPU on a link that is fast enough anyway. [`ClientConfig::stream_compression`] with `false` asks for
+A host can still ask for the items as they are, to look at the raw events while debugging. It may also want to
+spare a busy device's CPU on a link that is fast enough anyway. [`ClientConfig::stream_compression`] with `false` asks for
 that on every stream the client opens. `compression(false)` on one open asks for it on that stream alone. The
 console's example opens `output` both ways and reads all that `run` prints:
 

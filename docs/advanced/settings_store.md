@@ -5,9 +5,8 @@ level: advanced
 # The settings store
 
 [Settings that survive a reboot](../basic/settings.md) keeps two settings in flash and serves them as [[properties]].
-This page and the four after it look at what does the keeping. That is `ww_settings`, a small store for a
-device's settings in the device's own NOR flash. This page covers the parts a device puts together: groups of
-settings, the keys that keep them apart, and the two types that hold them in RAM and in flash. The next pages cover
+This page and the four after it look at what does the keeping: `ww_settings`, a small store for a device's settings
+in the device's own NOR flash. This page covers the parts a device puts together. They are groups of settings, the keys that keep them apart, and the two types that hold them in RAM and in flash. The next pages cover
 when the store writes, what it writes, how much flash it needs, and what a power cut does to it.
 
 The pages use the settings example again. `settings_api` in [`examples/settings_api/src/lib.rs`] holds the API

@@ -75,10 +75,9 @@ to four seconds. The choices, best first:
 1. **The other bank.** Some parts have two banks: STM32H743/753, H7A3/7B3, and F42x/F43x in dual-bank
    mode. Put the store in the bank the code doesn't run from, and no erase stalls anything. On the H743 that is two 128 KiB sectors of bank
    2, on the H7A3 two 8 KiB sectors.
-2. **The small sectors at the start of an STM32F4.** Sectors 0 to 3 are 16 KiB each. Sector 0 holds the vector
-   table, because the part boots from `0x0800_0000`. The store takes sectors 1 and 2, from `0x0800_4000` to
-   `0x0800_C000`, and the code starts after them. With `cortex-m-rt`, the linker script sets `_stext` to
-   `0x0800_C000`. The vector table stays where it is, and the rest of sector 0 stays empty or holds a bootloader.
+2. **The small sectors at the start of an STM32F4.** Sectors 0 to 3 are 16 KiB each. Sector 0 keeps the vector
+   table, because the part boots from `0x0800_0000`, and the rest of it stays empty or holds a bootloader. The store
+   takes sectors 1 and 2, up to `0x0800_C000`, where the linker script of `cortex-m-rt` starts the code with `_stext`.
    An erase still stalls the CPU for 250 to 500 ms, so use `maintain()`.
 3. **External SPI or QSPI NOR flash.** Its 4 KiB sectors erase in about 45 ms. The flash is on
    a bus of its own, so an erase doesn't touch the CPU. They last 100 000 cycles. Any driver that implements `embedded-storage-async`'s

@@ -153,8 +153,8 @@ after a header that says which are present.
 --8<-- "docs/generated/motor_demo/overhead.md"
 
 A current in mA is a quantity of 5 bytes: its [[prefix]] and number type, then 4 bytes of integer. The `foc` and
-`control` values are `+batched`. A value sent by itself in an update therefore also carries a tag byte that says it
-is one sample, and half a byte for its length. [Every sample](../advanced/every_sample.md) sends the samples of a [[property]]
+`control` values are `+batched`. A value sent alone in an update therefore carries a tag byte for one sample and
+half a byte for its length. [Every sample](../advanced/every_sample.md) sends the samples of a [[property]]
 together and pays that once per [[batch]]. There the cost of a value is its change from the previous one, not its width.
 
 ## A level short of budget

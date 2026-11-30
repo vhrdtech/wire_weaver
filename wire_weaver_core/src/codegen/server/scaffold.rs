@@ -287,8 +287,8 @@ pub fn gen_server_scaffold(
     // where the API's wire version lives (EVO-31, EVO-37): the API crate's Cargo.toml, which the scaffold doesn't
     // write; a root in a module is one of several and takes the `roots` table instead of the crate-level `wire`
     // w0, the design line (EVO-41): a new API starts there, and leaves it at its first release
-    let design_line = "// w0 is the design line: breaks are accepted, no snapshots are saved and `#[since]` is refused.\n\
-                       // Move to w1.0 at the first release; `ww api save` then keeps the first snapshot.\n";
+    let design_line = "// w0 is the design line: breaks are accepted, `ww api save` keeps a preliminary snapshot\n\
+                       // that saving again replaces, and `#[since]` is refused. Move to w1.0 at the first release.\n";
     if root_modules.is_empty() {
         match api_bundle.wire {
             Some(wire) => writeln!(
@@ -1197,7 +1197,8 @@ mod tests {
         assert!(
             code.contains(
                 "// [package.metadata.wire_weaver]\n// wire = \"w0.0\"\n// w0 is the design line: breaks are \
-                 accepted, no snapshots are saved and `#[since]` is refused.\n// Move to w1.0 at the first release"
+                 accepted, `ww api save` keeps a preliminary snapshot\n// that saving again replaces, and `#[since]` \
+                 is refused. Move to w1.0 at the first release"
             ),
             "{code}"
         );

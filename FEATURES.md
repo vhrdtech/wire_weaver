@@ -1578,6 +1578,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   snapshot is in format 0.4.0, and no device or host depends on an older one. Docs
   [snapshots](docs/evolution/snapshots.md#model-format); tests `ww_snapshots/tests/model_format.txt`,
   `wire_weaver_evolution` `old_format`.
+- ✅ **EVO-86 A crate's own snapshot embedded** · `v0.5` — `own_snapshot!()` in `ww_api`'s prelude gives a types crate (an
+  API crate, or plain wire types with no root) `SNAPSHOT_BUNDLE` and `SNAPSHOT_API_HASH`, read from its own saved
+  snapshot when it compiles: no build script, no walk of other crates' source, the same bytes as a path, git or
+  crates.io dependency. Other crates' types stay named by crate, version and signature. A missing snapshot is a compile
+  error naming `ww api save`; `root = ".."` picks one root of a crate with several. Docs
+  [snapshots](docs/evolution/snapshots.md#embedding-a-crate-s-own-snapshot); tests `tests/own_snapshot`,
+  `wire_weaver_derive` `own_snapshot::tests`.
 - ✅ **EVO-85 `RequestContext::forwarded_for`** · `v0.5` — A wire addition to `ww_client_server`, not a break: the
   request context ends with an optional `ForwardedPeer` (unix uid, gid and pid, a key, an address, or `Unknown`), which
   a mount forwarder fills in (SRV-79). An older reader skips it, and a context without it keeps its bytes
@@ -1702,12 +1709,14 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   checks per root EVO-39. Docs `docs/evolution/checking_every_commit.md#a-crate-with-several-roots`; tests
   `wire_weaver_evolution` `snapshots_per_root`, `crate_snapshot_is_a_roots_previous_one`,
   `renamed_root_is_saved_with_a_warning`, `wire_weaver_core` `snapshot_per_root`.
-- ✅ **EVO-41 `w0`, the design line** · `v0.5` — A crate or root on `w0.x` takes breaks without a new line: `ww api save`
-  keeps no snapshot of it, and `ww api check` passes (also strict and with `require_current`) and lists differences as
-  information. A client whose device's API hash differs compares the device's introspection data, and without it refuses
+- ✅ **EVO-41 `w0`, the design line** · `v0.5` — A crate or root on `w0.x` takes breaks without a new line. `ww api save`
+  keeps a preliminary snapshot of it as on any line, and saving again replaces that version's snapshot without asking
+  for a bump. `ww api check` lists differences against an earlier version's snapshot as information (also strict and
+  with `require_current`), and fails only when the source no longer matches its own version's snapshot, naming `ww api
+  save`. A client whose device's API hash differs compares the device's introspection data, and without it refuses
   every call with `Error::DesignLineUnchecked`; `#[since]` on w0 is a compile error, and both commands warn when such a
-  crate can be published. `ww api scaffold` suggests `w0.0`, and moving to `w1.0` saves the first snapshot. Docs
-  `docs/evolution/versions.md#w0-the-design-line`; tests `wire_weaver_evolution` `design_line_*`, `wire_weaver_core`
+  crate can be published. `ww api scaffold` suggests `w0.0`. Docs `docs/evolution/versions.md#w0-the-design-line`;
+  tests `wire_weaver_evolution` `design_line_*`, `shared_type_reached_by_a_design_line_root`, `wire_weaver_core`
   `since_refused_on_the_design_line`, `design_line_root_shares_with_a_released_one`, `wire_version_note`,
   `wire_weaver_client` `design_line_checks_the_device_or_refuses`, `any_revision_of_the_line_is_taken`.
 - ✅ **EVO-39 Checks per root** · `v0.5` — `ww api check`, `ww api diff` and `Check::run` check each root of a `roots`

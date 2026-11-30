@@ -160,15 +160,21 @@ of the API. A device whose API does everything it should can stay on the model i
 
 ## w0, the design line
 
-While an API is still being designed, snapshots and bump rules only get in the way. The **[[design line]]**, line 0,
-is for that time. Breaks are accepted without a new line, and nothing is kept that would hold the API to an earlier
-shape. A new API starts at `w0.0`; its first release moves to `w1.0`, and from there every rule of this part applies.
+While an API is still being designed, bump rules only get in the way. The **[[design line]]**, line 0, is for that
+time. Breaks are accepted without a new line, and nothing holds the API to an earlier shape. A new API starts at
+`w0.0`; its first release moves to `w1.0`, and from there every rule of this part applies.
 
-On the design line the tools behave differently:
+A crate on the design line still keeps a snapshot in git, as any other crate does. The snapshot is preliminary: it
+records the API as it is today, so that a file, a tool or another crate can name its types, but it promises nothing
+about tomorrow. On the design line the tools behave differently:
 
-* `ww api save` keeps no snapshot and says why. Moving to `w1.0` saves the first one.
-* `ww api check` and the crate's evolution test pass, also in their strict modes. Against a snapshot that exists,
-  they list the differences as information and ask for no bump.
+* `ww api save` saves the snapshot of the crate version. While the crate stays on `w0`, saving again replaces that
+  snapshot, and no bump is asked for, whatever changed.
+* `ww api check` and the crate's evolution test list differences against an earlier version's snapshot as
+  information and ask for no bump, also in their strict modes.
+* The snapshot of the crate's own version must match the source. When the source changed since, the check fails and
+  names the fix, `ww api save`. With `require_current`, as in the crate's evolution test, a missing snapshot fails
+  the same way.
 * `#[since]` is a compile error, since revisions mean nothing there.
 * Link setup takes a device of any `w0` revision. When the API hashes differ, the client needs the device's
   introspection data and refuses per call what differs. Without that data it refuses every call with
@@ -177,7 +183,8 @@ On the design line the tools behave differently:
   an API that may still break, so move it to `w1.0` before publishing.
 
 `ww api scaffold` suggests `w0.0` for an API that declares no wire version. Keep devices with a design-line API on the
-bench: any build of it may break any other.
+bench: any build of it may break any other. Clients rely on a device's introspection data rather than on snapshots
+there, since a preliminary snapshot may already differ from the build the device runs.
 
 ## Where to go next
 

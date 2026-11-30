@@ -1,11 +1,12 @@
 //! The proc-macro side of the codegen pipeline: `ww_trait`/`ww_api_root` walk a trait and emit a Rust trait for
 //! rustdoc plus its `*_FULL_GID`/`*_COMPACT_GID`/`*_WIRE_VERSION` consts; `ww_codegen!`/`ww_impl!` re-parse the
 //! marked trait's source and emit server or client code; `full_version!`/`compact_version!` read a crate's own
-//! version at compile time.
+//! version at compile time; `own_snapshot!` embeds a crate's own saved snapshot.
 use proc_macro::TokenStream;
 use syn::parse_macro_input;
 
 mod crate_paths;
+mod own_snapshot;
 mod util;
 mod version;
 mod ww_api;
@@ -142,6 +143,24 @@ pub fn ww_api_root(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn full_version(item: TokenStream) -> TokenStream {
     version::full_version(item.into()).into()
+}
+
+/// The crate's own saved API snapshot as consts, read when the crate compiles (EVO-86):
+/// `pub const SNAPSHOT_BUNDLE: &[u8]`, the shrink_wrap bytes of the `ww_self` bundle that
+/// `api_snapshots/<crate>_<major>_<minor>_<patch>.ron` stands for, and `pub const SNAPSHOT_API_HASH: [u8; 8]`, its
+/// API hash.
+///
+/// For a types crate (an API crate, or a crate of wire types without `#[ww_api_root]`) whose bundle goes into a file
+/// or a message that describes its values. The crate's own definitions are in full, other crates' are named by crate,
+/// version and signature and read from their own snapshots, so no other crate's source is walked. The bytes are those
+/// of the saved file, the same wherever the crate comes from (path, git or crates.io). A missing snapshot is a compile
+/// error naming `ww api save`; whether the saved snapshot still matches the source is the evolution check's job.
+///
+/// `own_snapshot!(root = "wire_v2::Thermo")` takes the snapshot of one API root of a crate with several (EVO-38): the
+/// newest one saved by this crate version or an earlier one.
+#[proc_macro]
+pub fn own_snapshot(item: TokenStream) -> TokenStream {
+    own_snapshot::own_snapshot(item.into()).into()
 }
 
 /// Create CompactVersion with the global id and major.minor.patch numbers of this crate during compile time:

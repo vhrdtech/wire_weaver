@@ -46,7 +46,7 @@ wire = "w0.0"
 ```
 
 A new API starts on `w0.0`, the [design line](../evolution/versions.md#w0-the-design-line), where breaks are accepted
-and no snapshots are kept; its first release moves to `w1.0`.
+and `ww api save` keeps a preliminary snapshot that saving again replaces; its first release moves to `w1.0`.
 
 What counts as a breaking change for each is in the [evolution rules](../evolution/rules.md); `ww api check` says
 which bumps a change needs. More in [Versions and `#[since]`](../evolution/versions.md).

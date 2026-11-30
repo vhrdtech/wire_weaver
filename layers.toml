@@ -157,6 +157,8 @@ observe_arrays = { layer = "runtime" }
 observe_arrays_api = { layer = "runtime" }
 observe_batched = { layer = "runtime", unsafe = true }
 observe_batched_api = { layer = "runtime", no_std = true }
+own_snapshot = { layer = "runtime" }
+own_snapshot_api = { layer = "runtime", no_std = true }
 pins_dep = { layer = "runtime", no_std = true }
 power_stage_api = { layer = "runtime", no_std = true }
 properties = { layer = "runtime" }

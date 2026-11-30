@@ -41,7 +41,7 @@ pub(crate) fn compact_version(args: TokenStream) -> TokenStream {
     }
 }
 
-fn get_version() -> (u32, u32, u32) {
+pub(crate) fn get_version() -> (u32, u32, u32) {
     let major = var("CARGO_PKG_VERSION_MAJOR").unwrap();
     let major: u32 = major.parse().unwrap();
     let minor = var("CARGO_PKG_VERSION_MINOR").unwrap();

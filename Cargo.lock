@@ -3253,6 +3253,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1a80800c0488c3a21695ea981a54918fbb37abf04f4d0720c453632255e2ff0e"
 
 [[package]]
+name = "own_snapshot"
+version = "0.1.0"
+dependencies = [
+ "own_snapshot_api",
+ "ww_snapshots",
+]
+
+[[package]]
+name = "own_snapshot_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver_evolution",
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5786,6 +5803,7 @@ dependencies = [
  "syn 3.0.3",
  "wire_weaver_core",
  "ww_global",
+ "ww_snapshots",
 ]
 
 [[package]]

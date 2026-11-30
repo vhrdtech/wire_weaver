@@ -143,7 +143,7 @@ chapter = "../std_library/device_info/"
 
 [[term]]
 name = "design line"
-short = "Wire line 0, `w0`, where an API lives before its first release: breaks need no new line and no snapshot is kept."
+short = "Wire line 0, `w0`, where an API lives before its first release: breaks need no new line, and its snapshot is preliminary."
 chapter = "../evolution/versions/"
 
 [[term]]

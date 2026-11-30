@@ -7,6 +7,8 @@
 
 ### ⚠️ Breaking
 
+- w0 (EVO-41): a source that differs from its own version's snapshot fails, and `require_current` needs that snapshot; other differences stay information.
+- w0 (EVO-41): `Check::save` keeps a preliminary snapshot, refreshed without a bump; `SaveStatus::DesignLine` is gone, `Comparison::stale` is new.
 - New `Rule::Track` (API-71): another `#[track]` layout or flags word, or a dimension dropped, breaks; a dimension added is compatible.
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - The checker refuses a snapshot file of another model format with the step that re-saves it, instead of a RON error such as "missing field `line` in `WireVersion`" (EVO-82).

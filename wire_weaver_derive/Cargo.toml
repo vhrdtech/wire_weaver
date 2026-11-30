@@ -25,6 +25,7 @@ subprocess.workspace = true
 syn = { workspace = true }
 wire_weaver_core.workspace = true
 ww_global.workspace = true
+ww_snapshots.workspace = true
 
 [lints]
 workspace = true

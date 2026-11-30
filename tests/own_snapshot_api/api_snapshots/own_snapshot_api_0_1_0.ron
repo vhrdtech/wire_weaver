@@ -1,0 +1,110 @@
+// own_snapshot_api 0.1.0 traits and types, saved by `ww api save`.
+// Do not edit, bump the crate version and save a new snapshot instead.
+// shrink_wrap sha256: b2c434549eaf555bdd1ac77e4ff25f7a34127e11c650bb80d8dd39a37076c2f0
+(magic: 2837124336, ww_self_version: (major: 0, minor: 7, patch: 0), root: (docs: [
+    "Plain wire types on `w0`, the design line, with no API root: the values a recorder writes into a file, which",
+    "carries this crate\'s bundle so a reader decodes them without the crate (EVO-86).",
+], crate_idx: 0, trait_name: "own_snapshot_api", items: [], compact_id: None, meta: None), types: [
+    SkippedFullVersion(crate_idx: 1, type_name: "Fixed", signature: [
+        226,
+        246,
+        240,
+        210,
+        111,
+        5,
+        156,
+        197,
+        37,
+        238,
+        72,
+        65,
+        142,
+        141,
+        22,
+        33,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "Unbounded", signature: [
+        117,
+        194,
+        53,
+        38,
+        149,
+        154,
+        238,
+        33,
+        55,
+        18,
+        202,
+        102,
+        156,
+        182,
+        138,
+        5,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "prefix::Milli", signature: [
+        112,
+        217,
+        26,
+        155,
+        179,
+        128,
+        111,
+        205,
+        191,
+        83,
+        117,
+        121,
+        253,
+        181,
+        168,
+        53,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "units::Second", signature: [
+        176,
+        71,
+        213,
+        183,
+        163,
+        190,
+        249,
+        131,
+        167,
+        149,
+        168,
+        126,
+        75,
+        17,
+        20,
+        62,
+    ]),
+    InLine(ty: Enum((size: Unsized, repr: BitAligned(1), crate_idx: 0, docs: [
+        "Level of an input.",
+    ], ident: "Level", generics: [], variants: [
+        (docs: [
+            "Low.",
+        ], ident: "Low", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "High.",
+        ], ident: "High", fields: Unit, discriminant: 1, since: None),
+    ], path: None, instance_of: None, future_version: Some(Off))), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "One reading a recorder writes.",
+    ], ident: "Reading", generics: [], fields: Named([
+        (ident: Some("at"), default: None, since: None, ty: Instance(type_idx: 0, args: [
+            Type(OutOfLine(type_idx: 3)),
+            Type(OutOfLine(type_idx: 2)),
+            Type(NumericAny(Base(U32))),
+            Type(OutOfLine(type_idx: 1)),
+        ]), docs: [
+            "Time since the recording started.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("level"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [
+            "What the input read.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
+], traits: [], ext_crates: [
+    (crate_id: "own_snapshot_api", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
+    (crate_id: "exact_units", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
+], root_omitted: None, wire: Some((line: 0, revision: 0)), ext_wire: Some([
+    Some((line: 0, revision: 0)),
+]))

@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- `ww api scaffold`'s w0 note says `ww api save` keeps a preliminary snapshot (EVO-41).
 - Servers with mount slots get `has_global_trait`, `<SLOT>_API_PATH` and `ext_api_path` (SRV-82).
 - Generated servers emit `WW_SELF_BYTES_NO_DOCS` beside `API_HASH_NO_DOCS`: the uncompressed, docless model that hash covers (SRV-81).
 - Mount slots (SRV-76): server handlers `get_<slot>_presence` and `<slot>_request` (an `Observe` below `api` included), scaffold, observe, the client's `MountSlot` accessors.

@@ -161,14 +161,15 @@ impl Check {
             };
         let definitions: Vec<&ApiBundleOwned> = definitions.iter().collect();
         let resolver = &resolver_for(&crate_dirs);
-        // w0, the design line (EVO-41): no snapshot is required, what one shows is information
+        // w0, the design line (EVO-41): a difference against a snapshot of an earlier version is information, one
+        // against the snapshot of the crate's own version means that snapshot is stale
         let design_line = new.wire.is_some_and(|w| w.is_design_line());
         let mut warnings = match design_line && !is_snapshot {
             true => design_line_warnings(&self.path, &new)?,
             false => vec![],
         };
         warnings.extend(unreached_moves(&[&new], &moves));
-        if self.require_current && !is_snapshot && self.against.is_none() && !design_line {
+        if self.require_current && !is_snapshot && self.against.is_none() {
             return self.run_current(resolver, new, hints, unreasoned, &moves, &definitions);
         }
         let old = match &self.against {
@@ -215,6 +216,12 @@ impl Check {
             &moves,
             &definitions,
         )?;
+        // the snapshot of the crate's own version, found (not named with `against`), that no longer matches
+        let stale = design_line
+            && !is_snapshot
+            && self.against.is_none()
+            && key(&old.bundle.ext_crates[0].version) == key(&new.ext_crates[0].version)
+            && report.change != Change::None;
         Ok(Outcome::Compared(Box::new(Comparison {
             old_path: old.path,
             new_label,
@@ -226,6 +233,7 @@ impl Check {
             hints,
             unreasoned,
             design_line,
+            stale,
             warnings,
             unchanged_since: None,
             root: None,
@@ -244,7 +252,14 @@ impl Check {
     ) -> Result<Outcome, String> {
         let dir = self.crate_snapshots_dir();
         let own = source.crate_version(0).map_err(|e| e.to_string())?;
-        let warnings = unreached_moves(&[&source], moves);
+        // w0, the design line (EVO-41): the source must match its version's snapshot, what that one shows against
+        // the previous version's is information
+        let design_line = source.wire.is_some_and(|w| w.is_design_line());
+        let mut warnings = match design_line {
+            true => design_line_warnings(&self.path, &source)?,
+            false => vec![],
+        };
+        warnings.extend(unreached_moves(&[&source], moves));
         let current = current_snapshot(&dir, &source)?;
         let previous = latest_snapshot(&dir, &source, &own.version, false)?;
         let crate_path = Some(self.path.clone());
@@ -259,7 +274,7 @@ impl Check {
                 previous: previous.map(|s| s.path),
                 hints,
                 unreasoned,
-                design_line: false,
+                design_line,
                 warnings: warnings.clone(),
                 previous_line: None,
             })));
@@ -289,6 +304,7 @@ impl Check {
             }
             _ => (current, "source".to_string(), source, report),
         };
+        let stale = design_line && new_label == "source" && report.change != Change::None;
         Ok(Outcome::Compared(Box::new(Comparison {
             old_path: old.path,
             new_label,
@@ -299,7 +315,8 @@ impl Check {
             current_required: true,
             hints,
             unreasoned,
-            design_line: false,
+            design_line,
+            stale,
             warnings: warnings.clone(),
             unchanged_since: None,
             root: None,
@@ -314,8 +331,9 @@ impl Check {
     /// wire version instead ([root_file_name], EVO-38), each checked against that root's previous one: one [Saved]
     /// per root, in the table's order. Nothing is written when any root is refused.
     ///
-    /// A crate or root on w0, the design line (EVO-41), gets no snapshot: [SaveStatus::DesignLine]. Its first one
-    /// is saved once it moves to `w1.0`, its first release.
+    /// A crate or root on w0, the design line (EVO-41), gets a preliminary snapshot the same way. While it stays on
+    /// w0, saving again refreshes that version's snapshot and asks for no bump: what changed since the previous
+    /// version's snapshot is information.
     ///
     /// The snapshot of a released version never changes, which this can't know: a pre-commit hook refusing changes to
     /// committed snapshots of released versions does (docs/evolution/checking_every_commit.md).
@@ -377,10 +395,13 @@ impl Check {
         let own = bundle.crate_version(0).map_err(|e| e.to_string())?;
         let dir = self.crate_snapshots_dir();
         let path = dir.join(format!("{}.ron", own.filename_friendly()));
-        if bundle.wire.is_some_and(|w| w.is_design_line()) {
-            let warnings = design_line_warnings(&self.path, &bundle)?;
-            return Ok(not_saved(path, bundle, None, warnings));
-        }
+        // w0, the design line (EVO-41): saved as on any other line, a difference against the previous version's
+        // snapshot is information and needs no bump
+        let design_line = bundle.wire.is_some_and(|w| w.is_design_line());
+        let design_warnings = match design_line {
+            true => design_line_warnings(&self.path, &bundle)?,
+            false => vec![],
+        };
         // with the hash of the shrink_wrap bytes the RON stands for: every reader re-encodes the RON and refuses the
         // file when it differs, which proves the round trip lossless
         let contents = ww_snapshots::file::render_ron(&bundle)?;
@@ -391,7 +412,7 @@ impl Check {
             &bundle,
             (&moves, &[&notes.definitions]),
             None,
-            force,
+            force || design_line,
         )?;
         let status = existing_status(resolver, &path, &bundle, &contents)?;
         // a refresh in place keeps the definitions it replaces (EVO-68)
@@ -412,6 +433,7 @@ impl Check {
             .into_iter()
             .filter(|kept| !kept.path.exists())
             .collect();
+        saved.warnings.extend(design_warnings);
         saved.warnings.extend(warnings);
         Ok((saved, contents))
     }
@@ -435,10 +457,12 @@ impl Check {
         let version = own.version.clone();
         let dir = self.crate_snapshots_dir();
         let path = dir.join(root_file_name(&own, root, wire));
-        if wire.is_design_line() {
-            let warnings = design_line_warnings(&self.path, &bundle)?;
-            return Ok(not_saved(path, bundle, Some(root.to_string()), warnings));
-        }
+        // w0, the design line (EVO-41): saved as on any other line, without a bump
+        let design_line = wire.is_design_line();
+        let mut warnings = match design_line {
+            true => design_line_warnings(&self.path, &bundle)?,
+            false => vec![],
+        };
         let contents = ww_snapshots::file::render_root_ron(&bundle, root)?;
         let all = root_snapshots(&dir, &own.crate_id, root, wire.line.0)?;
         if let Some(newer) = all.iter().find(|s| key(&s.version) > key(&version)) {
@@ -452,12 +476,11 @@ impl Check {
                 triplet(&version)
             ));
         }
-        let mut warnings = vec![];
         let previous = all
             .into_iter()
             .rfind(|s| key(&s.version) < key(&version))
             .map(|s| s.snapshot);
-        if previous.is_none() {
+        if previous.is_none() && !design_line {
             warnings.extend(no_previous_warning(
                 &dir,
                 &own.crate_id,
@@ -472,7 +495,7 @@ impl Check {
             &bundle,
             (&moves, &[&notes.definitions]),
             Some(root),
-            force,
+            force || design_line,
         )?;
         let unchanged = previous
             .as_ref()
@@ -631,8 +654,11 @@ pub struct Comparison {
     /// refuses, never part of the version/wire verdict.
     pub unreasoned: Vec<UnreasonedSilence>,
     /// The newer side is on w0, the design line (EVO-41): breaks are accepted, the report is information and the
-    /// verdict passes.
+    /// verdict passes, unless the snapshot is [stale](Self::stale).
     pub design_line: bool,
+    /// On w0, the design line: the snapshot compared with is the one of the crate's own version, and the source no
+    /// longer matches it. The verdict fails; `ww api save` refreshes it.
+    pub stale: bool,
     /// What looked wrong but doesn't change the verdict: a crate that can be published with its root on w0.
     pub warnings: Vec<String>,
     /// An API root's snapshot saved by this older crate version, compared as the snapshot of the crate's version:
@@ -661,7 +687,8 @@ pub struct NoSnapshot {
     /// `#[no_unit_hint]`s found with no reason or an empty one (TOOL-22), empty for a snapshot file: what
     /// `--strict` refuses.
     pub unreasoned: Vec<UnreasonedSilence>,
-    /// The crate is on w0, the design line (EVO-41): it keeps no snapshots, so none is missing.
+    /// The crate is on w0, the design line (EVO-41): a missing snapshot fails only with
+    /// [current_required](Self::current_required).
     pub design_line: bool,
     /// What looked wrong but doesn't change the verdict: a crate that can be published with its root on w0.
     pub warnings: Vec<String>,
@@ -701,8 +728,6 @@ pub enum SaveStatus {
     Reformatted,
     /// Nothing written.
     UpToDate,
-    /// Nothing written: the crate or root is on w0, the design line (EVO-41), which keeps no snapshots.
-    DesignLine,
     /// An API root the crate no longer has: its removal is recorded
     /// ([removed_file_name](crate::snapshot_files::removed_file_name)), checked against the crate version (EVO-39).
     Removed,
@@ -715,7 +740,6 @@ impl fmt::Display for SaveStatus {
             SaveStatus::Refreshed => "refreshed",
             SaveStatus::Reformatted => "reformatted",
             SaveStatus::UpToDate => "up to date",
-            SaveStatus::DesignLine => "not saved, w0 is the design line",
             SaveStatus::Removed => "removed",
         })
     }
@@ -769,6 +793,12 @@ impl Outcome {
 impl Comparison {
     fn verdict(&self) -> Result<String, String> {
         let report = &self.report;
+        if self.stale {
+            return Err(self.stale_hint());
+        }
+        if self.design_line && report.change == Change::None {
+            return Ok("no changes".to_string());
+        }
         if self.design_line {
             return Ok(design_line_verdict(
                 report.new_wire,
@@ -838,6 +868,21 @@ impl Comparison {
 }
 
 impl Comparison {
+    /// What to do about a [stale](Self::stale) snapshot on w0, the design line.
+    fn stale_hint(&self) -> String {
+        let report = &self.report;
+        let wire = report.new_wire.map_or("w0".to_string(), |w| w.to_string());
+        format!(
+            "the source differs from {}, the snapshot of {} {} on {wire}, the design line.\nSave it again with {}: \
+             on w0 a version's snapshot is refreshed in place, and no bump is needed \
+             (docs/evolution/versions.md#w0-the-design-line).",
+            self.old_path.display(),
+            report.new.crate_id,
+            triplet(&report.new.version),
+            save_command(self.crate_path.as_deref())
+        )
+    }
+
     /// What to do when a check with [Check::require_current] fails.
     fn current_hint(&self) -> String {
         let report = &self.report;
@@ -1067,8 +1112,8 @@ fn no_previous_warning(
 fn design_line_verdict(wire: Option<WireVersion>, what: &str) -> String {
     let wire = wire.map_or("w0".to_string(), |w| w.to_string());
     format!(
-        "{wire} is the design line: breaks are accepted and {what}; at its first release the API moves to w1.0, and \
-         `ww api save` keeps its first snapshot (docs/evolution/versions.md#w0-the-design-line)"
+        "{wire} is the design line: breaks are accepted and {what}; at its first release the API moves to w1.0 \
+         (docs/evolution/versions.md#w0-the-design-line)"
     )
 }
 
@@ -1085,25 +1130,6 @@ fn design_line_warnings(crate_path: &Path, bundle: &ApiBundleOwned) -> Result<Ve
         own.crate_id,
         bundle.wire.map_or("w0".to_string(), |w| w.to_string())
     )])
-}
-
-/// [Saved] of a crate or root on the design line: nothing to write.
-fn not_saved(
-    path: PathBuf,
-    bundle: ApiBundleOwned,
-    root: Option<String>,
-    warnings: Vec<String>,
-) -> (Saved, Option<String>) {
-    let saved = Saved {
-        path,
-        status: SaveStatus::DesignLine,
-        previous: None,
-        bundle,
-        root,
-        warnings,
-        superseded: vec![],
-    };
-    (saved, None)
 }
 
 /// [compare_recorded] of a crate with its `#[moved_from]` (`moves`), each one the comparison couldn't check
@@ -1294,8 +1320,11 @@ fn current_snapshot(dir: &Path, bundle: &ApiBundleOwned) -> Result<Option<Snapsh
 
 impl NoSnapshot {
     fn verdict(&self) -> Result<String, String> {
-        if self.design_line {
-            return Ok(design_line_verdict(None, "no snapshot is kept or needed"));
+        if self.design_line && !self.current_required {
+            return Ok(design_line_verdict(
+                None,
+                "no snapshot is saved yet: `ww api save` keeps a preliminary one",
+            ));
         }
         if let Some((path, report)) = &self.previous_line
             && !report.moved_from_errors.is_empty()

@@ -17,7 +17,7 @@ use crate::snapshot_files::{
     CrateFile, NamedFile, RootFileName, RootSnapshot, crate_files, read, removed_file_name,
     root_of_file_name, root_snapshots, triplet,
 };
-use crate::{Bump, Change, Move, own_traits, own_type_paths, suggest};
+use crate::{Bump, Change, Move, Report, own_traits, own_type_paths, suggest};
 use wire_weaver_core::CrateCache;
 use ww_snapshots::Resolver;
 
@@ -269,6 +269,7 @@ impl Check {
             hints: vec![],
             unreasoned: vec![],
             design_line: wire.is_design_line(),
+            stale: false,
             warnings: vec![],
             unchanged_since: None,
             root: Some(root.clone()),
@@ -301,9 +302,10 @@ impl Check {
         let own = source.crate_version(0).map_err(|e| e.to_string())?.clone();
         let version = own.version.clone();
         let crate_path = Some(self.path.clone());
-        // w0, the design line (EVO-41): no snapshot is required, what one shows is information
+        // w0, the design line (EVO-41): what a snapshot of an earlier version shows is information, the snapshot of
+        // the crate's own version must match the source
         let design_line = source.wire.is_some_and(|w| w.is_design_line());
-        let require_current = self.require_current && !design_line;
+        let require_current = self.require_current;
         let mut older: Vec<_> = all
             .into_iter()
             .filter(|s| key(&s.version) <= key(&version))
@@ -319,7 +321,7 @@ impl Check {
                 version,
                 dir: dir.to_path_buf(),
                 crate_path,
-                strict: (self.strict || require_current) && !design_line,
+                strict: (self.strict && !design_line) || require_current,
                 current_required: require_current,
                 previous: None,
                 hints: vec![],
@@ -347,8 +349,13 @@ impl Check {
         let compared = |old: super::Snapshot,
                         new_label: String,
                         new: ApiBundleOwned,
-                        report,
-                        unchanged_since| {
+                        report: Report,
+                        unchanged_since: Option<VersionOwned>| {
+            // the snapshot that stands for the crate's own version, and the source no longer matches it
+            let stale = design_line
+                && new_label == "source"
+                && (at_current || unchanged_since.is_some())
+                && report.change != Change::None;
             Outcome::Compared(Box::new(Comparison {
                 old_path: old.path,
                 new_label,
@@ -360,6 +367,7 @@ impl Check {
                 hints: vec![],
                 unreasoned: vec![],
                 design_line,
+                stale,
                 warnings: vec![],
                 unchanged_since,
                 root: Some(root.to_string()),
@@ -411,7 +419,7 @@ impl Check {
             previous: Some(old.path),
             hints: vec![],
             unreasoned: vec![],
-            design_line: false,
+            design_line,
             warnings: vec![],
             previous_line: None,
         })))

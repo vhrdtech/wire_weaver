@@ -1098,84 +1098,128 @@ fn renamed_root_is_saved_with_a_warning() {
     assert!(saved.previous.is_some());
 }
 
-/// w0, the design line (EVO-41): no snapshot is saved or required, a difference against one is information, and
-/// the move to w1.0 saves the first snapshot.
+/// w0, the design line (EVO-41): `save` keeps a preliminary snapshot and refreshes it in place without a bump, a
+/// difference against an earlier version's snapshot is information, one against the crate's own version's snapshot
+/// fails until it is saved again, and the move to w1.0 is checked against the last w0 snapshot.
 #[test]
-fn design_line_keeps_no_snapshots() {
+fn design_line_keeps_a_preliminary_snapshot() {
     let design = API.replace("wire = \"w1.0\"", "wire = \"w0.3\"");
     let c = TestCrate::new("design_line");
     c.write("0.1.0", &design);
+
+    // nothing saved yet: strict passes, require_current asks for the snapshot
+    let outcome = Check::new(c.path()).strict(true).run().unwrap();
+    assert!(matches!(&outcome, Outcome::NoSnapshot(n) if n.design_line));
+    has_all(
+        &outcome.verdict().unwrap(),
+        &[
+            "w0 is the design line",
+            "`ww api save` keeps a preliminary one",
+        ],
+    );
+    let (outcome, verdict) = check_current(c.path());
+    assert!(matches!(&outcome, Outcome::NoSnapshot(n) if n.design_line));
+    has_all(
+        &verdict.unwrap_err(),
+        &["no snapshot of test_api 0.1.0", "Save it with"],
+    );
+
     let saved = save_one(c.path(), false);
-    assert_eq!(saved.status, SaveStatus::DesignLine);
+    assert_eq!(saved.status, SaveStatus::Saved);
     assert!(
         saved.warnings.is_empty(),
         "a test crate: {:?}",
         saved.warnings
     );
-    assert!(!c.path().join(SNAPSHOTS_DIR).exists());
-
-    // strict and require_current pass: none is missing
-    for outcome in [
-        Check::new(c.path()).strict(true).run().unwrap(),
-        Check::new(c.path()).require_current(true).run().unwrap(),
-    ] {
-        let Outcome::NoSnapshot(n) = &outcome else {
-            panic!("{outcome:?}")
-        };
-        assert!(n.design_line);
-        has_all(
-            &outcome.verdict().unwrap(),
-            &["w0 is the design line", "breaks are accepted"],
-        );
-    }
+    let snapshot = c.snapshot("test_api_0_1_0.ron");
+    assert!(snapshot.exists());
     Check::new(c.path()).require_current(true).assert();
 
-    // a break against a snapshot (one kept from before, or `--against`) is information, no bump of either kind
-    c.save();
-    let snapshot = c.snapshot("test_api_0_1_0.ron");
+    // a break against the crate's own version's snapshot: the snapshot is stale, in every mode
     c.write("0.1.0", &design.replace("    fn led_off();\n", ""));
     for check in [
+        Check::new(c.path()),
         Check::new(c.path()).strict(true),
         Check::new(c.path()).require_current(true),
-        Check::new(c.path()).against(&snapshot),
     ] {
         let outcome = check.run().unwrap();
         let Outcome::Compared(comparison) = &outcome else {
             panic!("{outcome:?}")
         };
-        assert!(comparison.design_line);
-        assert_eq!(comparison.report.change, Change::Breaking);
-        assert!(comparison.report.check_wire().is_ok());
-        assert!(
-            comparison
-                .report
-                .required()
-                .contains("wire w0.3 (the design line: no wire bump)"),
-            "{}",
-            comparison.report.required()
-        );
+        assert!(comparison.design_line && comparison.stale);
         has_all(
-            &outcome.verdict().unwrap(),
+            &outcome.verdict().unwrap_err(),
             &[
-                "w0.3 is the design line",
-                "the differences above are information",
+                "the source differs from",
+                "the snapshot of test_api 0.1.0 on w0.3, the design line",
+                "Save it again with",
+                "no bump is needed",
             ],
         );
     }
-    std::fs::remove_dir_all(c.path().join(SNAPSHOTS_DIR)).unwrap();
-
-    // the first release: w1.0, and the first snapshot
-    c.write(
-        "0.2.0",
-        &design.replace("wire = \"w0.3\"", "wire = \"w1.0\""),
+    // named with `against`, the same difference is information
+    let outcome = Check::new(c.path()).against(&snapshot).run().unwrap();
+    let Outcome::Compared(comparison) = &outcome else {
+        panic!("{outcome:?}")
+    };
+    assert!(comparison.design_line && !comparison.stale);
+    assert_eq!(comparison.report.change, Change::Breaking);
+    assert!(
+        comparison
+            .report
+            .required()
+            .contains("wire w0.3 (the design line: no wire bump)"),
+        "{}",
+        comparison.report.required()
     );
-    assert_eq!(save_one(c.path(), false).status, SaveStatus::Saved);
-    assert!(c.snapshot("test_api_0_2_0.ron").exists());
+    has_all(
+        &outcome.verdict().unwrap(),
+        &[
+            "w0.3 is the design line",
+            "the differences above are information",
+        ],
+    );
+
+    // saving again replaces the snapshot, with no bump and no --force
+    let saved = save_one(c.path(), false);
+    assert_eq!(saved.status, SaveStatus::Refreshed);
     assert_eq!(check_current(c.path()).1.unwrap(), "no changes");
+
+    // a patch version with another break: saved without a bump, the break against 0.1.0 is information
+    c.write(
+        "0.1.1",
+        &design
+            .replace("    fn led_off();\n", "")
+            .replace("    fn led_on();\n", "    fn led_on(on: bool);\n"),
+    );
+    let saved = save_one(c.path(), false);
+    assert_eq!(saved.status, SaveStatus::Saved);
+    let (_, report) = saved.previous.expect("compared with 0.1.0");
+    assert_eq!(report.change, Change::Breaking);
+    has_all(
+        &check_current(c.path()).1.unwrap(),
+        &[
+            "w0.3 is the design line",
+            "the differences above are information",
+        ],
+    );
+
+    // the first release: w1.0, compared with the last w0 snapshot
+    c.write(
+        "1.0.0",
+        &design
+            .replace("    fn led_off();\n", "")
+            .replace("    fn led_on();\n", "    fn led_on(on: bool);\n")
+            .replace("wire = \"w0.3\"", "wire = \"w1.0\""),
+    );
+    let saved = save_one(c.path(), false);
+    assert_eq!(saved.status, SaveStatus::Saved);
+    assert!(c.snapshot("test_api_1_0_0.ron").exists());
+    assert!(check_current(c.path()).1.is_ok());
 }
 
 /// A crate that can be published with its root on w0 (EVO-41): `ww api check` and `ww api save` warn, the verdict
-/// passes.
+/// passes and the snapshot is saved.
 #[test]
 fn design_line_in_a_publishable_crate_warns() {
     let c = TestCrate::new("design_line_publishable");
@@ -1209,13 +1253,14 @@ fn design_line_in_a_publishable_crate_warns() {
             .contains("warning: test_api can be published")
     );
     let saved = save_one(c.path(), false);
-    assert_eq!(saved.status, SaveStatus::DesignLine);
+    assert_eq!(saved.status, SaveStatus::Saved);
     assert_eq!(saved.warnings.len(), 1, "{:?}", saved.warnings);
 }
 
-/// A w0 root next to a released one in one crate (EVO-41): only the released root gets a snapshot.
+/// A w0 root next to a released one in one crate (EVO-41): both get a snapshot, and breaks on the w0 root are
+/// information until its snapshot of the crate's version is stale.
 #[test]
-fn design_line_root_gets_no_snapshot_of_its_own() {
+fn design_line_root_keeps_a_preliminary_snapshot() {
     let c = TestCrate::new("design_line_root");
     let roots = [("wire_v1::Api", "w1.0"), ("wire_v2::Api", "w0.0")];
     let modules = [("common", COMMON), ("wire_v1", LINE_1), ("wire_v2", LINE_2)];
@@ -1231,23 +1276,18 @@ fn design_line_root_gets_no_snapshot_of_its_own() {
             (
                 "wire_v2::Api".into(),
                 "test_api_0_1_0.wire_v2.Api@w0.0.ron".into(),
-                SaveStatus::DesignLine
+                SaveStatus::Saved
             ),
         ]
     );
-    assert!(!c.snapshot("test_api_0_1_0.wire_v2.Api@w0.0.ron").exists());
-    // checked per root (EVO-39): the w0 root needs no snapshot, and breaks on it are information
     let (outcome, verdict) = check_current(c.path());
     let ok = verdict.unwrap_or_else(|e| panic!("{outcome}\n{e}"));
     has_all(
         &ok,
-        &[
-            "`wire_v1::Api`: no changes",
-            "`wire_v2::Api`: w0 is the design line",
-        ],
+        &["`wire_v1::Api`: no changes", "`wire_v2::Api`: no changes"],
     );
-    let checked = roots_of(&outcome);
-    assert!(matches!(&checked.roots[1].outcome, Outcome::NoSnapshot(n) if n.design_line));
+
+    // a break on the w0 root at the same crate version: its snapshot is stale
     let line_2b = LINE_2.replace("    fn read_once(average: u8) -> Code;\n", "");
     let modules = [
         ("common", COMMON),
@@ -1255,6 +1295,19 @@ fn design_line_root_gets_no_snapshot_of_its_own() {
         ("wire_v2", &line_2b),
     ];
     c.write_roots("0.1.0", &roots, &modules);
+    let (outcome, verdict) = check_current(c.path());
+    assert!(matches!(&roots_of(&outcome).roots[1].outcome, Outcome::Compared(c) if c.stale));
+    has_all(
+        &verdict.unwrap_err(),
+        &[
+            "API root `wire_v2::Api` (w0.0)",
+            "on w0.0, the design line",
+            "Save it again with",
+        ],
+    );
+    // saved again without a bump
+    let saved = saved_roots(c.path());
+    assert_eq!(saved[1].2, SaveStatus::Refreshed, "{saved:?}");
     assert!(check_current(c.path()).1.is_ok());
 }
 
@@ -1682,7 +1735,8 @@ fn a_check_sees_the_source_as_it_is_now() {
     assert!(check.run().unwrap().verdict().is_err());
 }
 
-/// A shared type a w0 root reaches too (EVO-41): listed with the w0 root, which needs no bump of its own.
+/// A shared type a w0 root reaches too (EVO-41): listed as changed on both roots, the w0 root's preliminary snapshot
+/// shows it too, and the w0 root needs no bump of its own.
 #[test]
 fn shared_type_reached_by_a_design_line_root() {
     let c = TestCrate::new("shared_with_w0");
@@ -1711,9 +1765,7 @@ fn shared_type_reached_by_a_design_line_root() {
             .iter()
             .map(|s| s.to_string())
             .collect::<Vec<_>>(),
-        [
-            "shared `common::Code` changed on `wire_v1::Api` (w2.0), also reached by `wire_v2::Api` (w0.1)"
-        ]
+        ["shared `common::Code` changed on `wire_v1::Api` (w2.0), `wire_v2::Api` (w0.1)"]
     );
     assert_eq!(
         roots

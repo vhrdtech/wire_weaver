@@ -1195,7 +1195,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   a level share one device subscription with merged modes and the biggest budget; it follows them as they come,
   change and go, ends with `Off`, and `resume_streams()` sends it again after a reconnect. A device whose API model
   predates API-38 gives `Error::Unsupported`; levels under resource arrays are observed per element (API-63). See
-  `wire_weaver_client::observe`, `docs/api/observing.md#the-host-side`, `tests/observe`, `observe_e2e_tests`.
+  `wire_weaver_client::observe`, `docs/advanced/observe_levels.md`, `tests/observe`, `observe_e2e_tests`.
 - ✅ **CLT-29 `Series<T>` in introspection and dynamic clients** · `v0.5.x` — A dynamic client, `ww` and Python read
   and write `Series<T>` from introspection data alone, with the typed codec's bytes and rules, under the decode
   budget (a constant column costs no bytes). Python also decodes numpy columns (`decode_columns`, masked where an
@@ -1210,7 +1210,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   a `Quantity` or a number in the unit. A concrete definition records the generic one it was made from
   (`ww_self::ItemStruct::instance_of`: host-derived, rejected from devices, left out of signatures); `ww_quantity`
   holds `DynQuantity` and `DynUnit`. Types are still named by their definitions (`Timed<Quantity<Ampere>>`); alias
-  names need ww_self type aliases. See `docs/std_library/ww_si.md#in-ww-python-and-dynamic-clients`,
+  names need ww_self type aliases. See `docs/std_library/units_in_tools.md`,
   `tests/quantities`, `wire_weaver_py/tests`.
 - ✅ **CLT-66 Unit references through the API model** · `v0.5` — The dynamic client, `ww`, the tap decoder and Python
   resolve a unit reference (`SIExpr::Ref`, exact_units UNIT-7) through the bundle's table of the API's units, then
@@ -1339,7 +1339,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `BootControl::reboot(Updater)`), the client reconnects to the same device by serial number, whatever answers
   there, with a timeout. Done for USB with the RP2350 / RP2040 boot ROM as the updater: `wire_weaver_client::follow`,
   `follow::rp2_update()` and `ww dfu rp`, tested end to end on a simulated device (`SimRp2350`,
-  `tests/follow_reboot`, `docs/transport/follow_reboot.md`). The PICOBOOT host is its own repository,
+  `tests/follow_reboot`, `docs/advanced/follow_reboot.md`). The PICOBOOT host is its own repository,
   [picoboot_host](https://github.com/vhrdtech/picoboot_host), taken by git (tag `v0.1.0`) as `ww_picoboot` until it
   is on crates.io; the crates.io `picoboot` 0.3.0 crate has no sans-IO boundary, no UF2 handling, no flash and
   verify and no `GET_INFO`. `wire_weaver_client`'s `picoboot` feature (off by default) gates `follow::rp2_update()`,
@@ -1358,7 +1358,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `Commander::resume_streams()`. Generated clients (`tests/streams_reliable`, API-31), `DynPositionedStream` and the
   Python `PositionedStream` open streams through it with the stream function's arguments and result. Tested end to
   end against a hand-written device: S4 host stuck, S6 host restart, resume after a reconnect
-  (`wire_weaver_client/src/event_loop/stream_e2e_tests.rs`). See `docs/api/stream_reliability.md`,
+  (`wire_weaver_client/src/event_loop/stream_e2e_tests.rs`). See `docs/advanced/lossless_host.md`,
   `docs/python.md`. Missing: counted and reliable streams on trait paths (events carry the absolute path), the
   reconnect itself (EX-10), lossy-medium scenarios (TEST-19).
 - ✅ **CLT-47 `ww` plugins** · `v0.5.x` — `ww NAME ARGS..` runs `ww-NAME ARGS..` from PATH, as `cargo` does,
@@ -1384,8 +1384,8 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   defaults without new C dependencies; `ClientConfig::client_meta` overrides them, `no_client_meta()` sends nothing,
   and a device that can't receive it gets a shortened form or none. The device reads it with
   `DeviceLink::peer_meta()`; `wire_weaver_py` sets `Notebook`, and the hub (SRV-13) and the holder lock files
-  (CLT-38) use it. Docs: `docs/transport/hub.md`. Tested on Linux; the macOS and Windows parent-process detection
-  compiles by inspection only.
+  (CLT-38) use it. Docs: `docs/advanced/hub_captures.md`. Tested on Linux; the macOS and Windows
+  parent-process detection compiles by inspection only.
 - 🧪 **CLT-50 Request priority** · `v0.5.x` — Every request carries a 3-bit priority (`wire_weaver::Priority` 0..=7
   as CAN and Cyphal carry, `NORMAL` = 2 by default, `URGENT` = 4; wire changes EVO-14 and EVO-76). By default a frame
   goes out when it is full or when the device's accumulation window is over (CLT-53), on both ends; an urgent
@@ -1393,7 +1393,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   request/reply fast paths (CLT-37, TR-12's reply flush), whose latency depended on what else was queued. Set it with
   `.priority(p)` / `.urgent()` on prepared calls, reads, writes and stream opens, or `ClientConfig::default_priority`;
   a multi request (CLT-15) takes its items' highest. Through the hub (SRV-29) the priority stays as sent, and the
-  hub flushes an urgent request at once too. Docs: `docs/transport/ww_framer.md#latency-and-priority`; tests
+  hub flushes an urgent request at once too. Docs: `docs/advanced/framer.md#latency`; tests
   `wire_weaver_client` `flush_e2e_tests`, `ww_device` `async_server::replies_flushed_by_priority`, `tests/hub`
   `urgent_call_through_the_hub_goes_at_once`. On hardware: re-measure the rePort B200A round trips; scratch fixes
   took an immediate call from 2.69 to 0.54 ms p50 and a deferred `i2c_read` from 5.3 to 2.3 ms.
@@ -1467,7 +1467,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   others 1/4); a fallback to direct in `Auto` and `Prefer` when the hub refuses; `hub::ensure_running`, which starts
   the newest hub executable (`WW_HUB_EXE`, the app itself via `ww_hub::main_if_hub()`, `ww`) detached under a start
   lock and waits up to 2 s for it; busy errors that say how to get a hub, and `ww hub take`. See
-  `docs/transport/hub.md#reaching-devices-through-the-hub-clt-39`; tested on Linux (`tests/hub_routing`: two
+  `docs/advanced/hub_reaching.md`; tested on Linux (`tests/hub_routing`: two
   programs starting a hub at once get one, stale socket, no executable). Missing: the open counter counts USB only;
   RTT and `ipc_exclusive` local sockets go through the hub only when it holds them, when their holder hands them
   over (CLT-43), or in `Prefer` / `Required`. A routed USB connection through the SRV-29 tunnels is tested only on
@@ -1478,7 +1478,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   runs, and tells the app (`Reconnected`, `GapReason`). It resumes counted and reliable streams, observed levels and
   sinks; requests in flight fail and are never replayed, and plain streams end with the link, as on an unplug.
   `ClientConfig::hub_reconnect(give_up)` sets the give-up time: 60 s, lent time not counted, no hub started while
-  lent. See `docs/transport/hub.md#reconnect-after-a-hub-restart-clt-40`. Tested on Linux in `tests/hub_reconnect`
+  lent. See `docs/advanced/hub_handover.md#reconnect-after-a-hub-restart`. Tested on Linux in `tests/hub_reconnect`
   (`kill.rs`: `SIGKILL` twice under load, back in about 90 ms, nothing sent twice). Open: a check on macOS and
   Windows.
 - 🧪 **CLT-46 Clock steering in every direct connection** · `v0.5.x` — A program that holds a device directly steers
@@ -1498,7 +1498,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   frozen `WWHO` request (`ww_local_socket::HandoverRequest`), lets go of the device keeping its streams, and
   reconnects through the hub on CLT-40's path (`GapReason::HandedToHub`). `connect()` and `ww hub take` ask a direct
   holder before opening when a hub runs or can start. Release and reopen work on every OS. See
-  `docs/transport/hub.md#polite-handover-from-a-direct-holder-clt-43`. Tested on Linux between two processes on a
+  `docs/advanced/hub_handover.md#polite-handover`. Tested on Linux between two processes on a
   simulated device (`tests/hub_reconnect` `polite_handover.rs`): gap 4.6 ms median with a counted stream resumed;
   a `Gui` holder refuses and is named. On real USB (rePort, `WW_LIVE_HANDOVER=off`) the link gap is 9.7 ms median,
   and 104-2068 calls fail per run of 20 calls in flight. Open: an RTT probe's gap; a check on macOS and Windows (it
@@ -1511,7 +1511,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   (`PreparedConnection::adopt`), and the holder's event loop relinks onto its tunnel, keeping seqs and waiters.
   There is no fd passing: nusb 0.2 can't give one out. The hub needs the same `wire_weaver_client` minor; a rollback
   or cleanup runs when either side dies midway, and `WW_LIVE_HANDOVER=off` falls back to CLT-43. See
-  `docs/transport/hub.md#live-link-handover-clt-44`. Tested between processes on `usb_sim` (`tests/hub_reconnect`
+  `docs/advanced/hub_handover.md#live-handover`. Tested between processes on `usb_sim` (`tests/hub_reconnect`
   `live_handover.rs`): 8.5 ms median with 21 requests in flight, nothing lost or doubled, the device's link up once,
   plus kills and grabs at each step. On a real board (rePort, `live_bench`): 20/20 handovers in 16.7 ms median with
   20-21 requests in flight, no failed call and no link setup or control transfer from the hub; CLT-43 on the same
@@ -1542,7 +1542,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `sw_requantize.c` match `exact_units` bit for bit. A GUI's slider limits come from `Storage::bounds`; the widget
   is TOOL-6's. Tests: `tests/quantities`, `tests/customary`, `wire_weaver_py/tests/test_offline.py`, conformance
   `stdlib.si.*` green in every consumer (C's model-built cases wait on API-26).
-  [In clients](docs/std_library/exact_units.md#in-ww-python-and-dynamic-clients).
+  [In clients](docs/std_library/units_in_tools.md#a-fixed-in-ww).
 - ✅ **CLT-65 Points and counts in the dynamic client** · `v0.5` — The dynamic client and Python read a
   `Point<O, Fixed<U, P, T, B>>` with its origin resolved through `origin_of` (INT-13), so a register that reads 0 at
   25 °C shows and converts as `25.5 °C`, not `2500 cK`. The conversion is exact: offset and step combine as a ratio,
@@ -1558,7 +1558,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `DeviceMicros<u64>` by default, unwrapped by `ww_si::TimeUnwrapper` per handle. Untimed and observe streams and the
   dynamic client keep `Second`; the dynamic client gives a `Second` `U64` in the point's step. Tests in
   `tests/streams_batched`, `tests/generics`, `tests/quantities`, `tests/series`.
-  [Docs](docs/api/batching.md#host-side).
+  [Docs](docs/advanced/batched_streams.md).
 - 📋 **CLT-52 Host send queue ordered by priority** — Priority (CLT-50) only decides when a frame is flushed.
   Requests waiting for a free seq or for the transport go out in the order they were made. Done means the event loop
   sorts that queue by priority before the framer, so an urgent request overtakes a long queue of default ones.
@@ -1634,7 +1634,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   the record types, and the decoder defines the `ww_tape` tracks and the tap clock. A capture tool implements `Tap`
   itself (P2555 eventfull tap), since the `Recorder` went with TOOL-14. Tested end to end over simulated USB in
   ww_tools: shared packets, split replies, a lost packet, stats, captures replayed identically. See
-  `docs/transport/tap.md`. Open: the tap of a ww server's clients (`ClientMap` records are defined, nothing writes
+  `docs/advanced/tap.md`. Open: the tap of a ww server's clients (`ClientMap` records are defined, nothing writes
   them yet).
 - ✅ **TR-15 Frame prefix and link setup token** · `v0.5` — Stale frames after a reconnect are removed at the cause:
   the host puts a random 64-bit token into link setup, the device echoes it and starts its reply in a fresh framer
@@ -1643,8 +1643,8 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `wire_weaver_usb_embassy` feature `seq-prefix`, told by the interface protocol). UDP has `SeqPrefix` (a 4-bit
   frame counter and 2-bit epoch that report and count lost, duplicate, late and stale frames) and a CRC-32
   (`ww_block`'s) on every message. Fuzz target `framer-lossy`; the tap decoder's statistics show the prefix. It is
-  a wire change of the link (`docs/evolution/crate_layers.md`). See `docs/transport/ww_link.md#setup-token`,
-  `docs/transport/ww_framer.md#frame-prefix`.
+  a wire change of the link (`docs/evolution/crate_layers.md`). See `docs/advanced/link_sessions.md#setup-token`,
+  `docs/advanced/framer.md#frame-prefix`.
 - ✅ **TR-19 Byte-stream transport** · `v0.5` — Client and server run over any futures-io `AsyncRead + AsyncWrite`
   (crate `ww_byte_stream`), with the local socket's preamble and length-prefixed messages, or WebSocket framing
   (`ws`). Clients connect by `ClientConfig::tcp`, `command` (a command's stdin and stdout, `ssh host svc --stdio`) or
@@ -1726,8 +1726,8 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   through `interprocess` (crate `ww_local_socket`). It is user-only: a 0700 runtime directory, a 0600 socket, an
   owner-only pipe DACL, and the peer's user checked on both ends. The frozen `WWHB` preamble picks the hub or a
   device, then `len | kind | payload` messages follow. The device side is `local_socket::device::device_medium()`
-  for `ww_device::Server` (`docs/transport/hub.md`). Tested on Linux, end to end with the device e2e suite. Open: a
-  check on macOS and Windows (it compiles for both).
+  for `ww_device::Server` (`docs/advanced/service_local_socket.md`). Tested on Linux, end to end with the device
+  e2e suite. Open: a check on macOS and Windows (it compiles for both).
 - ✅ **TR-17 USB VID:PID** · `v0.5.x` — `UsbIds { vid, pid }` with `usb_init_with_ids()` /
   `usb_init_with_endpoints_with_ids()` let a firmware pass its own assigned VID:PID to `wire_weaver_usb_embassy`.
   `usb_init()` / `usb_init_with_endpoints()` keep working and use `UsbIds::default()`, the `0xc0de:0xcafe` test ID.
@@ -2620,14 +2620,14 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   the PC (SRV-31). Checked on one of our dev PCs (21-22 Oct 2026): Portwright, rePort and B135 steered by `ww sync`,
   `sync_status` `Locked` in 1.2-1.6 s, the residual measured with `shared_now` B135 -5..-16 µs (±55 µs), Portwright
   within ±1.2 ms (its 1.4-1.6 ms round trips).
-- ✅ **STD-105 NaN-free floats in the model and the clients** · `v0.5` — the wire_weaver side of exact_units NUM-19: a float `Fixed` is never NaN unless its bound is `MaybeNan`. The walker reads `MaybeNan` (`ww_self::MarkerDef::MaybeNan`, re-exported as `ww_si::MaybeNan`); `ww_self::units::NumBounds` refuses NaN for every other bound on decode and encode, so the dynamic client, Python and `ww` refuse it before sending and on receiving; the evolution checker sees `MaybeNan` → NaN-free and a plain float → NaN-free `Fixed` as a bound narrowed. `ww_self::expr` writes and reads NaN and ±∞ as `f32::NAN`, `f32::INFINITY`, `-f64::INFINITY`. Conformance cases `stdlib.si.fixed.f32*`, `stdlib.si.fixed.maybe_nan.*`, `model.marker_def.maybe_nan`; tests in `tests/quantities` (`sense`, `raw_sense`) and `wire_weaver_py/tests/test_offline.py`. [Docs](docs/std_library/exact_units.md#in-ww-python-and-dynamic-clients).
+- ✅ **STD-105 NaN-free floats in the model and the clients** · `v0.5` — the wire_weaver side of exact_units NUM-19: a float `Fixed` is never NaN unless its bound is `MaybeNan`. The walker reads `MaybeNan` (`ww_self::MarkerDef::MaybeNan`, re-exported as `ww_si::MaybeNan`); `ww_self::units::NumBounds` refuses NaN for every other bound on decode and encode, so the dynamic client, Python and `ww` refuse it before sending and on receiving; the evolution checker sees `MaybeNan` → NaN-free and a plain float → NaN-free `Fixed` as a bound narrowed. `ww_self::expr` writes and reads NaN and ±∞ as `f32::NAN`, `f32::INFINITY`, `-f64::INFINITY`. Conformance cases `stdlib.si.fixed.f32*`, `stdlib.si.fixed.maybe_nan.*`, `model.marker_def.maybe_nan`; tests in `tests/quantities` (`sense`, `raw_sense`) and `wire_weaver_py/tests/test_offline.py`. [Docs](docs/std_library/units_in_tools.md#a-fixed-in-ww).
 - ✅ **STD-106 Unit identity in the model** · `v0.5` — the wire_weaver side of exact_units UNIT-7 (piece 3, the walker and the schema): a unit's definition in the model is `exact_units::UnitDef`, the record `unit!` compiles, with its `MarkerId` (the declaring crate as `CARGO_CRATE_NAME` gives it, and the marker's ident), names, dimension, kind of quantity, exact scale and provenance; scales and origins carry ids, an origin's reference is a `MarkerId` and its unit a named unit's `UnitDef`. The walker builds the ids, refuses an `Affine` scale (°C is `origins::Celsius`), two markers of one crate named alike in two modules, and a model with two different definitions under one identity (`ww_self::units::check_marker_ids`); `exact_units_definitions_match_the_compiled_consts` compares every walked definition with the compiled one field by field. Wire change EVO-35. The run-time side (`AnyQuantity` compacted against the API's table, `DynUnit` on `Ref`) follows with STD-74. [Docs](docs/std_library/units_in_the_model.md#identity).
 - ✅ **STD-108 Time scales in the model** · `v0.5` — the wire_weaver side of exact_units PT-4: an origin's `reference` in the model is the whole `exact_units::ReferenceDef` (`ww_self::ReferenceDef { id, name, how }`, `how` one of `Exact`, `RunTime`, `TimeScale(TimeScaleDef { counting, zero })`), and the reference's struct carries it as `MarkerDef::Reference`. The walker reads an `impl Reference` beside a struct (its `NAME` literal and `HOW` as written), so `exact_units`' `UnitZero`, `AmbientPressure`, `TaiScale`, `PosixScale` and `DeviceMonotonic` and a crate's own reference come with their kind, checked against the compiled `Reference::DEF`. `ww_self::units::reference_conversion` says why points of two references don't convert (a zero known only at run time, a device clock that needs a clock sync, a leap-second table between POSIX time and TAI); the evolution checker gives that reason for an origin moved to another reference, and finds a reference whose `HOW` changed breaking. The dynamic client doesn't convert points between origins yet, so there is nothing for it to refuse. `ww_si` re-exports `Reference`, `ReferenceDef`, `ReferenceHow`, `TimeScaleDef`, `TimeCounting`, `TimeZero` and `UnitZero`. Wire change EVO-48. `Timed.t` as a point on `DeviceBoot` followed as STD-110. Tests in `tests/quantities` (`origins_of_the_model`, a crate's `IndexPulse`). [Docs](docs/std_library/units_in_the_model.md#references).
 - ✅ **STD-109 Non-linear codes in the model and the clients** · `v0.5` — the wire_weaver side of exact_units LVL-6: a codec marker (an `impl exact_units::codec::Codec`) carries its `CodecDef` (id, shape, spare codes, its `codes`, `nominal` and `curve`, exact_units NUM-8/LVL-10) as `MarkerDef::Codec`, appended after `Reference`. The walker reads an `impl Codec`'s `DEF` (`MuLaw`, `ALaw`, `Table`, `Offset` and `MantissaExponent`, a table named by the `DEF` from a `const` array literal of the codec's module, numbers as literals, `-`, `+`, `*` and `<<`; it evaluates no `const` code, so exact_units writes its tables out; a `curve` and exact_units' generic `Transfer<Q, C>` are STD-112) and checks every exact_units codec against its compiled `Codec::DEF`. `exact_units::Fraction` (a macro-generated struct with no literal shape in its source, now reachable through `CodecDef::curve`) stands in for in the type walker's `MACRO_SHAPED` table, its fields copied from the `fraction!` macro by hand. `ww_self::units` knows `Coded<C, V, T>` as a number wrapper (`Wrapper::Coded`) and runs a definition without the trait (`codec_of`, `codec_decode`, `codec_encode`, through `CodecDef::decode` / `encode`); `ww_quantity::coded_of` and `DynQuantity` read a code as the `Fixed` it means and write a quantity by its exact code, refusing a value between two codes with the nearest one named; Python's `ww.Quantity.code` is the code it was read as. `ww_si` re-exports `codec`. Conformance cases `stdlib.si.coded.mu_law.*` (each with the linear number its byte means, `decoded`, checked by the typed codec, the model's definition and Python) and `model.marker_def.codec`; tests in `tests/quantities` (`coded_property`). [Docs](docs/std_library/exact_units.md#non-linear-codes).
 - ✅ **STD-112 Transfer curves in the model and the clients** · `v0.5` — exact_units' `codec::Transfer<Q, C>`, a quantizer with a transfer curve (`Coded<Transfer<Narrow10, Pq>, NarrowSignal10, u16>`, a 10-bit PQ pixel), in an API. Its definition is one per instance, so the model holds three markers: `MarkerDef::Transfer` (the generic struct, the variant alone), the quantizer's `MarkerDef::Codec` and the curve's new `MarkerDef::Curve` (exact_units' `CurveDef`: the light's unit and scale, domain, exact segments). The walker reads an `impl Curve`'s `DEF` from source: the constants it names put in (module consts, inherent `Ty::N`, `Self::`), `Fraction::new`/`int`/`ZERO`/`ONE` and `Fraction`'s checked arithmetic run with exact_units' own `Fraction`, an unwrap-shaped helper (`known(..)`) as `.unwrap()`; a codec's own `curve: Some(..)` reads the same; `exact_units_definitions_match_the_compiled_consts` checks `Pq`, `Hlg` and `Bt709`. `ww_self::units::codec_of` puts an instance together (`Q`'s definition, `curve` set to `C`'s; `curve_of`), `codec_light` computes a code's light (exact where rational, the float edge, exact_units `libm` on hosts); `ww_quantity::CodedType::light`, Python's `ww.Quantity.light`, `light_exact`, `light_unit`. A generic `impl<..> Codec` of another crate is still refused where an API uses it. Wire side EVO-63; conformance cases `stdlib.si.coded.pq.*` (with `light`, sealed by `frozen_bytes`), `model.marker_def.curve`, `.transfer`; tests in `tests/quantities` (`transfer_curve_property`). Not yet: writing a value by its light (the signal is written). [Docs](docs/std_library/exact_units.md#transfer-curves). P2401#11nov-1825.
 - ✅ **STD-115 Typed numbers in `ww_client_server`** · `v0.5` — the protocol's numbers say what they are (P2401#11nov-0947f, AGENTS.md "Numbers are typed"): observe periods `Micros<UNib32>` (`ObserveMode::OnChange { min }`, `Periodic { every }`, `OnChangeOrBeat { min, max }`, `Samples { every, max_age }`), a level's budget `observe::Budget` (`Fixed<BytePerSecond, One, UNib32>`), property and `in_each_array_id` resource indices `ResourceIndex` (`Index<units::Resource, UNib32>`, the crate's own `Resource` base: a WireWeaver resource index, no other crate's), missed sends `Count<Event, UNib32>`, a batched stream's `max_age` `Micros<UNib32>`, sink grants, LZ4 history and a sink's capacity `Bytes<UVlq32>`, a stream's bytes in flight and its store's `used` / `capacity` `Bytes<UVlq64>`, `HeadExt::clock_epoch` `Index<Boot, UVlq32>`. Every one is a transparent `Fixed` or `Index` of the old storage, so the bytes are the same (the crate's golden-byte tests, `tests/stdlib_evolution` reads every change as compatible, same bytes); no wire line or EVO item. Left plain: stream positions and counts in each stream's own unit (a unit parameter on the stream would be a design of its own), `SizeHint` / `User` (the stream users' unit), sessions and sequence numbers (correlation ids). Head and observe times stay `Second` until P2401#10nov-1016c. Resource paths too (P2401#13nov-0541): `PathKind`'s `path` / `path_from_trait`, the `EventKind` paths and `MultiIndex::List` hold `ResourceIndex`es (`resource_path([..])`, a `const fn`), as do generated index chains (`[ResourceIndex; N]` in handlers), `ww_stream`'s observe element chains and the clients' paths; `MultiIndex::Range` stays `Range<UNib32>` (a range in the API model holds a plain number). The bytes are the same: conformance cases `client_server.request.absolute_path`, `.global_path`, `client_server.event.stream_data_path`, `client_server.multi_index.list` carry the bytes of the bare `UNib32` paths, and the dispatch budgets measured the same instructions per request (`just dispatch-budget`, Cortex-M3 under QEMU, `fw-z` and `fw-3`, sync and `use_async`) and code within 4 B (`just flash-budget`, Cortex-M0+); a path array is cleared from a `const` zero, since `[ResourceIndex::new(UNib32(0)); N]` was a store loop at `opt-level = "z"` (+40 instructions a request) where the plain number's was a `memclr`.
 - 🚧 **STD-111 `CodecShape::Offset` and a curve above a codec, in the model** (P2401#10nov-1311d) — the wire_weaver side of exact_units LVL-8/LVL-9: `CodecDef` gains `codes` (every code the `Raw` holds), `nominal` (the span a client clips or warns at) and `curve` (a `CurveDef` above the code, signal to light); `CodecShape` drops `Power`/`PiecewisePower`/`Exp` (never implemented) and gains `Offset { zero }` (video's narrow-range quantizers, affine) and a literal `Table` (`CanFdDlc`'s DLC table). The walker reads `Offset`, a literal `Table` (inlining a sibling `const` array where the DEF names one, API-62's `Transfer<Q, C>` left out: no literal without resolving its generic `Q`/`C`) and, where present, `curve: Some(CurveDef { id, referred, unit, scale, low, high, segments })` with every `Segment`'s `CurveForm` (`Affine`, `Power` with its `scale`, `Exp`, `RationalPower`) and `ExpBase` (`E`, `Exactly`), each parameter a `Fraction` literal; `exact_units::Fraction`'s body (its own `fraction!` macro, invisible to source re-parsing) is a named exception next to `MarkerId`'s kind of lookup. `ww_self::units::codec_def` reconstructs the borrowed `CodecDef` with the new fields and the `Offset`/`Table` shapes for `codec_decode`/`codec_encode`; `ww_si` already re-exports the whole `codec` module, so `Narrow8`, `NarrowChroma8`, `Narrow10`, `NarrowChroma10`, `CanFdDlc`, `CurveDef` and kin need no new re-export. Checked against the compiled `Codec::DEF` of all five new codecs (`exact_units_definitions_match_the_compiled_consts`). A `Fraction` is `±num/den · 10^exp` (exact_units NUM-33), four fields on the wire, canonical on decode in Rust only (SW-20); conformance cases `stdlib.si.fraction.exp`, `.negative`, `.third` and `.rejected` keep the walker's stand-in in step with the macro. No device or host uses the format yet. [Docs](docs/std_library/exact_units.md#non-linear-codes).
-- ✅ **STD-104 `Finite` bound in the model** · `v0.5` — exact_units NUM-20's `Finite` (every finite float, neither ±∞ nor NaN): the walker reads it (`MarkerDef::Finite`, appended after `Codec`, re-exported as `ww_si::Finite`); `ww_self::units::NumBounds::finite` refuses ±∞ on decode and encode, so the dynamic client, Python and `ww` refuse it before sending and on receiving, with its own message; the evolution checker sees `Unbounded` (or a plain float) → `Finite` as a bound narrowed, a float range inside `Finite`. Conformance cases `stdlib.si.fixed.finite`, `.finite.inf.rejected`, `.finite.nan.rejected`, `model.marker_def.finite`; `finite_is_two_values_fewer` in the evolution tests. [Docs](docs/std_library/exact_units.md#in-ww-python-and-dynamic-clients).
+- ✅ **STD-104 `Finite` bound in the model** · `v0.5` — exact_units NUM-20's `Finite` (every finite float, neither ±∞ nor NaN): the walker reads it (`MarkerDef::Finite`, appended after `Codec`, re-exported as `ww_si::Finite`); `ww_self::units::NumBounds::finite` refuses ±∞ on decode and encode, so the dynamic client, Python and `ww` refuse it before sending and on receiving, with its own message; the evolution checker sees `Unbounded` (or a plain float) → `Finite` as a bound narrowed, a float range inside `Finite`. Conformance cases `stdlib.si.fixed.finite`, `.finite.inf.rejected`, `.finite.nan.rejected`, `model.marker_def.finite`; `finite_is_two_values_fewer` in the evolution tests. [Docs](docs/std_library/units_in_tools.md#a-fixed-in-ww).
 - ✅ **STD-101 The rework guard** · `v0.5` — a firmware never runs a board with a rework it doesn't know (Roman,
     3 Nov 2026; replaces "runs on its safe features"). It refuses to boot: first thing in `main`, before any board
     init, it reads the bench record and the allowance from flash; with an applied rework it doesn't know and no

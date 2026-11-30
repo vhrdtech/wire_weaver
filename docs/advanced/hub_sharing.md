@@ -29,8 +29,8 @@ under test and [[streams|stream]] the board's supply voltage. Its API is in [`ex
 ```
 
 The `bus[]` [[array]] has one [[resource]] per bus. Its attributes say that a program may [[claim]] a bus. They also
-list the pins and peripherals each bus uses and give each bus a name for people. [Claims](hub_claims.md) uses all three. Each bus
-is a trait of its own:
+list the pins and peripherals each bus uses and give each bus a name for people. [Claims](hub_claims.md) uses all three.
+Each bus is a trait of its own:
 
 ```rust
 --8<-- "examples/shared_bench_api/src/lib.rs:bus"
@@ -44,7 +44,8 @@ another one holds the bus. The [[client]], the [[server]] and a simulated fixtur
 
 A [[local socket]] is a [[connection]] between two processes on the same PC. On Linux and macOS it is a Unix domain
 socket, on Windows a named pipe. A device served on one behaves to its [[clients|client]] like any other device. Link
-setup, the version check, [[introspection]], pings, [[streams|stream]] and timeouts are the same as over [USB](../transport/usb.md).
+setup, the version check, [[introspection]], pings, [[streams|stream]] and timeouts are the same as over
+[USB](../transport/usb.md).
 
 The simulated fixture is a `ww_device::Server` whose [[medium]] is a local socket.
 `wire_weaver_client::local_socket::device::device_medium` turns a listener into the [[server]]'s sending and receiving
@@ -62,8 +63,8 @@ prints its [[device key]]:
 ```
 
 `listen(&socket, true)` replaces a socket file left behind by an earlier run. Pass `false` when another live process
-might own the name. A device key names a device to the [[hub]]. A device on a local socket has a device key made of `ipc:`
-and the socket's path:
+might own the name. A device key names a device to the [[hub]]. A device on a local socket has a device key made of
+`ipc:` and the socket's path:
 
 ```rust
 --8<-- "examples/shared_bench/src/lib.rs:key"
@@ -95,13 +96,13 @@ itself. What a program says about itself when it connects is for people to read,
 
 ## The hub process
 
-The [[hub]] is the crate `ww_hub`, with its API in `ww_hub_api`. It holds devices for programs and serves each
-device to any number of them over [[local sockets|local socket]]. A [[connection]] names what it wants first: the
-hub's own API, or a device by its [[device key]]. [Device tunnels](hub_tunnels.md) explains what the hub does for a device connection.
+The [[hub]] is the crate `ww_hub`, with its API in `ww_hub_api`. It holds devices for programs and serves each device to
+any number of them over [[local sockets|local socket]]. A [[connection]] names what it wants first: the hub's own API,
+or a device by its [[device key]]. [Device tunnels](hub_tunnels.md) explains what the hub does for a device connection.
 
-- **One per user.** The hub holds an OS lock on `hub.lock` in the runtime directory for its whole life. It writes
-  its pid, version and start time into that file. A second hub exits at once. The OS releases the lock when the hub dies, so a
-  crashed hub leaves nothing that blocks the next one.
+- **One per user.** The hub holds an OS lock on `hub.lock` in the runtime directory for its whole life. It writes its
+  pid, version and start time into that file. A second hub exits at once. The OS releases the lock when the hub dies, so
+  a crashed hub leaves nothing that blocks the next one.
 - **Started on demand.** A program that wants the hub starts one when none runs, as
   [Reaching devices through the hub](hub_reaching.md#starting-the-hub) describes. `ww hub serve` runs one in the
   foreground.
@@ -118,9 +119,9 @@ a hub a [[client]] may start. The sweep of the next section begins this way:
 
 ## The hub's API
 
-The [[hub]] serves `ww_hub_api` as any device serves its API, so [[introspection]], `ww` and the
-[[dynamic client]] work on it. [`HubClient`] is its typed [[client]]. `hub_api()` connects it to the user's hub, and `hub_api_at(socket)` to a hub on
-another socket. The API has five groups:
+The [[hub]] serves `ww_hub_api` as any device serves its API, so [[introspection]], `ww` and the [[dynamic client]] work
+on it. [`HubClient`] is its typed [[client]]. `hub_api()` connects it to the user's hub, and `hub_api_at(socket)` to a
+hub on another socket. The API has five groups:
 
 | Group | What it holds |
 |---|---|
@@ -131,10 +132,10 @@ another socket. The API has five groups:
 | `info`, `handover` | which hub runs, and replacing it with a newer one, see [Handover](hub_handover.md#handover-to-a-newer-hub) |
 
 `registry().devices()` lists the WireWeaver USB devices plugged in, enumerated but not opened, and every device a
-program holds. A device the hub holds itself is `Open`, with its [[connections|connection]]. `registry().clients()` lists the
-programs connected to the hub's API, with what each says about itself. `registry().events()` is a [[stream]] of changes:
-a device plugged or unplugged, a holder changed, a client joined or left. A client that falls behind misses changes
-and reads the lists again.
+program holds. A device the hub holds itself is `Open`, with its [[connections|connection]]. `registry().clients()`
+lists the programs connected to the hub's API, with what each says about itself. `registry().events()` is a [[stream]]
+of changes: a device plugged or unplugged, a holder changed, a client joined or left. A client that falls behind misses
+changes and reads the lists again.
 
 The viewer in [`examples/shared_bench/examples/viewer.rs`] prints a few supply readings, then the programs connected
 and the [[claims|claim]] on the bench:
@@ -181,8 +182,8 @@ A handler then returns an owned value, here a `Vec` of the owned form of a user 
 
 The rule holds for [[method]] arguments and return values, [[property]] values and their errors, [[sink]] items,
 [[stream]] items and a deferred method's `<method>_send_return`. Two kinds of item stay borrowed: `const` items, and
-framework types such as `ValidIndices<'_>`, the valid indices of an [[array]]. `ww api scaffold my_api --alloc` prints every handler with these
-signatures.
+framework types such as `ValidIndices<'_>`, the valid indices of an [[array]]. `ww api scaffold my_api --alloc` prints
+every handler with these signatures.
 
 A [[client]] can't tell the two kinds of server apart, because an owned value is written with the bytes its
 borrowed counterpart gives. The cost is on the server. An owned value is serialized into a growable buffer first and
@@ -191,6 +192,6 @@ copied after: one allocation and one copy per value. Owned types also have no si
 
 ## Where to go next
 
-- [Reaching devices through the hub](hub_reaching.md): when a program's [[connection]] goes through the [[hub]], and how it
-  starts one.
+- [Reaching devices through the hub](hub_reaching.md): when a program's [[connection]] goes through the [[hub]], and how
+  it starts one.
 - [Claims](hub_claims.md): the sweep's [[claim]] on bus 0, and what it refuses to the other programs.

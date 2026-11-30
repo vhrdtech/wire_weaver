@@ -252,6 +252,12 @@ short = "The per-user process that holds the links to devices and shares them be
 chapter = "../advanced/hub_sharing/"
 
 [[term]]
+name = "hub capture"
+forms = ["hub captures"]
+short = "A recording of a device's link traffic that the hub makes while programs ask it to."
+chapter = "../advanced/hub_captures/"
+
+[[term]]
 name = "introspection"
 short = "The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time."
 chapter = "../basic/command_line/"
@@ -524,6 +530,12 @@ short = "Ready-made API traits and types for common device features (pins, buses
 chapter = "../std_library/using/"
 
 [[term]]
+name = "steer point"
+forms = ["steer points"]
+short = "A message from a host that steers a device's clock: the time and rate the host's fit gives the device, and which host sends it."
+chapter = "../std_library/ww_timebase/"
+
+[[term]]
 name = "step"
 forms = ["steps"]
 short = "The value of one count of a `Fixed` number's storage integer, such as 1 Hz or 0.01 K: the device's resolution."
@@ -675,12 +687,6 @@ chapter = "../advanced/hub_handover/"
 [[term]]
 name = "client meta"
 short = "What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission."
-chapter = "../advanced/hub_captures/"
-
-[[term]]
-name = "capture"
-forms = ["captures"]
-short = "A recording of a device's link traffic that the hub makes while programs ask it to."
 chapter = "../advanced/hub_captures/"
 
 [[term]]

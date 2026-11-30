@@ -12,7 +12,7 @@ Python, reads a bus another program holds, and lists the [[claims|claim]] throug
 ## Connecting by key
 
 `connect()` takes `hub_device`, a [[device key]] straight through the [[hub]], in addition to the usual filters. The
-monitor in [`examples/shared_bench_py/monitor.py`] connects to the bench with the key that `shared_bench_sim`
+monitor in [`examples/shared_bench_py/monitor.py`] connects to the bench with the device key that `shared_bench_sim`
 printed:
 
 ```python
@@ -29,9 +29,9 @@ device connected directly. A quantity's `.value` is its bare number:
 
 ## A refused call
 
-While the sweep holds its [[claim]] on bus 0, the [[hub]] refuses the monitor's send there. Python raises a `RemoteError`
-whose `.common` holds the [[common error]], here `InUse` with the holder's name. Bus 1 is not claimed, so a send there
-goes through:
+While the sweep holds its [[claim]] on bus 0, the [[hub]] refuses the monitor's send there. Python raises a
+`RemoteError` whose `.common` holds the [[common error]], here `InUse` with the holder's name. Bus 1 is not claimed, so
+a send there goes through:
 
 ```python
 --8<-- "examples/shared_bench_py/monitor.py:in_use"
@@ -87,5 +87,5 @@ can share one, a Python script can read and list claims, but a claim it takes re
 ## Where to go next
 
 - [Device tunnels](hub_tunnels.md): what the [[hub]] does with a notebook's [[connection]] to a device.
-- [Claims](hub_claims.md): what the sweep's claim refuses and what it leaves open.
+- [Claims](hub_claims.md): what the sweep's [[claim]] refuses and what it leaves open.
 - [Handover](hub_handover.md): what happens to a notebook's connection when the hub restarts.

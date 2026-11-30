@@ -10,16 +10,16 @@ runs, and the `ww hub` command. It builds on [Sharing a device](hub_sharing.md).
 
 ## By key
 
-`ClientConfig::hub_device(key)` connects through the [[hub]] to the device with that [[device key]]. The sweep of the shared bench
-connects this way, with the key that `shared_bench_sim` printed:
+`ClientConfig::hub_device(key)` connects through the [[hub]] to the device with that [[device key]]. The sweep of the
+shared bench connects this way, with the device key that `shared_bench_sim` printed:
 
 ```rust
 --8<-- "examples/shared_bench/examples/sweep.rs:main"
 ```
 
-The hub opens the device when the first program asks for it. Everything after that is the same as talking to the
-device directly: link setup, the version check, calls, [[streams|stream]] and [[properties|property]]. `hub_device_at(socket, key)` names a
-hub on another socket, which tests use.
+The hub opens the device when the first program asks for it. Everything after that is the same as talking to the device
+directly: link setup, the version check, calls, [[streams|stream]] and [[properties|property]]. `hub_device_at(socket,
+key)` names a hub on another socket, which tests use.
 
 The hub knows four kinds of device key:
 
@@ -30,7 +30,7 @@ The hub knows four kinds of device key:
 | `ipc:<socket path>` | a device another process serves on a local socket, such as the simulated bench |
 | `inproc:<path>` | a device served in the hub's own process, for simulators and tests |
 
-`wire_weaver_client::hub::key_of(&DeviceInfo)` gives the key of a device found by enumeration.
+`wire_weaver_client::hub::key_of(&DeviceInfo)` gives the device key of a device found by enumeration.
 
 ## When `connect()` goes through the hub
 
@@ -70,8 +70,8 @@ The open counter counts USB devices only. A [[debug probe]] has rules of its own
 hub holds them, when their holder hands them over, and in `Prefer` or `Required`. A holder hands a device over in a
 [[handover]], which [Handover](hub_handover.md) describes.
 
-Other [[transports|transport]] connect directly, unless the program names the device with `hub_device`. `connect_blocking()` routes on a multi-thread tokio runtime and connects
-directly on a current-thread one.
+Other [[transports|transport]] connect directly, unless the program names the device with `hub_device`.
+`connect_blocking()` routes on a multi-thread tokio runtime and connects directly on a current-thread one.
 
 ## Starting the hub
 

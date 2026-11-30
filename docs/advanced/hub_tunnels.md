@@ -4,27 +4,30 @@ level: advanced
 
 # Device tunnels
 
-A [[device tunnel]] is a program's [[connection]] to a device through the [[hub]]. To the program it is the device itself:
-link setup, calls, [[streams|stream]] and [[properties|property]] work as over a direct link. This chapter shows what the hub does to make
-several tunnels share one device link, where that has limits, and what it costs. It builds on
+A [[device tunnel]] is a program's [[connection]] to a device through the [[hub]]. To the program it is the device
+itself: link setup, calls, [[streams|stream]] and [[properties|property]] work as over a direct link. This chapter shows
+what the hub does to make several tunnels share one device link, where that has limits, and what it costs. It builds on
 [Reaching devices through the hub](hub_reaching.md).
 
 ## What the hub does
 
-The [[hub]] runs a [[client]] of its own for each open device and gives each program a link endpoint of its own, as a
-device has. It never links the device's [[API crate]]: it reads only a [[request]]'s seq, path and kind.
+The [[hub]] runs a [[client]] of its own for each open device. It gives each program a link endpoint of its own, as
+a device has. It never links the device's [[API crate]]: it reads only a [[request]]'s seq, path and kind.
 
-- **Link setup.** The hub answers a tunnel's link setup with the device's own info. That is its API version and
-  hash, its API model version and its accumulation window. It checks the program's link setup against them, as the device would.
+- **Link setup.** The hub answers a tunnel's link setup with the device's own info. That is its API version and hash,
+  its API model version and its accumulation window. It checks the program's link setup against them, as the device
+  would.
 - **Seq remap.** Every request goes to the device with a seq of the hub's own. Each answer gets the program's seq back
   and goes to that program only.
-- **Priority.** The remap keeps a request's priority bits. Requests a program flushed together go on to the device as they
-  came, and an urgent request goes out at once. The hub serves its queue to the device in arrival order, not sorted by
-  priority across programs.
-- **[[Streams|stream]].** The first program that opens a stream opens it on the device. Later programs get the device's answer
-  to that open, and the stream's data goes to every program that opened it. The last close closes it on the device.
-- **[[Observed|observe]] [[properties|property]].** The hub merges every program's observe settings per
-  [[trait level]]. The latest setting of a property wins, and the budget is the largest asked for. Updates go to every program that observes the level.
+- **Priority.** The remap keeps a request's priority bits. Requests a program flushed together go on to the device as
+  they came, and an urgent request goes out at once. The hub serves its queue to the device in arrival order, not sorted
+  by priority across programs.
+- **[[Streams|stream]].** The first program that opens a stream opens it on the device. Later programs get the device's
+  answer to that open, and the stream's data goes to every program that opened it. The last close closes it on the
+  device.
+- **[[Observed|observe]] [[properties|property]].** The hub merges every program's observe settings per [[trait level]].
+  The latest setting of a property wins, and the budget is the largest asked for. Updates go to every program that
+  observes the level.
 - **[[Introspection|introspection]]** is fetched from the device once and answered from the hub's copy afterwards.
 - **Queues.** What goes to a program waits in its queue. Stream data and property updates beyond 1 MiB are dropped
   and counted. A program that doesn't read thus can't hold up the device or the others. Answers and stream sidebands
@@ -56,10 +59,10 @@ if it had closed them.
 
 ## What it costs
 
-Every message crosses a [[local socket]] twice more, program to [[hub]] and hub to program, and each crossing wakes another
-process. The hub serves on one thread (`ww_hub::run_blocking`), so inside it a message moves from task to task without
-waking another thread. What a tunnel costs depends more on how deeply the CPU sleeps between messages than on the
-hub's own work:
+Every message crosses a [[local socket]] twice more, program to [[hub]] and hub to program, and each crossing wakes
+another process. The hub serves on one thread (`ww_hub::run_blocking`), so inside it a message moves from task to task
+without waking another thread. What a tunnel costs depends more on how deeply the CPU sleeps between messages than on
+the hub's own work:
 
 - With a device in the hub's own process, the hub adds about 35 µs per round trip on an idle PC.
 - Over USB, the hub's round trip to the device is as fast as a direct [[client]]'s. The two extra wakes cut 16-byte
@@ -102,11 +105,12 @@ local socket delivers every byte in order, so the [framer](framer.md) isn't used
 | then, both ways | length (u32 LE, counting kind and payload), kind (u8), payload |
 
 - **Target.** 0 is the hub's own API, without a [[device key]]. 1 is a device by its device key; a process serving a
-  single device accepts any device key, and the client sends an empty one. 2 is a service by its name, one of several APIs a server serves
-  on one listener ([byte streams](../transport/byte_streams.md)).
+  single device accepts any device key, and the client sends an empty one. 2 is a service by its name, one of several
+  APIs a server serves on one listener ([byte streams](../transport/byte_streams.md)).
 - **Trailer.** Tags 1 and 2 carry the client's `ww_link` and `ww_client_server` versions, each as three u32 LE. Tag 3
-  names an adopted link ([Handover](hub_handover.md#live-handover)). Tag 4 carries the client's [[generations|generation]], the bytes
-  of its [link hello](link_sessions.md#the-hello). A reader skips the tags it doesn't know.
+  names an adopted link ([Handover](hub_handover.md#live-handover)). Tag 4 carries the client's
+  [[generations|generation]], the bytes of its [link hello](link_sessions.md#the-hello). A reader skips the tags it
+  doesn't know.
 - **Status.** One of the codes in the table below. The server closes the connection after any status but 0, and
   the client's connect error says which.
 - **Frozen.** What is in the preamble never changes. Later fields come only as new trailer entries, so two programs

@@ -408,12 +408,6 @@ short = "How a server serves a property, chosen in `ww_codegen!`: `get_set` call
 chapter = "../basic/properties/"
 
 [[term]]
-name = "recorder marker"
-forms = ["recorder markers"]
-short = "A single moment in the log of a recorder that you want to find again, such as a button press."
-chapter = "../std_library/ww_recorder/"
-
-[[term]]
 name = "settings group"
 forms = ["settings groups"]
 short = "A struct of settings a device keeps together in flash as one record, made with `#[derive(ww_settings::Settings)]`: a slot and a default per field."

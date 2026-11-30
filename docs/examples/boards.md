@@ -5,7 +5,7 @@ level: advanced
 # Boards and benchmarks
 
 These examples build for microcontrollers. Each directory of `examples_mcu/` is a project of its own, outside the
-repository's Cargo workspace, so it builds from its own directory. The boards need a debug probe and `probe-rs`. The
+repository's Cargo workspace, so it builds from its own directory. The boards need a [[debug probe]] and `probe-rs`. The
 QEMU projects need `qemu-system-arm` and no board at all.
 
 A connected device can be inspected with the [command line tool](../basic/command_line.md): `ww list`, then

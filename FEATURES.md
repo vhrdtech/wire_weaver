@@ -1178,53 +1178,39 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   device's introspection data.
 - ✅ **CLT-9 Connection selectors** — Errors say clearly when no device is found, and `disconnect()` releases the
   transport.
-- ✅ **CLT-24 One `?` per call** — A method returning `Result<T, E>` gives `Result<T, CallError<E>>` (`Device(E)`,
-  `Unimplemented { resource }` or `Client(Error)`) from `call`, `blocking_call` and promises, not a nested `Result`
-  with `??`. A property with a user error type answers the same from `write` and `write_promise`; items without an
-  error type have `Error::is_unimplemented()`. See `docs/api/methods.md#client-side`, `tests/methods`.
-- ✅ **CLT-25 `ww info` and `ww report`** · `v0.5` — `ww info` shows the firmware, board, ids, label and last reset of
-  any device by global trait path, whatever its API version, without introspection data. `ww report` adds the
-  counters, the stored `defmt` log and the crash's addresses named with the ELF (found by build id), as one file a
-  tester sends. It reads the device's introspection data, because the log is a stream and streams open on the
-  absolute path only (CLT-23). `ww elf add <elf|archive>` fills the ELF directory from an ELF or a release's
-  `<firmware>-<version>-elf.tar.zst`, shared with `cnt elf add` (`cnt_core::elf`). See the library crate `ww_report`,
-  `docs/std_library/device_contract.md`, `tests/device_report`. Not yet: fetching the release archive by itself.
-- ✅ **CLT-28 Observing properties on the host** · `v0.5.x` — Generated std clients observe `+observe` properties per
-  trait level (`observe(cfg)`, an `Observer` of `<Trait>Update`) or per property (`observe_<name>(mode)`), with
-  typed settings (`<Trait>Observe`) and a latest-value cache with receive times (`<Trait>Latest`). All observers of
-  a level share one device subscription with merged modes and the biggest budget; it follows them as they come,
-  change and go, ends with `Off`, and `resume_streams()` sends it again after a reconnect. A device whose API model
-  predates API-38 gives `Error::Unsupported`; levels under resource arrays are observed per element (API-63). See
-  `wire_weaver_client::observe`, `docs/advanced/observe_levels.md`, `tests/observe`, `observe_e2e_tests`.
+- ✅ **CLT-24 One `?` per call** — A method returning `Result<T, E>` gives `Result<T, CallError<E>>` from calls,
+  promises and property writes, so one `?` handles device and client errors alike. See
+  `docs/api/methods.md#client-side`, `docs/api/errors.md`, `tests/methods`.
+- ✅ **CLT-25 `ww info` and `ww report`** · `v0.5` — `ww info` shows any device's firmware, board, ids, label and
+  last reset, whatever its API version. `ww report` adds the counters, the stored `defmt` log and the crash's
+  addresses named with the ELF, as one file a tester sends; it needs introspection data, because the log is a
+  stream and streams open on the absolute path only (CLT-23). See `ww_report`, `docs/std_library/device_contract.md`,
+  `docs/cli_reference.md` (`ww elf add`), `tests/device_report`. Not yet: fetching the release archive by itself.
+- ✅ **CLT-28 Observing properties on the host** · `v0.5.x` — Generated std clients observe `+observe` properties
+  per trait level or per property, with typed settings and a latest-value cache, and all observers of a level share
+  one device subscription that resumes after a reconnect. A device whose API model predates API-38 gives
+  `Error::Unsupported`; levels under resource arrays are observed per element (API-63). See
+  `docs/advanced/observe_levels.md`, `tests/observe`, `observe_e2e_tests`.
 - ✅ **CLT-29 `Series<T>` in introspection and dynamic clients** · `v0.5.x` — A dynamic client, `ww` and Python read
-  and write `Series<T>` from introspection data alone, with the typed codec's bytes and rules, under the decode
-  budget (a constant column costs no bytes). Python also decodes numpy columns (`decode_columns`, masked where an
-  item is in another variant or `None`). The API model carries `ww_self::Type::Series` and `Field::series_opaque`;
-  the codec is `ValueOwned::des_shrink_wrap_dyn` / `ser_shrink_wrap_dyn` with `des_series_columns_dyn` and
-  `ser_series_dyn`. Dynamic equals typed on the design's examples and on generated and fuzzed series. See fuzz
-  target `series-dynamic`, `tests/series`, `wire_weaver_py/tests/test_offline.py`,
-  `docs/serdes/series.md#reading-it-without-the-type`.
+  and write `Series<T>` from introspection data alone, with the typed codec's bytes, and Python also decodes numpy
+  columns; a constant column costs no bytes. Dynamic equals typed on the design's examples and on generated and
+  fuzzed series. See
+  `docs/serdes/series.md#reading-it-without-the-type`, `docs/python.md`, fuzz target `series-dynamic`,
+  `tests/series`, `wire_weaver_py/tests/test_offline.py`.
 - ✅ **CLT-31 Quantities in dynamic clients, `ww` and Python** · `v0.5.x` — A `ww_si::Quantity<U>` (ww_si 0.2 and
-  later) is recognized from introspection data alone. `ww introspect` and `ww observe` print it with symbols
-  (`3300 mV`), and Python gives a `ww.Quantity` (`value`, `prefix`, `unit`, `dim`, `to_si()`, ...) whose writes take
-  a `Quantity` or a number in the unit. A concrete definition records the generic one it was made from
-  (`ww_self::ItemStruct::instance_of`: host-derived, rejected from devices, left out of signatures); `ww_quantity`
-  holds `DynQuantity` and `DynUnit`. Types are still named by their definitions (`Timed<Quantity<Ampere>>`); alias
-  names need ww_self type aliases. See `docs/std_library/units_in_tools.md`,
+  later) is recognized from introspection data alone, so `ww` prints it with its symbol (`3300 mV`) and Python gives
+  a `ww.Quantity` that writes from a quantity or a plain number. Types are still named by their definitions
+  (`Timed<Quantity<Ampere>>`); alias names need ww_self type aliases. See `docs/std_library/units_in_tools.md`,
   `tests/quantities`, `wire_weaver_py/tests`.
-- ✅ **CLT-66 Unit references through the API model** · `v0.5` — The dynamic client, `ww`, the tap decoder and Python
-  resolve a unit reference (`SIExpr::Ref`, exact_units UNIT-7) through the bundle's table of the API's units, then
-  `ww_si::units::TABLE` (`DynUnit::from_si_expr`). A reference no table lists stays `DynUnit::Ref`, shown by its name
-  and written back as it came. A value written into an `AnyQuantity` sends the API's units by reference, and the
-  `Rpm` units of two API crates stay two units. See `tests/quantities` `two_crates_rpm_by_reference`,
-  `tests/fan_api`.
-- ✅ **CLT-30 Link setup budget per transport** · `v0.5.x` — Each transport has its own link setup timeout, with
-  retries backing off from 1/20 of it up to 1/4: USB, UDP and WebSocket 1 s, in-process 250 ms, RTT 10 s
-  (`event_loop::transport::link_setup_timeout`). One RTT write through a J-Link takes about 17 ms, so a single
-  250 ms budget is too tight for a debug probe. `ClientConfig::link_setup_timeout()`, `ww --link-setup-timeout-ms`,
-  `WW_LINK_SETUP_TIMEOUT_MS` and `link_setup_timeout_ms` in ww.toml override it. On a J-Link with an STM32G0 over
-  RTT, connects succeed with either budget once TR-13 is fixed. See `wire_weaver_client/src/event_loop/transport.rs`
-  and its `event_loop/core.rs` tests.
+- ✅ **CLT-66 Unit references through the API model** · `v0.5` — The dynamic client, `ww`, the tap decoder and
+  Python resolve a unit reference (`SIExpr::Ref`, exact_units UNIT-7) through the API's own unit table, then
+  `ww_si`'s, and write the API's units back by reference. The `Rpm` units of two API crates stay two units. See
+  `docs/std_library/units_by_reference.md`, `tests/quantities` `two_crates_rpm_by_reference`, `tests/fan_api`.
+- ✅ **CLT-30 Link setup budget per transport** · `v0.5.x` — Each transport has its own link setup timeout (RTT
+  10 s, in-process 250 ms, the others 1 s), so a connect through a debug probe gets the time it needs; retries
+  back off from 1/20 of it up to 1/4. `ClientConfig::link_setup_timeout()`, `ww --link-setup-timeout-ms`,
+  `WW_LINK_SETUP_TIMEOUT_MS` and ww.toml override it; on a J-Link with an STM32G0, TR-13 broke RTT connects, not
+  the old 250 ms budget. See `docs/transport/keep_trying.md`, `wire_weaver_client/src/event_loop/transport.rs`.
 - 🚧 **CLT-57 Local trait: one call site, local or remote** — `ww_codegen!(crate :: Api, local_trait = "Name")`
   emits the API as an async Rust trait with owned types, every result a `Result` with the errors of
   `wire_weaver::call` (SRV-48), plus a `NameDyn` companion for trait objects. The std client implements it
@@ -1246,16 +1232,13 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 
     Follow-ups: SRV-48 (errors and the caller's context), SRV-49 (the forwarding server), CLT-58 (levels, arrays,
     observing), SRV-46 (peer identity).
-- ✅ **CLT-72 Client of a keyed array** · `v0.5` — `device.flow_by(&key)` gives an element's client by its key
-  (API-67); `flow_key(i)` and `flow_keys()` go the other way, sync and async. A key cache per keyed array (at most
-  1024 keys) is shared by the connection's clones and forgets on `Removed`, a `BadIndex` answer and a reconnect.
-  Dynamic client and `ww` paths write a key as a Rust expression of its type (`flow[FlowKey { .. }].packets`),
-  Python as `dev.flow[key]` or `dev.flow.by(key)`. Partial keys are CLT-73. Tests: `tests/keyed`,
+- ✅ **CLT-72 Client of a keyed array** · `v0.5` — `device.flow_by(&key)` gives a keyed array element's client by
+  its key (API-67), through a key cache shared by the connection's clones; `ww`, dynamic client and Python paths
+  take keys too (`flow[FlowKey { .. }].packets`, `dev.flow[key]`). Partial keys are CLT-73. Tests: `tests/keyed`,
   `wire_weaver_py/tests/test_keyed.py`. [Docs](docs/api/keyed_arrays.md#keyed-arrays-on-the-client).
-- ✅ **CLT-55 Large messages** — The client's message size limit comes from `ClientConfig`, not a 16 KiB constant,
-  and both sides use the limit agreed at link setup; an error names both. `no_alloc = false` servers have growable
-  reply buffers, and a documented idiom covers result sets bigger than a message (a stream of rows, or paging). Each
-  connection keeps the host API version and the client app version for skew checks. See
+- ✅ **CLT-55 Large messages** — The message size limit is set in `ClientConfig` and agreed at link setup, servers
+  with `no_alloc = false` grow their reply buffers, and the docs show how to return result sets bigger than a
+  message. Each connection keeps the host API version and the client app version for skew checks. See
   `docs/api/large_messages.md`, `tests/large_messages`.
 - 📋 **CLT-71 `Scaled` as a quantity in the dynamic client** — `ww` and Python show and take a `ww_si::Scaled<U, T>`
   (STD-116) as the struct `{ value, scale: { num, den, pow2 } }`. Done means it reads as a `DynQuantity`, with its
@@ -1265,9 +1248,8 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   select the elements whose key matches the given fields, found by the `key[]` multi read or the `keys` stream,
   instead of one full key (CLT-72). It needs a rule for several matches: all of them for `ww stream`, an error where
   one element is expected.
-- ✅ **CLT-74 Python module as a library and a wheel** · `v0.5` — `wire_weaver_py` is a library crate whose `init(m)`
-  fills the `wire_weaver._wire_weaver` module. The wheel is the `cdylib` crate `wire_weaver_wheel` in
-  vhrdtech/ww_tools, with `pyproject.toml`, the Python package, the tests and the console script.
+- ✅ **CLT-74 Python module as a library and a wheel** · `v0.5` — `wire_weaver_py` is a library crate that fills the
+  `wire_weaver._wire_weaver` module, and the wheel is the `cdylib` crate `wire_weaver_wheel` in vhrdtech/ww_tools.
   [Docs](docs/python.md#installation).
 - 🚧 **CLT-58 Local trait for nested levels and arrays** — One trait per nested level, resource arrays by index and
   `+observe` properties as a stream of updates, on the client, in plain implementations and in SRV-49's server.
@@ -1295,12 +1277,10 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   calls `.to_vec()`, which isn't `no_std`; done means it writes into a caller-provided buffer. The std clients
   (`std_client`, `trait_client`) serialize with `to_ww_bytes_owned()` and have no size limit. First users: nodes on
   a CAN bus that call each other (TR-6, TR-28).
-- ✅ **CLT-15 Multi read/write/call** · `v0.5.x` — Servers with `multi_req = true` answer `MultiRead`, `MultiCall`
-  and `MultiWrite` (`Same` or `Different` args) per index (`Either<Error, value>`), and a malformed one with an
-  error, not a panic (`tests/multi_req`). Clients send them as tuples of 2 to 8 items at any depth, or with
-  `read_array`/`call_array`/`write_array` across an array's indices (`List`/`Range`/`Mask32`); the dynamic client
-  has a `DynResource` equivalent. Deferred methods inside a multi request are refused with `OperationNotSupported`.
-  See `docs/api/multi_requests.md`, `tests/properties`, `tests/methods`, `tests/dynamic`.
+- ✅ **CLT-15 Multi read/write/call** · `v0.5.x` — Servers with `multi_req = true` answer a multi read, call or
+  write per index, and clients send one as a tuple, across an array's indices or through `DynResource`. Deferred
+  methods inside a multi request are refused with `OperationNotSupported`. See `docs/api/multi_requests.md`,
+  `tests/multi_req`, `tests/properties`, `tests/methods`, `tests/dynamic`.
 - 📋 **CLT-32 Generic definitions from another revision by the evolution rules** · `v0.5.x` — A definition a device
   leaves out can differ from the host's snapshot when an unpublished crate changed without a bump. The client finds
   it in the definition cache and compares it by the evolution rules, but only when it is not generic. For an
@@ -1308,22 +1288,24 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   signature only, so a docs-only change reads as incompatible. Done means the two generic definitions are compared
   field by field with the arguments substituted. The `wire_weaver_client` tests `compat::tests::other_revision` use
   the marker `units::Volt` (STD-38).
-- ✅ **CLT-34 STM32 system bootloader (ROM DFU) as an updater** — `stm32_dfu_host` (`ww_stm32_dfu`) is a pure-Rust
-  DfuSe host on nusb, in a crate of its own to move to its own repository like `picoboot_host`. It erases only the
-  sectors an image (ELF or binary) touches, writes in 32 B flash words padded with `0xFF`, reads back and compares,
-  and leaves DFU by jumping to an address, the start of flash by default. `follow::stm32_dfu_update()` in
-  `wire_weaver_client` (feature `stm32_dfu`; `stm32_dfu_update_with()` needs neither it nor `usb`) waits for the
-  bootloader under the app's serial number, flashes, jumps and waits for the app; `ww dfu stm32 list/info/flash`
-  drives it, with `--wait` and `--follow`. `dfu-core` / `dfu-nusb` don't fit: they own the download loop and have no
-  upload for a read-back verify, no sans-IO boundary for a simulated device and no say over the seconds a 128 KB
-  erase takes. Tested end to end on `SimStm32Dfu` (`tests/follow_reboot`). Chip facts: AN2606 Rev 70 §59 puts the
-  H72x ROM DFU on PA11/PA12 USB FS with HSI48+CRS (no HSE), BL ID 0x93, start 0x1FF09800; ES0491 2.2.5 says USB DFU
-  is dead under RDP level 1. A real H725 (B135 rev B) has the ROM serial `rom_serial` (UID 000F0009 34315102
-  34363338, serial 344533413431) and version byte 0x93 (V9.3) at 0x1FF1E7FE; only V9.1/V9.2 lock PWR_CR3 (AN2606
-  Table 134), and `flash` says "unplug and replug" for them. Its "get commands" answers 0x00 first (the command's
-  code, no version), and 220 KB are erased, written and verified in 7.7 s. "Leave" jumps to the firmware with the
-  ROM's clocks and USB still on, so the firmware must reset first (B135 does). Missing: option bytes / OTP alt
-  settings are listed but not written.
+- ✅ **CLT-34 STM32 system bootloader (ROM DFU) as an updater** — `stm32_dfu_host` (`ww_stm32_dfu`) flashes an STM32
+  through its ROM DFU bootloader: it erases only the sectors an ELF or binary touches, verifies by reading back and
+  jumps to the firmware. `follow::stm32_dfu_update()` (`wire_weaver_client` feature `stm32_dfu`) and
+  `ww dfu stm32 list/info/flash` follow the device from the app into the bootloader and back. See
+  `docs/advanced/follow_reboot.md`, `tests/follow_reboot` (`SimStm32Dfu`).
+    - The crate stands alone, library first, to move to its own repository like `picoboot_host`. `dfu-core` /
+      `dfu-nusb` don't fit: they own the download loop and have no upload for a read-back verify, no sans-IO
+      boundary for a simulated device and no say over the seconds a 128 KB erase takes.
+    - Chip facts: AN2606 Rev 70 §59 puts the H72x ROM DFU on PA11/PA12 USB FS with HSI48+CRS (no HSE), BL ID 0x93,
+      start 0x1FF09800; ES0491 2.2.5 says USB DFU is dead under RDP level 1. It writes in 32 B flash words padded
+      with `0xFF`.
+    - A real H725 (B135 rev B) has the ROM serial `rom_serial` (UID 000F0009 34315102 34363338, serial
+      344533413431) and version byte 0x93 (V9.3) at 0x1FF1E7FE. Only V9.1/V9.2 lock PWR_CR3 (AN2606 Table 134), and
+      `flash` says "unplug and replug" for them. "Get commands" answers 0x00 first (the command's code, no
+      version), and 220 KB are erased, written and verified in 7.7 s. "Leave" jumps with the ROM's clocks and USB
+      still on, so the firmware must reset first (B135 does).
+
+    Missing: option bytes / OTP alt settings are listed but not written.
 - 📋 **CLT-16 Verify the hash of a cached API bundle** · `v0.5.x` — In `wire_weaver_client/src/local_registry.rs`.
 - 📋 **CLT-17 Reliable requests over unreliable media** · `v0.5.x` — A second, non-increasing seq number guards
   against a lost reply for a request that was executed, where executing twice is not OK. It matters for UDP.
@@ -1361,13 +1343,11 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   (`wire_weaver_client/src/event_loop/stream_e2e_tests.rs`). See `docs/advanced/lossless_host.md`,
   `docs/python.md`. Missing: counted and reliable streams on trait paths (events carry the absolute path), the
   reconnect itself (EX-10), lossy-medium scenarios (TEST-19).
-- ✅ **CLT-47 `ww` plugins** · `v0.5.x` — `ww NAME ARGS..` runs `ww-NAME ARGS..` from PATH, as `cargo` does,
-  passing the device selection as `WW_*` variables and returning the plugin's exit code; completion asks plugins
-  for their words too. `ww dfu flash ARGS..` runs `ww-chunky flash ARGS..` (chunky_mcu_updater's `ww_chunky`), so
-  `wire_weaver_cli` doesn't depend on chunky_mcu_updater and
-  `cargo install --git https://github.com/vhrdtech/wire_weaver wire_weaver_cli --locked` works on any PC.
-  `wire_weaver_cli::plugin` gives a plugin the connection options, config file and completion of `ww`.
-  `just check-clean-clone` of vhrdtech/ww_tools builds `ww` from a fresh clone.
+- ✅ **CLT-47 `ww` plugins** · `v0.5.x` — `ww NAME` runs a `ww-NAME` plugin from PATH, as `cargo` does, with the
+  device selection and completion passed through, and `wire_weaver_cli::plugin` is the plugin API. `ww dfu flash`
+  runs `ww-chunky flash`, so `wire_weaver_cli` installs alone with
+  `cargo install --git https://github.com/vhrdtech/wire_weaver wire_weaver_cli --locked`. See
+  `docs/cli_reference.md#plugins`; `just check-clean-clone` of vhrdtech/ww_tools builds `ww` from a fresh clone.
 - 🚧 **CLT-33 `ww dfu flash`: updates of a chunky device** — `ww dfu flash <ELF|sealed image|bin>`, `status`,
   `confirm` and `revert` run on chunky_mcu_updater's host library `chunky_ww_host` (NET-2). They are
   `ww chunky flash` of its `chunky_ww_cli` (`chunky_ww_cli/src/commands.rs`), linked into `ww` (TOOL-39) or run as
@@ -1378,14 +1358,11 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   A/B app that takes updates itself says it goes to the boot ROM (`ww dfu stm32`, CLT-34). Tested end to end in
   chunky_mcu_updater (`chunky_ww_host/tests/e2e.rs`: simulated USB HS, delta, full image, lost reply, re-plan,
   revert). Open: a run on hardware (B135, HW-5 there), the version from the ELF, a CLI-level test.
-- ✅ **CLT-41 Client metadata** · `v0.5.x` — The device learns who connects: `ww_link::ClientMeta` (program, app
-  version, label, kind `Cli|Gui|Notebook|Service|Hub|Test`, pid, user, host, purpose, random instance id) rides in a
-  wire-compatible `#[default = None]` field of `LinkSetup` (conformance cases `link_setup.*`). The library finds the
-  defaults without new C dependencies; `ClientConfig::client_meta` overrides them, `no_client_meta()` sends nothing,
-  and a device that can't receive it gets a shortened form or none. The device reads it with
-  `DeviceLink::peer_meta()`; `wire_weaver_py` sets `Notebook`, and the hub (SRV-13) and the holder lock files
-  (CLT-38) use it. Docs: `docs/advanced/hub_captures.md`. Tested on Linux; the macOS and Windows
-  parent-process detection compiles by inspection only.
+- ✅ **CLT-41 Client metadata** · `v0.5.x` — The device learns who connects (program, version, kind, user, host,
+  purpose) from `ww_link::ClientMeta`, a wire-compatible field of `LinkSetup` (conformance cases `link_setup.*`);
+  the library finds the defaults without new C dependencies, and the hub (SRV-13) and the holder lock files
+  (CLT-38) use it. See `docs/advanced/hub_captures.md`. Tested on Linux;
+  the macOS and Windows parent-process detection compiles by inspection only.
 - 🧪 **CLT-50 Request priority** · `v0.5.x` — Every request carries a 3-bit priority (`wire_weaver::Priority` 0..=7
   as CAN and Cyphal carry, `NORMAL` = 2 by default, `URGENT` = 4; wire changes EVO-14 and EVO-76). By default a frame
   goes out when it is full or when the device's accumulation window is over (CLT-53), on both ends; an urgent
@@ -1402,21 +1379,18 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   to whole milliseconds, so a 1 ms window (rePort B200A, `UsbTimings::fs_higher_speed`) costs about 2.2 ms per
   request with it. On hardware: part of CLT-50's re-measure.
 - ✅ **CLT-38 Record of who holds a device** · `v0.5.x` — Before claiming a USB interface or RTT probe, the client
-  takes an exclusive OS lock on `<runtime dir>/ww/holders/<key>.lock` and writes who holds it
-  (`wire_weaver_client::holders`, always on). A crash releases the lock at once, and a file whose lock isn't held is
-  never trusted. A busy error names the holder ("held by pw, pid 4711, direct, since 14:02:03 UTC"); a non-ww
-  holder (probe-rs CLI, minicom, dfu-util) is named from `/proc/*/fd` on Linux and as "another program" elsewhere.
-  The reader ignores unknown keys, so fields such as CLT-41's client metadata add without a format change. Tested
-  with a real second holder, killed to simulate a crash.
+  takes an OS lock on a lock file per device and records who holds it, so a busy error names the holder ("held by
+  pw, pid 4711, direct, since 14:02:03 UTC"), and on Linux also a non-ww process. A crash releases the lock at once,
+  and the file takes new fields such as CLT-41's metadata without a format change. See
+  `wire_weaver_client::holders`, `docs/advanced/hub_claims.md`; tested with a real second holder, killed to
+  simulate a crash.
 - ✅ **CLT-36 Immediate failure of a call on a link that went down** — After the device resets or the link goes, a
-  call fails with `Error::Disconnected` until `Commander::reconnect` connects again, instead of waiting in the
-  command channel. A keeper task holds the channel between event loops and answers every command
-  (`prepared_connection.rs`'s `keep`). Tested in `tests/methods` (`call_while_disconnected_fails_at_once`).
-- ✅ **CLT-80 Connect that races a device's addresses** · `v0.5` — Each connect opens all of the config's
-  `websocket_urls` or `in_process_paths` at once, each within the link setup timeout. The first to open (the earlier
-  address on a tie) goes on to link setup; when that fails, the rest race again within the same connect. This holds
-  for `connect()`, `reconnect()` and every keep-trying attempt. `DeviceInfo::location` and the connection state name
-  the winner, and an error names every address. See `docs/transport/keep_trying.md`; tested in `tests/keep_trying`.
+  call fails at once with `Error::Disconnected` until `Commander::reconnect` connects again. Tested in
+  `tests/methods` (`call_while_disconnected_fails_at_once`).
+- ✅ **CLT-80 Connect that races a device's addresses** · `v0.5` — Each connect opens all of a device's WebSocket or
+  in-process addresses at once and goes on with the first to open; when its link setup fails, the rest race again
+  within the same connect. `DeviceInfo::location` names the winner. See `docs/transport/keep_trying.md`; tested in
+  `tests/keep_trying`.
 - 🚧 **CLT-79 Timing of a connect's steps** · `v0.5` — A connect opens a debug `tracing` span per step
   (`wire_weaver_client::connect_spans`). `just connect-bench` (`wire_weaver_client_benchmarks`) times the steps for
   in-process devices or a blinky board on USB: async, blocking or dynamic, one client or many, with an empty or a
@@ -1431,24 +1405,19 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   keep-trying client follows a server to its new address. It needs no `usb`, so it builds for Android. See
   `docs/transport/websocket.md#finding-servers-on-the-lan`; tested in `tests/dns_sd` and `tests/keep_trying`
   (`discovery`). Missing: `ww discover`, and a discovered name where `ww` commands take a URL.
-- ✅ **CLT-81 Reconnect onto another API revision** · `v0.5` — A reconnect of any kind to a device with another API
-  hash on the same wire line learns the device again as a first connect does, instead of refusing it. Every clone
-  of the `Commander` sees the new device; `const` values and keyed-array keys are forgotten. Kept streams, sinks and
-  observers resume only where the client's API still matches and the device's resource at the same path is
-  compatible; the rest end with a warning. Another wire line is CLT-63's; the clock steering (CLT-46) keeps what the
-  first connect decided. See `docs/transport/keep_trying.md`; tested in `tests/reconnect_revision`.
-- ✅ **CLT-84 Mount views** · `v0.5` — A client reaches an API mounted at a slot (SRV-76) through a `MountView`
-  (`MountSlot::view`), a `Commander` with the slot's path in front and its own device facts. It learns the API when
-  a backend comes `Up` and again on another hash (CLT-81 per mount), resumes its streams, sinks and observers after a
-  link gap, and reports `status()` apart from the link's state. Generated root clients get `on_mount(&view)`, and
-  `DynResource::walk_mounted` takes the dynamic client, `ww observe` and `ww stream` into mounts (`hub.mute`). A
-  global trait path the view can't resolve is refused, never sent to the front's own tree. See
-  [Clients of a slot](docs/advanced/mount_clients.md); tested in `tests/mounts`. Not covered: a facade of several
-  wire lines on a view, `ww call` (vhrdtech/ww_tools).
-- ✅ **CLT-85 `ww` and Python over WebSocket** · `v0.5` — `ww --websocket ws://HOST:PORT/PATH` (`WW_WEBSOCKET`,
-  `websocket` in `ww.toml`) and Python's `connect(websocket_url=..)` reach a device at one WebSocket address, such as
-  a device simulated on the PC (`examples/thermometer`). The USB filters don't apply, and `--api` is checked once
-  connected, as over RTT. See `docs/advanced/choosing_a_device.md`, `docs/python.md#connecting`.
+- ✅ **CLT-81 Reconnect onto another API revision** · `v0.5` — A reconnect to a device with another API hash on the
+  same wire line learns the device again as a first connect does, and every clone of the `Commander` sees the new
+  device; `const` values and keyed-array keys are forgotten. Kept streams, sinks and observers resume only where
+  their resource is still compatible; another wire line is CLT-63's, and the clock steering (CLT-46) keeps what
+  the first connect decided. See `docs/transport/keep_trying.md`; tested in `tests/reconnect_revision`.
+- ✅ **CLT-84 Mount views** · `v0.5` — A client reaches an API mounted at a slot (SRV-76) through a `MountView`,
+  which learns the mounted API through the slot, follows its backends as they come and go (CLT-81 per mount) and
+  resumes its streams after a gap. Generated clients, the dynamic client, `ww observe` and `ww stream` reach into
+  mounts. See [Clients of a slot](docs/advanced/mount_clients.md); tested in `tests/mounts`. Not covered: a facade
+  of several wire lines on a view, `ww call` (vhrdtech/ww_tools).
+- ✅ **CLT-85 `ww` and Python over WebSocket** · `v0.5` — `ww --websocket ws://HOST:PORT/PATH` and Python's
+  `connect(websocket_url=..)` reach a device at one WebSocket address, such as a device simulated on the PC
+  (`examples/thermometer`). See `docs/advanced/choosing_a_device.md`, `docs/python.md#connecting`.
 - 🚧 **CLT-75 Keep-trying connections** · `v0.5` — `PreparedConnection::connect_keep_trying()` returns the client at
   once and connects in the background, again whenever the link goes, racing the config's addresses (CLT-80) with
   backoff and a give-up time (`ClientConfig::keep_trying`). Calls fail with `Disconnected` while there is no link;
@@ -1518,47 +1487,33 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   board fails 104-2068 calls per run. Open: a usbmon trace of one handover showing no `Ci`/`Co` control transfers in
   the window. It needs root: `sudo modprobe usbmon`, then
   `sudo cat /sys/kernel/debug/usb/usbmon/1u > /tmp/usbmon-1u.txt` while `live_bench` hands over the rePort on bus 1.
-- ✅ **CLT-45 One lock file per device key** — Lower-case letters, digits and `-` stay in a lock file's name, and
-  every other byte becomes `_xx`, so each key has its own file, also on a case-insensitive filesystem. A plain map
-  of other characters to `_` would let two keys share a file (`...:a:b` and `...:a_b`) and let a USB device with a
-  crafted serial make another one look held. Long names, the handover socket's too, are the key's SHA-256, and the
-  key inside the file is checked on read.
+- ✅ **CLT-45 One lock file per device key** — Every device key maps to a lock file name of its own, also on a
+  case-insensitive filesystem, so a USB device with a crafted serial can't make another one look held. See
+  `wire_weaver_client::holders`.
 - ✅ **CLT-48 Fallible methods in multi calls** · `v0.5.x` — A method returning `Result<T, E>` (such as
-  `ww_i2c::I2c::i2c_read`/`i2c_write`) fits into a `MultiCall` tuple (CLT-15) and `call_array`, mixed with
-  infallible ones; each position answers what its single `call()` would. Servers need no change. Generated client
-  calls with arguments take `&self`, so two fit into one tuple, and a write and read burst to a USB-C PD controller
-  takes one USB round trip. Host-tested in `tests/methods`; see `docs/api/multi_requests.md#methods-returning-result`.
-- ✅ **CLT-49 Same method twice in a multi call** · `v0.5.x` — A `MultiCall`/`MultiRead`/`MultiWrite` tuple may name
-  the same resource more than once, such as two `ww_i2c::I2c::i2c_write` in one burst; answers come back in tuple
-  order. `call_array` and friends still refuse an accessor that builds the same path for every index. Host-tested
-  (`tests/methods` `multi_call_same_method_twice`); see
-  `docs/api/multi_requests.md#several-resources-at-the-same-level`.
+  `ww_i2c::I2c::i2c_read`) fits into a multi call (CLT-15) mixed with infallible ones, and each position answers
+  what its single `call()` would. A write and read burst to a USB-C PD controller then takes one USB round trip,
+  with no server change. See `docs/api/multi_requests.md#methods-returning-result`, `tests/methods`.
+- ✅ **CLT-49 Same method twice in a multi call** · `v0.5.x` — A multi call may name the same resource more than
+  once, such as two `ww_i2c::I2c::i2c_write` in one burst; answers come back in tuple order. See
+  `docs/api/multi_requests.md#several-resources-at-the-same-level`, `tests/methods`
+  `multi_call_same_method_twice`.
 - ✅ **CLT-54 `exact_units::Fixed` in dynamic clients, `ww` and Python** · `v0.5` — A `Fixed<U, P, T, B>` (STD-55)
-  is read from introspection data alone and shown as the typed `Fixed` shows itself (`4 KiB`, or
-  `1730000000000000 µs` exactly from a `u64`); `ww introspect` adds `[ms, 1..=5000]` after the type. A write from a
-  quantity of the dimension (`q!(5 ms)`) goes exactly into the stored scale and type or fails naming the type, and a
-  plain number is taken as the stored one. `Index` / `IndexFrom1` / `Seq` (STD-58) show as `#3 (Sample)` and
-  `seq 41 (Frame)` and are checked. Python's `ww.Quantity` does the same, and `ww.requantize` and C
-  `sw_requantize.c` match `exact_units` bit for bit. A GUI's slider limits come from `Storage::bounds`; the widget
-  is TOOL-6's. Tests: `tests/quantities`, `tests/customary`, `wire_weaver_py/tests/test_offline.py`, conformance
-  `stdlib.si.*` green in every consumer (C's model-built cases wait on API-26).
-  [In clients](docs/std_library/units_in_tools.md#a-fixed-in-ww).
-- ✅ **CLT-65 Points and counts in the dynamic client** · `v0.5` — The dynamic client and Python read a
-  `Point<O, Fixed<U, P, T, B>>` with its origin resolved through `origin_of` (INT-13), so a register that reads 0 at
-  25 °C shows and converts as `25.5 °C`, not `2500 cK`. The conversion is exact: offset and step combine as a ratio,
-  because plain `f64` loses precision for almost every raw value. A point whose unit doesn't match its origin is
-  refused, and an unresolvable origin falls back to the raw `Fixed` reading, never a number under the wrong symbol.
-  `to_value` writes a point back into the same origin; another origin is refused (CLT-69). `DynCount::to_value`
-  writes a count back into the target's own storage, bounds checked. Tests: `tests/quantities`
-  (`points_shown_as_typed`, `indices_and_sequence_numbers`), `ww_quantity/src/lib.rs`
-  (`points_shown_exactly_over_i16`, `points_honor_precision`), `wire_weaver_py/tests/test_offline.py`
-  (`test_points`), conformance `stdlib.si.point.*`.
-- ✅ **CLT-70 Typed times of batched items** · `v0.5` — Batched stream items carry their time's type
-  (`BatchItem<T, Tf = Second>`, `PositionedStream<T, <Tm as TimePoint>::Full>`): a timed item's `t` is a
-  `DeviceMicros<u64>` by default, unwrapped by `ww_si::TimeUnwrapper` per handle. Untimed and observe streams and the
-  dynamic client keep `Second`; the dynamic client gives a `Second` `U64` in the point's step. Tests in
+  and `Index` / `IndexFrom1` / `Seq` (STD-58) are read from introspection data alone, shown as the typed values show
+  themselves (`4 KiB`, `#3 (Sample)`) and written exactly into the stored scale, refusing what doesn't fit. `ww`,
+  the dynamic client, Python and C agree with `exact_units` bit for bit (conformance `stdlib.si.*`; C's model-built
+  cases wait on API-26), and a GUI's slider limits come from `Storage::bounds` (the widget is TOOL-6's). See
+  [In clients](docs/std_library/units_in_tools.md#a-fixed-in-ww), `tests/quantities`, `tests/customary`,
+  `wire_weaver_py/tests/test_offline.py`.
+- ✅ **CLT-65 Points and counts in the dynamic client** · `v0.5` — The dynamic client and Python show and convert a
+  `Point<O, Fixed<..>>` from its origin (INT-13), exactly: a register that reads 0 at 25 °C shows as `25.5 °C`, not
+  `2500 cK`. Writes go back into the same origin (another origin is CLT-69), and counts (`DynCount`) write back into
+  the target's own storage. See `docs/std_library/points_and_origins.md`, `tests/quantities`,
+  `ww_quantity/src/lib.rs`, `wire_weaver_py/tests/test_offline.py`, conformance `stdlib.si.point.*`.
+- ✅ **CLT-70 Typed times of batched items** · `v0.5` — Batched stream items carry their time's type, so a timed
+  item's `t` is a `DeviceMicros<u64>` unwrapped per handle; untimed and observe streams and the dynamic client keep
+  `Second`. See [Docs](docs/advanced/batched_streams.md), `docs/std_library/time_unwrapping.md`,
   `tests/streams_batched`, `tests/generics`, `tests/quantities`, `tests/series`.
-  [Docs](docs/advanced/batched_streams.md).
 - 📋 **CLT-52 Host send queue ordered by priority** — Priority (CLT-50) only decides when a frame is flushed.
   Requests waiting for a free seq or for the transport go out in the order they were made. Done means the event loop
   sorts that queue by priority before the framer, so an urgent request overtakes a long queue of default ones.
@@ -1567,35 +1522,24 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   `dim`, `to_si()`), not the `SIExpr` it came in (a `Def` or a `Ref`, STD-107), and writes the API's units by
   reference (CLT-66). A `unit_expr` view and a way to write a unit in full would let the conformance corpus check
   Python's `AnyQuantity` bytes; `stdlib.si.any_quantity.*` carries a gap mark until then.
-- ✅ **CLT-61 Hello wire checked against the bundle's** · `v0.5` — `Commander::resolve_api_match` refuses a device
-  whose hello wire (`DeviceInfo::user_api_wire`) differs from its own introspection bundle's (`ApiBundle::wire`),
-  with `Error::HelloWireMismatch` naming both, also on the `Identical` shortcut that skips the bundle download.
-  `api_hash` covers the wire version, and caches key by the hash, so a revision-only wire bump gets its own cache
-  entry. Tests `wire_weaver_client`
-  `compat::tests::resolve_api_match_refuses_a_hello_wire_that_differs_from_the_bundles`
-  and `api_hash_differs_by_wire_version_only`.
-- ✅ **CLT-62 Fallible `WwClient::try_from_cmd`** · `v0.5` — `try_from_cmd(cmd) -> Result<Self, Error>` is
-  `WwClient`'s required method; the provided `from_cmd` unwraps it and is sound only for a client of one wire line.
-  A facade of several wire lines (EVO-28) returns `Error::NoClientForLine` for a line it has no client of, which
-  only a bug in the facade's own set of clients can reach, because link setup refuses other lines first.
-  `PreparedConnection::connect` and `connect_blocking` call `try_from_cmd`, so such a bug is a connect error, not a
-  panic. Tests `wire_weaver_client` `ww_client_tests::*`.
-- ✅ **CLT-64 Facade for several wire lines without boilerplate** · `v0.5` — `wire_weaver_client::facade!` takes a
-  driver's operations once, with their docs, and its lines as the variants of an enum (`V3(v3::Client), ..`). It
-  emits the facade enum with a method per operation, one trait per line for that line's implementation, the
-  connection helpers (`try_from_cmd` picks by line) and enums over the lines' streams, sinks and observers; all
-  dispatch is static, nothing boxed. Every line must implement every operation, except the lines an operation's
-  `#[unsupported(V1, needs = "..")]` names, which answer `facade::Unsupported`; emulations are written by hand.
-  Misuse is a `compile_error!` naming the operation. It is async only: `facade_line!` refuses `use_async = false`.
-  See `tests/thermo`, trybuild tests `wire_weaver_client` `tests/facade_ui.rs` (`just test-facade-ui`), docs
-  `evolution/multi_line_host.md#the-facade`.
-- ✅ **CLT-63 Reconnect into another wire line** · `v0.5` — When a DFU brings a device back on another line,
-  `Commander::reconnect` refuses with `Error::ReconnectedOnAnotherLine`, naming both lines, and
-  `Commander::reconnect_as<T: WwClient>` picks `T`'s client of the new line. A facade's driver calls
-  `Thermo::reconnect()`, which `facade!` builds on it. A line change ends kept streams, sinks and observers, because
-  their paths assumed the old line: use what `reconnect_as` returns. The hub-supervised reconnect (CLT-40) gives up
-  with the same message, having no `T` to pick a client with. Test `tests/thermo`
-  `lines::reconnect_after_a_dfu_to_another_line`.
+- ✅ **CLT-61 Hello wire checked against the bundle's** · `v0.5` — A device whose hello wire differs from its own
+  introspection bundle's is refused with `Error::HelloWireMismatch`, naming both wires, also when the API hash
+  matches the host's. A revision-only wire bump changes the API hash, so it gets its own cache entry. Test
+  `wire_weaver_client`
+  `compat::tests::resolve_api_match_refuses_a_hello_wire_that_differs_from_the_bundles`.
+- ✅ **CLT-62 Fallible `WwClient::try_from_cmd`** · `v0.5` — `WwClient::try_from_cmd` is fallible, so a facade of
+  several wire lines (EVO-28) that lacks a line's client gives a connect error (`Error::NoClientForLine`), not a
+  panic. See `docs/evolution/multi_line_host.md`; tests `wire_weaver_client` `ww_client_tests::*`.
+- ✅ **CLT-64 Facade for several wire lines without boilerplate** · `v0.5` — `wire_weaver_client::facade!` builds a
+  driver over several wire lines from its operations, written once, and its lines as enum variants. Dispatch is by
+  enum, nothing is boxed, and a line that misses an operation it doesn't mark `#[unsupported]` is a compile error;
+  it is async only. See `docs/evolution/multi_line_host.md#the-facade`, `tests/thermo`, trybuild tests
+  `wire_weaver_client` `tests/facade_ui.rs` (`just test-facade-ui`).
+- ✅ **CLT-63 Reconnect into another wire line** · `v0.5` — When a DFU brings a device back on another wire line,
+  `Commander::reconnect` refuses with `Error::ReconnectedOnAnotherLine`, and `reconnect_as` or a facade's
+  `reconnect()` picks the new line's client; kept streams end, because their paths assumed the old line. The
+  hub-supervised reconnect (CLT-40) gives up with the same message. See `docs/evolution/multi_line_host.md`; test
+  `tests/thermo` `lines::reconnect_after_a_dfu_to_another_line`.
 - 💡 **CLT-69 Write of a `Point` into a different origin through `DynQuantity::to_value`** — CLT-65's `to_value`
   writes a `Point<O, Fixed<U, P, T, B>>` back only when the `DynQuantity`'s own origin is the same `O`, so the offset
   cancels. A point of a different origin (°F into a °C field) needs the full affine between them (both origins'

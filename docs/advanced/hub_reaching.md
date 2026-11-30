@@ -115,8 +115,7 @@ reaches the device through the hub from its first call. `DEVICE` is a [[device k
 | `stop` | ends the hub |
 | `serve` | runs a hub in the foreground |
 
-`ww list` answers from the hub when one runs. The hub's device list carries the location, the name the user gave the
-device and the API hash.
+`ww list` answers from the hub when one runs. The hub's device list carries the location, label and API hash.
 
 ## Where to go next
 

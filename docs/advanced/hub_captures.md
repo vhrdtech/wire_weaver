@@ -133,9 +133,9 @@ answers `CaptureError::NotAvailable`, naming itself. `ww hub status` says before
 A capture ends with the last [[connection]] of the last program that has a part in it. A program that records a long run
 thus stays connected.
 
-A watch reads with a pressure policy. `RealTime` skips to the newest records when it falls too far
-behind, and marks the skipped records with a `Gap` entry. `Everything` reads in order as fast as the program takes it,
-with a `Gap` entry for what the capture dropped at its RAM limit. The hub's link to the device never waits for a watch.
+A watch reads with a pressure policy. `RealTime` skips to the newest records when it falls too far behind, and marks the
+skipped records with a `Gap` entry. `Everything` reads in order as fast as the program takes it, with a `Gap` entry for
+what the capture dropped at its RAM limit. The device's [[event loop]] in the hub never waits for a watch.
 
 A capture lives in the hub: nothing of it survives a hub restart or a [[handover]] unless it was saved.
 

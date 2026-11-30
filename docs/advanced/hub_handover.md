@@ -63,7 +63,7 @@ hub.
 - **Asking.** Before it opens a device, `connect()` looks for a direct holder. With a hub running or startable, it
   asks the holder to hand the device to the hub. Without a hub nobody is asked, and the open fails as busy, naming
   the holder.
-- **Handing over.** The holder's client lets go of the device, keeping its [[streams|stream]], and answers
+- **Handing over.** The holder's [[event loop]] lets go of the device, keeping its [[streams|stream]], and answers
   `Released`. The
   asker reaches the device through the hub, and the holder reconnects through the hub by itself, as after a hub
   restart, with `GapReason::HandedToHub`. Calls in flight fail with `Error::Disconnected`.
@@ -95,17 +95,18 @@ tunnel.</figcaption>
 </figure>
 
 1. **Connect.** The holder connects to the hub's API on a task of its own, while its link runs on.
-2. **Pause.** Its [[client]] holds new [[requests|request]], sends what it has, and cancels its USB reads. What the
+2. **Pause.** Its [[event loop]] holds new [[requests|request]], sends what it has, and cancels its USB reads. What the
    device sends after that waits in the device.
-3. **Prepare.** The holder sends the hub the link's residual. That is its token, the device's info, the next seq
-   and the requests in flight, and the open streams and [[observed|observe]] levels. The residual also carries what
-   the USB [[medium]] keeps between [[frames|frame]]. The hub
-   checks it and reserves the device, so no other program opens it meanwhile.
+3. **Prepare.** The holder sends the hub the link's residual. That is its token, the device's info, the next seq and the
+   requests in flight, and the open streams and [[observed|observe]] levels. The residual also carries what the USB
+   [[medium]] keeps between [[frames|frame]]. The hub checks it and reserves the device, so no other program opens it
+   meanwhile.
 4. **Let go.** The holder releases the USB interface and drops its lock file, so the asker hears `Released`.
    Releasing an interface sends nothing on the bus.
-5. **Commit.** The hub opens the device, takes the interface and drives the residual's link, without a link setup.
+5. **Commit.** The hub opens the device, takes the interface and starts its event loop with the residual's link,
+   without a link setup.
 6. **Switch.** The holder opens a tunnel that names the adoption. The tunnel takes the device's place in the holder's
-   client, which keeps its seqs and what waits for answers. Nothing is sent again.
+   event loop, which keeps its seqs and what waits for answers. Nothing is sent again.
 
 The residual has two parts, so that nothing about the link depends on the medium it ran on. The link residual is the
 same on every medium. The medium residual is bytes only a medium of the same kind decodes. The hub refuses a kind it

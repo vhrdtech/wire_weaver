@@ -11,7 +11,7 @@ what the hub does to make several tunnels share one device link, where that has 
 
 ## What the hub does
 
-The [[hub]] runs a [[client]] of its own for each open device. It gives each program a link endpoint of its own, as
+The [[hub]] runs one [[client]] [[event loop]] per open device. It gives each program a link endpoint of its own, as
 a device has. It never links the device's [[API crate]]: it reads only a [[request]]'s seq, path and kind.
 
 - **Link setup.** The hub answers a tunnel's link setup with the device's own info. That is its API version and hash,

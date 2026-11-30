@@ -764,3 +764,9 @@ name = "event"
 forms = ["events"]
 short = "A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties."
 chapter = "../nomicon/wire_event/"
+
+[[term]]
+name = "event loop"
+forms = ["event loops"]
+short = "The loop in a host's client that owns the transport, sends requests and routes replies and events."
+chapter = "../basic/transports/"

@@ -116,7 +116,7 @@ done
 
 ## A crate with several roots
 
-A crate that keeps several [[wire lines|wire line]] has one API root per line, as
+A crate that keeps several [[wire lines]] has one API root per line, as
 [Several wire lines](multi_line_host.md) builds. The checker then checks root by root. It compares each root from source
 with its own latest [[snapshot]], under its name and [[wire version]]. The temperature logger's crate at 4.0.0 has roots
 for lines 2 and 3, and line 1 is retired:
@@ -138,4 +138,4 @@ on other threads; it drops a load as soon as a file it read has changed.
 ## Where to go next
 
 * [Snapshots](snapshots.md) explains what a [[snapshot]] holds, how its files are named and where the checker finds one.
-* [Several wire lines](multi_line_host.md) builds a crate and a host with several [[wire lines|wire line]].
+* [Several wire lines](multi_line_host.md) builds a crate and a host with several [[wire lines]].

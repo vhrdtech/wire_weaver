@@ -6,7 +6,7 @@ level: advanced
 
 Remembering every rule of [Rules for data types](rules.md) and [Rules for APIs](rules_api.md) is not a job for people.
 The [[evolution checker]] does it. It compares an [[API crate]] with the [[snapshot]] of its last release. It says what
-changed and whether that is compatible, and it names the wire and [[crate versions|crate version]] the change needs. It reads the crate
+changed and whether that is compatible, and it names the wire and [[crate versions]] the change needs. It reads the crate
 from source, so nothing has to be built.
 
 The checker runs in three ways, all with the same rules:
@@ -51,7 +51,7 @@ a break of Rust code alone, such as the removed variant `Mode::Triggered`. It ne
 line.
 
 The `warning:` lines name additions without `#[since]`, and the `proposal:` lines, when there are any, name
-[[resources|resource]] of the same name at another place. Across a line break, the last line before the verdict says
+[[resources]] of the same name at another place. Across a line break, the last line before the verdict says
 that resources were matched by path and `#[moved_from]`, as
 [Rules for APIs](rules_api.md#moving-a-resource-across-a-line-break) explains.
 
@@ -113,7 +113,7 @@ The checker sorts every change into one of four kinds, and each kind needs a bum
 | Compatible        | a new resource at the end, a field appended with a default, a raised max length | compatible position |
 | Breaking          | a removal, a type that one side can't read, a narrowed bound, a rename         | breaking position   |
 
-The checker matches traits and types by name. It matches [[resources|resource]] by their position in their trait while
+The checker matches traits and types by name. It matches [[resources]] by their position in their trait while
 both versions are on one [[wire line]]. Across a line break, it matches them by their path. It matches enum variants by
 [[discriminant]], fields by position.
 

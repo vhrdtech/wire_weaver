@@ -111,14 +111,14 @@ source that has it wins.
    unpublished crate that changed after you saved its snapshot therefore stays in-line.
 3. **The cache**, `~/.wire_weaver/snapshots/`. Codegen and `ww api save` put the snapshots they used there, so every
    host on this machine understands a device built on it. `ww api cache PATH...` adds every crate under a path, such
-   as a checkout of `ww_stdlib` or a product's [[API crates|API crate]].
+   as a checkout of `ww_stdlib` or a product's [[API crates]].
 4. **Cargo's sources on this machine.** First comes the workspace that a `Cargo.lock` above the current
    directory names, with its members and `[patch]`es. Then come the registry crates and git checkouts that Cargo
    fetched under `CARGO_HOME`. `ww_snapshots` copies a hit into the cache.
 5. **A fetch.** The crate's `.crate` archive from crates.io, else an archive of the GitHub repository
    `~/.wire_weaver/sources.toml` names for the crate. Only hosts fetch; the [[evolution checker]] never does. A miss is
    remembered for a day.
-6. **Nothing.** The definition stays skipped. Compatibility checks compare the [[resources|resource]] that use it by
+6. **Nothing.** The definition stays skipped. Compatibility checks compare the [[resources]] that use it by
    crate version and signature only, and a value of it is opaque (below).
 
 `ww api fetch CRATE VERSION` walks the chain by hand and says where it found the snapshot:
@@ -187,7 +187,7 @@ GitHub repositories; for anything else, `ww api cache` a checkout. Every fetch l
 ### Another root: `WIRE_WEAVER_HOME`
 
 Everything a host keeps lives under one root, `~/.wire_weaver` by default: the cache, `sources.toml`, the definition
-cache (`definitions/`) and the APIs that codegen and [[clients|client]] store. `WIRE_WEAVER_HOME=DIR` moves all of it to
+cache (`definitions/`) and the APIs that codegen and [[clients]] store. `WIRE_WEAVER_HOME=DIR` moves all of it to
 `DIR`, for codegen, clients, `ww` and the [[hub]] alike.
 
 The workspace's tests use both variables. `.config/test-home.sh`, a nextest setup script, sets `WIRE_WEAVER_HOME` and
@@ -197,7 +197,7 @@ client's cache (`tests_common::api!`), as described in [introspection](../api/in
 
 ## Embedding snapshots in an application
 
-An application that must work offline embeds the [[snapshots|snapshot]] at build time. A `build.rs` writes the set from
+An application that must work offline embeds the [[snapshots]] at build time. A `build.rs` writes the set from
 the workspace's `Cargo.lock`:
 
 ```rust
@@ -220,7 +220,7 @@ fn main() {
 ```
 
 The build script embeds every crate the lock names that has an `api_snapshots/` directory. It includes the
-[[superseded definitions|superseded definition]] and checks each file at build time. The embedded set is the first
+[[superseded definitions]] and checks each file at build time. The embedded set is the first
 source of the process-wide resolver, `ww_snapshots::Resolver::global()`, which `wire_weaver_client` and everything on it
 use. Every crate of the process sees a set that one crate embedded.
 
@@ -240,7 +240,7 @@ same message. A device never sends an opaque value: it exists on the host only.
 
 ## Where to go next
 
-* [Units by meaning](units_by_meaning.md) shows how the checker compares the units, scales and [[origins|origin]] in
-  [[snapshots|snapshot]].
+* [Units by meaning](units_by_meaning.md) shows how the checker compares the units, scales and [[origins]] in
+  [[snapshots]].
 * [Inside the checker](../nomicon/checker_signatures.md) explains the signatures that every definition
   in a snapshot carries.

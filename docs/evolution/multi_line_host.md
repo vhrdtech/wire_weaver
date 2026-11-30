@@ -11,7 +11,7 @@ temperature logger, one driver, `Thermo` in [`tests/thermo/src/lib.rs`], runs ag
 1. One [[API crate]] holds every line in use, a root per module, and the shared items in a module of their own.
 2. The host has a module per line, with the line's generated client and its conversions into the driver's types.
 3. A [[facade]], an enum over the line clients, hides which line the device is on.
-4. The connection speaks every line, so connecting and reconnecting pick the client of the device's line.
+4. The [[connection]] speaks every line, so connecting and reconnecting pick the client of the device's line.
 
 Scripts need none of this ([below](#scripts-and-tools-without-generated-code)).
 

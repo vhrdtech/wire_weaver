@@ -9,5 +9,9 @@ feature (`usb`, `rtt`,
 `ws`, `udp`, `local_socket`, `in_process`, `hub`), selected by a generated client's `ClientConfig`. There is no
 `no_std` client yet (CLT-14).
 
+Flashing a boot ROM is behind two more features, off by default: `picoboot` (RP2040 / RP2350 BOOTSEL) and
+`stm32_dfu` (the STM32 system bootloader). Only they bring in the flasher crates; `follow` recognises both boot ROMs
+without them.
+
 See the [main repo](https://github.com/vhrdtech/wire_weaver) for the full picture and
 [documentation](https://vhrdtech.github.io/wire_weaver) for the step-by-step guide.

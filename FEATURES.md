@@ -1012,7 +1012,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **CLT-34 STM32 system bootloader (ROM DFU) as an updater** — `stm32_dfu_host` (`ww_stm32_dfu`) flashes an STM32
   through its ROM DFU bootloader: it erases only the sectors an ELF or binary touches, verifies by reading back and
   jumps to the firmware. `follow::stm32_dfu_update()` (`wire_weaver_client` feature `stm32_dfu`) and
-  `ww dfu stm32 list/info/flash` follow the device from the app into the bootloader and back. See
+  `ww dfu stm32 list/info/flash` follow the device from the app into the bootloader and back. The crate is a
+  dependency of the client only with the feature; following a device recognises the bootloader without it. See
   `docs/advanced/follow_reboot.md`, `tests/follow_reboot` (`SimStm32Dfu`).
     - The crate stands alone, library first, to move to its own repository like `picoboot_host`. `dfu-core` /
       `dfu-nusb` don't fit: they own the download loop and have no upload for a read-back verify, no sans-IO
@@ -1045,9 +1046,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `tests/follow_reboot`, `docs/advanced/follow_reboot.md`). The PICOBOOT host is its own repository,
   [picoboot_host](https://github.com/vhrdtech/picoboot_host), taken by git (tag `v0.1.0`) as `ww_picoboot` until it
   is on crates.io; the crates.io `picoboot` 0.3.0 crate has no sans-IO boundary, no UF2 handling, no flash and
-  verify and no `GET_INFO`. `wire_weaver_client`'s `picoboot` feature (off by default) gates `follow::rp2_update()`,
-  so a host app that only talks WireWeaver over USB doesn't pull in PICOBOOT; `follow::rp2_update_with()` needs
-  neither it nor `usb`. `ww dfu rp flash` takes a UF2, an ELF (by its `PT_LOAD` segments, no `objcopy`/`elf2uf2`
+  verify and no `GET_INFO`. `wire_weaver_client`'s `picoboot` feature (off by default) gates the dependency,
+  `follow::rp2_update()` and `rp2_update_with()`, so a host app that only talks WireWeaver doesn't fetch or build
+  PICOBOOT; following a device recognises the boot ROM without it. `ww dfu rp flash` takes a UF2, an ELF (by its `PT_LOAD` segments, no `objcopy`/`elf2uf2`
   needed) or a raw binary. Missing: a run against a Pico 2 / rePort; RTT (another control block: a second ELF or a
   RAM scan) and UDP / WebSocket (the port may change). Asking for the reboot from the CLI needs CLT-10.
 - 📋 **CLT-22 One `Sink::send` for borrowed and owned items** — Owned types (`FooOwned`) implement only

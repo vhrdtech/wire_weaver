@@ -12,7 +12,9 @@
 //! let app = App::config(|c| c.usb().serial_eq(serial)).connect().await?;
 //! ```
 //!
-//! [Follow] does the waiting on any [Bus]: [UsbBus] for real devices, a simulated one in tests.
+//! [Follow] does the waiting on any [Bus]: [UsbBus] for real devices, a simulated one in tests. It also tells a boot
+//! ROM apart ([Found]) in every build. Flashing one is behind the `picoboot` and `stm32_dfu` features: `rp2_update`,
+//! `stm32_dfu_update`, `stm32_serial` and the errors of both.
 
 use std::future::Future;
 use std::time::Duration;
@@ -21,9 +23,40 @@ use tokio::time::Instant;
 
 use crate::DeviceInfo;
 
-use ww_picoboot::proto::{RP2040_BOOTSEL_PID, RP2350_BOOTSEL_PID, RPI_VID};
+#[cfg(feature = "picoboot")]
 use ww_picoboot::{Image, PicobootIo, Progress};
-use ww_stm32_dfu::proto::{ROM_DFU_PID, ST_VID};
+
+// The boot ROMs' USB ids, the client's own: following a device recognises them without the flasher crates. A build
+// with a flasher's feature checks them against that crate's.
+const RPI_VID: u16 = 0x2E8A;
+const RP2040_BOOTSEL_PID: u16 = 0x0003;
+const RP2350_BOOTSEL_PID: u16 = 0x000F;
+const ST_VID: u16 = 0x0483;
+const STM32_ROM_DFU_PID: u16 = 0xDF11;
+
+#[cfg(feature = "picoboot")]
+const _: () = {
+    use ww_picoboot::proto;
+    assert!(RPI_VID == proto::RPI_VID, "Raspberry Pi vendor id");
+    assert!(
+        RP2040_BOOTSEL_PID == proto::RP2040_BOOTSEL_PID,
+        "RP2040 BOOTSEL product id"
+    );
+    assert!(
+        RP2350_BOOTSEL_PID == proto::RP2350_BOOTSEL_PID,
+        "RP2350 BOOTSEL product id"
+    );
+};
+
+#[cfg(feature = "stm32_dfu")]
+const _: () = {
+    use ww_stm32_dfu::proto;
+    assert!(ST_VID == proto::ST_VID, "ST vendor id");
+    assert!(
+        STM32_ROM_DFU_PID == proto::ROM_DFU_PID,
+        "STM32 ROM DFU product id"
+    );
+};
 
 /// Where devices are looked for.
 pub trait Bus {
@@ -92,12 +125,13 @@ pub fn is_rp_bootsel(info: &DeviceInfo) -> bool {
 pub fn is_stm32_dfu(info: &DeviceInfo) -> bool {
     info.usb
         .as_ref()
-        .is_some_and(|u| u.vid == ST_VID && u.pid == ROM_DFU_PID)
+        .is_some_and(|u| u.vid == ST_VID && u.pid == STM32_ROM_DFU_PID)
 }
 
 /// The serial number the STM32 system bootloader reports for a chip with unique id words `uid`, see
 /// [ww_stm32_dfu::rom_serial] (not yet checked on an H72x). A firmware that reports the same serial number can be
 /// followed into the bootloader and back.
+#[cfg(feature = "stm32_dfu")]
 pub fn stm32_serial(uid: [u32; 3]) -> String {
     ww_stm32_dfu::rom_serial(uid)
 }
@@ -108,7 +142,9 @@ pub fn rp2350_serial(chip_id: u64) -> String {
     format!("{chip_id:016X}")
 }
 
+/// Why following a device failed. Non-exhaustive: the flashers' variants come with their features.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum FollowError {
     #[error("{serial}: {what} within {waited:?}{}", describe_seen(.seen))]
     Timeout {
@@ -120,11 +156,15 @@ pub enum FollowError {
     },
     #[error("listing devices: {0:#}")]
     Bus(anyhow::Error),
+    /// PICOBOOT failed (feature `picoboot`).
+    #[cfg(feature = "picoboot")]
     #[error("{serial} in BOOTSEL: {source}")]
     Picoboot {
         serial: String,
         source: ww_picoboot::Error,
     },
+    /// The STM32 system bootloader failed (feature `stm32_dfu`).
+    #[cfg(feature = "stm32_dfu")]
     #[error("{serial} in the STM32 DFU bootloader: {source}")]
     Stm32Dfu {
         serial: String,
@@ -284,7 +324,7 @@ impl Follow {
     }
 }
 
-/// How long each step of [rp2_update_with] and [stm32_dfu_update_with] may take.
+/// How long each step of `rp2_update_with` and `stm32_dfu_update_with` may take.
 #[derive(Clone, Debug)]
 pub struct Timeouts {
     /// From the reboot request until the boot ROM enumerates (BOOTSEL, STM32 DFU).
@@ -331,6 +371,7 @@ pub async fn rp2_update(
 /// wait for the boot ROM with the same serial number, `open` its PICOBOOT interface, write `image` into flash and
 /// verify it, reboot, wait for the firmware to come back. Returns the device as it came back, connect to it by its
 /// serial number.
+#[cfg(feature = "picoboot")]
 pub async fn rp2_update_with<I: PicobootIo>(
     follow: &Follow,
     bus: &mut impl Bus,
@@ -394,6 +435,7 @@ pub async fn stm32_dfu_update(
 /// wait for the firmware to come back. Returns the device as it came back, connect to it by its serial number.
 ///
 /// `open` is called again for [Timeouts::open] when it fails: the bootloader can be listed before it can be opened.
+#[cfg(feature = "stm32_dfu")]
 #[allow(
     clippy::too_many_arguments,
     reason = "the arguments are independent inputs, a parameter struct would only rename them"
@@ -428,6 +470,7 @@ pub async fn stm32_dfu_update_with<I: ww_stm32_dfu::DfuIo>(
 
 /// `open`, tried again every 100 ms until it works or `within` is over; the last error otherwise. A device just
 /// listed can refuse to open for a moment (udev still setting its permissions, a driver binding).
+#[cfg(feature = "stm32_dfu")]
 pub async fn open_retrying<I>(
     open: impl AsyncFn() -> Result<I, ww_stm32_dfu::Error>,
     within: Duration,

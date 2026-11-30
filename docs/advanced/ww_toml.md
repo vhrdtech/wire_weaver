@@ -72,4 +72,4 @@ ww config unset label
 ## Where to go next
 
 - [Devices that are not on USB](other_connections.md) shows a `ww.toml` for a board behind a debug probe.
-- [`ww config`](../cli_reference.md#ww-config) in the command reference.
+- [`ww config`](../reference/cli/files.md#ww-config) in the command reference.

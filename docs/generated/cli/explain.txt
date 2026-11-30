@@ -1,0 +1,55 @@
+Which bits of a buffer hold which value: every field with its bits, raw and decoded (TOOL-9)
+
+The API comes from the device's introspection, or from --crate / --bundle without a device. Examples:
+
+  ww explain --crate api Config 0a1b2c
+  ww explain motor.set_speed 4a00
+  ww explain --bundle api.ron motor.status --return 01 80 3f
+  ww explain link.wwtape --layer api      a capture (ww capture), replies explained by their request
+
+Usage: ww explain [OPTIONS] <WHAT> [HEX]...
+
+Arguments:
+  <WHAT>
+          A type (`Config`), or a resource path: a method's arguments (`motor.set_speed`, `--return` for its return
+          value), a property's value, a stream's item. Without bytes: a call (`'motor.set_speed(1.5, Dir::Cw)'`) or a
+          property write (`'motor.limit = 3'`) as a Rust expression. `request` or `event`: a whole message as sent
+
+  [HEX]...
+          The bytes, in hex: `0a1b2c`, `0a 1b 2c` or `0x0a,0x1b`
+
+Options:
+      --file <FILE>
+          Read the bytes from a binary file instead
+
+  -e, --value <EXPR>
+          The value as a Rust expression instead of bytes, e.g. `'Config { mode: Mode::Fast, gains: [1.0, 2.5] }'`
+
+      --return
+          Explain a method's return value instead of its arguments
+
+      --request
+          Explain the whole request a call, write or read (WHAT) is on the wire: envelope and payload
+
+      --for <PATH>
+          With `ww explain event HEX`: the method or property the event answers (a stream's data names its stream)
+
+      --crate <PATH>
+          Take the API from the crate that defines the ww_trait instead of a device
+
+      --trait <TRAIT_NAME>
+          Trait name, when the crate has more than one
+
+      --bundle <BUNDLE>
+          Take the API from a saved bundle (`.ron`, see `ww api save`) instead of a device
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+--config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

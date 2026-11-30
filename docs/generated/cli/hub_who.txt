@@ -1,0 +1,10 @@
+Who holds each device: the hub, a ww program using it directly, or another program (Linux only, from /proc)
+
+Usage: ww hub who [DEVICE]
+
+Arguments:
+  [DEVICE]  Only this device: its key, serial, label or product
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

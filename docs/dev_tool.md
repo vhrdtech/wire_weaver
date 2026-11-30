@@ -16,7 +16,7 @@ looking at what WireWeaver makes of an API definition: the parsed AST and the ge
 For the same jobs today:
 
 - `ww api tree <path>` and `ww api ast <path>` print an API crate's resource tree and parsed bundle, see
-  [`ww api`](cli_reference.md#ww-api).
+  [`ww api`](reference/cli/api.md).
 - `debug_to_file = "../../target/some_name.rs"` in a `ww_codegen!` / `ww_impl!` call writes the generated code to a
   file.
 - `ww introspect` and the [Python module](python.md) show and call a connected device's API.

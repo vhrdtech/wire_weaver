@@ -1,0 +1,18 @@
+Copy the API snapshots of every crate under the given paths into this user's cache
+
+Each crate's `api_snapshots/*.ron` and `api_snapshots/superseded/*.ww` are checked and copied into
+`~/.wire_weaver/snapshots/`, so a device built with those crates is understood without their sources at hand (a checkout
+of ww_stdlib, a product's API crates). A path may also be an `api_snapshots/` directory itself.
+
+Usage: ww api cache <PATHS>...
+
+Arguments:
+  <PATHS>...
+          Directories to look for crates under: a checkout, a workspace, one crate
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

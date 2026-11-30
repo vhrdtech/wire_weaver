@@ -447,7 +447,25 @@ nav = [
             "reference/index.md",
             { "ShrinkWrap crate" = "serdes/shrink_wrap.md" },
             "serdes/derive_reference.md",
-            { "CLI reference" = "cli_reference.md" },
+            { "CLI reference" = [
+                    { "Commands" = "cli_reference.md" },
+                    "reference/cli/devices.md",
+                    "reference/cli/watching.md",
+                    "reference/cli/explain.md",
+                    "reference/cli/api.md",
+                    "reference/cli/sync.md",
+                    "reference/cli/hub.md",
+                    "reference/cli/info.md",
+                    "reference/cli/usb_loopback.md",
+                    "reference/cli/files.md",
+                    "reference/cli/plugins.md",
+                    "std_library/cli_dfu.md",
+                    "std_library/cli_counters.md",
+                    "std_library/cli_report.md",
+                    "std_library/cli_board.md",
+                    "std_library/cli_pins.md"
+                ]
+            },
             "serdes/conformance_matrix.md",
             { "Standard library" = [
                     { "Crates" = "std_library/overview.md" },

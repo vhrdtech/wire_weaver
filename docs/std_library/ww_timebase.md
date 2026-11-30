@@ -184,7 +184,7 @@ timescale shared by every host, sources ranked against sync lines, holdover, and
   `Estimator`, `DeviceTime` and `HostClock` are the parts; the first two take time as numbers, so tests drive them
   with a simulated device clock (an HSI 1 % fast, a crystal drifting with temperature, USB full-speed jitter of up
   to 2 ms a round trip).
-* `ww sync` ([CLI](../cli_reference.md#ww-sync)) keeps several devices steered and shows how well they follow; with
+* `ww sync` ([CLI](../reference/cli/sync.md)) keeps several devices steered and shows how well they follow; with
   a hub it shows the hub's steering instead.
 * On the device, embedded_bedrock's `bedrock_sync` crate keeps the shared clock (with an optional backend that
   steers the oscillator itself where a chip has a fractional PLL).

@@ -1,0 +1,11 @@
+Have the hub open a device now and keep it, so every program reaches it through the hub from its first call (starts the
+hub if none runs)
+
+Usage: ww hub take <DEVICE>
+
+Arguments:
+  <DEVICE>  Device key as the hub lists it (usb:VID:PID:SERIAL), or the serial number of a WireWeaver USB device
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

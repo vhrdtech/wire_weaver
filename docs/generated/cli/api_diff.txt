@@ -1,0 +1,22 @@
+List every change made since the latest saved snapshot, doc comments included
+
+Compares the same versions as `ww api check`, and prints each added, removed or changed trait, resource, type, field,
+variant, doc comment and dependency version, followed by the verdict of `ww api check`. Unlike it, doesn't fail if the
+version is not bumped enough.
+
+Usage: ww api diff [OPTIONS] <PATH>
+
+Arguments:
+  <PATH>
+          Path to crate which defines ww_trait's and/or data types, or to a snapshot, which is then compared with the
+          previous snapshot in the same directory
+
+Options:
+      --against <AGAINST>
+          Compare with this snapshot instead of the latest one saved in the crate
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

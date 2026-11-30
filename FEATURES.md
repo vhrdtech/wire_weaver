@@ -1060,7 +1060,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   device selection and completion passed through, and `wire_weaver_cli::plugin` is the plugin API. `ww dfu flash`
   runs `ww-chunky flash`, so `wire_weaver_cli` installs alone with
   `cargo install --git https://github.com/vhrdtech/wire_weaver wire_weaver_cli --locked`. See
-  `docs/cli_reference.md#plugins`; `just check-clean-clone` of vhrdtech/ww_tools builds `ww` from a fresh clone.
+  `docs/reference/cli/plugins.md`; `just check-clean-clone` of vhrdtech/ww_tools builds `ww` from a fresh clone.
 - 🚧 **CLT-33 `ww dfu flash`: updates of a chunky device** — `ww dfu flash <ELF|sealed image|bin>`, `status`,
   `confirm` and `revert` run on chunky_mcu_updater's host library `chunky_ww_host` (NET-2). They are
   `ww chunky flash` of its `chunky_ww_cli` (`chunky_ww_cli/src/commands.rs`), linked into `ww` (TOOL-39) or run as
@@ -1915,7 +1915,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **TOOL-12 `ww settings dump`** · `v0.5` — Decodes a `ww_settings::Store` flash dump on the host, with no device:
   pages, every item slot (valid, cut, garbage, erased) and the current record of every key, cross-checked against a real
   `Store` over the same bytes. `ww settings dump FILE --word-size --page-size [--base] [--format text|json]`;
-  `ww_settings::dump::analyze` and `decode_group` for programs. Docs `docs/cli_reference.md#ww-settings`.
+  `ww_settings::dump::analyze` and `decode_group` for programs. Docs `docs/reference/cli/files.md#ww-settings`.
 - ✅ **TOOL-18 The hub from Python and notebooks** · `v0.5.x` — The wheel serves and starts the hub (`python -m
   wire_weaver.hub`) as a Rust program does, `connect()` reaches a device through it (`hub_device`, `WW_HUB`,
   `WW_HUB_OPENS`), and `wire_weaver.hub()` talks to the hub's own API. A kernel restart reconnects well under a second
@@ -1951,7 +1951,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `roots` entry; `retire` retires a line once no device runs it, with the breaking crate bump (EVO-37), and keeps its
   module behind a Cargo feature unless `--delete`. Top-level single-file modules only; the bump is made in `Cargo.toml`
   unless `--no-bump`, and a workspace-inherited version is reported, not edited. Code `wire_weaver_cli`
-  `cmd::api::line`; test `new_then_retire` on a copy of `tests/multi_root_api`; docs `docs/cli_reference.md#ww-api`.
+  `cmd::api::line`; test `new_then_retire` on a copy of `tests/multi_root_api`; docs `docs/reference/cli/api.md`.
 - 💡 **TOOL-34 `ww api scaffold --dep`** — The printed `ww_codegen!` call names the API by its package (`thermo_api ::`),
   which doesn't compile when the crate is a renamed dependency, as in a host bundling two versions of it (EVO-28,
   `docs/evolution/multi_line_host.md`). Done: a `--dep NAME` option writes that name instead. This is apart from
@@ -1975,7 +1975,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   gain` and `ww call 'gain = 8'` call a method or read or write a property on any device from its introspection data,
   with the expressions `ww explain` reads. It prints the value returned or read (`()` for none and for a write), and a
   method's `Err` or a value outside its bounds is an error. Tested in `examples/blinky` and `examples/thermometer`.
-  [Docs](docs/cli_reference.md#ww-call).
+  [Docs](docs/reference/cli/devices.md#ww-call).
 - ✅ **TOOL-40 `ww_plugin`, the plugin arguments without the hub** · `v0.5` — A plugin can depend on the crate
   `ww_plugin` alone, with the device arguments, completers and plugin protocol helpers, and not link `ww_hub`
   (`tests/layers_lint` `ww_plugin_is_free_of_the_hub`). `wire_weaver_cli` re-exports them at their old paths.
@@ -1984,7 +1984,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `wire_weaver_cli` holds the generic commands, `ww_std_cli` (in ww_stdlib) the standard library's (`board`, `counters`,
   `dfu`, `pins`, `report`, parts of `info` and `sync`), and the binary `ww` (vhrdtech/ww_tools) links both. Tests
   compare the registered commands with the expected list in both crates and in the binary's help.
-  [Docs](docs/cli_reference.md#plugins).
+  [Docs](docs/reference/cli/plugins.md).
 - **TOOL-39 ww-links-own-repos-commands** — Moved to vhrdtech/ww_tools (`FEATURES.md` there) with the `ww` binary and
   the wheel crate it is about: logring's and chunky_mcu_updater's commands linked into `ww` and the wheel.
 - 📋 **TOOL-37 A udev rule from `ww udev`** — The command exists and is documented, but stops with an error naming this
@@ -1995,13 +1995,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   Ctrl+C stops and says who steers the devices after. Portwright B153A, rePort B200 and B135B locked within 2 ms 1.2 s
   after a fresh start and 2.4 s after 45 s in holdover, with a phase spread of 30 µs to 1.0 ms as `ww sync` estimates it
   (±1.5-2.5 ms, with ~1.4-1.8 ms round trips); over 5 min Portwright left once on a -2.0 ms residual (±1.2 ms) and was
-  back in 37 s. The phase on the pins is not measured. Docs `docs/cli_reference.md#ww-sync`. Hardware check open:
+  back in 37 s. The phase on the pins is not measured. Docs `docs/reference/cli/sync.md`. Hardware check open:
   Portwright and rePort on one dev PC.
 - 🧪 **TOOL-15 `ww pins test` / `ww pins list`** · `v0.5.x` — Pin tests on any device serving `ww_pin_diag::PinDiag`
   (STD-47) at any path, found by introspection: pulls and shorts to GND, to the supply and between points, only what
   each point's caps allow, with `release_all` at the end also on Ctrl-C and errors, and exit 1 on a fault. Points are
   chosen by names, `P<n>` ids, ranges and globs, and plan files hold `expect` (`--save` writes it), `allow` and
-  `[shorts]`; names sent as ids show as `#<id>` (STD-48). Docs `docs/cli_reference.md#ww-pins`; library `ww_pin_probe`
+  `[shorts]`; names sent as ids show as `#<id>` (STD-48). Docs `docs/std_library/cli_pins.md`; library `ww_pin_probe`
   (`mock::MockBoard`), end to end in `tests/pin_diag`. Hardware check open: on rePort once it serves `PinDiag`.
 - 🚧 **TOOL-6 Dev GUI / web tool** · `v0.5.x` — `wire_weaver_tool` (egui, Trunk) shows the AST and generated code, and a
   `Fixed` field's widget shows its unit and takes its slider limits from its bounds
@@ -2012,7 +2012,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   generated from an API crate (see the `TODO` in `docs/api/folder_structure.md`).
 - 🚧 **TOOL-17 `ww hub`** · `v0.5.x` — `ww hub serve | status | stop | who | keep` and `lend DEVICE -- CMD` (SRV-32).
   `who` names the hub, direct ww programs and, on Linux, other programs per device, with or without a hub, and `ww list`
-  asks a running hub (`--direct` to enumerate USB anyway). Docs `docs/cli_reference.md#ww-hub`,
+  asks a running hub (`--direct` to enumerate USB anyway). Docs `docs/reference/cli/hub.md`,
   `docs/advanced/hub_reaching.md#the-ww-hub-command`. Open: `ww list` asks a running hub but doesn't start one.
 - 🧪 **TOOL-30 `ww info` and `ww board rework allow` in the ROM bootloader** · `v0.5` — On a board in BOOTSEL or the
   STM32 bootloader, `ww info` reads the installed image's rework table and the bench record through the ROM (TOOL-29)
@@ -2020,7 +2020,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   9 (blink code 1); flash a firmware that knows it, or ww board rework allow 9`. `ww board rework allow N...` stores an
   allowance for the installed image (the numbers must cover every unknown rework), `disallow` clears it (STD-101), and
   both take `--dry-run`. `ww dfu rp flash --follow` and `ww dfu stm32 flash --follow` tell an image that refused to boot
-  from one that runs. Docs `docs/cli_reference.md#ww-info-in-the-boot-rom`, `#ww-board-rework-allow-disallow`,
+  from one that runs. Docs `docs/std_library/cli_board.md#ww-info-in-the-boot-rom`, `#ww-board-rework-allow-disallow`,
   `docs/std_library/ww_board_info.md#ww-info-and-ww-board-rework-allowdisallow-in-the-boot-rom`; tests `ww_report`
   `rework_check::tests` (`rom_info_text_states`, `scan_installed_image_without_a_table`), `wire_weaver_cli`
   `cmd::board::tests` (`covers_unknown_exactly_or_with_extra`). Hardware check open: a board that boots guarded (an

@@ -1,0 +1,60 @@
+Test the link to a device: round trips, then host → device and device → host speed
+
+Works with any WireWeaver device, whatever its API: the device's link layer answers the loopback messages. Reports round
+trips per second with lost and corrupted echoes, then one-way messages and bytes per second in each direction.
+
+Usage: ww usb-loopback [OPTIONS]
+
+Options:
+      --duration-sec <DURATION_SEC>
+          How long to run each stage (loopback, tx_speed, rx_speed), in seconds
+
+          [default: 10]
+
+      --packet-size <PACKET_SIZE>
+          Size of each test message in bytes (8 bytes of header and data), or max: the largest message both the device
+          and the host accept
+
+          [default: max]
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Test tuning:
+      --echo-timeout-ms <MS>
+          An echo (round trip, marker or device → host reply) missing for this long is lost
+
+          [default: 500]
+
+      --timeouts-in-a-row <N>
+          Give up after this many echo timeouts in a row
+
+          [default: 3]
+
+      --marker-every <N>
+          Host → device: messages between two echoed markers
+
+          [default: 32]
+
+      --markers-in-flight <N>
+          Host → device: markers in flight at most, the host waits for their echoes beyond that
+
+          [default: 2]
+
+      --rx-batch <N>
+          Device → host: messages the device sends for one request (at least 2)
+
+          [default: 64]
+
+      --batches-in-flight <N>
+          Device → host: requests in flight at most
+
+          [default: 2]
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+--config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

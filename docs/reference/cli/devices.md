@@ -1,0 +1,131 @@
+---
+level: advanced
+---
+
+# `ww list`, `ww introspect` and `ww call`
+
+These three commands find a device, show what it offers, and use it. None of them needs code that was generated for
+the API: `introspect` and `call` build everything from the introspection data that the device sends.
+
+## `ww list` { #ww-list }
+
+`ww list` lists the devices that report a WireWeaver API id, without opening them. The information comes from the USB
+string descriptors (see [USB](../../transport/usb.md)), so the command works even while another application is
+connected to a device. On a Nucleo G0B1RE with the blinky firmware it prints:
+
+```ww
+--8<-- "docs/generated/blinky/board/nucleo_g0b1re_list.txt"
+```
+
+- `LOCATION` is the transport, the bus and port chain, and the VID:PID. The first part, such as `005-1`, is what
+  `--usb-path` expects.
+- `API` is the name and crate version of the API that the firmware implements, from its USB string descriptor, and
+  `HASH` is its signature. The wire version ([`w2.3`](../../std_library/ww_version.md)) is not in that descriptor, so
+  `ww list` cannot show it without connecting. `ww info` does, once the link is set up.
+- `LABEL` is the user label that the firmware set, if any.
+
+Only the devices that fit the [device selection](../../advanced/choosing_a_device.md#the-filters) are shown, so
+`ww list` is also the way to check what a set of filters, or a `ww.toml`, selects. When some of the filters come from
+`ww.toml`, a note on standard error says so. While a [ww hub](hub.md) runs, the command asks it instead of USB.
+
+`--plain` prints one device per line with `key=value` fields and no table:
+
+```ww
+$ ww list --plain
+usb 003-1 c0de:cafe "VHRD" "WireWeaver Generic" serial=09000F000251313438333634 api=all_gpio_api@0.1.0 hash=5ff989a95162d4d7
+```
+
+`--probes` lists the debug probes for [`--rtt`](../../advanced/other_connections.md#through-a-debug-probe), with the
+program that holds each one:
+
+```ww
+$ ww list --probes
+PROBE        VID:PID    SERIAL                    STATE
+STLink V2-1  0483:374b  066DFF485671664867023837  held by g0b1re (pid 4242) for STM32G0B1RETx
+```
+
+The device behind a probe is not known before connecting, so this table has no API column. `ww --rtt CHIP info` shows
+it.
+
+```text title="ww list --help"
+--8<-- "docs/generated/cli/list.txt"
+```
+
+## `ww introspect` { #ww-introspect }
+
+`ww introspect` connects to the selected device, downloads its introspection data (see
+[the API model](../../nomicon/model_bundle.md)) and prints the API as a tree of resources. The tree shows the resource
+ids, the methods with their signatures, the properties with their access mode, the streams and sinks, the nested
+traits, the arrays of resources and the doc comments. A summary follows: the counts of resources, traits and types,
+the size of the full API bundle and of the data that the device sent, the referenced crates and the API hash.
+
+A device may leave traits and types that are known from [snapshots](../../evolution/snapshots.md) out of its
+introspection data. The command puts them back first, and it counts any that it could not put back as not included. The
+command fails with an error when the device provided no introspection data.
+
+The tree looks the same as the one that [`ww api tree`](api.md#ww-api-tree) prints from source code. The bench supply
+example, with the doc comments left out, looks like this:
+
+```ww
+--8<-- "docs/generated/bench_supply/introspect.txt"
+```
+
+In a tree, `impl name[]: crate::Trait` is a nested trait, and `[]` marks an array of them. A property shows its access
+(`const`, `ro`, `rw`, `wo`) and whether it is observable. A `stream` runs from the device to the host, and a `sink`
+from the host to the device. The values of [`const` items](../../api/constants.md) outside of arrays of traits are read
+from the device and shown after their type, with byte vectors in hexadecimal and the names of structs and enums left
+out. `--no-values` skips these reads.
+
+An [`exact_units::Fixed`](../../std_library/units_in_tools.md#a-fixed-in-ww) shows what its numbers are in and its
+bounds after the type, such as `rw property window: Fixed<Second, Milli, u16, Range<1, 5000>> [ms, 1..=5000]`. Its
+values print with their unit, exactly as stored (`1730000000000000 µs`, `4 KiB`). Indices and sequence numbers print
+what they count (`#3 (Sample)`, `seq 41 (Frame)`). `ww observe`, `ww stream` and `ww explain` print values in the same
+way.
+
+With `-t`, all the types that the API refers to follow the tree, by their index in the bundle. Structs list their
+fields and enums their variants and discriminants, each with its size kind (`unsized`, `final structure`,
+`self-describing`, `sized`) and an enum with its representation:
+
+```ww
+$ ww introspect -d -t
+...
+types
+├─ 0 enum ww_gpio::Level sized, repr u1
+│  ├─ 0 Low
+│  └─ 1 High
+├─ 1 enum ww_gpio::IoPinEvent sized, repr u2
+│  ├─ 0 RisingEdge
+│  ├─ 1 FallingEdge
+│  └─ 2 Custom(u8)
+...
+```
+
+```text title="ww introspect --help"
+--8<-- "docs/generated/cli/introspect.txt"
+```
+
+## `ww call` { #ww-call }
+
+`ww call` calls a method, reads a property or writes one on any device, from its introspection data alone. The argument
+is a Rust expression, the same one that [`ww explain`](explain.md) reads: a method call, a method without arguments by
+its name, a property by its path, or a property write. Quote it when it holds parentheses or spaces.
+
+```sh
+ww call led_on                     # a method without arguments
+ww call 'set_led(true)'            # a method with an argument
+ww call gain                       # a property read
+ww call 'gain = 8'                 # a property write
+ww call 'channel[1].enabled'       # a property in an array of traits
+```
+
+The command prints the return value or the value read, or `()` for a method that returns nothing and for a write.
+Numbers with a unit print with it. A value outside the bounds of its type is refused before anything is sent. A
+method's `Err` is printed as an error, with exit code 1:
+
+```ww
+--8<-- "docs/generated/bench_supply/call_errors.txt"
+```
+
+```text title="ww call --help"
+--8<-- "docs/generated/cli/call.txt"
+```

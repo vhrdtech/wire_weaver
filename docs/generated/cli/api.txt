@@ -1,0 +1,24 @@
+API-related tools
+
+Usage: ww api <COMMAND>
+
+Commands:
+  tree             Print API tree
+  scaffold         Generate server side scaffold: a server struct, a stub for every handler and a `ww_codegen!`
+                   invocation
+  save             Save all traits and types defined in a crate into
+                   `<path>/api_snapshots/<crate>_<major>_<minor>_<patch>.ron`
+  check            Check that the crate version is bumped enough for the changes made since the latest saved snapshot
+  diff             List every change made since the latest saved snapshot, doc comments included
+  keep-superseded  Keep the definitions an earlier snapshot of a crate version had and its current snapshot no longer
+                   has
+  cache            Copy the API snapshots of every crate under the given paths into this user's cache
+  fetch            Fetch the API snapshot of a crate version into this user's cache
+  refresh-pins     Refresh the pinned references of a frozen snapshot to what the source gives (EVO-70)
+  line             Start or end a wire line of a crate with several API roots (TOOL-33, EVO-37)
+  ast              Print AST
+  help             Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

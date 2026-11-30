@@ -1,0 +1,38 @@
+Decode a ww_settings::Store flash dump: pages, every item (valid, cut or garbage) and the current record of each key,
+cross-checked against a real Store over the same bytes
+
+The word and page size aren't in the dump itself: pass the values the device's flash uses (the datasheet figures are in
+the ww_settings docs page).
+
+Usage: ww settings dump [OPTIONS] --word-size <WORD_SIZE> --page-size <PAGE_SIZE> <FILE>
+
+Arguments:
+  <FILE>
+          Flash dump file: the raw bytes of the store's flash range, as read off the device
+
+Options:
+      --word-size <WORD_SIZE>
+          Flash word size in bytes: the larger of the flash's WRITE_SIZE / READ_SIZE
+
+      --page-size <PAGE_SIZE>
+          Flash page (erase unit) size in bytes
+
+      --base <BASE>
+          Absolute address of the dump's first byte, as passed to Store::new on the device (hex with 0x, or decimal)
+
+          [default: 0]
+
+      --format <FORMAT>
+          Output format
+
+          Possible values:
+          - text: For people
+          - json: For scripts
+
+          [default: text]
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

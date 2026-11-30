@@ -1,0 +1,24 @@
+Keep the definitions an earlier snapshot of a crate version had and its current snapshot no longer has
+
+A refresh in place keeps them by itself (EVO-68); this is for one that happened before, with the old snapshot taken from
+git history: frozen snapshots and devices that name those definitions by signature are understood again, and the checker
+compares the two definitions (EVO-69).
+
+Usage: ww api keep-superseded --current <CURRENT> --into <INTO> <OLD>
+
+Arguments:
+  <OLD>
+          The earlier snapshot (`git show REV:path/to/crate_0_1_0.ron > old.ron`)
+
+Options:
+      --current <CURRENT>
+          The current snapshot of the same crate version
+
+      --into <INTO>
+          The directory to keep them in, the crate's `api_snapshots/superseded/`
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

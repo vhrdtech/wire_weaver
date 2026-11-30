@@ -93,7 +93,7 @@ part of it is enough when only one board matches.
 | `ww dfu rp reboot -s E661 --bootsel` | Reboots the board. |
 
 `--follow` needs the full serial number, and checks the board's reworks against the image before it writes, as
-[`ww dfu`](../cli_reference.md#checking-the-boards-reworks) explains. On Linux the boot ROM, `2e8a:000f`, needs a
+[`ww dfu`](../std_library/cli_dfu.md#checking-the-boards-reworks) explains. On Linux the boot ROM, `2e8a:000f`, needs a
 udev rule for access without root, as for `picotool`.
 
 ## STM32 system bootloader

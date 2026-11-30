@@ -1,0 +1,32 @@
+Remove a wire line no device runs any more
+
+Takes the root out of `roots` and puts its `pub mod` in `src/lib.rs` behind `#[cfg(feature = "retired_wire_v1")]`, a
+feature added to `Cargo.toml` that nothing enables, so the module stays in the source but is not built. With `--delete`
+the module file is removed instead; it has to be tracked and unchanged in git (`--force` skips that check). That is a
+breaking crate bump, made in `Cargo.toml` unless the version is already high enough or `--no-bump` is given. Run `ww api
+save` afterwards to record the removal.
+
+Usage: ww api line retire [OPTIONS] <PATH> <ROOT>
+
+Arguments:
+  <PATH>
+          Path to the API crate
+
+  <ROOT>
+          The root to remove, `wire_v1::Thermo` or just `wire_v1`
+
+Options:
+      --no-bump
+          Leave the crate version alone
+
+      --delete
+          Delete the module file instead of keeping it behind a Cargo feature
+
+      --force
+          With --delete: delete the module file even when git doesn't track it or it has changes
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

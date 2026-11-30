@@ -1,0 +1,13 @@
+Print API tree
+
+Usage: ww api tree [OPTIONS] <PATH>
+
+Arguments:
+  <PATH>  Path to crate which defines ww_trait
+
+Options:
+      --name <NAME>  Optional trait name if more than one is present
+  -d, --skip-docs    Do not print documentation for each resource
+  -t, --types        Also print all types the API refers to
+  -h, --help         Print help
+  -V, --version      Print version

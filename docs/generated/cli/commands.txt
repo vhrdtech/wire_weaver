@@ -1,0 +1,17 @@
+| Command | What it does |
+|---|---|
+| <span id="ww-list"></span>[`ww list`](reference/cli/devices.md#ww-list) | List connected devices implementing a WireWeaver API, without opening them |
+| <span id="ww-usb-loopback"></span>[`ww usb-loopback`](reference/cli/usb_loopback.md) | Test the link to a device: round trips, then host → device and device → host speed |
+| <span id="ww-api"></span>[`ww api`](reference/cli/api.md) | API-related tools |
+| <span id="ww-introspect"></span>[`ww introspect`](reference/cli/devices.md#ww-introspect) | Print the resource tree of the selected device's API, using its introspection data |
+| <span id="ww-call"></span>[`ww call`](reference/cli/devices.md#ww-call) | Call a method, read a property or write one, from the device's introspection data (TOOL-41) |
+| <span id="ww-explain"></span>[`ww explain`](reference/cli/explain.md) | Which bits of a buffer hold which value: every field with its bits, raw and decoded (TOOL-9) |
+| <span id="ww-observe"></span>[`ww observe`](reference/cli/watching.md#ww-observe) | Observe a trait level's `+observe` properties, from introspection alone (TOOL-11) |
+| <span id="ww-stream"></span>[`ww stream`](reference/cli/watching.md#ww-stream) | Stream a plain, counted or reliable stream, from introspection alone (API-41) |
+| <span id="ww-sync"></span>[`ww sync`](reference/cli/sync.md) | Keep several devices' clocks on the host's UTC and show how well they follow (TOOL-16) |
+| <span id="ww-hub"></span>[`ww hub`](reference/cli/hub.md) | The ww hub: one process per user that holds devices and serves every program (SRV-13) |
+| <span id="ww-info"></span>[`ww info`](reference/cli/info.md) | What the device is: firmware, board, ids, label and last reset, whatever its API and version |
+| <span id="ww-elf"></span>[`ww elf`](reference/cli/files.md#ww-elf) | The ELF directory: firmware ELFs stored by build id, for counters, log and crash decoding |
+| <span id="ww-config"></span>[`ww config`](reference/cli/files.md#ww-config) | Show or save device selection in a project ww.toml |
+| <span id="ww-settings"></span>[`ww settings`](reference/cli/files.md#ww-settings) | Tools around ww_settings::Store, device flash dumps included |
+| <span id="ww-udev"></span>[`ww udev`](reference/cli/files.md#ww-udev) | Print udev rule to the stdout, run 'ww udev --help' for more information |

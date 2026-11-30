@@ -1,0 +1,10 @@
+Print the build id of an ELF, and whether it is in the ELF directory
+
+Usage: ww elf id <PATH>
+
+Arguments:
+  <PATH>
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

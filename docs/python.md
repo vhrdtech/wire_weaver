@@ -4,25 +4,25 @@ level: basic
 
 # Python
 
-The `wire_weaver` Python module talks to any WireWeaver device without generated code. The API tree (traits, [[methods]],
-[[properties]], [[streams]]) is built at runtime from the [[introspection]] data the device sends, or from the [[API crate]] source.
-Values are converted to and from plain Python objects and serialized exactly as the generated Rust [[clients]] do it,
-the module is a thin wrapper around the [[dynamic client]] in `wire_weaver_client`.
+The `wire_weaver` Python module talks to any WireWeaver device without generated code. It builds the API tree, with
+its traits, [[methods]], [[properties]] and [[streams]], at run time. It takes the tree from the [[introspection]]
+data that the device sends, or from the source of the [[API crate]]. The module converts values to and from plain
+Python objects and encodes them exactly as the generated Rust [[clients]] do. It is a thin wrapper around the
+[[dynamic client]] in `wire_weaver_client`.
 
 [From Python](basic/python.md) installs the module and calls a first device with it. This page covers the module
-in full. It is meant for debugging, quick tests and scripts: connect, look at what the device offers, call it. For a
-typed Python package wrapping one specific API, see the `blinky_py` example instead ([Examples](examples/examples.md)),
-it wraps the generated Rust client.
+in full. The module is for debugging, quick tests and scripts: connect, look at what the device offers, call it. A
+typed Python package for one specific API wraps the generated Rust client instead, as the `blinky_py` example does
+([Examples](examples/examples.md)).
 
 Three [[transports]] are built in: [USB](basic/usb.md), [RTT](basic/rtt.md) over a [[debug probe]] (probe-rs) and
-[WebSocket](basic/websocket.md).
-Everything is pure Rust, the wheel needs no system libraries.
+[WebSocket](basic/websocket.md). Everything is pure Rust, so the wheel needs no system libraries.
 
 ## Installation
 
-The wheel is built with [maturin](https://www.maturin.rs), from a checkout of
-[vhrdtech/ww_tools](https://github.com/vhrdtech/ww_tools), which holds the wheel crate `wire_weaver_wheel` (a Rust
-toolchain is needed). This repository holds the library `wire_weaver_py` it wraps:
+[maturin](https://www.maturin.rs) builds the wheel from a checkout of
+[vhrdtech/ww_tools](https://github.com/vhrdtech/ww_tools), which holds the wheel crate `wire_weaver_wheel`. The build
+needs a Rust toolchain. This repository holds the library `wire_weaver_py` that the wheel wraps:
 
 ```sh
 cd wire_weaver_wheel
@@ -33,14 +33,14 @@ uvx maturin develop --release      # or install into the active virtual environm
 `--no-default-features` leaves RTT out for a smaller wheel.
 
 !!! note "Linux permissions"
-    Listing devices works without any setup, but opening one needs read/write access to `/dev/bus/usb/...`,
-    usually granted to your user with a udev rule. See [USB](basic/usb.md#limits).
+    Listing devices works without any setup. Opening one needs read and write access to `/dev/bus/usb/...`, which a
+    udev rule usually grants to your user. See [USB](basic/usb.md#limits).
 
 ## Interactive console
 
-From the root of the vhrdtech/ww_tools checkout, `just py` builds the module into `wire_weaver_wheel/.venv` (only when Rust sources changed)
-and opens a Python prompt with `ww` imported and the device connected as `dev`, if exactly one is found or a filter
-is given:
+From the root of the vhrdtech/ww_tools checkout, `just py` builds the module into `wire_weaver_wheel/.venv` when its
+Rust sources changed. It then opens a Python prompt with `ww` imported. When it finds exactly one device, or a filter
+picks one, the prompt has it connected as `dev`:
 
 ```sh
 just py                                        # the only connected USB device
@@ -50,7 +50,7 @@ just py --api examples/blinky_api              # API from source: device without
 just py --help
 ```
 
-Relative paths are resolved from the directory `just` was run in.
+`just py` resolves relative paths from the directory that you ran `just` in.
 
 ## Connecting
 
@@ -65,7 +65,8 @@ dev                                            # resource tree with signatures a
 dev.disconnect()                               # or `with ww.connect(...) as dev:`
 ```
 
-`connect()` takes keyword arguments only. A USB device is used unless `rtt`, `websocket_url` or `hub_device` is given; all given filters must match:
+`connect()` takes keyword arguments only. It connects to a USB device unless you give `rtt`, `websocket_url` or
+`hub_device`. Every filter that you give must match:
 
 | Argument                                      | Selects                                                                  |
 |-----------------------------------------------|--------------------------------------------------------------------------|
@@ -81,21 +82,21 @@ dev.disconnect()                               # or `with ww.connect(...) as dev
 | `timeout`                                     | default request timeout in seconds                                       |
 | `api`                                         | API from [`load_api()`](advanced/python_offline.md#loading-an-api-from-its-source), for a device with introspection disabled |
 
-The [[introspection]] data is cached in `~/.wire_weaver/`, so reconnecting to a device with the same API is quick.
-Definitions the device leaves out are put back from the [[snapshots]], or from the
-[definition cache](nomicon/model_cache.md) for a device built from another revision of an
-unpublished crate, so its values decode without `load_api`.
-Without `rtt_elf`, RTT attaching scans the target RAM for the control block, see [RTT](basic/rtt.md#connecting).
+The module caches the [[introspection]] data in `~/.wire_weaver/`, so reconnecting to a device with the same API is
+quick. It puts the definitions that the device leaves out back from the [[snapshots]]. For a device built from
+another revision of an unpublished crate, it takes them from the [definition cache](nomicon/model_cache.md). Either
+way, the device's values decode without `load_api`. Without `rtt_elf`, attaching over RTT scans the target's RAM for
+the control block, as [RTT](basic/rtt.md#connecting) explains.
 
-`connect()` goes through the ww [[hub]] when it already holds the device or `WW_HUB`/the open counter say so, the
-wheel's `python -m wire_weaver.hub` serving it when no other one is found; `wire_weaver.hub()` is a [[client]] of the
-hub itself. A notebook kernel restart then reconnects in no time with the device still open — see
-[Python and notebooks](advanced/hub_python.md).
+`connect()` goes through the ww [[hub]] when the hub already holds the device, or when `WW_HUB` or the open counter
+say so. When no hub runs, the wheel's `python -m wire_weaver.hub` serves the device. `wire_weaver.hub()` is a
+[[client]] of the hub itself. A notebook kernel restart then reconnects at once, with the device still open, as
+[Python and notebooks](advanced/hub_python.md) explains.
 
 ## Using the API
 
-[[Resources]] are attributes, their `repr()` shows the tree with signatures and the first doc line, and `dir()` lists
-them for tab completion. For the `Dynamic` trait from `tests/dynamic_api`:
+Each [[resource]] is an attribute. Its `repr()` shows the tree with signatures and the first doc line, and `dir()`
+lists the resources for tab completion. For the `Dynamic` trait from `tests/dynamic_api`:
 
 ```python
 >>> dev
@@ -132,10 +133,11 @@ with dev.commands as sink:             # stream to the device (sink): open(), se
     sink.send({"Move": {"x": 1, "y": 2}})
 ```
 
-Every resource also has `doc` (its doc comment), `path` (e.g. `channel[2].gain`) and, except traits, `signature`.
-Use `dev["name"]` for a resource named like one of the `Device` attributes (`api`, `info`, `disconnect`).
+Every resource also has `doc`, its doc comment, and `path`, such as `channel[2].gain`. Every resource but a trait
+has `signature` too. Use `dev["name"]` for a resource named like one of the `Device` attributes (`api`, `info`,
+`disconnect`).
 
-Blocking calls release the GIL, and waiting on a [[stream]] can be interrupted with Ctrl+C.
+Blocking calls release the GIL, and Ctrl+C interrupts a wait on a [[stream]].
 
 ### Errors
 
@@ -165,19 +167,27 @@ Blocking calls release the GIL, and waiting on a [[stream]] can be interrupted w
 | `Range`, `RangeInclusive`       | `(start, end)` (`range` with step 1 accepted)                        |
 | `Series<T>`                     | `list` of `T` (any iterable accepted); numpy columns with `decode_columns` (below) |
 
-A `Series<T>` (a [[method]]'s return value, a [[property]], a [[stream]] item) can also be read column by column: the
-`decode_columns(data)` of the method, property or stream gives a `dict` of field path to numpy array over all items
-(numpy is imported then, install it next to `wire_weaver`). Paths join field names with `.`, a variant's fields are
-under its name (`status.Fault.code`), tuple and array elements under their position (`pair.0`), a `Series` of plain
-numbers is under `""`. An enum also gives the variant of each item under its own path, an `Option` is transparent.
-Numbers and bools get their dtype, other leaves (strings, lists, `#[series(opaque)]` fields) are object [[arrays]]. A
-leaf some items don't have (in another variant, or `None`) is a masked array (`numpy.ma`). See
-[`Series<T>`](serdes/series.md#reading-it-without-the-type).
+A `Series<T>` can also be read column by column, whether it is a [[method]]'s return value, a [[property]] or a
+[[stream]] item. The `decode_columns(data)` of the method, property or stream gives a `dict` that maps each field
+path to a numpy array over all items. It imports numpy then, so install numpy next to `wire_weaver`. The paths
+follow these rules:
+
+- A path joins field names with `.`.
+- A variant's fields are under its name (`status.Fault.code`). An enum also gives the variant of each item under its
+  own path.
+- Tuple and array elements are under their position (`pair.0`).
+- A `Series` of plain numbers is under `""`.
+- An `Option` adds no level to the path.
+
+Numbers and bools get their dtype. Other leaves, such as strings, lists and `#[series(opaque)]` fields, are object
+arrays. A leaf that some items don't have, in another variant or as `None`, is a masked array (`numpy.ma`).
+[`Series<T>`](serdes/series.md#reading-it-without-the-type) describes the format.
 
 ## Log files: `wire_weaver.logring`
 
-[logring](https://github.com/vhrdtech/logring)'s Python API is part of the wheel: open a card, ring file, image or
-split file written by a device's ring log and read its [[tracks]], the same API as the `logring` wheel and `ww logring`.
+The Python API of [logring](https://github.com/vhrdtech/logring) is part of the wheel. It opens a card, a ring file,
+an image or a split file that a device's ring log wrote, and reads its [[tracks]]. It is the same API as the
+`logring` wheel and `ww logring`.
 
 ```python
 from wire_weaver import logring
@@ -194,3 +204,6 @@ log.track("sensor_0").to_pandas()
 - [API from source, offline use](advanced/python_offline.md#loading-an-api-from-its-source): a device without [[introspection]],
   encoding and decoding without a device
 - [Not supported yet](advanced/python_offline.md#not-supported-yet)
+
+The Basic part goes on with [Numbers that know their unit](basic/units.md), which gives the numbers of an API their
+units.

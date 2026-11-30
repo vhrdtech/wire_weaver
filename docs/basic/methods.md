@@ -32,9 +32,8 @@ switch the LED ignores the answer. A host that wants to restore the LED later ke
 [Numbers that know their unit](../std_library/ww_si.md) explains these types; for now, `.get()` gives the plain
 `u32` back.
 
-A method takes any number of arguments, and each can be any type the [[wire format]] carries: numbers, `bool`,
-strings, lists, `Option`, and your own structs and enums, as [Your data on the wire](../serdes/shrink_wrap.md)
-shows. A method that can fail returns `Result<T, E>`, as [Errors](errors.md) explains.
+A method takes any number of arguments. Each can be any type the [[wire format]] carries: numbers, `bool`, strings,
+lists, `Option`, and your own structs and enums, as [Your types on the wire](types_on_the_wire.md) shows. A method that can fail returns `Result<T, E>`, as [Errors](errors.md) explains.
 
 ## The handlers
 
@@ -83,7 +82,7 @@ their answers:
 --8<-- "examples/blinky/examples/host.rs:methods"
 ```
 
-`.call().await` returns a `Result`. The `Ok` value is the method's return value; an `Err` means that the call did
+`.call().await` returns a `Result`. The `Ok` value is the method's return value. An `Err` means that the call did
 not go through, because the link failed or the device did not answer in time. `?` passes that error on.
 
 Run the program while the [[simulated device]] runs:

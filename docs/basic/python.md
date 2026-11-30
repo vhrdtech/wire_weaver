@@ -98,6 +98,6 @@ keep working together. [Changing your API](changing_your_api.md) explains them.
 - [Python](../python.md) covers the module in full: the values of every type, [[properties]], [[streams]], errors and the
   interactive console.
 - [`examples/blinky_py/README.md`] wraps the generated Rust [[client]] in a typed Python module instead, for a package with
-  [[fixed]] signatures and editor completion.
+  fixed signatures and editor completion.
 - [What an API can have](../api/overview.md) shows the items beyond [[methods]]: properties, streams, [[sinks]] and
   nested traits.

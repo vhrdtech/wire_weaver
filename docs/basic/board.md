@@ -5,7 +5,7 @@ level: basic
 # On a real board
 
 This chapter runs blinky on a microcontroller. The board is a Nucleo G0B1RE, a development board with an STM32G0B1RE
-from ST: an Arm Cortex-M0+ with 512 KiB of flash and 144 KiB of RAM. The firmware serves the same API as the
+from ST. The chip is an Arm Cortex-M0+ with 512 KiB of flash and 144 KiB of RAM. The firmware serves the same API as the
 [[simulated device]] over USB, with the same [[handlers]]. Only the LED and the [[transport]] change. If you have a Raspberry Pi
 Pico 2 instead, read [On a Pico 2](pico2.md).
 
@@ -19,17 +19,18 @@ Pico 2 instead, read [On a Pico 2](pico2.md).
 
 ## Wiring
 
-The STM32G0B1's USB pins are PA11 (D-) and PA12 (D+). The Nucleo brings every pin of the chip out to its two ST
-morpho headers, CN7 and CN10; the pinout figure of the board's user manual, UM2324, shows where PA11 and PA12 are.
-Connect the breakout's D-, D+ and GND to them, and leave its 5 V unconnected: the ST-LINK cable powers the board.
+The STM32G0B1's USB pins are `PA11` (D-) and `PA12` (D+). The Nucleo brings every pin of the chip out to its two ST
+morpho headers, `CN7` and `CN10`. The pinout figure of the board's user manual, UM2324, shows where `PA11` and
+`PA12` are.
+Connect the breakout's D-, D+ and `GND` to them, and leave its 5 V unconnected: the ST-LINK cable powers the board.
 
 <figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/nucleo_usb.svg"
-<figcaption>Two cables to the PC. The ST-LINK flashes and powers the board; the USB breakout on PA11 and PA12 carries
+<figcaption>Two cables to the PC. The ST-LINK flashes and powers the board; the USB breakout on <code>PA11</code> and <code>PA12</code> carries
 WireWeaver.</figcaption>
 </figure>
 
-The green user LED LD4 is on PA5. The firmware drives it, so you see each call.
+The green user LED `LD4` is on `PA5`. The firmware drives it, so you see each call.
 
 ## The firmware
 
@@ -40,7 +41,7 @@ board's LED, starts USB, and runs the same `serve` loop as the [[simulated devic
 --8<-- "examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs:led"
 ```
 
-`BoardLed` implements the `Led` trait of `blinky_device` on the pin PA5. The simulated device printed a line here;
+`BoardLed` implements the `Led` trait of `blinky_device` on the pin `PA5`. The simulated device printed a line here;
 the firmware sets the pin.
 
 A microcontroller has no heap to put the device in, and its stack is small. So the firmware keeps the LED and the
@@ -96,7 +97,7 @@ configuration, which looks for the vendor and product IDs of blinky's firmware:
 cargo run -p blinky --example blinky_host -- --usb
 ```
 
-LD4 flashes on, off and on again, and the program prints the same lines as against the [[simulated device]]. Only
+`LD4` flashes on, off and on again, and the program prints the same lines as against the [[simulated device]]. Only
 the count differs: the board counts its own blinks since it started.
 
 The command line tool reaches the board too, with no address at all: with one WireWeaver device on USB, it uses
@@ -122,8 +123,8 @@ resets the chip, so the device comes back on USB:
 ```
 
 The record sits in RAM that the startup code leaves alone, so it survives the reset but not a power cut. At the next
-start, the first lines of the log say why the chip reset, how many times it booted since power-on, and what the
-crash left: its uptime, its text and the registers. This log is from a build with a deliberate fault 3 s after boot:
+start, the first lines of the log say why the chip reset and how many times it booted since power-on. They also show
+what the crash left: its uptime, its text and the registers. This log is from a build with a deliberate fault 3 s after boot:
 
 ```text
 --8<-- "docs/generated/blinky/board/nucleo_g0b1re_crash.txt"

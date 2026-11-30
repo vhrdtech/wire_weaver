@@ -68,8 +68,8 @@ The first line is the trait, with the [[API crate]] and its version. Each item f
 its signature and its doc comment. The number is the item's place in the trait, which a [[request]] uses to name it.
 `[item]` after `blinks`' return type is the unit of the count.
 
-The last lines sum the description up: how many items and types it has, how big it is in full, and how many bytes
-the device sent for it. `crates` names the crates its types come from. `api hash` is the hash that `ww list`
+The last lines sum the description up. They say how many items and types it has, how big it is in full, and how many
+bytes the device sent for it. `crates` names the crates its types come from. `api hash` is the hash that `ww list`
 shows. `-d` leaves the doc comments out, as in the board's transcript.
 
 ## Calling a method

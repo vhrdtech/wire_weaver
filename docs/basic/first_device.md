@@ -27,7 +27,7 @@ simulated device in <code>blinky</code> and the board's firmware.</figcaption>
 ## The API trait
 
 An [[API trait]] lists what a device offers. Blinky offers four [[methods]]: calls that the host makes and the
-device answers. Here is the whole trait, from [`examples/blinky_api/src/lib.rs`]:
+device answers. The whole trait is in [`examples/blinky_api/src/lib.rs`]:
 
 ```rust
 --8<-- "examples/blinky_api/src/lib.rs:root"
@@ -38,8 +38,8 @@ without `self`. This chapter uses `led_on` and `led_off`, which take nothing and
 [Methods](methods.md), explains `set_led` and `blinks`.
 
 The doc comments are part of the API. They travel to the host with it, so the command line tool and Python show
-them. `#[effect(actuate)]` says that a call changes something in the physical world; [[effect]] marks like this one
-tell tools what a call does, and a later chapter covers them.
+them. `#[effect(actuate)]` says that a call changes something in the physical world. Such an [[effect]] tells tools
+what a call does, and [What a call does](effects.md) covers them.
 
 The trait sits in an [[API crate]] of its own. The device and every host depend on it, so it builds for `no_std`
 and depends only on `ww_api`, the crate with WireWeaver's derive macros and attributes. Its
@@ -132,8 +132,8 @@ which adds the functions that connect:
 --8<-- "examples/blinky/src/lib.rs:client"
 ```
 
-`default_config` names the device the client looks for when it gets no other address: a USB device with the vendor
-and product IDs that blinky's firmware uses. The host program in [`examples/blinky/examples/host.rs`] connects to
+`default_config` names the device that the client looks for when it gets no other address. It is a USB device with
+the vendor and product IDs that blinky's firmware uses. The host program in [`examples/blinky/examples/host.rs`] connects to
 the [[simulated device]] instead, at its WebSocket address:
 
 ```rust

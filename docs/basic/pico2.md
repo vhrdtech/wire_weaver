@@ -4,8 +4,8 @@ level: basic
 
 # On a Pico 2
 
-This page runs blinky on a Raspberry Pi Pico 2, a development board with an RP2350, the microcontroller of Raspberry
-Pi: two Arm Cortex-M33 cores, 520 KiB of RAM and 4 MiB of flash. It is the second board of [On a real board](board.md),
+This page runs blinky on a Raspberry Pi Pico 2, a development board with an RP2350. The RP2350 is the
+microcontroller of Raspberry Pi, with two Arm Cortex-M33 cores, 520 KiB of RAM and 4 MiB of flash. It is the second board of [On a real board](board.md),
 which does the same on a Nucleo G0B1RE. The firmware serves the same API as the [[simulated device]] over USB, with the
 same [[handlers]]. Only the LED and the USB driver change.
 
@@ -20,8 +20,8 @@ same [[handlers]]. Only the LED and the USB driver change.
 
 ## Wiring
 
-The Pico 2 has a three-pin debug header at the short edge opposite its USB connector. Connect the probe's SWCLK,
-SWDIO and GND to it. SWD, the Serial Wire Debug protocol, is how the probe talks to the chip. The probe does not
+The Pico 2 has a three-pin debug header at the short edge opposite its USB connector. Connect the probe's `SWCLK`,
+`SWDIO` and `GND` to it. SWD, the Serial Wire Debug protocol, is how the probe talks to the chip. The probe does not
 power the board: the USB cable does.
 
 <figure class="vz-figure" markdown="0">

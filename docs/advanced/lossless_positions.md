@@ -5,7 +5,7 @@ level: advanced
 # Positions, gaps and cursors
 
 A [[counted stream]] tells the host what it missed by numbering what it sends. This page explains the numbers: units
-and positions, the gaps the host finds between them, and the cursor a host keeps to continue later. [[Reliable streams]]
+and positions, the [[gaps]] the host finds between them, and the [[cursor]] a host keeps to continue later. [[Reliable streams]]
 number their items the same way, so everything here holds for them too.
 
 ## Units and positions
@@ -19,7 +19,7 @@ carries the position of its first unit and its number of units, so the next item
 units. A position is a `u64`, and the wire carries only the bytes it needs.
 
 Counting units rather than items keeps every position exact. A protocol decoder can say "the frame starts at byte
-4711 of this capture". When the device drops raw data before it ever became an item, the gap still says how much is
+4711 of this capture". When the device drops raw data before it ever became an item, the [[gap]] still says how much is
 missing.
 
 ## Gaps
@@ -30,7 +30,7 @@ reports a [[gap]]: where it starts, how many units it spans, and its cause.
 - **Device**: the device dropped the units. Its buffer overflowed, a [[reliable stream]]'s store was full, or no host had
   the [[stream]] open. The device counts such units and sends the count in front of its next item, so the host knows the
   gap is the device's.
-- **Link**: the units went out, and never arrived. This happens on a medium that loses [[datagrams]], such as UDP. A
+- **Link**: the units went out, and never arrived. This happens on a [[medium]] that loses [[datagrams]], such as UDP. A
   reliable stream gets them sent again; a [[counted stream]] only reports them.
 - **Store**: a reliable stream's store no longer had them for a resume.
 - **Host**: the host's queue for the stream was full, because the program didn't read.
@@ -58,16 +58,16 @@ The host saw these [[events]]:
 --8<-- "docs/generated/capture/positions.txt"
 ```
 
-The first gap is the lost datagram. The edges after it start at 7, not at 3, and nothing in front of them explains
-the jump, so the host reports 4 units lost on the link. The second gap is the device's. Four edges were over the
+The first [[gap]] is the lost datagram. The edges after it start at 7, not at 3, and nothing in front of them
+explains the jump. The host therefore reports 4 units lost on the link. The second gap is the device's. Four edges were over the
 burst limit, and four more came while no host had the stream open. The device counted all eight, and its first item
 after the resume said so.
 
 ## Sessions and cursors
 
 A [[stream session]] is one run of it with one meaning of its positions. Positions start at 0 when
-the session starts, and the device numbers each session. A session starts when a host opens the [[stream]], and ends
-when the stream is opened again: the units may mean something else now, here a new sample rate. It doesn't end when
+the session starts, and the device numbers each session. A session starts when a host opens the [[stream]]. It ends
+when a host opens the stream again, because the units may mean something else now, here a new sample rate. It doesn't end when
 the link goes down.
 
 A [[cursor]] is a session and a position in it: everything before the position was received. A host that saves data
@@ -76,10 +76,11 @@ which [Resuming a stream](lossless_resume.md) shows. A cursor of a session that 
 session instead, and the host is told.
 
 The device keeps counting while the host is away. A [[counted stream]] keeps nothing, so after a resume its first item
-reports what the host missed as a gap, as in the run above. A [[reliable stream]] sends those items from its store.
+reports what the host missed as a [[gap]], as in the run above. A [[reliable stream]] sends those items from its store.
 
 ## Where to go next
 
 - [The device side](lossless_device.md) shows the state that does this numbering on the device.
-- [Where stream data gets lost](../nomicon/stream_loss.md) explains where on the way data goes, per transport, and
-  [timestamps of stream events](../nomicon/stream_timestamps.md) the device's times in each item's [[head]].
+- [Where stream data gets lost](../nomicon/stream_loss.md) explains where on the way data goes, per [[transport]].
+  [Timestamps of stream events](../nomicon/stream_timestamps.md) explains the device's times in each item's
+  [[head]].

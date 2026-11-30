@@ -4,11 +4,11 @@ level: advanced
 
 # Sampling in an interrupt
 
-A power converter computes its inductor current and its voltages once per switching period, in an interrupt that
-runs hundreds of thousands of times a second. `sample(t, values)` from [Every sample](every_sample.md) takes the
-whole row as one value: the interrupt first builds the row on its stack, and the sampler then copies it into the
-batch. For a level sampled in an interrupt, [[observe cells]] avoid that copy. The interrupt writes each value into
-a ring of atomics where it computes it, and `poll_properties` reads the ring later, in the [[event]] loop.
+A power converter computes its inductor current and its voltages once per switching period. It does so in an
+interrupt that runs hundreds of thousands of times a second. `sample(t, values)` from [Every sample](every_sample.md)
+takes the whole row as one value. The interrupt first builds the row on its stack, and the sampler then copies it into
+the [[batch]]. For a level sampled in an interrupt, [[observe cells]] avoid that copy. The interrupt writes each value
+into a ring of atomics where it computes it, and `poll_properties` reads the ring later, in the event loop.
 
 The API and the wire don't change. Cells are the firmware's choice per level, and a host can't tell which one a
 device uses. This chapter shows the cells of a buck converter's power stage, and then a firmware that takes no
@@ -24,19 +24,19 @@ each step costs on a Cortex-M3, a Cortex-M4F and an STM32H725.
 
 ## Choosing cells
 
-`observe_cells` in the `ww_codegen!` call names the levels that use cells, by their field name in `ObserveState`:
-`root` for the root level, `root_foc` for the motor demo's `foc`. Several names are separated by commas.
+`observe_cells` in the `ww_codegen!` call names the levels that use cells, by their field name in `ObserveState`.
+The root level is `root`, and the motor demo's `foc` is `root_foc`. Several names are separated by commas.
 
 ```rust
 --8<-- "examples_mcu/mcu_qemu/src/high_rate.rs:codegen"
 ```
 
-`observe_batch` sets the rows of a batch and `observe_outbox` the bytes of the level's outbox, as for a level without
+`observe_batch` sets the rows of a [[batch]] and `observe_outbox` the bytes of the level's outbox, as for a level without
 cells.
 
 ## On a microcontroller
 
-The cells, the batches and the [[observe]] state are big: a few kilobytes each. On a microcontroller they live in
+The cells, the [[batches]] and the [[observe]] state are big: a few kilobytes each. On a microcontroller they live in
 `static`s, built in place. The cells' type has a `const fn new`, so it is a plain `static`. The batches and the state
 are built into `StaticCell`s:
 
@@ -52,7 +52,7 @@ cells' reader goes into the batches, and the cells' writer to the interrupt:
 ```
 
 Never build the state by value with `new` and move it into place on a microcontroller. Building it on the stack
-takes a frame of a few times its size: 31.6 KB for the motor demo's `foc` level, more than a small part has. The
+needs a few times its size in stack: 31.6 KB for the motor demo's `foc` level. That is more than a small part has. The
 `init` functions take 8 bytes of stack at `opt-level = 3` and 72 bytes at `"z"` for the same level on a Cortex-M4F.
 
 ## Writing a row
@@ -76,7 +76,7 @@ second writer can exist. Dropping it gives it back.
 
 ## Reading the ring
 
-Each `poll_properties` copies the rows committed since the last one into a staging batch: the time and the columns
+Each `poll_properties` copies the rows committed since the last one into a staging [[batch]]: the time and the columns
 of the [[observed]] [[properties]] only. It then encodes and sends the batch as the sampler's batches are sent, with the
 same bytes on the wire.
 
@@ -94,15 +94,15 @@ and the `ww_codegen!` argument.
 
 ## What cells cost
 
-On an STM32H725 at 540 MHz, measured with the cycle counter on the motor demo's 21 `foc` values, a row through cells
-takes fewer cycles and much less stack than a row through `sample()`:
+The table shows the motor demo's 21 `foc` values, measured with the cycle counter on an STM32H725 at 540 MHz. A row
+through cells takes fewer cycles and much less stack than a row through `sample()`:
 
 | A row of 21 values, observed | `opt-level = "z"` | `opt-level = 3` | Stack |
 |---|---|---|---|
 | `sample()` | 412 cycles | 419 cycles | 108-116 B |
 | cells | 354 cycles | 328 cycles | 44-52 B |
 
-The copy moves into `poll_properties`, so the total CPU is about the same. What the interrupt saves, the [[event]] loop
+The copy moves into `poll_properties`, so the total CPU is about the same. What the interrupt saves, the event loop
 spends copying the ring: about 440 cycles a row at `opt-level = 3` with all 21 values [[observed]]. Both send the same
 bytes and take the same RAM, 8 656 bytes for this level. [Inside
 batching](batching_inside.md#observe-cells-measured) has the full table.
@@ -117,13 +117,13 @@ because they are an optional feature of the product, leaves them out with `obser
 --8<-- "examples_mcu/mcu_qemu/src/bin/flash_batched_no_samples.rs:no_samples"
 ```
 
-The batches, the samplers, the outboxes and the scratch are then not generated. `ObserveState` and `poll_properties`
+The [[batches]], the samplers, the outboxes and the scratch are then not generated. `ObserveState` and `poll_properties`
 are those of an API without `+batched` [[properties]], so no batch or `Series` encoder is linked. On a Cortex-M0+ at
 `opt-level = "z"` this saves about 20 KB of flash on a level of four properties, as [the flash
 budget](../nomicon/flash_left_out.md#no-samples-no-encoder-srv-56) measures. `observe_batch`, `observe_outbox` and
 `observe_cells` size batches that no longer exist, so each is a compile error next to it.
 
-Everything a host sees of the API stays the same: the [[introspection]] data, the API hash and the snapshot. The other
+Everything a host sees of the API stays the same: the [[introspection]] data, the API hash and the [[snapshot]]. The other
 modes send `One` values, byte for byte what a firmware with samples sends. A [[request]] for `Samples` mode is refused for
 that property with `ModeNotSupported`, and the rest of the request applies.
 
@@ -138,4 +138,4 @@ client, so an attribute there would change the API for a choice one firmware mak
 ## Where to go next
 
 - [Inside batching](batching_inside.md): sealing, the store, and the measured cost per sample on a microcontroller.
-- [Batching streams](batched_streams.md): the same batches for a stream.
+- [Batching streams](batched_streams.md): the same [[batches]] for a [[stream]].

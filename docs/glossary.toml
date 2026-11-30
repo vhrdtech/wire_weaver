@@ -45,6 +45,12 @@ short = "The wait between two connection attempts, doubled after each failure up
 chapter = "../basic/connection_loss/"
 
 [[term]]
+name = "batcher"
+forms = ["batchers"]
+short = "The device-side part of a batched stream or level that collects items into two stores and seals a batch for the event loop to encode."
+chapter = "../advanced/batching_inside/"
+
+[[term]]
 name = "borrowed"
 short = "A type whose values point into the buffer they were read from, so reading copies nothing; its owned twin copies the data out."
 chapter = "../basic/borrowed_and_owned/"
@@ -279,6 +285,12 @@ short = "One connection between a host and a device over the link layer, from th
 chapter = "../advanced/link_sessions/"
 
 [[term]]
+name = "live run"
+forms = ["live runs"]
+short = "The items of a resumed reliable stream from the newest one the device has on; they arrive beside the backfill."
+chapter = "../advanced/lossless_resume/"
+
+[[term]]
 name = "manifest"
 forms = ["manifests"]
 short = "The list of chunks that a device holds, with their hashes; a host plans a delta update against it."
@@ -428,6 +440,18 @@ name = "flash word"
 forms = ["flash words"]
 short = "The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash."
 chapter = "../advanced/settings_records/"
+
+[[term]]
+name = "stream function"
+forms = ["stream functions"]
+short = "A trait `fn` with a `#[stream(..)]` attribute: a stream the host opens with arguments, which the device answers with a result."
+chapter = "../api/streams/"
+
+[[term]]
+name = "token bucket"
+forms = ["token buckets"]
+short = "A store of bytes per observed level that fills at the level's budget; an update goes out only when the bucket holds its bytes."
+chapter = "../advanced/observe_budget/"
 
 [[term]]
 name = "uncorrectable ECC error"

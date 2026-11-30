@@ -5,12 +5,12 @@ level: advanced
 # Observing a whole level
 
 [Watching a value](../basic/observing.md) [[observed]] one [[property]] of the thermometer, which changes a few times a
-minute. A motor controller is a different case. It has about fifty values, and they change at three rates: the
+minute. A motor controller is a different case. It has about fifty values, and they change at three rates. The
 current loop runs 25 000 times a second, the speed loop 1 000 times, and the counters 50 times. A host that plots
 the currents wants some values every millisecond, while a dashboard wants the counters ten times a second.
 
-This chapter observes such a device. It shows how a host asks for many values at their own rates in one [[request]],
-what the device sends back, and what that costs on the link. The next chapters cover the
+This chapter observes such a device. It shows how a host asks for many values at their own rates in one [[request]].
+It also shows what the device sends back, and what that costs on the link. The next chapters cover the
 [budget](observe_budget.md) that keeps the updates within what the link carries, [the device's
 side](observe_device.md), and [arrays](observe_arrays.md).
 
@@ -27,7 +27,7 @@ cargo nextest run -p motor_demo book_output_tiers
 
 An [[observe]] [[request]] names a [[trait level]], not a single property. A trait level is the root trait of the API, or
 one trait nested in it with `ww_impl!`. The host picks an [[observe mode]] for each `+observe` property of the
-level, and the device then sends one update per level whenever any of those [[properties]] is due.
+level. The device then sends one update per level whenever any of those [[properties]] is due.
 
 The motor controller puts its values into one trait per rate, so each rate is one level:
 
@@ -116,8 +116,14 @@ reads it without waiting for an update, which suits a display that redraws at it
 
 A program may [[observe]] one level from several places: a plot in one task, a logger in another. Each [[observer]] asks
 for its own modes, and the host merges them into one [[request]] to the device. The merge takes the shortest period
-and the biggest budget any observer asked for. The host sends the merged request again when an observer comes,
-changes its modes with `configure(cfg)`, or goes, and it turns the level off when the last observer is gone.
+and the biggest budget any observer asked for. The host sends the merged request again whenever the set of observers
+changes:
+
+- an observer comes;
+- an observer changes its modes with `configure(cfg)`;
+- an observer goes.
+
+When the last observer is gone, the host turns the level off.
 
 Every observer of a level receives every update of it, so an observer may get a [[property]] more often than it asked
 for. A property observer, from `observe_<name>(mode)` as in Basic, receives only the updates that carry its
@@ -135,7 +141,7 @@ A device whose API predates observing, built with `ww_client_server` older than 
 
 ## From the command line and Python
 
-`ww observe PATH` observes a level of any device it reaches, from the device's [[introspection]] data, without
+`ww observe PATH` [[observes]] a level of any device it reaches, from the device's [[introspection]] data, without
 generated code. `--rate MS` asks for every [[property]] periodically; without it, every property is sent on change. It
 prints one line per update, with the updates per second and the bytes per second on the link. The Python module
 observes a level the same way, as [Observing from Python](python_observing.md) shows. Both share one device
@@ -155,7 +161,7 @@ The data is a [`sparse` struct](../serdes/sparse.md): a header of presence
 bits, then the present values in declaration order.
 
 A `bool` takes one bit, but a value of a byte or more starts on a byte. A `bool` between two currents therefore
-costs a byte of padding. Declare the `bool` [[properties]] of a level next to each other, so that their bits share a
+costs a byte of [[padding]]. Declare the `bool` [[properties]] of a level next to each other, so that their bits share a
 byte.
 
 ## Where to go next

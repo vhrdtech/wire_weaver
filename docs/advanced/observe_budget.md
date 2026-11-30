@@ -4,8 +4,8 @@ level: advanced
 
 # Budgets and missed updates
 
-A host can ask for more than a link carries. The 21 values of the motor demo's current loop, every millisecond, take
-about 150 kB/s: more than a UART at 921 600 baud carries, which is about 92 kB/s. The device therefore gives every [[observed]] level an
+A host can ask for more than a link carries. The 21 values of the motor demo's current loop take about 150 kB/s
+when sent every millisecond. A UART at 921 600 baud carries only about 92 kB/s. The device therefore gives every [[observed]] level an
 [[observe budget]]: the bytes per second its updates may take. This chapter shows what the device grants, how it
 keeps a level within its budget, and how a host learns what did not fit.
 
@@ -49,28 +49,31 @@ The [[observers]]' `granted()` show what the device applied:
 --8<-- "docs/generated/motor_demo/granted.txt"
 ```
 
-The period was raised to 40 µs and the budget lowered to `max_level_budget`. `fault`, [[property]] 11 of `Telemetry`,
-was refused with `ModeNotSupported`, and the rest of the request still applies. An entry is refused when its index is
-not a property of the level, when the property has no `+observe`, when its mode is unknown to the device or not
-supported, or when the request lists it twice.
+The device raised the period to 40 µs and lowered the budget to `max_level_budget`. It refused `fault`,
+[[property]] 11 of `Telemetry`, with `ModeNotSupported`, and the rest of the request still applies. The device refuses an entry when:
+
+- its index is not a property of the level;
+- the property has no `+observe`;
+- its mode is unknown to the device or not supported;
+- the request lists it twice.
 
 A request that can't be decoded at all changes nothing and fails with an error. So does one with more than 16
 refused entries. A device without any `+observe` property answers every [[observe]] request with `BadPath`.
 
 ## How a level keeps to its budget
 
-Each level has a token bucket: a store of bytes that fills at the level's budget, up to a tenth of a second of it
-and at least 64 bytes. An update may go out only when the bucket holds its bytes, and sending it takes them out.
+Each level has a [[token bucket]]: a store of bytes that fills at the level's budget. It holds up to a tenth of a second
+of the budget, and at least 64 bytes. An update may go out only when the bucket holds its bytes, and sending it takes them out.
 A level can therefore send a short burst, but over a second it never sends more than its budget.
 
-When several [[properties]] are due, the device takes them earliest deadline first: the property that has waited
-longest goes first, as many as fit the bucket and the message. What is left out keeps its deadline, so it goes
+When several [[properties]] are due, the device takes them earliest deadline first. The property that has waited
+longest goes first, and the device takes as many as fit the bucket and the message. What is left out keeps its deadline, so it goes
 first next time and no property starves.
 
 ## A level short of budget holds
 
 A level whose due [[properties]] don't all fit sends nothing at that moment. It waits until they all fit or its bucket
-is full, and then sends one fuller update. Sending what fits at once would also stay within the budget, but every
+is full, and then sends one fuller update. Sending what fits at once would also stay within the budget. But then every
 update would carry a few values and pay the [[head]] for each few. Holding sends fewer, fuller updates, so more of the
 budget goes into values.
 
@@ -95,8 +98,8 @@ missed send for each whole period it fell behind. An on-change property counts o
 A property held back for less than that is only late, not missed. A device that polls often therefore doesn't
 inflate the count. In the run above, `missed` says how many sends the budget cost each second.
 
-On the host, `Observed::missed` is the count of one update. A plot can mark the gap, and a logger can record it next
-to the values.
+On the host, `Observed::missed` is the count of one update. A plot can mark the missed sends, and a logger can record
+their count next to the values.
 
 ## Timestamps
 
@@ -110,4 +113,4 @@ timestamps, each update is 6 bytes shorter: the motor demo measures the [[head]]
 
 - [The device's side of observing](observe_device.md): the state that holds the buckets and deadlines, and the loop
   that sends.
-- [Every sample](every_sample.md): every value the device takes, in batches, within the same budget.
+- [Every sample](every_sample.md): every value the device takes, in [[batches]], within the same budget.

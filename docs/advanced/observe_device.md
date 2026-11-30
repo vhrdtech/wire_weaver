@@ -5,19 +5,19 @@ level: advanced
 # The device's side of observing
 
 [Watching a value](../basic/observing.md#what-the-device-does) gave the thermometer the three things [[observing]] needs
-on a device: an `ObserveState`, a call to `poll_properties`, and `mark_changed_<name>()` where the device changes a
-value by itself. This chapter looks at each of them more closely: what the state holds, when the device has to wake
-up, and how a value changed in an interrupt or another task reaches [[observers]].
+on a device. They are an `ObserveState`, a call to `poll_properties`, and `mark_changed_<name>()` where the device
+changes a value by itself. This chapter looks at each of them more closely: what the state holds and when the device has to wake up. It also
+shows how a value changed in an interrupt or another task reaches [[observers]].
 
 The chapter uses two devices. The motor controller of [Observing a whole level](observe_levels.md) runs in
-[`examples/motor_demo/src/device.rs`], and the thermometer's [[event]] loop in
+[`examples/motor_demo/src/device.rs`], and the thermometer's event loop in
 [`examples/thermometer_device/src/lib.rs`] shows a device that sleeps between its deadlines.
 
 ## The state
 
 The generated code keeps what hosts [[observe]] in an `ObserveState`, one per [[server]]. It holds a table per [[trait level]]
 with `+observe` [[properties]], sized at compile time by the number of properties. Each entry has the property's mode,
-its deadline and its changed mark, and each level has its token bucket from [Budgets](observe_budget.md).
+its deadline and its changed mark, and each level has its [[token bucket]] from [Budgets](observe_budget.md).
 
 The server hands the state to the generated code through a [[handler]]:
 
@@ -26,13 +26,13 @@ The server hands the state to the generated code through a [[handler]]:
 ```
 
 `ObserveState::new(limits)` builds it with the device's `ObserveLimits`. The motor demo's state also holds the
-batches of its `+batched` properties, which [Every sample](every_sample.md) explains. On a microcontroller the state
+[[batches]] of its `+batched` properties, which [Every sample](every_sample.md) explains. On a microcontroller the state
 belongs in a `static`, built in place with `ObserveState::init`: [Sampling in an
 interrupt](observe_cells.md#on-a-microcontroller) shows how. `ww api scaffold` prints the field and the handler for
 an API.
 
-The table's code is the same for every level, and so is the loop that sends: what the generated code adds per
-property is only reading its value. A firmware therefore carries the observe algorithm once, however many levels its
+The table's code is the same for every level, and so is the loop that sends. The generated code adds per property
+only the read of its value. A firmware therefore carries the observe algorithm once, however many levels its
 API has.
 
 ## Marking changes
@@ -87,9 +87,15 @@ Its loop waits for a [[request]] or that time, whichever comes first:
 tells the two apart. Polling only at these times sends the same updates at the same times as polling every
 microsecond; a test in `ww_stream` checks exactly that.
 
-`next_wake` covers the periodic grid, `min` after a [[property]] was marked, `max` of a heartbeat, a property just
-[[observed]] or left out of the last update, and a level waiting for its bucket to fill. A change made by a [[handler]]
-needs nothing more: the handler runs in the server's task, and the next `next_wake` sees it.
+`next_wake` covers every reason to wake:
+
+- the periodic grid;
+- `min` after a [[property]] was marked, and `max` of a heartbeat;
+- a property just [[observed]] or left out of the last update;
+- a level waiting for its bucket to fill.
+
+A change made by a [[handler]] needs nothing more: the handler runs in the server's task, and the next `next_wake`
+sees it.
 
 ## Changes from another task or an interrupt
 
@@ -135,9 +141,10 @@ stops everything, for example when a new host connects. A host that reconnects a
 
 ## What observing costs a firmware without it
 
-Nothing to speak of. The code that decodes an [[observe]] [[request]] and writes updates is generated only for an API with
-`+observe` [[properties]], and the [[server]] writes each kind of [[event]] it sends in place. On a Cortex-M0+ this took the
-smallest server, one [[method]] and no `+observe`, from 26.3 KB to 14.5 KB of flash at `opt-level = "z"`, as
+Nothing to speak of. Codegen emits the code that decodes an [[observe]] [[request]] and writes updates only for an API
+with `+observe` [[properties]]. The [[server]] writes each kind of [[event]] it sends in place. Take the smallest
+server on a Cortex-M0+, with one [[method]] and no `+observe`, built at `opt-level = "z"`. Leaving that code out
+brings it from 26.3 KB to 14.5 KB of flash, as
 [the flash budget](../nomicon/flash_left_out.md#observe-left-out-srv-54) measures.
 
 ## Where to go next

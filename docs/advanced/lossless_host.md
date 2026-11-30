@@ -6,8 +6,8 @@ level: advanced
 
 The generated [[client]] opens a counted or [[reliable stream]] as it opens a plain one, and returns a
 [`PositionedStream`] instead of a plain [[stream]]'s handle. Its [[events]] carry the positions of the
-[previous page](lossless_positions.md), its gaps say what was lost, and for a reliable stream it decides when the
-device may forget what it sent. This page records a burst and reads the edges with two host programs, run against
+[previous page](lossless_positions.md), and its [[gaps]] say what was lost. For a reliable stream, it also decides
+when the device may forget what it sent. This page records a burst and reads the edges with two host programs, run against
 the simulated analyzer.
 
 ## Opening and receiving
@@ -39,11 +39,11 @@ cargo run -p capture --example capture_record
 ```
 
 The analyzer records at 8 MHz, the nearest rate below the 10 MHz asked for that its 24 MHz clock divides to. The
-blocks are 64 samples apart in position and 8 µs apart in device time, 64 samples at 8 MHz. Each sample reads as a
+blocks are 64 samples apart in position. They are 8 µs apart in device time, 64 samples at 8 MHz. Each sample reads as a
 counter of the samples, so the first byte of each block is its position modulo 256. `Live` is the block's run, which
 matters only for a resume ([Resuming a stream](lossless_resume.md)).
 
-`recv()` returns only the values, without positions, and skips the gaps. It suits a reader that needs the data but
+`recv()` returns only the values, without positions, and skips the [[gaps]]. It suits a reader that needs the data but
 not where it is.
 
 ## Acknowledging
@@ -52,14 +52,14 @@ A [[reliable stream]]'s device keeps each item until the host acknowledges it. B
 item as soon as `recv_event()` or `recv()` hands it to the program. If the program crashes before it saved the item,
 the item is lost although the device had it.
 
-`.ack_mode(AckMode::Explicit)` when opening changes that: an item counts as received only once `ack(pos)` confirms
-everything before `pos`. The record program acknowledges each block after printing it. A [[recorder]] would acknowledge
-after writing it to disk, so that a crash in between loses nothing: the device still has the block, and a resume
+`.ack_mode(AckMode::Explicit)` when opening changes that. An item then counts as received only once `ack(pos)`
+confirms everything before `pos`. The record program acknowledges each block after printing it. A [[recorder]] would acknowledge
+after writing it to disk, so that a crash in between loses nothing. The device still has the block, and a resume
 fetches it.
 
 The client doesn't hold more of a reliable stream than its window, 4 MiB by default and set with `.window(bytes)`.
-When the program doesn't read, the device stops sending and keeps the rest in its store, so the host's memory stays
-bounded while nothing is lost.
+When the program doesn't read, the device stops sending and keeps the rest in its store. The host's memory stays
+limited, and nothing is lost.
 
 ## Where you are, and what happened
 
@@ -93,11 +93,11 @@ A `StreamEvent::Gap` names the position where the loss starts, the units missing
 ```
 
 The 91 edges past the limit still took positions 8 to 98 on the device. The host learns of them with the next item,
-the first edge of the next burst, at position 99. A [[counted stream]] keeps no store, so they can't be fetched again, but
-the program knows exactly which part of the capture is missing.
+the first edge of the next burst, at position 99. A [[counted stream]] keeps no store, so they can't be fetched again.
+Still, the program knows exactly which part of the burst is missing.
 
 A counted stream's host side holds a queue of items the program hasn't read. When it is full, the [[client]] drops what
-comes and reports it as a gap of cause `Host`.
+comes and reports it as a [[gap]] of cause `Host`.
 
 ## More on the handle
 
@@ -109,4 +109,4 @@ comes and reports it as a gap of cause `Host`.
 
 ## Where to go next
 
-[Resuming a stream](lossless_resume.md) opens the recording again from a saved cursor.
+[Resuming a stream](lossless_resume.md) opens the [[stream]] again from a saved [[cursor]].

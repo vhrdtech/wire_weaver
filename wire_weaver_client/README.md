@@ -9,5 +9,8 @@ feature (`usb`, `rtt`,
 `ws`, `udp`, `local_socket`, `in_process`, `hub`), selected by a generated client's `ClientConfig`. There is no
 `no_std` client yet (CLT-14).
 
+API snapshots a device leaves out are looked for on this machine. A fetch from crates.io or the crate's repository,
+with its TLS stack, is the `snapshot_fetch` feature, off by default.
+
 See the [main repo](https://github.com/vhrdtech/wire_weaver) for the full picture and
 [documentation](https://vhrdtech.github.io/wire_weaver) for the step-by-step guide.

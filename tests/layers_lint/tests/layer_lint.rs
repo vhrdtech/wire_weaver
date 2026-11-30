@@ -288,6 +288,56 @@ fn ww_plugin_is_free_of_the_hub() {
     );
 }
 
+/// The names of the crates `package`'s normal dependencies reach on this host, built alone with `features` besides
+/// its defaults: `cargo tree`, since `cargo metadata` unifies features over the whole workspace.
+fn tree_of(root: &Path, package: &str, features: &[&str]) -> BTreeSet<String> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let output = std::process::Command::new(cargo)
+        .current_dir(root)
+        .args(["tree", "--locked", "-p", package, "-e", "normal"])
+        .args(["--prefix", "none", "--format", "{p}"])
+        .args(features.iter().flat_map(|f| ["--features", f]))
+        .output()
+        .expect("running cargo tree");
+    assert!(
+        output.status.success(),
+        "cargo tree -p {package}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| line.split_whitespace().next())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// A client without `snapshot_fetch` builds no HTTP or TLS stack; the host tools of this repository turn it on.
+#[test]
+fn only_snapshot_fetch_brings_tls_into_the_client() {
+    let root = repo_root();
+    let fetch = ["ring", "rustls", "ureq"];
+    let plain = tree_of(&root, "wire_weaver_client", &[]);
+    for heavy in fetch {
+        assert!(
+            !plain.contains(heavy),
+            "wire_weaver_client's default features reach {heavy}"
+        );
+    }
+    let fetching = tree_of(&root, "wire_weaver_client", &["snapshot_fetch"]);
+    for heavy in fetch {
+        assert!(
+            fetching.contains(heavy),
+            "snapshot_fetch doesn't reach {heavy}"
+        );
+    }
+    for tool in ["wire_weaver_cli", "wire_weaver_py", "ww_hub", "ww_plugin"] {
+        assert!(
+            tree_of(&root, tool, &[]).contains("ureq"),
+            "{tool} lost the snapshot fetch"
+        );
+    }
+}
+
 /// `ww_json` is a codec that settings files and MCP servers take without a transport, so its normal dependencies
 /// reach neither the client runtime nor codegen nor the snapshot fetch (`ureq`, `rustls`, `ring`): its quantities come
 /// from `ww_quantity`.

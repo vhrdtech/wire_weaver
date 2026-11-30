@@ -1101,7 +1101,8 @@ impl ClientConfig {
     /// The resolver the connection finds API snapshots through: what the device and this client leave out of their
     /// introspection data, and a crate's wire version for a global trait path (SRV-53). Its cache root
     /// ([Resolver::cache_root]) also keeps the device's introspection data; a resolver without a cache keeps nothing
-    /// on this machine. Default: [Resolver::global], this host's snapshots, cache and fetch.
+    /// on this machine. Default: [Resolver::global], this host's snapshots and cache, and with the `snapshot_fetch`
+    /// feature a fetch.
     pub fn resolver(self, resolver: &'static Resolver) -> Self {
         let mut c = self;
         c.resolver = Some(resolver);

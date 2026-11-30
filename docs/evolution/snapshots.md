@@ -117,7 +117,8 @@ source that has it wins.
    fetched under `CARGO_HOME`. `ww_snapshots` copies a hit into the cache.
 5. **A fetch.** The crate's `.crate` archive from crates.io, else an archive of the GitHub repository
    `~/.wire_weaver/sources.toml` names for the crate. Only hosts fetch; the [[evolution checker]] never does. A miss is
-   remembered for a day.
+   remembered for a day. A program built on `wire_weaver_client` fetches only with its `snapshot_fetch` feature,
+   off by default; `ww`, its plugins built on `ww_plugin`, the hub and Python have it.
 6. **Nothing.** The definition stays skipped. Compatibility checks compare the [[resources]] that use it by
    crate version and signature only, and a value of it is opaque (below).
 

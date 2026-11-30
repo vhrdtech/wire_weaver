@@ -203,7 +203,7 @@ checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 [[package]]
 name = "exact_units"
 version = "0.1.0"
-source = "git+https://github.com/romixlab/exact_units#7383e5273eb345567c0b8f9a89777a7011d30996"
+source = "git+https://github.com/romixlab/exact_units#59fe9c7604097b5825718c9b32f41f14b12aa31f"
 dependencies = [
  "libm",
  "serde",
@@ -530,7 +530,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 [[package]]
 name = "shrink_wrap"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#9958606af611bc26d20b073f685c3da6b2b1faee"
+source = "git+https://github.com/romixlab/shrink_wrap#b29e83bf65c29ef067f848db18734a89ad9e4fd6"
 dependencies = [
  "either",
  "pastey",
@@ -541,7 +541,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap_derive"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#9958606af611bc26d20b073f685c3da6b2b1faee"
+source = "git+https://github.com/romixlab/shrink_wrap#b29e83bf65c29ef067f848db18734a89ad9e4fd6"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -796,7 +796,7 @@ dependencies = [
 [[package]]
 name = "ww_crc"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#b35d6919bb6d54256ecac1db4fef62f984e4cfa8"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "crc",
 ]
@@ -804,7 +804,7 @@ dependencies = [
 [[package]]
 name = "ww_error"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#b35d6919bb6d54256ecac1db4fef62f984e4cfa8"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "shrink_wrap",
  "ww_si",
@@ -821,7 +821,7 @@ dependencies = [
 [[package]]
 name = "ww_global"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#b35d6919bb6d54256ecac1db4fef62f984e4cfa8"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "convert_case",
  "serde_json",
@@ -849,7 +849,7 @@ dependencies = [
 [[package]]
 name = "ww_numeric"
 version = "0.3.0"
-source = "git+https://github.com/vhrdtech/ww_base#b35d6919bb6d54256ecac1db4fef62f984e4cfa8"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "serde",
  "shrink_wrap",
@@ -873,7 +873,7 @@ dependencies = [
 [[package]]
 name = "ww_si"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#b35d6919bb6d54256ecac1db4fef62f984e4cfa8"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "exact_units",
  "shrink_wrap",
@@ -918,7 +918,7 @@ dependencies = [
 [[package]]
 name = "ww_version"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#b35d6919bb6d54256ecac1db4fef62f984e4cfa8"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "hex",
  "semver",

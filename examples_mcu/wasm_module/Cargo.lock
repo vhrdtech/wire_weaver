@@ -400,7 +400,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#9958606af611bc26d20b073f685c3da6b2b1faee"
+source = "git+https://github.com/romixlab/shrink_wrap#b29e83bf65c29ef067f848db18734a89ad9e4fd6"
 dependencies = [
  "either",
  "pastey",
@@ -411,7 +411,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap_derive"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#9958606af611bc26d20b073f685c3da6b2b1faee"
+source = "git+https://github.com/romixlab/shrink_wrap#b29e83bf65c29ef067f848db18734a89ad9e4fd6"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -671,7 +671,7 @@ dependencies = [
 [[package]]
 name = "ww_error"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#ce6476e90b55cd4bd35a43b7923dcb7d4ed2fb49"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "shrink_wrap",
  "ww_si",
@@ -680,7 +680,7 @@ dependencies = [
 [[package]]
 name = "ww_global"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#ce6476e90b55cd4bd35a43b7923dcb7d4ed2fb49"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "convert_case",
  "serde_json",
@@ -697,7 +697,7 @@ dependencies = [
 [[package]]
 name = "ww_numeric"
 version = "0.3.0"
-source = "git+https://github.com/vhrdtech/ww_base#ce6476e90b55cd4bd35a43b7923dcb7d4ed2fb49"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "serde",
  "shrink_wrap",
@@ -721,7 +721,7 @@ dependencies = [
 [[package]]
 name = "ww_si"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#ce6476e90b55cd4bd35a43b7923dcb7d4ed2fb49"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "exact_units",
  "shrink_wrap",
@@ -754,7 +754,7 @@ dependencies = [
 [[package]]
 name = "ww_version"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#ce6476e90b55cd4bd35a43b7923dcb7d4ed2fb49"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "hex",
  "semver",

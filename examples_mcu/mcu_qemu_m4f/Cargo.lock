@@ -285,7 +285,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 [[package]]
 name = "exact_units"
 version = "0.1.0"
-source = "git+https://github.com/romixlab/exact_units#7383e5273eb345567c0b8f9a89777a7011d30996"
+source = "git+https://github.com/romixlab/exact_units#59fe9c7604097b5825718c9b32f41f14b12aa31f"
 dependencies = [
  "defmt",
  "libm",
@@ -628,7 +628,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#9958606af611bc26d20b073f685c3da6b2b1faee"
+source = "git+https://github.com/romixlab/shrink_wrap#b29e83bf65c29ef067f848db18734a89ad9e4fd6"
 dependencies = [
  "defmt",
  "either",
@@ -640,7 +640,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap_derive"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#9958606af611bc26d20b073f685c3da6b2b1faee"
+source = "git+https://github.com/romixlab/shrink_wrap#b29e83bf65c29ef067f848db18734a89ad9e4fd6"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -945,7 +945,7 @@ dependencies = [
 [[package]]
 name = "ww_error"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#b35d6919bb6d54256ecac1db4fef62f984e4cfa8"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "defmt",
  "shrink_wrap",
@@ -955,7 +955,7 @@ dependencies = [
 [[package]]
 name = "ww_global"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#b35d6919bb6d54256ecac1db4fef62f984e4cfa8"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "convert_case",
  "serde_json",
@@ -972,7 +972,7 @@ dependencies = [
 [[package]]
 name = "ww_numeric"
 version = "0.3.0"
-source = "git+https://github.com/vhrdtech/ww_base#b35d6919bb6d54256ecac1db4fef62f984e4cfa8"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "defmt",
  "serde",
@@ -997,7 +997,7 @@ dependencies = [
 [[package]]
 name = "ww_si"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#b35d6919bb6d54256ecac1db4fef62f984e4cfa8"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "defmt",
  "exact_units",
@@ -1043,7 +1043,7 @@ dependencies = [
 [[package]]
 name = "ww_version"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#b35d6919bb6d54256ecac1db4fef62f984e4cfa8"
+source = "git+https://github.com/vhrdtech/ww_base#6d2d385b79408951779955f231b7f63f335a2965"
 dependencies = [
  "defmt",
  "hex",

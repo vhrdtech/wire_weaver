@@ -128,7 +128,7 @@ reason = "work merges into master; the local master branch may lag behind origin
 # Crates with C, assembly or a native library that stay, each with its reason in AGENTS.md ("Native code").
 [lints.no-sys-crates]
 level = "deny"
-allow = ["cc", "io-kit-sys", "pyo3", "pyo3-ffi", "ring", "wasm-bindgen-shared"]
+allow = ["cc", "io-kit-sys", "pyo3", "pyo3-ffi", "wasm-bindgen-shared"]
 reason = "pure-Rust crates only, the listed ones named with their reason in AGENTS.md"
 
 [lints.contract-snapshot]

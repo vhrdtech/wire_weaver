@@ -7,9 +7,10 @@
 //! regular entries named `**/api_snapshots/<plain>.ron` and `**/api_snapshots/superseded/<plain>.ww` under a
 //! directory whose `Cargo.toml` names the crate are kept, each checked ([crate::file], the cache's superseded check).
 //! Nothing from the archive forms a path on disk: what is kept goes into the cache under file names computed from
-//! the checked content. TLS is rustls through `ureq`, no system library. One `info` line names each URL tried; a
-//! fetch that found nothing is remembered in the cache ([cache::mark_missing]) and not tried again for
-//! [FETCH_RETRY_AFTER]. `WW_OFFLINE=1`, or `offline = true` in `sources.toml`, turns the fetch off.
+//! the checked content. TLS is rustls through `ureq` with the pure-Rust RustCrypto provider: no system library, no
+//! C. One `info` line names each URL tried; a fetch that found nothing is remembered in the cache
+//! ([cache::mark_missing]) and not tried again for [FETCH_RETRY_AFTER]. `WW_OFFLINE=1`, or `offline = true` in
+//! `sources.toml`, turns the fetch off.
 
 use crate::cache::{self, Sources};
 use crate::dir::Dir;
@@ -24,8 +25,9 @@ use anyhow::{Context, Result, bail};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::Component;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tracing::{debug, info, warn};
+use ureq::tls::{TlsConfig, TlsProvider};
 use ww_self::ApiBundleOwned;
 use ww_self::definition_cache::{self, Kind};
 use ww_self::signature::Match;
@@ -65,6 +67,12 @@ impl Fetcher {
             .max_redirects(FETCH_REDIRECTS_MAX)
             .http_status_as_error(true)
             .user_agent(concat!("ww_snapshots/", env!("CARGO_PKG_VERSION")))
+            .tls_config(
+                TlsConfig::builder()
+                    .provider(TlsProvider::Rustls)
+                    .unversioned_rustls_crypto_provider(Arc::new(rustls_rustcrypto::provider()))
+                    .build(),
+            )
             .build()
             .new_agent();
         Fetcher {
@@ -546,5 +554,38 @@ mod tests {
         let version = FullVersionOwned::new("dep".into(), VersionOwned::new(0, 1, 0));
         assert!(fetcher.snapshot(&version).is_none());
         assert!(fetcher.tried.locked().is_empty());
+    }
+
+    /// A gzip stream's first two bytes.
+    const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
+
+    #[test]
+    #[ignore = "network: TLS to static.crates.io; run by hand with --run-ignored"]
+    fn a_crate_downloads_from_crates_io() {
+        let fetcher = Fetcher::new(Sources::default(), None);
+        let archive = fetcher
+            .download("https://static.crates.io/crates/ww_version/ww_version-0.1.0.crate")
+            .unwrap()
+            .expect("ww_version 0.1.0 is published");
+        assert_eq!(archive.get(..2), Some(GZIP_MAGIC.as_slice()));
+    }
+
+    #[test]
+    #[ignore = "network: TLS to static.crates.io and GitHub; run by hand with --run-ignored"]
+    fn a_snapshot_fetches_from_github() {
+        let repository = cache::Repository {
+            url: "https://github.com/vhrdtech/ww_base".to_owned(),
+            git_ref: None,
+        };
+        let sources = Sources {
+            offline: false,
+            repositories: [("ww_error".to_owned(), repository)].into(),
+        };
+        let fetcher = Fetcher::new(sources, None);
+        let version = FullVersionOwned::new("ww_error".into(), VersionOwned::new(0, 1, 0));
+        let snapshot = fetcher
+            .snapshot(&version)
+            .expect("ww_base keeps ww_error 0.1.0's snapshot");
+        assert_eq!(snapshot.version(), &version);
     }
 }

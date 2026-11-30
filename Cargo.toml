@@ -140,6 +140,8 @@ rtt-target = { version = "0.6", default-features = false }
 # Cargo's hash of a git URL, the name of its checkout directory (ww_snapshots)
 rustc-stable-hash = { version = "0.1", default-features = false }
 rustix = { version = "1", default-features = false, features = ["std", "termios"] }
+# the pure-Rust crypto provider of rustls for the snapshot fetch (ureq), see the ureq entry
+rustls-rustcrypto = { version = "0.1.0-pre.0", default-features = false, features = ["std", "tls12"] }
 semver = { version = "1.0", default-features = false, features = ["std"] }
 serde = { version = "1.0", default-features = false, features = ["derive"] }
 serde-reflection = { version = "0.7", default-features = false }
@@ -163,8 +165,10 @@ toml_edit = { version = "0.25", default-features = false }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt", "smallvec", "std", "tracing-log"] }
 trybuild = { version = "1", default-features = false }
-# HTTPS for the snapshot fetch, TLS through rustls only (no system TLS); its provider ring is a C and assembly crate, see AGENTS.md
-ureq = { version = "3.5", default-features = false, features = ["rustls"] }
+# HTTPS for the snapshot fetch through rustls with the pure-Rust RustCrypto provider (rustls-rustcrypto), no C: not yet
+# audited, acceptable here since nothing secret crosses this TLS (public crates) and a fetched snapshot is kept only
+# when its shape signature matches what the device sent (EVO-69)
+ureq = { version = "3.5", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 widestring = { version = "1", default-features = false, features = ["std"] }
 windows-sys = { version = "0.61", default-features = false }
 # Avahi over D-Bus (ww_dns_sd avahi): async proxies driven by zbus::block_on on its own runtime

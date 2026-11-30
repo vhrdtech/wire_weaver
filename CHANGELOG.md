@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- The snapshot fetch runs TLS through the pure-Rust RustCrypto provider, no C (`ring` gone); see `ww_snapshots`.
 - Book: the ww_stdlib crate pages and the derive reference include compiled code (DOC-17); see their changelogs.
 - Book Advanced: the hub pages mark their glossary terms and split long sentences (DOC-17); see `docs/advanced/hub_*.md`.
 - Book Introduction and Basic: glossary terms marked, sentences shortened, each page hands over to the next (DOC-17).

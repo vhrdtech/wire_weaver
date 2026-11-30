@@ -141,7 +141,7 @@ Every file read passes the same checks, wherever it came from:
 * A crate or definition name must be a plain identifier before it forms a path.
 
 `ww_snapshots::limits` sets upper limits on sizes and counts. They cover a snapshot file, a fetched archive, the entries
-in it, the files kept from it and the directories a Cargo scan visits. A fetch uses `rustls` only, with timeouts and a
+in it, the files kept from it and the directories a Cargo scan visits. A fetch uses `rustls` only, with the pure-Rust RustCrypto provider (no C), timeouts and a
 redirect limit, and reads the archive in memory. The cache is a per-user directory, read with the same checks as
 anything else.
 

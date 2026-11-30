@@ -24,7 +24,7 @@ the item's units sit in the stream, so a host can tell what it lost. One item, t
 --8<-- "docs/generated/protocol/stream_item_bits.txt"
 ```
 
-The [[stream head|head]] is laid out by hand so its flags share a byte with the length of `pos`:
+The [[head|stream head]] is laid out by hand so its flags share a byte with the length of `pos`:
 
 | Field | Holds |
 |---|---|

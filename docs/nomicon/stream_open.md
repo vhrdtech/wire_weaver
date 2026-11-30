@@ -5,7 +5,7 @@ level: nomicon
 # Opening a stream and its event heads
 
 This page is the wire side of [counted and reliable streams](../advanced/lossless.md). It shows how a [[stream]] opens
-and closes, and how the [[head]] of each [[event]] tells the host where it stands. The messages are types of `ww_client_server`;
+and closes, and how the [[head|stream head]] of each [[event]] tells the host where it stands. The messages are types of `ww_client_server`;
 [Requests and events](wire_request.md) lists them.
 
 ## Opening and closing
@@ -17,7 +17,7 @@ the stream ends on its own.
 
 ## The head
 
-A counted or [[reliable stream]] sends `EventKind::StreamItem` instead of `StreamData`. Its [[head]] says where the [[event]]'s
+A counted or [[reliable stream]] sends `EventKind::StreamItem` instead of `StreamData`. Its [[head|stream head]] says where the [[event]]'s
 units sit in the [[stream session]]:
 
 ```rust
@@ -30,7 +30,7 @@ duplicate.
 
 ## The head's bytes
 
-The [[head]] is laid out by hand, so that its four flags share the first byte with the length of `pos`:
+The [[head|stream head]] is laid out by hand, so that its four flags share the first byte with the length of `pos`:
 
 ```text
  byte 0:  L T X U n n n p      L, T, X, U: lost, t, ext, units follow (units only when not 1)

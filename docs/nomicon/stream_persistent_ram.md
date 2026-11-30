@@ -79,6 +79,6 @@ random garbage, flipped header bits and records written over.
 
 ## Sizing
 
-Each [[event]] takes its item, its encoded [[head]] and 25 bytes (`PERSISTENT_RECORD_OVERHEAD`). The area is `N` bytes and 128
+Each [[event]] takes its item, its encoded [[head|stream head]] and 25 bytes (`PERSISTENT_RECORD_OVERHEAD`). The area is `N` bytes and 128
 more for the slots (`RamArea::<N>::SIZE`). Every change also writes a 64-byte slot, and a push computes two CRCs, one
 over the slot and one over the record.

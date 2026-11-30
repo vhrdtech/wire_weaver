@@ -36,7 +36,7 @@ if let Some(query) = samples.poll_query(now_ms) { /* send it */ }
 
 `ww_stream::tx::Counted` is the same for [[counted streams]], without a store:
 
-- `head(units, t)` returns the [[head]] of the next event, or `None` while no host has the [[stream]] open: the units count as
+- `head(units, t)` returns the [[head|stream head]] of the next event, or `None` while no host has the [[stream]] open: the units count as
   lost.
 - `lost(units)` counts drops.
 - `unsent(&head)` turns an event that couldn't be sent into lost units.
@@ -54,7 +54,7 @@ are not scheduled: data that needs a priority is counted or reliable.
 
 ## The host's receiver
 
-On the host, [`Receiver`] takes each [[event]]'s [[head]] (`on_item`) and returns a `Verdict`:
+On the host, [`Receiver`] takes each [[event]]'s [[head|stream head]] (`on_item`) and returns a `Verdict`:
 
 - accept, with the gaps before it, each with its run, position, size and cause: `Device`, `Link`, `Store` or `Host`;
 - duplicate, already had, late or out of order.

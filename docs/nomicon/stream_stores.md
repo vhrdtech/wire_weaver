@@ -18,7 +18,7 @@ on one device and 32 GB on an SD card on another.
 | `PersistentRamRing<N>` | `N` bytes of `.uninit` RAM | A soft reset (a fault, then a reset), not a power cut. | `persistent-ram` |
 | `LogStore<M, BUF>` | An SD card or NOR flash | A reboot and a power cut. | `log-store`, with `sdmmc` or `nor-flash` |
 
-All three keep events as they go on the wire, [[head]] included, so a resent event is bit-identical to the first send. The
+All three keep events as they go on the wire, [[head|stream head]] included, so a resent event is bit-identical to the first send. The
 pages that follow cover [the RAM ring](stream_stores.md#the-ram-ring), [the persistent RAM ring](stream_persistent_ram.md)
 and [the log on a card or flash](stream_log_store.md).
 
@@ -43,7 +43,7 @@ position 60, and has forgotten 60 units. The host's gap says the same in both ca
 
 ## The RAM ring
 
-`RamRing<N>` is `N` bytes in RAM, a ring. Each [[event]] takes its item, its encoded [[head]] and 21 bytes
+`RamRing<N>` is `N` bytes in RAM, a ring. Each [[event]] takes its item, its encoded [[head|stream head]] and 21 bytes
 (`RECORD_OVERHEAD`). The ring is built in a `static` so that it never travels over the stack:
 
 ```rust

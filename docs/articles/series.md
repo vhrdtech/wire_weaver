@@ -219,7 +219,7 @@ type](../serdes/series.md#reading-it-without-the-type)).
 ## What it costs a microcontroller
 
 Pushing a value is cheap and flat. Encoding is where the CPU goes, and it grows with samples per second:
-[[properties|property]] times rate. With a fixed codec, a [[timed|Timed]] [[stream]] item costs about 341
+[[properties|property]] times rate. With a fixed codec, a [[Timed]] [[stream]] item costs about 341
 instructions on a Cortex-M3. On an STM32H725 at 540 MHz it costs about 790 cycles. A sample of an
 [[observed|observe]] level costs about half, because of the shared clock.
 

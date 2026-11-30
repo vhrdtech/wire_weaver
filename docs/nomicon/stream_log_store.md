@@ -65,7 +65,7 @@ The log is a ring of segments of `segment_size` bytes, after two small superbloc
   card give half a million.
 - `BUF` is the size of the two buffers the store keeps, a multiple of the medium's write size: 512 for an SD card.
 
-Each event takes its item, its encoded [[head]] (see `StreamHead`) and a 12-byte record header. The total is rounded up
+Each event takes its item, its encoded [[head|stream head]] (see `StreamHead`) and a 12-byte record header. The total is rounded up
 to 4 bytes on an SD card, or to the write size on NOR flash.
 
 `LogStore::mount` returns `LogError::Geometry` when the medium holds a log with another segment size or medium size.

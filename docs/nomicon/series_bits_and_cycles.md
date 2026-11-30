@@ -190,7 +190,7 @@ copied with `memcpy`.
 The surprise is the third row: walking items with aligned columns already takes 44 k cycles at `opt-level = 3`. So
 the item walk was not the main cost; the bit writer and the codec are. Column-wise, a column still costs about 3.3 k
 instructions on a Cortex-M3. The delta and block code take about 1.2 k, and writing bits another 1.2 k (24 bits per
-push, one byte per loop). The column's own `Series` framing (count, two [[tag run|tag runs]], the checks) takes 0.8 k.
+push, one byte per loop). The column's own `Series` framing (count, two [[tag runs]], the checks) takes 0.8 k.
 
 [SW-68](#the-bit-writer-and-reader-a-word-at-a-time) took the bit writer part down. A column is now 1 601 instructions on
 the Cortex-M4F model, against 2 510 before.
@@ -217,7 +217,7 @@ The column-wise writer took 98 500 and 58 900. The release profile of the firmwa
 
 A `Timed<T>` item has a time column next to its value. The time is itself a quantity: a prefix run, a storage [[tag run]]
 and a value column, the same three columns as the value. So the time was half of the columns an encoder walks per
-item. Sharing one time column across a level's [[property|properties]] removed nearly half the work.
+item. Sharing one time column across a level's [[properties]] removed nearly half the work.
 
 `Timed.t` is now one `u32` column, and the level batch's shared `sample_times` is still a `Series<Second>`. On the
 H725, one `foc` level batch (21 properties, 32 samples) costs:
@@ -241,8 +241,8 @@ A later rebuild of the same bench took 302 k cycles for the shared form, with QE
 ## Observe cells: the interrupt side
 
 This section measures [[observe cells]] against `sample()` on a no_std copy of the motor demo's 21 FOC
-[[property|properties]]. The bench runs 64 real FOC ticks, with a host [[observe|observing]] all 21 in `Samples` mode
-and `poll_properties` every 16 rows. Both [[server|servers]] send the same 2 021 bytes in 2 updates for the 64 rows,
+[[properties]]. The bench runs 64 real FOC ticks, with a host [[observing]] all 21 in `Samples` mode
+and `poll_properties` every 16 rows. Both [[servers]] send the same 2 021 bytes in 2 updates for the 64 rows,
 with the same hash. Per row on the STM32H725, in cycles:
 
 | one FOC row (21 values) | `sample()`, `"z"` | cells, `"z"` | `sample()`, `3` | cells, `3` |
@@ -297,7 +297,7 @@ vector, the [[conformance corpus]] and the fuzz round trips stay unchanged, and 
 - **`BitSink::put_block`** writes a packed block (its width field and all residuals) in one call. It does one
   bounds check for the block and keeps the accumulator in locals for the loop. `delta_packed_slice` and the packed
   coder use it.
-- **`BufWriter::write_un*`, `write_bool`** (for [[request|requests]], replies and the non-`Series` paths) do one
+- **`BufWriter::write_un*`, `write_bool`** (for [[requests]], replies and the non-`Series` paths) do one
   read-modify-write of a 4-byte big-endian window instead of a loop per byte. They do one bounds check per call.
   Only the last 3 bytes of a buffer take a cold byte-wise path.
 - **`UNib32`** writes its nibbles as one run of bits, and `BufReader::take_unib32` reads one in a single loop.
@@ -363,7 +363,7 @@ rest is the update, its length and the outbox.
 
 ## A few properties of a level
 
-A host can [[observe]] only some [[property|properties]] of a level, and that is the usual case. For example, a host
+A host can [[observe]] only some [[properties]] of a level, and that is the usual case. For example, a host
 asks for `i_a`, `i_b` and `i_c` in `Samples` mode and leaves the other 18 values of the FOC level alone. Only
 properties in `Samples` mode get a column in the level's batch, and the poll encodes and sends only those.
 
@@ -449,7 +449,7 @@ What limits first:
 
 A poll's profile on the Cortex-M4F model shows where its cycles go. A 3-value batch takes 18 400 instructions,
 against 22 900 before the word-wide bit writer of SW-68. The codec itself (delta, packed blocks, bit writer, runs)
-takes about 5 100, against 9 300 before. Each column's own framing (count, [[tag run|tag runs]], the check that no tag changes)
+takes about 5 100, against 9 300 before. Each column's own framing (count, [[tag runs]], the check that no tag changes)
 takes 2 000, and the ring copy 1 800. The update's framing, the outbox and the poll's own code take the rest.
 
 [API-52](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md) took 3 to 6 % off these polls, while the
@@ -457,7 +457,7 @@ FOC poll lost half, as shown above. This bench's 4 KB outbox always had room for
 never measured its batches. SW-68 took 13 to 15 % off these polls on the H725, 17 % at `"z"`. What is left is about
 as much codec as framing around it, so less framing per column would move it next.
 
-A device therefore [[observe|observes]] a few values at every period up to a few hundred kHz. Above that, it decimates (`every`,
+A device therefore [[observes]] a few values at every period up to a few hundred kHz. Above that, it decimates (`every`,
 a grid in whole µs) or sends raw over a fast link.
 
 ### Flash and the rate floor
@@ -473,18 +473,18 @@ than the CPU has.
 ## Ahead
 
 - **More from cells.** The snapshot modes (periodic, on change) could read a cells level's latest row instead of
-  calling getters. Batched [[stream|streams]] fed from an interrupt (ADC samples) could use the same cells.
+  calling getters. Batched [[streams]] fed from an interrupt (ADC samples) could use the same cells.
 - **Strings and frames in batches.** Codecs across items (API-51) would make text cheaper per item. Examples are a
   "same" bit per string and a frame XOR'd with the last one. Dictionary compression for strings (SW-28) would help
   too. Frame splitters for byte streams (STD-41) would cut a UART or CAN byte stream into bounded frames, which a
   batched stream can take. The splitters cover newline, idle gap, length field, CRC frames, COBS and Modbus RTU.
 - **Less framing per column.** API-52 removed the poll's own bookkeeping. What is left around the codec is each
-  column's framing: its count, its [[tag run|tag runs]] and the check that no tag changes. That framing costs about 500
+  column's framing: its count, its [[tag runs]] and the check that no tag changes. That framing costs about 500
   instructions a column on a Cortex-M4F. One framing for a whole level would make the high rates cheaper.
 - **Room kept in the format.** The reserved predictor escape is for a common factor per column, which divides the
   values before the predictor. [ALP](../articles/series.md#compared-with-alp) chooses such a scale per block. The
   float codes have room for better float coders (Chimp, ALP). Diffs across batches would save the first values,
-  about 8 B per batch. They work only on [[reliable stream|reliable streams]] with resync rules after a gap, so they
+  about 8 B per batch. They work only on [[reliable streams]] with resync rules after a gap, so they
   are not worth it at 32 items.
 
 The feature tracker has the state of all of this. SW-60, SW-62, SW-63, SW-64 and SW-68 cover the type, the store,

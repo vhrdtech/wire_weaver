@@ -5,7 +5,7 @@ level: nomicon
 # The repositories
 
 The layers of [the previous page](layers.md) live in several repositories. Each sibling repository has its own
-tests and API [[snapshot|snapshots]], and its own book or feature tracker. A page of this book stays in the repository that owns
+tests and API [[snapshots]], and its own book or feature tracker. A page of this book stays in the repository that owns
 its subject; `just book-assemble` copies the pages of the siblings into `docs/`, as [For writers](../reference/for_writers.md)
 describes.
 

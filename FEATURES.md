@@ -1782,62 +1782,67 @@ Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **INT-1 API model AST** with syn-style `Visit`/`VisitMut`, sent by devices as introspection data.
 - ✅ **INT-2 Bundles** recording crate versions, signatures of skipped traits and types.
 - ✅ **INT-3 Relocated `#[flag]` fields** in introspection data and dynamic serialization.
-- ✅ **INT-4 Bit-aligned integers in `ww_self`**: `U1`..`U64`, `I2`..`I64` and nibbles are in the model (`UB` / `IB`,
-  `Nibble`) and the dynamic client and Python read and write them, also as struct fields and enum payloads (done
-  with SW-48); checked byte for byte by the conformance matrix (TEST-23, `bits.*`, `struct.bits`, `enum.sub_byte.*`).
-- ✅ **INT-16 Compressed introspection data** — `ww_codegen!(.., introspect_compression = "lz4")` (also
-  `GenServerConfig::introspect_compression` for `build.rs` and `ww api scaffold --introspect-compression lz4`) keeps
-  `WW_SELF_BYTES` as LZ4 blocks made at build time with `ww_lz4` (`ww_self::compressed`: `WWz4` magic, length,
-  blocks); the device carries no decoder and sends them as a plain bundle, at no code cost. The client (download,
-  promise, dynamic client, `ww`, Python, the hub, the tap decoder) tells the formats apart by the first bytes, decompresses,
-  and refuses an unknown magic. API hashes and the cache stay those of the uncompressed bundle. rePort 14,016 ->
-  9,697 B of bundle, -4,312 B of flash; Portwright 3,974 -> 3,056 B, -920 B. Default off. Tests
-  `tests/introspect_compressed` (sync, async, promise, dynamic client, hub, the answer's events), `ww_self`
-  (`compressed::tests`, frozen layout). [Introspection data](docs/api/introspection.md). LZ4 does 1.3-1.45x on this
-  data; deflate or zstd would do 1.7-2x with a pure-Rust host decoder, a value of the same option when wanted.
+- ✅ **INT-4 Bit-aligned integers in `ww_self`** — `U1`..`U64`, `I2`..`I64` and nibbles are in the model (`UB` / `IB`,
+  `Nibble`), and the dynamic client and Python read and write them, also as struct fields and enum payloads (with
+  SW-48). The conformance matrix checks them byte for byte (TEST-23, `bits.*`, `struct.bits`, `enum.sub_byte.*`).
+- ✅ **INT-16 Compressed introspection data** — `ww_codegen!(.., introspect_compression = "lz4")`
+  (`GenServerConfig::introspect_compression` in `build.rs`, also in `ww api scaffold`) stores the introspection data
+  LZ4-compressed at build time, at no code cost on the device; every client decompresses it. rePort's bundle shrinks
+  from 14,016 to 9,697 B (-4,312 B of flash). Off by default; deflate or zstd (1.7-2x instead of LZ4's 1.3-1.45x, with a
+  pure-Rust host decoder) would be another value of the same option. Tests `tests/introspect_compressed`, `ww_self`
+  (`compressed::tests`); [Introspection data](docs/api/introspection.md).
 - 📋 **INT-5 Documentation pass on `ww_self`** · `v0.5` — doc comments are missing (`TODO` in `ww_self/src/lib.rs`).
-- 📋 **INT-6 `sized` / `final_structure` on `ww_self` types** · `v0.5` — where a type is unlikely to evolve, to make
-  introspection data smaller. Can't be undone later, so decide per type.
-- 📋 **INT-9 `TailBytes` and `TailSize` in the API model** — a user type with a `TailBytes` (SW-9) or `TailSize<N>`
-  (SW-18) field can't be in an API: the crate walker doesn't find the types (`Type TailSize not found`, `Module
-  shrink_wrap not found` for `shrink_wrap::tail_bytes::TailBytes`), and `ww_self::Type` has no form for them, so
-  the dynamic client and Python can't read or write them. Conformance cases `tail_bytes`, `struct.tail_size`.
-- 📋 **INT-10 `#[default]` values in the API model** — the crate walker records only that a field has a default
-  (`Field::default` is a placeholder `Bool(false)`, a `TODO` in `wire_weaver_core`'s `get_default_attr`), so the
-  dynamic client and Python read a field missing from older data as its type's default: `#[default = 7] timeout:
-  u16` reads as 0. Convert the default expression (literals, `None`, `Some(..)`, unit variants) to a value and use
-  it in the dynamic decoder; mind that `Field::default` is part of API signatures. Conformance case
-  `evolution.new_reads_old`.
-- 📋 **INT-11 `Instance` and `Param` have no conformance case** — found by the coverage guard (TEST-25):
-  `ww_self::generics::prepare` (API-43) turns every `Type::Instance` into an `OutOfLine` reference to a
-  monomorphized struct/enum before any client sees a bundle (a device's own bundle is prepared too), and
-  `Type::Param` only remains inside the now-unreferenced generic definition, so neither is reachable from any
-  property's resolved type. Testing them needs a conformance mode over the introspection bundle's own wire
-  encoding, not over app-level property values as the corpus does now.
-- ✅ **INT-14 json-codec** — `ww_json` (value module): `ValueOwned` ⇄ `serde_json::Value` for any type of the API model, never per command. Integers beyond ±2⁵³ and every `u128`/`i128` are decimal strings (a number or such a string is accepted), `Vec<u8>` is hex, structs are objects in definition order, enums `"V"` / `{"V": fields}`, `Option` is `null`, `Result` is `{"Ok": ..}` / `{"Err": ..}`. Quantities (`ww_si`, `Fixed`, `Point`, `AnyQuantity`, `Coded`) are written as the exact text `"5 ms"` in the field's unit and scale (a `Point` in its origin, `"25 °C"`) and read from that text in any unit that converts exactly (`ww_quantity`, with `parse_point_in` for points), or from the stored number as Python accepts it; wrong dimension, a fraction of a step and out of bounds are refused. A typed `JsonError` names the JSON path (`args.timeout`, `items[2].name`) and the expectation; unknown fields and wrong kinds are errors. Method and stream-function arguments are one object by name, defaults may be left out. `Codec::raw()` is the structural form of the conformance corpus, which now reads its values through `ww_json`. Tests `ww_json` (`kinds`, `quantities`), `tests/conformance` (`json`: every corpus value through both forms). [JSON and TOML for any API](docs/api/json.md).
-- ✅ **INT-15 json-schema** — `ww_json::schema` (`item_schemas`, `type_schema`, `args_schema`): a JSON Schema (draft 2020-12) of every method's arguments and result, property, stream item and stream function, from the API model, describing what the INT-14 codec writes and accepts. Doc comments are descriptions; structs are objects with `required` and `additionalProperties: false`; enums with data, `Option`, `Result`, lists, tuples (`prefixItems`), arrays with lengths, `MaxLen` limits and integer ranges are expressed; wide integers are a number up to ±2⁵³ or a decimal string; quantities are strings with `x-unit`, `x-min`, `x-max` and a description naming the bounds; recursive types are `$defs`. Tests `ww_json` (`schema`), `tests/conformance` (`json`: every value the codec writes for the corpus validates against its type's schema, with `jsonschema` as a dev-dependency without default features). [JSON and TOML for any API](docs/api/json.md).
-- ✅ **INT-18 toml-codec** · `v0.5` — `ww_json::toml`: `ValueOwned` ⇄ `toml_edit` items (`Codec::to_toml`, `from_toml`), the same walk and rules as INT-14 through a format-free document tree, `toml_edit` without default features and without serde. Integers stay integers up to `i64` (beyond it decimal strings), floats include `nan`/`inf`, structs are tables (nested ones sub-tables), unit enum variants snake_case strings (the defined name is read too), data variants `{variant = fields}`, `None` is a left-out key, quantities their text (`"300 ms"`, `"16 kHz"`), TOML dates refused. `decode_onto(base, table, ty)` sets only the keys a level holds onto a base value (nested structs and `Some` options of them key by key), so a caller's built-in level is its `Default` encoded once. `write_onto(table, base, value, ty)` is its inverse for write-back into a parsed `DocumentMut`: unchanged keys stay as typed, a changed key keeps its comment, a field equal to the base is not added. `decode_onto` also reads two markers, a one-key inline table in place of a field's value: `{ unset_to_none = true }` is `None` of an `Option` field over any base value, `{ use_parent = true }` keeps the base's value outright, the same as a left-out key; `write_onto` writes the first where a left-out key would read back as the base's value instead, never writes the second, and leaves an existing line of either alone when unchanged (no struct field may be named either, so a one-key table of the name is never read as a struct's own value). Errors are `JsonError` with the path from a named root: `UnknownField` with the valid names, `WrongType`, `Quantity`. Tests `ww_json` (`toml`, against `tests/toml_settings_api`). [JSON and TOML for any API](docs/api/json.md#toml).
-- 💡 **INT-7 Compress `ww_self` strings with a pre-shared dictionary** — partly addressed by leaving snapshot-known
-  traits and types out of introspection data.
-- 💡 **INT-8 Model enums that tolerate newer variants** — the `ww_self` enums (`Type`, `ApiItemKind`, `Fields`, ...)
-  and `ww_numeric::NumericAnyType` are `no_future_version` (SW-47): a host reading a newer model fails as a whole.
-  With `Unknown` handled in every walker (visitor, signature, inline, values, compat, CLI, Python), an older host could
-  show the rest of a newer device's API and mark the unknown parts.
+- 📋 **INT-6 `sized` / `final_structure` on `ww_self` types** · `v0.5` — Types unlikely to evolve can be marked to make
+  introspection data smaller. The choice can't be undone, so it is made per type.
+- 📋 **INT-9 `TailBytes` and `TailSize` in the API model** — A user type with a `TailBytes` (SW-9) or `TailSize<N>`
+  (SW-18) field can't be in an API. The crate walker doesn't find the types (`Type TailSize not found`, `Module
+  shrink_wrap not found` for `shrink_wrap::tail_bytes::TailBytes`), and `ww_self::Type` has no form for them, so the
+  dynamic client and Python can't read or write them. Conformance cases: `tail_bytes`, `struct.tail_size`.
+- 📋 **INT-10 `#[default]` values in the API model** — The crate walker records only that a field has a default:
+  `Field::default` is a placeholder `Bool(false)` (a `TODO` in `wire_weaver_core`'s `get_default_attr`). The dynamic
+  client and Python therefore read a field missing from older data as its type's default: `#[default = 7] timeout: u16`
+  reads as 0. Done: the default expression (literals, `None`, `Some(..)`, unit variants) is converted to a value and
+  used in the dynamic decoder. `Field::default` is part of API signatures. Conformance case `evolution.new_reads_old`.
+- 📋 **INT-11 Conformance cases for `Instance` and `Param`** — No property's resolved type reaches either variant
+  (TEST-25). `ww_self::generics::prepare` (API-43) turns every `Type::Instance` into an `OutOfLine` reference to a
+  monomorphized struct or enum before any client sees a bundle, a device's own bundle included. `Type::Param` remains
+  only inside the generic definition, which nothing references after that. Done needs a conformance mode over the
+  introspection bundle's own wire encoding, not over application property values as the corpus does now.
+- ✅ **INT-14 JSON codec** — `ww_json` converts any value of the API model to and from JSON, never per command.
+  Quantities are exact text in the field's unit (`"5 ms"`, `"25 °C"`), read back in any unit that converts exactly;
+  integers beyond ±2⁵³ are decimal strings, and errors name the JSON path. The conformance corpus reads its values
+  through it (`Codec::raw()`). Tests `ww_json` (`kinds`, `quantities`), `tests/conformance` (`json`); [JSON and TOML for
+  any API](docs/api/json.md).
+- ✅ **INT-15 JSON Schema of API items** — `ww_json::schema` builds a JSON Schema (draft 2020-12) of every method's
+  arguments and result, property, stream item and stream function from the API model, matching what the INT-14 codec
+  writes and accepts; quantities carry `x-unit`, `x-min` and `x-max`. Every value the codec writes for the conformance
+  corpus validates against its schema. Tests `ww_json` (`schema`), `tests/conformance` (`json`); [JSON and TOML for any
+  API](docs/api/json.md).
+- ✅ **INT-18 TOML codec** · `v0.5` — `ww_json::toml` converts API values to and from TOML with INT-14's rules, through
+  `toml_edit` without serde. `decode_onto` reads a settings file as changes over a base value, and `write_onto` writes
+  changes back into a parsed document, keeping its comments; the markers `{ unset_to_none = true }` and `{ use_parent =
+  true }` stand in for a field's value. Tests `ww_json` (`toml`, against `tests/toml_settings_api`); [JSON and TOML for
+  any API](docs/api/json.md#toml).
+- 💡 **INT-7 `ww_self` strings compressed with a pre-shared dictionary** — Leaving snapshot-known traits and types out of
+  introspection data partly covers this.
+- 💡 **INT-8 Model enums that tolerate newer variants** — The `ww_self` enums (`Type`, `ApiItemKind`, `Fields`, ...) and
+  `ww_numeric::NumericAnyType` are `no_future_version` (SW-47), so a host reading a newer model fails as a whole. With
+  `Unknown` handled in every walker (visitor, signature, inline, values, compat, CLI, Python), an older host could show
+  the rest of a newer device's API and mark the unknown parts.
 - 💡 **INT-12 Bounds as a type of the API model** — `Type::Bounded { ty, min, max }` (like `MaxLen`), checked by every
-  consumer (the generic decoder, C, Python), shared with API-29's index bounds. Until then bounds are const arguments
-  of `ww_si` markers (STD-55) that only `ww_si`-aware clients check; a new `Type` variant needs a model version step.
-- ✅ **INT-13 Unit definitions in the API model** · `v0.5` — every unit, scale and origin marker an API uses carries
-  its definition in `ww_self` (`ItemStructExtra::marker`, a `MarkerDef`: symbol, `Dim`, exact `Magnitude`; an origin's
-  unit, reference, exact offset, modulus and step), named by crate and marker (D16b), so clients know a user crate's
-  units (`unit!`, `scale!`, `origin!`) without a built-in table. `ww_self::units::unit_of` gives a canonical sorted
-  unit expression (F#-style: `Per<Meter, Second>` equals `Times<Per<Ratio, Second>, Meter>`) with exact
-  `factor_to`, `scale_of` and `origin_of` the factor of a scale and the definition of an origin. The walker and
-  snapshots fill it, appended with `#[default = None]` so plain structs keep their bytes and signatures and older
-  clients skip it. Conformance `model.marker_def.*` / `model.item_struct_extra.*` through derive, dynamic client and
-  Python (C: API-26). Firmware: no code cost (markers stay zero-size), introspection bytes only for the crate's own
-  markers (`Rpm` 22 B, an origin ~40 B; TEST-27). Levels (STD-67), kinds (STD-68) and sentinels (STD-66) append
-  their `MarkerDef` variants when their markers exist. [Units in the API model](docs/std_library/units_in_the_model.md).
-- ✅ **INT-17 Identity name of a renamed resource** · `v0.5` — `ApiItem::identity` (`#[default = None]`): the name a resource had on the oldest line of its `#[moved_from]` chain (EVO-40), when it differs from its `ident`; `None` otherwise. `ApiItemOwned::identity_name()` answers it or the `ident`, the name recorders hash so a renamed resource's tracks keep their ids (ww_tape name-path identity). Bundles without a rename keep their bytes (every stdlib snapshot's hash is unchanged). Renames within one trait only; a move to another trait keeps the name, its path prefix is a follow-up. Test `thermo` `every_line_dynamically` (`health.check_sensor` of line 3, was `self_test`).
+  consumer (the generic decoder, C, Python) and shared with API-29's index bounds. Until then bounds are const arguments
+  of `ww_si` markers (STD-55), and only `ww_si`-aware clients check them. A new `Type` variant needs a model version
+  step.
+- ✅ **INT-13 Unit definitions in the API model** · `v0.5` — Every unit, scale and origin marker an API uses carries its
+  definition in `ww_self` (`MarkerDef`), so clients know a user crate's units (`unit!`, `scale!`, `origin!`) without a
+  built-in table and convert between them exactly (`ww_self::units`). Older clients skip it, and firmware pays only
+  introspection bytes for the crate's own markers (`Rpm` 22 B; TEST-27). Conformance cases `model.marker_def.*` and
+  `model.item_struct_extra.*` (C: API-26). Levels (STD-67), kinds (STD-68) and sentinels (STD-66) append their
+  `MarkerDef` variants when their markers exist. [Units in the API model](docs/std_library/units_in_the_model.md).
+- ✅ **INT-17 Identity name of a renamed resource** · `v0.5` — `ApiItem::identity` holds the name a resource had on the
+  oldest line of its `#[moved_from]` chain (EVO-40), so a renamed resource's tape tracks keep their ids (ww_tape
+  name-path identity). Bundles without a rename keep their bytes. Only renames within one trait are covered: a move to
+  another trait keeps the name, and its path prefix is a follow-up. Test `thermo` `every_line_dynamically`.
 
 ## Evolution, versioning and compatibility (`EVO`)
 

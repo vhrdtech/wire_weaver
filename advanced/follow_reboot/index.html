@@ -8405,10 +8405,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-pieces-on-their-own" class="md-nav__link">
+  <a href="#the-pieces" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The pieces on their own
+        The pieces
       </span>
     </span>
   </a>
@@ -8416,17 +8416,18 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#from-the-command-line" class="md-nav__link">
+  <a href="#boot-roms" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        From the command line
+        Boot ROMs
       </span>
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
+    <nav class="md-nav" aria-label="Boot ROMs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
   <a href="#stm32-system-bootloader" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8434,6 +8435,11 @@
       </span>
     </span>
   </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -14213,10 +14219,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-pieces-on-their-own" class="md-nav__link">
+  <a href="#the-pieces" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The pieces on their own
+        The pieces
       </span>
     </span>
   </a>
@@ -14224,17 +14230,18 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#from-the-command-line" class="md-nav__link">
+  <a href="#boot-roms" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        From the command line
+        Boot ROMs
       </span>
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
+    <nav class="md-nav" aria-label="Boot ROMs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
   <a href="#stm32-system-bootloader" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14242,6 +14249,11 @@
       </span>
     </span>
   </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -14432,16 +14444,16 @@
 
 
 <h1 id="following-a-reboot">Following a reboot<a class="headerlink" href="#following-a-reboot" title="Permanent link">&para;</a></h1>
-<p>A firmware update often leaves the work to the chip's boot <abbr title="read-only memory">ROM</abbr>. The app reboots into the <abbr title="read-only memory">ROM</abbr>'s bootloader, the host
-writes the new image, and the <abbr title="read-only memory">ROM</abbr> boots it. Nothing of WireWeaver runs in the bootloader. The host must therefore
-find the same board again after each reboot and speak the bootloader's protocol. It then finds the board once more
-when the new firmware is up.</p>
-<p>This chapter does that for the RP2350's BOOTSEL mode and for the STM32 system bootloader. It uses the test crate
-<code>follow_reboot</code>, in <a aria-describedby="vz-card-file-tests-follow-reboot-src-tests-rs-899533" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-follow-reboot-src-tests-rs-899533" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/follow_reboot/src/tests.rs"><code>tests/follow_reboot/src/tests.rs</code></a>, which runs the whole sequence
-on a simulated board, with no hardware.</p>
+<p>A firmware update often leaves the work to an updater: the chip's boot <abbr title="read-only memory">ROM</abbr>, or a bootloader of its own. The app
+reboots into the updater, the host writes the new image, and the updater boots it. The updater may speak no
+WireWeaver at all. The host must therefore find the same board again after each reboot and speak the updater's
+protocol. It then finds the board once more when the new firmware is up.</p>
+<p>The client's <code>follow</code> module does the finding. It knows no updater: the caller says what to wait for. This chapter
+runs the whole sequence with the test crate <code>follow_reboot</code>, in <a aria-describedby="vz-card-file-tests-follow-reboot-src-tests-rs-899533" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-follow-reboot-src-tests-rs-899533" href="https://github.com/vhrdtech/wire_weaver/blob/158a6bbf28ffdb06869d276a3845d42ce6fb6c3c/tests/follow_reboot/src/tests.rs"><code>tests/follow_reboot/src/tests.rs</code></a>, on a simulated
+board with a simple updater, and no hardware.</p>
 <h2 id="the-same-serial-number-in-every-mode">The same serial number in every mode<a class="headerlink" href="#the-same-serial-number-in-every-mode" title="Permanent link">&para;</a></h2>
-<p>The host knows a board by its USB serial number, so the firmware reports the serial number the bootloader reports
-too. The sequence on an RP2350:</p>
+<p>The host knows a board by its USB serial number, so the firmware reports the serial number the updater reports
+too. The sequence:</p>
 <table>
 <thead>
 <tr>
@@ -14458,7 +14470,7 @@ too. The sequence on an RP2350:</p>
 </tr>
 <tr>
 <td>2</td>
-<td>The boot <abbr title="read-only memory">ROM</abbr> in BOOTSEL mode: erase, write, verify, boot</td>
+<td>The updater: erase, write, verify, boot</td>
 <td>the chip id</td>
 </tr>
 <tr>
@@ -14468,9 +14480,8 @@ too. The sequence on an RP2350:</p>
 </tr>
 </tbody>
 </table>
-<p>The RP2350's boot <abbr title="read-only memory">ROM</abbr> reports the chip's 64 bit id as 16 hex digits, high word first.
-<code>wire_weaver_client::follow::rp2350_serial(chip_id)</code> makes the same string on the host. Matching ignores case, as all
-device filters do.</p>
+<p>A boot <abbr title="read-only memory">ROM</abbr> forms its serial number from the chip's unique id in its own way. The firmware forms the same string.
+Matching ignores case, as all device filters do.</p>
 <h2 id="what-the-firmware-does">What the firmware does<a class="headerlink" href="#what-the-firmware-does" title="Permanent link">&para;</a></h2>
 <p>The app implements <code>BootControl</code> of <a href="../../std_library/ww_dfu/">ww_dfu</a>, with <code>Role::App</code>, <code>Profile::InPlace</code> and
 <code>boot_control</code> in its offers. The <code>reboot</code> <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> of the test app records where to go:</p>
@@ -14483,44 +14494,34 @@ device filters do.</p>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="nc">Ready</span><span class="p">(</span><span class="nb">Ok</span><span class="p">(()))</span>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The firmware replies first and reboots a few tens of milliseconds later, so the reply leaves. On an RP2350 it then
-calls the <abbr title="read-only memory">ROM</abbr>'s <code>reboot</code> into BOOTSEL. It must keep the PICOBOOT interface of BOOTSEL enabled: <code>picotool</code> and the
-host speak PICOBOOT to the boot <abbr title="read-only memory">ROM</abbr>.</p>
+<p>The firmware replies first and reboots a few tens of milliseconds later, so the reply leaves.</p>
 <h2 id="what-the-host-does">What the host does<a class="headerlink" href="#what-the-host-does" title="Permanent link">&para;</a></h2>
 <p>The host asks the app to reboot and lets go of it:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">app</span><span class="p">.</span><span class="nf">boot</span><span class="p">().</span><span class="nf">reboot</span><span class="p">(</span><span class="nc">BootTarget</span><span class="p">::</span><span class="nc">Updater</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">drop</span><span class="p">(</span><span class="n">app</span><span class="p">);</span>
 </span></code></pre></div>
-<p>Then one call follows the board through the update:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">image</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Image</span><span class="p">::</span><span class="nf">from_uf2</span><span class="p">(</span><span class="o">&amp;</span><span class="nf">uf2</span><span class="p">(</span><span class="o">&amp;</span><span class="nf">app_image</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">30_000</span><span class="p">)),</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="n">family</span><span class="p">::</span><span class="no">RP2350_ARM_S</span><span class="p">]).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">image</span><span class="p">.</span><span class="nf">len</span><span class="p">(),</span><span class="w"> </span><span class="mi">30_000</span><span class="p">);</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">stages</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[];</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">opener</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bus</span><span class="p">.</span><span class="nf">clone</span><span class="p">();</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">back</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">follow</span><span class="p">::</span><span class="nf">rp2_update_with</span><span class="p">(</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="o">&amp;</span><span class="nc">Follow</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">serial</span><span class="p">),</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">bus</span><span class="p">,</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="o">|</span><span class="n">info</span><span class="o">|</span><span class="w"> </span><span class="n">opener</span><span class="p">.</span><span class="nf">open</span><span class="p">(</span><span class="n">info</span><span class="p">),</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="o">&amp;</span><span class="n">image</span><span class="p">,</span>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="o">|</span><span class="n">stage</span><span class="p">:</span><span class="w"> </span><span class="nc">Stage</span><span class="p">,</span><span class="w"> </span><span class="n">done</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">done</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">            </span><span class="n">stages</span><span class="p">.</span><span class="nf">push</span><span class="p">(</span><span class="n">stage</span><span class="p">);</span>
-</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="p">},</span>
-</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="nc">Timeouts</span><span class="p">::</span><span class="nf">default</span><span class="p">(),</span>
-</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="p">)</span>
-</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">.</span><span class="k">await</span>
-</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+<p>Then it waits for the updater under the same serial number, writes the image there and waits for the app:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">follow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Follow</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">serial</span><span class="p">);</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">timeout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_secs</span><span class="p">(</span><span class="mi">10</span><span class="p">);</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">found</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">follow</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="p">.</span><span class="nf">back</span><span class="p">(</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">bus</span><span class="p">,</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">        </span><span class="n">timeout</span><span class="p">,</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="s">&quot;no loader&quot;</span><span class="p">,</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="nf">usb_id</span><span class="p">(</span><span class="no">LOADER_VID</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="no">LOADER_PID</span><span class="p">]),</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="p">)</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="kd">let</span><span class="w"> </span><span class="n">loader</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bus</span><span class="p">.</span><span class="nf">open</span><span class="p">(</span><span class="o">&amp;</span><span class="n">found</span><span class="p">).</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the loader is there&quot;</span><span class="p">);</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="n">loader</span><span class="p">.</span><span class="nf">write</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="n">loader</span><span class="p">.</span><span class="nf">boot</span><span class="p">();</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="kd">let</span><span class="w"> </span><span class="n">back</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">follow</span><span class="p">.</span><span class="nf">back_in_wire_weaver</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">bus</span><span class="p">,</span><span class="w"> </span><span class="n">timeout</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span></code></pre></div>
-<p><code>rp2_update_with</code> takes the bus to watch and the opener of the PICOBOOT interface, here the simulated ones. On real
-USB, <code>follow::rp2_update(&amp;serial, &amp;image, &amp;mut progress)</code> does the same. Both need the <code>picoboot</code> feature of
-<code>wire_weaver_client</code>, which is off by default: most hosts never flash a boot <abbr title="read-only memory">ROM</abbr>.</p>
-<p>The call waits up to 10 s for the board in BOOTSEL mode with the serial number, then erases, writes and verifies the
-image. It boots the image as <code>picotool load -x</code> does, and waits up to 10 s for a WireWeaver device with the same
-serial number. It returns that device's <a aria-describedby="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/device_info.rs#L11-L24"><code>wire_weaver_client::DeviceInfo</code></a>. A timeout says what was there instead, for example the old
-app, still running because it ignored the reboot <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>.</p>
-<p>The image comes from a <abbr title="USB Flashing Format">UF2</abbr> file, from an <abbr title="Executable and Linkable Format">ELF</abbr> file straight from <code>cargo build</code>, or from raw bytes at an address
-(<code>Image::from_uf2</code>, <code>from_elf</code>, <code>from_bin</code>).</p>
-<h2 id="the-pieces-on-their-own">The pieces on their own<a class="headerlink" href="#the-pieces-on-their-own" title="Permanent link">&para;</a></h2>
+<p><code>back()</code> waits until a device with the serial number matches. <code>usb_id(vid, pids)</code> matches a device by its USB ids,
+which is how an updater that speaks no WireWeaver is found. <code>back_in_wire_weaver()</code> waits for a device that reports
+a WireWeaver API, and returns its <a aria-describedby="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" href="https://github.com/vhrdtech/wire_weaver/blob/158a6bbf28ffdb06869d276a3845d42ce6fb6c3c/wire_weaver_client/src/device_info.rs#L11-L24"><code>wire_weaver_client::DeviceInfo</code></a>. A timeout says what was there instead, for
+example the old app, still running because it ignored the reboot <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>.</p>
+<h2 id="the-pieces">The pieces<a class="headerlink" href="#the-pieces" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -14531,100 +14532,94 @@ app, still running because it ignored the reboot <a aria-describedby="vz-card-te
 <tbody>
 <tr>
 <td><code>follow::Follow</code></td>
-<td>Waits on a bus for a serial number: <code>gone()</code> until the board left, <code>back_in_bootsel()</code>, <code>back_in_wire_weaver()</code>.</td>
+<td>Waits on a bus for a serial number: <code>gone()</code> until the board left, <code>left()</code> until a matching device left, <code>back()</code> until a matching one is there, <code>back_in_wire_weaver()</code>.</td>
 </tr>
 <tr>
-<td><code>follow::UsbBus</code></td>
-<td>The bus of real USB devices.</td>
+<td><code>follow::Bus</code></td>
+<td>Where devices are listed: <code>follow::UsbBus</code> for real USB devices, a simulated one in tests.</td>
 </tr>
 <tr>
-<td><code>follow::Found</code></td>
-<td>What came back: <code>WireWeaver</code>, <code>RpBootsel</code> or <code>Other</code>.</td>
-</tr>
-<tr>
-<td><code>wire_weaver_client::ww_picoboot</code></td>
-<td>The PICOBOOT host alone: <code>flash</code>, <code>read</code>, <code>write</code>, <code>chip_id</code>, <code>reboot2</code>.</td>
+<td><code>follow::usb_id</code>, <code>follow::is_wire_weaver</code></td>
+<td>Matchers for <code>back()</code> and <code>left()</code>; any <code>Fn(&amp;DeviceInfo) -&gt; bool</code> is one too.</td>
 </tr>
 </tbody>
 </table>
 <p><code>gone()</code> matters when a board reboots into the same kind of firmware. The host must see the board leave before it
-can tell the new run from the old one. <code>ww_picoboot</code> is the crate <a href="https://github.com/vhrdtech/picoboot_host">picoboot_host</a>,
-pure Rust over nusb, with no WireWeaver dependency.</p>
-<h2 id="from-the-command-line">From the command line<a class="headerlink" href="#from-the-command-line" title="Permanent link">&para;</a></h2>
-<p><code>ww dfu rp</code> does the same from a shell. <code>-s</code> selects the board by its serial number, as for every <code>ww</code> command; a
-part of it is enough when only one board matches.</p>
+can tell the new run from the old one. <code>left()</code> matters after the updater was asked to reboot: it stays on the bus
+for a moment, and <code>back()</code> right away could find it again.</p>
+<h2 id="boot-roms">Boot ROMs<a class="headerlink" href="#boot-roms" title="Permanent link">&para;</a></h2>
+<p>The crate <code>ww_boot_rom</code> of the standard library flashes through two boot ROMs on top of <code>follow</code>. The client links
+neither flasher.</p>
 <table>
 <thead>
 <tr>
-<th>Command</th>
-<th>Does</th>
+<th>Boot <abbr title="read-only memory">ROM</abbr></th>
+<th>USB</th>
+<th>Protocol</th>
+<th>One call</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>ww dfu rp list</code></td>
-<td>Lists boot ROMs in BOOTSEL mode with their serial numbers.</td>
+<td>RP2040 / RP2350 in BOOTSEL mode</td>
+<td><code>2e8a:0003</code>, <code>2e8a:000f</code></td>
+<td>PICOBOOT, crate <a href="https://github.com/vhrdtech/picoboot_host">picoboot_host</a></td>
+<td><code>ww_boot_rom::rp2_update(&amp;serial, &amp;image, &amp;mut progress)</code></td>
 </tr>
 <tr>
-<td><code>ww dfu rp info -s E661</code></td>
-<td>Reads the chip id over PICOBOOT.</td>
-</tr>
-<tr>
-<td><code>ww dfu rp flash app.uf2 -s E661</code></td>
-<td>Erases, writes, verifies and boots the image.</td>
-</tr>
-<tr>
-<td><code>ww dfu rp flash app.elf -s E661640843522C2F --follow</code></td>
-<td>Reboots the running app into BOOTSEL first, then flashes and waits for the app.</td>
-</tr>
-<tr>
-<td><code>ww dfu rp reboot -s E661 --bootsel</code></td>
-<td>Reboots the board.</td>
+<td>STM32 system bootloader</td>
+<td><code>0483:df11</code></td>
+<td><abbr title="device firmware update">DFU</abbr> with <abbr title="STMicroelectronics">ST</abbr>'s DfuSe extension, crate <code>stm32_dfu_host</code></td>
+<td><code>ww_boot_rom::stm32_dfu_update(&amp;serial, &amp;image, None, &amp;mut progress)</code></td>
 </tr>
 </tbody>
 </table>
-<p><code>--follow</code> needs the full serial number, and checks the board's reworks against the image before it writes, as
-<a href="../../std_library/cli_dfu/#checking-the-boards-reworks"><code>ww dfu</code></a> explains. On Linux the boot <abbr title="read-only memory">ROM</abbr>, <code>2e8a:000f</code>, needs a
-udev rule for access without root, as for <code>picotool</code>.</p>
-<h2 id="stm32-system-bootloader">STM32 system bootloader<a class="headerlink" href="#stm32-system-bootloader" title="Permanent link">&para;</a></h2>
-<p>The same sequence works with the <abbr title="read-only memory">ROM</abbr> bootloader of an STM32 (CLT-34 stm32-rom-dfu). The app replies to
-<code>reboot(Updater)</code>, sets what the chip needs to enter the bootloader, and resets. On the H72x that is a magic value in
-a backup register, checked first thing after reset. The bootloader enumerates as <code>0483:df11</code> and speaks <abbr title="device firmware update">DFU</abbr> with <abbr title="STMicroelectronics">ST</abbr>'s
-DfuSe extension; it doesn't work under read protection level 1.</p>
-<p>The firmware reports the serial number the bootloader forms from the chip's unique id.
-<code>follow::stm32_serial([uid0, uid1, uid2])</code> makes that string on the host; it has not been compared with a real H72x
-yet, and <code>ww dfu stm32 list</code> shows the real one.</p>
-<p>On the host, <code>follow::stm32_dfu_update(&amp;serial, &amp;image, None, &amp;mut progress)</code> follows the board, with the <code>stm32_dfu</code>
-feature of <code>wire_weaver_client</code>. <code>ww dfu stm32</code> has the same commands as <code>ww dfu rp</code>, and <code>read</code> and <code>erase</code> besides.
-The sector sizes come from the device's own memory layout, so one tool fits every STM32 family.</p>
+<p>Each call waits up to 10 s for the board in its boot <abbr title="read-only memory">ROM</abbr> with the serial number, then erases, writes and verifies
+the image. It boots the image and waits up to 10 s for a WireWeaver device with the same serial number. The
+<code>_with</code> forms take the bus to watch and the opener of the boot <abbr title="read-only memory">ROM</abbr>'s interface, so the tests run them on simulated
+boot ROMs. The image comes from a <abbr title="USB Flashing Format">UF2</abbr> file, from an <abbr title="Executable and Linkable Format">ELF</abbr> file straight from <code>cargo build</code>, or from raw bytes at an
+address.</p>
+<p>The RP2350's boot <abbr title="read-only memory">ROM</abbr> reports the chip's 64 bit id as 16 hex digits, high word first; <code>ww_boot_rom::rp2350_serial</code>
+makes the same string on the host. The firmware must keep the PICOBOOT interface of BOOTSEL enabled: <code>picotool</code> and
+the host speak PICOBOOT to the boot <abbr title="read-only memory">ROM</abbr>.</p>
+<p>From a shell, <a href="../../std_library/cli_dfu/"><code>ww dfu rp</code> and <code>ww dfu stm32</code></a> do the same: list the boot ROMs, read
+the chip's id, and flash with <code>--follow</code>, which reboots the running app into its boot <abbr title="read-only memory">ROM</abbr> first and waits for it to
+come back.</p>
+<h3 id="stm32-system-bootloader">STM32 system bootloader<a class="headerlink" href="#stm32-system-bootloader" title="Permanent link">&para;</a></h3>
+<p>The app replies to <code>reboot(Updater)</code>, sets what the chip needs to enter the bootloader, and resets. On the H72x that
+is a magic value in a backup register, checked first thing after reset. The bootloader enumerates as <code>0483:df11</code>;
+it doesn't work under read protection level 1. The firmware reports the serial number the bootloader forms from the
+chip's unique id, which <code>ww_boot_rom::stm32_serial([uid0, uid1, uid2])</code> makes on the host. The sector sizes come
+from the device's own memory layout, so one tool fits every STM32 family.</p>
 <h2 id="tests-without-hardware">Tests without hardware<a class="headerlink" href="#tests-without-hardware" title="Permanent link">&para;</a></h2>
-<p><code>ww_picoboot::sim::SimRp2350</code> simulates the boot <abbr title="read-only memory">ROM</abbr> at the level of PICOBOOT's USB transfers, with flash that only
-clears bits when written. <code>ww_stm32_dfu::sim::SimStm32Dfu</code> simulates the STM32 bootloader at the level of its control
-requests. <code>tests/follow_reboot</code> puts each under a simulated board whose app boots from that flash. It runs the whole
-sequence: version 1, reboot, the bootloader under the same serial number, version 2 written, version 2 runs.</p>
+<p><code>tests/follow_reboot</code> is a harness: a simulated board whose app boots what its updater holds, behind a <code>SimUpdater</code>.
+This repository's tests put a plain loader under it. The tests of <code>ww_boot_rom</code> put the simulated RP2350 boot <abbr title="read-only memory">ROM</abbr>,
+at the level of PICOBOOT's USB transfers, and the simulated STM32 bootloader, at the level of its control requests,
+under it. Each runs the whole sequence: version 1, reboot, the updater under the same serial number, version 2
+written, version 2 runs.</p>
 <p>Only hardware shows the real enumeration times, the <abbr title="read-only memory">ROM</abbr>'s exact serial number strings, and the drivers of Windows and
 macOS.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../tap/">Capturing traffic</a> records every <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a> and message of a link, to find out what went wrong.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-follow-reboot-src-tests-rs-899533" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/follow_reboot/src/tests.rs">tests/follow_reboot/src/tests.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">Duration</span><span class="p">;</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-follow-reboot-src-tests-rs-899533" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/158a6bbf28ffdb06869d276a3845d42ce6fb6c3c/tests/follow_reboot/src/tests.rs">tests/follow_reboot/src/tests.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">Duration</span><span class="p">;</span>
 
-<span class="k">use</span><span class="w"> </span><span class="n">follow_reboot_api</span><span class="p">::</span><span class="n">BootTarget</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::</span><span class="n">follow</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">Follow</span><span class="p">,</span><span class="w"> </span><span class="n">FollowError</span><span class="p">,</span><span class="w"> </span><span class="n">Timeouts</span><span class="p">};</span>
-<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::{</span><span class="n">ClientConfig</span><span class="p">,</span><span class="w"> </span><span class="n">Commander</span><span class="p">,</span><span class="w"> </span><span class="n">WwClient</span><span class="p">};</span>
-<span class="k">use</span><span class="w"> </span><span class="n">ww_picoboot</span><span class="p">::</span><span class="n">image</span><span class="p">::</span><span class="n">family</span><span class="p">;</span>
-<span class="k">use</span><span class="w"> </span><span class="n">ww_picoboot</span><span class="p">::</span><span class="n">proto</span><span class="p">::{</span><span class="n">FLASH_BASE</span><span class="p">,</span><span class="w"> </span><span class="n">REBOOT2_TYPE_FLASH_UPDATE</span><span class="p">,</span><span class="w"> </span><span class="n">REBOOT2_TYPE_MASK</span><span class="p">};</span>
-<span class="k">use</span><span class="w"> </span><span class="n">ww_picoboot</span><span class="p">::{</span><span class="n">Image</span><span class="p">,</span><span class="w"> </span><span class="n">Stage</span><span class="p">};</span>
+<span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::</span><span class="n">follow</span><span class="p">::{</span><span class="n">Bus</span><span class="p">,</span><span class="w"> </span><span class="n">Follow</span><span class="p">,</span><span class="w"> </span><span class="n">FollowError</span><span class="p">,</span><span class="w"> </span><span class="n">usb_id</span><span class="p">};</span>
 
-<span class="k">use</span><span class="w"> </span><span class="k">crate</span><span class="p">::{</span><span class="n">Mode</span><span class="p">,</span><span class="w"> </span><span class="n">Report</span><span class="p">,</span><span class="w"> </span><span class="n">app_image</span><span class="p">};</span>
+<span class="k">use</span><span class="w"> </span><span class="k">crate</span><span class="p">::{</span><span class="n">BootTarget</span><span class="p">,</span><span class="w"> </span><span class="n">LOADER_PID</span><span class="p">,</span><span class="w"> </span><span class="n">LOADER_VID</span><span class="p">,</span><span class="w"> </span><span class="n">Loader</span><span class="p">,</span><span class="w"> </span><span class="n">Mode</span><span class="p">,</span><span class="w"> </span><span class="n">SimDevice</span><span class="p">,</span><span class="w"> </span><span class="n">app_version</span><span class="p">,</span><span class="w"> </span><span class="n">connect</span><span class="p">};</span>
 
-<span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">LeanAppClient</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">cmd</span><span class="p">:</span><span class="w"> </span><span class="nc">Commander</span><span class="p">,</span>
-<span class="p">}</span>
+<span class="sd">/// The whole CLT-21 sequence with an updater the client knows nothing of: app v1 → reboot(Updater) → the updater</span>
+<span class="sd">/// under the same serial, found by its USB ids → v2 written → app v2 under the same serial.</span>
+<span class="cp">#[tokio::test(flavor = </span><span class="s">&quot;multi_thread&quot;</span><span class="cp">, worker_threads = 2)]</span>
+<span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">update_through_an_updater</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tracing_subscriber</span><span class="p">::</span><span class="n">fmt</span><span class="p">::</span><span class="n">try_init</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">dev</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SimDevice</span><span class="p">::</span><span class="n">start</span><span class="p">(</span><span class="s">&quot;L0ADER1&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;sim node&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">Loader</span><span class="p">::</span><span class="n">with_app</span><span class="p">(</span><span class="mi">1</span><span class="p">));</span>
+<span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">dev</span><span class="p">.</span><span class="n">booted</span><span class="p">().</span><span class="k">await</span><span class="p">,</span><span class="w"> </span><span class="n">Mode</span><span class="p">::</span><span class="n">App</span><span class="p">(</span><span class="mi">1</span><span class="p">));</span>
 
-<span class="k">impl</span><span class="w"> </span><span class="n">WwClient</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">LeanAppClient</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">320 more lines in the source</div><div class="vz-card-where">tests/follow_reboot/src/tests.rs:1-336</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/follow_reboot/src/tests.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/device_info.rs#L11-L24">struct wire_weaver_client::DeviceInfo</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DeviceInfo</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// the host knows the device by its serial number from listing it, before anything else</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">bus</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dev</span><span class="p">.</span><span class="n">bus</span><span class="p">();</span>
+</code></pre></div></div><div class="vz-card-more">115 more lines in the source</div><div class="vz-card-where">tests/follow_reboot/src/tests.rs:1-131</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/158a6bbf28ffdb06869d276a3845d42ce6fb6c3c/tests/follow_reboot/src/tests.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-deviceinfo-wire-weaver-c-167b83" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/158a6bbf28ffdb06869d276a3845d42ce6fb6c3c/wire_weaver_client/src/device_info.rs#L11-L24">struct wire_weaver_client::DeviceInfo</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DeviceInfo</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sd">/// Where the device is connected, e.g. `usb 3-1.2 c0de:cafe`.</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">location</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">manufacturer</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
@@ -14638,7 +14633,7 @@ macOS.</p>
 <span class="w">    </span><span class="sd">/// Bus, port chain and VID:PID for USB devices.</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">usb</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">UsbLocation</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Device information available without opening it (e.g., from USB string descriptors).</p></div><div class="vz-card-where">wire_weaver_client/src/device_info.rs:11</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/device_info.rs#L11-L24">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/device_info.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div></div>
+</code></pre></div></div><div class="vz-card-doc"><p>Device information available without opening it (e.g., from USB string descriptors).</p></div><div class="vz-card-where">wire_weaver_client/src/device_info.rs:11</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/158a6bbf28ffdb06869d276a3845d42ce6fb6c3c/wire_weaver_client/src/device_info.rs#L11-L24">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/158a6bbf28ffdb06869d276a3845d42ce6fb6c3c/wire_weaver_client/src/device_info.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div></div>
 
 
 
@@ -14731,7 +14726,7 @@ macOS.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796068001">wire_weaver 0.6.0 · 158a6bb · built 2026-11-30 19:46 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -14602,7 +14602,8 @@ source that has it wins.</p>
    fetched under <code>CARGO_HOME</code>. <code>ww_snapshots</code> copies a hit into the cache.</li>
 <li><strong>A fetch.</strong> The crate's <code>.crate</code> archive from crates.io, else an archive of the GitHub repository
    <code>~/.wire_weaver/sources.toml</code> names for the crate. Only hosts fetch; the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> never does. A miss is
-   remembered for a day.</li>
+   remembered for a day. A program built on <code>wire_weaver_client</code> fetches only with its <code>snapshot_fetch</code> feature,
+   off by default; <code>ww</code>, its plugins built on <code>ww_plugin</code>, the hub and Python have it.</li>
 <li><strong>Nothing.</strong> The definition stays skipped. Compatibility checks compare the <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> that use it by
    crate version and signature only, and a value of it is opaque (below).</li>
 </ol>
@@ -14789,7 +14790,7 @@ same message. A device never sends an opaque value: it exists on the host only.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796068001">wire_weaver 0.6.0 · 158a6bb · built 2026-11-30 19:46 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

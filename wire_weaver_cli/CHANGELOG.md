@@ -8,6 +8,7 @@
 
 - The help of every command is a golden file in `docs/generated/cli/`, included by the book's command pages (DOC-17).
 - `ww api check --help` and `ww api line` messages link the book's new evolution pages (DOC-17).
+- `ww udev --help` says the command is not implemented yet (TOOL-37); `ww api` describes what it works on.
 
 ### ⚠️ Breaking
 

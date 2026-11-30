@@ -1,4 +1,4 @@
-API-related tools
+Work on the source of an API crate: tree, scaffold, snapshots, checks
 
 Usage: ww api <COMMAND>
 

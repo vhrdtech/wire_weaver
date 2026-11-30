@@ -1,11 +1,7 @@
-Print udev rule to the stdout, run 'ww udev --help' for more information
+Print a udev rule that gives your user access to WireWeaver USB devices, on Linux.
 
-Create udev rule:
-ww udev | sudo tee /etc/udev/rules.d/70-ww_device.rules
-
-Reload rules and trigger:
-sudo udevadm control --reload-rules
-sudo udevadm trigger
+Not implemented yet (TOOL-37): the command stops with an error. Write the rule by hand,
+as the USB page of the book shows.
 
 Usage: ww udev
 

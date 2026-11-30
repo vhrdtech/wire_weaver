@@ -7,14 +7,11 @@ use anyhow::{Result, bail};
 /// `ww udev`.
 fn command() -> clap::Command {
     clap::Command::new("udev")
-        .about("Print udev rule to the stdout, run 'ww udev --help' for more information")
+        .about("Print a udev rule for WireWeaver USB devices (not implemented yet, TOOL-37)")
         .long_about(
-            "Print udev rule to the stdout, run 'ww udev --help' for more information\n\n\
-             Create udev rule:\n\
-             ww udev | sudo tee /etc/udev/rules.d/70-ww_device.rules\n\n\
-             Reload rules and trigger:\n\
-             sudo udevadm control --reload-rules\n\
-             sudo udevadm trigger",
+            "Print a udev rule that gives your user access to WireWeaver USB devices, on Linux.\n\n\
+             Not implemented yet (TOOL-37): the command stops with an error. Write the rule by hand,\n\
+             as the USB page of the book shows.",
         )
 }
 

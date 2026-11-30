@@ -5,7 +5,7 @@ Usage: ww [OPTIONS] <COMMAND>
 Commands:
   list          List connected devices implementing a WireWeaver API, without opening them
   usb-loopback  Test the link to a device: round trips, then host → device and device → host speed
-  api           API-related tools
+  api           Work on the source of an API crate: tree, scaffold, snapshots, checks
   introspect    Print the resource tree of the selected device's API, using its introspection data
   call          Call a method, read a property or write one, from the device's introspection data (TOOL-41)
   explain       Which bits of a buffer hold which value: every field with its bits, raw and decoded (TOOL-9)
@@ -17,7 +17,7 @@ Commands:
   elf           The ELF directory: firmware ELFs stored by build id, for counters, log and crash decoding
   config        Show or save device selection in a project ww.toml
   settings      Tools around ww_settings::Store, device flash dumps included
-  udev          Print udev rule to the stdout, run 'ww udev --help' for more information
+  udev          Print a udev rule for WireWeaver USB devices (not implemented yet, TOOL-37)
   help          Print this message or the help of the given subcommand(s)
 
 Options:

@@ -14,10 +14,12 @@ anyhow.workspace = true
 clap = { workspace = true, features = ["derive", "env"] }
 clap_complete = { workspace = true, features = ["unstable-dynamic"] }
 console.workspace = true
+# completion sources of other crates' commands register themselves (complete::SerialSource)
+inventory.workspace = true
 semver.workspace = true
 tokio = { workspace = true, features = ["rt"] }
 toml.workspace = true
-wire_weaver_client = { workspace = true, features = ["clock_sync", "hub", "picoboot", "rtt", "snapshot_fetch", "stm32_dfu", "usb", "ws"] }
+wire_weaver_client = { workspace = true, features = ["clock_sync", "hub", "rtt", "snapshot_fetch", "usb", "ws"] }
 
 [lints]
 workspace = true

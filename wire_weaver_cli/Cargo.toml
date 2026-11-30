@@ -37,7 +37,7 @@ toml_edit = { workspace = true, features = ["display", "parse"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 wire_weaver.workspace = true
-wire_weaver_client = { workspace = true, features = ["clock_sync", "hub", "picoboot", "rtt", "snapshot_fetch", "stm32_dfu", "usb", "ws"] }
+wire_weaver_client = { workspace = true, features = ["clock_sync", "hub", "rtt", "snapshot_fetch", "usb", "ws"] }
 ww_hub.workspace = true
 ww_hub_api = { workspace = true, features = ["std"] }
 ww_plugin.workspace = true

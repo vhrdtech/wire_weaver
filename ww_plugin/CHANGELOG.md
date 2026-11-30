@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### ⚠️ Breaking
+
+- `complete::serials` lists boot ROMs only through a registered `SerialSource` (ww_stdlib's `ww_std_cli` registers them) (CLT-21).
+
+### 🚀 Features
+
+- `complete::SerialSource`: a command's crate registers more `-s` serial candidates with `inventory::submit!` (CLT-21).
+
 ### 📚 Documentation
 
 - A README.

@@ -110,7 +110,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`fan_api`](tests/fan_api) | runtime | A second API crate with a unit of its own named like one of quantities_api's, for unit identity tests (UNIT-7) |
 | [`flash_budget_api`](tests/flash_budget_api) | runtime | APIs of the flash budget of a server (TEST-30): a floor and variants with more resources of one kind each |
 | [`foc_observe_api`](examples/foc_observe_api) | runtime | The motor demo's 25 kHz FOC level as an API root, for the observe cell benches of examples_mcu |
-| [`follow_reboot`](tests/follow_reboot) | runtime | CLT-21 end to end without hardware: a simulated device reboots into the boot ROM, takes a new image over PICOBOOT and boots it |
+| [`follow_reboot`](tests/follow_reboot) | runtime | CLT-21 test harness: a simulated device reboots into an updater that speaks no WireWeaver, takes a new image there and boots it |
 | [`follow_reboot_api`](tests/follow_reboot_api) | runtime | Test API of tests/follow_reboot (CLT-21, CLT-34): node() and reboot(into), the shape of a real update node's BootControl::reboot(Updater), without depending on ww_dfu. |
 | [`generics`](tests/generics) | runtime | Generic user types in an API (API-43) through generated server and client code, introspection data and the dynamic client |
 | [`generics_api`](tests/generics_api) | runtime | Generic user types in an API (API-43): type and const parameters, generic enums, a lifetime next to a parameter, and type aliases |

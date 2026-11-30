@@ -1011,9 +1011,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the marker `units::Volt` (STD-38).
 - ✅ **CLT-34 STM32 system bootloader (ROM DFU) as an updater** — `stm32_dfu_host` (`ww_stm32_dfu`) flashes an STM32
   through its ROM DFU bootloader: it erases only the sectors an ELF or binary touches, verifies by reading back and
-  jumps to the firmware. `follow::stm32_dfu_update()` (`wire_weaver_client` feature `stm32_dfu`) and
-  `ww dfu stm32 list/info/flash` follow the device from the app into the bootloader and back. See
-  `docs/advanced/follow_reboot.md`, `tests/follow_reboot` (`SimStm32Dfu`).
+  jumps to the firmware. ww_stdlib's `ww_boot_rom::stm32_dfu_update()` and `ww dfu stm32 list/info/flash` follow
+  the device from the app into the bootloader and back, tested on `SimStm32Dfu` under the `tests/follow_reboot`
+  harness. See `docs/advanced/follow_reboot.md`. The crate stays here until it has its own repository; ww_stdlib
+  takes it by git.
     - The crate stands alone, library first, to move to its own repository like `picoboot_host`. `dfu-core` /
       `dfu-nusb` don't fit: they own the download loop and have no upload for a read-back verify, no sans-IO
       boundary for a simulated device and no say over the seconds a 128 KB erase takes.
@@ -1040,15 +1041,16 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   already do.
 - 🚧 **CLT-21 Follow a device across a reboot into other firmware** — For DFU (`ww_dfu`
   `BootControl::reboot(Updater)`), the client reconnects to the same device by serial number, whatever answers
-  there, with a timeout. Done for USB with the RP2350 / RP2040 boot ROM as the updater: `wire_weaver_client::follow`,
-  `follow::rp2_update()` and `ww dfu rp`, tested end to end on a simulated device (`SimRp2350`,
-  `tests/follow_reboot`, `docs/advanced/follow_reboot.md`). The PICOBOOT host is its own repository,
-  [picoboot_host](https://github.com/vhrdtech/picoboot_host), taken by git (tag `v0.1.0`) as `ww_picoboot` until it
-  is on crates.io; the crates.io `picoboot` 0.3.0 crate has no sans-IO boundary, no UF2 handling, no flash and
-  verify and no `GET_INFO`. `wire_weaver_client`'s `picoboot` feature (off by default) gates `follow::rp2_update()`,
-  so a host app that only talks WireWeaver over USB doesn't pull in PICOBOOT; `follow::rp2_update_with()` needs
-  neither it nor `usb`. `ww dfu rp flash` takes a UF2, an ELF (by its `PT_LOAD` segments, no `objcopy`/`elf2uf2`
-  needed) or a raw binary. Missing: a run against a Pico 2 / rePort; RTT (another control block: a second ELF or a
+  there, with a timeout. Done for USB: `wire_weaver_client::follow` waits for a serial number and tells what came
+  back by a matcher (`follow::usb_id`, `follow::is_wire_weaver`), so the client knows no boot ROM and links no
+  flasher. The boot ROMs live in ww_stdlib's `ww_boot_rom`: the RP2350 / RP2040 one (`rp2_update()`, `ww dfu rp`)
+  and the STM32 one (CLT-34). `tests/follow_reboot` is the harness: a simulated device whose updater is any
+  `SimUpdater`, a plain loader in this repository's tests, `SimRp2350` and `SimStm32Dfu` in `ww_boot_rom`'s
+  (`docs/advanced/follow_reboot.md`). The PICOBOOT host is its own repository,
+  [picoboot_host](https://github.com/vhrdtech/picoboot_host), taken by git until it is on crates.io; the crates.io
+  `picoboot` 0.3.0 crate has no sans-IO boundary, no UF2 handling, no flash and verify and no `GET_INFO`.
+  `ww dfu rp flash` takes a UF2, an ELF (by its `PT_LOAD` segments, no `objcopy`/`elf2uf2` needed) or a raw
+  binary. Missing: a run against a Pico 2 / rePort; RTT (another control block: a second ELF or a
   RAM scan) and UDP / WebSocket (the port may change). Asking for the reboot from the CLI needs CLT-10.
 - 📋 **CLT-22 One `Sink::send` for borrowed and owned items** — Owned types (`FooOwned`) implement only
   `SerializeShrinkWrapOwned`, so they go through `send_owned`. Done means one `send` for both (a sink item trait, or

@@ -12,8 +12,8 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::path::Path;
 pub use ww_plugin::complete::{
-    apis, candidates, device_keys, labels, manufacturers, probes, products, rtt_chips, serials,
-    serials_and_labels, usb_paths, vid_pids,
+    SerialSource, apis, candidates, device_keys, labels, manufacturers, probes, products,
+    rtt_chips, serials, serials_and_labels, usb_paths, vid_pids,
 };
 
 /// The command line for completion: `factory`'s, one subcommand per plugin found on `PATH` (`ww-NAME`), and the

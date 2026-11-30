@@ -132,12 +132,8 @@ pub use ww_client_server;
 /// The common error every item can answer with (`CallError::Common`, `Error::common`).
 pub use ww_error;
 pub use ww_numeric;
-#[cfg(feature = "picoboot")]
-pub use ww_picoboot;
 pub use ww_self;
 pub use ww_snapshots as snapshots;
-#[cfg(feature = "stm32_dfu")]
-pub use ww_stm32_dfu;
 pub use ww_tap;
 pub use ww_version;
 

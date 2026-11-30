@@ -39,31 +39,18 @@ pub fn candidates(value: impl Fn(&DeviceInfo) -> Vec<String>) -> Vec<CompletionC
         .collect()
 }
 
-/// Serial numbers of WireWeaver devices of RP2040 / RP2350 boot ROMs in BOOTSEL mode (`ww dfu rp`) and of STM32 bootloaders in DFU mode (`ww dfu stm32`).
+/// More serial numbers for `-s`: devices that are no WireWeaver devices, but that a command speaks to (a boot ROM in
+/// BOOTSEL mode for `ww dfu rp`). The crate of that command registers its source with
+/// `inventory::submit!(SerialSource(list))`; `list` gives no candidates on any error.
+pub struct SerialSource(pub fn() -> Vec<CompletionCandidate>);
+
+inventory::collect!(SerialSource);
+
+/// Serial numbers of WireWeaver devices, and those of every registered [SerialSource].
 pub fn serials() -> Vec<CompletionCandidate> {
     let mut all = candidates(|d| d.serials.clone());
-    if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-    {
-        let bootsel = rt
-            .block_on(wire_weaver_client::ww_picoboot::usb::list())
-            .unwrap_or_default();
-        let stm32 = rt
-            .block_on(wire_weaver_client::ww_stm32_dfu::usb::list())
-            .unwrap_or_default();
-        for d in stm32 {
-            if let Some(serial) = d.serial_number() {
-                let help = format!("{} (STM32 DFU)", d.product_string().unwrap_or("bootloader"));
-                all.push(CompletionCandidate::new(serial).help(Some(help.into())));
-            }
-        }
-        for d in bootsel {
-            if let Some(serial) = d.serial_number() {
-                let help = format!("{} (BOOTSEL)", d.product_string().unwrap_or("boot ROM"));
-                all.push(CompletionCandidate::new(serial).help(Some(help.into())));
-            }
-        }
+    for source in inventory::iter::<SerialSource>() {
+        all.extend((source.0)());
     }
     all
 }
@@ -178,4 +165,26 @@ pub fn usb_paths() -> Vec<CompletionCandidate> {
             })
             .collect()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rom_serials() -> Vec<CompletionCandidate> {
+        vec![
+            CompletionCandidate::new("E661640843522C2F").help(Some("RP2350 Boot (BOOTSEL)".into())),
+        ]
+    }
+
+    inventory::submit!(SerialSource(rom_serials));
+
+    #[test]
+    fn serials_take_the_registered_sources() {
+        let all = serials();
+        assert!(
+            all.iter().any(|c| c.get_value() == "E661640843522C2F"),
+            "{all:?}"
+        );
+    }
 }

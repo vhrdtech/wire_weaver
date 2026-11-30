@@ -247,13 +247,6 @@ reason = "a package outside any workspace that the map marks unsafe: its [lints.
 # Every lint below still fires. Each entry names the task that removes it and expires with it: the book prose at the
 # end of January 2027, everything else mid-December 2026.
 
-[[exceptions]]
-lint = "git-dependency-pins"
-paths = ["Cargo.toml"]
-level = "allow"
-reason = "picoboot_host is pinned by tag v0.1.0; existing pins stay until the owner drops them, reviewed in P2401#20nov-1154c (dependencies)"
-expires = "2026-12-15"
-
 # --- comments and attributes: P2401#20nov-1154b removes these ---
 
 [[exceptions]]

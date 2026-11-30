@@ -47,12 +47,12 @@ The rules that follow from it:
 - **Order.** Calls and reads take `&self`, so the [[requests]] of one [[connection]] run side by side, started in the order
   they came. Writes and [[stream]] opens run alone, after the requests before them finished ([The order of
   requests](service_requests.md#the-order-of-requests)). A write followed by a read is never reordered.
-- **Who asked.** `cx.call()` is the request's `CallContext`: the peer the transport saw, the connection, the caller's
+- **Who asked.** `cx.call()` is the request's `CallContext`: the peer the [[transport]] saw, the connection, the caller's
   trace and what is left of its deadline. The implementation decides by it as it does in the same process. The door
   lock's `unlock` therefore refuses a [[client]] on an IP address ([Deciding by the
   caller](call_context.md#deciding-by-the-caller)).
-- **Deadline and cancel.** The [[server]] drops a call's future at the request's deadline or on the client's cancel, so
-  the implementation stops at the `.await` where it waits.
+- **Deadline and cancel.** The [[server]] drops a call's future at the request's deadline or on the client's cancel.
+  The implementation then stops at the `.await` where it waits.
 - **Errors.** `Ok` is the answer, and `CallError::Api(e)` the API's error. Every other error is answered with its
   kind: `Denied`, `DeadlineExceeded`, `Cancelled`, `Overloaded`, `Unimplemented`, or the [[common error]] the
   implementation returned. `Unavailable`, `MessageTooBig` and `Internal` are answered as `Internal`. A client of an
@@ -65,7 +65,7 @@ The rules that follow from it:
 
 ## What `serve_trait` sets
 
-`serve_trait` sets the [[handlers]]' shape itself: `use_async = true`, owned arguments (`no_alloc = false`), calls and
+`serve_trait` sets the [[handlers]]' shape itself: `use_async = true`, [[owned]] arguments (`no_alloc = false`), calls and
 reads shared (`receiver_model = "_=shared"`), immediate [[methods]], and getters and setters. Leave out those arguments.
 
 Items the trait leaves out, such as [[observing]] (see [What the trait covers](in_process.md)), are handlers written by

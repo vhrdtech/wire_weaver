@@ -5,8 +5,8 @@ level: advanced
 # What the store writes
 
 A store writes two layers. The inner one is the [[settings record]]: the bytes of one group, which only
-`Settings` reads. The outer one is the item: a record wrapped with a key, a [[sequence number]] and a checksum, placed in
-a page of flash by the `Store`. This chapter shows both on the settings example, then how the store moves through its
+`Settings` reads. The outer one is the item: a record wrapped with a key, a [[sequence number]] and a checksum. The `Store`
+places items in the pages of its flash. This page shows both on the settings example, then how the store moves through its
 pages as they fill up.
 
 ## The record of a group
@@ -30,8 +30,8 @@ The first four bytes are the header in every row: format 1, then `01 00 10`, the
 nibbles. With nothing set, the header is the whole record. With `meter_window` set, the field's value 250 appears as
 the bytes `fa 00`, a `u16` in little-endian order. The bytes around it say which slot holds it and how long it is.
 
-The slots are an [OptionAnyVec](../serdes/sparse_slots.md) whose every
-entry is a blob: a length, then the field's bytes. The length is what lets a firmware step over a slot it doesn't
+The slots are an [OptionAnyVec](../serdes/sparse_slots.md). Each of its
+entries is a blob: a length, then the field's bytes. The length is what lets a firmware step over a slot it doesn't
 know, copy it unchanged into its next record, and drop a retired one. A plain
 [`sparse`](../serdes/sparse.md) struct can't do that, because its values carry no
 length. The price is a length of one or two nibbles and a byte boundary per stored field.
@@ -52,22 +52,23 @@ is a header of 12 bytes and the record, padded with `0xff` up to the next [[flas
 | record | the length | the record |
 
 A flash word is the smallest unit the flash programs at once, and differs between parts. That makes the space an
-item takes differ too. The test measures the example's records with `record::encode` and asks [`ww_settings::Store`] what an item
-takes and how many fit a page, for four kinds of flash (word size in bytes / page size). Each cell is the item's bytes
-/ the items per page:
+item takes differ too. The test measures the example's records with `record::encode`. It then asks [`ww_settings::Store`] what an
+item takes and how many fit a page, for four kinds of flash (word size in bytes / page size). Each cell is the item's
+bytes / the items per page:
 
 --8<-- "docs/generated/settings/sizes.txt"
 
-A small record costs a whole word on the STM32H7, whose words are 32 bytes, and a few bytes on SPI NOR flash, which
-programs single bytes. Even the factory group with a full serial number takes under 50 bytes on the parts with
+A small record costs a whole word on the STM32H7, whose words are 32 bytes. On SPI NOR flash, which programs single
+bytes, it costs a few bytes. Even the factory group with a full serial number takes under 50 bytes on the parts with
 small words.
 
 ## Going around the pages
 
 The store appends items to the current page. The current record of a key is its valid item with the highest
 [[sequence number]], wherever that item is. When the next item doesn't fit the current page any more, the store moves on
-to the next page, which it erases first if it must. Before it writes there, it copies into the new page the current
-records that sit on the page after it, so that page holds no current record any more and can be erased later. This
+to the next page, which it erases first if it must. Before it writes there, it looks at the page after the new one.
+It copies the current records on that page into the new page, so that page holds no current record any more and can be
+erased later. This
 copying is [[compaction]].
 
 The figure shows a store of three 2 KiB pages after the factory group was written once and the user group many
@@ -80,15 +81,15 @@ when the store moved onto page 2, so page 0 can be erased next. The last write w
 record before it is current.</figcaption>
 </figure>
 
-With every field set, the user group of the example fits 84 items into a 2 KiB page of the STM32G0, so the store
-moves to the next page and erases one every 84th write or so. Each page is erased once per round, so the pages wear
+With every field set, the user group of the example fits 84 items into a 2 KiB page of the STM32G0. The store
+therefore moves to the next page and erases one every 84th write or so. Each page is erased once per round, so the pages wear
 evenly.
 
 ## Reading a store off a chip
 
 A dump of the store's flash range holds everything the figure shows. `ww settings dump` decodes such a dump on a PC,
-with no device attached: every page and item, valid, cut or neither, and the current record of every key, checked
-against a real `Store` run over the same bytes. The word and page size are not in the dump, so the command takes
+with no device attached. It shows every page and item, valid, cut or neither, and the current record of every key.
+It checks its result against a real `Store` run over the same bytes. The word and page size are not in the dump, so the command takes
 them as arguments; [the command line reference](../reference/cli/files.md#ww-settings) shows an example.
 
 ## Where to go next

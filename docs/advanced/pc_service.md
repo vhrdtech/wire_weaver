@@ -5,16 +5,16 @@ level: advanced
 # A service on the PC
 
 A device serves one host at a time, so its [[server]] has one link and one [[backend]]. A service on a computer is
-different. A daemon, a simulator or a tool with an API of its own has many [[clients]] at once, and each client connects,
-works and leaves on its own schedule. `wire_weaver_server` is the runtime for that case. It takes [[connections]] from a
+different. A daemon, a simulator or a tool with an API of its own has many [[clients]] at once. Each client connects, works
+and leaves on its own schedule. `wire_weaver_server` is the runtime for that case. It takes [[connections]] from a
 listener and serves each of them with the same generated server a device uses.
 
 Nothing changes in the [[API crate]] or in the generated code. A service is built from `ww_codegen!(.., server = true,
 ..)` exactly as a firmware is, and its clients are the usual generated clients.
 
-This chapter uses the job queue example: a print queue that every program of the PC submits jobs to. `job_queue_api`
-holds the API in [`examples/job_queue_api/src/lib.rs`], and `job_queue` the service, the ways to serve it and its
-tests in [`examples/job_queue/src/lib.rs`]. The tests run every part of this chapter:
+This page and the eight after it use the job queue example: a print queue that every program of the PC submits jobs
+to. `job_queue_api` holds the API in [`examples/job_queue_api/src/lib.rs`]. `job_queue` holds the service, the ways
+to serve it and its tests in [`examples/job_queue/src/lib.rs`]. The tests run every part of these pages:
 
 ```sh
 cargo nextest run -p job_queue
@@ -105,7 +105,7 @@ trait](serve_trait.md)).
 its deadline ([Errors and who asked](call_context.md#who-asked-callcontext)).
 
 The job queue records the user who submitted each job, and lets only that user cancel it. The user comes from the
-peer, which the transport fills in:
+peer, which the [[transport]] fills in:
 
 ```rust
 --8<-- "examples/job_queue/src/backend.rs:who"
@@ -115,8 +115,8 @@ peer, which the transport fills in:
 --8<-- "examples/job_queue/src/backend.rs:submit"
 ```
 
-A test serves one queue on two in-process listeners, one for each of two users, and lets the second user try to
-cancel the first user's job:
+A test serves one queue on two in-process listeners, one for each of two users. The second user then tries to cancel
+the first user's job:
 
 ```rust
 --8<-- "examples/job_queue/src/tests.rs:two_users"
@@ -135,8 +135,8 @@ your program already has:
 --8<-- "examples/job_queue/src/serve.rs:serve"
 ```
 
-The four arguments are the description of the API for link setup, the listener, the factory and a future that
-completes when the [[server]] should stop. The description comes from the generated code:
+`serve` takes four arguments: the description of the API for link setup, the listener, the factory, and a future
+that completes when the [[server]] should stop. The description comes from the generated code:
 
 ```rust
 --8<-- "examples/job_queue/src/backend.rs:link"
@@ -144,7 +144,7 @@ completes when the [[server]] should stop. The description comes from the genera
 
 The crate contains no async runtime. Time comes from a `ww_device::Clock`, the same trait a firmware implements, and
 the shutdown signal is any future. All connections run inside the `serve` future, so the server needs no spawner and
-accepts [[backends]] that are not `Send`. It therefore runs on a single-threaded [[event]] loop as well as on a
+accepts [[backends]] that are not `Send`. It therefore runs on a single-threaded event loop as well as on a
 multi-threaded runtime: the future is `Send` whenever its parts are.
 
 ## Connections as tasks
@@ -161,8 +161,8 @@ The limits and the shutdown work as in `serve`. `next` gives no connection while
 it returns `None` once the shutdown was asked for and every connection has ended. A connection is `Send` when the
 clock, the listener's message halves and the [[backend]] are, so the compiler checks this where you spawn.
 
-The loop is the server's spawner. A [[method]] that spawned the connections itself would have to require them to be
-`Send` for any listener and backend. Rust can't state that bound for the futures that traits like `MessageTx`
+The loop is the server's spawner. If the server spawned the connections itself, it would have to require them to be `Send`
+for any listener and backend. Rust can't state that bound for the futures that traits like `MessageTx`
 return, so the server hands the connections to the code that knows the concrete types.
 
 ## Where to go next

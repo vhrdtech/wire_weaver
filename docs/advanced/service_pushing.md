@@ -6,12 +6,12 @@ level: advanced
 
 A service also sends on its own: [[stream]] items when something happens, and the values of [[observed]] [[properties]] when
 they change. A device does this in its main loop, between [[requests]]. A service on the PC sends stream items through
-pumps, which run whatever else runs, and everything else in the [[methods]] of the `Backend` trait. This page shows both
+pumps, which run whatever else runs, and everything else in the functions of the `Backend` trait. This page shows both
 with the job queue's `printed` stream and `paused` property.
 
 ## Streams are pumps
 
-A pump is a [[stream]] of items that the [[connection]] serializes and sends as they come, also while calls run. A stream's
+A [[pump]] is a [[stream]] of items that the [[connection]] serializes and sends as they come, also while calls run. A stream's
 open [[handler]] adds one to the connection's `Pumps`, and its close handler removes it. The job queue's `printed` stream
 follows the queue's `printed` fanout:
 
@@ -29,7 +29,7 @@ message limit is skipped.
 
 ## The backend's own turn
 
-The `Backend` trait has four [[methods]] for the rest, such as [[observed]] [[properties]] and what a [[client]] leaves behind:
+The `Backend` trait has four functions for the rest, such as [[observed]] [[properties]] and what a [[client]] leaves behind:
 
 | Method | What it is for |
 |---|---|
@@ -72,16 +72,16 @@ is.
 
 ## When a connection ends
 
-A [[client]] may hold something in the service while it is connected: a lock it took, keys it pressed, a region of the
-screen it covered. A job queue client holds the queue with `hold`. When the [[connection]] ends, the [[backend]]'s `end`
-[[method]] lets go of it, as the `end` above releases the hold.
+A [[client]] may hold something in the service while it is connected. It may be a lock it took, keys it pressed, or a
+region of the screen it covered. A job queue client holds the queue with `hold`. When the [[connection]] ends, the [[backend]]'s `end`
+function lets go of it, as the `end` above releases the hold.
 
 `end` runs once, after the last [[request]] of the connection ended and before the backend is dropped. It runs whatever
-ended the connection: the client left, its link [[timed]] out, or the [[server]] shut down. The client hears nothing from
+ended the connection: the client left, its link timed out, or the [[server]] shut down. The client hears nothing from
 `end`, since its link is gone already.
 
-The server gives `end` at most `shutdown_grace` and then drops it, so a backend that waits on something that never
-comes can't hold up the server. `end` doesn't run when the connection's future itself is dropped before it finished:
+The server gives `end` at most `shutdown_grace` and then drops it. A backend that waits on something that never
+comes therefore can't hold up the server. `end` doesn't run when the connection's future itself is dropped before it finished:
 when the program drops the future of `serve`, or aborts a task that [`accepting`](pc_service.md#connections-as-tasks)
 handed out.
 

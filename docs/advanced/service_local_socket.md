@@ -23,7 +23,7 @@ hub](hub_sharing.md) uses these sockets too.
 client again when it accepts it. On Unix the peer of a [[connection]] is `Peer::Unix` with the client's user, group and
 process id. On Windows the pipe's client is checked the same way, but `Peer` has no variant for a Windows user yet
 (SRV-71), so [[handlers]] see `Peer::Unknown` there. Any device name reaches the API of this [[server]], and a client that
-asks for the hub's own API is refused.
+asks for the [[hub]]'s own API is refused.
 
 ## Letting in other users
 
@@ -98,5 +98,5 @@ and the programs that the service starts don't inherit it.
 
 ## Where to go next
 
-- [Who may call](service_access.md): the peer of each listener, and a hook that decides each [[request]].
 - [UDP and other event loops](service_udp_calloop.md): hosts on the network, and a [[server]] on a calloop loop.
+- [Who may call](service_access.md): the peer of each listener, and a hook that decides each [[request]].

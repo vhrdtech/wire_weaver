@@ -35,7 +35,7 @@ A level defined in another crate keeps that crate's trait. The other crate gener
 and re-exports it at its root, next to the `#[ww_trait]` it belongs to. The root's trait finds it there.
 
 A level whose API is known only at run time, such as another process's that may come and go, is not a nested level.
-It is a mount ([Mounts](mounts.md)).
+It is a [[mount]] ([Mounts](mounts.md)).
 
 ## Resource arrays
 
@@ -49,8 +49,10 @@ device's indices, so the call on the door fails with `BadIndex` when it reaches 
 [One call site](in_process.md#one-call-site) checks both.
 
 An array of [[properties]] or [[streams]] has no accessor. Its functions take the element's index as their first argument
-after `cx`: `read_slot(cx, index)`, `write_slot(cx, index, value)` and `feed(cx, index)` for `property!(rw slot[]:
-..)` and `stream!(feed[]: ..)`.
+after `cx`:
+
+- `read_slot(cx, index)` and `write_slot(cx, index, value)` for `property!(rw slot[]: ..)`;
+- `feed(cx, index)` for `stream!(feed[]: ..)`.
 
 The index is a `u32` for an array declared `name[]`. An array with an index type of its own, such as
 `channel[ChannelIdx]`, takes that type instead. The type converts into `u32` for the client (`From<ChannelIdx> for
@@ -60,7 +62,7 @@ both directly and through the client.
 
 ## Keyed arrays
 
-A [keyed array](../api/arrays.md#keyed-arrays) addresses its elements by a key: `keyed!(door by DoorName<'i>)`
+A [keyed array](../api/arrays.md#keyed-arrays) addresses its elements by a [[key]]: `keyed!(door by DoorName<'i>)`
 follows `door[]`. Its trait gets three functions, and an [[array]] of levels a fourth one that the trait provides:
 
 | Function | What it gives |
@@ -70,7 +72,7 @@ follows `door[]`. Its trait gets three functions, and an [[array]] of levels a f
 | `door_keys(cx)` | an `ItemStream<KeyEvent<u32, DoorNameOwned>>`: elements as they appear and go away |
 | `door_by(cx, key)` | the element itself: `door_index_of`, then the accessor `door` |
 
-A key that borrows, such as `DoorName<'i>`, is taken and given in its owned form, `DoorNameOwned`. A local
+A key that borrows, such as `DoorName<'i>`, is taken and given in its [[owned]] form, `DoorNameOwned`. A local
 implementation answers `door_index_of` and `door_key` from its table and builds `door_keys` from its own [[events]]. It
 never implements `door_by`. The door lock's doors never change, so its `door_keys` sends every door once and ends:
 

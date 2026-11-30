@@ -4,18 +4,18 @@ level: advanced
 
 # ECC-safe flash
 
-A store in a microcontroller's own flash is written for power cuts: a record cut in the middle fails its CRC and is
-skipped, a half-erased page is erased again. On STM32 parts whose flash has ECC, a power cut has one more outcome,
-and it stops a device from booting unless the flash driver handles it. This chapter explains that outcome and the
+A store in a microcontroller's own flash is written for power cuts. A record cut in the middle fails its CRC and is
+skipped, and a half-erased page is erased again. On STM32 parts whose flash has ECC, a power cut has one more
+outcome. It stops a device from booting unless the flash driver handles it. This page explains that outcome and the
 driver that handles it, `ww_ecc_flash`. The settings firmware of the Nucleo G0B1RE,
 [`examples_mcu/nucleo_g0b1re/src/bin/settings.rs`], uses it.
 
 ## A word that can't be read
 
-Flash with ECC stores a few check bits next to every [[flash word]], and corrects a single wrong bit when it reads the
-word. The word is 8 bytes on the STM32G0, G4 and L4, and 32 bytes on the STM32H74x, H75x, H72x and H73x (16 bytes on
-the H7A3 and H7B0). A power cut while a word is programmed, or while its page is erased, can leave data and check
-bits that don't match in more than one bit. That is an [[uncorrectable ECC error]], and a read of such a word
+Flash with ECC stores a few check bits next to every [[flash word]]. When it reads the word, it corrects a single
+wrong bit. The word is 8 bytes on the STM32G0, G4 and L4. It is 32 bytes on the STM32H74x, H75x, H72x and H73x, and
+16 bytes on the H7A3 and H7B0. A power cut while a word is programmed, or while its page is erased, can leave a word
+whose data and check bits differ in more than one bit. That is an [[uncorrectable ECC error]], and a read of such a word
 doesn't return data:
 
 | Family | What a read of the word does | What follows with a plain driver |
@@ -71,14 +71,14 @@ this handler for a firmware that has no NMI handler of its own, and panics on an
 The feature `stm32h7` needs no [[handler]]. `EccSafeFlash` reads each word with all exceptions masked and the bus error
 ignored (`FAULTMASK` and `SCB.CCR.BFHFNMIGN`), then checks and clears `DBECCERR` of the word's bank. With the data
 cache on, it invalidates the word's cache lines before the read. Keep the store's range out of the data cache anyway,
-with the MPU: a bus error during a cache line fill may be reported imprecisely, and an imprecise bus error is not
-ignored.
+with the MPU. The core may report a bus error during a cache line fill imprecisely, and it doesn't ignore an
+imprecise bus error.
 
 ## Strict reads for bootloaders
 
 Zeros are right for a store, but not for code that checks or boots a [[firmware image]]. An image with a torn word must
 count as unreadable, not as an image with zeros in it. The hash check would fail anyway, but a bootloader could not
-tell a torn word from a wrong image, and a progress flag of zeros looks set.
+tell a torn word from a wrong image. A progress flag of zeros also looks set.
 
 `EccSafeFlash::new_strict` gives an `EccStrictFlash` instead, whose read fails at the first word that fails its ECC
 check. The error is `Error::Ecc { offset }`, with the offset of that word, and `Error::is_ecc()` tells it from other

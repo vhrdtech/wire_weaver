@@ -5,13 +5,13 @@ level: advanced
 # Who may call
 
 A service on the PC has [[clients]] it trusts and clients it doesn't. The job queue lets programs on the PC submit and
-cancel jobs, lets the network only look, and asks the person at the PC before anyone clears the queue. This page
-shows where the [[server]] learns who called, and the two places that decide: the socket, which keeps out who must not
-connect at all, and an authorization hook, which decides each [[request]].
+cancel jobs, and lets the network only look. It asks the person at the PC before anyone clears the queue. This page
+shows where the [[server]] learns who called, and the two places that decide. The socket keeps out who must not
+connect at all, and an [[authorization hook]] decides each [[request]].
 
 ## The peer of each listener
 
-Who called is the transport's word, never the [[client]]'s own. `ClientMeta` (program, user, host) is a label for logs.
+Who called is the [[transport]]'s word, never the [[client]]'s own. `ClientMeta` (program, user, host) is a label for logs.
 The peer each listener gives its [[connections]]:
 
 | Listener | `Peer` |
@@ -23,7 +23,7 @@ The peer each listener gives its [[connections]]:
 | a stream the program accepted | the `Peer` it passes to `serve_stream`: `Key` for a key the other side proved |
 | in process | `Local`, or any peer given with `with_peer` (tests) |
 
-A [[request]] that a trusted mount [[forwarder]] sent on belongs to the forwarder's client. `Server::trust_forwarders` names
+A [[request]] that a trusted [[mount]] [[forwarder]] sent on belongs to the forwarder's client. `Server::trust_forwarders` names
 the peers whose word on that is taken, and `cx.call().forwarded` is then set ([Who calls through a slot](mount_access.md)).
 
 The socket's own check is its [policy](service_local_socket.md#letting-in-other-users): a client the policy keeps out
@@ -43,7 +43,7 @@ read. A caller on this computer may do anything, but a destructive call waits fo
 --8<-- "examples/job_queue/src/access.rs:hook"
 ```
 
-The server gets the hook together with the API's model, which gives the hook each item's effects:
+The server gets the hook together with the API's model, which gives the hook each item's [[effects]]:
 
 ```rust
 --8<-- "examples/job_queue/src/serve.rs:authorized"
@@ -128,8 +128,8 @@ The `CallContext` is the caller's. `CallContext::local()` gives `Peer::Local`, a
 passes `cx.call()` with the remote peer. A server asks the hook about the same call with the same access, path and
 steps, so one policy covers both; `tests/serve_trait` checks this in `authorized_calls_ask_what_a_server_asks`.
 
-- **Levels.** An accessor asks nothing. It hands out the level wrapped with the same hook, so every function of a
-  nested level and of an [[array]] element is checked, with the element's index in the path. A level of another crate
+- **Levels.** An accessor asks nothing. It hands out the level wrapped with the same hook. Every function of a
+  nested level and of an [[array]] element is then checked, with the element's index in the path. A level of another crate
   gets its implementation from that crate's `ww_codegen!`.
 - **Denied.** A denied call returns `ErrorKind::Denied` (`CallError::Denied` for a [[method]] with its own error), and the
   implementation never runs.

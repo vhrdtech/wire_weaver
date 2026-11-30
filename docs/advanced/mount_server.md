@@ -4,7 +4,7 @@ level: advanced
 
 # Serving a slot
 
-A [[server]] with slots does three things beyond its own items. It keeps a mount table: which [[backend]] serves which slot, and whether that backend is up. It answers each slot's `presence` from that table. And it forwards every [[request]] below a slot to the backend, with the backend's answers sent back to the [[client]]. This page builds the media box server that does all three, on the host server of [A service on the PC](pc_service.md).
+A [[server]] with slots does three things beyond its own items. It keeps a [[mount table]]: which [[backend]] serves which slot, and whether that backend is up. It answers each slot's `presence` from that table. It also forwards every [[request]] below a slot to the backend, and sends the backend's answers back to the [[client]]. This page builds the media box server that does all three, on the host server of [A service on the PC](pc_service.md).
 
 The box runs as one process with a [[connection]] per client. The mount table is shared by every connection, so the box learns each backend once. Each connection has its own links to the backends, so the seq numbers of one client never meet another's.
 
@@ -21,7 +21,7 @@ The box runs as one process with a [[connection]] per client. The mount table is
 - `MountAnswer::Unavailable` answers the request at once with `ErrorKind::Unavailable`, the answer a client sees from an empty slot.
 - A request in a multi request below a slot is refused with `OperationNotSupported` before the handler runs.
 
-The elements of `mounts!(apps)` take an `index_chain`, like any [[array]]. The array adds the handlers of its key companion: the valid indices, `apps_index_of` to find a slot by name, and `get_apps_key` for a slot's name.
+The elements of `mounts!(apps)` take an `index_chain`, like any [[array]]. The array adds the handlers of its [[key]] companion: the valid indices, `apps_index_of` to find a slot by name, and `get_apps_key` for a slot's name.
 
 ```rust
 --8<-- "examples/media_box/src/tv.rs:apps"
@@ -49,7 +49,7 @@ Each [[client]] [[connection]] gets its own [[backend]]: a `MediaBox` with a clo
 --8<-- "examples/media_box/src/tv.rs:state"
 ```
 
-`Server::mounts(routes)` gives the [[server]] the table's routes. A [[request]] whose [[global trait path]] reaches into a mounted API is then rewritten to the slot's path as it arrives, before the authorization hook sees it ([Forwarding](forwarding.md#global-paths-into-a-mount) explains global paths):
+`Server::mounts(routes)` gives the [[server]] the table's routes. A [[request]] whose [[global trait path]] reaches into a [[mounted]] API is then rewritten to the slot's path as it arrives. The rewrite comes before the authorization hook sees the request ([Forwarding](forwarding.md#global-paths-into-a-mount) explains global paths):
 
 ```rust
 --8<-- "examples/media_box/src/tv.rs:connection"
@@ -74,7 +74,7 @@ Leave out `poll_properties`, and a client that observes a slot's `presence` neve
 
 ## The backend process
 
-The hub is an ordinary host [[server]] with no slot of its own. Nothing in it knows that it is mounted: it sees the box as one more [[client]], and each of the box's client [[connections]] as a connection of its own. Its [[handlers]] are the same as on any server:
+The hub is an ordinary host [[server]] with no slot of its own. Nothing in it knows that it is mounted. It sees the box as one more [[client]], and each of the box's client [[connections]] as a connection of its own. Its [[handlers]] are the same as on any server:
 
 ```rust
 --8<-- "examples/media_box/src/hub.rs:handlers"
@@ -87,3 +87,7 @@ The box needs only the path of the hub's socket. The `media_box` program mounts 
 ```
 
 A slot holds what the [[backend]] serves, whatever that is. The two slots above serve the same hub, and a client finds the lamp at `hub.lamp` and at `apps["lights"].lamp`.
+
+## Where to go next
+
+- [Forwarding](forwarding.md): what crosses a slot, how paths are rewritten, and what happens when a backend goes.

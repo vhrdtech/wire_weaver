@@ -28,6 +28,12 @@ short = "A handle to one trait on one device, with its crate, version and name, 
 chapter = "../nomicon/attachments/"
 
 [[term]]
+name = "authorization hook"
+forms = ["authorization hooks"]
+short = "A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects."
+chapter = "../advanced/service_access/"
+
+[[term]]
 name = "backend"
 forms = ["backends"]
 short = "What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware."
@@ -285,6 +291,12 @@ short = "One connection between a host and a device over the link layer, from th
 chapter = "../advanced/link_sessions/"
 
 [[term]]
+name = "listener"
+forms = ["listeners"]
+short = "The source of a service's connections on the PC: in process, TCP, a local socket, UDP or byte streams the program hands in; it gives each connection its peer."
+chapter = "../advanced/service_listeners/"
+
+[[term]]
 name = "live run"
 forms = ["live runs"]
 short = "The items of a resumed reliable stream from the newest one the device has on; they arrive beside the backfill."
@@ -344,6 +356,12 @@ short = "A place in an API, declared with `mount!` or `mounts!`, whose own API i
 chapter = "../advanced/mounts/"
 
 [[term]]
+name = "mount table"
+forms = ["mount tables"]
+short = "The list a server with mount slots keeps of which backend serves which slot and whether it is up; it answers each slot's presence."
+chapter = "../advanced/mount_server/"
+
+[[term]]
 name = "mount view"
 forms = ["mount views"]
 short = "A client's handle on the API mounted at a slot: a commander whose paths are in the mounted API, with that API's own facts."
@@ -384,6 +402,12 @@ short = "Zero bits between a bit-sized value and the next value that starts on a
 chapter = "../basic/types_on_the_wire/"
 
 [[term]]
+name = "peer"
+forms = ["peers"]
+short = "Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself."
+chapter = "../advanced/pc_service/"
+
+[[term]]
 name = "physical quantity"
 forms = ["physical quantities"]
 short = "What a number measures, such as torque or energy, which may share a dimension with another quantity."
@@ -412,6 +436,12 @@ name = "property model"
 forms = ["property models"]
 short = "How a server serves a property, chosen in `ww_codegen!`: `get_set` calls a read and a write handler, `value_on_changed` keeps a plain field."
 chapter = "../basic/properties/"
+
+[[term]]
+name = "pump"
+forms = ["pumps"]
+short = "A stream of items that a service's connection serializes and sends as they come, also while calls run; a stream's open handler adds one."
+chapter = "../advanced/service_pushing/"
 
 [[term]]
 name = "settings group"
@@ -452,6 +482,12 @@ name = "token bucket"
 forms = ["token buckets"]
 short = "A store of bytes per observed level that fills at the level's budget; an update goes out only when the bucket holds its bytes."
 chapter = "../advanced/observe_budget/"
+
+[[term]]
+name = "torn word"
+forms = ["torn words"]
+short = "A flash word whose programming or erase a power cut interrupted, so its data and ECC check bits no longer match."
+chapter = "../advanced/ecc_flash/"
 
 [[term]]
 name = "uncorrectable ECC error"

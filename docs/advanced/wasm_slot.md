@@ -4,7 +4,7 @@ level: advanced
 
 # Wasm in a slot
 
-`ww_wasm` runs a WireWeaver [[server]] compiled to `wasm32-unknown-unknown` as a `Module`. The module is an ordinary server generated with `use_async = false`, and the firmware runs it with an interpreter. Two interpreters are supported, with different costs: `WasefireModule` runs wasefire-interpreter (feature `wasefire`), and `WasmiModule` runs wasmi (feature `wasmi`). `ww_wasm` is a workspace of its own on nightly Rust, because wasefire-interpreter needs it.
+`ww_wasm` runs a WireWeaver [[server]] compiled to `wasm32-unknown-unknown` as a [[mount module]]. The module is an ordinary server generated with `use_async = false`, and the firmware runs it with an interpreter. `ww_wasm` supports two interpreters, with different costs. `WasefireModule` runs wasefire-interpreter (feature `wasefire`), and `WasmiModule` runs wasmi (feature `wasmi`). `ww_wasm` is a workspace of its own on nightly Rust, because wasefire-interpreter needs it.
 
 ## The guest
 
@@ -26,7 +26,7 @@ The ABI is small:
 - It imports `ww.event(ptr, len)` for its [[events]].
 - The model is the server's `WW_SELF_BYTES_NO_DOCS` in a custom section, `ww_model`. The host reads it without running the module.
 
-The host copies each [[request]] into the guest's buffer and the reply out of it, both bounds-checked. A trap, wasmi running out of fuel, or a reply outside the buffer is a `ModuleError::Fault`: the slot unloads the module, and the parent goes on.
+The host copies each [[request]] into the guest's buffer and the reply out of it, and checks both against the buffer's size. A trap, wasmi running out of fuel, or a reply outside the buffer is a `ModuleError::Fault`. The slot then unloads the module, and the parent goes on.
 
 `just wasm-modules` builds the guest for both of its APIs, `wasm_module_api` and `wasm_module_api_evolved`. wasefire-interpreter needs the binary prepared on the host first, and `ww-wasm-prepare` adds its side table; the recipe does that too.
 
@@ -52,13 +52,13 @@ The two differ where it matters for a firmware:
 | allocation at load | the memory it is given | everything a call needs: every function translated, the whole stack, the event queue |
 | allocation in a call | its thread, frames, locals and values, on every call | its frame stack, grown once per new call depth up to `Limits::recursion` |
 
-wasmi's memory and table growth past `Limits::memory` and `Limits::table` traps, and growth below them is reserved fallibly, so a failed one traps too.
+wasmi's memory and table growth past `Limits::memory` and `Limits::table` traps. wasmi reserves growth below them fallibly, so a failed one traps too.
 
 Both interpreters allocate, so the firmware needs a global allocator. A failed allocation during a load is a refused load. Some allocations inside a call can't fail gracefully yet, and one that fails panics the firmware (`SRV-87`). `ww_wasm`'s `tests/allocations.rs` counts the allocations of both.
 
 ## The example on B135B
 
-The firmware carries both module images in flash and loads them when the host asks. The host side, `examples/wasm_slot`, checks it on the board over USB: `just flash-wasm-slot` flashes the firmware with both interpreters, and `just hw-wasm-slot` runs the checks. For each interpreter, it loads the calculator and calls into it through a view of the slot:
+The firmware carries both module images in flash and loads them when the host asks. The host side, `examples/wasm_slot`, checks it on the board over USB. `just flash-wasm-slot` flashes the firmware with both interpreters, and `just hw-wasm-slot` runs the checks. For each interpreter, it loads the calculator and calls into it through a view of the slot:
 
 ```rust
 --8<-- "examples/wasm_slot/tests/b135b.rs:calls"
@@ -70,4 +70,8 @@ Then it loads the evolved module into the same slot. The view learns the new API
 --8<-- "examples/wasm_slot/tests/b135b.rs:reload"
 ```
 
-A trap unloads the module while the firmware answers on, as [What the slot checks](module_checks.md#faults) shows, and a second test lets wasmi stop `spin` by its fuel. The firmware unloads a slot's module before it loads the next one: two wasmi modules don't fit its 192 KiB heap at once.
+A trap unloads the module while the firmware answers on, as [What the slot checks](module_checks.md#faults) shows. A second test lets wasmi stop `spin` by its fuel. The firmware unloads a slot's module before it loads the next one: two wasmi modules don't fit its 192 KiB heap at once.
+
+## Where to go next
+
+- [Limits and cost](module_cost.md): the fixed limits, and the flash, heap, stack and cycles that slots and interpreters take.

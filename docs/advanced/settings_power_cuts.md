@@ -5,8 +5,8 @@ level: advanced
 # Power cuts
 
 A device loses power whenever someone pulls its plug, and nothing tells it in advance. The store must therefore
-survive a power cut at any point: in the middle of programming a word, half way through an erase, or between the two
-halves of a [[compaction]]. This chapter states what the store guarantees, how it keeps the promise, and how the tests
+survive a power cut at any point. The cut may come in the middle of programming a word, half way through an erase,
+or between the two halves of a [[compaction]]. This page states what the store guarantees, how it keeps the promise, and how the tests
 check it.
 
 ## What the store guarantees
@@ -39,7 +39,7 @@ The layout and its rules are in the `ww_settings::store` module documentation.
 
 ## How the tests check it
 
-The tests in `ww_settings/tests/power_cut.rs` run a store several times around its pages on a simulated flash, and
+The tests in `ww_settings/tests/power_cut.rs` run a store several times around its pages on a simulated flash. They
 cut the power at every word written and every byte erased. After each cut they power the flash on again, check the
 guarantees above, and cut again while the store recovers. They do this for three kinds of flash:
 
@@ -62,9 +62,9 @@ flash](ecc_flash.md) is that driver.
 
 ## Why a store of its own
 
-`sequential-storage`, an existing store for NOR flash, was the first choice. Under the same tests its `map` ends
-permanently corrupted, or returns an older value, when an erase is cut while the marker at the end of a page
-already reads erased but the marker at its start doesn't. It assumes that the start of a page clears first, which a
+`sequential-storage`, an existing store for NOR flash, fails the same tests. Its `map` can end permanently
+corrupted, or return an older value. That happens when an erase is cut while the marker at the end of a page already
+reads erased but the marker at its start doesn't. The crate assumes that the start of a page clears first, which a
 sector erase doesn't promise.
 
 ## Where to go next

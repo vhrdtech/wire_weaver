@@ -4,9 +4,9 @@ level: advanced
 
 # Where clients come from
 
-A service of [A service on the PC](pc_service.md) gets its [[clients]] from a listener. A `Listener` yields
+A service of [A service on the PC](pc_service.md) gets its [[clients]] from a [[listener]]. A `Listener` yields
 [[connections]], each a pair of message halves together with the peer. The halves are `ww_device::MessageTx` and
-`MessageRx`, the traits every device medium implements. This page shows the listeners for clients in the same
+`MessageRx`, the traits every device [[medium]] implements. This page shows the listeners for clients in the same
 process and on byte [[streams]]. [Programs on the same computer](service_local_socket.md) covers [[local sockets]], and [UDP
 and other event loops](service_udp_calloop.md) the rest.
 
@@ -17,7 +17,7 @@ once its connections have ended. `accepting` then gives `None`.
 
 `InProcessListener` (feature `in_process`) accepts [[clients]] of the same process, which connect with
 `ClientConfig::in_process_path`. It exists for tests and simulators. It lets you choose the peer that every
-[[connection]] reports, so a test can check what the service does for a peer it can't easily become. The job queue's
+[[connection]] reports. A test can then check what the service does for a peer it can't easily become. The job queue's
 tests serve one queue to two users this way:
 
 ```rust
@@ -28,8 +28,8 @@ The tests' `serve_as` gives each listener its peer with `InProcessListener::new(
 
 ## Byte streams
 
-Every other transport is a byte stream: a TCP [[connection]], a [[local socket]], the process's own stdin and stdout, or a
-stream the program accepted itself. `byte_stream::listen` makes a listener from a source of such [[streams]] and a
+Every other [[transport]] is a byte stream. It may be a TCP [[connection]], a [[local socket]], the process's own stdin
+and stdout, or a stream the program accepted itself. `byte_stream::listen` makes a listener from a source of such [[streams]] and a
 framing. The framing says how a connection opens and how its messages are cut ([Byte
 streams](../basic/byte_streams.md)). The job queue serves on TCP this way, twice, as the next section explains:
 
@@ -70,8 +70,8 @@ taken yet, the next client is refused as busy.
 
 ## Streams the program accepted
 
-A program may accept its [[clients]] itself: to log each one, to read an address it trusts, or because the stream comes
-from a library of its own, such as an iroh stream. `handed_in` makes a source of such [[streams]]. The program passes
+A program may accept its [[clients]] itself. It may want to log each one or to read an address it trusts. The stream
+may also come from a library of its own, such as an iroh stream. `handed_in` makes a source of such [[streams]]. The program passes
 each stream with its peer to `StreamSender::serve_stream`, and the listener on the other end serves it like any
 other:
 
@@ -87,7 +87,7 @@ stream back, once the listener is gone. The source ends when every sender is dro
 
 A program that answers each [[client]]'s opening itself, because it serves several things on one socket, hands
 [[connections]] of one API to a [[server]] through `opened`. Such a connection is open already, so the server starts it with
-link setup. The [ww hub](hub_sharing.md#the-hubs-api) works this way: its preamble picks the hub's own API or a tunnel
+link setup. The [ww hub](hub_sharing.md#the-hubs-api) works this way. Its preamble picks the [[hub]]'s own API or a tunnel
 to a device, and only the API's connections go to the server.
 
 `opened(16)` gives an `OpenedSender` and an `OpenedListener`. The program calls `sender.serve(tx, rx, peer)` with the

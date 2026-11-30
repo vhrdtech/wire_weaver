@@ -4,7 +4,7 @@ level: advanced
 
 # Clients of a slot
 
-A client of the box knows the box's API, but not what is mounted in its slots. It learns a slot's API at run time, when the slot comes up, and works with it through a [[mount view]]. A generated client of the hub's API then runs on that view as it would on a [[connection]] to the hub itself. This page reaches the hub's lamp through the box, first with generated [[clients]], then with the [[dynamic client]] and `ww`.
+A client of the box knows the box's API, but not what is [[mounted]] in its slots. It learns a slot's API at run time, when the slot comes up, and works with it through a [[mount view]]. A generated client of the home hub's API then runs on that view as it would on a [[connection]] to the home hub itself. This page reaches the home hub's lamp through the box, first with generated [[clients]], then with the [[dynamic client]] and `ww`.
 
 ## A slot from the generated client
 
@@ -36,15 +36,15 @@ The box's own items stay where they were. `media_box.read_volume()` reads the bo
 
 ## Views of a mounted API
 
-A [`MountView`] is how a [[client]] works with the API mounted at a slot. Its `commander()` is a `Commander` whose paths are in the mounted API: each [[request]] goes out with the slot's `api` in front, and each answer, [[event]] and [[stream]] item comes back under the same path. The view holds its own facts of the mounted API, apart from the device's: crate, version, hashes, [[introspection]] data, global trait paths, `const` values and keys.
+A [`MountView`] is how a [[client]] works with the API mounted at a slot. Its `commander()` is a `Commander` whose paths are in the mounted API. Each [[request]] goes out with the slot's `api` in front, and each answer, [[event]] and [[stream]] item comes back under the same path. The view holds its own facts of the mounted API, apart from the device's. They are the crate, version, hashes, [[introspection]] data, global trait paths, `const` values and [[keys]].
 
 - `view_for(&line)` checks calls against the mounted API, as a connect checks them against a device's API. `on_mount` refuses a view made without the client's line.
 - `view()` makes a view for the [[dynamic client]] and tools, with no line to check against.
 - `status()` is a `watch` of the presence the view handled last. It says `Up` only once the API is learned. It doesn't change while the link is down: `Commander::connection_state` tells that.
 
-The view follows the slot's `presence` while one of its clones lives. When a [[backend]] comes up, the view learns its API. Another hash later means another revision of the backend, and the view learns it again as a reconnect learns a device's: the view's kept streams, [[sinks]] and [[observers]] that don't hold on it end. After a link gap, the view resumes its streams, sinks and observers on the first `Up`, and the device's own API is not learned again.
+The view follows the slot's `presence` while one of its clones lives. When a [[backend]] comes up, the view learns its API. Another hash later means another revision of the backend. The view learns it again as a reconnect learns a device's, and the view's kept streams, [[sinks]] and [[observers]] that don't hold on it end. When the link was down for a while, the view resumes its streams, sinks and observers on the first `Up`. It doesn't learn the device's own API again.
 
-A [[global trait path]] resolves in the mounted API's introspection data. A path the view can't resolve is refused: sent as it is, the device would look for the trait in its own tree first.
+A [[global trait path]] resolves in the mounted API's introspection data. The view refuses a path it can't resolve. Sent as it is, such a path would make the device look for the trait in its own tree first.
 
 ## An empty slot
 
@@ -54,7 +54,7 @@ A [[request]] into a slot with no [[backend]] fails with `Unavailable`, and the 
 --8<-- "examples/media_box/tests/it/main.rs:empty_slot"
 ```
 
-When the hub goes away while a [[client]] uses it, the view's `status()` turns `Absent`, and the next call fails the same way. The example's test `the_hub_goes_away` waits for exactly that.
+When the home hub goes away while a [[client]] uses it, the view's `status()` turns `Absent`, and the next call fails the same way. The example's test `the_hub_goes_away` waits for exactly that.
 
 ## Walking into mounts
 
@@ -65,3 +65,7 @@ The [[dynamic client]] reaches a mounted item by name with `DynResource::walk_mo
 - A name after a `mounts!` [[array]] picks a slot by name: `apps.lights.lamp` is `apps[MountName("lights")].lamp`.
 
 `ww observe` and `ww stream` walk this way.
+
+## Where to go next
+
+The slots so far are served by other processes. [Wasm modules](modules.md) serves a slot from code inside the firmware's own process.

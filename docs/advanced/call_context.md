@@ -61,7 +61,7 @@ call's timeout. The trace and the deadline travel with the request, so the [[ser
 
 ## Deciding by the caller
 
-The peer comes from the transport only, never from what the caller says about itself. A local implementation can
+The [[peer]] comes from the [[transport]] only, never from what the caller says about itself. A local implementation can
 therefore decide by it. The door lock refuses to unlock for a caller that came over the network:
 
 ```rust

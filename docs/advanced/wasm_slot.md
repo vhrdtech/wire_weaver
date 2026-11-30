@@ -4,11 +4,11 @@ level: advanced
 
 # Wasm in a slot
 
-`ww_wasm` runs a WireWeaver server compiled to `wasm32-unknown-unknown` as a `Module`. The module is an ordinary server generated with `use_async = false`, and the firmware runs it with an interpreter. Two interpreters are supported, with different costs: `WasefireModule` runs wasefire-interpreter (feature `wasefire`), and `WasmiModule` runs wasmi (feature `wasmi`). `ww_wasm` is a workspace of its own on nightly Rust, because wasefire-interpreter needs it.
+`ww_wasm` runs a WireWeaver [[server]] compiled to `wasm32-unknown-unknown` as a `Module`. The module is an ordinary server generated with `use_async = false`, and the firmware runs it with an interpreter. Two interpreters are supported, with different costs: `WasefireModule` runs wasefire-interpreter (feature `wasefire`), and `WasmiModule` runs wasmi (feature `wasmi`). `ww_wasm` is a workspace of its own on nightly Rust, because wasefire-interpreter needs it.
 
 ## The guest
 
-The guest is the calculator of `examples_mcu/wasm_module`. Its server is generated as for any firmware, `no_alloc` and blocking:
+The guest is the calculator of `examples_mcu/wasm_module`. Its [[server]] is generated as for any firmware, `no_alloc` and blocking:
 
 ```rust
 --8<-- "examples_mcu/wasm_module/src/lib.rs:server"
@@ -23,10 +23,10 @@ The guest is the calculator of `examples_mcu/wasm_module`. Its server is generat
 The ABI is small:
 
 - The guest exports its memory, `ww_request`, `ww_reply` and `ww_buf_len` (its buffers), and `ww_process(len)`. It may export `ww_poll`.
-- It imports `ww.event(ptr, len)` for its events.
+- It imports `ww.event(ptr, len)` for its [[events]].
 - The model is the server's `WW_SELF_BYTES_NO_DOCS` in a custom section, `ww_model`. The host reads it without running the module.
 
-The host copies each request into the guest's buffer and the reply out of it, both bounds-checked. A trap, wasmi running out of fuel, or a reply outside the buffer is a `ModuleError::Fault`: the slot unloads the module, and the parent goes on.
+The host copies each [[request]] into the guest's buffer and the reply out of it, both bounds-checked. A trap, wasmi running out of fuel, or a reply outside the buffer is a `ModuleError::Fault`: the slot unloads the module, and the parent goes on.
 
 `just wasm-modules` builds the guest for both of its APIs, `wasm_module_api` and `wasm_module_api_evolved`. wasefire-interpreter needs the binary prepared on the host first, and `ww-wasm-prepare` adds its side table; the recipe does that too.
 
@@ -38,7 +38,7 @@ Each of the firmware's slots runs one interpreter. Loading a module instantiates
 --8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:wasefire"
 ```
 
-wasmi takes `Limits`: the room for events, the memory, the table, the stack, the recursion depth and the fuel.
+wasmi takes `Limits`: the room for [[events]], the memory, the table, the stack, the recursion depth and the fuel.
 
 ```rust
 --8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:wasmi"

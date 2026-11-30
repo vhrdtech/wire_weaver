@@ -13,8 +13,8 @@ shows the bytes.
 
 ## In an API
 
-Recursive types work everywhere in an API: as arguments, return values, properties and stream items. The dynamic
-client, `ww` and Python read them too.
+Recursive types work everywhere in an API: as arguments, return values, [[properties]] and [[stream]] items. The
+[[dynamic client]], `ww` and Python read them too.
 
 ```rust
 --8<-- "tests/recursive_api/src/lib.rs:recursive_trait"
@@ -40,10 +40,10 @@ through a `RefBox` or a list.
 - A type with parameters can't be part of a cycle. `struct List<T> { next: Option<RefBox<'i, List<T>>> }` is an
   error. A type without parameters can use itself as an argument, such as `children: RefVec<'i, Timed<Tree<'i>>>`.
 - A value is as deep as its bytes say, and decoding is bounded. The reader stops at
-  [its depth limit](../serdes/wire_format.md#nesting-depth), and the dynamic client at about 70 levels. A malformed or
+  [its depth limit](../serdes/wire_format.md#nesting-depth), and the [[dynamic client]] at about 70 levels. A malformed or
   hostile value is an error, not a stack overflow on a host.
 
 !!! warning "Recursive types in firmware"
-    Generated server code reads arguments with a limit of 128 levels, which the stack of a small microcontroller may
+    Generated [[server]] code reads arguments with a limit of 128 levels, which the stack of a small microcontroller may
     not hold. A host can send a value that deep. Until the server takes a lower limit, keep recursive types out of the
-    arguments of methods and properties that a device serves, or give its task a stack for 128 levels.
+    arguments of [[methods]] and [[properties]] that a device serves, or give its task a stack for 128 levels.

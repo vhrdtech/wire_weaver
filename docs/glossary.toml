@@ -309,8 +309,8 @@ short = "An item of an API trait that a host calls with arguments and that answe
 chapter = "../basic/methods/"
 
 [[term]]
-name = "module"
-forms = ["modules"]
+name = "mount module"
+forms = ["mount modules"]
 short = "A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link."
 chapter = "../advanced/modules/"
 

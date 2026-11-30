@@ -12,18 +12,18 @@ The model must decode as a `ww_self::ApiBundle` that names a crate for its root.
 
 ## On every message
 
-- Each event must decode as an `Event`.
-- A reply, or stream data of a request, passes only under a seq that the slot sent the module and the module hasn't answered yet.
+- Each [[event]] must decode as an `Event`.
+- A reply, or [[stream]] data of a [[request]], passes only under a seq that the slot sent the module and the module hasn't answered yet.
 - An event with a path gets the slot's path in front, so it can't reach the parent's own tree.
 - A joined path past 16 ids (`PATH_IDS_MAX`), or a message that doesn't fit the slot's buffers, is dropped.
 - A reply that doesn't decode is answered `ResponseSerFailed` under its request's seq.
 - More than 8 requests in flight (`IN_FLIGHT_MAX`) are refused with `Overloaded`, and a request longer than `MSG` with `ResponseSerFailed`.
 
-The module never sees a request's context. The slot clears it, so a client can't tell a module who it is.
+The module never sees a request's context. The slot clears it, so a [[client]] can't tell a module who it is.
 
 ## Faults
 
-A reply that the module writes outside of the buffer it was given unloads the module. So does a `ModuleError::Fault`: a wasm trap, or a module out of fuel. The slot then answers the module's requests `Unavailable`, as for an unload, and `presence` turns `Absent`.
+A reply that the module writes outside of the buffer it was given unloads the module. So does a `ModuleError::Fault`: a wasm trap, or a module out of fuel. The slot then answers the module's [[requests]] `Unavailable`, as for an unload, and `presence` turns `Absent`.
 
 The host test of the wasm slot example shows it on the board. The module's `trap` traps, the call fails, the fault is counted, and the slot empties while the firmware answers on:
 
@@ -47,4 +47,4 @@ The host test of the wasm slot example shows it on the board. The module's `trap
 
 ## Effects
 
-A module's [[effects]] all pass for now: the slot doesn't check what a module may do. Per-module effect caps are planned with peer authentication (`TR-24` in `FEATURES.md`), and will be checked in `ModuleSlot::forward`, before the module sees the request.
+A module's [[effects]] all pass for now: the slot doesn't check what a module may do. Per-module effect caps are planned with peer authentication (`TR-24` in `FEATURES.md`), and will be checked in `ModuleSlot::forward`, before the module sees the [[request]].

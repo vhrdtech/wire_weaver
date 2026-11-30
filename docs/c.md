@@ -4,7 +4,7 @@ level: advanced
 
 # ShrinkWrap in C
 
-`shrink_wrap_c/shrink_wrap.h` and `shrink_wrap_c/shrink_wrap.c` are the ShrinkWrap reader and writer for C99:
+`shrink_wrap_c/shrink_wrap.h` and `shrink_wrap_c/shrink_wrap.c` are the [[ShrinkWrap]] reader and writer for C99:
 the same bytes as the Rust `BufReader` and `BufWriter`, for firmware that is not written in Rust. Copy the two
 files into the project, nothing else is needed: no `malloc`, nothing from libc beyond `<stdint.h>`, `<stddef.h>`,
 `<stdbool.h>`, `<string.h>` (`memcpy`, `memset`) and the freestanding `<limits.h>`.
@@ -60,7 +60,7 @@ sw_reader_join(&rd, &v);            /* v's error, if any, is rd's now */
 There are no `Result`s: the first error is kept in the reader or writer, as the Rust `_latch` reads do.
 A call that fails moves nothing, and while an error is kept no call moves, reads give 0 (an empty `sw_bytes`)
 and writes write nothing. So a run of calls needs one check at the end, and nothing read after an error can
-steer the code (a discriminant is 0, a flag `false`), but don't use a value as a loop bound before checking.
+steer the code (a [[discriminant]] is 0, a flag `false`), but don't use a value as a loop bound before checking.
 `sw_reader_take_error()` / `sw_writer_take_error()` clear it, `sw_writer_reset()` starts over.
 
 The numbers of `sw_error` are those of the Rust `shrink_wrap::Error`.
@@ -96,7 +96,7 @@ checks it against the Rust one in `just test`: golden vectors for every primitiv
 `finish()`, the errors and the latch (`tests/golden.rs`), and a proptest cross-check of random sequences of
 writes and reads, in both directions, on truncated and corrupted input too (`tests/cross.rs`). `sw_requantize()`
 is cross-checked against `exact_units::Requantizer` on random factors, storages, policies and values and on every
-storage's edge values (`tests/requantize.rs`), and runs the requantize cases of the conformance corpus. `just lint` builds
+storage's edge values (`tests/requantize.rs`), and runs the requantize cases of the [[conformance corpus]]. `just lint` builds
 the C on its own with `-std=c99 -Wall -Wextra -Werror -pedantic`.
 
 Not ported: `TailSize`, `Series`, `fill_*`, and the code size

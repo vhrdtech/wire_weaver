@@ -5,7 +5,7 @@ level: advanced
 # Budgets and missed updates
 
 A host can ask for more than a link carries. The 21 values of the motor demo's current loop, every millisecond, take
-about 150 kB/s: more than a UART at 921 600 baud carries, which is about 92 kB/s. The device therefore gives every observed level an
+about 150 kB/s: more than a UART at 921 600 baud carries, which is about 92 kB/s. The device therefore gives every [[observed]] level an
 [[observe budget]]: the bytes per second its updates may take. This chapter shows what the device grants, how it
 keeps a level within its budget, and how a host learns what did not fit.
 
@@ -14,7 +14,7 @@ from the tests in [`examples/motor_demo/tests/it/book_tiers.rs`] and [`examples/
 
 ## What the device allows
 
-The device's limits are an `ObserveLimits`, a constant of the firmware. The motor demo sets its own:
+The device's limits are an `ObserveLimits`, a [[constant]] of the firmware. The motor demo sets its own:
 
 ```rust
 --8<-- "examples/motor_demo/src/device.rs:limits"
@@ -29,13 +29,13 @@ The device's limits are an `ObserveLimits`, a constant of the firmware. The moto
 | `timestamps` | whether updates carry the device's time `t` |
 | `samples_max_age_us`, `samples_min_every_us` | the limits of `Samples` mode, see [Every sample](every_sample.md) |
 
-The motor demo's shortest period is one PWM period of 40 µs, so the 25 kHz loop can be observed at its full rate.
+The motor demo's shortest period is one PWM period of 40 µs, so the 25 kHz loop can be [[observed]] at its full rate.
 Its times and budgets are in simulated time, as [The motor controller](../examples/motor_demo.md#the-device)
 explains.
 
 ## Asking for too much
 
-A request outside these limits is not refused as a whole. The device clamps what it can and refuses only the
+A [[request]] outside these limits is not refused as a whole. The device clamps what it can and refuses only the
 entries it can't apply. This request asks for `i_q` every 10 µs, a budget of 10 MB/s, and every sample of
 `fault`, which is not `+batched`:
 
@@ -43,19 +43,19 @@ entries it can't apply. This request asks for `i_q` every 10 µs, a budget of 10
 --8<-- "examples/motor_demo/tests/it/book_tiers.rs:too_much"
 ```
 
-The observers' `granted()` show what the device applied:
+The [[observers]]' `granted()` show what the device applied:
 
 ```ww
 --8<-- "docs/generated/motor_demo/granted.txt"
 ```
 
-The period was raised to 40 µs and the budget lowered to `max_level_budget`. `fault`, property 11 of `Telemetry`,
+The period was raised to 40 µs and the budget lowered to `max_level_budget`. `fault`, [[property]] 11 of `Telemetry`,
 was refused with `ModeNotSupported`, and the rest of the request still applies. An entry is refused when its index is
 not a property of the level, when the property has no `+observe`, when its mode is unknown to the device or not
 supported, or when the request lists it twice.
 
 A request that can't be decoded at all changes nothing and fails with an error. So does one with more than 16
-refused entries. A device without any `+observe` property answers every observe request with `BadPath`.
+refused entries. A device without any `+observe` property answers every [[observe]] request with `BadPath`.
 
 ## How a level keeps to its budget
 
@@ -63,15 +63,15 @@ Each level has a token bucket: a store of bytes that fills at the level's budget
 and at least 64 bytes. An update may go out only when the bucket holds its bytes, and sending it takes them out.
 A level can therefore send a short burst, but over a second it never sends more than its budget.
 
-When several properties are due, the device takes them earliest deadline first: the property that has waited
+When several [[properties]] are due, the device takes them earliest deadline first: the property that has waited
 longest goes first, as many as fit the bucket and the message. What is left out keeps its deadline, so it goes
 first next time and no property starves.
 
 ## A level short of budget holds
 
-A level whose due properties don't all fit sends nothing at that moment. It waits until they all fit or its bucket
+A level whose due [[properties]] don't all fit sends nothing at that moment. It waits until they all fit or its bucket
 is full, and then sends one fuller update. Sending what fits at once would also stay within the budget, but every
-update would carry a few values and pay the head for each few. Holding sends fewer, fuller updates, so more of the
+update would carry a few values and pay the [[head]] for each few. Holding sends fewer, fuller updates, so more of the
 budget goes into values.
 
 This run asks for eight `foc` properties every millisecond, within a budget of 30 kB/s:
@@ -84,11 +84,11 @@ cargo run --release -p motor_demo -- observe --foc 1ms --control off --telemetry
 --8<-- "docs/generated/motor_demo/budget.md"
 
 Every update carries all eight values, and the head is paid once for eight. The same values as one `StreamData`
-event each would take more than the budget.
+[[event]] each would take more than the budget.
 
 ## Missed sends
 
-What does not fit is counted, and the count travels in the next update's `missed`. A periodic property counts one
+What does not fit is counted, and the count travels in the next update's `missed`. A periodic [[property]] counts one
 missed send for each whole period it fell behind. An on-change property counts one once it was held back for its
 `min` or longer.
 
@@ -103,7 +103,7 @@ to the values.
 With `ObserveLimits::timestamps` set, every update carries `t`, the device's clock in microseconds when it took the
 values. On the wire it is a `u32` that wraps every 71.6 minutes, 5 bytes in all. The host unwraps it into a
 `u64` per level that counts on across wraps. Without
-timestamps, each update is 6 bytes shorter: the motor demo measures the head with and without them in
+timestamps, each update is 6 bytes shorter: the motor demo measures the [[head]] with and without them in
 [Where the bytes go](../examples/motor_demo.md#where-the-bytes-go).
 
 ## Where to go next

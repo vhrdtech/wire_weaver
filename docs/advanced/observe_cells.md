@@ -8,7 +8,7 @@ A power converter computes its inductor current and its voltages once per switch
 runs hundreds of thousands of times a second. `sample(t, values)` from [Every sample](every_sample.md) takes the
 whole row as one value: the interrupt first builds the row on its stack, and the sampler then copies it into the
 batch. For a level sampled in an interrupt, [[observe cells]] avoid that copy. The interrupt writes each value into
-a ring of atomics where it computes it, and `poll_properties` reads the ring later, in the event loop.
+a ring of atomics where it computes it, and `poll_properties` reads the ring later, in the [[event]] loop.
 
 The API and the wire don't change. Cells are the firmware's choice per level, and a host can't tell which one a
 device uses. This chapter shows the cells of a buck converter's power stage, and then a firmware that takes no
@@ -36,7 +36,7 @@ cells.
 
 ## On a microcontroller
 
-The cells, the batches and the observe state are big: a few kilobytes each. On a microcontroller they live in
+The cells, the batches and the [[observe]] state are big: a few kilobytes each. On a microcontroller they live in
 `static`s, built in place. The cells' type has a `const fn new`, so it is a plain `static`. The batches and the state
 are built into `StaticCell`s:
 
@@ -57,14 +57,14 @@ takes a frame of a few times its size: 31.6 KB for the motor demo's `foc` level,
 
 ## Writing a row
 
-The interrupt has one setter per `+batched` property of the level, and `commit(t)` ends the row:
+The interrupt has one setter per `+batched` [[property]] of the level, and `commit(t)` ends the row:
 
 ```rust
 --8<-- "examples_mcu/mcu_qemu/src/high_rate.rs:row"
 ```
 
 Each setter is a few relaxed stores into the row being written. `commit` publishes the row between two fences when
-a host observes the level in `Samples` mode and `t` is on its grid; otherwise it drops it. There is no lock and no
+a host [[observes]] the level in `Samples` mode and `t` is on its grid; otherwise it drops it. There is no lock and no
 read-modify-write, and nothing but the values on the stack. A debug build panics at `commit` when a setter of the row
 was not called; a release build pays nothing for that check.
 
@@ -77,7 +77,7 @@ second writer can exist. Dropping it gives it back.
 ## Reading the ring
 
 Each `poll_properties` copies the rows committed since the last one into a staging batch: the time and the columns
-of the observed properties only. It then encodes and sends the batch as the sampler's batches are sent, with the
+of the [[observed]] [[properties]] only. It then encodes and sends the batch as the sampler's batches are sent, with the
 same bytes on the wire.
 
 A ring of `R` rows, `<Level>Cells<R>`, holds what the interrupt commits between two calls of `poll_properties`, and
@@ -102,8 +102,8 @@ takes fewer cycles and much less stack than a row through `sample()`:
 | `sample()` | 412 cycles | 419 cycles | 108-116 B |
 | cells | 354 cycles | 328 cycles | 44-52 B |
 
-The copy moves into `poll_properties`, so the total CPU is about the same. What the interrupt saves, the event loop
-spends copying the ring: about 440 cycles a row at `opt-level = 3` with all 21 values observed. Both send the same
+The copy moves into `poll_properties`, so the total CPU is about the same. What the interrupt saves, the [[event]] loop
+spends copying the ring: about 440 cycles a row at `opt-level = 3` with all 21 values [[observed]]. Both send the same
 bytes and take the same RAM, 8 656 bytes for this level. [Inside
 batching](batching_inside.md#observe-cells-measured) has the full table.
 
@@ -118,21 +118,21 @@ because they are an optional feature of the product, leaves them out with `obser
 ```
 
 The batches, the samplers, the outboxes and the scratch are then not generated. `ObserveState` and `poll_properties`
-are those of an API without `+batched` properties, so no batch or `Series` encoder is linked. On a Cortex-M0+ at
+are those of an API without `+batched` [[properties]], so no batch or `Series` encoder is linked. On a Cortex-M0+ at
 `opt-level = "z"` this saves about 20 KB of flash on a level of four properties, as [the flash
 budget](../nomicon/flash_left_out.md#no-samples-no-encoder-srv-56) measures. `observe_batch`, `observe_outbox` and
 `observe_cells` size batches that no longer exist, so each is a compile error next to it.
 
-Everything a host sees of the API stays the same: the introspection data, the API hash and the snapshot. The other
-modes send `One` values, byte for byte what a firmware with samples sends. A request for `Samples` mode is refused for
+Everything a host sees of the API stays the same: the [[introspection]] data, the API hash and the snapshot. The other
+modes send `One` values, byte for byte what a firmware with samples sends. A [[request]] for `Samples` mode is refused for
 that property with `ModeNotSupported`, and the rest of the request applies.
 
 The firmware also says so when a host connects, in `ImageFacts::no_observe_samples` of the link's device info. The
-API hash can't say it, since two firmware images of one API share it. A client that asks for `Samples` from such a
-device stops before sending, with `Error::Unsupported`. That covers generated clients, the dynamic client,
+API hash can't say it, since two [[firmware images]] of one API share it. A client that asks for `Samples` from such a
+device stops before sending, with `Error::Unsupported`. That covers generated [[clients]], the [[dynamic client]],
 `ww observe --samples` and Python.
 
-The switch belongs to the firmware's `ww_codegen!` call, not to the API crate. The API crate is shared with every
+The switch belongs to the firmware's `ww_codegen!` call, not to the [[API crate]]. The API crate is shared with every
 client, so an attribute there would change the API for a choice one firmware makes.
 
 ## Where to go next

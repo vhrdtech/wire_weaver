@@ -4,9 +4,9 @@ level: advanced
 
 # Levels and arrays in process
 
-The door lock of [The same API in process](in_process.md) has doors: a resource array of a nested level, addressed
+The door lock of [The same API in process](in_process.md) has doors: a [[resource]] array of a nested level, addressed
 by index or by name. In the [[local trait]], every level gets a trait of its own, and the parent's trait hands out
-its levels. This page shows how, for nested levels, resource arrays and keyed arrays.
+its levels. This page shows how, for nested levels, resource [[arrays]] and [[keyed arrays]].
 
 ## Nested levels
 
@@ -28,7 +28,7 @@ is an associated type of the parent's trait, so a local parent hands out a refer
 --8<-- "examples/door_lock/src/lib.rs:accessor"
 ```
 
-`&T` of any implementor implements the trait too, so `&LocalDoor` is a `Door`. The client's accessor gives the
+`&T` of any implementor implements the trait too, so `&LocalDoor` is a `Door`. The [[client]]'s accessor gives the
 client's level struct, which implements `Door` as the root's client implements `DoorLock`.
 
 A level defined in another crate keeps that crate's trait. The other crate generates it with its own `ww_codegen!`
@@ -39,29 +39,29 @@ It is a mount ([Mounts](mounts.md)).
 
 ## Resource arrays
 
-An array of levels gets an accessor that takes the element's index and can fail. Every array also has
+An [[array]] of levels gets an accessor that takes the element's index and can fail. Every array also has
 `<array>_valid_indices`, the indices that exist right now. A local implementation answers both from its own state, as
-the accessor above does. The client reads the valid indices from the device.
+the accessor above does. The [[client]] reads the valid indices from the device.
 
 An index that names no element is refused with `ErrorKind::BadIndex`, the same error a device answers for it. The
 door lock has two doors, so `lock.door(2)` fails at once on the local lock. On the client, the accessor can't know the
 device's indices, so the call on the door fails with `BadIndex` when it reaches the device. The call site of
 [One call site](in_process.md#one-call-site) checks both.
 
-An array of properties or streams has no accessor. Its functions take the element's index as their first argument
+An array of [[properties]] or [[streams]] has no accessor. Its functions take the element's index as their first argument
 after `cx`: `read_slot(cx, index)`, `write_slot(cx, index, value)` and `feed(cx, index)` for `property!(rw slot[]:
 ..)` and `stream!(feed[]: ..)`.
 
 The index is a `u32` for an array declared `name[]`. An array with an index type of its own, such as
 `channel[ChannelIdx]`, takes that type instead. The type converts into `u32` for the client (`From<ChannelIdx> for
-u32`), and a served trait gets it back from the request through `TryFrom<u32>`. An index that doesn't convert is
+u32`), and a served trait gets it back from the [[request]] through `TryFrom<u32>`. An index that doesn't convert is
 answered `BadIndex`. `tests/serve_trait` runs every kind of nested level and array against a local implementation,
 both directly and through the client.
 
 ## Keyed arrays
 
 A [keyed array](../api/arrays.md#keyed-arrays) addresses its elements by a key: `keyed!(door by DoorName<'i>)`
-follows `door[]`. Its trait gets three functions, and an array of levels a fourth one that the trait provides:
+follows `door[]`. Its trait gets three functions, and an [[array]] of levels a fourth one that the trait provides:
 
 | Function | What it gives |
 |----------|---------------|
@@ -71,19 +71,19 @@ follows `door[]`. Its trait gets three functions, and an array of levels a fourt
 | `door_by(cx, key)` | the element itself: `door_index_of`, then the accessor `door` |
 
 A key that borrows, such as `DoorName<'i>`, is taken and given in its owned form, `DoorNameOwned`. A local
-implementation answers `door_index_of` and `door_key` from its table and builds `door_keys` from its own events. It
+implementation answers `door_index_of` and `door_key` from its table and builds `door_keys` from its own [[events]]. It
 never implements `door_by`. The door lock's doors never change, so its `door_keys` sends every door once and ends:
 
 ```rust
 --8<-- "examples/door_lock/src/lib.rs:keys"
 ```
 
-The client asks the device once per key and keeps the answer in the connection's key cache, which follows the
-`keys` stream. The call site's `lock.door_by(cx, DoorNameOwned("front".into()))` therefore costs one request the first
+The [[client]] asks the device once per key and keeps the answer in the [[connection]]'s key cache, which follows the
+`keys` [[stream]]. The call site's `lock.door_by(cx, DoorNameOwned("front".into()))` therefore costs one [[request]] the first
 time and none after that.
 
 ## Where to go next
 
-- [A service on the PC](pc_service.md): serving an API from a program on the PC, the step before serving a local
-  trait.
-- [Arrays](../api/arrays.md): resource and keyed arrays as the device declares and serves them.
+- [A service on the PC](pc_service.md): serving an API from a program on the PC, the step before serving a
+[[local trait]].
+- [Arrays](../api/arrays.md): [[resource]] and [[keyed arrays]] as the device declares and serves them.

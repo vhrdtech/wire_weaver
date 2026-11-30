@@ -4,9 +4,9 @@ level: advanced
 
 # Methods in depth
 
-[Methods](../basic/methods.md) declares a method with arguments and a return value, writes its handler and calls it
-from a host. This page covers the rest: arguments that a later version adds, the server's steps and its two flavours,
-answers sent later, the handler's context, and the client's errors. The example trait below has methods of several
+[Methods](../basic/methods.md) declares a method with arguments and a return value, writes its [[handler]] and calls it
+from a host. This page covers the rest: arguments that a later version adds, the [[server]]'s steps and its two flavours,
+answers sent later, the handler's context, and the [[client]]'s errors. The example trait below has methods of several
 shapes:
 
 ```rust
@@ -51,28 +51,28 @@ in the argument's name: see [Numbers are typed](overview.md#numbers-are-typed).
 
 ## Server side
 
-Server side is responsible for deserializing requests from clients and dispatching them to user-provided functions.
+[[Server]] side is responsible for deserializing [[requests]] from [[clients]] and dispatching them to user-provided functions.
 On a high level, this is the process that takes place:
 
-1. Incoming byte array is deserialized into `ww_client_server::Request`.
-2. Resource path contained in the `Request` is used to reach appropriate resource (or `BadPath` error is sent back).
+1. Incoming byte [[array]] is deserialized into `ww_client_server::Request`.
+2. [[Resource]] path contained in the `Request` is used to reach appropriate resource (or `BadPath` error is sent back).
 3. Depending on the resource kind, appropriate actions are handled (Call, Read, Write, etc.).
-4. User defined request types are deserialized (method arguments, sink data, property set values).
+4. User defined request types are deserialized ([[method]] arguments, [[sink]] data, [[property]] set values).
 5. User provided action is called.
-6. User defined types are serialized (method return types, stream data, property get values).
+6. User defined types are serialized (method return types, [[stream]] data, property get values).
 7. Response is serialized and sent back to client.
 
 Generated code can be of two flavors - `async` and `sync`. The only difference is that each user action is `await`'ed in
 the async version.
 
 Additionally, there is `deferred` mode that can be turned on for user-selected methods. It works with both sync and
-async versions and allows to immediately return from the user handler and send an answer later. For example
+async versions and allows to immediately return from the user [[handler]] and send an answer later. For example
 `move_motor(x: f32) -> Result<(), Error>` method can take a long time to finish, without deferred, it would block all
 other API resources.
 
 ### async
 
-On the server side, this is how generated server code is tied with user provided implementation:
+On the [[server]] side, this is how generated server code is tied with user provided implementation:
 
 ```rust
 use api::{State, UserType};
@@ -106,29 +106,29 @@ mod server_impl {
 ```
 
 `ww_codegen!` implements `async fn process_request_bytes(bytes, scratch, out, medium) -> Result<..>` on
-`ServerState`, which deserializes a request, calls one of the handlers and serializes the reply into `scratch`.
+`ServerState`, which deserializes a [[request]], calls one of the [[handlers]] and serializes the reply into `scratch`.
 `ww api scaffold <api_crate>` prints all the handlers a server is expected to implement, with exact signatures.
 
 ### sync
 
-By setting `use_async = false`, a blocking implementation is generated: handlers are plain `fn`s and take
-`cx: &mut Context<'_, impl BlockingEventOut>`. A sync server also runs on the async `ww_device::Server`: events
+By setting `use_async = false`, a blocking implementation is generated: [[handlers]] are plain `fn`s and take
+`cx: &mut Context<'_, impl BlockingEventOut>`. A sync [[server]] also runs on the async `ww_device::Server`: [[events]]
 sent by its handlers are queued and sent out after it returns (`EventWriter::queued()`), so they are limited by the
 event scratch buffer size.
 
 ### Handler context
 
-Every handler (methods, `get_`/`set_`/`changed_` of properties, `sideband_`/`write_` of streams) gets a
+Every [[handler]] ([[methods]], `get_`/`set_`/`changed_` of [[properties]], `sideband_`/`write_` of [[streams]]) gets a
 [`Context`] (`cx: &mut wire_weaver::Context`) as the first argument:
 
-* `cx.seq()` - sequence number of the request, 0 if the client does not expect a reply.
+* `cx.seq()` - [[sequence number]] of the [[request]], 0 if the [[client]] does not expect a reply.
 * `cx.medium()` - the medium the request came from. The type is set with `ww_codegen!(.., medium = "crate::Medium")`
-  (`()` by default) and the value with `Server::with_medium(..)`. A device with USB and CAN runs one server per
+  (`()` by default) and the value with `Server::with_medium(..)`. A device with USB and CAN runs one [[server]] per
   medium, all handling requests with the same server state.
 * `cx.priority()` - the request's priority (`wire_weaver::Priority`), its reply goes out at once when it is urgent,
   see [latency and priority](../advanced/framer.md#latency).
 * `cx.reply_to()` - medium, seq and priority to answer a deferred call later, `None` if no reply is expected.
-* `cx` sends events: stream updates and property updates with the generated
+* `cx` sends [[events]]: stream updates and property updates with the generated
   `stream_data_ser().<name>_send(&value, cx).await` (`_send_blocking` for sync servers), or any event with
   `send_event()`. Events sent from a handler go out before its reply.
 
@@ -153,26 +153,26 @@ their servers' `sink()`.
 
 ### deferred
 
-`method_model = "move_motor=deferred, _=immediate"` lets a method return `Deferred` and answer later. The handler
+`method_model = "move_motor=deferred, _=immediate"` lets a [[method]] return `Deferred` and answer later. The [[handler]]
 keeps `cx.reply_to()`, and the reply is sent with the generated
 `ServerState::move_motor_send_return(out, reply_to, output)` (`_send_return_blocking` for sync), where `out` is another
-handler's `cx` or `server.sink()` of `reply_to.medium`. The reply to an urgent request goes out at once, others wait
+handler's `cx` or `server.sink()` of `reply_to.medium`. The reply to an urgent [[request]] goes out at once, others wait
 for the accumulation window like every message (see [latency and priority](../advanced/framer.md#latency)).
 A deferred method on a nested level (`ww_impl!(plug: Plug)`) uses the prefixed name everywhere, like its handler:
 `method_model = "plug_vbus_cycle=deferred, _=immediate"` and `ServerState::plug_vbus_cycle_send_return(..)`. On a
-resource array level the handler gets the index chain, the helper does not need it (`reply_to` identifies the call).
-A deferred call that is never answered times out on the client.
+[[resource]] [[array]] level the handler gets the index chain, the helper does not need it (`reply_to` identifies the call).
+A deferred call that is never answered times out on the [[client]].
 
 ### Handler names
 
 To avoid shared data structures and allocation on `no_std`, all API levels are flattened into one: every handler is
-a method of the one server struct, and handlers of nested traits carry the trait item chain as a prefix
-(`ww_impl!(plug: Plug)` with `fn vbus_cycle()` is `plug_vbus_cycle`). Items in arrays get their index chain after
+a [[method]] of the one [[server]] struct, and [[handlers]] of nested traits carry the trait item chain as a prefix
+(`ww_impl!(plug: Plug)` with `fn vbus_cycle()` is `plug_vbus_cycle`). Items in [[arrays]] get their index chain after
 `cx`, see [Arrays](arrays.md).
 
 ## Client side
 
-`client = "..."` in `ww_codegen!` generates a client struct with one function per method. It returns a
+`client = "..."` in `ww_codegen!` generates a [[client]] struct with one function per [[method]]. It returns a
 `PreparedCall`, which is executed with `call().await`, `blocking_call()`, `call_forget()` (no reply) or
 `call_promise(marker)` (polled from immediate mode UI code).
 
@@ -204,22 +204,22 @@ match client.move_motor(1.0).call().await {
 ```
 
 `Display` and `source()` of `CallError` are the inner error's, and it is `std::error::Error` when `E` is. Methods
-without `Result` tell an unimplemented method apart with `wire_weaver_client::Error::is_unimplemented()`. A property
+without `Result` tell an unimplemented method apart with `wire_weaver_client::Error::is_unimplemented()`. A [[property]]
 with a user error type (`property!(rw mode: u8, ModeError)`) gives the same `CallError<ModeError>` from `write()`.
-See [Errors](errors.md) for declaring errors, common errors and errors of newer firmware.
+See [Errors](errors.md) for declaring errors, [[common errors]] and errors of newer firmware.
 
 ### Several calls in one request
 
-Several methods can be called in one request/response pair, each answered on its own:
-`(client.inc(), client.dec()).multi_call().await`, or the same method across a whole array with `call_array(..)`.
-This is shared machinery with properties and reads/writes - see [Multi requests](multi_requests.md) for the full
-picture (the server's `multi_req = true` option, `MultiIndex`, the generated/array/dynamic-client APIs, errors and
+Several [[methods]] can be called in one request/response pair, each answered on its own:
+`(client.inc(), client.dec()).multi_call().await`, or the same method across a whole [[array]] with `call_array(..)`.
+This is shared machinery with [[properties]] and reads/writes - see [Multi requests](multi_requests.md) for the full
+picture (the [[server]]'s `multi_req = true` option, `MultiIndex`, the generated/array/dynamic-client APIs, errors and
 limits).
 
 ### Error lists
 
-`#[errors(..)]` on a method names the variants of its error enum it returns (API-32), `CommonError(InUse, Refused)`
-the common errors it returns (STD-16), `CommonError` all of them:
+`#[errors(..)]` on a [[method]] names the variants of its error enum it returns (API-32), `CommonError(InUse, Refused)`
+the [[common errors]] it returns (STD-16), `CommonError` all of them:
 
 ```rust
 #[ww_trait]
@@ -232,9 +232,9 @@ trait Sensor {
 ```
 
 The list is checked when the trait is parsed (an unknown or repeated name is a compile error on that name), goes
-into the API model and from there into the generated client's docs (`# Errors`, each entry with its variant's doc
+into the API model and from there into the generated [[client]]'s docs (`# Errors`, each entry with its variant's doc
 line), `ww api tree`, Python's `help()` and `ww api check` (a changed list is a compatible change). The device and
 the wire don't see it: a device may still return any variant, the client logs a `tracing` warning when one is
 outside the list, and `tests_common` makes that a test failure (`wire_weaver_client::set_strict_error_lists`).
-Without `#[errors]` a method may return every variant. Stream functions and properties take the same list. More in
+Without `#[errors]` a method may return every variant. [[Stream]] functions and [[properties]] take the same list. More in
 [Errors](errors.md#which-errors-a-method-returns).

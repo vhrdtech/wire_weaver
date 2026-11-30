@@ -18,20 +18,20 @@ picks up where it left off.
 ## The example: a logic analyzer
 
 The chapter's device is the logic analyzer of `examples/capture`. It has eight digital inputs and records bursts of
-samples on request. Its API, in [`examples/capture_api/src/lib.rs`], has one stream of each kind:
+samples on [[request]]. Its API, in [`examples/capture_api/src/lib.rs`], has one [[stream]] of each kind:
 
 ```rust
 --8<-- "examples/capture_api/src/lib.rs:streams"
 ```
 
-`samples` is a reliable stream with a configuration: opening it sets the sample rate and the input whose edges the
+`samples` is a [[reliable stream]] with a configuration: opening it sets the sample rate and the input whose edges the
 analyzer reports, and the device answers with the rate it really records at. Each item is a block of up to 64
-samples, one byte per sample. `edges` is a counted stream of the changes of that one input. `record` asks the
+samples, one byte per sample. `edges` is a [[counted stream]] of the changes of that one input. `record` asks the
 analyzer to record a burst into both.
 
 `#[counted]` above `stream!`, or `counted` in `#[stream(T, ..)]`, makes a stream counted; `reliable` makes it
-reliable. The kind is part of the API, so every client and tool knows it, and the item types carry none of it: the
-framework puts the position of each item in a small head in front of it, and `Edge` stays plain data.
+reliable. The kind is part of the API, so every [[client]] and tool knows it, and the item types carry none of it: the
+framework puts the position of each item in a small [[head]] in front of it, and `Edge` stays plain data.
 
 The configuration and the edge are ordinary types with typed numbers:
 
@@ -52,7 +52,7 @@ cargo run -p capture --example capture_sim
 
 ## Choosing a kind
 
-What a stream costs grows with what it promises:
+What a [[stream]] costs grows with what it promises:
 
 | | Plain | Counted | Reliable |
 |---|---|---|---|
@@ -72,14 +72,14 @@ Choose by what a missing piece costs:
 - **Reliable**, when every item must arrive: logs, captures whose decoders can't recover from a gap, data loggers that
   record while no host is connected.
 
-How much a reliable stream keeps, and where, is the device's choice, not the API's. One device keeps 8 KiB in RAM,
+How much a [[reliable stream]] keeps, and where, is the device's choice, not the API's. One device keeps 8 KiB in RAM,
 another days of data on an SD card, behind the same API.
 
 ## In this chapter
 
-1. [Positions, gaps and cursors](lossless_positions.md): how a counted stream numbers what it sends, and what the
+1. [Positions, gaps and cursors](lossless_positions.md): how a [[counted stream]] numbers what it sends, and what the
    host learns from the numbers.
-2. [The device side](lossless_device.md): the state each stream keeps, sending and storing, and the event loop.
+2. [The device side](lossless_device.md): the state each [[stream]] keeps, sending and storing, and the [[event]] loop.
 3. [Reading on the host](lossless_host.md): events, acknowledgements and counts.
 4. [Resuming a stream](lossless_resume.md): picking up from a saved cursor, the newest data first.
 

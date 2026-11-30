@@ -4,8 +4,8 @@ level: advanced
 
 # Inside batching
 
-A batched stream and a batched observed level share one mechanism on the device: a batcher that collects items,
-seals a batch, and hands it to the event loop to encode. This chapter explains when a batch is sealed, how it is
+A batched [[stream]] and a batched [[observed]] level share one mechanism on the device: a batcher that collects items,
+seals a batch, and hands it to the [[event]] loop to encode. This chapter explains when a batch is sealed, how it is
 stored, and what each step costs on a microcontroller, so that you can pick rates a device can afford.
 
 ## Two stores and a seal
@@ -23,15 +23,15 @@ A batch is sealed for one of four reasons, `ww_stream::batch::Cause`:
 | `Age` | the batch's first item is as old as the host allows (`max_age`) |
 | `Flush` | the device's code asked for it, for example when the stream closes |
 
-A push decides `Full` and `Budget` itself. The event loop's next poll decides `Age` and `Flush`.
+A push decides `Full` and `Budget` itself. The [[event]] loop's next poll decides `Age` and `Flush`.
 
 When a batch should seal but the spare is still being encoded, the batch's items are lost instead, and the store
-starts over. The push returns `Seal::Lost`, and the next batch reports the count: a stream as its `missed`, an
-observed level in its update's `missed`.
+starts over. The push returns `Seal::Lost`, and the next batch reports the count: a [[stream]] as its `missed`, an
+[[observed]] level in its update's `missed`.
 
 ## Keeping a batch within one event
 
-The event loop gives the batcher a byte budget per event, and the push seals at the most items that fit it. Before
+The [[event]] loop gives the batcher a byte budget per event, and the push seals at the most items that fit it. Before
 anything was encoded, the batcher uses the worst case: the most bytes a series of that many items can take, from the
 type's [size bounds](../serdes/series_sizes.md#the-most-a-batch-can-take). That is always safe but far from what real data takes. After
 the first batch, it uses the measured bytes per item of the last batch, with a margin that aims at 80 % of the
@@ -41,25 +41,25 @@ its whole `N` items.
 A sealed batch that still turns out bigger than its room is split: the largest part that fits goes out, and the rest
 waits for the next call. Nothing is lost or sent twice when the data surprises the estimate.
 
-For an observed level, the budget is also the level's [[observe budget]], shared with the level's other properties.
+For an [[observed]] level, the budget is also the level's [[observe budget]], shared with the level's other [[properties]].
 A sample taken is always encoded. A batch that then doesn't fit the level's outbox is dropped, oldest first, and
 counted as missed.
 
 ## The store
 
-A batcher's stores keep their items as a struct of arrays: one array per field of the item, with no padding between
+A batcher's stores keep their items as a struct of [[arrays]]: one array per field of the item, with no padding between
 items. That is usually less RAM than two arrays of whole items, and encoding reads each column straight from its
 array. The [`SeriesStore` section](../serdes/series_store.md) of the `Series` page
 has the size per item.
 
 Columns where an enum's or an `Option`'s tag changes are rebuilt in the shared `Scratch` and written from there.
-`scratch_bytes::<T>(N)` gives the size for one batcher; a server with several batchers shares one `Scratch` as big as
+`scratch_bytes::<T>(N)` gives the size for one batcher; a [[server]] with several batchers shares one `Scratch` as big as
 its biggest. An item type aligned to more than 16 bytes, or a store that doesn't fit the scratch, fails to compile.
 
-An observed level adds an outbox after the batcher. Each sealed batch is encoded into it once: the time column, then
-the column of each property in `Samples` mode. The batches wait there, oldest first, for `poll_properties` to send
-each one whole as the budget allows. A stream has no outbox: its encoded batch goes into the stream's store, for a
-reliable stream, or straight into the next event.
+An [[observed]] level adds an outbox after the batcher. Each sealed batch is encoded into it once: the time column, then
+the column of each [[property]] in `Samples` mode. The batches wait there, oldest first, for `poll_properties` to send
+each one whole as the budget allows. A [[stream]] has no outbox: its encoded batch goes into the stream's store, for a
+[[reliable stream]], or straight into the next [[event]].
 
 ## What a push and a poll cost
 
@@ -83,10 +83,10 @@ own work, rebuilding a batch into the scratch, is a small part of the encode.
 
 ## Which rates fit an MCU
 
-Count the samples per second: properties times rate, or a stream's items per second. A timed stream encodes each
+Count the samples per second: [[properties]] times rate, or a [[stream]]'s items per second. A [[timed]] stream encodes each
 item with its own time, about 341 instructions per item on a Cortex-M3 or M4F, and about 790 cycles on an STM32H725.
 
-The `+batched` properties of one observed level share one time column, which halves that. Measured on the motor
+The `+batched` properties of one [[observed]] level share one time column, which halves that. Measured on the motor
 demo's 21 `foc` values with `DeltaPacked` at 32 rows, a level batch takes about 213 instructions per sample on a
 Cortex-M3 or M4F under QEMU, and about 380 cycles per sample on the STM32H725. With a time column per property it
 was 395 instructions and 786 cycles, and 36 % more bytes:
@@ -105,7 +105,7 @@ On a small microcontroller, observe or stream a handful of values at a few kHz, 
 ## Observe cells, measured
 
 [Observe cells](observe_cells.md) move the copy of a row out of the interrupt. Measured on the motor demo's 21 `foc`
-values with a host observing all of them in `Samples` mode, a poll every 16 rows, 32 rows per batch and a ring of 32
+values with a host [[observing]] all of them in `Samples` mode, a poll every 16 rows, 32 rows per batch and a ring of 32
 rows (`examples_mcu`: `stm32h725ig-foc-observe-cycles`, cycles with caches on):
 
 | STM32H725, cycles | `"z"`, `sample()` | `"z"`, cells | `3`, `sample()` | `3`, cells |
@@ -118,12 +118,12 @@ rows (`examples_mcu`: `stm32h725ig-foc-observe-cycles`, cycles with caches on):
 
 On the Cortex-M3 and M4F models under QEMU, a row takes 189 instructions on cells against 250 through `sample()` at
 `opt-level = "z"`, and 206 against 260 at `3`. Both send the same 2 021 bytes for 64 rows, and both take 8 656 bytes
-of RAM. Without observers, the cells' setters still store, while the sampler returns before copying: skip the
+of RAM. Without [[observers]], the cells' setters still store, while the sampler returns before copying: skip the
 setters with `is_sampling()`.
 
 ## The motor demo, measured
 
-On a PC, the motor demo's levels observed in `Samples` mode take far fewer bytes than the same values observed every
+On a PC, the motor demo's levels [[observed]] in `Samples` mode take far fewer bytes than the same values observed every
 sample one update at a time. Measured with the full simulator of the
 [motor_sim](https://github.com/vhrdtech/motor_sim) repository through the generated code, one level per run, 32 rows
 per batch, with the codec `std` uses:
@@ -142,5 +142,5 @@ page explains.
 
 ## Where to go next
 
-- [Running totals](totals.md): small changes many times a second, over a sink that may lose some.
+- [Running totals](totals.md): small changes many times a second, over a [[sink]] that may lose some.
 - [The motor controller](../examples/motor_demo.md): the demo these numbers come from.

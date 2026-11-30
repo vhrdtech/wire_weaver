@@ -4,13 +4,13 @@ level: advanced
 
 # Limits and cost
 
-A module slot is sized when the firmware is built, so its limits are fixed and its cost can be measured once. This page gives both: the limits a module must fit, then the cost of a slot and of each interpreter. All numbers come from the benches named with them. Instructions are counted under QEMU and cycles on the board, and the two are not the same thing.
+A module slot is sized when the firmware is built, so its limits are [[fixed]] and its cost can be measured once. This page gives both: the limits a module must fit, then the cost of a slot and of each interpreter. All numbers come from the benches named with them. Instructions are counted under QEMU and cycles on the board, and the two are not the same thing.
 
 ## Limits
 
 - A module holds at most 16 traits (`MODULE_TRAITS_MAX`), whose paths take 48 ids together (`MODULE_TRAIT_IDS_MAX`), each at most 14 levels deep (`MODULE_TRAIT_DEPTH_MAX`). A module past them is refused at `load` with `LoadError::TooManyTraits` or `TraitsTooDeep`, never served with part of its traits.
 - `GlobalCompact` doesn't reach a trait of a dependency crate that the module's model leaves out, because it carries no `ww_global` id there. `GlobalFull` does.
-- One `ModuleSlot` serves one front connection.
+- One `ModuleSlot` serves one front [[connection]].
 
 ## A slot with a linked module
 
@@ -26,7 +26,7 @@ The `qemu-mount-module` bench in `examples_mcu/mcu_qemu` measures a slot with `m
 | `global_into_mount`, an absolute path       |                 576 |        528 B |                 467 |        504 B |
 | `global_into_mount`, `GlobalFull` to `Lamp` |               4 854 |      1 056 B |               3 481 |        968 B |
 
-The slot takes 2 920 B of RAM at these sizes, 584 B of it the trait table. Most of `load`'s stack is the decode of the borrowed `ApiBundle`. A walk of the model per request instead of the table would cost about 69 000 instructions and 8 KB of stack each time.
+The slot takes 2 920 B of RAM at these sizes, 584 B of it the trait table. Most of `load`'s stack is the decode of the borrowed `ApiBundle`. A walk of the model per [[request]] instead of the table would cost about 69 000 instructions and 8 KB of stack each time.
 
 The whole bench is 76 750 B of flash at `fw-z`. The slot's code is about 12 KB of it, the SHA-256 of the model hash 7 KB, and decoding the model at `load` 8 KB. Global paths add about 9 KB: 3.2 KB of it decodes the model's items, and 1.1 KB a `Request`, which a firmware's dispatch has already.
 
@@ -36,7 +36,7 @@ The wasm slot firmware measures the module `add(a, b)` of the example guest on B
 
 - an STM32H725 at 540 MHz, I- and D-cache on, the images in flash;
 - the cycles counted by DWT `CYCCNT`;
-- the stack painted below the handler;
+- the stack painted below the [[handler]];
 - the heap counted by the firmware's allocator.
 
 The firmware is built at its shipping profile, `opt-level = "z"`. The guest image is 19.3 KB prepared (15.3 KB without the side table), its model 111 B, and its memory one 64 KiB page with a 4 KiB stack.

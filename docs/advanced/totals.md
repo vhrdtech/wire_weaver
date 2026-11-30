@@ -15,14 +15,14 @@ totals, with the API in [`tests/totals_api/src/lib.rs`] and the device and host 
 
 ## Declaring a sink of totals
 
-A sink of running totals takes a `Totals<T>`:
+A [[sink]] of [[running totals]] takes a `Totals<T>`:
 
 ```rust
 --8<-- "tests/totals_api/src/lib.rs:api"
 ```
 
 `T` must implement `Accumulate`: adding a change to a total, wrapping at the ends of the type, and the difference of
-two totals. `ww_api` implements it for the integers, for `Fixed` over an integer without bounds, and for arrays of
+two totals. `ww_api` implements it for the integers, for `Fixed` over an integer without bounds, and for [[arrays]] of
 them. A struct of several totals implements it field by field:
 
 ```rust
@@ -49,7 +49,7 @@ program that restarts, a second program reaching the device through the [[hub]],
 session. Changes made while no link is up, or before a session's first write went out, are not applied: a pointer
 does not jump by what a hand did while the device was away.
 
-One device serves one sender at a time. Two senders writing the same sink by turns change the session with every
+One device serves one sender at a time. Two senders writing the same [[sink]] by turns change the session with every
 write, and nothing is applied.
 
 ## The device side
@@ -67,16 +67,16 @@ state: `add`, `new_session`, `take` for the next write and `repeat` for the last
 
 ## The host side
 
-`wire_weaver_client::TotalsSender<T>` adds changes up from any thread and sends them through the sink:
+`wire_weaver_client::TotalsSender<T>` adds changes up from any thread and sends them through the [[sink]]:
 
 ```rust
 --8<-- "tests/totals/src/lib.rs:sender"
 ```
 
-`run` takes the client's connection, best one that [keeps trying](../basic/connection_loss.md). It starts a new
+`run` takes the [[client]]'s [[connection]], best one that [keeps trying](../basic/connection_loss.md). It starts a new
 session every time the connection comes up, then sends the latest totals whenever they changed, one write at a time.
 Changes made while a write is on its way go together into the next one. `sender.add(change)` never waits, so a
-pointer's event handler can call it directly.
+pointer's [[event]] [[handler]] can call it directly.
 
 A plain sink acknowledges nothing, so a lost last write would leave its change behind until the next change. After
 50 ms without a change, the sender repeats its last write, at most twice; `with_repeats(after, max)` sets both. A
@@ -106,12 +106,12 @@ Both ends count, `TotalsTxStats` on the sender and `TotalsRxStats` on the device
 | `sessions` | writes that started a session |
 
 The writes lost on the way are the sender's `writes` and `repeats` less the device's `writes`. The device alone can't
-tell a lost write from merged changes, since a write carries no sequence number; the link counts its own lost
-datagrams.
+tell a lost write from merged changes, since a write carries no [[sequence number]]; the link counts its own lost
+[[datagrams]].
 
 ## Why a write has no sequence number
 
-A sequence number would let the device drop a duplicate or a late write. The links already do that:
+A [[sequence number]] would let the device drop a duplicate or a late write. The links already do that:
 
 | Link | Duplicates and late writes |
 |---|---|
@@ -122,9 +122,9 @@ A sequence number would let the device drop a duplicate or a late write. The lin
 A duplicate would do no harm anyway: it brings no change. One case gets past the link: a datagram held back by more
 than 8 others on UDP, which the link's 4-bit frame counter takes for one ahead (TR-33). The device then steps back
 by what the later writes brought, and forward again with the next write, so nothing is lost. `tests/totals` shows
-both cases with a simulated UDP link that drops and reorders datagrams.
+both cases with a simulated UDP link that drops and reorders [[datagrams]].
 
 ## Where to go next
 
-- [Stream compression](stream_compression.md): a counted stream of text in a third of the bytes.
-- [Streams and sinks](../basic/streams.md): plain sinks and flow control.
+- [Stream compression](stream_compression.md): a [[counted stream]] of text in a third of the bytes.
+- [Streams and sinks](../basic/streams.md): plain [[sinks]] and flow control.

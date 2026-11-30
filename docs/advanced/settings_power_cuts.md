@@ -6,7 +6,7 @@ level: advanced
 
 A device loses power whenever someone pulls its plug, and nothing tells it in advance. The store must therefore
 survive a power cut at any point: in the middle of programming a word, half way through an erase, or between the two
-halves of a compaction. This chapter states what the store guarantees, how it keeps the promise, and how the tests
+halves of a [[compaction]]. This chapter states what the store guarantees, how it keeps the promise, and how the tests
 check it.
 
 ## What the store guarantees
@@ -15,14 +15,14 @@ At any point of any write or erase, a power cut leaves a store for which these h
 
 - `load` returns, for each key, either the record from before the interrupted write or the one being written. It
   returns nothing else, and no error.
-- The next write works, and first finishes what the interrupted one left half done, such as a compaction.
+- The next write works, and first finishes what the interrupted one left half done, such as a [[compaction]].
 - Loading never writes. A device that boots in a loop, in a brown-out say, wears and erases nothing.
-- Every flash word is programmed once between erases, and only a word that reads erased is programmed. ECC flash,
+- Every [[flash word]] is programmed once between erases, and only a word that reads erased is programmed. ECC flash,
   such as the STM32G0's and STM32H7's, refuses or corrupts a second program of a word.
 
 ## How it keeps them
 
-Every item carries a sequence number per key and a CRC. The current record of a key is the valid item with the
+Every item carries a [[sequence number]] per key and a CRC. The current record of a key is the valid item with the
 highest sequence number, wherever it is. A cut write leaves an item that fails its CRC. The store skips it a word at
 a time, and the item before it stays current. The figure of [What the store writes](settings_records.md#going-around-the-pages)
 shows such a cut item at the end of page 2.
@@ -31,7 +31,7 @@ Every page carries a sequence number in a header with its own CRC, which says wh
 write leaves a page that is not used, and that is erased again before it is.
 
 An erase is the dangerous step, because it destroys records. The store never erases a page that holds a current
-record: compaction copies the current records off a page before that page is erased. A cut erase can therefore leave
+record: [[compaction]] copies the current records off a page before that page is erased. A cut erase can therefore leave
 only older records and copies of current ones, whatever bytes it cleared and in whatever order. A cut copy leaves the
 page it copied from untouched, and the next write finishes the copy first.
 

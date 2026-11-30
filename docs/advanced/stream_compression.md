@@ -5,14 +5,14 @@ level: advanced
 # Stream compression
 
 A UART that carries a shell or a TUI to a host moves text, and text repeats itself: the same prompt, the same
-column headers, the same words in every line of a log. A device that forwards such a byte stream over a link slower
+column headers, the same words in every line of a log. A device that forwards such a byte [[stream]] over a link slower
 than the UART runs out of link long before it runs out of CPU. This chapter makes a [[counted stream]] send its
 items compressed, so the same link carries three to four times as much text. The API stays as it is: the device
 chooses per stream, and the host decodes what it gets.
 
 ## Why history across events matters
 
-A counted stream sends each item in an event of its own. Compressing each event alone gains little, because one
+A [[counted stream]] sends each item in an [[event]] of its own. Compressing each event alone gains little, because one
 chunk of 512 bytes holds few repeats, and a chunk of 64 bytes holds almost none. The repeats are between chunks: the
 line a shell prints now looks like the one it printed a second ago.
 
@@ -24,8 +24,8 @@ time give about 2 times, and 64-byte chunks nothing at all.
 
 ## The console example
 
-The example in `examples/console_api` and `examples/console` is a device whose shell prints into a counted stream.
-Its API declares the stream, a method that runs a command, and the chunk size, the most bytes one event carries:
+The example in `examples/console_api` and `examples/console` is a device whose shell prints into a [[counted stream]].
+Its API declares the [[stream]], a [[method]] that runs a command, and the chunk size, the most bytes one [[event]] carries:
 
 ```rust
 --8<-- "examples/console_api/src/lib.rs:api"
@@ -43,7 +43,7 @@ for the stream, and a host learns about it when it opens the stream.
 
 ## The device side
 
-A counted stream's state is what the stream's state function, `stream_<name>()`, returns. For a plain counted
+A [[counted stream]]'s state is what the [[stream]]'s state function, `stream_<name>()`, returns. For a plain counted
 stream it is a [`tx::Counted`], which numbers the items and counts the lost ones. Any type that implements
 [`CountedState`] will do, because the generated code goes through that trait. [`Compressed`] is such a type: it
 wraps a `Counted` together with an item codec, and puts every item through the codec unless the host asked for the
@@ -73,7 +73,7 @@ The state function returns the compressed state, where a plain stream returns it
 ```
 
 The producer doesn't change at all. `run` cuts the text into chunks and sends each with the generated
-`output_send`, as for any counted stream. The state compresses the chunk on its way into the event:
+`output_send`, as for any counted stream. The state compresses the chunk on its way into the [[event]]:
 
 ```rust
 --8<-- "examples/console/src/lib.rs:run"
@@ -86,7 +86,7 @@ about 1.3 KiB, into RAM, which saves about 30 % of the cycles on a part whose fl
 ## The host side
 
 The host does nothing to get compressed items. When the device names a codec at the open, the client decodes each
-event before its item reaches the stream's queue. Generated clients, the dynamic client and Python get the same
+[[event]] before its item reaches the [[stream]]'s queue. Generated [[clients]], the [[dynamic client]] and Python get the same
 items as from a stream that doesn't compress.
 
 A host can still ask for the items as they are: to look at the raw events while debugging, or to spare a busy
@@ -109,7 +109,7 @@ chunk size:
 
 The boot log takes 3.7 times fewer bytes on the link in 512-byte chunks, and still 2.7 times fewer in 64-byte ones.
 `top` compresses less, because each frame changes its numbers, but its repeated layout still saves more than half. The
-counts are of event data only: each event also carries a head of a few bytes, raw or compressed.
+counts are of event data only: each event also carries a [[head]] of a few bytes, raw or compressed.
 
 What compression costs the device was measured on an STM32G0 at 64 MHz: 38 to 50 cycles per byte with the encoder
 in RAM, 57 to 75 cycles from flash. A UART at 6 Mbaud delivers 600 kB/s, so the encoder takes 36 to 47 % of that
@@ -117,11 +117,11 @@ CPU, and the link needs only 120 to 170 kB/s.
 
 ## Staying in step
 
-The host can decode an event only while its history matches the device's. Every event the encoder saw must
+The host can decode an [[event]] only while its history matches the device's. Every event the encoder saw must
 therefore reach the host. When one doesn't, the device and the host start over: the device sends the next event
 without copies from before, and marks it as a [[codec restart]]. The device restarts:
 
-- at every open and every resume of the stream;
+- at every open and every resume of the [[stream]];
 - after an event it couldn't send, because the encoder saw that item and the host never will; the next event also
   reports its units as lost by the device;
 - every 32 KiB of items, so that a loss on the link, which the device can't see, costs at most that much.
@@ -145,7 +145,7 @@ went through one such restart.
 
 ## On the wire
 
-Compression adds one bit to the open, one field to its answer and one mark to the event's head:
+Compression adds one bit to the open, one field to its answer and one mark to the [[event]]'s [[head]]:
 
 | Where | What |
 |---|---|
@@ -167,10 +167,10 @@ would cost a small device more flash and instructions than the one bit that asks
 ## A codec from a newer version
 
 A new codec is a new variant of `StreamCodec`. A host built before it reads the variant as `StreamCodec::Unknown`,
-closes the stream and opens it again with `raw`, so it gets the items as they are instead of failing the open.
+closes the [[stream]] and opens it again with `raw`, so it gets the items as they are instead of failing the open.
 
 `StreamCodec` is a final structure: the device writes it before the result of the stream function, so a host
 can't skip the fields of a codec it doesn't know. The rest of that first answer is lost to an older host. It
 doesn't need it, because the answer to the `raw` open carries the result again.
 
-Batched and reliable streams don't compress yet, and neither do sinks from the host to the device.
+Batched and [[reliable streams]] don't compress yet, and neither do [[sinks]] from the host to the device.

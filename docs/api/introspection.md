@@ -5,10 +5,10 @@ level: advanced
 # Introspection data
 
 A device built with `introspect = "no_docs"` or `"with_docs"` keeps its whole API in flash, as a serialized
-`ww_self` bundle (`WW_SELF_BYTES`, see [ww_self](../nomicon/model_bundle.md)). A client asks for it with
-`RequestKind::Introspect` and gets every method, property, stream and type the device serves, with doc comments
-when the device kept them. The dynamic client, `ww`, Python and the hub work from it, so they talk to a device
-without its API crate.
+`ww_self` bundle (`WW_SELF_BYTES`, see [ww_self](../nomicon/model_bundle.md)). A [[client]] asks for it with
+`RequestKind::Introspect` and gets every [[method]], [[property]], [[stream]] and type the device serves, with doc comments
+when the device kept them. The [[dynamic client]], `ww`, Python and the hub work from it, so they talk to a device
+without its [[API crate]].
 
 ```rust
 wire_weaver::ww_codegen!(
@@ -21,12 +21,12 @@ wire_weaver::ww_codegen!(
 
 ## What a device sends
 
-The answer is a stream at the root path (`[]`), under the request's seq:
+The answer is a [[stream]] at the root path (`[]`), under the [[request]]'s seq:
 
-1. The bytes of `WW_SELF_BYTES` as stream data, 128 bytes per event.
+1. The bytes of `WW_SELF_BYTES` as stream data, 128 bytes per [[event]].
 2. `StreamSideband::Close`.
 
-A device with introspection off answers with `Close` alone, and the client reports no introspection data. The
+A device with [[introspection]] off answers with `Close` alone, and the [[client]] reports no introspection data. The
 client joins the data events in order, so the chunk size is not part of the format.
 
 A device built with introspection off still has `WW_SELF_BYTES` in its `api_impl`, unused by its code, so it takes no
@@ -41,15 +41,15 @@ comments: on a real board the docs are the larger part.
 ## API hashes and the cache
 
 `API_HASH_NO_DOCS` and `API_HASH_WITH_DOCS` (`api_hash()`, `API_ID`) are the hashes of the bundle without and with
-docs, as a device would send it uncompressed. A device reports them at link setup, and a client looks the bundle up
+docs, as a device would send it uncompressed. A device reports them at link setup, and a [[client]] looks the bundle up
 in its cache (`~/.wire_weaver/`) by them before it downloads anything. `Introspect::get` uses the cache,
 `download` and `download_promise` always ask the device and store what they got.
 
 ## Compressed introspection data
 
 `introspect_compression = "lz4"` keeps `WW_SELF_BYTES` compressed. The bundle is compressed at build time with
-`ww_lz4`'s encoder; the device only stores the bytes and sends them, it carries no decoder. The client decompresses
-them before anything else, so the dynamic client, `ww`, Python, the hub and `ww tap` work the same with both. The
+`ww_lz4`'s encoder; the device only stores the bytes and sends them, it carries no decoder. The [[client]] decompresses
+them before anything else, so the [[dynamic client]], `ww`, Python, the hub and `ww tap` work the same with both. The
 default is `"none"`. `ww api scaffold --introspect with_docs --introspect-compression lz4` prints the same arguments.
 
 What it saves, release builds measured with and without the option from the same checkout (3 Nov 2026):
@@ -77,7 +77,7 @@ as the same API.
 | 4 | the length of the bundle once decompressed |
 | 4 + n | per block: its length `n`, then a standard LZ4 block of `n` bytes |
 
-A block may refer back into the blocks before it, up to 64 KiB, as in a `ww_lz4` stream; a bundle up to 32 KiB is
+A block may refer back into the blocks before it, up to 64 KiB, as in a `ww_lz4` [[stream]]; a bundle up to 32 KiB is
 one block. Any LZ4 block decoder with a dictionary reads it (`ww_lz4::Decoder`, lz4_flex's
 `decompress_into_with_dict`). A host refuses a declared length over 16 MiB and blocks that decompress to another
 length than the header says.
@@ -88,5 +88,5 @@ By the first four bytes, the only signal there is: a plain bundle starts with `w
 compressed one with `WWz4`. The answer, the API hashes and `DeviceInfo` are the same either way, so a host needs
 nothing else and learns the format only when it has the data. A host refuses data that starts with neither
 (`compressed::Error::UnknownFormat`, "likely a newer format than this host reads"), so a format added later fails
-cleanly in today's clients instead of being read as a bundle. Clients built before INT-16 don't check the magic:
+cleanly in today's [[clients]] instead of being read as a bundle. Clients built before INT-16 don't check the magic:
 they fail to decode compressed data with a deserialization error.

@@ -18,23 +18,23 @@ it by. That is the shortest path through `pub mod` and `pub use`:
 
 Here, `geometry::Point` is `my_api::geometry::Point`. A `Hidden` in a private module that the root re-exports with
 `pub use` is `my_api::Hidden`, and `Renamed`, which re-exports `Inner` under another name, is `my_api::Renamed`. This
-holds for generated code, for `ww` and for the dynamic client. A type that other crates can't reach at all is an error
+holds for generated code, for `ww` and for the [[dynamic client]]. A type that other crates can't reach at all is an error
 that names the type.
 
 The `<Name>Owned` variant of a type with a lifetime is named next to it. Re-export it with the type, as
 `pub use ty::{Label, LabelOwned};` or with a glob.
 
 The path and the name are the identity of the definition. `units::Volt` and a `Volt` at the root are two different
-types, in generated code, in API snapshots and in introspection data. `ww api save` takes the types of `pub mod`s too,
-unit marker structs included.
+types, in generated code, in API snapshots and in [[introspection]] data. `ww api save` takes the types of `pub mod`s too,
+[[unit marker]] structs included.
 
 ## Types from crates that aren't API crates
 
 An API can use types of any crate, also one that has no `wire_weaver` dependency and no `#[ww_trait]`. Such a crate has
 data types with `#[derive_shrink_wrap]` and `shrink_wrap` as a dependency. The crate walker reads its source like the
-source of an API crate, and `ww api save` snapshots its types and unit markers.
+source of an [[API crate]], and `ww api save` snapshots its types and [[unit markers]].
 
-Such a crate usually keeps `shrink_wrap` optional, so that users who don't need the wire format don't build it. The
+Such a crate usually keeps `shrink_wrap` optional, so that users who don't need the [[wire format]] don't build it. The
 derive and its field attributes then sit behind a feature:
 
 ```rust
@@ -69,7 +69,7 @@ does depend on and that re-exports the defining crate at its root:
 --8<-- "tests/standalone_api/src/lib.rs:reexport"
 ```
 
-A server that depends on this API crate alone gets `standalone_units::units::Volt` named through it, while the
-introspection data keeps the original path. `pub use dep as name;` and `pub extern crate dep;` work the same way,
+A [[server]] that depends on this [[API crate]] alone gets `standalone_units::units::Volt` named through it, while the
+[[introspection]] data keeps the original path. `pub use dep as name;` and `pub extern crate dep;` work the same way,
 through any number of crates. Without such a re-export, generated code names the crate directly, and the crate with
 the `ww_codegen!` call needs a dependency on it.

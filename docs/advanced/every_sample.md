@@ -4,13 +4,13 @@ level: advanced
 
 # Every sample
 
-The [observe modes](../basic/observing.md#modes) send a property's current value, at most once per update. That suits
+The [observe modes](../basic/observing.md#modes) send a [[property]]'s current value, at most once per update. That suits
 a value a host reads as a state: a mode, a fault, a temperature. A value sampled faster than updates go out loses
 everything between two updates. A host that plots the speed of a motor every millisecond, at the speed loop's rate,
 would need a thousand updates a second for one value.
 
 A [[batched property]] keeps every sample. The device collects the samples of a level in a [[batch]] and sends the
-batch in one update, so a thousand samples a second take about fifty updates. This chapter observes two values of the
+batch in one update, so a thousand samples a second take about fifty updates. This chapter [[observes]] two values of the
 motor demo's speed loop sample by sample, and shows what the device does to collect them.
 
 The host side is in [`examples/motor_demo/tests/it/book_samples.rs`]. The device side comes from the logic analyzer
@@ -18,7 +18,7 @@ example in [`examples/capture/src/device.rs`], which samples its supply voltage 
 
 ## Declaring a batched property
 
-`+batched` after `+observe` marks a property whose samples a host may ask for:
+`+batched` after `+observe` marks a [[property]] whose samples a host may ask for:
 
 ```rust
 --8<-- "examples/capture_api/src/lib.rs:observed"
@@ -33,7 +33,7 @@ every other mode sends it. `Samples(series)` is a batch of samples, written as a
 
 ## Asking for every sample
 
-The [[observe mode]] `samples(max_age)` asks for every sample of a `+batched` property. `max_age` is how long a sample
+The [[observe mode]] `samples(max_age)` asks for every sample of a `+batched` [[property]]. `max_age` is how long a sample
 may wait on the device before its batch goes out: the latency the host accepts. The motor demo's host asks for the
 speed and the torque, each sample at most 20 ms old:
 
@@ -70,12 +70,12 @@ about 19 bytes. The figure shows the samples taken over 60 ms and the updates th
 <figcaption>Samples of the speed taken once a millisecond, and the three updates that carried them: each update holds the samples of about 20 ms.</figcaption>
 </figure>
 
-A property observer, from `observe_speed(samples(max_age))`, receives one `Observed` per sample instead, each with
+A [[property]] [[observer]], from `observe_speed(samples(max_age))`, receives one `Observed` per sample instead, each with
 its own `t`, whether the device sent one value or a batch. The level's `<Trait>Latest` keeps the newest sample.
 
 ## Taking samples on the device
 
-The generated code has a `<Level>Sampler` for each level with `+batched` properties. Its `sample(t, values)` takes
+The generated code has a `<Level>Sampler` for each level with `+batched` [[properties]]. Its `sample(t, values)` takes
 one row: the time and one value per `+batched` property of the level, in the level's `<Trait>Samples` struct. The
 logic analyzer measures its supply once per recorded block and hands the value to the root level's sampler:
 
@@ -87,7 +87,7 @@ logic analyzer measures its supply once per recorded block and hands the value t
 the level is in `Samples` mode, and whether the sample is on the level's grid. When a host wants it, the row goes into
 the batch being filled. Nothing is encoded yet.
 
-The batches live in the observe state, built with the level's `ObserveBatches`:
+The batches live in the [[observe]] state, built with the level's `ObserveBatches`:
 
 ```rust
 --8<-- "examples/capture/src/device.rs:batches"
@@ -99,7 +99,7 @@ writes it. `ww api scaffold` writes the batches, the scratch size and the `ww_co
 
 ## How batches fill and go
 
-Each level with `+batched` properties has two batches of `observe_batch` rows, 32 by default, set in the
+Each level with `+batched` [[properties]] has two batches of `observe_batch` rows, 32 by default, set in the
 `ww_codegen!` call. The sampler fills one while `poll_properties` encodes the other. A batch is sealed when it is
 full, when its worst case reaches what fits one update, or when its first sample is `max_age` old.
 
@@ -130,8 +130,8 @@ shortest `max_age` any of them asked for, and `granted()` says so. Set `samples_
 from what its CPU affords: [Inside batching](batching_inside.md#which-rates-fit-an-mcu) has the measured cost per
 sample.
 
-`Samples` mode is refused with `ModeNotSupported` for a property without `+batched`, as
-[Budgets](observe_budget.md#asking-for-too-much) shows, and for a `+batched` property under a resource array
+`Samples` mode is refused with `ModeNotSupported` for a [[property]] without `+batched`, as
+[Budgets](observe_budget.md#asking-for-too-much) shows, and for a `+batched` property under a [[resource]] [[array]]
 (API-64).
 
 ## From the command line and Python
@@ -142,6 +142,6 @@ samples one by one, or a whole batch as numpy columns with `recv_batch()`, as
 
 ## Where to go next
 
-- [Sampling in an interrupt](observe_cells.md): observe cells, which an interrupt writes value by value, and a
+- [Sampling in an interrupt](observe_cells.md): [[observe cells]], which an interrupt writes value by value, and a
   firmware that takes no samples.
 - [Inside batching](batching_inside.md): how a batch is sealed and encoded, and what it costs a microcontroller.

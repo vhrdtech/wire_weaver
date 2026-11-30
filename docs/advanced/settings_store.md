@@ -4,7 +4,7 @@ level: advanced
 
 # The settings store
 
-[Settings that survive a reboot](../basic/settings.md) keeps two settings in flash and serves them as properties.
+[Settings that survive a reboot](../basic/settings.md) keeps two settings in flash and serves them as [[properties]].
 This chapter and the four after it look at what does the keeping: `ww_settings`, a small store for a device's
 settings in the device's own NOR flash. This chapter covers the parts a device puts together: groups of settings,
 the keys that keep them apart, and the two types that hold them in RAM and in flash. The next chapters cover when
@@ -21,7 +21,7 @@ cargo nextest run -p settings
 
 ## What a store has to solve
 
-Writing a struct's bytes to a fixed place in flash looks like enough, and fails in three ways. The power can fail in
+Writing a struct's bytes to a [[fixed]] place in flash looks like enough, and fails in three ways. The power can fail in
 the middle of a write, and the next boot then reads half of the old value and half of the new one. A firmware
 update can add or remove a field, and the new firmware then misreads what the old one wrote. And flash wears out: a
 page survives about ten thousand erases, and an erase takes milliseconds to seconds.
@@ -52,11 +52,11 @@ apply to them:
   later firmware removes the field, the slot goes into `#[settings(retired(..))]` on the struct, and the derive
   refuses to give it to another field. [The rules for settings stored on a
   device](../evolution/rules_settings.md) cover groups that change between firmware versions.
-- **Field types** are owned types with ShrinkWrap serialization and `PartialEq`: numbers and typed numbers such as
-  `Fixed`, `bool`, enums and structs with `#[derive_shrink_wrap]`, arrays, and `ArrayString<N>` and `ArrayVec<T, N>`
-  for text and lists without an allocator. These are the types a property takes, so a field and the property that
+- **Field types** are owned types with [[ShrinkWrap]] serialization and `PartialEq`: numbers and typed numbers such as
+  `Fixed`, `bool`, enums and structs with `#[derive_shrink_wrap]`, [[arrays]], and `ArrayString<N>` and `ArrayVec<T, N>`
+  for text and lists without an allocator. These are the types a [[property]] takes, so a field and the property that
   serves it share one type.
-- **Defaults** are expressions of the field's type: a literal, an enum variant, a constant or a constructor call.
+- **Defaults** are expressions of the field's type: a literal, an enum variant, a [[constant]] or a constructor call.
 
 The derive writes two things. `Default` puts every field at its default. `SettingsGroup` describes the group to
 the store: the slot table with the field names, the version of the crate that defines the group, and for each
@@ -95,7 +95,7 @@ are written](settings_writes.md) explains both.
 Two types hold a group. [`ww_settings::Settings`]`<G, N>` holds one group `G`: its value in RAM, the bytes of its stored record
 of up to `N` bytes, and whether the value changed since the last write. [`ww_settings::Store`]`<F, B, K>` holds the flash `F`, a
 buffer of `B` bytes, and where in flash the current record of each of up to `K` keys sits. A device has one store and
-one `Settings` per group. The simulated device of the example keeps them next to its fields:
+one `Settings` per group. The [[simulated device]] of the example keeps them next to its fields:
 
 ```rust
 --8<-- "examples/settings/src/lib.rs:device"
@@ -107,7 +107,7 @@ The three numbers are yours to choose:
   bytes and a length of one or two nibbles. [What the store writes](settings_records.md) measures the example's
   records: 9 bytes for the user group with both fields set, 29 for the factory group. `Settings` keeps two buffers
   of `N` bytes, the stored record and the next one.
-- **`B`** is at least 32 bytes and a multiple of the flash word. The store reads and writes flash through it a
+- **`B`** is at least 32 bytes and a multiple of the [[flash word]]. The store reads and writes flash through it a
   chunk at a time, and puts one field's bytes there while it builds a record.
 - **`K`** is how many keys the store tracks, 8 by default.
 
@@ -142,6 +142,6 @@ the newer firmware's record intact.
 
 ## Where to go next
 
-- [When settings are written](settings_writes.md): the debounce, writing before a reply, and a factory reset.
+- [When settings are written](settings_writes.md): the [[debounce]], writing before a reply, and a factory reset.
 - [What the store writes](settings_records.md): the bytes of a record, how many fit a page, and how the store moves
   through its pages.

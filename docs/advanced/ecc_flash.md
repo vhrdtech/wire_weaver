@@ -12,7 +12,7 @@ driver that handles it, `ww_ecc_flash`. The settings firmware of the Nucleo G0B1
 
 ## A word that can't be read
 
-Flash with ECC stores a few check bits next to every flash word, and corrects a single wrong bit when it reads the
+Flash with ECC stores a few check bits next to every [[flash word]], and corrects a single wrong bit when it reads the
 word. The word is 8 bytes on the STM32G0, G4 and L4, and 32 bytes on the STM32H74x, H75x, H72x and H73x (16 bytes on
 the H7A3 and H7B0). A power cut while a word is programmed, or while its page is erased, can leave data and check
 bits that don't match in more than one bit. That is an [[uncorrectable ECC error]], and a read of such a word
@@ -55,7 +55,7 @@ The Nucleo firmware wraps the second bank of the flash, then opens the store on 
 2. It reads the flash at these addresses directly, not through the driver. That is why it is `unsafe`: with a wrong
 address, it reads other memory than the driver writes.
 
-On the STM32G0 the failed read raises an NMI, and the crate's feature `stm32g0` needs the application's NMI handler to
+On the STM32G0 the failed read raises an NMI, and the crate's feature `stm32g0` needs the application's NMI [[handler]] to
 give `ww_ecc_flash` the first look:
 
 ```rust
@@ -63,12 +63,12 @@ give `ww_ecc_flash` the first look:
 ```
 
 `on_nmi()` takes only an ECC error at the address `EccSafeFlash` reads at that moment. An ECC error anywhere else, in
-code, in constants or in another driver's read, stays the application's fault. The feature `nmi-handler` defines
+code, in [[constants]] or in another driver's read, stays the application's fault. The feature `nmi-handler` defines
 this handler for a firmware that has no NMI handler of its own, and panics on any other NMI.
 
 ## On the STM32H7
 
-The feature `stm32h7` needs no handler. `EccSafeFlash` reads each word with all exceptions masked and the bus error
+The feature `stm32h7` needs no [[handler]]. `EccSafeFlash` reads each word with all exceptions masked and the bus error
 ignored (`FAULTMASK` and `SCB.CCR.BFHFNMIGN`), then checks and clears `DBECCERR` of the word's bank. With the data
 cache on, it invalidates the word's cache lines before the read. Keep the store's range out of the data cache anyway,
 with the MPU: a bus error during a cache line fill may be reported imprecisely, and an imprecise bus error is not
@@ -76,7 +76,7 @@ ignored.
 
 ## Strict reads for bootloaders
 
-Zeros are right for a store, but not for code that checks or boots a firmware image. An image with a torn word must
+Zeros are right for a store, but not for code that checks or boots a [[firmware image]]. An image with a torn word must
 count as unreadable, not as an image with zeros in it. The hash check would fail anyway, but a bootloader could not
 tell a torn word from a wrong image, and a progress flag of zeros looks set.
 

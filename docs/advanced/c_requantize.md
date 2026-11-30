@@ -11,7 +11,7 @@ reader and writer, and nothing from libc beyond `<stdint.h>`, `<stdbool.h>` and 
 
 The factor (the source scale over the target scale) is worked out on the host, as typed Rust does at compile time,
 and given as constants: an exact ratio `num / den` (two 64-bit halves each) or, for a factor that isn't a fraction
-of integers (π, a half exponent), the fixed point `m * 2^shift` of `Magnitude::fixed_point()`.
+of integers (π, a half exponent), the [[fixed]] point `m * 2^shift` of `Magnitude::fixed_point()`.
 `shrink_wrap_c::requantize::CFactor::of(&magnitude)` computes them and
 `c_initializer()` writes them as C. Millivolts in an `int16_t` to decivolts in an `int8_t`, rounded to the nearest
 with ties to even:

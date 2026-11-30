@@ -5,7 +5,7 @@ level: advanced
 # What the store writes
 
 A store writes two layers. The inner one is the [[settings record]]: the bytes of one group, which only
-`Settings` reads. The outer one is the item: a record wrapped with a key, a sequence number and a checksum, placed in
+`Settings` reads. The outer one is the item: a record wrapped with a key, a [[sequence number]] and a checksum, placed in
 a page of flash by the `Store`. This chapter shows both on the settings example, then how the store moves through its
 pages as they fill up.
 
@@ -39,7 +39,7 @@ length. The price is a length of one or two nibbles and a byte boundary per stor
 ## Items in a page
 
 The store cuts its range of flash into pages, each one erase unit of the flash. A page in use starts with a header of
-12 bytes: a magic number, the page's sequence number and a CRC of the two. Items follow one after another. Each item
+12 bytes: a magic number, the page's [[sequence number]] and a CRC of the two. Items follow one after another. Each item
 is a header of 12 bytes and the record, padded with `0xff` up to the next [[flash word]]:
 
 | Item part | Size | What it holds |
@@ -65,7 +65,7 @@ small words.
 ## Going around the pages
 
 The store appends items to the current page. The current record of a key is its valid item with the highest
-sequence number, wherever that item is. When the next item doesn't fit the current page any more, the store moves on
+[[sequence number]], wherever that item is. When the next item doesn't fit the current page any more, the store moves on
 to the next page, which it erases first if it must. Before it writes there, it copies into the new page the current
 records that sit on the page after it, so that page holds no current record any more and can be erased later. This
 copying is [[compaction]].

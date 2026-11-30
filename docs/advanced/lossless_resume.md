@@ -4,8 +4,8 @@ level: advanced
 
 # Resuming a stream
 
-A host stops listening for many reasons: the program restarts, the laptop sleeps, the cable is pulled. A reliable
-stream's device keeps recording into its store meanwhile. Resuming opens the stream again from a saved [[cursor]],
+A host stops listening for many reasons: the program restarts, the laptop sleeps, the cable is pulled. A
+[[reliable stream]]'s device keeps recording into its store meanwhile. Resuming opens the [[stream]] again from a saved [[cursor]],
 and the device sends what it kept since. This page closes the recording after its first block, records more, and
 resumes.
 
@@ -23,8 +23,8 @@ block the host hasn't acknowledged.
 
 ## Resuming
 
-Each counted or reliable stream gets a `<name>_resume(cursor)` call besides its open call. It continues the session
-with the arguments the stream was opened with on the device, so it takes no arguments and returns no answer:
+Each counted or [[reliable stream]] gets a `<name>_resume(cursor)` call besides its open call. It continues the session
+with the arguments the [[stream]] was opened with on the device, so it takes no arguments and returns no answer:
 
 ```rust
 --8<-- "examples/capture/examples/resume.rs:resume"
@@ -44,7 +44,7 @@ the cursor's old session and positions start over in the new one.
 
 ## The newest data first
 
-The blocks don't arrive in order of position. A resumed reliable stream has two runs, each delivered in order:
+The blocks don't arrive in order of position. A resumed [[reliable stream]] has two runs, each delivered in order:
 
 - the **live run** starts at the newest item the device has, and goes on with everything new;
 - the [[backfill]] run goes from the cursor up to where the live run started.
@@ -54,22 +54,22 @@ its SD card shows its current readings on a dashboard as soon as the laptop conn
 beside them. In the output, the block at 192 is the live run's first; the blocks at 64 and 128 are the backfill.
 When the backfill reaches the live run, `StreamEvent::BackfillDone` says so, and the two runs are one again.
 
-Each item's `run` says which run it is in. A dashboard reads only `Run::Live`; a recorder takes both and writes each
+Each item's `run` says which run it is in. A dashboard reads only `Run::Live`; a [[recorder]] takes both and writes each
 block at its position. `split()` gives a handle per run, when the two are read by different tasks.
 
-A counted stream resumes too. It keeps nothing, so a resume brings no backfill: its first item reports what the host
+A [[counted stream]] resumes too. It keeps nothing, so a resume brings no backfill: its first item reports what the host
 missed as a gap, as in the run on [Positions, gaps and cursors](lossless_positions.md#a-run-with-two-gaps).
 
 ## When the cursor is too old
 
-A store holds only so much. When the cursor points before the oldest item the store still has, the backfill starts
-at the oldest one, and the units before it come as a gap of cause `Store`. A recorder that saw such a gap knows
+A store holds only so much. When the cursor points before the oldest item the store still has, the [[backfill]] starts
+at the oldest one, and the units before it come as a gap of cause `Store`. A [[recorder]] that saw such a gap knows
 exactly which part of its recording the device could no longer give.
 
 ## Across a reconnect
 
-A program that keeps running while its connection drops doesn't need to save the cursor itself.
-`disconnect().keep_streams()` keeps the stream handles open: they see `StreamEvent::Disconnected`, not the end.
+A program that keeps running while its [[connection]] drops doesn't need to save the cursor itself.
+`disconnect().keep_streams()` keeps the [[stream]] handles open: they see `StreamEvent::Disconnected`, not the end.
 `Commander::resume_streams()` on the next connection resumes each from its cursor, and the same handle goes on with
 `Resumed` and whatever the device kept meanwhile.
 

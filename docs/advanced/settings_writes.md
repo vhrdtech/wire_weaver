@@ -13,7 +13,7 @@ store](settings_store.md).
 ## A change only touches RAM
 
 `Settings::set` takes the time in milliseconds and a closure that changes the value in RAM. It returns whether
-anything changed, and a change starts the group's debounce. The `changed_` handlers of the example call it, as
+anything changed, and a change starts the group's [[debounce]]. The `changed_` [[handlers]] of the example call it, as
 [Settings that survive a reboot](../basic/settings.md#keeping-the-values-on-the-device) shows. The clock may be any
 millisecond clock that only counts up, such as the time since boot.
 
@@ -45,7 +45,7 @@ bytes as the stored one, so that nothing was written. After a write, the firmwar
 which erases ahead of time the page the store will need next. [Flash for the store](settings_flash.md#what-an-erase-stalls)
 explains why.
 
-A loop without a periodic tick can sleep until `due_at()` instead, and wake for the next request or the due time,
+A loop without a periodic tick can sleep until `due_at()` instead, and wake for the next [[request]] or the due time,
 whichever comes first.
 
 ## Writing before a reply
@@ -55,7 +55,7 @@ the name survives a power cut from then on. `Settings::persist` writes at once, 
 returns `Ok`, the value is in flash. On an error the value stays changed in RAM and the stored record is the one
 before.
 
-`persist` waits for the flash, so it belongs in an `async` handler, or in a method that answers later (a deferred
+`persist` waits for the flash, so it belongs in an `async` [[handler]], or in a method that answers later (a deferred
 method, as in [Methods in depth](../api/methods.md)). The factory reset of the example is such a write.
 
 ## A factory reset

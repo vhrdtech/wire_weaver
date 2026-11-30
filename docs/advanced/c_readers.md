@@ -30,7 +30,7 @@ walk found, and is passed by pointer.
 
 ## An example
 
-These Rust types have a fixed layout. The test writes the C header of both with `write_c_header`, a prefix and the
+These Rust types have a [[fixed]] layout. The test writes the C header of both with `write_c_header`, a prefix and the
 `write_c` of each type:
 
 ```rust

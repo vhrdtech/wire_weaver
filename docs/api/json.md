@@ -6,7 +6,7 @@ level: advanced
 
 A program that reads a device it doesn't know, such as [the one in the previous chapter](dynamic_client.md), needs the values in a form other tools take. `ww_json` turns the values of any API into JSON and back, and describes both with a JSON Schema. The same walk reads and writes [TOML](#toml), for settings files.
 
-It works from the API model, which comes from introspection data or an API crate, so nothing is written per command. An MCP server, a web client or a script gets arguments as a JSON object, results as JSON, and a schema per method, property and stream item.
+It works from the API model, which comes from [[introspection]] data or an [[API crate]], so nothing is written per command. An MCP [[server]], a web [[client]] or a script gets arguments as a JSON object, results as JSON, and a schema per [[method]], [[property]] and [[stream]] item.
 
 The example program reads channel 1's rating of the bench supply, a `Limits` struct, and writes it in each form:
 
@@ -14,7 +14,7 @@ The example program reads channel 1's rating of the bench supply, a `Limits` str
 --8<-- "examples/bench_supply/examples/json.rs:forms"
 ```
 
-The JSON codec is a `Codec` over the model. It converts `ValueOwned`, the dynamic client's value, to `serde_json::Value` and back. Serializing to bytes is the dynamic client's job. A rating comes out like this:
+The JSON codec is a `Codec` over the model. It converts `ValueOwned`, the [[dynamic client]]'s value, to `serde_json::Value` and back. Serializing to bytes is the dynamic client's job. A rating comes out like this:
 
 ```console
 --8<-- "docs/generated/bench_supply/json.txt"
@@ -34,7 +34,7 @@ The JSON Schema of a type is a complete document, which a tool can use to valida
 
 ## The model in a program
 
-A host program that talks to a device has the device's introspection data. A program that only reads and writes values of its own types (settings files, an MCP server of its commands) takes the model from the API crate: `bundle` in a `ww_codegen!` call there emits the whole model as a byte const (API-73).
+A host program that talks to a device has the device's [[introspection]] data. A program that only reads and writes values of its own types (settings files, an MCP [[server]] of its commands) takes the model from the [[API crate]]: `bundle` in a `ww_codegen!` call there emits the whole model as a byte const (API-73).
 
 ```rust
 // in the API crate, next to the root: emits `SETTINGS_BUNDLE`
@@ -48,7 +48,7 @@ ww_self::generics::prepare(&mut bundle)?;
 let codec = ww_json::Codec::new(&bundle).root("settings");
 ```
 
-Unlike a device's `WW_SELF_BYTES`, nothing is left out: dependency types (`ww_si`'s quantities, a standard library trait) are in the bytes, so no snapshot is looked up. The API crate stays free of the runtime: the call needs no server, client or `for <struct>`. With `"with_docs"` the bytes are those of the bundle `wire_weaver_core::load` gives from source, so tests and the installed program use the same model.
+Unlike a device's `WW_SELF_BYTES`, nothing is left out: dependency types (`ww_si`'s quantities, a [[standard library]] trait) are in the bytes, so no snapshot is looked up. The API crate stays free of the runtime: the call needs no server, [[client]] or `for <struct>`. With `"with_docs"` the bytes are those of the bundle `wire_weaver_core::load` gives from source, so tests and the installed program use the same model.
 
 ## The forms
 
@@ -105,7 +105,7 @@ A `ww_si::Quantity<U>` stores any number type: text is read as an `i32` or `f32`
 
 ### Arguments
 
-A method's or stream function's arguments are one object by name, in the order of the definition (a `#[flatten]` argument's fields in its place). An argument with a default (`#[default]`, a trailing `Option`, `Vec` or `String`) may be left out:
+A [[method]]'s or [[stream]] function's arguments are one object by name, in the order of the definition (a `#[flatten]` argument's fields in its place). An argument with a default (`#[default]`, a trailing `Option`, `Vec` or `String`) may be left out:
 
 ```json
 {"delay": "2 s"}     → {"delay": "2000000 µs"}   (wait)
@@ -125,7 +125,7 @@ value: 256 is out of range for u8
 
 ## Structural form
 
-`Codec::raw()` writes the structs quantities are on the wire (`{"value": 5000}`, `{"prefix": "Milli", "value": {"U32": 3300}}`) and byte lists as lists. It is what the conformance corpus is written in, so every consumer reads the same values ([conformance](../serdes/conformance.md)).
+`Codec::raw()` writes the structs quantities are on the wire (`{"value": 5000}`, `{"prefix": "Milli", "value": {"U32": 3300}}`) and byte lists as lists. It is what the [[conformance corpus]] is written in, so every consumer reads the same values ([conformance](../serdes/conformance.md)).
 
 ## TOML
 
@@ -195,7 +195,7 @@ streamer.audio.window: `3 V`: expected a quantity in Second (s), e.g. `1 s` or w
 
 ## JSON Schema
 
-`ww_json::schema` writes a JSON Schema (draft 2020-12) of the same forms: `item_schemas(item, bundle)` for one API item (the arguments of a method as an object, its result, the value of a property, the item of a stream), `type_schema` and `args_schema` for any type or argument list. Each schema is a complete document with the `$defs` it refers to; doc comments are `description`s. A test validates every value the codec writes for the conformance corpus against the schema of its type.
+`ww_json::schema` writes a JSON Schema (draft 2020-12) of the same forms: `item_schemas(item, bundle)` for one API item (the arguments of a [[method]] as an object, its result, the value of a [[property]], the item of a [[stream]]), `type_schema` and `args_schema` for any type or argument list. Each schema is a complete document with the `$defs` it refers to; doc comments are `description`s. A test validates every value the codec writes for the [[conformance corpus]] against the schema of its type.
 
 A struct is an object with `properties` in the order of the definition, `required` listing the fields without a default that are not `Option`, and `additionalProperties: false`. An enum is a `oneOf`: `{"const": "Unit"}` or `{"Variant": fields}`. A quantity is a string that names its unit and bounds:
 
@@ -219,4 +219,4 @@ An integer that a JSON number does not hold exactly is a number up to ±2⁵³ o
  "x-range": ["0", "18446744073709551615"]}
 ```
 
-Bytes are a hex string or a list of numbers, a string is `maxLength`-limited for `MaxLen`, a list has `minItems` and `maxItems` for an array, a tuple is `prefixItems`. A recursive type is one `$defs` entry referring to itself. The schema is never looser than the codec: it names the forms the codec writes, and leaves out a whole float for an integer or a plain number for a quantity, which the codec also takes.
+Bytes are a hex string or a list of numbers, a string is `maxLength`-limited for `MaxLen`, a list has `minItems` and `maxItems` for an [[array]], a tuple is `prefixItems`. A recursive type is one `$defs` entry referring to itself. The schema is never looser than the codec: it names the forms the codec writes, and leaves out a whole float for an integer or a plain number for a quantity, which the codec also takes.

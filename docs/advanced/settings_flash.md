@@ -21,7 +21,7 @@ wastes its space until its page is erased, and must not fill the page.
 More pages spread the erases. With `p` pages, `n` items per page and an endurance of `E` erase cycles per page, the
 flash lasts about `p · n · E` writes. The STM32 parts below promise 10 000 cycles. On the STM32G0 with 4 pages and
 the user group of the example fully set, 84 items per page, that is 4 · 84 · 10 000, about 3.4 million writes. With
-the debounce of [When settings are written](settings_writes.md), that is plenty.
+the [[debounce]] of [When settings are written](settings_writes.md), that is plenty.
 
 On the STM32G0B1, 4 pages of 2 KiB at the end of the second bank are a good choice: 2 would work, and 4 halve the
 wear and leave room for records to grow. The Nucleo firmware keeps them out of the code's reach in its linker
@@ -37,9 +37,9 @@ covers, so the settings survive an update. A full chip erase doesn't keep them.
 
 ## What an erase stalls
 
-Programming a flash word takes microseconds, an erase takes milliseconds to seconds. While either runs, the CPU
+Programming a [[flash word]] takes microseconds, an erase takes milliseconds to seconds. While either runs, the CPU
 can't fetch code from the same flash bank. On a part with one bank, every interrupt, the USB stack and the executor
-stop until the operation is done. Code and interrupt handlers placed in RAM keep running. The datasheets give these
+stop until the operation is done. Code and interrupt [[handlers]] placed in RAM keep running. The datasheets give these
 times:
 
 | Part | Erase unit | Erase, typical / max | Program | Banks |
@@ -52,11 +52,11 @@ times:
 | W25Q128JV SPI NOR | 4 KiB sector | 45 / 400 ms | 256 bytes: 0.4 / 3 ms | separate chip: no stall |
 
 On a single bank, a stall has three effects. USB keeps answering NAK in hardware, so the host sees a pause and not a
-disconnect, but a request whose timeout is shorter than the erase fails. A watchdog must allow more than the longest
+disconnect, but a [[request]] whose timeout is shorter than the erase fails. A watchdog must allow more than the longest
 erase. Anything with a deadline, such as a control loop or a UART without DMA, misses it. A 25 ms page erase on the
 STM32G0 is a hiccup; a 128 KiB sector at 1 to 4 s is not.
 
-`Store::maintain()` moves the stall to a time the device picks. It erases the page the next compaction will move to,
+`Store::maintain()` moves the stall to a time the device picks. It erases the page the next [[compaction]] will move to,
 if that page needs it, so that the write that starts a new page doesn't erase. `Store::erase_pending()` says whether
 such an erase is due. A device can call `maintain` right after a write, as the Nucleo firmware does, when the host is
 idle, or at boot, and answer requests with a busy error meanwhile.

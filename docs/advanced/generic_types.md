@@ -5,7 +5,7 @@ level: advanced
 # Generic types and aliases
 
 A [generic struct or enum](../serdes/derive.md#generic-types) works in an API with its arguments, in every position:
-arguments, return values, properties, stream items and fields of other types.
+arguments, return values, [[properties]], [[stream]] items and fields of other types.
 
 ## Generic types in an API
 
@@ -15,12 +15,12 @@ arguments, return values, properties, stream items and fields of other types.
 
 A trait can then use them with concrete arguments, such as `Pair<u8, u16>`, `Window<4>` and `Reading<i16>`.
 
-Generated server and client code uses the types as written: `Window<4>`, `ww_si::Timed<ww_si::Ampere>`, or
+Generated [[server]] and [[client]] code uses the types as written: `Window<4>`, `ww_si::Timed<ww_si::Ampere>`, or
 `TaggedOwned<String>` for a `Tagged<'i, T>` on the owned side. The API model has each generic definition once, with its
 parameters, and each use as an instance with its arguments.
 
-`ww_si::Timed<T>` is known from the `ww_si` snapshot, so a device leaves its definition out of its introspection
-data, as for any known type. The dynamic client, `ww` and Python see the concrete types, with the default time point
+`ww_si::Timed<T>` is known from the `ww_si` snapshot, so a device leaves its definition out of its [[introspection]]
+data, as for any known type. The [[dynamic client]], `ww` and Python see the concrete types, with the default time point
 filled in. They read and write the same bytes as the derived code.
 
 An argument can be a type, an integer or `bool` literal, a `const` item of the crate, a const parameter that is passed
@@ -51,8 +51,8 @@ Aliases are found like structs and enums: in `lib.rs`, in modules, through `use`
 globs, also in other crates. A generic alias puts its arguments where its parameters are, and a const parameter works
 too, as in `type Buf<const N: usize> = Window<N>`.
 
-The API model has no entry for the alias itself. The `voltage` property is a `Quantity<Volt>` there, with the marker
-`units::Volt`, and `ww`, the dynamic client and Python show it that way. A `PhantomData<U>` field takes no bits on the
+The API model has no entry for the alias itself. The `voltage` [[property]] is a `Quantity<Volt>` there, with the marker
+`units::Volt`, and `ww`, the [[dynamic client]] and Python show it that way. A `PhantomData<U>` field takes no bits on the
 wire, so it is left out of the definition of a struct, and `U` is a parameter that no field uses.
 
 ## Not supported yet

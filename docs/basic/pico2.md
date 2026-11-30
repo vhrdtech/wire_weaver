@@ -6,8 +6,8 @@ level: basic
 
 This page runs blinky on a Raspberry Pi Pico 2, a development board with an RP2350, the microcontroller of Raspberry
 Pi: two Arm Cortex-M33 cores, 520 KiB of RAM and 4 MiB of flash. It is the second board of [On a real board](board.md),
-which does the same on a Nucleo G0B1RE. The firmware serves the same API as the simulated device over USB, with the
-same handlers. Only the LED and the USB driver change.
+which does the same on a Nucleo G0B1RE. The firmware serves the same API as the [[simulated device]] over USB, with the
+same [[handlers]]. Only the LED and the USB driver change.
 
 ## What you need
 
@@ -54,10 +54,10 @@ Then USB. The driver is the RP2350's, and the call to `usb_init` is the one the 
 --8<-- "examples_mcu/rp2/src/bin/usb_blinky.rs:usb"
 ```
 
-The USB device names itself `Pico 2 blinky`, and the API ID carries the label `Pico 2 on the desk`. This firmware sets
+The USB device names itself `Pico 2 blinky`, and the API ID carries the [[label]] `Pico 2 on the desk`. This firmware sets
 no serial number, so `ww list` shows an empty column; with several Picos on one PC, tell them apart by the label.
 
-The server's task is the simulated device's loop, and the handlers are the ones `blinky_device` holds:
+The [[server]]'s task is the [[simulated device]]'s loop, and the [[handlers]] are the ones `blinky_device` holds:
 
 ```rust
 --8<-- "examples_mcu/rp2/src/bin/usb_blinky.rs:task"
@@ -88,7 +88,7 @@ The host program of the previous chapters connects over USB with `--usb`:
 cargo run -p blinky --example blinky_host -- --usb
 ```
 
-The LED flashes on, off and on again, and the program prints the same lines as against the simulated device. The
+The LED flashes on, off and on again, and the program prints the same lines as against the [[simulated device]]. The
 command line tool reaches the board too. This transcript is from a Pico 2 running this firmware:
 
 ```ww
@@ -97,12 +97,12 @@ command line tool reaches the board too. This transcript is from a Pico 2 runnin
 ```
 
 The tree is the same as the Nucleo's and the simulated device's, and so is the API hash, since all three run
-`blinky_device`. `ww list` shows what this firmware put in its USB descriptors: the product, the API and the label.
+`blinky_device`. `ww list` shows what this firmware put in its USB descriptors: the product, the API and the [[label]].
 The `STATE` column says whether a program already holds the device. The count of `ww call blinks` includes the
 blinks of earlier runs.
 
 ## Where to go next
 
 - [From the command line](command_line.md) finds, reads and calls a device with `ww`.
-- [USB](../transport/usb.md) covers the USB transport on both sides: the host's filters, the device's descriptors and
+- [USB](../transport/usb.md) covers the USB [[transport]] on both sides: the host's filters, the device's descriptors and
   its timings.

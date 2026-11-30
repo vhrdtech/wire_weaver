@@ -4,10 +4,10 @@ level: basic
 
 # What an API can have
 
-Blinky's API in [A device on your PC](../basic/first_device.md) has only methods. A trait can hold more: values a
-host reads and writes, data that streams out of the device or into it, and groups of items. This page lists them
-all, with the chapter that teaches each. From one trait, `ww_codegen!` generates the device's server and the host's
-client for every item.
+Blinky's API in [A device on your PC](../basic/first_device.md) has only [[methods]]. A trait can hold more: values a
+host reads and writes, data that [[streams]] out of the device or into it, and groups of items. This page lists them
+all, with the chapter that teaches each. From one trait, `ww_codegen!` generates the device's [[server]] and the host's
+[[client]] for every item.
 
 ```rust
 use ww_si::{Fixed, Point, Range, origins::Celsius, prefix::{Centi, Milli}};
@@ -56,12 +56,12 @@ The API and its types can evolve: newer hosts work with older devices and the ot
 
 ## Numbers are typed
 
-Almost every number in an API (an argument, a return value, a property, a stream item, a field of a data type) is
-typed, not a bare `u32` or `f32`: a physical quantity has its unit in its type, an
+Almost every number in an API (an argument, a return value, a [[property]], a [[stream]] item, a field of a data type) is
+typed, not a bare `u32` or `f32`: a [[physical quantity]] has its unit in its type, an
 [`exact_units::Fixed`](../std_library/exact_units.md) (re-exported by `ww_si`); a count is a counted unit; an
-identifier is a newtype; a position or sequence number is `Index`/`IndexFrom1`/`Seq`. `timeout_ms: u16` becomes
+identifier is a newtype; a position or [[sequence number]] is `Index`/`IndexFrom1`/`Seq`. `timeout_ms: u16` becomes
 `timeout: Millis<u16>`, the same two bytes on the wire and the same code on the device, and `ww`, Python and the
-dynamic client show `100 ms`, take `q!(0.1 s)` and refuse what doesn't fit. A bare integer or float stays only with
+[[dynamic client]] show `100 ms`, take `q!(0.1 s)` and refuse what doesn't fit. A bare integer or float stays only with
 a reason: a raw protocol field or a truly dimensionless scale.
 
 | Instead of                                | Write                                                   |
@@ -76,7 +76,7 @@ a reason: a raw protocol field or a truly dimensionless scale.
 | `frame_seq: u16`                          | `frame: Seq<Frame, u16>`                                |
 
 Choose the number type as the smallest that holds the largest value at the device's real resolution (integers unless
-the value has no fixed resolution), and give bounds whenever the device can't take every value: they are checked on
+the value has no [[fixed]] resolution), and give [[bounds]] whenever the device can't take every value: they are checked on
 every read from the wire. A value whose resolution each device picks is a [`ww_si::Quantity`](../std_library/ww_si.md).
 Positions and sequence numbers are on [Indices](../std_library/indices.md), temperatures and other readings against a
 zero on [Points](../std_library/points.md). An instant against a named epoch (Unix, GPS) has no type yet (STD-65):

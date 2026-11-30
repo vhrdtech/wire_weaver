@@ -4,17 +4,17 @@ level: basic
 
 # Serial lines and other byte streams
 
-A *byte stream* is an ordered sequence of bytes that arrives complete and unchanged. A TCP connection is one, and so
-are a pipe and the standard input and output of a command. WireWeaver runs over any such stream. A client opens it and talks to a *host
-server*, a program on a PC that serves one or several APIs.
+A *byte [[stream]]* is an ordered sequence of bytes that arrives complete and unchanged. A TCP [[connection]] is one, and so
+are a pipe and the standard input and output of a command. WireWeaver runs over any such stream. A [[client]] opens it and talks to a *host
+[[server]]*, a program on a PC that serves one or several APIs.
 
-This is a transport for programs, not for boards. A board serves its API over [USB](usb.md), [UDP](udp.md),
+This is a [[transport]] for programs, not for boards. A board serves its API over [USB](usb.md), [UDP](udp.md),
 [WebSocket](websocket.md) or [RTT](rtt.md). This
 chapter shows how a client reaches such a server, and why a serial line is not a byte stream in this sense.
 
 ## Reaching a host server
 
-The client's config has three byte-stream targets, and one option that chooses the API:
+The [[client]]'s config has three byte-stream targets, and one option that chooses the API:
 
 | Config method | Connects to |
 |---|---|
@@ -24,13 +24,13 @@ The client's config has three byte-stream targets, and one option that chooses t
 | `service(name)` | Next to any of the above: the service `name` instead of the server's default API. |
 
 The three targets need the `byte_stream` feature of `wire_weaver_client`. The example
-[`examples/blinky/examples/byte_stream.rs`] uses the first two. A TCP server is selected by its address:
+[`examples/blinky/examples/byte_stream.rs`] uses the first two. A TCP [[server]] is selected by its address:
 
 ```rust
 --8<-- "examples/blinky/examples/byte_stream.rs:tcp"
 ```
 
-A command is started for every connection and killed when the connection ends. Running a server through `ssh`
+A command is started for every [[connection]] and killed when the connection ends. Running a server through `ssh`
 reaches a service on another machine without opening a port, and `ssh` does the authentication:
 
 ```rust
@@ -48,7 +48,7 @@ The command's error output goes to the client's, so the server's logs and the pr
 
 ## What goes over the stream
 
-The client connects first, and the server answers at once, so a refusal is an error immediately and not a timeout. The
+The [[client]] connects first, and the [[server]] answers at once, so a refusal is an error immediately and not a timeout. The
 figure shows the three steps.
 
 <figure class="vz-figure" markdown="0">
@@ -57,30 +57,30 @@ figure shows the three steps.
 that the stream carries only length-prefixed messages.</figcaption>
 </figure>
 
-After the preamble, every message of the [link layer](../advanced/link_layer.md) has its length in front. The stream is trusted to be reliable, so there is no checksum. One lost or changed byte puts the reader out of step,
-and the connection ends. That is right for TCP, pipes and QUIC, which never lose a byte. The server's side of this is
+After the preamble, every message of the [link layer](../advanced/link_layer.md) has its length in front. The [[stream]] is trusted to be reliable, so there is no checksum. One lost or changed byte puts the reader out of step,
+and the [[connection]] ends. That is right for TCP, pipes and QUIC, which never lose a byte. The server's side of this is
 described in [Where clients come from](../advanced/service_listeners.md#byte-streams).
 
 ## Why a serial line is different
 
-A UART looks like a byte stream, and it is not a reliable one. A noisy wire flips bits and drops bytes. A receiver
+A UART looks like a byte [[stream]], and it is not a reliable one. A noisy wire flips bits and drops bytes. A receiver
 that starts in the middle of a message can't tell where the next one begins.
 
-Such a line needs a framing that resynchronizes after an error and checks every frame with a checksum. WireWeaver's
-`ww_framer` has the framing, but there is no UART medium that uses it yet. You can't connect a client to a board over
+Such a line needs a framing that resynchronizes after an error and checks every [[frame]] with a checksum. WireWeaver's
+`ww_framer` has the framing, but there is no UART [[medium]] that uses it yet. You can't connect a [[client]] to a board over
 a bare serial line today.
 
-What you can do today is bridge a UART through an API. The standard library's [`ww_uart`](../std_library/ww_uart.md)
-serves a board's serial port to the host through an API. It works over any of the transports above, and reaches a
+What you can do today is bridge a UART through an API. The [[standard library]]'s [`ww_uart`](../std_library/ww_uart.md)
+serves a board's serial port to the host through an API. It works over any of the [[transports]] above, and reaches a
 serial device that sits behind a board.
 
 ## Security
 
-A byte-stream server takes anyone who can reach the stream. On a local socket, only the same user can. TCP has no
+A byte-stream [[server]] takes anyone who can reach the [[stream]]. On a [[local socket]], only the same user can. TCP has no
 authentication or encryption yet, so bind a TCP listener to a trusted network only, or reach the server through `ssh`
 with `command()`.
 
 ## Where to go next
 
-[Byte streams in depth](../transport/byte_streams.md) covers the framing options of the listener and what a handler
+[Byte streams in depth](../transport/byte_streams.md) covers the framing options of the listener and what a [[handler]]
 learns about its peer.

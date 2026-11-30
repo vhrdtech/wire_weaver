@@ -52,7 +52,7 @@ first firmware, gets a last byte of its own, `04`.
 
 ## Padding becomes a field
 
-The first firmware's last byte, `04`, holds `battery_low`, three bits of padding and the station's length. The next
+The first firmware's last byte, `04`, holds `battery_low`, three bits of [[padding]] and the station's length. The next
 version reads the pressure's flag from the bit right after `battery_low`, which in the first firmware's bytes is
 padding. Padding is always zero, so the flag reads as 0, which means `None`.
 
@@ -94,7 +94,7 @@ Renaming a field or a variant leaves the bytes as they are, because names never 
 
 ## Where to go next
 
-- [A device on your PC](../api/overview.md) puts these types into an API: methods, properties and streams of a
+- [A device on your PC](../api/overview.md) puts these types into an API: [[methods]], [[properties]] and [[streams]] of a
   device.
 - [Size assumptions](../serdes/size_assumptions.md) shows how a type that will never change can drop its length and
   save a nibble or two.

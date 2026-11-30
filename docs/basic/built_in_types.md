@@ -5,7 +5,7 @@ level: basic
 # Built-in types
 
 A field of a `#[derive_shrink_wrap]` type can be a number, a flag, a string, a list, an `Option`, a `Result`, a
-tuple, or another type of your own. This chapter goes through the types ShrinkWrap knows, what each one costs on the
+tuple, or another type of your own. This chapter goes through the types [[ShrinkWrap]] knows, what each one costs on the
 wire, and which one to pick. [Structs and enums](structs_and_enums.md) then covers your own types.
 
 ## Every type at a glance
@@ -32,7 +32,7 @@ The sections below show real bytes for each group. The test `book_output_built_i
 
 ## Flags and bit-sized numbers
 
-A `bool` takes one bit. ShrinkWrap packs bit-sized values one after another, so eight flags fit in one byte.
+A `bool` takes one bit. [[ShrinkWrap]] packs bit-sized values one after another, so eight flags fit in one byte.
 `U1` to `U64` and `I2` to `I64` are integers of exactly that many bits: a value that never exceeds 5 fits a `U3`. Build
 one with `U3::new(5)`, which returns `None` for a value that needs more bits.
 
@@ -63,7 +63,7 @@ explains them.
 ## Numbers that are usually small
 
 A number that is usually small but sometimes large can take a variable-length type. `UNib32` stores a `u32` in
-nibbles, three bits of the number per nibble, so 0 to 7 take half a byte. ShrinkWrap stores its own lengths this way.
+nibbles, three bits of the number per nibble, so 0 to 7 take half a byte. [[ShrinkWrap]] stores its own lengths this way.
 
 --8<-- "docs/generated/sensor_packet/types_varint.md"
 
@@ -71,7 +71,7 @@ nibbles, three bits of the number per nibble, so 0 to 7 take half a byte. Shrink
 
 ## Strings and lists
 
-Strings, lists and arrays differ in where their length goes:
+Strings, lists and [[arrays]] differ in where their length goes:
 
 - A string is its UTF-8 bytes, with its length at the back of the message.
 - A list is its elements one after another, with the number of elements at the back.
@@ -81,7 +81,7 @@ Bytes that are not valid UTF-8 fail to read as a string, with the error `Malform
 
 --8<-- "docs/generated/sensor_packet/types_text.md"
 
-Each string and list has a borrowed and an owned form, as [Borrowed and owned](borrowed_and_owned.md) explains:
+Each string and list has a [[borrowed]] and an [[owned]] form, as [Borrowed and owned](borrowed_and_owned.md) explains:
 
 | What        | Borrowed: no allocator   | Owned: needs `std` |
 |-------------|--------------------------|--------------------|
@@ -110,7 +110,7 @@ same, with 1 for `Ok` followed by the `T`, and 0 for `Err` followed by the `E`.
 
 --8<-- "docs/generated/sensor_packet/types_option.md"
 
-The sensor packet's `humidity` is an `Option`, and its flag is the bit before the padding in
+The sensor packet's `humidity` is an `Option`, and its flag is the bit before the [[padding]] in
 [the layout of a reading](types_on_the_wire.md#where-each-bit-goes).
 
 ## Tuples and `()`
@@ -132,5 +132,5 @@ Two kinds of Rust type can't be fields. Each has a stand-in that goes on the wir
 ## Where to go next
 
 - [Structs and enums](structs_and_enums.md) puts these types together into your own types.
-- [Special types](../serdes/special_types.md) covers types for particular jobs: owned strings without an allocator,
+- [Special types](../serdes/special_types.md) covers types for particular jobs: [[owned]] strings without an allocator,
   compressed series of numbers, and values that bound their own size.

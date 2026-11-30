@@ -10,7 +10,7 @@ it. WireWeaver puts the unit into the type instead. This chapter shows such a ty
 make values of it, why it costs nothing on the wire, and how tools and Python use it.
 
 The chapter uses the thermometer example from [Properties](properties.md). Its first part needs no device; the
-Python part at the end needs the simulated device running in a terminal of its own:
+Python part at the end needs the [[simulated device]] running in a terminal of its own:
 
 ```sh
 cargo run -p thermometer --example thermometer_sim
@@ -18,7 +18,7 @@ cargo run -p thermometer --example thermometer_sim
 
 ## A number with its unit in the type
 
-The thermometer's API crate names the type of its sampling rate `Rate`:
+The thermometer's [[API crate]] names the type of its sampling rate `Rate`:
 
 ```rust
 --8<-- "examples/thermometer_api/src/lib.rs:rate"
@@ -40,7 +40,7 @@ can only run at whole hertz, so its step is `One`. The [[bounds]] are the same a
 `Rate` refuses 0 Hz and anything above 1000 Hz.
 
 Every number of the thermometer's API is typed this way. `Gain` is `Fixed<Ratio, One, u8, Range<1, 16>>`, where
-`Ratio` is the unit of a number without a dimension. A temperature is a point on the Celsius scale, which
+`Ratio` is the unit of a number without a [[dimension]]. A temperature is a [[point]] on the Celsius scale, which
 [Temperatures and timestamps](temperatures.md) explains.
 
 ## Making a value
@@ -53,14 +53,14 @@ first part makes a rate and fails to make another:
 ```
 
 There are two ways to make a `Rate`. `Rate::bounded(250)` is for a value written in the source: in `const` code a
-value outside the bounds fails the build, and elsewhere it panics. `Rate::try_new(2000)` is for a value that comes
+value outside the [[bounds]] fails the build, and elsewhere it panics. `Rate::try_new(2000)` is for a value that comes
 from outside, such as a user, a file or another device. It returns an error that names the value, the bounds and the
 type, so the program can handle it. `rate.get()` gives the stored integer back, and printing a rate shows it with its
 unit.
 
 ## The same bytes as a bare number
 
-The unit, the step and the bounds exist only in the type. On the wire a `Fixed` is exactly its storage integer, so a
+The unit, the [[step]] and the [[bounds]] exist only in the type. On the wire a `Fixed` is exactly its storage integer, so a
 typed API costs no byte more than one of bare integers. The program's second part writes a rate of 250 Hz and a bare
 `u16` of 250 into bytes:
 
@@ -76,9 +76,9 @@ The bare `u16` of 250 is the same two bytes:
 
 --8<-- "docs/generated/thermometer/u16_bits.md"
 
-The device's code is the same too: a handler that takes a `Rate` reads one `u16` and compares it with 1 and 1000.
+The device's code is the same too: a [[handler]] that takes a `Rate` reads one `u16` and compares it with 1 and 1000.
 What the type adds is the check and the meaning. The device refuses a count outside the bounds while it decodes a
-request, before any handler runs. The host's tools read the unit from the device and show `250 Hz` instead of `250`.
+[[request]], before any handler runs. The host's tools read the unit from the device and show `250 Hz` instead of `250`.
 
 Run the program to see both parts:
 
@@ -96,10 +96,10 @@ It prints the lines below, and then the lines of the [next chapter](temperatures
 
 Each number in an API answers three questions: what it measures, how fine the device resolves it, and how large it
 gets. The unit answers the first and the step the second. The storage is the smallest integer that holds the largest
-value in steps of that size. A timeout of up to a minute in milliseconds fits a `u16`, because a `u16` counts to
+value in [[steps]] of that size. A timeout of up to a minute in milliseconds fits a `u16`, because a `u16` counts to
 65 535. A float is the storage only for a value that has no fixed resolution.
 
-The `ww_si` crate has a unit for every physical quantity, and short names for the common combinations. The table
+The `ww_si` crate has a unit for every [[physical quantity]], and short names for the common combinations. The table
 lists the types for the numbers most devices have.
 
 | A number of                    | Type                                          | On the wire |
@@ -115,7 +115,7 @@ lists the types for the numbers most devices have.
 
 `Millis<u16>` is `Fixed<Second, Milli, u16>` under a short name. Two kinds of numbers are not `Fixed` at all. An
 identifier, such as the number of a scale, is a newtype: `pub struct ScaleId(u8);`, derived with
-`#[derive_shrink_wrap]`. A position in a table or a sequence number has types of its own, which the
+`#[derive_shrink_wrap]`. A position in a table or a [[sequence number]] has types of its own, which the
 [next chapter](temperatures.md) shows on the thermometer's samples.
 
 A bare integer stays bare only with a reason, such as a register value that the API passes through unchanged.
@@ -123,7 +123,7 @@ A bare integer stays bare only with a reason, such as a register value that the 
 
 ## From the command line
 
-The [`ww` command line tool](command_line.md) reads the unit and the bounds from the device's [[introspection]] data. In
+The [`ww` command line tool](command_line.md) reads the unit and the [[bounds]] from the device's [[introspection]] data. In
 the listing of the thermometer's API, the rate shows its unit and its bounds in brackets after its type:
 
 ```ww
@@ -136,20 +136,20 @@ only its bounds, because its unit `Ratio` has no symbol.
 ## From Python
 
 The Python module turns a `Fixed` into a `ww.Quantity`, a number that knows its unit. A script passes any quantity
-of the right unit, in any prefix, and the module converts it exactly into the stored count:
+of the right unit, in any [[prefix]], and the module converts it exactly into the stored count:
 
 ```python
 --8<-- "examples/thermometer_py/units.py:rate"
 ```
 
-0.5 kHz is stored as 500 steps of 1 Hz. 2 kHz is outside the bounds, so the module raises a `ValueError` before
+0.5 kHz is stored as 500 [[steps]] of 1 Hz. 2 kHz is outside the [[bounds]], so the module raises a `ValueError` before
 anything is sent. A quantity read from the device keeps its stored count and its bounds:
 
 ```python
 --8<-- "examples/thermometer_py/units.py:gain"
 ```
 
-The whole script is [`examples/thermometer_py/units.py`]. With the simulated device running, it prints:
+The whole script is [`examples/thermometer_py/units.py`]. With the [[simulated device]] running, it prints:
 
 ```text
 --8<-- "docs/generated/thermometer/units_py.txt"
@@ -161,5 +161,5 @@ The last two lines come from the temperature, the subject of the next chapter.
 
 - [Temperatures and timestamps](temperatures.md) reads a value on a scale, such as 21.5 °C, and gives a reading the
   time it was taken.
-- [Units in depth](../std_library/exact_units.md) covers the rest: units whose prefix each device picks at run time,
+- [Units in depth](../std_library/exact_units.md) covers the rest: units whose [[prefix]] each device picks at run time,
   units of your own, and arithmetic between units.

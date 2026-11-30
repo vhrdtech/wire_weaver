@@ -60,8 +60,8 @@ short = "A hash of the linked firmware that the linker stores in the image; a ho
 chapter = "../std_library/ww_counters/"
 
 [[term]]
-name = "chunk"
-forms = ["chunks"]
+name = "image chunk"
+forms = ["image chunks"]
 short = "The fixed-size unit of a firmware image that one step of an update plan reads or writes."
 chapter = "../std_library/ww_dfu/"
 
@@ -103,8 +103,8 @@ chapter = "../serdes/conformance/"
 [[term]]
 name = "connection"
 forms = ["connections"]
-short = "One client's link to a service on the PC, from its link setup until the link goes down, with a backend of its own."
-chapter = "../advanced/pc_service/"
+short = "One client's link to a device or to a service on the PC, from its link setup until the link goes down."
+chapter = "../basic/connection_loss/"
 
 [[term]]
 name = "counted stream"
@@ -309,8 +309,8 @@ short = "An item of an API trait that a host calls with arguments and that answe
 chapter = "../basic/methods/"
 
 [[term]]
-name = "module"
-forms = ["modules"]
+name = "mount module"
+forms = ["mount modules"]
 short = "A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link."
 chapter = "../advanced/modules/"
 
@@ -752,6 +752,12 @@ name = "request"
 forms = ["requests"]
 short = "A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open."
 chapter = "../nomicon/wire_request/"
+
+[[term]]
+name = "event loop"
+forms = ["event loops"]
+short = "The device's main loop: it waits for a request or its own work, calls the handlers and sends events, such as property updates and stream items."
+chapter = "../basic/observing/"
 
 [[term]]
 name = "event"

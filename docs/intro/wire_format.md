@@ -4,7 +4,7 @@ level: basic
 
 # Why a wire format of its own
 
-Every request, reply and stream item in WireWeaver is encoded in [[ShrinkWrap]], a wire format written for it. This
+Every [[request]], reply and [[stream]] item in WireWeaver is encoded in [[ShrinkWrap]], a [[wire format]] written for it. This
 chapter says what a device API needs from a wire format, how ShrinkWrap provides it, and how its sizes compare with
 eight other formats on the same messages.
 
@@ -12,7 +12,7 @@ eight other formats on the same messages.
 
 A firmware on a small microcontroller reads and writes every message, often in a few kilobytes of RAM and without
 an allocator. The link to the host is often slow or has small packets: a full-speed USB packet holds 64 bytes, and a
-CAN frame 8 or 64. The firmware and the host are also updated at different times, so each side meets messages
+CAN [[frame]] 8 or 64. The firmware and the host are also updated at different times, so each side meets messages
 written by an older or a newer version of the other.
 
 So the format must do four things at once:
@@ -34,7 +34,7 @@ Each kind of existing format gives up one of the four:
 
 ## How ShrinkWrap stays small
 
-ShrinkWrap is small for three reasons:
+[[ShrinkWrap]] is small for three reasons:
 
 - **Bits are packed.** A `bool` takes one bit, a 3-bit number three bits, and an enum with four variants can take
   two bits. Byte-sized values, such as a `u8`, an `f32` or a string, start on a fresh byte, and the unused bits before
@@ -63,14 +63,14 @@ lengths follow the values as nibbles, and the free space between them is not sen
 
 ## Sizes compared
 
-The `compare_wire_formats` example encodes eight messages in ShrinkWrap and in eight other pure-Rust formats:
+The `compare_wire_formats` example encodes eight messages in [[ShrinkWrap]] and in eight other pure-Rust formats:
 
 - postcard and wincode, positional formats;
 - MessagePack, JSON and CBOR, which can carry field names;
 - protobuf and FlatBuffers, which have schemas;
 - ASN.1 UPER, the Unaligned Packed Encoding Rules of ASN.1, which packs bits as ShrinkWrap does.
 
-The messages range from a call header made of small enums and flags to a firmware chunk that is mostly a 256-byte
+The messages range from a call header made of small enums and flags to a firmware [[chunk|image chunk]] that is mostly a 256-byte
 blob. Each format uses the settings that a project which cares about size would pick.
 
 The chart sums each format up in one number: its size divided by the smallest encoding of the same message,
@@ -94,13 +94,13 @@ on the messages and their values, so measure your own: the messages are plain Ru
 
 ## ShrinkWrap and ASN.1 UPER
 
-ASN.1 UPER (extensible) scores 1.09, ShrinkWrap (plain) 1.29, and both let a later revision add fields. That
+ASN.1 UPER (extensible) scores 1.09, [[ShrinkWrap]] (plain) 1.29, and both let a later revision add fields. That
 comparison is not like with like. The ASN.1 types declare the value range of each number and the size of each
 list, and the tuned ShrinkWrap types declare the same with layout directives. ShrinkWrap (tuned) scores 1.00, and it
 is smaller than or as small as ASN.1 UPER on every message. The plain types declare no ranges at all.
 
-An extension marker, `...` in an ASN.1 type, reserves room for fields that a later revision appends. An old decoder
-skips the added fields, and a new decoder reads old data with the added fields absent. An evolvable ShrinkWrap
+The ASN.1 ellipsis, `...` in a type, reserves room for fields that a later revision appends. An old decoder
+skips the added fields, and a new decoder reads old data with the added fields absent. An [[evolvable]] ShrinkWrap
 struct gives the same two guarantees: an old reader skips appended fields, and a new reader takes their default
 values from old data. The two formats differ in which types can grow, when the cost is paid and how the data is
 read:
@@ -117,7 +117,7 @@ So ASN.1 UPER pays for evolution later and ShrinkWrap pays up front. A UPER mess
 never changed, and it grows by more than its new fields once they appear. A ShrinkWrap message pays a nibble per
 nested type from the start, and added fields cost only their own bits.
 
-The benchmark flatters ASN.1 UPER a little. Its extensible row puts the marker on the message only, so the
+The benchmark flatters ASN.1 UPER a little. Its extensible row puts the [[marker]] on the message only, so the
 enumerations, choices and nested types inside it can never grow. ShrinkWrap (plain) lets every nested type and enum
 grow. A marker on each of those types would add a bit each to the ASN.1 sizes.
 
@@ -126,5 +126,5 @@ grow. A marker on each of those types would add a bit each to the ASN.1 sizes.
 - [Wire sizes compared](../examples/wire_sizes.md) in the Reference lists every message, every format's setting and
   the bytes of each encoding.
 - [Your types on the wire](../basic/types_on_the_wire.md) starts the Basic part: it puts your first struct into
-  ShrinkWrap bytes and reads them bit by bit.
-- [How to read this book](reading.md) explains the parts and reading levels of the book.
+  [[ShrinkWrap]] bytes and reads them bit by bit.
+- [How to read this book](reading.md) explains the parts and [[reading levels]] of the book.

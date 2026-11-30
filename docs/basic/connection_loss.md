@@ -6,7 +6,7 @@ level: basic
 
 A board resets, a cable gets pulled, a Wi-Fi network drops for a minute. A host program that connected once with
 `connect()` doesn't survive any of these: its calls fail, and it stays disconnected. Some programs should work through them, such as a dashboard next to a board that reboots. Such a program needs a
-client that exists at once, connects when the device answers, and connects again whenever the link goes. `connect_keep_trying()` makes one.
+[[client]] that exists at once, connects when the device answers, and connects again whenever the link goes. `connect_keep_trying()` makes one.
 
 This chapter connects the thermometer that way and follows what the client does while the device is away. It also
 shows what a program can ask of the client.
@@ -19,7 +19,7 @@ The only change from a plain connect is the last call, and a `keep_trying()` set
 --8<-- "examples/thermometer/examples/keep_trying.rs:connect"
 ```
 
-`connect_keep_trying()` returns the client at once, before any connection exists. The first attempt runs in a task of
+`connect_keep_trying()` returns the [[client]] at once, before any [[connection]] exists. The first attempt runs in a task of
 its own, so the program needs a tokio runtime. The device doesn't have to be up yet: the client keeps trying until it
 is.
 
@@ -30,12 +30,12 @@ cargo run -p thermometer --example thermometer_sim
 cargo run -p thermometer --example thermometer_keep_trying
 ```
 
-Stop the simulated device with Ctrl-C, wait a few seconds, and start it again. The program reports each step and
+Stop the [[simulated device]] with Ctrl-C, wait a few seconds, and start it again. The program reports each step and
 goes on without being restarted.
 
 ## What happens while the device is away
 
-The test `book_output_keep_trying` in [`examples/thermometer/tests/it/connected.rs`] runs the same client against a
+The test `book_output_keep_trying` in [`examples/thermometer/tests/it/connected.rs`] runs the same [[client]] against a
 simulated thermometer. The test controls the clock, so the numbers are the same on every run. The board is not
 plugged in when the host starts. It is plugged in at 350 ms and reset at 2 000 ms, and it is back 250 ms later. At
 5 000 ms it is unplugged for 3 seconds.
@@ -57,20 +57,20 @@ The same run as text:
 Four things in it are worth knowing.
 
 - **The waits grow.** After a failed attempt the client waits 100 ms, then 200 ms, then 400 ms, doubling up to
-  5 seconds. A short outage is noticed quickly, and a long one doesn't flood the network. After each connection the
+  5 seconds. A short outage is noticed quickly, and a long one doesn't flood the network. After each [[connection]] the
   next wait starts at 100 ms again. The waits are the [[backoff]], a setting of `KeepTrying`.
 - **The host connected at 700 ms, not at 350 ms.** The board was plugged in during a wait. The client had no way to know. Section [Retry now](#retry-now) shows how a program shortens that.
 - **A call fails at once while there is no link.** The call at 5 500 ms returned the error `Disconnected` immediately.
   The client doesn't wait, and it doesn't send the call again later. A call may have reached the device before the link
   went, and calls aren't safe to repeat in general. The program decides.
-- **Observers go on.** After each reconnect the client subscribes again to observed properties, so a
+- **[[Observers]] go on.** After each reconnect the client subscribes again to [[observed]] [[properties]], so a
   [watched value](../advanced/observe_levels.md) delivers updates again without a new subscription. Counted and reliable
-  [streams](../advanced/lossless_resume.md) resume where they stopped. A plain stream ends with the link, and the program
+  [streams](../advanced/lossless_resume.md) resume where they stopped. A plain [[stream]] ends with the link, and the program
   opens it again after the reconnect.
 
 ## Following the connection
 
-A program that shows the state of the connection reads its events. `connection_events()` is a broadcast channel of what
+A program that shows the state of the [[connection]] reads its [[events]]. `connection_events()` is a broadcast channel of what
 happens from the moment it is called:
 
 ```rust
@@ -99,8 +99,8 @@ The calls in the example loop are ordinary. While there is no link they fail wit
 
 ## Retry now
 
-The backoff is a guess, and the program often knows better. The network just came back, the screen woke up, or the
-user pressed a retry button. `retry_now()` hurries a connection that reconnects by itself, and says what it did:
+The [[backoff]] is a guess, and the program often knows better. The network just came back, the screen woke up, or the
+user pressed a retry button. `retry_now()` hurries a [[connection]] that reconnects by itself, and says what it did:
 
 | Where the connection is | What happens |
 |---|---|
@@ -111,11 +111,11 @@ user pressed a retry button. `retry_now()` hurries a connection that reconnects 
 
 ## Giving up and stopping
 
-A keep-trying client tries for ever by default. `KeepTrying::give_up` stops it after that long without a link, and
-the `GaveUp` event says why. `disconnect()` stops trying and closes the connection, and dropping the last copy of the
+A keep-trying [[client]] tries for ever by default. `KeepTrying::give_up` stops it after that long without a link, and
+the `GaveUp` [[event]] says why. `disconnect()` stops trying and closes the [[connection]], and dropping the last copy of the
 client ends everything.
 
 ## Where to go next
 
 [Keep-trying connections in depth](../transport/keep_trying.md) covers several addresses per attempt, a device that
-comes back with another revision of its API, and connections through the hub.
+comes back with another revision of its API, and [[connections]] through the [[hub]].

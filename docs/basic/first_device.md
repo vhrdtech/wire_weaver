@@ -43,7 +43,7 @@ tell tools what a call does, and a later chapter covers them.
 
 The trait sits in an [[API crate]] of its own. The device and every host depend on it, so it builds for `no_std`
 and depends only on `ww_api`, the crate with WireWeaver's derive macros and attributes. Its
-[`examples/blinky_api/Cargo.toml`] also names the API's wire version, which a host and a device compare
+[`examples/blinky_api/Cargo.toml`] also names the API's [[wire version]], which a host and a device compare
 when they connect:
 
 ```toml
@@ -52,9 +52,9 @@ when they connect:
 
 ## The device
 
-A trait alone does nothing. The device side needs a [[server]]: code that reads a request from the bytes that
+A trait alone does nothing. The device side needs a [[server]]: code that reads a [[request]] from the bytes that
 arrive, calls your function for it, and writes the reply. WireWeaver generates the server from the trait. You write
-one [[handler]] per method, a function that does the work.
+one [[handler]] per [[method]], a function that does the work.
 
 Blinky's device code is the crate `blinky_device`. It is written once and runs unchanged on the PC and on a board.
 What differs between the two is the LED, so the crate asks the board for one through a small trait:
@@ -80,7 +80,7 @@ Each handler is `async` and gets a `cx` argument, the request's context, which t
 `RpcResult<()>` is the answer; `Ready(())` answers now with nothing in it. The handler's signature follows from the
 trait, so you don't have to write it by hand: `ww api scaffold examples/blinky_api` prints every handler's stub.
 
-The `ww_codegen!` macro generates the server. It reads the trait from the API crate's source and implements the
+The `ww_codegen!` macro generates the server. It reads the trait from the [[API crate]]'s source and implements the
 dispatch on `Blinky`:
 
 ```rust
@@ -108,7 +108,7 @@ LED:
 --8<-- "examples/blinky/examples/sim.rs:led"
 ```
 
-The function `simulated` in the `blinky` crate builds the server around a WebSocket connection and runs `serve`:
+The function `simulated` in the `blinky` crate builds the [[server]] around a WebSocket [[connection]] and runs `serve`:
 
 ```rust
 --8<-- "examples/blinky/src/lib.rs:simulated"
@@ -124,8 +124,8 @@ It prints `blinky at ws://127.0.0.1:8080/ww`, the address that host programs con
 
 ## The host program
 
-The host side is a [[client]]: a struct with one function per method of the trait. `ww_codegen!` generates it too,
-this time with `client = "std_client"`. The struct holds the connection, a `Commander`, and implements `WwClient`,
+The host side is a [[client]]: a struct with one function per [[method]] of the trait. `ww_codegen!` generates it too,
+this time with `client = "std_client"`. The struct holds the [[connection]], a `Commander`, and implements `WwClient`,
 which adds the functions that connect:
 
 ```rust
@@ -134,7 +134,7 @@ which adds the functions that connect:
 
 `default_config` names the device the client looks for when it gets no other address: a USB device with the vendor
 and product IDs that blinky's firmware uses. The host program in [`examples/blinky/examples/host.rs`] connects to
-the simulated device instead, at its WebSocket address:
+the [[simulated device]] instead, at its WebSocket address:
 
 ```rust
 --8<-- "examples/blinky/examples/host.rs:connect"
@@ -153,12 +153,12 @@ Run the host program in a second terminal, while the simulated device runs in th
 cargo run -p blinky --example blinky_host
 ```
 
-The device's terminal prints `LED on` and `LED off`: the two calls reached the handlers and switched the simulated
+The device's terminal prints `LED on` and `LED off`: the two calls reached the [[handlers]] and switched the simulated
 LED. The host program prints two more lines, from the methods of the next chapter.
 
 ## Where to go next
 
-- [Methods](methods.md) adds arguments and return values, and follows a call from the host to the handler and back.
+- [Methods](methods.md) adds arguments and return values, and follows a call from the host to the [[handler]] and back.
 - [On a real board](board.md) runs `blinky_device` on a Nucleo G0B1RE over USB.
-- [What an API can have](../api/overview.md) lists the other items of a trait: properties, streams, sinks and
+- [What an API can have](../api/overview.md) lists the other items of a trait: [[properties]], [[streams]], [[sinks]] and
   nested traits.

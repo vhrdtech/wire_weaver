@@ -4,8 +4,8 @@ level: basic
 
 # RTT
 
-A debug probe is already attached to a board during development, and RTT turns it into a transport. The device keeps
-two ring buffers in its RAM, one for each direction, and the probe reads and writes them over its debug wires. The
+A [[debug probe]] is already attached to a board during development, and RTT turns it into a [[transport]]. The device keeps
+two [[ring buffers]] in its RAM, one for each direction, and the probe reads and writes them over its debug wires. The
 board needs no USB peripheral and no wiring for a serial line. RTT also works next to `defmt` logging, which uses
 another RTT channel.
 
@@ -14,7 +14,7 @@ chip before the transport hardware exists. This chapter shows both ends: the dev
 
 ## How RTT carries messages
 
-A [[ring buffer]] is a fixed region of memory that one side writes and the other reads, wrapping around at the end. RTT
+A [[ring buffer]] is a [[fixed]] region of memory that one side writes and the other reads, wrapping around at the end. RTT
 calls a buffer that the device writes an *up channel*, and one that the device reads a *down channel*.
 
 <figure class="vz-figure" markdown="0">
@@ -30,7 +30,7 @@ mostly on the probe and the clock of its debug wires, not on the device.
 ## Serving over RTT
 
 The firmware creates the channels first. `rtt_init!` makes them in RAM and gives their names, sizes and what happens
-when a channel is full. The names `ww_up` and `ww_down` are what the host looks for, so they are fixed:
+when a channel is full. The names `ww_up` and `ww_down` are what the host looks for, so they are [[fixed]]:
 
 ```rust
 --8<-- "examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs:channels"
@@ -44,7 +44,7 @@ Then `rtt_server()` takes the link configuration, one up and one down channel, a
 ```
 
 The complete firmware is [`examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs`]. It serves the blinky API, the smallest
-device of the book. The transport code is the same for every API, and only the generated server differs. Flash it
+device of the book. The [[transport]] code is the same for every API, and only the generated [[server]] differs. Flash it
 with `just run nucleo ww_rtt` from `examples_mcu/nucleo_g0b1re`, then stop `probe-rs run`, which holds the probe. The
 firmware keeps running.
 
@@ -85,12 +85,12 @@ attaching takes tens of milliseconds instead.
 
 - A probe can only be opened once. While the host holds it, nothing else can: not `probe-rs run`, and not a debugger.
   The `defmt` logs on the other channel can't be read during that time.
-- A message that is larger than the other side's buffer breaks the stream until the link is set up again. Both sides
+- A message that is larger than the other side's buffer breaks the [[stream]] until the link is set up again. Both sides
   tell each other their longest message, so this only happens through a bug.
-- RTT has no notion of a connection. A host that is gone shows as an up channel that stays full. The link's peer
+- RTT has no notion of a [[connection]]. A host that is gone shows as an up channel that stays full. The link's peer
   timeout, 10 seconds without a message, ends the session in any case.
 
 ## Where to go next
 
-[RTT in depth](../transport/rtt.md) covers the framing in stream mode, the cost in flash and instructions, and the
+[RTT in depth](../transport/rtt.md) covers the framing in [[stream]] mode, the cost in flash and instructions, and the
 timing settings.

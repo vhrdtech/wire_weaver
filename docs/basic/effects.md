@@ -15,7 +15,7 @@ The chapter continues the bench supply of [Errors](errors.md), in
 
 ## Marking what an item does
 
-An effect is an attribute on an item of an [[API trait]]: `#[effect(..)]` with one or more of the names below. The
+An [[effect]] is an attribute on an item of an [[API trait]]: `#[effect(..)]` with one or more of the names below. The
 bench supply's `Channel` trait marks itself `#[effect(edit)]`, and its switch `#[effect(actuate)]`:
 
 ```rust
@@ -43,29 +43,29 @@ Pick every effect that applies. Saving a setting to flash is `persist`, and a fa
 
 ## Which items need one
 
-Every method, every writable property and every [[sink]] needs an effect, of its own or from its trait. An item
+Every [[method]], every writable [[property]] and every [[sink]] needs an [[effect]], of its own or from its trait. An item
 without one fails to build, and the error names the item. A forgotten mark is therefore caught at once, not in the
 field.
 
-Reads need none. Reading a property and opening a stream are `read` by their kind, so `measured` and `output_on`
+Reads need none. Reading a property and opening a [[stream]] are `read` by their kind, so `measured` and `output_on`
 carry no mark. A `read` on a method is a promise of the API's author, and nothing checks it. A method whose call
 empties a buffer is no `read`: it changes what the next call returns.
 
 ## Naming what a person sees
 
 The bench supply's outputs are channels 0 and 1 on the wire. On the front panel they are "CH1" and "CH2". The root
-trait gives each element of the `channel` array its label:
+trait gives each element of the `channel` [[array]] its [[label]]:
 
 ```rust
 --8<-- "examples/bench_supply_api/src/lib.rs:label"
 ```
 
-An array takes one label per element, by index. Any other item takes one. A label changes no handler and no request
-or reply. Tools show it beside the item, and an error that names a resource names it by its label.
+An array takes one label per element, by index. Any other item takes one. A label changes no [[handler]] and no [[request]]
+or reply. Tools show it beside the item, and an error that names a [[resource]] names it by its label.
 
 ## Who reads them
 
-Effects and labels travel to the host in the device's [[introspection]] data, beside each item's name, types and
+[[Effects]] and [[labels]] travel to the host in the device's [[introspection]] data, beside each item's name, types and
 doc comment. Every tool reads them from there, without knowing the API in advance.
 
 <figure class="vz-figure" markdown="0">
@@ -86,18 +86,18 @@ effect.
 The other readers act on them:
 
 - A GUI can press `read` items freely, and ask before an `actuate` or a `destructive` one.
-- The [[hub]], which shares one device between several programs, treats a `read` method like a property read. Such
-  a call goes through even while another program holds the resource.
+- The [[hub]], which shares one device between several programs, treats a `read` [[method]] like a [[property]] read. Such
+  a call goes through even while another program holds the [[resource]].
 - A tool that offers the device to a language model marks each call as read-only or as one a person confirms.
 
 ## Changing effects later
 
-Effects and labels are not part of the [[wire format]]. Adding, changing or removing one leaves every byte the same,
+[[Effects]] and [[labels]] are not part of the [[wire format]]. Adding, changing or removing one leaves every byte the same,
 so old hosts and old firmware keep working together. Only the API's hash changes, as it does for a doc comment, and
 `ww api check` reports the change as compatible.
 
 ## Where to go next
 
 - [A test bench in Python](test_bench.md) drives the bench supply from pytest.
-- [Claims, pins and labels](../api/claims.md) covers claims that give one program a resource to itself, and the pins a resource uses.
+- [Claims, pins and labels](../api/claims.md) covers claims that give one program a [[resource]] to itself, and the pins a resource uses.
 - [Effects and the API model](../api/metadata.md) maps effects to the annotations of the Model Context Protocol.

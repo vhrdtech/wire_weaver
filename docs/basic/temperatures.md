@@ -14,14 +14,14 @@ The chapter continues the program [`examples/thermometer/examples/units.rs`] fro
 
 ## A temperature is a point
 
-The thermometer's API crate names the type of a temperature `Temperature`:
+The thermometer's [[API crate]] names the type of a temperature `Temperature`:
 
 ```rust
 --8<-- "examples/thermometer_api/src/lib.rs:temperature"
 ```
 
 `Point<Celsius, Fixed<Kelvin, Centi, i16>>` is a [[point]]: a position on a scale. Its second parameter is a `Fixed`,
-the number from the previous chapter, here an `i16` that counts steps of 0.01 K. Its first parameter is the [[origin]]
+the number from the previous chapter, here an `i16` that counts [[steps]] of 0.01 K. Its first parameter is the [[origin]]
 of the scale, the place where the count is zero. The origin `Celsius` lies at 273.15 K, so a count of 2150 is
 21.50 °C. A degree Celsius is one kelvin wide, which is why the steps are in kelvin.
 
@@ -46,7 +46,7 @@ The program's third part computes with two temperatures, a morning's and a noon'
 
 The operators follow the figure:
 
-- A point minus a point is an amount. `noon - morning` is 225 steps of 0.01 K, printed as `225 cK`.
+- A [[point]] minus a point is an amount. `noon - morning` is 225 [[steps]] of 0.01 K, printed as `225 cK`.
 - A point plus or minus an amount is a point. `noon - Fixed::new(300)` is 3 K cooler: 20.75 °C.
 - A point plus a point doesn't compile. There is no meaning in 21.5 °C + 23.75 °C, so the type has no `+` for it.
 
@@ -79,8 +79,8 @@ than half the range apart: here, 32 768 samples.
 
 ## When a sample was taken
 
-A sample of the thermometer carries no time. It doesn't need one: in `Continuous` mode the device samples at a fixed
-rate, so the sequence number tells when a sample was taken. Sample 12 at 5 Hz was taken 12 periods of 200 ms after
+A sample of the thermometer carries no time. It doesn't need one: in `Continuous` mode the device samples at a [[fixed]]
+rate, so the [[sequence number]] tells when a sample was taken. Sample 12 at 5 Hz was taken 12 periods of 200 ms after
 sample 0, that is 2.4 s later.
 
 The program's last part does this sum. Its function `stamp` returns the temperature together with the time:
@@ -89,7 +89,7 @@ The program's last part does this sum. Its function `stamp` returns the temperat
 --8<-- "examples/thermometer/examples/units.rs:stamp"
 ```
 
-`UnixMicros<u64>` is a point too. Its origin is the Unix epoch, 1 January 1970 UTC, and it counts microseconds in a
+`UnixMicros<u64>` is a [[point]] too. Its [[origin]] is the Unix epoch, 1 January 1970 UTC, and it counts microseconds in a
 `u64`. Adding the amount `since_start`, a `Micros<u64>`, moves it to the sample's time. [[Timed]] is the value
 with that time: `Timed::new(t, value)` holds both, and `reading.t` and `reading.value` read them back.
 
@@ -106,12 +106,12 @@ prints:
 
 A device that samples at irregular times sends the time with each value. Its API then uses `Timed` itself, such as
 `stream!(current: Timed<Ampere>)`. Such a time is a point of the device's own clock: `DeviceMicros<u32>`, the
-microseconds since the device started, in a `u32` that wraps every 71.6 minutes. The host's client unwraps it into
+microseconds since the device started, in a `u32` that wraps every 71.6 minutes. The host's [[client]] unwraps it into
 the full time. [Time points](../std_library/time_points.md) covers the clocks and their wrapping.
 
 ## From Python
 
-Python reads a temperature as a `ww.Quantity`, the same type it uses for a `Fixed`. A point knows its origin as well
+Python reads a temperature as a `ww.Quantity`, the same type it uses for a `Fixed`. A [[point]] knows its [[origin]] as well
 as its unit:
 
 ```python
@@ -119,11 +119,11 @@ as its unit:
 ```
 
 `float(temp)` reads the temperature in degrees Celsius, the scale of its origin. `temp.to_si()` reads it in kelvin,
-the unit of its steps. The script's last two lines, in the output of the [previous chapter](units.md#from-python),
+the unit of its [[steps]]. The script's last two lines, in the output of the [previous chapter](units.md#from-python),
 show both.
 
 ## Where to go next
 
 - [Properties](properties.md) declares values a host reads and writes, such as the thermometer's gain.
-- [Points and origins on the wire](../std_library/points.md) covers origins of your own, such as a board's
+- [Points and origins on the wire](../std_library/points.md) covers [[origins]] of your own, such as a board's
   temperature register that reads 0 at 25 °C.

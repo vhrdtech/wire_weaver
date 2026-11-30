@@ -13,7 +13,7 @@ generated from the source code by a test, so it matches the commands of the repo
 ## Where `ww` comes from
 
 The `ww` program lives in the [vhrdtech/ww_tools](https://github.com/vhrdtech/ww_tools) repository, with its recipes.
-It links the generic commands, the commands of the standard library (`ww_std_cli`), `ww logring` and `ww chunky`.
+It links the generic commands, the commands of the [[standard library]] (`ww_std_cli`), `ww logring` and `ww chunky`.
 The wire_weaver repository holds the library of the generic commands, `wire_weaver_cli`. In a checkout of it,
 `cargo ww <args>` runs the generic commands only, which is useful when you change that library.
 
@@ -33,7 +33,7 @@ These commands are part of `wire_weaver_cli` and work with any WireWeaver device
 
 ## The standard library's commands
 
-The commands for the standard library's APIs live in [ww_stdlib](https://github.com/vhrdtech/ww_stdlib). They need a
+The commands for the [[standard library]]'s APIs live in [ww_stdlib](https://github.com/vhrdtech/ww_stdlib). They need a
 device that serves the trait that they use, anywhere in its API.
 
 | Command | Needs a device with | What it does |
@@ -53,12 +53,13 @@ repositories document them. Any other program named `ww-NAME` on your `PATH` bec
 
 ## Untrusted device and hub strings
 
-A connected device, or another program through the hub, can put anything in a string it hands over. Such strings
-include a USB product, manufacturer or serial descriptor, an introspection doc line or resource name, a `UserStr`
-error, a pin name, and a holder's program, label, user or host.
+A connected device, or another program through the [[hub]], can put anything in a string it hands over. Such strings
+include a USB product, manufacturer or serial descriptor, an [[introspection]] doc line and a [[resource]] name. They
+also include a `UserStr` error, a pin name, and a holder's program, label, user or host.
 
 `ww` shows every such string with its control characters made visible (TOOL-19). A C0 control (including ESC), DEL, a
-C1 control, or a Unicode bidirectional override or isolate appears as a `\u{..}` escape, and `\n`, `\r` and `\t`
-appear as their short two-character forms. A device therefore cannot move the cursor, start a colour or title-change
-escape sequence, or make a line read back out of order. Printable text, ASCII or not, is shown as it is. The output of
-`--json` is not affected, because the string escaping of JSON already covers control characters.
+C1 control, or a Unicode bidirectional override or isolate appears as a `\u{..}` escape. `\n`, `\r` and `\t` appear
+as their short two-character forms.
+
+A device therefore cannot move the cursor, start a colour or title-change escape sequence, or make a line read back
+out of order. Printable text, ASCII or not, is shown as it is. The output of `--json` is not affected, because the string escaping of JSON already covers control characters.

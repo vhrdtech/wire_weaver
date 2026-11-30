@@ -382,7 +382,7 @@ fn command() -> clap::Command {
     ApiCommand::augment_subcommands(clap::Command::new("api"))
         .subcommand_required(true)
         .arg_required_else_help(true)
-        .about("API-related tools")
+        .about("Work on the source of an API crate: tree, scaffold, snapshots, checks")
 }
 
 fn run(run: Run<'_>) -> BoxFuture<'_, Result<Ran>> {

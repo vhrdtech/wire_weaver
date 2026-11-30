@@ -5,8 +5,8 @@ level: advanced
 # `ww explain` { #ww-explain }
 
 `ww explain` shows which bits of a buffer hold which value. It prints every field with its place in the buffer, its raw
-bits, its type and its decoded value, with the lengths, enum discriminants, `Option` flags and padding in between, and a
-hexadecimal map coloured by field. It helps you check what a device really sends, read a captured frame, or learn the
+bits, its type and its decoded value. The lengths, enum [[discriminants]], `Option` flags and padding in between show
+too, and a hexadecimal map coloured by field comes first. It helps you check what a device really sends, read a captured frame, or learn the
 [wire format](../../serdes/derive.md) on your own types.
 
 ```ww
@@ -27,10 +27,10 @@ bits             raw                  field                      type         va
 
 ## What to explain
 
-The argument `<what>` is a type of the API (`Config`) or the path of a resource: the arguments of a method
-(`motor.set_speed`, or `--return` for its return value), the value of a property, or the item of a stream. The bytes
-come in hexadecimal (`0a1b2c`, `0a 1b 2c` or `0x0a,0x1b`), from `--file`, or as a value written as a Rust expression,
-which is encoded first:
+The argument `<what>` is a type of the API (`Config`) or the path of a [[resource]]. A path names the arguments of a
+[[method]] (`motor.set_speed`, or `--return` for its return value), the value of a [[property]], or the item of a
+[[stream]]. The bytes come in hexadecimal (`0a1b2c`, `0a 1b 2c` or `0x0a,0x1b`) or from `--file`. You can also give a
+value as a Rust expression, which `ww` encodes first:
 
 ```sh
 ww explain Config --value 'Config { mode: Mode::Fast, gains: [1.0, 2.5], name: "x", limit: None }'
@@ -40,24 +40,26 @@ ww explain 'motor.limit = 3'                   # a property write
 
 ## Writing values
 
-A literal takes the type of its field: `5` is a `u16`, a `ub3` or an `f32` as the field says, and a value out of range
-is an error that names the field (`argument a: 200 is out of range for ub7`). Struct literals (`Name { a: 1 }`, with
+A literal takes the type of its field: `5` is a `u16`, a `ub3` or an `f32` as the field says. A value out of range is
+an error that names the field (`argument a: 200 is out of range for ub7`). Struct literals (`Name { a: 1 }`, with
 `..Default::default()` for the rest), enum variants (`Mode::Fast` or `Fast`), `Some`, `None`, `Ok`, `Err`, tuples,
 arrays (`[0; 4]`, `vec![..]`, `b"bytes"`, `0xa102` for bytes), ranges and negative numbers work. The values that
-`ww introspect` and `ww observe` print are written the same way and can be pasted back.
+`ww introspect` and `ww observe` print use the same syntax, so you can paste them back.
 
 Quantities go in `q!(..)`: `q!(3300 mV)`, or `q!(1.2e-4 N*m/(rad/s))`, with `*` for `·` and `u` for `µ`, and a string
-for other symbols, such as `q!("20 °C")`. A plain number is in the unit itself. Into an
-[`exact_units::Fixed`](../../std_library/units_in_tools.md#a-fixed-in-ww), a quantity converts exactly into its scale and
-number type (`q!(5 ms)` into `Fixed<Second, Micro, u64>` is 5000), or is an error that names the type (`not a whole
-number of µs`, `70000 is out of range for u16`, `6000 is out of 1..=5000`). A plain number there is the stored number,
-as are the number of an index and of a sequence number; an `IndexFrom1` refuses 0.
+for other symbols, such as `q!("20 °C")`. A plain number is in the unit itself.
+
+Into an [`exact_units::Fixed`](../../std_library/units_in_tools.md#a-fixed-in-ww), a quantity converts exactly into its
+scale and number type: `q!(5 ms)` into `Fixed<Second, Micro, u64>` is 5000. A quantity that does not convert is an error
+that names the type (`not a whole number of µs`, `70000 is out of range for u16`, `6000 is out of 1..=5000`). A plain
+number there is the stored number. The same holds for the number of an index and of a [[sequence number]], and an
+`IndexFrom1` refuses 0.
 
 ## Whole messages
 
-`ww explain request HEX` explains a request as it goes over the link, envelope and payload. `ww explain event HEX`
-explains an event; `--for PATH` names the method or property that it answers, while the data of a stream names its
-stream. `--request` shows the request that a call, a property write or a read is on the wire:
+`ww explain request HEX` explains a [[request]] as it goes over the link, envelope and payload. `ww explain event HEX`
+explains an [[event]]. `--for PATH` names the [[method]] or [[property]] that it answers, while the data of a [[stream]]
+names its stream. `--request` shows the request that a call, a property write or a read is on the wire:
 
 ```ww
 $ ww explain --crate api 'add(7, -2)' --request
@@ -78,18 +80,18 @@ bits             raw                  field                      type         va
 72 bits in values, 8 padding or unread
 ```
 
-The envelope (sequence number, path, and request or event kind) is read with the `ww_client_server` types, and the
-payload inside it by the resource that the path names. A path through a global trait id is shown, but its payload is
-not explained yet. Neither are multi requests and the property updates of a level.
+`ww` reads the envelope (the [[sequence number]], the path, and the request or event kind) with the `ww_client_server`
+types. It reads the payload inside it by the [[resource]] that the path names. A path through a global trait id shows,
+but `ww` does not explain its payload yet. The same holds for multi requests and the property updates of a level.
 
 ## Reading the output
 
-Front bits are counted from bit 7 of byte 0. Lengths and sizes are nibbles that are read from the back of the buffer,
-or of the unsized value that they are in. They show as `↩` with the byte and its half: `↩97h` is bits 7:4 of byte 97,
+Front bits count from bit 7 of byte 0. Lengths and sizes are nibbles that `ww` reads from the back of the buffer, or of
+the unsized value that they are in. They show as `↩` with the byte and its half: `↩97h` is bits 7:4 of byte 97,
 and `↩97l` bits 3:0. When the bytes do not decode, the tree shows how far it got and where it stopped.
 
-The API comes from the device, or without a device from the crate that defines it (`--crate PATH`, with
-`--trait NAME` when it has more than one) or from a saved bundle (`--bundle FILE`, see
+The API comes from the device. Without a device, it comes from the crate that defines it (`--crate PATH`, with
+`--trait NAME` when it has more than one), or from a saved bundle (`--bundle FILE`, see
 [`ww api save`](api.md#ww-api-save)).
 
 ```text title="ww explain --help"

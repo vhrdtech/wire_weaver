@@ -1,7 +1,10 @@
-# The book's glossary, one entry per term, read by vhrd_zensical.glossary. `[[term]]` in a page links the term to
-# its entry on glossary.md and shows `short` on hover; `forms` are the other words the term takes in prose; `long` is
-# an abbreviation's long form; `chapter` is the page that explains the term, relative to the glossary page.
-# A chapter rewritten for the book adds the terms it defines.
+# The book's glossary, one entry per term, read by vhrd_zensical.glossary. `
+
+[[term]]
+name = "API crate"
+forms = ["API crates"]
+short = "A `no_std` crate holding an API trait and its types, which the firmware and every host depend on."
+chapter = "../basic/first_device/"
 
 [[term]]
 name = "API model"
@@ -12,12 +15,6 @@ chapter = "../evolution/versions/"
 name = "API trait"
 forms = ["API traits"]
 short = "A Rust trait marked `#[ww_trait]` or `#[ww_api_root]` that describes what a device offers: methods, properties, streams, sinks and nested traits."
-chapter = "../basic/first_device/"
-
-[[term]]
-name = "API crate"
-forms = ["API crates"]
-short = "A `no_std` crate holding an API trait and its types, which the firmware and every host depend on."
 chapter = "../basic/first_device/"
 
 [[term]]
@@ -61,6 +58,18 @@ short = "The wait between two connection attempts, doubled after each failure up
 chapter = "../basic/connection_loss/"
 
 [[term]]
+name = "batch"
+forms = ["batches"]
+short = "Samples or stream items a device collects and sends together in one event, as a compressed `Series`."
+chapter = "../advanced/every_sample/"
+
+[[term]]
+name = "batched property"
+forms = ["batched properties"]
+short = "A property marked `+observe+batched`, whose every sample a host may ask for, sent in batches instead of one update per value."
+chapter = "../advanced/every_sample/"
+
+[[term]]
 name = "batcher"
 forms = ["batchers"]
 short = "The device-side part of a batched stream or level that collects items into two stores and seals a batch for the event loop to encode."
@@ -88,17 +97,6 @@ short = "A medium that delivers bytes in order but keeps no message boundaries, 
 chapter = "../basic/byte_streams/"
 
 [[term]]
-name = "chunk"
-forms = ["chunks"]
-name = "image chunk"
-forms = ["image chunks"]
-short = "The fixed-size unit of a firmware image that one step of an update plan reads or writes."
-name = "image chunk"
-forms = ["image chunks"]
-short = "The fixed-size unit of a firmware image that one plan step of an update plan reads or writes."
-chapter = "../std_library/ww_dfu/"
-
-[[term]]
 name = "claim"
 forms = ["claims"]
 short = "A host's exclusive hold on a resource of a device, so that only one script drives it at a time."
@@ -111,10 +109,21 @@ short = "The host-side code generated from an API trait: a typed function per it
 chapter = "../basic/first_device/"
 
 [[term]]
+name = "client meta"
+short = "What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission."
+chapter = "../advanced/hub_captures/"
+
+[[term]]
 name = "codec"
 forms = ["codecs"]
 short = "A marker for a non-linear code, such as G.711 μ-law: the wire holds the code, the model holds how a client turns it into a number."
 chapter = "../std_library/coded_numbers/"
+
+[[term]]
+name = "codec restart"
+forms = ["codec restarts"]
+short = "An event of a compressed stream that copies from nothing before it and is marked so: the device and the host start their history over there."
+chapter = "../advanced/stream_compression/"
 
 [[term]]
 name = "common error"
@@ -123,10 +132,15 @@ short = "One of the errors every device shares, such as `Busy`, `InUse` or `Wron
 chapter = "../basic/errors/"
 
 [[term]]
-name = "constant"
-forms = ["constants"]
-short = "An item declared with `const` in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection."
-chapter = "../api/constants/"
+name = "compaction"
+short = "What a settings store does when it moves to its next page: it copies the current records off the page after that one, so that page can be erased."
+chapter = "../advanced/settings_records/"
+
+[[term]]
+name = "compressed stream"
+forms = ["compressed streams"]
+short = "A counted stream whose device sends each item as an LZ4 block that copies from the items before it; the host decodes it, or asks for the items raw."
+chapter = "../advanced/stream_compression/"
 
 [[term]]
 name = "conformance corpus"
@@ -140,19 +154,27 @@ short = "One client's link to a device or to a service on the PC, from its link 
 chapter = "../basic/connection_loss/"
 
 [[term]]
+name = "constant"
+forms = ["constants"]
+short = "An item declared with `const` in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection."
+chapter = "../api/constants/"
+
+[[term]]
 name = "counted stream"
 forms = ["counted streams"]
 short = "A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing."
 chapter = "../advanced/lossless/"
 
 [[term]]
-name = "crate walker"
-short = "The part of the code generator that reads the source of an API crate and of every crate it takes types from, to find the types an API uses."
-chapter = "../advanced/types_from_crates/"
 name = "crate version"
 forms = ["crate versions"]
 short = "Cargo's version of an API crate, which follows SemVer for the Rust code built against it; link setup never decides on it."
 chapter = "../evolution/versions/"
+
+[[term]]
+name = "crate walker"
+short = "The part of the code generator that reads the source of an API crate and of every crate it takes types from, to find the types an API uses."
+chapter = "../advanced/types_from_crates/"
 
 [[term]]
 name = "credit sink"
@@ -173,6 +195,11 @@ short = "A packet sent without a connection and without a promise that it arrive
 chapter = "../basic/udp/"
 
 [[term]]
+name = "debounce"
+short = "How long `ww_settings` waits before it writes a changed group: until it was left alone for `quiet_ms`, at most `max_ms` after the first change."
+chapter = "../advanced/settings_writes/"
+
+[[term]]
 name = "debug probe"
 forms = ["debug probes"]
 short = "A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log."
@@ -185,9 +212,20 @@ short = "A method whose handler returns at once and sends its answer later, so a
 chapter = "../api/methods/"
 
 [[term]]
+name = "design line"
+short = "Wire line 0, `w0`, where an API lives before its first release: breaks need no new line, and its snapshot is preliminary."
+chapter = "../evolution/versions/"
+
+[[term]]
 name = "device contract"
 short = "The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication."
 chapter = "../std_library/device_info/"
+
+[[term]]
+name = "device key"
+forms = ["device keys"]
+short = "The string the hub and the lock files name a device by, such as `usb:c0de:cafe:<serial>` or `ipc:<socket path>`."
+chapter = "../advanced/hub_sharing/"
 
 [[term]]
 name = "device label"
@@ -196,14 +234,15 @@ short = "A name the user gives one device, such as where it sits, shown by `ww l
 chapter = "../advanced/choosing_a_device/"
 
 [[term]]
-name = "design line"
-short = "Wire line 0, `w0`, where an API lives before its first release: breaks need no new line, and its snapshot is preliminary."
-chapter = "../evolution/versions/"
-
-[[term]]
 name = "device selection"
 short = "The settings that name the device `ww` connects to, from its flags, the environment and a project's `ww.toml`."
 chapter = "../advanced/choosing_a_device/"
+
+[[term]]
+name = "device tunnel"
+forms = ["device tunnels"]
+short = "A program's connection to a device through the hub, which to the program is the device itself."
+chapter = "../advanced/hub_tunnels/"
 
 [[term]]
 name = "dimension"
@@ -218,15 +257,15 @@ short = "The number of an enum's variant on the wire, in as many bits as the enu
 chapter = "../basic/structs_and_enums/"
 
 [[term]]
-name = "dynamic client"
-short = "A client that learns a device's API from its introspection data at run time, instead of from code generated at build time."
-chapter = "../api/dynamic_client/"
-
-[[term]]
 name = "dispatcher"
 forms = ["dispatchers"]
 short = "The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler."
 chapter = "../articles/flash_budget/"
+
+[[term]]
+name = "dynamic client"
+short = "A client that learns a device's API from its introspection data at run time, instead of from code generated at build time."
+chapter = "../api/dynamic_client/"
 
 [[term]]
 name = "effect"
@@ -235,10 +274,21 @@ short = "Metadata on a method or property that says what calling it does to the 
 chapter = "../basic/effects/"
 
 [[term]]
+name = "event"
+forms = ["events"]
+short = "A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties."
+chapter = "../nomicon/wire_event/"
+
+[[term]]
 name = "event loop"
 forms = ["event loops"]
 short = "The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: `run()` of a device's server or the firmware's own loop, or the client's tasks on a host."
-chapter = "../advanced/link_sessions/"
+chapter = "../basic/observing/"
+
+[[term]]
+name = "evolution checker"
+short = "The tool behind `ww api check` and `ww api diff` that compares two snapshots of an API and says whether a change keeps compatibility."
+chapter = "../evolution/checker_tool/"
 
 [[term]]
 name = "evolvable"
@@ -246,9 +296,10 @@ short = "A type that can gain fields later while old and new readers still read 
 chapter = "../basic/types_that_change/"
 
 [[term]]
-name = "evolution checker"
-short = "The tool behind `ww api check` and `ww api diff` that compares two snapshots of an API and says whether a change keeps compatibility."
-chapter = "../evolution/checker_tool/"
+name = "facade"
+forms = ["facades"]
+short = "An enum over a host's generated clients of several wire lines, which picks the one matching the connected device's line."
+chapter = "../evolution/multi_line_host/"
 
 [[term]]
 name = "FIFO of lengths"
@@ -265,6 +316,12 @@ chapter = "../std_library/ww_dfu/"
 name = "Fixed"
 short = "A number whose unit, step, storage type and bounds are in its type, such as `Fixed<Hertz, One, u16, Range<1, 1000>>`; on the wire it is exactly its storage integer."
 chapter = "../basic/units/"
+
+[[term]]
+name = "flash word"
+forms = ["flash words"]
+short = "The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash."
+chapter = "../advanced/settings_records/"
 
 [[term]]
 name = "forwarder"
@@ -301,15 +358,15 @@ short = "A number per layer below the API (framer, link, shrink_wrap, API model)
 chapter = "../advanced/link_sessions/"
 
 [[term]]
-name = "golden bytes"
-short = "The bytes a conformance case's value has on the wire; once in the corpus they never change without a marked wire change."
-chapter = "../serdes/conformance/"
-
-[[term]]
 name = "global trait path"
 forms = ["global trait paths"]
 short = "A trait's crate, version and name, such as `ww_gpio::Bank`: a host finds a standard trait by it wherever it sits in a device's API."
 chapter = "../nomicon/addressing_global_full/"
+
+[[term]]
+name = "golden bytes"
+short = "The bytes a conformance case's value has on the wire; once in the corpus they never change without a marked wire change."
+chapter = "../serdes/conformance/"
 
 [[term]]
 name = "handler"
@@ -318,28 +375,55 @@ short = "A function of the server that runs when a request for its method or pro
 chapter = "../basic/first_device/"
 
 [[term]]
+name = "handover"
+forms = ["handovers"]
+short = "A device or the hub itself passing from one process to another while the programs that use it carry on."
+chapter = "../advanced/hub_handover/"
+
+[[term]]
+name = "history"
+short = "The items before the current one that a compressed stream's encoder and decoder both keep, so a block can copy from them."
+chapter = "../advanced/stream_compression/"
+
+[[term]]
 name = "hub"
 short = "The per-user process that holds the links to devices and shares them between several programs on one PC."
 chapter = "../advanced/hub_sharing/"
+
+[[term]]
+name = "hub capture"
+forms = ["hub captures"]
+short = "A recording of a device's link traffic that the hub makes while programs ask it to."
+chapter = "../advanced/hub_captures/"
 
 [[term]]
 name = "identity name"
 forms = ["identity names"]
 short = "The name a renamed resource had on the oldest wire line of its `#[moved_from]` chain, kept in the API model so recorded tracks keep their ids."
 chapter = "../evolution/rules_api/"
-name = "hub capture"
-forms = ["hub captures"]
-short = "A recording of a device's link traffic that the hub makes while programs ask it to."
-chapter = "../advanced/hub_captures/"
+
+[[term]]
 name = "image chunk"
 forms = ["image chunks"]
-short = "The fixed-size unit of a firmware image that one step of an update plan reads or writes."
+short = "The fixed-size unit of a firmware image that one plan step of an update plan reads or writes."
 chapter = "../std_library/ww_dfu/"
 
 [[term]]
 name = "introspection"
 short = "The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time."
 chapter = "../basic/command_line/"
+
+[[term]]
+name = "key"
+forms = ["keys"]
+short = "A value that identifies an element of a keyed array whatever index the device gave it, such as a flow's protocol and endpoints."
+chapter = "../api/keyed_arrays/"
+
+[[term]]
+name = "keyed array"
+forms = ["keyed arrays"]
+short = "An array of resources whose elements a host also finds by a key, declared with `keyed!` after the array."
+chapter = "../api/keyed_arrays/"
 
 [[term]]
 name = "kind of quantity"
@@ -383,22 +467,16 @@ short = "The items of a resumed reliable stream from the newest one the device h
 chapter = "../advanced/lossless_resume/"
 
 [[term]]
-name = "manifest"
-forms = ["manifests"]
-short = "The list of chunks that a device holds, with their hashes; a host plans a delta update against it."
-chapter = "../std_library/ww_dfu/"
+name = "local socket"
+forms = ["local sockets"]
+short = "A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it."
+chapter = "../advanced/hub_sharing/"
 
 [[term]]
-name = "recorder marker"
-forms = ["recorder markers"]
-short = "A single moment in the log of a recorder that you want to find again, such as a button press."
-chapter = "../std_library/ww_recorder/"
-
-[[term]]
-name = "marker type"
-forms = ["marker types"]
-short = "A zero-size Rust type that only names something for the compiler and the API model: a unit, a scale, an origin, a quantity or a codec."
-chapter = "../std_library/units_in_the_model/"
+name = "local trait"
+forms = ["local traits"]
+short = "A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process."
+chapter = "../advanced/in_process/"
 
 [[term]]
 name = "magnitude"
@@ -407,10 +485,16 @@ short = "An exact scale factor, a product of powers of 10, 2, π and other prime
 chapter = "../std_library/magnitude/"
 
 [[term]]
-name = "local trait"
-forms = ["local traits"]
-short = "A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process."
-chapter = "../advanced/in_process/"
+name = "manifest"
+forms = ["manifests"]
+short = "The list of chunks that a device holds, with their hashes; a host plans a delta update against it."
+chapter = "../std_library/ww_dfu/"
+
+[[term]]
+name = "marker type"
+forms = ["marker types"]
+short = "A zero-size Rust type that only names something for the compiler and the API model: a unit, a scale, an origin, a quantity or a codec."
+chapter = "../std_library/units_in_the_model/"
 
 [[term]]
 name = "medium"
@@ -430,16 +514,16 @@ short = "An item of an API trait that a host calls with arguments and that answe
 chapter = "../basic/methods/"
 
 [[term]]
-name = "mount module"
-forms = ["mount modules"]
-short = "A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link."
-chapter = "../advanced/modules/"
-
-[[term]]
 name = "mount"
 forms = ["mounts", "mounted"]
 short = "An API served by another process or a loaded module and attached into a device's API at run time."
 chapter = "../advanced/mounts/"
+
+[[term]]
+name = "mount module"
+forms = ["mount modules"]
+short = "A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link."
+chapter = "../advanced/modules/"
 
 [[term]]
 name = "mount slot"
@@ -470,6 +554,17 @@ name = "observe"
 forms = ["observes", "observing", "observed"]
 short = "To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled."
 chapter = "../basic/observing/"
+
+[[term]]
+name = "observe budget"
+forms = ["observe budgets"]
+short = "The bytes per second an observed level's updates may take, granted by the device and kept with a token bucket."
+chapter = "../advanced/observe_budget/"
+
+[[term]]
+name = "observe cells"
+short = "A ring of atomics an interrupt writes a level's samples into value by value, read later by `poll_properties`."
+chapter = "../advanced/observe_cells/"
 
 [[term]]
 name = "observe mode"
@@ -504,16 +599,18 @@ name = "peer"
 forms = ["peers"]
 short = "Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself."
 chapter = "../advanced/pc_service/"
-name = "plan step"
-forms = ["plan steps"]
-short = "One operation of an update plan: erase a block, copy a chunk the device already holds, or write a chunk of new data."
-chapter = "../std_library/ww_dfu/"
 
 [[term]]
 name = "physical quantity"
 forms = ["physical quantities"]
 short = "What a number measures, such as torque or energy, which may share a dimension with another quantity."
 chapter = "../std_library/quantities_in_the_model/"
+
+[[term]]
+name = "plan step"
+forms = ["plan steps"]
+short = "One operation of an update plan: erase a block, copy a chunk the device already holds, or write a chunk of new data."
+chapter = "../std_library/ww_dfu/"
 
 [[term]]
 name = "point"
@@ -546,68 +643,10 @@ short = "A stream of items that a service's connection serializes and sends as t
 chapter = "../advanced/service_pushing/"
 
 [[term]]
-name = "settings group"
-forms = ["settings groups"]
-short = "A struct of settings a device keeps together in flash as one record, made with `#[derive(ww_settings::Settings)]`: a slot and a default per field."
-chapter = "../advanced/settings_store/"
-
-[[term]]
-name = "settings record"
-forms = ["settings records"]
-short = "The stored bytes of a settings group: a header with versions, and only the fields not at their default, each a blob in its slot."
-chapter = "../advanced/settings_records/"
-
-[[term]]
-name = "debounce"
-short = "How long `ww_settings` waits before it writes a changed group: until it was left alone for `quiet_ms`, at most `max_ms` after the first change."
-chapter = "../advanced/settings_writes/"
-
-[[term]]
-name = "compaction"
-short = "What a settings store does when it moves to its next page: it copies the current records off the page after that one, so that page can be erased."
-chapter = "../advanced/settings_records/"
-
-[[term]]
-name = "flash word"
-forms = ["flash words"]
-short = "The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash."
-chapter = "../advanced/settings_records/"
-
-[[term]]
-name = "stream function"
-forms = ["stream functions"]
-short = "A trait `fn` with a `#[stream(..)]` attribute: a stream the host opens with arguments, which the device answers with a result."
-chapter = "../api/streams/"
-
-[[term]]
-name = "token bucket"
-forms = ["token buckets"]
-short = "A store of bytes per observed level that fills at the level's budget; an update goes out only when the bucket holds its bytes."
-chapter = "../advanced/observe_budget/"
-
-[[term]]
-name = "torn word"
-forms = ["torn words"]
-short = "A flash word whose programming or erase a power cut interrupted, so its data and ECC check bits no longer match."
-chapter = "../advanced/ecc_flash/"
-
-[[term]]
-name = "uncorrectable ECC error"
-forms = ["uncorrectable ECC errors"]
-short = "A flash word whose data and check bits disagree in more than one bit, left by a power cut: reading it faults on STM32G0 and STM32H7."
-chapter = "../advanced/ecc_flash/"
-
-[[term]]
 name = "reading level"
 forms = ["reading levels"]
 short = "How much a page assumes: Basic, Advanced or Nomicon, shown by the badge above its title."
 chapter = "../intro/reading/"
-
-[[term]]
-name = "resource"
-forms = ["resources"]
-short = "Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait."
-chapter = "../basic/properties/"
 
 [[term]]
 name = "recorder"
@@ -634,10 +673,28 @@ short = "A counted stream whose device keeps each item in a store until the host
 chapter = "../advanced/lossless/"
 
 [[term]]
+name = "request"
+forms = ["requests"]
+short = "A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open."
+chapter = "../nomicon/wire_request/"
+
+[[term]]
+name = "resource"
+forms = ["resources"]
+short = "Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait."
+chapter = "../basic/properties/"
+
+[[term]]
 name = "ring buffer"
 forms = ["ring buffers"]
 short = "A fixed region of memory that one side writes and the other reads, wrapping around at its end; RTT's channels are two of them."
 chapter = "../basic/rtt/"
+
+[[term]]
+name = "running totals"
+forms = ["running total"]
+short = "Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had."
+chapter = "../advanced/totals/"
 
 [[term]]
 name = "sequence number"
@@ -657,22 +714,34 @@ short = "The device-side code generated from an API trait: it decodes requests a
 chapter = "../basic/first_device/"
 
 [[term]]
+name = "settings group"
+forms = ["settings groups"]
+short = "A struct of settings a device keeps together in flash as one record, made with `#[derive(ww_settings::Settings)]`: a slot and a default per field."
+chapter = "../advanced/settings_store/"
+
+[[term]]
+name = "settings record"
+forms = ["settings records"]
+short = "The stored bytes of a settings group: a header with versions, and only the fields not at their default, each a blob in its slot."
+chapter = "../advanced/settings_records/"
+
+[[term]]
 name = "setup token"
 forms = ["setup tokens"]
 short = "A random, non-zero 64 bit number a host picks per connection and the device echoes in link setup, so that nothing left of a previous session is taken for the new one."
 chapter = "../advanced/link_sessions/#setup-token"
 
 [[term]]
+name = "shape signature"
+forms = ["shape signatures"]
+short = "A truncated SHA-256 of a definition without its doc comments: the identity by which snapshots, devices and the checker match a type or trait of another crate."
+chapter = "../nomicon/checker_signatures/"
+
+[[term]]
 name = "ShrinkWrap"
 forms = ["shrink_wrap"]
 short = "The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable."
 chapter = "../basic/types_on_the_wire/"
-
-[[term]]
-name = "slave event"
-forms = ["slave events"]
-short = "A record of what happened on the bus of an I2C or SPI slave, such as an address match, a stop or a byte the master waited for, sent to the host on a counted stream."
-chapter = "../std_library/bus_slave/"
 
 [[term]]
 name = "sideband"
@@ -690,6 +759,12 @@ name = "sink"
 forms = ["sinks"]
 short = "An item of an API trait that carries a flow of data from the host into the device."
 chapter = "../basic/streams/"
+
+[[term]]
+name = "slave event"
+forms = ["slave events"]
+short = "A record of what happened on the bus of an I2C or SPI slave, such as an address match, a stop or a byte the master waited for, sent to the host on a counted stream."
+chapter = "../std_library/bus_slave/"
 
 [[term]]
 name = "snapshot"
@@ -719,6 +794,12 @@ name = "stream"
 forms = ["streams"]
 short = "An item of an API trait that carries a flow of data from the device to the host."
 chapter = "../basic/streams/"
+
+[[term]]
+name = "stream function"
+forms = ["stream functions"]
+short = "A trait `fn` with a `#[stream(..)]` attribute: a stream the host opens with arguments, which the device answers with a result."
+chapter = "../api/streams/"
 
 [[term]]
 name = "stream head"
@@ -751,10 +832,28 @@ short = "What a counted or reliable stream counts, as its documentation says: a 
 chapter = "../advanced/lossless_positions/"
 
 [[term]]
+name = "string descriptor"
+forms = ["string descriptors"]
+short = "A short text of a USB device, such as its product name, serial number or API id, that the host reads without opening the device."
+chapter = "../basic/usb/"
+
+[[term]]
 name = "sub-trait"
 forms = ["sub-traits"]
 short = "An API trait put inside another with `ww_impl!`, once or as an array, to group the items of one part of a device."
 chapter = "../basic/channels/"
+
+[[term]]
+name = "superseded definition"
+forms = ["superseded definitions"]
+short = "A definition of a crate that a refresh of its snapshot in place replaced, kept in `api_snapshots/superseded/` so that older snapshots and devices still resolve it."
+chapter = "../nomicon/checker_dependency_changes/"
+
+[[term]]
+name = "sync line"
+forms = ["sync lines"]
+short = "A wire between boards, IRIG-B or PPS, that one master drives and the slaves lock their clocks to, so the boards agree to a few microseconds."
+chapter = "../advanced/device_time/"
 
 [[term]]
 name = "tag run"
@@ -768,10 +867,16 @@ short = "A value together with the time it was taken: `Timed<V, Tm>`, whose time
 chapter = "../basic/temperatures/"
 
 [[term]]
-name = "string descriptor"
-forms = ["string descriptors"]
-short = "A short text of a USB device, such as its product name, serial number or API id, that the host reads without opening the device."
-chapter = "../basic/usb/"
+name = "token bucket"
+forms = ["token buckets"]
+short = "A store of bytes per observed level that fills at the level's budget; an update goes out only when the bucket holds its bytes."
+chapter = "../advanced/observe_budget/"
+
+[[term]]
+name = "torn word"
+forms = ["torn words"]
+short = "A flash word whose programming or erase a power cut interrupted, so its data and ECC check bits no longer match."
+chapter = "../advanced/ecc_flash/"
 
 [[term]]
 name = "track"
@@ -780,16 +885,34 @@ short = "One stream that a recorder logs."
 chapter = "../std_library/ww_recorder/"
 
 [[term]]
+name = "trait level"
+forms = ["trait levels"]
+short = "The root trait of an API, or one trait nested in it with `ww_impl!`: what one observe request names and one update carries."
+chapter = "../advanced/observe_levels/"
+
+[[term]]
 name = "transport"
 forms = ["transports"]
 short = "The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line."
 chapter = "../basic/transports/"
 
 [[term]]
+name = "uncorrectable ECC error"
+forms = ["uncorrectable ECC errors"]
+short = "A flash word whose data and check bits disagree in more than one bit, left by a power cut: reading it faults on STM32G0 and STM32H7."
+chapter = "../advanced/ecc_flash/"
+
+[[term]]
 name = "unit by convention"
 forms = ["units by convention"]
 short = "A unit set by a physical condition rather than a definition, such as an inch of mercury at 32 °F; its scale is the value a named source prints."
 chapter = "../evolution/units_by_meaning/"
+
+[[term]]
+name = "unit marker"
+forms = ["unit markers"]
+short = "A type that names a unit and holds its definition: symbol, dimension and exact scale."
+chapter = "../std_library/units_in_the_model/"
 
 [[term]]
 name = "update plan"
@@ -804,22 +927,10 @@ short = "One update from its plan header to the finished image; it survives a lo
 chapter = "../std_library/ww_dfu/"
 
 [[term]]
-name = "unit marker"
-forms = ["unit markers"]
-short = "A type that names a unit and holds its definition: symbol, dimension and exact scale."
-chapter = "../std_library/units_in_the_model/"
-
-[[term]]
 name = "wire format"
 forms = ["wire formats"]
 short = "The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean."
 chapter = "../basic/types_on_the_wire/"
-
-[[term]]
-name = "wire version"
-forms = ["wire versions"]
-short = "The version of an API that devices and hosts compare when they connect, such as `w1.1`: a wire line and a revision on it."
-chapter = "../basic/changing_your_api/"
 
 [[term]]
 name = "wire line"
@@ -828,142 +939,7 @@ short = "A series of API versions that can talk to each other; a breaking change
 chapter = "../evolution/versions/"
 
 [[term]]
-name = "key"
-forms = ["keys"]
-short = "A value that identifies an element of a keyed array whatever index the device gave it, such as a flow's protocol and endpoints."
-chapter = "../api/keyed_arrays/"
-
-[[term]]
-name = "keyed array"
-forms = ["keyed arrays"]
-short = "An array of resources whose elements a host also finds by a key, declared with `keyed!` after the array."
-chapter = "../api/keyed_arrays/"
-
-[[term]]
-name = "facade"
-forms = ["facades"]
-short = "An enum over a host's generated clients of several wire lines, which picks the one matching the connected device's line."
-chapter = "../evolution/multi_line_host/"
-
-[[term]]
-name = "local socket"
-forms = ["local sockets"]
-short = "A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it."
-chapter = "../advanced/hub_sharing/"
-
-[[term]]
-name = "device key"
-forms = ["device keys"]
-short = "The string the hub and the lock files name a device by, such as `usb:c0de:cafe:<serial>` or `ipc:<socket path>`."
-chapter = "../advanced/hub_sharing/"
-
-[[term]]
-name = "device tunnel"
-forms = ["device tunnels"]
-short = "A program's connection to a device through the hub, which to the program is the device itself."
-chapter = "../advanced/hub_tunnels/"
-
-[[term]]
-name = "handover"
-forms = ["handovers"]
-short = "A device or the hub itself passing from one process to another while the programs that use it carry on."
-chapter = "../advanced/hub_handover/"
-
-[[term]]
-name = "client meta"
-short = "What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission."
-chapter = "../advanced/hub_captures/"
-
-[[term]]
-name = "hub capture"
-forms = ["hub captures"]
-short = "A recording of a device's link traffic that the hub makes while programs ask it to."
-chapter = "../advanced/hub_captures/"
-
-[[term]]
-name = "trait level"
-forms = ["trait levels"]
-short = "The root trait of an API, or one trait nested in it with `ww_impl!`: what one observe request names and one update carries."
-chapter = "../advanced/observe_levels/"
-
-[[term]]
-name = "observe budget"
-forms = ["observe budgets"]
-short = "The bytes per second an observed level's updates may take, granted by the device and kept with a token bucket."
-chapter = "../advanced/observe_budget/"
-
-[[term]]
-name = "batched property"
-forms = ["batched properties"]
-short = "A property marked `+observe+batched`, whose every sample a host may ask for, sent in batches instead of one update per value."
-chapter = "../advanced/every_sample/"
-
-[[term]]
-name = "batch"
-forms = ["batches"]
-short = "Samples or stream items a device collects and sends together in one event, as a compressed `Series`."
-chapter = "../advanced/every_sample/"
-
-[[term]]
-name = "observe cells"
-short = "A ring of atomics an interrupt writes a level's samples into value by value, read later by `poll_properties`."
-chapter = "../advanced/observe_cells/"
-
-[[term]]
-name = "running totals"
-forms = ["running total"]
-short = "Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had."
-chapter = "../advanced/totals/"
-
-[[term]]
-name = "compressed stream"
-forms = ["compressed streams"]
-short = "A counted stream whose device sends each item as an LZ4 block that copies from the items before it; the host decodes it, or asks for the items raw."
-chapter = "../advanced/stream_compression/"
-
-[[term]]
-name = "history"
-short = "The items before the current one that a compressed stream's encoder and decoder both keep, so a block can copy from them."
-chapter = "../advanced/stream_compression/"
-
-[[term]]
-name = "codec restart"
-forms = ["codec restarts"]
-short = "An event of a compressed stream that copies from nothing before it and is marked so: the device and the host start their history over there."
-chapter = "../advanced/stream_compression/"
-
-[[term]]
-name = "shape signature"
-forms = ["shape signatures"]
-short = "A truncated SHA-256 of a definition without its doc comments: the identity by which snapshots, devices and the checker match a type or trait of another crate."
-chapter = "../nomicon/checker_signatures/"
-
-[[term]]
-name = "superseded definition"
-forms = ["superseded definitions"]
-short = "A definition of a crate that a refresh of its snapshot in place replaced, kept in `api_snapshots/superseded/` so that older snapshots and devices still resolve it."
-chapter = "../nomicon/checker_dependency_changes/"
-
-[[term]]
-name = "request"
-forms = ["requests"]
-short = "A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open."
-chapter = "../nomicon/wire_request/"
-
-[[term]]
-name = "event loop"
-forms = ["event loops"]
-short = "The device's main loop: it waits for a request or its own work, calls the handlers and sends events, such as property updates and stream items."
-chapter = "../basic/observing/"
-
-[[term]]
-name = "event"
-forms = ["events"]
-short = "A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties."
-chapter = "../nomicon/wire_event/"
-
-[[term]]
-name = "event loop"
-forms = ["event loops"]
-short = "The loop in a host's client that owns the transport, sends requests and routes replies and events."
-chapter = "../basic/transports/"
+name = "wire version"
+forms = ["wire versions"]
+short = "The version of an API that devices and hosts compare when they connect, such as `w1.1`: a wire line and a revision on it."
+chapter = "../basic/changing_your_api/"

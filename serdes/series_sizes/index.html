@@ -7109,7 +7109,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12470,7 +12470,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14400,9 +14400,9 @@
 cheapest form for each column. This page shows what that saves and why.</p>
 <h2 id="why-columns-are-small">Why columns are small<a class="headerlink" href="#why-columns-are-small" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Discrete leaves</strong> are runs: the first value, then one entry per change. These are enum tags, such as a prefix or
+<li><strong>Discrete leaves</strong> are runs: the first value, then one entry per change. These are enum tags, such as a <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> or
   the storage tag of a number, and also <code>bool</code>, the presence of an <code>Option</code>, and strings. A value that never changes
-  in a batch costs about five bits in total.</li>
+  in a <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> costs about five bits in total.</li>
 <li><strong>Numeric leaves</strong> use a predictor (the raw value, the delta, or the change of the delta) and a coder. Each column
   tries every combination and keeps the smallest.</li>
 <li><strong>Float leaves</strong> are plain or <abbr title="exclusive or">XOR</abbr>-coded.</li>
@@ -14423,7 +14423,7 @@ microamps to milliamps then gets a full value instead of a meaningless delta acr
 <p>The list takes 902 bytes and the series 91, which is about 10 times smaller. A noisy signal gains less, because every
 bit of noise costs a bit.</p>
 <h2 id="how-many-items-make-a-batch">How many items make a batch<a class="headerlink" href="#how-many-items-make-a-batch" title="Permanent link">&para;</a></h2>
-<p>A column pays for its header once per batch, so small batches gain little:</p>
+<p>A column pays for its header once per <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a>, so small batches gain little:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// The same signal cut to the first `n` samples: (n, list, series).</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">sizes</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="p">(</span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="kt">usize</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="p">,</span><span class="w"> </span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">]</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="p">.</span><span class="nf">into_iter</span><span class="p">()</span>
@@ -14450,15 +14450,15 @@ bit of noise costs a bit.</p>
 items.</p>
 <h2 id="integers-beat-floats">Integers beat floats<a class="headerlink" href="#integers-beat-floats" title="Permanent link">&para;</a></h2>
 <p>A steady <code>f32</code> voltage of 100 values takes about 136 bytes with the <abbr title="exclusive or">XOR</abbr> code. The same signal as <code>U16</code> millivolts
-with a prefix takes 45 bytes. The prefix sets the resolution, and noise below that resolution costs nothing. A float
+with a <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> takes 45 bytes. The prefix sets the resolution, and noise below that resolution costs nothing. A float
 pays for every bit of mantissa that the noise of the converter touches.</p>
 <h2 id="time">Time<a class="headerlink" href="#time" title="Permanent link">&para;</a></h2>
 <p><code>Timed&lt;V, Tm&gt;</code> is a struct of a time point <code>t</code> and a value. In a series, <code>t</code> is a column like any other, and a
-regular sampling rate costs almost nothing, since the delta is constant. Use <code>Series&lt;Timed&lt;T&gt;&gt;</code> when a batch needs
-its own timestamps. Where a stream already carries one time for the whole batch, a plain <code>Series&lt;T&gt;</code> works as well.
+regular sampling rate costs almost nothing, since the delta is constant. Use <code>Series&lt;Timed&lt;T&gt;&gt;</code> when a <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> needs
+its own timestamps. Where a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> already carries one time for the whole batch, a plain <code>Series&lt;T&gt;</code> works as well.
 <a href="../../std_library/time_points/#which-time-point">Time points</a> explains the types of <code>t</code>.</p>
 <h2 id="the-most-a-batch-can-take">The most a batch can take<a class="headerlink" href="#the-most-a-batch-can-take" title="Permanent link">&para;</a></h2>
-<p>A batch has to fit in the message that carries it, so a device needs the worst case without writing the series.
+<p>A <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> has to fit in the message that carries it, so a device needs the worst case without writing the series.
 <code>Series::&lt;T&gt;::max_bytes(n)</code> gives it, from the longest code of every column under any codec, with every run changing
 at every item. Strings, byte lists and opaque fields have no bound, and the call returns <code>None</code>.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// The most 32 readings can take, whatever they hold.</span>
@@ -14470,6 +14470,8 @@ at every item. Strings, byte lists and opaque fields have no bound, and the call
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">used</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="p">);</span>
 </span></code></pre></div>
 <p>These 32 readings take 20 bytes against a bound of 244. The bound tells you when a batch is safely below a budget.</p>
+<p>The next page, <a href="../series_store/">Collecting items on a device</a>, shows where a device keeps the items of a series before it writes them.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
 
 
 
@@ -14562,7 +14564,7 @@ at every item. Strings, byte lists and opaque fields have no bound, and the call
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12501,7 +12501,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14454,14 +14454,15 @@
 
 
 <h1 id="claims">Claims<a class="headerlink" href="#claims" title="Permanent link">&para;</a></h1>
-<p>Several programs share a device through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>. Sometimes one of them needs a part of it to itself for a while:
-a test sequence that reconfigures a <abbr title="Controller Area Network">CAN</abbr> bus, or a firmware update. It takes a <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> on that resource through the
-hub, and until it lets go, the hub answers the other programs' calls there itself, without reaching the device. This
-chapter claims a bus of the shared bench, shows what the claim refuses and what it leaves open, and then claims or
-lends the whole device. It builds on <a href="../hub_sharing/">Sharing a device</a>.</p>
+<p>Several programs share a device through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>. Sometimes one of them needs part of it to itself for a while. A
+test sequence that reconfigures a <abbr title="Controller Area Network">CAN</abbr> bus needs that, and so does a firmware update. That program then takes a
+<a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> on the <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> through the hub. Until it lets go, the hub answers the other programs' calls there itself,
+without reaching the device.</p>
+<p>This chapter claims a bus of the shared bench and shows what the claim refuses and what it
+leaves open. It then claims or lends the whole device. It builds on <a href="../hub_sharing/">Sharing a device</a>.</p>
 <h2 id="what-may-be-claimed">What may be claimed<a class="headerlink" href="#what-may-be-claimed" title="Permanent link">&para;</a></h2>
-<p>The device's API says which resources may be claimed, in which mode, and what they share. The shared bench marks its
-<code>bus[]</code> array:</p>
+<p>The device's API says which <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> may be claimed, in which mode, and what they share. The shared bench
+marks its <code>bus[]</code> <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// A test fixture with two CAN buses, shared by several programs through the ww hub.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">#[effect(edit)]</span>
@@ -14477,19 +14478,19 @@ lends the whole device. It builds on <a href="../hub_sharing/">Sharing a device<
 </span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>#[claim]</code> makes each bus a resource one program may hold exclusively. <code>#[shares]</code> names the pins and peripherals
-each bus uses, so a claim on another resource that drives the same pins overlaps it. <code>#[label]</code> names each bus to a
-person, and the hub shows the label with the claim. <a href="../../api/claims/">Metadata</a>
+each bus uses, so a <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> on another resource that drives the same pins overlaps it. <code>#[label]</code> names each bus to
+a person, and the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> shows the <a aria-describedby="vz-card-term-label-bbd71d" class="vz-ref vz-term" data-vz-card="vz-card-term-label-bbd71d" href="/glossary/#term-label">label</a> with the claim. <a href="../../api/claims/">Metadata</a>
 is the reference of the three attributes. The root of a device may always be claimed, exclusively.</p>
 <h2 id="taking-a-claim">Taking a claim<a class="headerlink" href="#taking-a-claim" title="Permanent link">&para;</a></h2>
-<p>A claim names its resource by a path: the resource ids from the root of the API down to it, array indices included,
-as in a request. <code>bus</code> is item 1 of the bench's root trait, so <code>bus[0]</code> is the path 1, 0:</p>
+<p>A <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> names its <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> by a path, as a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> does. The path is the resource ids from the root of the
+API down to it, <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> indices included. <code>bus</code> is item 1 of the bench's root trait, so <code>bus[0]</code> is the path 1, 0:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// The path of `bus[index]` in the fixture&#39;s API, as a claim names it: `bus` is item 1 of the root trait, then the</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="sd">/// array index.</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">bus_path</span><span class="p">(</span><span class="n">index</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="nc">UNib32</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="fm">vec!</span><span class="p">[</span><span class="nc">UNib32</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span><span class="w"> </span><span class="nc">UNib32</span><span class="p">(</span><span class="n">index</span><span class="p">)]</span>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The sweep in <a aria-describedby="vz-card-file-examples-shared-bench-examples-sweep-rs-5cf0cd" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-shared-bench-examples-sweep-rs-5cf0cd" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/shared_bench/examples/sweep.rs"><code>examples/shared_bench/examples/sweep.rs</code></a> claims bus 0 through its hub client, for at most 600 s:</p>
+<p>The sweep in <a aria-describedby="vz-card-file-examples-shared-bench-examples-sweep-rs-5cf0cd" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-shared-bench-examples-sweep-rs-5cf0cd" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/shared_bench/examples/sweep.rs"><code>examples/shared_bench/examples/sweep.rs</code></a> claims bus 0 through its <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, for at most 600 s:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">claim</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hub</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">claims</span><span class="p">()</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="p">.</span><span class="nf">claim</span><span class="p">(</span>
@@ -14506,8 +14507,8 @@ as in a request. <code>bus</code> is item 1 of the bench's root trait, so <code>
 </span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="p">})</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;claimed bus 0: claim {claim}&quot;</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p>A claim belongs to the client instance that took it: the instance id of its
-<a href="../hub_captures/#who-connects-client-meta">client meta</a>. Every connection of that instance may use the resource,
+<p>A claim belongs to the client instance that took it: the instance id of its <a aria-describedby="vz-card-term-client-meta-0b6b3f" class="vz-ref vz-term" data-vz-card="vz-card-term-client-meta-0b6b3f" href="/glossary/#term-client-meta">client meta</a>
+(<a href="../hub_captures/#who-connects-client-meta">Who connects</a>). Every <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> of that instance may use the resource,
 to the hub's API and to devices alike. That is why the sweep gives its hub client and its device client clones of one
 <code>ClientMeta</code>, as <a href="../hub_reaching/#by-key">its <code>main</code></a> shows. Its own calls on bus 0 then go through:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">bus</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bench</span><span class="p">.</span><span class="nf">bus</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span>
@@ -14532,11 +14533,11 @@ to the hub's API and to devices alike. That is why the sweep gives its hub clien
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="go">500 kbit/s: frame 3 sent</span>
 </span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="go">released bus 0</span>
 </span></code></pre></div>
-<p>A claim also goes when its instance's last connection to the hub closes, so a crash or <code>kill -9</code> frees it, and when
-its time to live runs out. One instance may nest and overlap its own claims.</p>
+<p>A claim also goes when its time to live runs out, and when its instance's last connection to the hub closes. So a
+crash or <code>kill -9</code> frees it too. One instance may nest and overlap its own claims.</p>
 <h2 id="what-a-claim-refuses">What a claim refuses<a class="headerlink" href="#what-a-claim-refuses" title="Permanent link">&para;</a></h2>
-<p>For every program but the holder, the hub refuses requests at or under the claimed path. What it refuses depends on
-the mode the API gave the resource:</p>
+<p>For every program but the holder, the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> refuses <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> at or under the claimed path. What it
+refuses depends on the mode the API gave the <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a>:</p>
 <table>
 <thead>
 <tr>
@@ -14563,10 +14564,10 @@ the mode the API gave the resource:</p>
 </tr>
 </tbody>
 </table>
-<p>A call of a method marked <code>#[effect(read)]</code> counts as a read. That is why the bench's <code>sent</code> stays open while the
-sweep holds the bus. The refusal is the protocol's common error <code>InUse</code>, naming the holder, whatever the item's own
+<p>A call of a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> marked <code>#[effect(read)]</code> counts as a read. That is why the bench's <code>sent</code> stays open while the
+sweep holds the bus. The refusal is the protocol's <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a> <code>InUse</code>, naming the holder, whatever the item's own
 error type. Another program's send on bus 0 gets it as <code>CallError::Common</code>, here in the test
-<a aria-describedby="vz-card-file-examples-shared-bench-tests-it-main-rs-b108b0" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-shared-bench-tests-it-main-rs-b108b0" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/shared_bench/tests/it/main.rs"><code>examples/shared_bench/tests/it/main.rs</code></a>:</p>
+<a aria-describedby="vz-card-file-examples-shared-bench-tests-it-main-rs-b108b0" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-shared-bench-tests-it-main-rs-b108b0" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/shared_bench/tests/it/main.rs"><code>examples/shared_bench/tests/it/main.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">refused</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">other</span><span class="p">.</span><span class="n">bench</span><span class="p">.</span><span class="nf">bus</span><span class="p">(</span><span class="mi">0</span><span class="p">).</span><span class="nf">send</span><span class="p">(</span><span class="nc">FrameId</span><span class="p">(</span><span class="mi">1</span><span class="p">)).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">;</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">match</span><span class="w"> </span><span class="n">refused</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="nb">Err</span><span class="p">(</span><span class="nc">CallError</span><span class="p">::</span><span class="nc">Common</span><span class="p">(</span><span class="nc">CommonErrorOwned</span><span class="p">::</span><span class="nc">InUse</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">by</span><span class="w"> </span><span class="p">}))</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -14575,14 +14576,15 @@ error type. Another program's send on bus 0 gets it as <code>CallError::Common</
 </span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span><span class="n">other</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">panic!</span><span class="p">(</span><span class="s">&quot;expected InUse, got {other:?}&quot;</span><span class="p">),</span>
 </span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Python gets a <code>RemoteError</code> whose <code>.common</code> holds the same error, as <a href="../hub_python/#a-refused-call">Python and notebooks</a>
-shows. The hub needs nothing of the device's API crate for any of this: it reads the device's API from its
-introspection data once and keeps it.</p>
+<p>Python gets the same error in the <code>.common</code> of a <code>RemoteError</code>
+(<a href="../hub_python/#a-refused-call">Python and notebooks</a>). The hub needs nothing of the device's <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> for any of
+this. It reads the device's API from its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data once and keeps it.</p>
 <p>Requests addressed by trait are placed with the device's API. A request that acts on several items at once is
-refused when a claim is at, above or under its path. A request the hub can't read, from a newer program, is refused
-anywhere on the device while other programs hold claims on it, and passes as it is when nobody does.</p>
+refused when a claim is at, above or under its path. A newer program may send a request the hub can't read.
+Such a request is refused anywhere on the device while other programs hold <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claims</a> on it. When nobody does,
+it passes as it is.</p>
 <h2 id="when-a-claim-is-refused">When a claim is refused<a class="headerlink" href="#when-a-claim-is-refused" title="Permanent link">&para;</a></h2>
-<p><code>claim(key, path, purpose, ttl_s)</code> returns the claim's id, or a <code>ClaimError</code> naming what is in the way:</p>
+<p><code>claim(key, path, purpose, ttl_s)</code> returns the <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a>'s id, or a <code>ClaimError</code> naming what is in the way:</p>
 <table>
 <thead>
 <tr>
@@ -14617,33 +14619,35 @@ anywhere on the device while other programs hold claims on it, and passes as it 
 </tr>
 </tbody>
 </table>
-<p><code>claims(key)</code> lists every claim on a device: path, mode, the resource's label, purpose, holder, since when and until
-when. <code>registry().events()</code> says <code>Claimed</code> and <code>Released</code>.</p>
+<p><code>claims(key)</code> lists every claim on a device: path, mode, the <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a>'s <a aria-describedby="vz-card-term-label-bbd71d" class="vz-ref vz-term" data-vz-card="vz-card-term-label-bbd71d" href="/glossary/#term-label">label</a>, purpose, holder, since when and
+until when. <code>registry().events()</code> says <code>Claimed</code> and <code>Released</code>.</p>
 <h2 id="hub-claims-and-device-claims">Hub claims and device claims<a class="headerlink" href="#hub-claims-and-device-claims" title="Permanent link">&para;</a></h2>
-<p>A device can have claims of its own, between functions inside the firmware: a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> and a pin test that both want the
-same pin. The two layers don't know each other:</p>
+<p>A <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> in the hub is one program's hold on a part of the device. A device can also have claims of its own, between
+functions inside the firmware. A <abbr title="universal asynchronous receiver-transmitter">UART</abbr> and a pin test may both want the same pin, for example. The two layers don't know
+each other:</p>
 <ul>
-<li>The hub layer is between programs: which program may command this part of the device. It comes first, and another
+<li>The <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> layer is between programs: which program may command this part of the device. It comes first, and another
   program's claim is answered by the hub, naming the program.</li>
-<li>The device layer is between functions: what the firmware may do with its pins and peripherals right now. A request
+<li>The device layer is between functions: what the firmware may do with its pins and peripherals right now. A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>
   that passed the hub reaches the device, whose own checks may refuse it, naming the function.</li>
 <li>A hub claim makes no claim on the device, and a device claim doesn't show in the hub's <code>claims</code>. A program connected
   directly, without a hub, holds the whole device, so only the device layer applies.</li>
 </ul>
 <h2 id="the-whole-device">The whole device<a class="headerlink" href="#the-whole-device" title="Permanent link">&para;</a></h2>
-<p>A firmware update or a settings write needs the whole device to itself. That is a claim on the device's root, an
+<p>A firmware update or a settings write needs the whole device to itself. That is a <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> on the device's root, an
 empty path. Every other program's calls and writes anywhere on the device are refused with <code>InUse</code>. Their reads,
-streams and observing go on, and the hub pauses its <a href="../hub_clock_sync/">clock steering</a> of the device while the claim
-lasts.</p>
+<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a> go on, and the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> pauses its <a href="../hub_clock_sync/">clock steering</a> of
+the device while the claim lasts.</p>
 <p><code>wire_weaver_client::hub::Exclusive::take(key, meta, purpose)</code> takes such a claim when a hub runs and holds the device.
 Otherwise the program holds the device directly, which is exclusive by itself, and gets <code>None</code>. <code>meta</code> must be the
-<code>ClientMeta</code> the device connection was made with, so that this connection's calls go through. <code>ww dfu</code> takes the whole
-device this way, and keeps the claim across the device's reset into a trial image, since the claim is by device key.</p>
+<code>ClientMeta</code> the device connection was made with, so that this <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>'s calls go through. <code>ww dfu</code> takes the
+whole device this way, and keeps the claim across the device's reset into a trial image, since the claim is by
+<a aria-describedby="vz-card-term-device-key-8fb874" class="vz-ref vz-term" data-vz-card="vz-card-term-device-key-8fb874" href="/glossary/#term-device-key">device key</a>.</p>
 <h2 id="lending-to-another-program">Lending to another program<a class="headerlink" href="#lending-to-another-program" title="Permanent link">&para;</a></h2>
 <p>probe-rs, dfu-util or a serial terminal can't go through the hub: they open the device themselves and fail while the
-hub holds it. <code>ww hub lend DEVICE -- CMD</code> asks the hub to let go of the device for one command:</p>
+<a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> holds it. <code>ww hub lend DEVICE -- CMD</code> asks the hub to let go of the device for one command:</p>
 <ol>
-<li>The hub takes a claim on the root marked lent, refused like any claim when another program holds one on the
+<li>The hub takes a <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> on the root marked lent, refused like any claim when another program holds one on the
    device. Then it closes the device and ends every tunnel to it with the reason "lent".</li>
 <li>While the device is lent, the hub doesn't open it. A new tunnel to it gets the preamble status "lent", and claims
    of others are refused naming the lend.</li>
@@ -14660,17 +14664,17 @@ describes. For example, a board lent to probe-rs for a reset:</p>
 <p>The hub closed the device 7 ms after the ask and had it open again 3 ms after the return.</p>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A claim names its resource by ids, not by name: <code>bus_path</code> above writes the path by hand. A path by item names is
-  still to come.</li>
-<li>In Python, a claim taken through <code>hub()</code> doesn't cover the same script's device connection, as
+<li>A <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> names its <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> by ids, not by name: <code>bus_path</code> above writes the path by hand. A path by item names
+  is still to come.</li>
+<li>In Python, a claim taken through <code>hub()</code> doesn't cover the same script's device <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>, as
   <a href="../hub_python/#limits">Python and notebooks</a> explains.</li>
 </ul>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../hub_clock_sync/">Clock sync in the hub</a>: the steering a whole-device claim pauses.</li>
-<li><a href="../hub_captures/">Captures and who holds a device</a>: the client meta a claim belongs to.</li>
+<li><a href="../hub_clock_sync/">Clock sync in the hub</a>: the steering a whole-device <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> pauses.</li>
+<li><a href="../hub_captures/">Captures and who holds a device</a>: the <a aria-describedby="vz-card-term-client-meta-0b6b3f" class="vz-ref vz-term" data-vz-card="vz-card-term-client-meta-0b6b3f" href="/glossary/#term-client-meta">client meta</a> a claim belongs to.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-shared-bench-examples-sweep-rs-5cf0cd" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/shared_bench/examples/sweep.rs">examples/shared_bench/examples/sweep.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A bit rate sweep on bus 0 of the shared bench, through the ww hub: claims the bus, so that no other program</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-shared-bench-examples-sweep-rs-5cf0cd" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/shared_bench/examples/sweep.rs">examples/shared_bench/examples/sweep.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A bit rate sweep on bus 0 of the shared bench, through the ww hub: claims the bus, so that no other program</span>
 <span class="sd">//! sends there meanwhile, sends a frame at each bit rate, and lets go.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p shared_bench --example shared_bench_sweep` with `shared_bench_sim` running, or `-- KEY` for</span>
@@ -14686,7 +14690,7 @@ describes. For example, a board lent to probe-rs for a reset:</p>
 
 <span class="cp">#[tokio::main]</span>
 <span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">62 more lines in the source</div><div class="vz-card-where">examples/shared_bench/examples/sweep.rs:1-78</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/shared_bench/examples/sweep.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-shared-bench-tests-it-main-rs-b108b0" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/shared_bench/tests/it/main.rs">examples/shared_bench/tests/it/main.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The shared bench as its programs see it: an in-process ww hub in a private runtime dir, the simulated fixture on</span>
+</code></pre></div></div><div class="vz-card-more">62 more lines in the source</div><div class="vz-card-where">examples/shared_bench/examples/sweep.rs:1-78</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/shared_bench/examples/sweep.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-client-meta-0b6b3f" role="tooltip"><strong>client meta</strong>: What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-shared-bench-tests-it-main-rs-b108b0" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/shared_bench/tests/it/main.rs">examples/shared_bench/tests/it/main.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The shared bench as its programs see it: an in-process ww hub in a private runtime dir, the simulated fixture on</span>
 <span class="sd">//! a local socket there, and the programs connected through the hub. The `*_example` modules are the examples whose</span>
 <span class="sd">//! output the book shows, run here; their `main` only runs from `cargo run`.</span>
 
@@ -14702,7 +14706,7 @@ describes. For example, a board lent to probe-rs for a reset:</p>
 
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">path</span><span class="p">::</span><span class="n">PathBuf</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">Duration</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">205 more lines in the source</div><div class="vz-card-where">examples/shared_bench/tests/it/main.rs:1-221</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/shared_bench/tests/it/main.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">205 more lines in the source</div><div class="vz-card-where">examples/shared_bench/tests/it/main.rs:1-221</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/shared_bench/tests/it/main.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div></div>
 
 
 
@@ -14795,7 +14799,7 @@ describes. For example, a board lent to probe-rs for a reset:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

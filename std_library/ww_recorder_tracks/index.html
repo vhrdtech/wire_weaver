@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12490,7 +12490,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14412,11 +14412,11 @@
 
 
 <h1 id="tracks-and-recorder-settings">Tracks and recorder settings<a class="headerlink" href="#tracks-and-recorder-settings" title="Permanent link">&para;</a></h1>
-<p>The previous chapter controls the card and the log as a whole. This chapter covers the knobs that decide how the
-recorder writes, the facts and counters of each track, and the parts of the API that small firmware leaves out. The
-examples again come from the tests of the crate <code>recorder_groups</code>.</p>
+<p>The previous chapter controls the card and the log as a whole. This chapter covers the settings that decide how the
+<a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> writes and the facts and counters of each <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">track</a>. It ends with the parts of the API that small firmware
+leaves out. The examples again come from the tests of the crate <code>recorder_groups</code>.</p>
 <h2 id="tuning-how-the-recorder-writes">Tuning how the recorder writes<a class="headerlink" href="#tuning-how-the-recorder-writes" title="Permanent link">&para;</a></h2>
-<p>All settings of the recorder are one property:</p>
+<p>All settings of the <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> are one <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Settings: flush thresholds, full policy, recording mode, USB view. Each field says when it takes effect.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[errors(CommonError(InvalidArgument, Unsupported))]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">#[effect(edit)]</span>
@@ -14435,7 +14435,7 @@ examples again come from the tests of the crate <code>recorder_groups</code>.</p
 <tr>
 <td><code>flush</code></td>
 <td>how many bytes the recorder collects before it writes them</td>
-<td>64 KB, or the best size of the card check</td>
+<td>64 <abbr title="kilobyte">KB</abbr>, or the best size of the card check</td>
 <td>at once</td>
 </tr>
 <tr>
@@ -14464,10 +14464,11 @@ examples again come from the tests of the crate <code>recorder_groups</code>.</p
 </tr>
 </tbody>
 </table>
-<p>The <code>flush</code> size is a multiple of 512 bytes and of the write unit of the card. A larger size is faster on most cards
-and loses more data in a power cut. Data that the last completed write put on the card is never lost. The next mount
-counts what was still in memory. A value outside the limits is refused with the common error <code>InvalidArgument</code>.</p>
-<p>The test reads the settings, changes the flush size, and then works with a track:</p>
+<p>The <code>flush</code> size is a multiple of 512 bytes and of the write unit of the card. A larger size is faster on most cards and
+loses more data in a power cut. Data that the last completed write put on the card is never lost. When the device next
+opens the card, it counts what was still in memory. A value outside the limits is refused with the <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a>
+<code>InvalidArgument</code>.</p>
+<p>The test reads the settings, changes the flush size, and then works with a <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">track</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">settings</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">recorder</span><span class="p">().</span><span class="nf">read_settings</span><span class="p">().</span><span class="nf">read</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">settings</span><span class="p">.</span><span class="n">flush</span><span class="p">,</span><span class="w"> </span><span class="nc">Bytes</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">64</span><span class="k">u32</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">10</span><span class="p">));</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">client</span>
@@ -14506,9 +14507,9 @@ counts what was still in memory. A value outside the limits is refused with the 
 </span><span id="__span-1-36"><a id="__codelineno-1-36" name="__codelineno-1-36" href="#__codelineno-1-36"></a><span class="fm">assert!</span><span class="p">(</span><span class="n">err</span><span class="p">.</span><span class="nf">is_err</span><span class="p">());</span>
 </span></code></pre></div>
 <h2 id="working-with-a-track">Working with a track<a class="headerlink" href="#working-with-a-track" title="Permanent link">&para;</a></h2>
-<p><code>track[]</code> is an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of the tracks of the current session. The index is the track number. Track 0 is the system
-track, which holds markers, recordings, lost data and card events, and the data tracks follow from 1. The set of valid
-indices changes only when the device boots. Each track serves this trait:</p>
+<p><code>track[]</code> is an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of the <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">tracks</a> of the current session. The index is the track number, and track 0 is
+the system track, which holds <a aria-describedby="vz-card-term-recorder-marker-f5361d" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-marker-f5361d" href="/glossary/#term-recorder-marker">markers</a>, <a aria-describedby="vz-card-term-recording-5df7b5" class="vz-ref vz-term" data-vz-card="vz-card-term-recording-5df7b5" href="/glossary/#term-recording">recordings</a>, lost data and card problems. The
+data tracks follow from 1. The set of valid indices changes only when the device boots. Each track serves this trait:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Track</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="sd">/// Where the track comes from and what it carries.</span>
@@ -14540,32 +14541,37 @@ indices changes only when the device boots. Each track serves this trait:</p>
 </span><span id="__span-2-29"><a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">counters</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">TrackCounters</span><span class="p">;</span>
 </span><span id="__span-2-30"><a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>info</code> says where the track comes from, in numbers only. It gives the path of the stream in the API of the device as
-<a href="../../nomicon/addressing_paths/">resource identifiers</a>, a signature of the item type, a stable 64-bit key and the nominal rate.
-The device holds no names. A host turns the numbers into names such as <code>can[1].rx</code> with the API description of the
-device.</p>
-<p>The three properties of a track decide what happens to its items:</p>
+<p><code>info</code> says where the track comes from, in numbers only. It gives the path of the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> in the API of the device as
+<a href="../../nomicon/addressing_paths/">resource identifiers</a>. It also gives a signature of the item type, a stable 64-bit
+identifier and the nominal rate. The device holds no names. A host turns the numbers into names such as <code>can[1].rx</code> with
+the API description of the device.</p>
+<p>The three <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> of a track decide what happens to its items:</p>
 <ul>
 <li><code>enabled</code> turns the track off without removing it. The items of a disabled track are counted as lost. The system
   track cannot be disabled, and the test shows that the device answers with an error.</li>
 <li><code>durability</code> is <code>Normal</code>, written with the next block, or <code>Immediate</code>, written after every item. Use <code>Immediate</code> for
-  events and errors, which are rare and important.</li>
-<li><code>compression</code> is <code>None</code>, <code>Lz4</code> or <code>Heatshrink</code>. A device without a codec leaves this property out.</li>
+  rare and important items, such as errors.</li>
+<li><code>compression</code> is <code>None</code>, <code>Lz4</code> or <code>Heatshrink</code>. A device without compression leaves this property out.</li>
 </ul>
-<p><code>counters</code> of a track reports how many records and bytes it stored, where its stream continues, up to which position
-the data is on the card, up to which position the host has released it, and how much was lost.</p>
+<p><code>counters</code> of a track reports the following:</p>
+<ul>
+<li>how many records and bytes it stored;</li>
+<li>where its stream continues;</li>
+<li>up to which position the data is on the card, and up to which position the host has released it;</li>
+<li>how much was lost.</li>
+</ul>
 <h2 id="judging-the-card">Judging the card<a class="headerlink" href="#judging-the-card" title="Permanent link">&para;</a></h2>
-<p>The <code>counters</code> call of the recorder reports the totals. A status screen shows them, and they show whether a card is good
-enough. They include the bytes written, how often the ring has overwritten a segment, the torn blocks that a mount
-found, lost items, slow writes, write errors and the number of sessions. A card that falls behind appears as counted
-losses and as events in track 0. It never loses data silently.</p>
+<p>The <code>counters</code> call of the <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> reports the totals. A status screen shows them, and they show whether a card is
+good enough. They include the bytes written and how often the ring has overwritten a segment. They also count the torn
+blocks found when the card was opened, lost items, slow writes, write errors and sessions. A card that falls behind
+never loses data silently: it appears as counted losses and as entries in <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">track</a> 0.</p>
 <h2 id="showing-the-log-over-usb">Showing the log over USB<a class="headerlink" href="#showing-the-log-over-usb" title="Permanent link">&para;</a></h2>
-<p>Some recorders present their log as a USB drive that the computer can browse. The drive shows a snapshot that the
-recorder takes when the computer mounts it. Call <code>refresh_usb</code> to make the computer mount it again and see newer data.
+<p>Some <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorders</a> present their log as a USB drive that the computer can browse. The drive shows the log as
+it was when the computer opened the drive. Call <code>refresh_usb</code> to make the computer open it again and see newer data.
 A device without such a drive leaves the call out.</p>
 <h2 id="leaving-parts-out-of-small-firmware">Leaving parts out of small firmware<a class="headerlink" href="#leaving-parts-out-of-small-firmware" title="Permanent link">&para;</a></h2>
-<p>A small device may not need to format cards, label recordings or count everything. The API therefore groups its
-<a href="../../api/optional_items/">optional items</a>, and a device leaves out a whole group with one entry:</p>
+<p>A small device may not need to format cards, keep <a aria-describedby="vz-card-term-recording-5df7b5" class="vz-ref vz-term" data-vz-card="vz-card-term-recording-5df7b5" href="/glossary/#term-recording">recordings</a> or count everything. The API therefore groups
+its <a href="../../api/optional_items/">optional items</a>, and a device leaves out a whole group with one entry:</p>
 <table>
 <thead>
 <tr>
@@ -14608,8 +14614,8 @@ A device without such a drive leaves the call out.</p>
 </tbody>
 </table>
 <p><code>track[].compression</code> is optional on its own and belongs to no group. Every device keeps <code>status</code>, <code>card</code>, <code>sync</code>, the
-<code>settings</code> property, and <code>track[].info</code> and <code>track[].enabled</code>.</p>
-<p>The test device leaves out every group. The paths start at the item of the API that holds the recorder:</p>
+<code>settings</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, and <code>track[].info</code> and <code>track[].enabled</code>.</p>
+<p>The test device leaves out every group. The paths start at the item of the API that holds the <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">omit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="s">&quot;recorder.formatting&quot;</span><span class="p">,</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="s">&quot;recorder.recording&quot;</span><span class="p">,</span>
@@ -14623,23 +14629,23 @@ A device without such a drive leaves the call out.</p>
 </span></code></pre></div>
 <p>Write <code>omit_if(..)</code> instead of <code>omit</code> to tie a group to a Cargo feature of your firmware crate.</p>
 <h2 id="writing-the-server">Writing the server<a class="headerlink" href="#writing-the-server" title="Permanent link">&para;</a></h2>
-<p>Generate the handler stubs with <code>ww api scaffold</code>, run from a checkout of the <code>ww_stdlib</code> repository:</p>
+<p>Generate the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> stubs with <code>ww api scaffold</code>, run from a checkout of the <code>ww_stdlib</code> repository:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>ww<span class="w"> </span>api<span class="w"> </span>scaffold<span class="w"> </span>ww_recorder<span class="w"> </span>--root<span class="w"> </span>Recorder
 </span></code></pre></div>
-<p>The command prints the server struct, one stub for every handler and the matching <code>ww_codegen!</code> call. Add
+<p>The command prints the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> struct, one stub for every handler and the matching <code>ww_codegen!</code> call. Add
 <code>--omit formatting,recording</code> to leave groups out of the stubs as well.</p>
 <h2 id="changing-the-api-later">Changing the API later<a class="headerlink" href="#changing-the-api-later" title="Permanent link">&para;</a></h2>
 <p>No type of <code>ww_recorder</code> fixes its layout, so a later version can append fields and add enum variants without breaking
-older hosts. A host reads a variant that it does not know as <code>Unknown</code>. Adding a method or an optional item also keeps
-the <a href="../../evolution/rules/">wire format</a> compatible. The version of the crate is the identity of the API, as for every
-<a href="../../evolution/crate_layers/">API crate</a>.</p>
+older hosts. A host reads a variant that it does not know as <code>Unknown</code>. Adding a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> or an optional item also
+keeps the <a href="../../evolution/rules/">wire format</a> compatible. The version of the crate is the identity of the API, as for
+every <a href="../../evolution/crate_layers/">API crate</a>.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../ww_counters/">Counters</a> is the next chapter.</li>
 <li><a href="../../api/metadata/#track-how-a-stream-is-recorded">Metadata</a> explains how an API marks the layout of a recorded
-  stream.</li>
+  <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-recorder-marker-f5361d" role="tooltip"><strong>recorder marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press.</div><div class="vz-card vz-card-term" id="vz-card-term-recording-5df7b5" role="tooltip"><strong>recording</strong>: A labelled span of the log of a recorder.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
 
 
 
@@ -14732,7 +14738,7 @@ the <a href="../../evolution/rules/">wire format</a> compatible. The version of 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

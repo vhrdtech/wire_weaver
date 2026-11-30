@@ -6620,6 +6620,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7076,7 +7087,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12437,7 +12448,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14159,6 +14170,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14343,9 +14365,9 @@
 
 
 <h1 id="wasm-in-a-slot">Wasm in a slot<a class="headerlink" href="#wasm-in-a-slot" title="Permanent link">&para;</a></h1>
-<p><code>ww_wasm</code> runs a WireWeaver server compiled to <code>wasm32-unknown-unknown</code> as a <code>Module</code>. The module is an ordinary server generated with <code>use_async = false</code>, and the firmware runs it with an interpreter. Two interpreters are supported, with different costs: <code>WasefireModule</code> runs wasefire-interpreter (feature <code>wasefire</code>), and <code>WasmiModule</code> runs wasmi (feature <code>wasmi</code>). <code>ww_wasm</code> is a workspace of its own on nightly Rust, because wasefire-interpreter needs it.</p>
+<p><code>ww_wasm</code> runs a WireWeaver <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> compiled to <code>wasm32-unknown-unknown</code> as a <a aria-describedby="vz-card-term-mount-module-28a40e" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-module-28a40e" href="/glossary/#term-mount-module">mount module</a>. The module is an ordinary server generated with <code>use_async = false</code>, and the firmware runs it with an interpreter. <code>ww_wasm</code> supports two interpreters, with different costs. <code>WasefireModule</code> runs wasefire-interpreter (feature <code>wasefire</code>), and <code>WasmiModule</code> runs wasmi (feature <code>wasmi</code>). <code>ww_wasm</code> is a workspace of its own on nightly Rust, because wasefire-interpreter needs it.</p>
 <h2 id="the-guest">The guest<a class="headerlink" href="#the-guest" title="Permanent link">&para;</a></h2>
-<p>The guest is the calculator of <code>examples_mcu/wasm_module</code>. Its server is generated as for any firmware, <code>no_alloc</code> and blocking:</p>
+<p>The guest is the calculator of <code>examples_mcu/wasm_module</code>. Its <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> is generated as for any firmware, <code>no_alloc</code> and blocking:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[cfg(not(feature = </span><span class="s">&quot;evolved&quot;</span><span class="cp">))]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">mod</span><span class="w"> </span><span class="nn">server_impl</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">wire_weaver</span><span class="p">::</span><span class="fm">ww_codegen!</span><span class="p">(</span>
@@ -14356,20 +14378,20 @@
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="p">);</span>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>ww_wasm::guest_module!</code> exports it with the module ABI, given the server's model and the length of its buffers:</p>
+<p><code>ww_wasm::guest_module!</code> exports it with the module <abbr title="application binary interface">ABI</abbr>, given the server's model and the length of its buffers:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">ww_wasm</span><span class="p">::</span><span class="fm">guest_module!</span><span class="p">(</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="nc">Calc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Calc</span><span class="p">,</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="n">model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server_impl</span><span class="p">::</span><span class="no">WW_SELF_BYTES_NO_DOCS</span><span class="p">,</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="n">buf_len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">512</span>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p">);</span>
 </span></code></pre></div>
-<p>The ABI is small:</p>
+<p>The <abbr title="application binary interface">ABI</abbr> is small:</p>
 <ul>
 <li>The guest exports its memory, <code>ww_request</code>, <code>ww_reply</code> and <code>ww_buf_len</code> (its buffers), and <code>ww_process(len)</code>. It may export <code>ww_poll</code>.</li>
-<li>It imports <code>ww.event(ptr, len)</code> for its events.</li>
+<li>It imports <code>ww.event(ptr, len)</code> for its <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a>.</li>
 <li>The model is the server's <code>WW_SELF_BYTES_NO_DOCS</code> in a custom section, <code>ww_model</code>. The host reads it without running the module.</li>
 </ul>
-<p>The host copies each request into the guest's buffer and the reply out of it, both bounds-checked. A trap, wasmi running out of fuel, or a reply outside the buffer is a <code>ModuleError::Fault</code>: the slot unloads the module, and the parent goes on.</p>
+<p>The host copies each <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> into the guest's buffer and the reply out of it, and checks both against the buffer's size. A trap, wasmi running out of fuel, or a reply outside the buffer is a <code>ModuleError::Fault</code>. The slot then unloads the module, and the parent goes on.</p>
 <p><code>just wasm-modules</code> builds the guest for both of its APIs, <code>wasm_module_api</code> and <code>wasm_module_api_evolved</code>. wasefire-interpreter needs the binary prepared on the host first, and <code>ww-wasm-prepare</code> adds its side table; the recipe does that too.</p>
 <h2 id="the-interpreters">The interpreters<a class="headerlink" href="#the-interpreters" title="Permanent link">&para;</a></h2>
 <p>Each of the firmware's slots runs one interpreter. Loading a module instantiates it with that interpreter, then hands it to the slot. wasefire-interpreter takes the memory the module gets:</p>
@@ -14383,7 +14405,7 @@
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(</span><span class="n">slot</span><span class="p">::</span><span class="nc">Timed</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">module</span><span class="p">,</span><span class="w"> </span><span class="n">process</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">})</span>
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>wasmi takes <code>Limits</code>: the room for events, the memory, the table, the stack, the recursion depth and the fuel.</p>
+<p>wasmi takes <code>Limits</code>: the room for <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a>, the memory, the table, the stack, the recursion depth and the fuel.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#[cfg(feature = </span><span class="s">&quot;wasmi&quot;</span><span class="cp">)]</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">new_wasmi</span><span class="p">(</span><span class="n">wasm</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;&#39;</span><span class="nb">static</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">WasmiModule</span><span class="p">,</span><span class="w"> </span><span class="nc">LoadRefused</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">limits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ww_wasm</span><span class="p">::</span><span class="n">wasmi</span><span class="p">::</span><span class="nc">Limits</span><span class="w"> </span><span class="p">{</span>
@@ -14426,10 +14448,10 @@
 </tr>
 </tbody>
 </table>
-<p>wasmi's memory and table growth past <code>Limits::memory</code> and <code>Limits::table</code> traps, and growth below them is reserved fallibly, so a failed one traps too.</p>
+<p>wasmi's memory and table growth past <code>Limits::memory</code> and <code>Limits::table</code> traps. wasmi reserves growth below them fallibly, so a failed one traps too.</p>
 <p>Both interpreters allocate, so the firmware needs a global allocator. A failed allocation during a load is a refused load. Some allocations inside a call can't fail gracefully yet, and one that fails panics the firmware (<code>SRV-87</code>). <code>ww_wasm</code>'s <code>tests/allocations.rs</code> counts the allocations of both.</p>
 <h2 id="the-example-on-b135b">The example on B135B<a class="headerlink" href="#the-example-on-b135b" title="Permanent link">&para;</a></h2>
-<p>The firmware carries both module images in flash and loads them when the host asks. The host side, <code>examples/wasm_slot</code>, checks it on the board over USB: <code>just flash-wasm-slot</code> flashes the firmware with both interpreters, and <code>just hw-wasm-slot</code> runs the checks. For each interpreter, it loads the calculator and calls into it through a view of the slot:</p>
+<p>The firmware carries both module images in flash and loads them when the host asks. The host side, <code>examples/wasm_slot</code>, checks it on the board over USB. <code>just flash-wasm-slot</code> flashes the firmware with both interpreters, and <code>just hw-wasm-slot</code> runs the checks. For each interpreter, it loads the calculator and calls into it through a view of the slot:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">slot</span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="n">interpreter</span><span class="p">,</span><span class="w"> </span><span class="nc">Image</span><span class="p">::</span><span class="nc">Calc</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Calc</span><span class="p">::</span><span class="nf">client_line</span><span class="p">();</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">view</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">view_of</span><span class="p">(</span><span class="o">&amp;</span><span class="n">slot</span><span class="p">,</span><span class="w"> </span><span class="n">interpreter</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">line</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
@@ -14457,7 +14479,12 @@
 </span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">after</span><span class="p">.</span><span class="n">user_api_hash</span><span class="p">.</span><span class="n">no_docs</span><span class="p">,</span><span class="w"> </span><span class="n">own</span><span class="p">.</span><span class="n">user_api_hash</span><span class="p">.</span><span class="n">no_docs</span><span class="p">);</span>
 </span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">after</span><span class="p">.</span><span class="n">user_api_version</span><span class="p">,</span><span class="w"> </span><span class="n">own</span><span class="p">.</span><span class="n">user_api_version</span><span class="p">);</span>
 </span></code></pre></div>
-<p>A trap unloads the module while the firmware answers on, as <a href="../module_checks/#faults">What the slot checks</a> shows, and a second test lets wasmi stop <code>spin</code> by its fuel. The firmware unloads a slot's module before it loads the next one: two wasmi modules don't fit its 192 KiB heap at once.</p>
+<p>A trap unloads the module while the firmware answers on, as <a href="../module_checks/#faults">What the slot checks</a> shows. A second test lets wasmi stop <code>spin</code> by its fuel. The firmware unloads a slot's module before it loads the next one: two wasmi modules don't fit its 192 KiB heap at once.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../module_cost/">Limits and cost</a>: the fixed limits, and the flash, heap, stack and cycles that slots and interpreters take.</li>
+</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-module-28a40e" role="tooltip"><strong>mount module</strong>: A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div></div>
 
 
 
@@ -14550,7 +14577,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

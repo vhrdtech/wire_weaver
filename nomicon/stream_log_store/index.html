@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12433,7 +12433,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14372,11 +14372,13 @@
 
 
 <h1 id="a-log-on-an-sd-card-or-flash">A log on an <abbr title="Secure Digital card">SD</abbr> card or flash<a class="headerlink" href="#a-log-on-an-sd-card-or-flash" title="Permanent link">&para;</a></h1>
-<p><code>LogStore</code> is a log on a block device. It keeps a stream's data across reboots and power cuts: a field logger keeps
-sampling to its <abbr title="Secure Digital card">SD</abbr> card while no host is there, reboots, and the host still gets everything when it connects.</p>
+<p><code>LogStore</code> is a log on a block device. It keeps a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>'s data across reboots and power cuts. A field logger, for
+example, keeps sampling to its <abbr title="Secure Digital card">SD</abbr> card while no host is there and reboots now and then. The host still gets everything
+when it connects.</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">ww_stream</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;0.6&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;sdmmc&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span><span class="w">      </span><span class="c1"># or &quot;nor-flash&quot;</span>
 </span></code></pre></div>
-<p>The log takes a range of the card's blocks and leaves the rest for a FAT partition. On a host, with the <code>std</code> feature,
+<p>The log takes a range of the card's blocks, split into <strong>segments</strong> of equal size, and leaves the rest for a <abbr title="File Allocation Table, a file system">FAT</abbr>
+partition. On a host, with the <code>std</code> feature,
 the same code runs on <code>SimSd</code>, a card in RAM:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">medium</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">SimSd</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">512</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">40</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">LogConfig</span><span class="w"> </span><span class="p">{</span>
@@ -14392,10 +14394,10 @@ flash) in <code>NorMedium(flash)</code>. Segments are then a multiple of the fla
 <code>LogMedium</code>: its write and erase unit sizes, whether it needs erasing before a write, and read, write and erase.</p>
 <h2 id="what-it-keeps">What it keeps<a class="headerlink" href="#what-it-keeps" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Positions and session.</strong> After a reboot <code>state()</code> gives back the session and <code>next</code>, the position the stream
+<li><strong>Positions and session.</strong> After a reboot <code>state()</code> gives back the session and <code>next</code>, the position the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>
   continues from. The host sees one session across the reboot, not a new stream.</li>
-<li><strong>The released position.</strong> What the host acknowledged is freed. The position is saved now and then, so after a reboot a
-  few acknowledged events may be sent again, and the host drops them as duplicates. Events that were not acknowledged are
+<li><strong>The released position.</strong> What the host acknowledged is freed. The position is saved now and then. After a reboot,
+  a few acknowledged <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> may therefore be sent again, and the host drops them as duplicates. Events that were not acknowledged are
   never lost.</li>
 <li><strong>Clock epochs.</strong> The device's clock restarts with a reboot, so each mount starts a new clock epoch, <code>clock_epoch()</code>.
   The first event pushed after a mount carries it in <code>HeadExt::clock_epoch</code>, unless the sender set it already. The host
@@ -14405,7 +14407,7 @@ flash) in <code>NorMedium(flash)</code>. Segments are then a multiple of the fla
 <p>A push writes its record before it returns. If the power fails during a push, at most that record is lost. On the next
 mount the store finds the end of the log, and counts a record it finds cut short in <code>recovery().torn_records</code>. Positions
 continue after the last whole record. The cut record was never sent, so the host never saw it.</p>
-<p>The test below mounts a log, pushes five events, and fails the power in the next push. The mount after it finds five
+<p>The test below mounts a log, pushes five <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a>, and fails the power in the next push. The mount after it finds five
 events, a new clock epoch, and nothing of the sixth:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>first mount: Recovery { formatted: true, torn_records: 0, segments_walked: 0, clock_epoch: 0 }
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>push during the cut: Err(&quot;store error&quot;)
@@ -14413,28 +14415,30 @@ events, a new clock epoch, and nothing of the sixth:</p>
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>oldest Some(0), next 50, dropped units 0
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>event 5 read back: false
 </span></code></pre></div>
-<p>This holds for a power cut at any write or erase, which the tests in <code>ww_stream/src/tests/log_store.rs</code> check one by one
-on a simulated <abbr title="Secure Digital card">SD</abbr> card and on <abbr title="NOR flash memory">NOR</abbr> flash. On an <abbr title="Secure Digital card">SD</abbr> card it relies on a 512-byte block write either happening or not, as <abbr title="Secure Digital card">SD</abbr>
+<p>This holds for a power cut at any write or erase. The tests in <code>ww_stream/src/tests/log_store.rs</code> check each one on a
+simulated <abbr title="Secure Digital card">SD</abbr> card and on <abbr title="NOR flash memory">NOR</abbr> flash. On an <abbr title="Secure Digital card">SD</abbr> card it relies on a 512-byte block write either happening or not, as <abbr title="Secure Digital card">SD</abbr>
 cards do. On <abbr title="NOR flash memory">NOR</abbr> flash nothing is assumed about a write that was cut.</p>
 <h2 id="sizing">Sizing<a class="headerlink" href="#sizing" title="Permanent link">&para;</a></h2>
-<p>The log is a ring of <strong>segments</strong> of <code>segment_size</code> bytes, after two small superblock slots at the start.</p>
+<p>The log is a ring of segments of <code>segment_size</code> bytes, after two small superblock slots at the start.</p>
 <ul>
-<li>A segment is the unit of room. It is freed once every event in it is acknowledged or dropped. The rest of a segment
-  stays empty when the next event does not fit, and on every reboot, since a new segment starts the new epoch. Make
+<li>A segment is the unit of room. It is freed once every <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> in it is acknowledged or dropped. The rest of a segment
+  stays empty when the next event does not fit. It also stays empty on every reboot, since a new segment starts the new
+  epoch. Make
   segments several times the biggest event.</li>
-<li>Use many segments. A mount reads the superblock, at most a few segment headers and the last segment, and a read finds
-  its segment by a binary search over the headers. A big card mounts as fast as a small one: 64 KiB segments on a 32 GB
+<li>Use many segments. A mount reads the superblock, at most a few segment headers and the last segment. A read finds
+  its segment by a binary search over the headers. A big card mounts as fast as a small one: 64 KiB segments on a 32 <abbr title="gigabyte">GB</abbr>
   card give half a million.</li>
 <li><code>BUF</code> is the size of the two buffers the store keeps, a multiple of the medium's write size: 512 for an <abbr title="Secure Digital card">SD</abbr> card.</li>
 </ul>
-<p>Each event takes its item, its encoded head (see <code>StreamHead</code>) and a 12-byte record header, rounded up to 4 bytes on an
-<abbr title="Secure Digital card">SD</abbr> card or to the write size on <abbr title="NOR flash memory">NOR</abbr> flash.</p>
+<p>Each event takes its item, its encoded <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> (see <code>StreamHead</code>) and a 12-byte record header. The total is rounded up
+to 4 bytes on an <abbr title="Secure Digital card">SD</abbr> card, or to the write size on <abbr title="NOR flash memory">NOR</abbr> flash.</p>
 <p><code>LogStore::mount</code> returns <code>LogError::Geometry</code> when the medium holds a log with another segment size or medium size.
 <code>LogStore::format</code> starts a new, empty log on it.</p>
 <h2 id="testing-with-a-simulated-medium">Testing with a simulated medium<a class="headerlink" href="#testing-with-a-simulated-medium" title="Permanent link">&para;</a></h2>
 <p>With the <code>std</code> feature, <code>SimSd</code> and <code>SimNor</code> are an <abbr title="Secure Digital card">SD</abbr> card and a <abbr title="NOR flash memory">NOR</abbr> flash in RAM. <code>cut_power_at(n)</code> makes the <code>n</code>-th
 write or erase the one the power fails in: it is torn, and every later call fails. <code>image()</code> and <code>from_image()</code> carry the
 content over a reboot, so a device's own power-cut tests run on the host.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div></div>
 
 
 
@@ -14527,7 +14531,7 @@ content over a reboot, so a device's own power-cut tests run on the host.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

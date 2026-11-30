@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -8767,10 +8767,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#step-by-step" class="md-nav__link">
+  <a href="#one-call-per-plan-step" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Step by step
+        One call per plan step
       </span>
     </span>
   </a>
@@ -8778,22 +8778,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#in-one-stream" class="md-nav__link">
+  <a href="#the-plan-on-one-sink" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        In one stream
+        The plan on one sink
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="In one stream">
+    <nav class="md-nav" aria-label="The plan on one sink">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#resuming-a-stream" class="md-nav__link">
+  <a href="#resuming-the-plan-sink" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Resuming a stream
+        Resuming the plan sink
       </span>
     </span>
   </a>
@@ -12507,7 +12507,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14208,10 +14208,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#step-by-step" class="md-nav__link">
+  <a href="#one-call-per-plan-step" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Step by step
+        One call per plan step
       </span>
     </span>
   </a>
@@ -14219,22 +14219,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#in-one-stream" class="md-nav__link">
+  <a href="#the-plan-on-one-sink" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        In one stream
+        The plan on one sink
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="In one stream">
+    <nav class="md-nav" aria-label="The plan on one sink">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#resuming-a-stream" class="md-nav__link">
+  <a href="#resuming-the-plan-sink" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Resuming a stream
+        Resuming the plan sink
       </span>
     </span>
   </a>
@@ -14489,20 +14489,20 @@ this chapter uses.</p>
 </tbody>
 </table>
 <p>In both layouts the bootloader has no link of its own. The application serves <code>UpdateNode</code>, <code>BootControl</code> and <code>Stage</code>,
-plus <code>Inventory</code> so that a host can plan a delta, plus <code>StageBulk</code> for updates in one stream. <code>UpdateNode::node</code> reports
-the layout as <code>Profile::AB</code> with <code>SlotSwitch::Copy</code> or <code>SlotSwitch::Remap</code>.</p>
-<h2 id="step-by-step">Step by step<a class="headerlink" href="#step-by-step" title="Permanent link">&para;</a></h2>
-<p>Choose step by step (<em>Shuttle</em>) when the link answers within milliseconds, such as USB, Ethernet or a local network.
-The update goes like this:</p>
+plus <code>Inventory</code> so that a host can plan a delta, plus <code>StageBulk</code> for updates on one <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>. <code>UpdateNode::node</code>
+reports the layout as <code>Profile::AB</code> with <code>SlotSwitch::Copy</code> or <code>SlotSwitch::Remap</code>.</p>
+<h2 id="one-call-per-plan-step">One call per plan step<a class="headerlink" href="#one-call-per-plan-step" title="Permanent link">&para;</a></h2>
+<p>Choose one call per <a aria-describedby="vz-card-term-plan-step-2d25d0" class="vz-ref vz-term" data-vz-card="vz-card-term-plan-step-2d25d0" href="/glossary/#term-plan-step">plan step</a> (<em>Shuttle</em>) when the link answers within milliseconds, such as USB, Ethernet or a
+local network. The update goes like this:</p>
 <ol>
-<li>The host calls <code>UpdateNode::node</code> and reads the layout, the version, the boot state and the manifest digest. A
+<li>The host calls <code>UpdateNode::node</code> and reads the layout, the version, the boot state and the <a aria-describedby="vz-card-term-manifest-600516" class="vz-ref vz-term" data-vz-card="vz-card-term-manifest-600516" href="/glossary/#term-manifest">manifest</a> digest. A
    digest that the host knows means that it knows every chunk and can plan a delta. Otherwise it reads
    <code>Inventory::chunks</code>.</li>
 <li>The host reads <code>Stage::limits</code>. <code>max_piece</code> is the largest piece of a chunk in one call, and <code>in_flight</code> is the
    number of calls that may wait for a reply at once.</li>
 <li>The host calls <code>Stage::begin(Target::Live, header)</code>. The device checks everything it can before it writes: the
    format, the flash layout, the security counter, the signature and the boot state.</li>
-<li>The host sends every step with <code>Stage::erase</code>, <code>copy</code> or <code>write</code>. All of them write into the other slot, so
+<li>The host sends every plan step with <code>Stage::erase</code>, <code>copy</code> or <code>write</code>. All of them write into the other slot, so
    nothing that the application runs from is touched.</li>
 <li>The host calls <code>Stage::finish</code>. The device checks the new image against its signed descriptor and marks it
    <code>Staged</code>.</li>
@@ -14510,17 +14510,17 @@ The update goes like this:</p>
 <li>The host connects again. The new image checks what matters to it and calls <code>BootControl::confirm</code>. Without a
    confirm, the next reset switches back, and the boot state becomes <code>Reverted</code>.</li>
 </ol>
-<p>A lost link or a power cut during the download costs only time, because the other slot holds nothing that runs. A step
-that the device refuses changes nothing and names the reason. The device checks the hash of a COPY source before it
-copies, the hash of a WRITE chunk once all its pieces are in, every index against the slot, and the whole image in
-<code>finish</code>.</p>
-<p>After a lost link, call <code>begin</code> with the same header again. The reply has <code>resumed</code> set and names the next step in
-<code>resume_step</code>. After a reset during the download, the device has forgotten the session, because the session lives in
+<p>A lost link or a power cut during the download costs only time, because the other slot holds nothing that runs. A plan
+step that the device refuses changes nothing and names the reason. The device checks the hash of a <code>COPY</code> source before
+it copies and the hash of a <code>WRITE</code> chunk once all its pieces are in. It checks every index against the slot, and the
+whole image in <code>finish</code>.</p>
+<p>After a lost link, call <code>begin</code> with the same header again. The reply has <code>resumed</code> set and names the next plan step
+in <code>resume_step</code>. After a reset during the download, the device has forgotten the session, because the session lives in
 RAM, and the host starts over.</p>
-<h2 id="in-one-stream">In one stream<a class="headerlink" href="#in-one-stream" title="Permanent link">&para;</a></h2>
-<p>Choose one stream (<em>Freight</em>) when a round trip takes long or costs money, such as LoRa, LTE-M, satellite or a gateway
-that stores and forwards. A call for each step would cost more time than a delta saves. A host on a fast link may also
-choose it to keep the link full.</p>
+<h2 id="the-plan-on-one-sink">The plan on one sink<a class="headerlink" href="#the-plan-on-one-sink" title="Permanent link">&para;</a></h2>
+<p>Choose one <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> (<em>Freight</em>) when a round trip takes long or costs money, such as LoRa, LTE-M, satellite or a gateway
+that stores and forwards. A call for each <a aria-describedby="vz-card-term-plan-step-2d25d0" class="vz-ref vz-term" data-vz-card="vz-card-term-plan-step-2d25d0" href="/glossary/#term-plan-step">plan step</a> would cost more time than a delta saves. A host on a fast link
+may also choose it to keep the link full.</p>
 <p>The host sends the plan on the <code>plan</code> <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a> of <code>StageBulk</code>. The device grants credit in bytes as it frees its
 buffer, so the host never sends more than fits. A lost segment is sent again from the position that the device
 reports.</p>
@@ -14528,10 +14528,10 @@ reports.</p>
 <li>The host calls <code>UpdateNode::node</code>, and <code>Stage::limits</code> unless it knows the device.</li>
 <li>The host calls <code>StageBulk::begin_bulk</code> with the header, the length of the plan after the header and <code>ack_every</code>.
    <code>None</code> asks for one acknowledgement at the end.</li>
-<li>The host opens the <code>plan</code> sink and sends the plan in <code>PlanSegment</code> pieces. The device applies each step as soon as
-   its bytes are complete.</li>
-<li>When all bytes are in, the device sends a <code>PlanAck</code> with the status <code>Complete</code> on the <code>plan_ack</code> stream.</li>
-<li><code>finish</code>, <code>reboot</code> and <code>confirm</code> follow as in the step-by-step flow.</li>
+<li>The host opens the <code>plan</code> sink and sends the plan in <code>PlanSegment</code> pieces. The device applies each plan step as soon
+   as its bytes are complete.</li>
+<li>When all bytes are in, the device sends a <code>PlanAck</code> with the status <code>Complete</code> on the <code>plan_ack</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>.</li>
+<li><code>finish</code>, <code>reboot</code> and <code>confirm</code> follow as with one call per plan step.</li>
 </ol>
 <p>The host of the test begins the session and sends the first half of the plan:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">plan</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Plan</span><span class="p">::</span><span class="nf">ab</span><span class="p">(</span><span class="o">&amp;</span><span class="nf">v1</span><span class="p">(),</span><span class="w"> </span><span class="o">&amp;</span><span class="nf">v2</span><span class="p">());</span>
@@ -14546,12 +14546,12 @@ reports.</p>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="kd">let</span><span class="w"> </span><span class="n">half</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">max_piece</span><span class="p">;</span>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="kd">let</span><span class="w"> </span><span class="n">sink</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">send_bulk!</span><span class="p">(</span><span class="n">bulk</span><span class="p">,</span><span class="w"> </span><span class="n">plan</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">half</span><span class="p">,</span><span class="w"> </span><span class="n">max_piece</span><span class="p">);</span>
 </span></code></pre></div>
-<p>A step that fails ends the session with a <code>PlanAck</code> whose status is <code>Failed</code> with the error. A segment that does not
-continue what the device has is answered with the status <code>Gap</code> and the position to send from. The device checks the
-offset of each segment, then each step as in the step-by-step flow.</p>
-<h3 id="resuming-a-stream">Resuming a stream<a class="headerlink" href="#resuming-a-stream" title="Permanent link">&para;</a></h3>
+<p>A plan step that fails ends the session with a <code>PlanAck</code> whose status is <code>Failed</code> with the error. A segment that does
+not continue what the device has is answered with the status <code>Gap</code> and the position to send from. The device checks the
+offset of each segment, then each plan step as <code>Stage</code> does.</p>
+<h3 id="resuming-the-plan-sink">Resuming the plan sink<a class="headerlink" href="#resuming-the-plan-sink" title="Permanent link">&para;</a></h3>
 <p><code>begin_bulk</code> with the same header answers with <code>resumed</code> set and with <code>resume_byte</code>, counted from the end of the header.
-The sink also continues its own session. A host that saved <code>Sink::cursor()</code> opens the sink again with
+The <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> also continues its own session. A host that saved <code>Sink::cursor()</code> opens the sink again with
 <code>plan_resume(cursor)</code>, which answers how many segments the device has. A device that lost the session, for example
 through a reset, answers with <code>StreamError::SinkSessionLost</code>, and the host starts over. The test restarts its host in
 the middle of an update:</p>
@@ -14588,11 +14588,12 @@ the middle of an update:</p>
 </span><span id="__span-1-31"><a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a><span class="kd">let</span><span class="w"> </span><span class="n">ack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">acks</span><span class="p">.</span><span class="nf">recv</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-1-32"><a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a><span class="fm">assert_eq!</span><span class="p">((</span><span class="n">ack</span><span class="p">.</span><span class="n">have</span><span class="p">.</span><span class="nf">get</span><span class="p">(),</span><span class="w"> </span><span class="n">ack</span><span class="p">.</span><span class="n">status</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="n">total</span><span class="p">,</span><span class="w"> </span><span class="nc">BulkStatus</span><span class="p">::</span><span class="nc">Complete</span><span class="p">));</span>
 </span></code></pre></div>
-<p><a href="../../nomicon/sink_resume/">Resuming a credit sink</a> explains the cursor.</p>
+<p><a href="../../nomicon/sink_resume/">Resuming a credit sink</a> explains the <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a>.</p>
 <h2 id="2c-app-step-swap-shuttle">2C-APP-STEP: Swap Shuttle<a class="headerlink" href="#2c-app-step-swap-shuttle" title="Permanent link">&para;</a></h2>
-<p>A copying bootloader, step by step, over simulated USB with 64-byte packets. The host plans a delta from version 1 to
-version 2 with four ERASE, three COPY and four WRITE steps. It sends one step twice, as if the reply was lost, then
-finishes, reboots and confirms the image. The test is <code>swap_shuttle_2c_app_step</code>.</p>
+<p>This scenario has a copying bootloader and makes one call per <a aria-describedby="vz-card-term-plan-step-2d25d0" class="vz-ref vz-term" data-vz-card="vz-card-term-plan-step-2d25d0" href="/glossary/#term-plan-step">plan step</a>, over simulated USB with 64-byte packets.
+The host plans a delta from version 1 to version 2 with four <code>ERASE</code>, three <code>COPY</code> and four <code>WRITE</code> plan steps. It sends
+one plan step twice, as if the reply was lost, then finishes, reboots and confirms the image. The test is
+<code>swap_shuttle_2c_app_step</code>.</p>
 <details class="example">
 <summary>The recorded exchange</summary>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>   ── device runs the app
@@ -14783,9 +14784,9 @@ finishes, reboots and confirms the image. The test is <code>swap_shuttle_2c_app_
 </details>
 </details>
 <h2 id="2c-app-bulk-swap-freight">2C-APP-BULK: Swap Freight<a class="headerlink" href="#2c-app-bulk-swap-freight" title="Permanent link">&para;</a></h2>
-<p>A copying bootloader, in one stream, over simulated UDP. The host sends three segments and restarts. On a new
-connection it continues at byte 192 and takes up the sink's session at segment 3. It then receives one <code>Complete</code>,
-finishes, reboots and confirms. The test is <code>swap_freight_2c_app_bulk</code>.</p>
+<p>This scenario has a copying bootloader and sends the plan on one <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>, over simulated UDP. The host sends three
+segments and restarts. On a new <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> it continues at byte 192 and takes up the session of the sink at its
+third segment. It then receives one <code>Complete</code>, finishes, reboots and confirms. The test is <code>swap_freight_2c_app_bulk</code>.</p>
 <details class="example">
 <summary>The recorded exchange</summary>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>   ── device runs the app
@@ -14965,9 +14966,9 @@ finishes, reboots and confirms. The test is <code>swap_freight_2c_app_bulk</code
 </details>
 </details>
 <h2 id="2r-app-step-flip-shuttle">2R-APP-STEP: Flip Shuttle<a class="headerlink" href="#2r-app-step-flip-shuttle" title="Permanent link">&para;</a></h2>
-<p>A remap, step by step, over a simulated WebSocket. This scenario sends a full image of four ERASE and seven WRITE steps
-without any COPY, so the host needs no manifest. The reboot, the trial and the confirm follow. The test is
-<code>flip_shuttle_2r_app_step</code>.</p>
+<p>This scenario has a remap and makes one call per <a aria-describedby="vz-card-term-plan-step-2d25d0" class="vz-ref vz-term" data-vz-card="vz-card-term-plan-step-2d25d0" href="/glossary/#term-plan-step">plan step</a>, over a simulated WebSocket. It sends a full image of
+four <code>ERASE</code> and seven <code>WRITE</code> plan steps without any <code>COPY</code>, so the host needs no <a aria-describedby="vz-card-term-manifest-600516" class="vz-ref vz-term" data-vz-card="vz-card-term-manifest-600516" href="/glossary/#term-manifest">manifest</a>. The reboot, the trial
+and the confirm follow. The test is <code>flip_shuttle_2r_app_step</code>.</p>
 <details class="example">
 <summary>The recorded exchange</summary>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>   ── device runs the app
@@ -15161,9 +15162,9 @@ without any COPY, so the host needs no manifest. The reboot, the trial and the c
 </details>
 </details>
 <h2 id="2r-app-bulk-flip-freight">2R-APP-BULK: Flip Freight<a class="headerlink" href="#2r-app-bulk-flip-freight" title="Permanent link">&para;</a></h2>
-<p>A remap, in one stream, over simulated USB with 512-byte packets. The host sends a delta and receives one <code>Complete</code>.
-The new image fails its own checks after the reboot and calls <code>BootControl::revert</code>. The next reset maps version 1
-back, and <code>LastResult</code> reports <code>Reverted</code>. The test is <code>flip_freight_2r_app_bulk</code>.</p>
+<p>This scenario has a remap and sends the plan on one <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>, over simulated USB with 512-byte packets. The host sends a
+delta and receives one <code>Complete</code>. The new image fails its own checks after the reboot and calls <code>BootControl::revert</code>.
+The next reset maps version 1 back, and <code>LastResult</code> reports <code>Reverted</code>. The test is <code>flip_freight_2r_app_bulk</code>.</p>
 <details class="example">
 <summary>The recorded exchange</summary>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>   ── device runs the app
@@ -15340,7 +15341,7 @@ back, and <code>LastResult</code> reports <code>Reverted</code>. The test is <co
 <li><a href="../ww_dfu_one_slot/">Updates in one slot</a> covers devices that cannot hold two images.</li>
 <li><a href="../ww_dfu_transcripts/">Reading a transcript</a> explains the notation of the recorded exchanges.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-plan-step-2d25d0" role="tooltip"><strong>plan step</strong>: One operation of an update plan: erase a block, copy a chunk the device already holds, or write a chunk of new data.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-manifest-600516" role="tooltip"><strong>manifest</strong>: The list of chunks that a device holds, with their hashes; a host plans a delta update against it.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
 
 
 
@@ -15433,7 +15434,7 @@ back, and <code>LastResult</code> reports <code>Reverted</code>. The test is <co
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

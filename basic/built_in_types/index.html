@@ -7160,7 +7160,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12509,7 +12509,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14440,7 +14440,7 @@
 
 <h1 id="built-in-types">Built-in types<a class="headerlink" href="#built-in-types" title="Permanent link">&para;</a></h1>
 <p>A field of a <code>#[derive_shrink_wrap]</code> type can be a number, a flag, a string, a list, an <code>Option</code>, a <code>Result</code>, a
-tuple, or another type of your own. This chapter goes through the types ShrinkWrap knows, what each one costs on the
+tuple, or another type of your own. This chapter goes through the types <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> knows, what each one costs on the
 wire, and which one to pick. <a href="../structs_and_enums/">Structs and enums</a> then covers your own types.</p>
 <h2 id="every-type-at-a-glance">Every type at a glance<a class="headerlink" href="#every-type-at-a-glance" title="Permanent link">&para;</a></h2>
 <p>Each type starts on a bit, a nibble or a byte. The table sums up the types of this chapter:</p>
@@ -14475,7 +14475,7 @@ wire, and which one to pick. <a href="../structs_and_enums/">Structs and enums</
 </tr>
 <tr>
 <td><code>f32</code>, <code>f64</code></td>
-<td>4 or 8 bytes, IEEE 754, low byte first</td>
+<td>4 or 8 bytes, <abbr title="Institute of Electrical and Electronics Engineers">IEEE</abbr> 754, low byte first</td>
 <td>a byte</td>
 </tr>
 <tr>
@@ -14516,9 +14516,9 @@ wire, and which one to pick. <a href="../structs_and_enums/">Structs and enums</
 </tbody>
 </table>
 <p>The sections below show real bytes for each group. The test <code>book_output_built_in_types</code> in
-<a aria-describedby="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/sensor_packet/tests/it/book.rs"><code>examples/sensor_packet/tests/it/book.rs</code></a> writes each value on its own with <code>to_ww_bytes</code> and fills the tables.</p>
+<a aria-describedby="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/sensor_packet/tests/it/book.rs"><code>examples/sensor_packet/tests/it/book.rs</code></a> writes each value on its own with <code>to_ww_bytes</code> and fills the tables.</p>
 <h2 id="flags-and-bit-sized-numbers">Flags and bit-sized numbers<a class="headerlink" href="#flags-and-bit-sized-numbers" title="Permanent link">&para;</a></h2>
-<p>A <code>bool</code> takes one bit. ShrinkWrap packs bit-sized values one after another, so eight flags fit in one byte.
+<p>A <code>bool</code> takes one bit. <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> packs bit-sized values one after another, so eight flags fit in one byte.
 <code>U1</code> to <code>U64</code> and <code>I2</code> to <code>I64</code> are integers of exactly that many bits: a value that never exceeds 5 fits a <code>U3</code>. Build
 one with <code>U3::new(5)</code>, which returns <code>None</code> for a value that needs more bits.</p>
 <table>
@@ -14651,7 +14651,7 @@ are zero padding.</figcaption>
 <p><code>Nibble</code> is a 4-bit value that starts on a 4-bit boundary.</p>
 <h2 id="whole-byte-numbers">Whole-byte numbers<a class="headerlink" href="#whole-byte-numbers" title="Permanent link">&para;</a></h2>
 <p><code>u8</code> to <code>u128</code>, <code>i8</code> to <code>i128</code>, <code>f32</code> and <code>f64</code> take their full width, start on a fresh byte, and store the low byte
-first. A float is its IEEE 754 bits.</p>
+first. A float is its <abbr title="Institute of Electrical and Electronics Engineers">IEEE</abbr> 754 bits.</p>
 <table>
 <thead>
 <tr>
@@ -14688,7 +14688,7 @@ packet's <code>Temperature</code> is. On the wire it is its plain number. <a hre
 explains them.</p>
 <h2 id="numbers-that-are-usually-small">Numbers that are usually small<a class="headerlink" href="#numbers-that-are-usually-small" title="Permanent link">&para;</a></h2>
 <p>A number that is usually small but sometimes large can take a variable-length type. <code>UNib32</code> stores a <code>u32</code> in
-nibbles, three bits of the number per nibble, so 0 to 7 take half a byte. ShrinkWrap stores its own lengths this way.</p>
+nibbles, three bits of the number per nibble, so 0 to 7 take half a byte. <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> stores its own lengths this way.</p>
 <table>
 <thead>
 <tr>
@@ -14717,7 +14717,7 @@ nibbles, three bits of the number per nibble, so 0 to 7 take half a byte. Shrink
 </table>
 <p><code>UVlq32</code> and <code>UVlq64</code> do the same in whole bytes, seven bits of the number per byte.</p>
 <h2 id="strings-and-lists">Strings and lists<a class="headerlink" href="#strings-and-lists" title="Permanent link">&para;</a></h2>
-<p>Strings, lists and arrays differ in where their length goes:</p>
+<p>Strings, lists and <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">arrays</a> differ in where their length goes:</p>
 <ul>
 <li>A string is its UTF-8 bytes, with its length at the back of the message.</li>
 <li>A list is its elements one after another, with the number of elements at the back.</li>
@@ -14755,7 +14755,7 @@ nibbles, three bits of the number per nibble, so 0 to 7 take half a byte. Shrink
 </tr>
 </tbody>
 </table>
-<p>Each string and list has a borrowed and an owned form, as <a href="../borrowed_and_owned/">Borrowed and owned</a> explains:</p>
+<p>Each string and list has a <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> and an <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> form, as <a href="../borrowed_and_owned/">Borrowed and owned</a> explains:</p>
 <table>
 <thead>
 <tr>
@@ -14823,7 +14823,7 @@ same, with 1 for <code>Ok</code> followed by the <code>T</code>, and 0 for <code
 </tr>
 </tbody>
 </table>
-<p>The sensor packet's <code>humidity</code> is an <code>Option</code>, and its flag is the bit before the padding in
+<p>The sensor packet's <code>humidity</code> is an <code>Option</code>, and its flag is the bit before the <a aria-describedby="vz-card-term-padding-899bbc" class="vz-ref vz-term" data-vz-card="vz-card-term-padding-899bbc" href="/glossary/#term-padding">padding</a> in
 <a href="../types_on_the_wire/#where-each-bit-goes">the layout of a reading</a>.</p>
 <h2 id="tuples-and">Tuples and <code>()</code><a class="headerlink" href="#tuples-and" title="Permanent link">&para;</a></h2>
 <p>A tuple of 2 to 8 elements is its elements one after another, as if they were the fields of a struct. <code>Range&lt;T&gt;</code> and
@@ -14872,10 +14872,10 @@ same, with 1 for <code>Ok</code> followed by the <code>T</code>, and 0 for <code
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../structs_and_enums/">Structs and enums</a> puts these types together into your own types.</li>
-<li><a href="../../serdes/special_types/">Special types</a> covers types for particular jobs: owned strings without an allocator,
+<li><a href="../../serdes/special_types/">Special types</a> covers types for particular jobs: <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> strings without an allocator,
   compressed series of numbers, and values that bound their own size.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/sensor_packet/tests/it/book.rs">examples/sensor_packet/tests/it/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book shows of the sensor packet, checked against `docs/generated/sensor_packet/`: every byte comes from a</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/sensor_packet/tests/it/book.rs">examples/sensor_packet/tests/it/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book shows of the sensor packet, checked against `docs/generated/sensor_packet/`: every byte comes from a</span>
 <span class="sd">//! real `to_ww_bytes`, every reading from a real `from_ww_bytes`.</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">sensor_packet</span><span class="p">::{</span><span class="n">Message</span><span class="p">,</span><span class="w"> </span><span class="n">NodeId</span><span class="p">,</span><span class="w"> </span><span class="n">ROOF</span><span class="p">,</span><span class="w"> </span><span class="n">Reading</span><span class="p">,</span><span class="w"> </span><span class="n">hex</span><span class="p">,</span><span class="w"> </span><span class="n">radio</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">};</span>
@@ -14891,7 +14891,7 @@ same, with 1 for <code>Ok</code> followed by the <code>T</code>, and 0 for <code
 <span class="sd">/// The body of a `bits` fence: `fields` (kind, bit count, label) cut from the bits of `bytes`, then the bytes.</span>
 <span class="k">fn</span><span class="w"> </span><span class="nf">bits_fence</span><span class="p">(</span><span class="n">bytes</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span><span class="w"> </span><span class="n">fields</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[(</span><span class="o">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="kt">str</span><span class="p">)])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">bits</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bytes</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">b</span><span class="o">|</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">&quot;{b:08b}&quot;</span><span class="p">)).</span><span class="n">collect</span><span class="p">();</span>
-</code></pre></div></div><div class="vz-card-more">175 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/tests/it/book.rs:1-191</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/sensor_packet/tests/it/book.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div></div>
+</code></pre></div></div><div class="vz-card-more">175 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/tests/it/book.rs:1-191</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/sensor_packet/tests/it/book.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-borrowed-981a7b" role="tooltip"><strong>borrowed</strong>: A type whose values point into the buffer they were read from, so reading copies nothing; its owned twin copies the data out.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div></div>
 
 
 
@@ -14984,7 +14984,7 @@ same, with 1 for <code>Ok</code> followed by the <code>T</code>, and 0 for <code
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

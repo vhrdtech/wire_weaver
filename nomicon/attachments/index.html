@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12420,7 +12420,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14318,19 +14318,20 @@
 
 
 <h1 id="trait-attachments">Trait attachments<a class="headerlink" href="#trait-attachments" title="Permanent link">&para;</a></h1>
-<p>Host code written for a reusable trait, such as a <code>ww_gpio::Bank</code> or a <code>ww_dfu::BootControl</code>, should not need to know
-which device it talks to, under which path the trait sits there, or how the device is connected. An attachment is
+<p>Host code written for a reusable trait, such as a <code>ww_gpio::Bank</code> or a <code>ww_dfu::BootControl</code>, should not depend on
+the device. It should not need to know which device it talks to, where the trait sits there, or how the device is
+connected. An <a aria-describedby="vz-card-term-attachment-b95d1a" class="vz-ref vz-term" data-vz-card="vz-card-term-attachment-b95d1a" href="/glossary/#term-attachment">attachment</a> is
 what such code takes instead of a device.</p>
 <h2 id="what-an-attachment-holds">What an attachment holds<a class="headerlink" href="#what-an-attachment-holds" title="Permanent link">&para;</a></h2>
-<p>Every generated client struct has an <code>.attachment()</code> method, at every level of the API tree: the root struct, and the
-struct returned for a nested or array trait, whether the trait is global or project-local. It returns a
+<p>Every generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> struct has an <code>.attachment()</code> <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, at every level of the API tree. That is the root
+struct, and the struct returned for a nested or array trait, whether the trait is global or project-local. It returns a
 <code>wire_weaver_client::Attachment</code>, a self-contained handle that bundles:</p>
 <ul>
-<li>the <code>Commander</code>, already pointing at that exact resource path on that exact device;</li>
+<li>the <code>Commander</code>, already pointing at that exact <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> path on that exact device;</li>
 <li>the source crate's name and version, and the trait's name, of whatever trait lives there.</li>
 </ul>
-<p>Because it carries this identity, an attachment can go to code that has never heard of the device or of its top-level
-API trait, as long as that code knows the global trait underneath.</p>
+<p>Because it carries this identity, an <a aria-describedby="vz-card-term-attachment-b95d1a" class="vz-ref vz-term" data-vz-card="vz-card-term-attachment-b95d1a" href="/glossary/#term-attachment">attachment</a> can go to code that has never heard of the device or of its
+top-level <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a>. That code needs to know only the global trait underneath.</p>
 <h2 id="using-one">Using one<a class="headerlink" href="#using-one" title="Permanent link">&para;</a></h2>
 <p>The reference for the pattern is <code>examples/all_gpio</code> in ww_stdlib. <code>device.port(0)</code> exists only because that device's
 API declares <code>ww_impl!(port[]: ww_gpio::Bank)</code>: it is generated code of that API. <code>.attachment()</code> erases that
@@ -14349,7 +14350,7 @@ specificity:</p>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>BankBlocking::new</code> never sees <code>AllGpio</code> or <code>AllGpioApi</code>. It checks <code>trait_name()</code> and <code>source_crate()</code> of the
-attachment and returns <code>Error::IncompatibleTrait</code> when they don't match. That runtime check makes it safe to accept an
+<a aria-describedby="vz-card-term-attachment-b95d1a" class="vz-ref vz-term" data-vz-card="vz-card-term-attachment-b95d1a" href="/glossary/#term-attachment">attachment</a> and returns <code>Error::IncompatibleTrait</code> when they don't match. That runtime check makes it safe to accept an
 attachment from the API of any device.</p>
 <h2 id="the-drivers-side">The driver's side<a class="headerlink" href="#the-drivers-side" title="Permanent link">&para;</a></h2>
 <p>The <code>ww_gpio_hl</code> crate of ww_stdlib is the model of a driver on top of generated code:</p>
@@ -14363,6 +14364,7 @@ attachment from the API of any device.</p>
 </ul>
 <p>One <code>ww_gpio_hl</code> dependency drives the <abbr title="general-purpose input and output">GPIO</abbr> bank of any device, whatever its top-level trait is called, as long as it
 implements <code>ww_gpio::Bank</code> somewhere in its tree. Reaching it takes one <code>.attachment()</code> call.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-attachment-b95d1a" role="tooltip"><strong>attachment</strong>: A handle to one trait on one device, with its crate, version and name, that host code takes instead of the device.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div></div>
 
 
 
@@ -14455,7 +14457,7 @@ implements <code>ww_gpio::Bank</code> somewhere in its tree. Reaching it takes o
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

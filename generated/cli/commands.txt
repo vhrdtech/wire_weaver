@@ -2,7 +2,7 @@
 |---|---|
 | <span id="ww-list"></span>[`ww list`](reference/cli/devices.md#ww-list) | List connected devices implementing a WireWeaver API, without opening them |
 | <span id="ww-usb-loopback"></span>[`ww usb-loopback`](reference/cli/usb_loopback.md) | Test the link to a device: round trips, then host → device and device → host speed |
-| <span id="ww-api"></span>[`ww api`](reference/cli/api.md) | API-related tools |
+| <span id="ww-api"></span>[`ww api`](reference/cli/api.md) | Work on the source of an API crate: tree, scaffold, snapshots, checks |
 | <span id="ww-introspect"></span>[`ww introspect`](reference/cli/devices.md#ww-introspect) | Print the resource tree of the selected device's API, using its introspection data |
 | <span id="ww-call"></span>[`ww call`](reference/cli/devices.md#ww-call) | Call a method, read a property or write one, from the device's introspection data (TOOL-41) |
 | <span id="ww-explain"></span>[`ww explain`](reference/cli/explain.md) | Which bits of a buffer hold which value: every field with its bits, raw and decoded (TOOL-9) |
@@ -14,4 +14,4 @@
 | <span id="ww-elf"></span>[`ww elf`](reference/cli/files.md#ww-elf) | The ELF directory: firmware ELFs stored by build id, for counters, log and crash decoding |
 | <span id="ww-config"></span>[`ww config`](reference/cli/files.md#ww-config) | Show or save device selection in a project ww.toml |
 | <span id="ww-settings"></span>[`ww settings`](reference/cli/files.md#ww-settings) | Tools around ww_settings::Store, device flash dumps included |
-| <span id="ww-udev"></span>[`ww udev`](reference/cli/files.md#ww-udev) | Print udev rule to the stdout, run 'ww udev --help' for more information |
+| <span id="ww-udev"></span>[`ww udev`](reference/cli/files.md#ww-udev) | Print a udev rule for WireWeaver USB devices (not implemented yet, TOOL-37) |

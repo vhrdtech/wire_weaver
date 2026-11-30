@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14386,9 +14386,9 @@
 
 
 <h1 id="ww_pin_diag">ww_pin_diag<a class="headerlink" href="#ww_pin_diag" title="Permanent link">&para;</a></h1>
-<p><code>ww_pin_diag</code> gives a test raw access to a board's digital points, for bring-up, verification and production tests:
-shorts to GND, to the supply and between pins, external pull resistors, floating pins, and which pins follow an
-expander output. It is one generic trait, so one host tool tests any board that implements it.</p>
+<p><code>ww_pin_diag</code> gives a test raw access to a board's digital points, for bring-up, verification and production tests.
+Such a test finds shorts to <abbr title="ground">GND</abbr>, to the supply and between pins. It also finds external pull resistors, floating
+pins, and the pins that follow an expander output. It is one generic trait, so one host tool tests any board that implements it.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Raw access to a board&#39;s digital points, see the [crate](crate) documentation.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">#[claim(exclusive)]</span>
@@ -14430,21 +14430,22 @@ expander output. It is one generic trait, so one host tool tests any board that 
 </span><span id="__span-0-39"><a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="points">Points<a class="headerlink" href="#points" title="Permanent link">&para;</a></h2>
-<p>A <em>point</em> is anything digital the firmware lets a test touch: an <abbr title="microcontroller unit">MCU</abbr> pin, an output of a shift register, a pin of an
-I/O expander. <code>POINTS</code> lists them, each with a <code>name</code> ("GPIO2", "EX13", as on the schematic), a <code>group</code> ("mcu",
-"chain") and <code>caps</code>: whether it can be read, pulled up or down, drive low or high, and whether it has a weaker drive.
-A point's index in the list is its id in <code>set</code> and <code>read</code>, <code>Index&lt;TestPoint, u16&gt;</code> (<code>TestPoint</code> a counted marker of
-this crate, not named <code>Point</code>: that is the struct above describing one entry of <code>POINTS</code>). <code>POINTS</code> is a
-<a href="../../api/properties/#const-items"><code>const</code> item</a>;
-a server built from a table provides it as a <code>fn</code> (<code>const_model = "POINTS=fn"</code>, <code>fn pins_points(&amp;self)</code> for
-<code>pins: PinDiag</code>).</p>
-<p><code>set</code> takes a point away from its normal function until <code>release_all</code>, which gives every point back and returns the
-board to the firmware's safe state. <code>read</code> gives the level on the pad, also while the point drives: a point driving
-high that reads low is shorted to something stronger. A host sets and reads one point per call; the framer packs
-many small calls into one frame, so there are no multi-point methods.</p>
+<p>A <em>point</em> is a digital line the firmware lets a test touch: an <abbr title="microcontroller unit">MCU</abbr> pin, a shift register output or an I/O
+expander's pin. <code>POINTS</code> lists them, each with a <code>name</code>, a <code>group</code> and <code>caps</code>. A name comes from the schematic
+(<code>"GPIO2"</code>, <code>"EX13"</code>), and a group gathers points (<code>"mcu"</code>, <code>"chain"</code>). The caps say whether the point can be
+read, pulled up or down, or drive low or high, and whether it has a weaker drive.</p>
+<p>A point's index in the list is its id in <code>set</code> and <code>read</code>, an <code>Index&lt;TestPoint, u16&gt;</code>. <code>TestPoint</code> is a counted
+<a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a> of this crate. It is not named <code>Point</code>, because <code>Point</code> is the struct above that describes one entry of
+<code>POINTS</code>. <code>POINTS</code> is a <a href="../../api/properties/#const-items"><code>const</code> item</a>. A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> built from a table provides it as
+a <code>fn</code>: <code>const_model = "POINTS=fn"</code>, with <code>fn pins_points(&amp;self)</code> for <code>pins: PinDiag</code>.</p>
+<p><code>set</code> takes a point away from its normal function until <code>release_all</code>. <code>release_all</code> gives every point back and
+returns the board to the firmware's safe state. <code>read</code> gives the level on the pad, also while the point drives: a
+point driving high that reads low is shorted to something stronger. A host sets and reads one point per call. The
+<a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a> packs many small calls into one <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a>, so there are no multi-point <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>.</p>
 <h2 id="safety-stays-in-the-firmware">Safety stays in the firmware<a class="headerlink" href="#safety-stays-in-the-firmware" title="Permanent link">&para;</a></h2>
 <p>How a point is made, and what is safe to do with it, is the firmware's knowledge. A shift register output is a point
-like any other: the host asks for a level, the firmware checks its board's rules and shifts the chain, or refuses.
+like any other. The host asks for a level, and the firmware checks its board's rules and shifts the chain, or
+refuses.
 The trait carries only the outcome:</p>
 <table>
 <thead>
@@ -14472,13 +14473,15 @@ The trait carries only the outcome:</p>
 </tr>
 </tbody>
 </table>
-<p>A change of several points is several <code>set</code>s, each checked on its own. A host orders them so that each step is safe
-(turning a source off before turning another on); a step through an unsafe state is refused, never done.</p>
-<p>Drive strength and slew rate are the firmware's choice. <code>Drive::Weak</code> asks for the weakest drive the point has: a
-short-to-GND test drives high weakly and reads back, so a dead short wins and an external pull-down doesn't.</p>
+<p>A change of several points is several <code>set</code>s, each checked on its own. A host orders them so that each step is safe,
+turning a source off before turning another on. The firmware refuses a step through an unsafe state and never does
+it.</p>
+<p>Drive strength and slew rate are the firmware's choice. <code>Drive::Weak</code> asks for the weakest drive the point has. A
+short-to-<abbr title="ground">GND</abbr> test drives high weakly and reads back, so a dead short wins and an external pull-down doesn't.</p>
 <h2 id="names-as-interned-strings">Names as interned strings<a class="headerlink" href="#names-as-interned-strings" title="Permanent link">&para;</a></h2>
-<p>Names and refusal rules are <a href="#ww_interned"><code>ww_interned::Interned</code></a>: an index into the firmware's string table
-(<code>Id</code>), resolved by the host from the firmware's <abbr title="Executable and Linkable Format">ELF</abbr>, or the text itself (<code>Text</code>) from a device without a table. A
+<p>Names and refusal rules are <a href="#ww_interned"><code>ww_interned::Interned</code></a>. Such a value is either an index into the
+firmware's string table (<code>Id</code>), which the host resolves from the firmware's <abbr title="Executable and Linkable Format">ELF</abbr>, or the text itself (<code>Text</code>). A device
+without a table sends the text. A
 host that can't resolve an id shows <code>#17</code>.</p>
 <h2 id="ww_interned">ww_interned<a class="headerlink" href="#ww_interned" title="Permanent link">&para;</a></h2>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// A string sent as an index into the firmware&#39;s string table, or as text.</span>
@@ -14495,38 +14498,46 @@ host that can't resolve an id shows <code>#17</code>.</p>
 </span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="nc">Text</span><span class="p">(</span><span class="o">&amp;&#39;</span><span class="na">i</span><span class="w"> </span><span class="kt">str</span><span class="p">),</span>
 </span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Text costs flash and bytes on the wire; an id costs a byte or two. The text lives only in the firmware's <abbr title="Executable and Linkable Format">ELF</abbr>, and a
-host finds the <abbr title="Executable and Linkable Format">ELF</abbr> by the device's build id, as <code>ww counters</code> and <code>ww report</code> do. On embedded the plan is defmt's own
-table: <code>defmt::intern!</code> already places strings in the <abbr title="Executable and Linkable Format">ELF</abbr>'s <code>.defmt</code> section, and an accessor for a <code>defmt::Str</code>'s
-index is being proposed upstream. Until then a device sends <code>Text</code>.</p>
+<p>Text costs flash and bytes on the wire; an id costs a byte or two. The text lives only in the firmware's <abbr title="Executable and Linkable Format">ELF</abbr>. A host
+finds the <abbr title="Executable and Linkable Format">ELF</abbr> by the device's <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a>, as <code>ww counters</code> and <code>ww report</code> do.</p>
+<p>On embedded targets the plan is defmt's own table. <code>defmt::intern!</code> already places strings in the <abbr title="Executable and Linkable Format">ELF</abbr>'s <code>.defmt</code>
+section, and upstream defmt has a proposal for an accessor of a <code>defmt::Str</code>'s index. Until then a device sends
+<code>Text</code>.</p>
 <h2 id="what-a-host-does-with-it">What a host does with it<a class="headerlink" href="#what-a-host-does-with-it" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Pulls</strong>: read with the internal pull-up, then the pull-down (after driving the opposite level, so input latches
-  such as RP2350-E9 can't hold a stale level): external pull-up, external pull-down, or floating.</li>
-<li><strong>Shorts to GND / supply</strong>: drive high weakly and read back (low: shorted to GND), drive low and read back (high:
+<li><strong>Pulls</strong>: reading with the internal pull-up, then the pull-down, tells an external pull-up, an external pull-down
+  and a floating pin apart. Before each read the host drives the opposite level, so input latches such as RP2350-E9
+  can't hold a stale level.</li>
+<li><strong>Shorts to <abbr title="ground">GND</abbr> / supply</strong>: drive high weakly and read back (low: shorted to <abbr title="ground">GND</abbr>), drive low and read back (high:
   shorted to the supply).</li>
-<li><strong>Shorts between points</strong>: drive each point alone, low with the others pulled up, then high with the others pulled
-  down; the points that follow are shorted to it.</li>
+<li><strong>Shorts between points</strong>: the host drives each point alone, low with the others pulled up, then high with the
+  others pulled down. The points that follow are shorted to it.</li>
 <li><strong>Connectivity</strong>: drive an expander output and see which <abbr title="microcontroller unit">MCU</abbr> pins follow.</li>
 </ul>
-<p>The test pair <code>tests/pin_diag</code> runs these against a mock board with a shorted pair, an external pull-up, an
-input-only pin, two interlocked shift register outputs and a pin held by a function.</p>
+<p>The test pair <code>tests/pin_diag</code> runs these against a mock board. The board has a shorted pair, an external pull-up,
+an input-only pin, two interlocked shift register outputs and a pin held by a function.</p>
 <h2 id="ww-pins-the-tests-on-any-device"><code>ww pins</code>: the tests on any device<a class="headerlink" href="#ww-pins-the-tests-on-any-device" title="Permanent link">&para;</a></h2>
-<p><code>ww pins test</code> does all of the above on any device serving <code>PinDiag</code>, found through its introspection data wherever
-the API has it, so a board needs no test code of its own on the host:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>$ ww pins list
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>$ ww pins test GPIO0,GPIO5,P8,GPIO2..=GPIO7,&#39;chain.*&#39;
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>$ ww pins test --plan b200a.toml
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>$ ww pins test GPIO0..=GPIO9 --save b200a.toml
+<p><code>ww pins test</code> does all of the above on any device serving <code>PinDiag</code>. It finds the trait through the device's
+<a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data, wherever the API has it. A board therefore needs no test code of its own on the host:</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="gp">$ </span><span class="nf">ww</span><span class="w"> </span><span class="nt">pins</span><span class="w"> </span><span class="nt">list</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="gp">$ </span><span class="nf">ww</span><span class="w"> </span><span class="nt">pins</span><span class="w"> </span><span class="nt">test</span><span class="w"> </span>GPIO0,GPIO5,P8,GPIO2..<span class="o">=</span>GPIO7,<span class="s1">&#39;chain.*&#39;</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="gp">$ </span><span class="nf">ww</span><span class="w"> </span><span class="nt">pins</span><span class="w"> </span><span class="nt">test</span><span class="w"> </span><span class="na">--plan</span><span class="w"> </span>b200a.toml
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="gp">$ </span><span class="nf">ww</span><span class="w"> </span><span class="nt">pins</span><span class="w"> </span><span class="nt">test</span><span class="w"> </span>GPIO0..<span class="o">=</span>GPIO9<span class="w"> </span><span class="na">--save</span><span class="w"> </span>b200a.toml
 </span></code></pre></div>
-<p>Each point is tested only with what its caps allow; what can't be checked says <em>not checked</em>, a refusal says
-<em>refused</em> with the device's reason, and neither stops the run. <code>release_all</code> ends every run, also on Ctrl-C and
-errors. A plan file adds expectations per point (<code>expect = "pull_up"</code>), narrower <code>allow</code> lists, and the points that
-are one net on the board; <code>--save</code> writes what a good board shows into it. The options, the selection syntax and the
-plan format: <a href="../cli_pins/"><code>ww pins</code></a>.</p>
-<p>The tests are a library, <code>ww_pin_probe</code>, so a test bench uses them without the CLI: <code>probe::run</code> over anything
-implementing its <code>Pins</code> trait (<code>device::DevicePins</code> for a connected device, <code>mock::MockBoard</code> for tests), with
-<code>select::select</code> for the point list and <code>plan::Plan</code> / <code>plan::save</code> for plan files.</p>
+<p><code>ww pins test</code> tests each point only with what its caps allow. What it can't check shows as <em>not checked</em>, and a
+refusal shows as <em>refused</em> with the device's reason. Neither stops the run. <code>release_all</code> ends every run, also on
+Ctrl-C and errors.</p>
+<p>A plan file adds expectations per point (<code>expect = "pull_up"</code>), narrower <code>allow</code> lists, and the points that are one
+net on the board. <code>--save</code> writes what a good board shows into it. <a href="../cli_pins/"><code>ww pins</code></a> describes the options,
+the selection syntax and the plan format.</p>
+<p>The tests are a library, <code>ww_pin_probe</code>, so a test bench uses them without the CLI:</p>
+<ul>
+<li><code>probe::run</code> runs them over anything implementing its <code>Pins</code> trait: <code>device::DevicePins</code> for a connected device,
+  <code>mock::MockBoard</code> for tests;</li>
+<li><code>select::select</code> picks the point list;</li>
+<li><code>plan::Plan</code> and <code>plan::save</code> hold and write plan files.</li>
+</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div></div>
 
 
 
@@ -14619,7 +14630,7 @@ implementing its <code>Pins</code> trait (<code>device::DevicePins</code> for a 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

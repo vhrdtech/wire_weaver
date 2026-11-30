@@ -7096,7 +7096,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12457,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14350,13 +14350,13 @@
 
 
 <h1 id="observing-elements-of-an-array">Observing elements of an array<a class="headerlink" href="#observing-elements-of-an-array" title="Permanent link">&para;</a></h1>
-<p>A trait level can sit under a resource <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>: a media box has browser slots, and players that come and go, each
-with its own playback state. Each element of such an array is a level of its own, with its own path, modes, budget
-and updates. A host that observes player 9 gets the updates of player 9 only, however many other players other
+<p>A <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a> can sit under a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>. For example, a media box has browser slots, and players that
+come and go, each with its own playback state. Each element of such an array is a level of its own, with its own path, modes, budget
+and updates. A host that <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> player 9 gets the updates of player 9 only, however many other players other
 hosts observe. This chapter shows how a host observes an element, how the device marks and ends one, and what each
 element costs the device.</p>
-<p>The chapter's API comes from the test crate <code>observe_arrays_api</code> in <a aria-describedby="vz-card-file-tests-observe-arrays-api-src-lib-rs-1032b2" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-observe-arrays-api-src-lib-rs-1032b2" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/observe_arrays_api/src/lib.rs"><code>tests/observe_arrays_api/src/lib.rs</code></a>, and
-its device and host from <a aria-describedby="vz-card-file-tests-observe-arrays-src-lib-rs-296e5d" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-observe-arrays-src-lib-rs-296e5d" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/observe_arrays/src/lib.rs"><code>tests/observe_arrays/src/lib.rs</code></a>. The API is shaped like a media box's control API:</p>
+<p>The chapter's API comes from the test crate <code>observe_arrays_api</code> in <a aria-describedby="vz-card-file-tests-observe-arrays-api-src-lib-rs-1032b2" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-observe-arrays-api-src-lib-rs-1032b2" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/observe_arrays_api/src/lib.rs"><code>tests/observe_arrays_api/src/lib.rs</code></a>, and
+its device and host from <a aria-describedby="vz-card-file-tests-observe-arrays-src-lib-rs-296e5d" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-observe-arrays-src-lib-rs-296e5d" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/observe_arrays/src/lib.rs"><code>tests/observe_arrays/src/lib.rs</code></a>. The API is shaped like a media box's control API:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[effect(edit)]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Arrays</span><span class="w"> </span><span class="p">{</span>
@@ -14404,9 +14404,9 @@ its device and host from <a aria-describedby="vz-card-file-tests-observe-arrays-
 <p><code>Playback</code> is reached through two arrays: <code>browsers[n].playback</code> and <code>media.players[n].playback</code>. Each path is a
 level of its own.</p>
 <h2 id="on-the-host">On the host<a class="headerlink" href="#on-the-host" title="Permanent link">&para;</a></h2>
-<p>Nothing is new on the host. An element's client has <code>observe(cfg)</code> and <code>observe_&lt;name&gt;(mode)</code>, as every level has
-in <a href="../observe_levels/">Observing a whole level</a>. The test observes the titles of players 5 and 9, removes player 5,
-and checks what each observer gets:</p>
+<p>Nothing is new on the host. An element's <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> has <code>observe(cfg)</code> and <code>observe_&lt;name&gt;(mode)</code>, as every level has
+in <a href="../observe_levels/">Observing a whole level</a>. The test <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> the titles of players 5 and 9, removes player 5,
+and checks what each <a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observer</a> gets:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">five</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="p">.</span><span class="n">client</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="p">.</span><span class="nf">media</span><span class="p">()</span>
@@ -14437,47 +14437,48 @@ and checks what each observer gets:</p>
 fails with <code>StreamError::Closed</code>, and <code>configure</code> fails too. Observing the same index later starts anew, once the
 device lists the index as valid again.</p>
 <h2 id="on-the-device">On the device<a class="headerlink" href="#on-the-device" title="Permanent link">&para;</a></h2>
-<p><code>mark_changed_&lt;name&gt;</code> of a property under an array takes the indices on the way to its level, as its handlers get
+<p><code>mark_changed_&lt;name&gt;</code> of a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> under an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> takes the indices on the way to its level, as its <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> get
 them. Setting a player's title marks that player's <code>title</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_media_players_playback_title</span><span class="p">(</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="n">ww_client_server</span><span class="p">::</span><span class="nf">resource_path</span><span class="p">([</span><span class="n">player</span><span class="p">]),</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="p">);</span>
 </span></code></pre></div>
 <p>A host's write marks the element it wrote, as for a level that is not in an array.</p>
-<p>When an element is removed, <code>element_removed_&lt;array&gt;(indices)</code> ends what hosts observe of it and of every level under
+<p>When an element is removed, <code>element_removed_&lt;array&gt;(indices)</code> ends what hosts <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> of it and of every level under
 it. Removing player 5 ends <code>media.players[5].playback</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="bp">self</span><span class="p">.</span><span class="nf">element_removed_media_players</span><span class="p">(</span><span class="n">ww_client_server</span><span class="p">::</span><span class="nf">resource_path</span><span class="p">([</span><span class="n">player</span><span class="p">]));</span>
 </span></code></pre></div>
-<p>The next <code>poll_properties</code> tells every host that observed it with a <code>Close</code> event at the level's path, and frees its
+<p>The next <code>poll_properties</code> tells every host that observed it with a <code>Close</code> <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> at the level's path, and frees its
 table.</p>
 <h2 id="tables-per-element">Tables per element<a class="headerlink" href="#tables-per-element" title="Permanent link">&para;</a></h2>
-<p>The device can't keep a table for every index an array might have. Instead it keeps a fixed number of element tables
+<p>The device can't keep a table for every index an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> might have. Instead it keeps a fixed number of element tables
 per level, set with <code>observe_elements</code> in its <code>ww_codegen!</code> call:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// two elements of a level observed at a time</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">observe_elements</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
 </span></code></pre></div>
 <p>That is how many elements of the level hosts may observe at the same time, whatever their indices; the array's
-length doesn't matter. Without the argument, a level has 4 tables. When an observe request comes, the device first
-checks the element's indices with the array's <code>valid_indices</code> handler, and refuses an invalid one with <code>BadIndex</code>.
-The element then takes the table that already observes it, or a free one. With every table in use for other
+length doesn't matter. Without the argument, a level has 4 tables.</p>
+<p>When an observe <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> comes, the device first
+checks the element's indices with the array's <code>valid_indices</code> <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>, and refuses an invalid one with <code>BadIndex</code>.
+The element then takes the table that already <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> it, or a free one. With every table in use for other
 elements, the request fails with <code>OperationNotSupported</code>. A request that turns everything off, or the last host
-observer going away, frees the table.</p>
+<a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observer</a> going away, frees the table.</p>
 <p>Each element table counts as a level of its own in <code>poll_properties</code>, with its own budget. An update carries the
 element's path, <code>[0, 2, 2]</code> for <code>browsers[2].playback</code>.</p>
 <h2 id="what-is-not-there-yet">What is not there yet<a class="headerlink" href="#what-is-not-there-yet" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Every sample of a <code>+batched</code> property under an array (API-64): <code>Samples</code> mode there is refused with
+<li>Every sample of a <code>+batched</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> under an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> (API-64): <code>Samples</code> mode there is refused with
   <code>ModeNotSupported</code>.</li>
-<li>Marks through <code>ObserveSignal</code> for elements (SRV-59): mark an element's property through the server.</li>
+<li>Marks through <code>ObserveSignal</code> for elements (SRV-59): mark an element's property through the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>.</li>
 </ul>
-<p>The dynamic client reaches an element by name and index too:
+<p>The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> reaches an element by name and index too:
 <code>DynResource::root(bundle).child("media")?.child("players")?.index(9)?.child("playback")?.observe(..)</code>.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../every_sample/">Every sample</a>: every value a device takes, in batches.</li>
-<li><a href="../../api/arrays/">Arrays</a>: resource arrays and their valid indices.</li>
+<li><a href="../every_sample/">Every sample</a>: every value a device takes, in <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batches</a>.</li>
+<li><a href="../../api/arrays/">Arrays</a>: <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">arrays</a> and their valid indices.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-observe-arrays-api-src-lib-rs-1032b2" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/observe_arrays_api/src/lib.rs">tests/observe_arrays_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the tests of observed properties under resource arrays (API-63), shaped like a media box&#39;s control API:</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-observe-arrays-api-src-lib-rs-1032b2" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/observe_arrays_api/src/lib.rs">tests/observe_arrays_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the tests of observed properties under resource arrays (API-63), shaped like a media box&#39;s control API:</span>
 <span class="sd">//! a fixed set of browser slots, players that come and go, and one `Playback` trait reached through both arrays.</span>
 <span class="sd">//! Next to them a flat level, observed as before.</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
@@ -14493,7 +14494,7 @@ element's path, <code>[0, 2, 2]</code> for <code>browsers[2].playback</code>.</p
 <span class="w">    </span><span class="sd">/// Device side changes, as the device&#39;s own events would make them</span>
 <span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_browser_state</span><span class="p">(</span><span class="n">slot</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">state</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">);</span>
 <span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_title</span><span class="p">(</span><span class="n">player</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">title</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">&#39;</span><span class="na">i</span><span class="w"> </span><span class="kt">str</span><span class="p">);</span>
-</code></pre></div></div><div class="vz-card-more">34 more lines in the source</div><div class="vz-card-where">tests/observe_arrays_api/src/lib.rs:1-50</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/observe_arrays_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-observe-arrays-src-lib-rs-296e5d" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/observe_arrays/src/lib.rs">tests/observe_arrays/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Observed properties under resource arrays (API-63), end to end: the generated server with an element table per</span>
+</code></pre></div></div><div class="vz-card-more">34 more lines in the source</div><div class="vz-card-where">tests/observe_arrays_api/src/lib.rs:1-50</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/observe_arrays_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-observe-arrays-src-lib-rs-296e5d" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/observe_arrays/src/lib.rs">tests/observe_arrays/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Observed properties under resource arrays (API-63), end to end: the generated server with an element table per</span>
 <span class="sd">//! observed element, polled every millisecond with a clock that moves one millisecond per poll, and the generated</span>
 <span class="sd">//! client through the real host event loop (`tests_common`). Each element is observed by its own path and gets its</span>
 <span class="sd">//! own updates; a removed element ends its observers.</span>
@@ -14509,7 +14510,7 @@ element's path, <code>[0, 2, 2]</code> for <code>browsers[2].playback</code>.</p
 
 <span class="w">    </span><span class="k">mod</span><span class="w"> </span><span class="nn">server</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="k">use</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">637 more lines in the source</div><div class="vz-card-where">tests/observe_arrays/src/lib.rs:1-653</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/observe_arrays/src/lib.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">637 more lines in the source</div><div class="vz-card-where">tests/observe_arrays/src/lib.rs:1-653</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/observe_arrays/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div></div>
 
 
 
@@ -14602,7 +14603,7 @@ element's path, <code>[0, 2, 2]</code> for <code>browsers[2].playback</code>.</p
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

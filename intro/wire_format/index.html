@@ -7076,7 +7076,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12425,7 +12425,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14213,14 +14213,14 @@
 
 
 <h1 id="why-a-wire-format-of-its-own">Why a wire format of its own<a class="headerlink" href="#why-a-wire-format-of-its-own" title="Permanent link">&para;</a></h1>
-<p>Every request, reply and stream item in WireWeaver is encoded in <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a>, a wire format written for it. This
-chapter says what a device API needs from a wire format, how ShrinkWrap provides it, and how its sizes compare with
-eight other formats on the same messages.</p>
+<p>Every <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>, reply and <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item in WireWeaver is encoded in <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a>, a <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> written for it. This
+chapter says what a device API needs from a wire format and how ShrinkWrap provides it. It then compares the sizes
+of ShrinkWrap with eight other formats on the same messages.</p>
 <h2 id="what-a-device-api-needs">What a device API needs<a class="headerlink" href="#what-a-device-api-needs" title="Permanent link">&para;</a></h2>
 <p>A firmware on a small microcontroller reads and writes every message, often in a few kilobytes of RAM and without
-an allocator. The link to the host is often slow or has small packets: a full-speed USB packet holds 64 bytes, and a
-<abbr title="Controller Area Network">CAN</abbr> frame 8 or 64. The firmware and the host are also updated at different times, so each side meets messages
-written by an older or a newer version of the other.</p>
+an allocator. The link to the host is often slow or has small packets. A full-speed USB packet holds 64 bytes, and a
+<abbr title="Controller Area Network">CAN</abbr> <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a> holds 8 or 64 bytes. The firmware and the host are also updated at different times. Each side therefore
+meets messages written by an older or a newer version of the other.</p>
 <p>So the format must do four things at once:</p>
 <ul>
 <li><strong>Work without an allocator,</strong> also for strings, lists and nested types, for both reading and writing.</li>
@@ -14241,7 +14241,7 @@ written by an older or a newer version of the other.</p>
 <tbody>
 <tr>
 <td>Field names in the data</td>
-<td>JSON, CBOR, MessagePack with names</td>
+<td>JSON, <abbr title="Concise Binary Object Representation">CBOR</abbr>, MessagePack with names</td>
 <td>Size: every message carries its names.</td>
 </tr>
 <tr>
@@ -14262,23 +14262,29 @@ written by an older or a newer version of the other.</p>
 </tbody>
 </table>
 <h2 id="how-shrinkwrap-stays-small">How ShrinkWrap stays small<a class="headerlink" href="#how-shrinkwrap-stays-small" title="Permanent link">&para;</a></h2>
-<p>ShrinkWrap is small for three reasons:</p>
+<p><a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> is small for three reasons:</p>
 <ul>
 <li><strong>Bits are packed.</strong> A <code>bool</code> takes one bit, a 3-bit number three bits, and an enum with four variants can take
   two bits. Byte-sized values, such as a <code>u8</code>, an <code>f32</code> or a string, start on a fresh byte, and the unused bits before
   them stay zero. A later version of a type can put a new <code>bool</code> or an <code>Option</code> flag into those bits, and old data then
   reads as <code>false</code> or <code>None</code>.</li>
-<li><strong>Lengths go to the back.</strong> A string, a list or a nested type needs its length stored somewhere. Most formats write
+<li>
+<p><strong>Lengths go to the back.</strong> A string, a list or a nested type needs its length stored somewhere. Most formats write
   it in front of the value, so the writer must know the size before it writes the value. ShrinkWrap writes the value
-  first and keeps its length in a slot at the back of the buffer. When writing ends, the lengths follow the values as
-  variable-length numbers made of 4-bit nibbles. Each nibble holds three bits of the length and one bit that says
-  whether another nibble follows. Writing stays a single pass without copying. The reader takes the lengths from the end while it walks the data from the front.</li>
-<li><strong>Nothing extra by default, less if you ask.</strong> No field names and no type tags are stored: the reader knows the
+  first and keeps its length in a slot at the back of the buffer.</p>
+<p>When writing ends, the lengths follow the values as variable-length numbers made of 4-bit nibbles. Each nibble
+holds three bits of the length and one bit that says whether another nibble follows. Writing stays a single pass
+without copying. The reader takes the lengths from the end while it walks the data from the front.</p>
+</li>
+<li>
+<p><strong>Nothing extra by default, less if you ask.</strong> No field names and no type tags are stored: the reader knows the
   type. A struct is <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> by default, so a nested struct stores its size in bytes as one such length. A
-  struct of up to 7 bytes costs one nibble, up to 63 bytes two, up to 511 bytes three and up to 4095 bytes four, and
-  each further nibble covers eight times as much. A struct at the top of a message costs nothing, because the end of
-  the buffer marks its end. A type that will never change can say so, and then it costs exactly its fields. Layout directives go further, field by
-  field: a number written in 12 bits, a variable-length integer, or a struct that stores only the fields that are set.</li>
+  struct of up to 7 bytes costs one nibble, and one of up to 63 bytes costs two. Each further nibble covers eight
+  times as much.</p>
+<p>A struct at the top of a message costs nothing, because the end of the buffer marks its end. A type that will
+never change can say so, and then it costs exactly its fields. Layout directives go further, field by field. They
+can write a number in 12 bits, write a variable-length integer, or store only the fields of a struct that are set.</p>
+</li>
 </ul>
 <p>The figure shows the second reason. Values grow from the front of the buffer and lengths from its back, so
 neither waits for the other:</p>
@@ -14332,14 +14338,14 @@ lengths follow the values as nibbles, and the free space between them is not sen
 </figure>
 
 <h2 id="sizes-compared">Sizes compared<a class="headerlink" href="#sizes-compared" title="Permanent link">&para;</a></h2>
-<p>The <code>compare_wire_formats</code> example encodes eight messages in ShrinkWrap and in eight other pure-Rust formats:</p>
+<p>The <code>compare_wire_formats</code> example encodes eight messages in <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> and in eight other pure-Rust formats:</p>
 <ul>
 <li>postcard and wincode, positional formats;</li>
-<li>MessagePack, JSON and CBOR, which can carry field names;</li>
+<li>MessagePack, JSON and <abbr title="Concise Binary Object Representation">CBOR</abbr>, which can carry field names;</li>
 <li>protobuf and FlatBuffers, which have schemas;</li>
-<li>ASN.1 UPER, the Unaligned Packed Encoding Rules of ASN.1, which packs bits as ShrinkWrap does.</li>
+<li>ASN.1 <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr>, which packs bits as ShrinkWrap does.</li>
 </ul>
-<p>The messages range from a call header made of small enums and flags to a firmware chunk that is mostly a 256-byte
+<p>The messages range from a call header made of small enums and flags to a firmware <a aria-describedby="vz-card-term-image-chunk-721916" class="vz-ref vz-term" data-vz-card="vz-card-term-image-chunk-721916" href="/glossary/#term-image-chunk">chunk</a> that is mostly a 256-byte
 blob. Each format uses the settings that a project which cares about size would pick.</p>
 <p>The chart sums each format up in one number: its size divided by the smallest encoding of the same message,
 averaged over the eight messages. A format that is always the smallest scores 1.00. The colour says how the format
@@ -14419,21 +14425,22 @@ is built for access to any field without decoding the rest, and its offsets and 
 <p>The chart comes from the example's output and is checked against it, so it can't drift from the code. Sizes depend
 on the messages and their values, so measure your own: the messages are plain Rust types in
 <code>examples/compare_wire_formats/src/msgs/</code>.</p>
-<h2 id="shrinkwrap-and-asn1-uper">ShrinkWrap and ASN.1 UPER<a class="headerlink" href="#shrinkwrap-and-asn1-uper" title="Permanent link">&para;</a></h2>
-<p>ASN.1 UPER (extensible) scores 1.09, ShrinkWrap (plain) 1.29, and both let a later revision add fields. That
-comparison is not like with like. The ASN.1 types declare the value range of each number and the size of each
-list, and the tuned ShrinkWrap types declare the same with layout directives. ShrinkWrap (tuned) scores 1.00, and it
-is smaller than or as small as ASN.1 UPER on every message. The plain types declare no ranges at all.</p>
+<h2 id="shrinkwrap-and-asn1-uper">ShrinkWrap and ASN.1 <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr><a class="headerlink" href="#shrinkwrap-and-asn1-uper" title="Permanent link">&para;</a></h2>
+<p>ASN.1 <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr> (extensible) scores 1.09, <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> (plain) 1.29, and both let a later revision add fields. That
+comparison is not like with like. The ASN.1 types declare each number's value range and each list's size, as the
+tuned ShrinkWrap types do with layout directives. ShrinkWrap (tuned) scores 1.00, and it
+is smaller than or as small as ASN.1 <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr> on every message. The plain types declare no ranges at all.</p>
 <p>An extension marker, <code>...</code> in an ASN.1 type, reserves room for fields that a later revision appends. An old decoder
-skips the added fields, and a new decoder reads old data with the added fields absent. An evolvable ShrinkWrap
-struct gives the same two guarantees: an old reader skips appended fields, and a new reader takes their default
-values from old data. The two formats differ in which types can grow, when the cost is paid and how the data is
+skips the added fields, and a new decoder reads old data with the added fields absent. An <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> ShrinkWrap
+struct gives the same two guarantees. An old reader skips appended fields, and a new reader takes their default
+values from old data.</p>
+<p>The two formats differ in which types can grow, when the cost is paid and how the data is
 read:</p>
 <table>
 <thead>
 <tr>
 <th></th>
-<th>ASN.1 UPER</th>
+<th>ASN.1 <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr></th>
 <th>ShrinkWrap</th>
 </tr>
 </thead>
@@ -14465,21 +14472,21 @@ read:</p>
 </tr>
 </tbody>
 </table>
-<p>So ASN.1 UPER pays for evolution later and ShrinkWrap pays up front. A UPER message is cheapest while its type has
+<p>So ASN.1 <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr> pays for evolution later and ShrinkWrap pays up front. A <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr> message is cheapest while its type has
 never changed, and it grows by more than its new fields once they appear. A ShrinkWrap message pays a nibble per
 nested type from the start, and added fields cost only their own bits.</p>
-<p>The benchmark flatters ASN.1 UPER a little. Its extensible row puts the marker on the message only, so the
+<p>The benchmark flatters ASN.1 <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr> a little. Its extensible row puts the marker on the message only, so the
 enumerations, choices and nested types inside it can never grow. ShrinkWrap (plain) lets every nested type and enum
 grow. A marker on each of those types would add a bit each to the ASN.1 sizes.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
+<li><a href="../reading/">How to read this book</a>, the next chapter, explains the parts and <a aria-describedby="vz-card-term-reading-level-223116" class="vz-ref vz-term" data-vz-card="vz-card-term-reading-level-223116" href="/glossary/#term-reading-level">reading levels</a> of the book.</li>
+<li><a href="../../basic/types_on_the_wire/">Your types on the wire</a> starts the Basic part: it puts your first struct into
+  <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> bytes and reads them bit by bit.</li>
 <li><a href="../../examples/wire_sizes/">Wire sizes compared</a> in the Reference lists every message, every format's setting and
   the bytes of each encoding.</li>
-<li><a href="../../basic/types_on_the_wire/">Your types on the wire</a> starts the Basic part: it puts your first struct into
-  ShrinkWrap bytes and reads them bit by bit.</li>
-<li><a href="../reading/">How to read this book</a> explains the parts and reading levels of the book.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-image-chunk-721916" role="tooltip"><strong>image chunk</strong>: The fixed-size unit of a firmware image that one plan step of an update plan reads or writes.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-reading-level-223116" role="tooltip"><strong>reading level</strong>: How much a page assumes: Basic, Advanced or Nomicon, shown by the badge above its title.</div></div>
 
 
 
@@ -14572,7 +14579,7 @@ grow. A marker on each of those types would add a bit each to the ASN.1 sizes.</
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -9036,6 +9036,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Cost per byte
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
       </span>
     </span>
   </a>
@@ -12446,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14179,6 +14190,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14324,28 +14346,36 @@
 
 
 <h1 id="being-an-i2c-or-spi-slave">Being an <abbr title="Inter-Integrated Circuit bus">I2C</abbr> or <abbr title="Serial Peripheral Interface">SPI</abbr> slave<a class="headerlink" href="#being-an-i2c-or-spi-slave" title="Permanent link">&para;</a></h1>
-<p>A device that implements the <code>slave</code> group of <a href="../ww_i2c/#slave-mode"><code>ww_i2c</code></a> or
-<a href="../ww_spi/#slave-mode"><code>ww_spi</code></a> stands in for a chip on another master's bus. What it answers, when
-a host update takes effect, what happens when the host is too slow and what each event says is fixed by the API;
-the <code>ww_bus_slave</code> crate does all of it, so a firmware only wires its peripheral's interrupts to it. It is <code>no_std</code>,
-sans-IO and needs no allocator.</p>
+<p>A device that implements the <code>slave</code> group of <a href="../ww_i2c/#slave-mode"><code>ww_i2c</code></a> or <a href="../ww_spi/#slave-mode"><code>ww_spi</code></a>
+stands in for a chip on another master's bus. The API fixes what the device answers and when a <strong>host update</strong>, a write
+of the host into the register map, applies. It also fixes what happens when the host is too slow and what each
+<a aria-describedby="vz-card-term-slave-event-1f6f13" class="vz-ref vz-term" data-vz-card="vz-card-term-slave-event-1f6f13" href="/glossary/#term-slave-event">slave event</a> says. The <code>ww_bus_slave</code> crate does all of it, so a firmware only wires its peripheral's interrupts to
+it. The crate is <code>no_std</code> and sans-<abbr title="input and output">IO</abbr>, and it needs no allocator.</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_bus_slave</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.5&quot;</span>
 </span></code></pre></div>
-<p>The examples come from the benchmark firmware <code>qemu-bus-slave</code> in <code>examples_mcu/mcu_qemu</code>. It runs on a simulated Cortex-M3 and counts the instructions that each hook takes. Run it from a checkout of the <code>ww_stdlib</code> repository with the recipes of that directory.</p>
+<p>The examples come from the benchmark firmware <code>qemu-bus-slave</code> in <code>examples_mcu/mcu_qemu</code>. It runs on a simulated
+Cortex-M3 and counts the instructions that each hook takes. Run it from a checkout of the <code>ww_stdlib</code> repository with
+the recipes of that directory.</p>
 <h2 id="two-sides">Two sides<a class="headerlink" href="#two-sides" title="Permanent link">&para;</a></h2>
-<p><code>I2cSlave</code> and <code>SpiSlave</code> are plain structs with <code>&amp;mut self</code> methods of two kinds:</p>
+<p><code>I2cSlave</code> and <code>SpiSlave</code> are plain structs whose <code>&amp;mut self</code> functions come in two kinds:</p>
 <ul>
-<li><strong>Interrupt side</strong>, called per byte from the peripheral's interrupt handler: an address matched, a byte came, a
-  byte is wanted, a stop; CS edges for <abbr title="Serial Peripheral Interface">SPI</abbr>.</li>
-<li><strong>Task side</strong>, called from the API handlers: <code>configure</code> when the <code>slave_events</code> / <code>slave_frames</code> stream opens,
-  <code>disable</code> when it closes, <code>map_write</code> / <code>map_read</code>, <code>push_answer</code> for each item of the <code>slave_answers</code> sink
-  (<code>free_answer_slots</code> is how many credits it may give), <code>clear_answers</code>, and <code>peek_event</code> / <code>pop_event</code> /
-  <code>take_dropped</code> to move events into the counted stream.</li>
+<li><strong>Interrupt side</strong>: the peripheral's interrupt routine calls these for every byte. They report an address match, a
+  received byte, a byte the master wants and a stop, and for <abbr title="Serial Peripheral Interface">SPI</abbr> the <abbr title="chip select">CS</abbr> edges.</li>
+<li><strong>Task side</strong>: the API <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> call these.<ul>
+<li><code>configure</code> when the <code>slave_events</code> or <code>slave_frames</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> opens, and <code>disable</code> when it closes.</li>
+<li><code>map_write</code> and <code>map_read</code>.</li>
+<li><code>push_answer</code> for each item of the <code>slave_answers</code> <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>. <code>free_answer_slots</code> says how many credits the sink
+  may give.</li>
+<li><code>clear_answers</code>.</li>
+<li><code>peek_event</code>, <code>pop_event</code> and <code>take_dropped</code>, which move <a aria-describedby="vz-card-term-slave-event-1f6f13" class="vz-ref vz-term" data-vz-card="vz-card-term-slave-event-1f6f13" href="/glossary/#term-slave-event">slave events</a> into the <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a>.</li>
 </ul>
-<p>The firmware decides how the two share the engine, usually a critical-section mutex in a <code>static</code>. <code>new</code> is a
-<code>const fn</code>, so the engine (map, queue and event ring, a few KB) is built in place in that <code>static</code> and never
-passes through the stack. The benchmark keeps four engines this way, with the sizes as const parameters:</p>
+</li>
+</ul>
+<p>The firmware decides how the two sides share the engine, usually through a critical-section mutex in a <code>static</code>. <code>new</code>
+is a <code>const fn</code>. The engine holds the register map, the answer queue and the ring of slave events, a few kilobytes in
+all. It is built in place in that <code>static</code> and never passes through the stack. The benchmark keeps four engines this
+way, with the sizes as const parameters:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">type</span><span class="w"> </span><span class="nc">I2c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">I2cSlave</span><span class="o">&lt;</span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">type</span><span class="w"> </span><span class="nc">Spi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">SpiSlave</span><span class="o">&lt;</span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
@@ -14354,14 +14384,19 @@ passes through the stack. The benchmark keeps four engines this way, with the si
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="k">static</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="no">SPI_REGS</span><span class="p">:</span><span class="w"> </span><span class="nc">Spi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Spi</span><span class="p">::</span><span class="nf">new</span><span class="p">();</span>
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="k">static</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="no">SPI_QUEUE</span><span class="p">:</span><span class="w"> </span><span class="nc">Spi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Spi</span><span class="p">::</span><span class="nf">new</span><span class="p">();</span>
 </span></code></pre></div>
-<p>A firmware that shares an engine between an interrupt and a task wraps the <code>static</code> in a critical-section mutex.</p>
-<p>The const parameters are the sizes: register map bytes, room for staged host updates (each takes 6 bytes more than
-its data), answer slots and their length, events and the bytes kept per event. They are what the device reports in
-<code>I2cSlaveCapabilities</code> / <code>SpiSlaveCapabilities</code> (<code>map_len</code>, <code>queue_len</code>), together with what the peripheral can do
-(the stretch limit, <code>Nack</code>, 10-bit addresses, the clock).</p>
-<p>Times are <code>u32</code> microseconds of the device clock, wrapping, the unit the events carry.</p>
+<p>The const parameters set the sizes:</p>
+<ul>
+<li>the bytes of the register map;</li>
+<li>the room for staged host updates, where each update takes 6 bytes more than its data;</li>
+<li>the number of answer slots and their length;</li>
+<li>the number of slave events and the bytes kept for each.</li>
+</ul>
+<p>The device reports these sizes in <code>I2cSlaveCapabilities</code> or <code>SpiSlaveCapabilities</code> (<code>map_len</code>, <code>queue_len</code>). The
+capabilities also carry what the peripheral can do: the stretch limit, <code>Nack</code>, 10-bit addresses and the clock.</p>
+<p>Times are <code>u32</code> microseconds of the device clock, and they wrap around. Slave events carry times in the same unit.</p>
 <h2 id="i2c"><abbr title="Inter-Integrated Circuit bus">I2C</abbr><a class="headerlink" href="#i2c" title="Permanent link">&para;</a></h2>
-<p>The benchmark configures an engine as an EEPROM-like register map at address <code>0x50</code>, with a one-byte register pointer, 256 bytes and a page size of 16:</p>
+<p>The benchmark configures an engine as an <abbr title="electrically erasable programmable read-only memory">EEPROM</abbr>-like register map at address <code>0x50</code>, with a one-byte register pointer,
+256 bytes and a page size of 16:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">i2c_regs</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">configure</span><span class="p">(</span><span class="o">&amp;</span><span class="nc">I2cSlaveConfig</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">        </span><span class="n">addr</span><span class="p">,</span>
@@ -14409,20 +14444,22 @@ its data), answer slots and their length, events and the bytes kept per event. T
 </tr>
 </tbody>
 </table>
-<p><code>write</code> and <code>read</code> see the direction themselves when a peripheral reports no address match (DW_apb_i2c on the
-RP2040/RP2350 reports bytes, <code>RD_REQ</code> and <code>STOP_DET</code>): a byte of the other direction ends the transfer going on as a
-repeated start.</p>
+<p><code>write</code> and <code>read</code> see the direction themselves when a peripheral reports no address match. The DW_apb_i2c of the RP2040
+and RP2350, for example, reports only bytes, <code>RD_REQ</code> and <code>STOP_DET</code>. A byte of the other direction then ends the
+transfer in progress as a repeated start.</p>
 <ul>
-<li><strong>Stretching.</strong> With <code>I2cSlaveUnderrun::Stretch</code>, <code>read</code> answers <code>Stretch</code> when no answer is queued and records
-  <code>I2cSlaveEvent::ReadWaiting</code> for the task to send at once. The firmware leaves the <abbr title="transmit">TX</abbr> register empty (DW_apb_i2c
-  and STM32 hold SCL low on their own meanwhile), arms a timer for <code>stretch_deadline()</code>, and calls <code>resume(now)</code> when
-  it fires and after each <code>push_answer</code>: it gives the byte to send once the answer is there or the limit passed.</li>
-<li><strong><code>Nack</code>.</strong> <code>acks_address()</code> says whether the address should be acknowledged now. A peripheral that acknowledges by
-  itself has its slave address enabled by it after <code>configure</code>, <code>push_answer</code> and <code>stop</code>.</li>
-<li><strong>A <abbr title="transmit">TX</abbr> <abbr title="first in, first out">FIFO</abbr> loaded ahead.</strong> Bytes <code>read</code> gave that the master didn't clock out (it NACKed earlier) are taken back
-  with <code>unsent(n)</code> before <code>stop</code>, so the register pointer and the answer stay where the master left them.</li>
-<li><strong>Host updates</strong> of the map made during a transaction wait for its stop (<code>map_write</code> stages them; <code>Busy</code> when the
-  staging room is full: try again once <code>is_idle()</code>), so a master never reads half of a multi-byte value.</li>
+<li><strong>Stretching.</strong> With <code>I2cSlaveUnderrun::Stretch</code>, <code>read</code> answers <code>Stretch</code> when no answer is queued. It also records
+  <code>I2cSlaveEvent::ReadWaiting</code>, which the task sends at once. The firmware leaves the <abbr title="transmit">TX</abbr> register empty and arms a timer
+  for <code>stretch_deadline()</code>; the DW_apb_i2c and STM32 peripherals hold <abbr title="serial clock line of I2C">SCL</abbr> low on their own meanwhile. It calls
+  <code>resume(now)</code> when the timer fires and after each <code>push_answer</code>. <code>resume</code> gives the byte to send once the answer is
+  there or the limit has passed.</li>
+<li><strong><code>Nack</code>.</strong> <code>acks_address()</code> says whether to acknowledge the address now. On a peripheral that acknowledges by itself,
+  the firmware enables the slave address according to it after <code>configure</code>, <code>push_answer</code> and <code>stop</code>.</li>
+<li><strong>A <abbr title="transmit">TX</abbr> <abbr title="first in, first out">FIFO</abbr> loaded ahead.</strong> The master may not clock out all the bytes that <code>read</code> gave, because it sent a <abbr title="negative acknowledgement">NACK</abbr>
+  earlier. The firmware takes them back with <code>unsent(n)</code> before <code>stop</code>, so the register pointer and the answer stay
+  where the master left them.</li>
+<li><strong>Host updates</strong> made during a transaction wait for its stop, so a master never reads half of a multi-byte value.
+  <code>map_write</code> stages them. It answers <code>Busy</code> when the staging room is full; try again once <code>is_idle()</code> is true.</li>
 </ul>
 <h2 id="spi"><abbr title="Serial Peripheral Interface">SPI</abbr><a class="headerlink" href="#spi" title="Permanent link">&para;</a></h2>
 <table>
@@ -14434,11 +14471,11 @@ repeated start.</p>
 </thead>
 <tbody>
 <tr>
-<td><abbr title="transmit">TX</abbr> <abbr title="first in, first out">FIFO</abbr> has room (also before CS goes active)</td>
+<td><abbr title="transmit">TX</abbr> <abbr title="first in, first out">FIFO</abbr> has room (also before <abbr title="chip select">CS</abbr> goes active)</td>
 <td><code>miso()</code>: the byte to load</td>
 </tr>
 <tr>
-<td>CS asserted</td>
+<td><abbr title="chip select">CS</abbr> asserted</td>
 <td><code>cs_asserted(now)</code></td>
 </tr>
 <tr>
@@ -14450,25 +14487,25 @@ repeated start.</p>
 <td><code>overrun()</code></td>
 </tr>
 <tr>
-<td>CS released</td>
+<td><abbr title="chip select">CS</abbr> released</td>
 <td><code>cs_released(now)</code>, then wake the task</td>
 </tr>
 </tbody>
 </table>
-<p><abbr title="Serial Peripheral Interface">SPI</abbr> has no clock stretching, so a frame's answer has to be in the <abbr title="transmit">TX</abbr> <abbr title="first in, first out">FIFO</abbr> before the master clocks: the frame picks
-its answer at its first <code>miso()</code> call, usually right after the previous CS release. An answer queued after that goes
-to the next frame; a firmware that can empty its <abbr title="transmit">TX</abbr> <abbr title="first in, first out">FIFO</abbr> calls <code>rewind()</code> before CS and loads again, and the new
-answer goes out in this frame.</p>
-<p>With the register map, the address arrives on MOSI while MISO already runs: a byte loaded before the address is
-complete goes out as <code>idle</code>, and the master's dummy bytes (<code>SpiRegisters::dummy_bytes</code>, before read data only) are
-the time the device has. With a <abbr title="first in, first out">FIFO</abbr> <code>d</code> bytes deep, <code>dummy_bytes &gt;= d - 1</code> gives every data byte right; with fewer,
-the first data bytes come out as <code>idle</code> and the map data starts that many bytes in (the record shows what was sent).
-Host updates of the map wait for the CS release as on <abbr title="Inter-Integrated Circuit bus">I2C</abbr>; a <code>Busy</code> <code>map_write</code> is tried again after the next
-release, which empties the staging room. The engine takes 8-bit words only; <code>configure</code> answers <code>Unsupported</code> for
-others.</p>
+<p><abbr title="Serial Peripheral Interface">SPI</abbr> has no clock stretching, so the answer of a transfer must be in the <abbr title="transmit">TX</abbr> <abbr title="first in, first out">FIFO</abbr> before the master clocks. A transfer
+picks its answer at its first <code>miso()</code> call, usually right after the previous <abbr title="chip select">CS</abbr> release. An answer queued after that
+goes to the next transfer. A firmware that can empty its <abbr title="transmit">TX</abbr> <abbr title="first in, first out">FIFO</abbr> calls <code>rewind()</code> before <abbr title="chip select">CS</abbr> and loads again; the new
+answer then goes out in this transfer.</p>
+<p>With the register map, the address arrives on <abbr title="master out, slave in: the SPI data line from the master to the slave">MOSI</abbr> while <abbr title="master in, slave out: the SPI data line from the slave to the master">MISO</abbr> already runs. A byte loaded before the address is complete
+goes out as <code>idle</code>. The master's dummy bytes (<code>SpiRegisters::dummy_bytes</code>, before read data only) are the time the
+device has. With a <abbr title="first in, first out">FIFO</abbr> <code>d</code> bytes deep, <code>dummy_bytes &gt;= d - 1</code> gets every data byte right. With fewer, the first data
+bytes come out as <code>idle</code>, and the map data starts that many bytes in (the record shows what was sent).</p>
+<p>Host updates of the map wait for the <abbr title="chip select">CS</abbr> release, as on <abbr title="Inter-Integrated Circuit bus">I2C</abbr>. A <code>Busy</code> <code>map_write</code> is tried again after the next release,
+which empties the staging room. The engine takes 8-bit words only; <code>configure</code> answers <code>Unsupported</code> for others.</p>
 <h2 id="cost-per-byte">Cost per byte<a class="headerlink" href="#cost-per-byte" title="Permanent link">&para;</a></h2>
-<p>Instructions per hook call on a Cortex-M3 under <abbr title="Quick Emulator">QEMU</abbr> (<code>examples_mcu/mcu_qemu</code>, bin <code>qemu-bus-slave</code>, counted with
-<code>examples_mcu/qemu_icount</code>), each including the bench loop and call, about 10 instructions:</p>
+<p>The table gives the instructions per hook call on a Cortex-M3 under <abbr title="Quick Emulator">QEMU</abbr>. They are counted with
+<code>examples_mcu/qemu_icount</code> on the bin <code>qemu-bus-slave</code> of <code>examples_mcu/mcu_qemu</code>. Each count includes about 10
+instructions of the bench loop and the call:</p>
 <table>
 <thead>
 <tr>
@@ -14509,15 +14546,22 @@ others.</p>
 <td>93</td>
 </tr>
 <tr>
-<td><abbr title="Serial Peripheral Interface">SPI</abbr> CS asserted + one byte + CS released</td>
+<td><abbr title="Serial Peripheral Interface">SPI</abbr> <abbr title="chip select">CS</abbr> asserted + one byte + <abbr title="chip select">CS</abbr> released</td>
 <td>232</td>
 <td>240</td>
 </tr>
 </tbody>
 </table>
-<p>At 150 MHz (RP2350) 100 instructions are under a microsecond: an <abbr title="Inter-Integrated Circuit bus">I2C</abbr> byte at 1 MHz takes 9 µs, so the engine is
-far from the limit there; for <abbr title="Serial Peripheral Interface">SPI</abbr>, a <abbr title="first in, first out">FIFO</abbr> and the dummy bytes are what keep up with a fast clock, not the per-byte
-cost alone. Instructions are not cycles: measure on the target for the exact time.</p>
+<p>At 150 MHz (RP2350), 100 instructions take under a microsecond. An <abbr title="Inter-Integrated Circuit bus">I2C</abbr> byte at 1 MHz takes 9 µs, so the engine is far
+from the limit there. For <abbr title="Serial Peripheral Interface">SPI</abbr>, the <abbr title="first in, first out">FIFO</abbr> and the dummy bytes keep up with a fast clock, not the per-byte cost alone.
+Instructions are not cycles: measure on the target for the exact time.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../ww_i2c/#slave-mode"><code>ww_i2c</code></a> and <a href="../ww_spi/#slave-mode"><code>ww_spi</code></a> list the slave traits, their types and errors.</li>
+<li><a href="../../advanced/choosing_a_device/">Choosing a device</a> starts the part on tools: naming the devices of a test rack so
+  that a script reaches the same one every time.</li>
+</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-slave-event-1f6f13" role="tooltip"><strong>slave event</strong>: A record of what happened on the bus of an I2C or SPI slave, such as an address match, a stop or a byte the master waited for, sent to the host on a counted stream.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div></div>
 
 
 
@@ -14610,7 +14654,7 @@ cost alone. Instructions are not cycles: measure on the target for the exact tim
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

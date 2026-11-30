@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14398,11 +14398,8 @@
 
 
 <h1 id="ww_pwm">ww_pwm<a class="headerlink" href="#ww_pwm" title="Permanent link">&para;</a></h1>
-<p>Part of the <a href="../io_family/">IO trait family</a>. <code>ww_pwm</code> is a global WireWeaver trait pair for <abbr title="pulse-width modulation">PWM</abbr> outputs and pulse
-measurement: setting frequency, duty cycle and polarity on one or more channels, and (on devices with a capture
-timer) measuring frequency, duty cycle, pulse width or edge count on others. It is <code>no_std</code> by default and depends
-only on <code>wire_weaver</code> and <code>ww_si</code> (for the <code>Hertz</code> and <code>Second</code> quantities).</p>
-<p>Add it to a device API crate with:</p>
+<p><code>ww_pwm</code> is the <abbr title="pulse-width modulation">PWM</abbr> pair of the <a href="../io_family/"><abbr title="input and output">IO</abbr> trait family</a>. One trait sets the frequency, duty cycle and polarity of <abbr title="pulse-width modulation">PWM</abbr> outputs. The other measures pulses on devices with a capture timer: frequency, duty cycle, pulse width or edge count. The crate is <code>no_std</code> by default. It depends only on <code>wire_weaver</code> and <code>ww_si</code> (for the quantities <code>Hertz</code> and <code>Second</code>).</p>
+<p>Add it to the dependencies of an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_pwm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
 </span></code></pre></div>
@@ -14428,8 +14425,7 @@ only on <code>wire_weaver</code> and <code>ww_si</code> (for the <code>Hertz</co
 </tr>
 </tbody>
 </table>
-<p>Measuring pulses is its own trait, not a mode of <code>Pwm</code>'s channels: it needs a timer in capture/input mode, which most
-devices with <abbr title="pulse-width modulation">PWM</abbr> output don't have spare on every channel, so a plain <abbr title="pulse-width modulation">PWM</abbr> driver implements <code>Pwm</code> only.</p>
+<p>Measuring pulses is a trait of its own, not a mode of the channels of <code>Pwm</code>. It needs a timer in capture mode, and most devices with <abbr title="pulse-width modulation">PWM</abbr> outputs don't have one spare on every channel. A plain <abbr title="pulse-width modulation">PWM</abbr> driver therefore implements <code>Pwm</code> only.</p>
 <h3 id="pwm"><code>Pwm</code><a class="headerlink" href="#pwm" title="Permanent link">&para;</a></h3>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// PWM outputs: frequency, duty cycle and polarity, channel by channel.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[ww_trait]</span>
@@ -14471,14 +14467,9 @@ devices with <abbr title="pulse-width modulation">PWM</abbr> output don't have s
 </span></code></pre></div>
 <ul>
 <li><code>channel[]</code> - one <abbr title="pulse-width modulation">PWM</abbr> output per channel; channel <code>n</code> is <code>channels[n]</code> of <code>capabilities()</code>.</li>
-<li><code>capabilities()</code> - the channels (name, group, whether a channel also captures), and the frequency and duty range,
-  see <code>PwmCapabilities</code> under <a href="#types">Types</a>.</li>
-<li><code>set_output</code> - starts or changes a channel's output (frequency, duty, polarity, edge- or center-aligned) and
-  returns what was actually set, the nearest the hardware can do. Channels sharing a timer
-  (<a href="#types"><code>PwmChannelInfo::group</code></a>) share its frequency: setting a different frequency on another channel of the
-  same group fails with <code>PwmError::SharedTimer</code>.</li>
-<li><code>set_duty</code> - changes only the duty, keeping the frequency, and returns the duty actually set. Fails with
-  <code>CommonError::WrongState</code> if the channel is currently idle.</li>
+<li><code>capabilities()</code> - the channels (name, group, whether a channel also captures), and the range of frequency and duty; see <code>PwmCapabilities</code> under <a href="#types">Types</a>.</li>
+<li><code>set_output</code> - starts or changes a channel's output: frequency, duty, polarity, and edge-aligned or center-aligned counting. It returns what it actually set, the nearest that the hardware can do. Channels that share a timer (<a href="#types"><code>PwmChannelInfo::group</code></a>) share its frequency. Setting a different frequency on another channel of the same group fails with <code>PwmError::SharedTimer</code>.</li>
+<li><code>set_duty</code> - changes only the duty, keeping the frequency, and returns the duty it set. It fails with <code>CommonError::WrongState</code> while the channel is idle.</li>
 <li><code>stop</code> - stops the output, leaving the pin high or low.</li>
 <li><code>state</code> - the channel's current output, or <code>PwmState::Idle</code>.</li>
 </ul>
@@ -14516,60 +14507,37 @@ devices with <abbr title="pulse-width modulation">PWM</abbr> output don't have s
 </span><span id="__span-2-31"><a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><code>channel[]</code> - one capture input per channel; channel <code>n</code> is the same index as <code>Pwm</code>'s own <code>channel[]</code>, see
-  <code>PwmChannelInfo::capture</code>.</li>
-<li><code>capture</code> - a counted <a href="../../api/streams/#stream-functions">stream function</a>: the host opens it with what to
-  measure (<code>CaptureMode</code>) and the measurement window (<code>CaptureConfig::gate</code>), gets back what was actually set, then
-  one <code>CaptureValue</code> per window until it closes the stream. Its unit is a measurement; the event head carries the
-  end of each window as its time and how many measurements the device dropped
-  (<a href="../../nomicon/stream_loss/">stream delivery</a>).</li>
-<li><code>set_capture</code> - picks what to measure and the window without a stream, for polling with <code>read_capture</code>, and
-  returns what was actually set.</li>
-<li><code>read_capture</code> - the last measurement, without waiting on the stream. Fails with <code>CommonError::WrongState</code> before the
-  first measurement completes.</li>
+<li><code>channel[]</code> - one capture input per channel. Channel <code>n</code> has the same index as in the <code>channel[]</code> of <code>Pwm</code>; see <code>PwmChannelInfo::capture</code>.</li>
+<li><code>capture</code> - a counted <a href="../../api/streams/#stream-functions">stream function</a>. The host opens it with what to measure (<code>CaptureMode</code>) and the measurement window (<code>CaptureConfig::gate</code>), and gets back what the device set. Then it receives one <code>CaptureValue</code> per window until it closes the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>. The <a aria-describedby="vz-card-term-stream-unit-48293e" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-unit-48293e" href="/glossary/#term-stream-unit">stream unit</a> is a measurement. The <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a> of each <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> carries the end of the window as its time, and how many measurements the device dropped (<a href="../../nomicon/stream_loss/">stream delivery</a>).</li>
+<li><code>set_capture</code> - picks what to measure and the window without a stream, for polling with <code>read_capture</code>. It returns what it actually set.</li>
+<li><code>read_capture</code> - the last measurement, without waiting on the stream. It fails with <code>CommonError::WrongState</code> before the first measurement completes.</li>
 </ul>
 <h2 id="types">Types<a class="headerlink" href="#types" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>PwmOutput</code> - what to set: <code>freq: Hertz</code>, <code>duty: Duty16</code> (<code>exact_units</code>' "0..=65535 = 0..100 %" alias),
-  <code>inverted: bool</code>, <code>phase_correct: bool</code> (center-aligned instead of edge-aligned counting).</li>
-<li><code>PwmActual</code> - what was actually set: <code>freq: Hertz</code>, <code>duty: Duty16</code>.</li>
-<li><code>PwmState</code> - <code>Idle</code> or <code>Output(PwmActual)</code>; <code>unib32</code> discriminant.</li>
-<li><code>PwmCapabilities&lt;'i&gt;</code> - <code>channels: MaxLen&lt;RefVec&lt;'i, PwmChannelInfo&lt;'i&gt;&gt;, MAX_CHANNELS&gt;</code>, <code>min_freq</code> / <code>max_freq:
-  Hertz</code>, <code>duty_bits: Fixed&lt;Bit, One, u8&gt;</code> (the hardware's duty resolution; kept its name since the <code>Duty16</code> fields
-  already read as "duty").</li>
-<li><code>PwmChannelInfo&lt;'i&gt;</code> - <code>name: MaxLen&lt;&amp;'i str, MAX_NAME_LEN&gt;</code>, <code>group: TimerGroup</code> (a <code>u8</code> newtype; channels
-  sharing a timer share this), <code>capture: bool</code> (also reachable through <code>PwmCapture</code>, at the same index).</li>
-<li><code>CaptureConfig</code> - <code>mode: CaptureMode</code>, <code>gate: Second</code> (the measurement window, or how long <code>PulseWidth</code> waits for
-  one pulse to start).</li>
-<li><code>CaptureMode</code> - <code>Off</code>, <code>Frequency</code>, <code>DutyCycle</code>, <code>PulseWidth</code>, <code>EdgeCount</code>; <code>sized</code>, <code>unib32</code> discriminant.</li>
-<li><code>CaptureSample</code> - <code>t: Second</code> (end of the window), <code>value: CaptureValue</code>.</li>
-<li><code>CaptureValue</code> - <code>Frequency(Hertz)</code>, <code>DutyCycle(Duty16)</code>, <code>PulseWidth(Second)</code>, <code>EdgeCount(u32)</code>; the variant
-  always matches <code>CaptureConfig::mode</code>. <code>unib32</code> discriminant.</li>
-<li><code>PwmError</code> - the <a href="../../api/errors/#common-errors">common errors</a> beside its own <code>SharedTimer</code>; unsized
-  (<code>unib32</code> discriminant), evolvable. Each method lists the variants it returns (<code>#[errors]</code>).</li>
+<li><code>PwmOutput</code> - what to set: <code>freq: Hertz</code>, <code>duty: Duty16</code>, <code>inverted: bool</code>, <code>phase_correct: bool</code>. <code>Duty16</code> is the alias of <code>exact_units</code> that maps 0..=65535 to 0..100 %. <code>phase_correct</code> selects center-aligned counting instead of edge-aligned counting.</li>
+<li><code>PwmActual</code> - what the device actually set: <code>freq: Hertz</code>, <code>duty: Duty16</code>.</li>
+<li><code>PwmState</code> - <code>Idle</code> or <code>Output(PwmActual)</code>, with a <code>unib32</code> <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>.</li>
+<li><code>PwmCapabilities&lt;'i&gt;</code> - <code>channels: MaxLen&lt;RefVec&lt;'i, PwmChannelInfo&lt;'i&gt;&gt;, MAX_CHANNELS&gt;</code>, <code>min_freq</code> / <code>max_freq: Hertz</code>, <code>duty_bits: Fixed&lt;Bit, One, u8&gt;</code>. <code>duty_bits</code> is the duty resolution of the hardware. It keeps its name because the <code>Duty16</code> fields already read as "duty".</li>
+<li><code>PwmChannelInfo&lt;'i&gt;</code> - <code>name: MaxLen&lt;&amp;'i str, MAX_NAME_LEN&gt;</code>, <code>group: TimerGroup</code>, <code>capture: bool</code>. <code>TimerGroup</code> is a newtype of <code>u8</code>, equal for channels that share a timer. <code>capture</code> says that the channel is also reachable through <code>PwmCapture</code>, at the same index.</li>
+<li><code>CaptureConfig</code> - <code>mode: CaptureMode</code>, <code>gate: Second</code>. The gate is the measurement window, or for <code>PulseWidth</code> how long the device waits for a pulse to start.</li>
+<li><code>CaptureMode</code> - <code>Off</code>, <code>Frequency</code>, <code>DutyCycle</code>, <code>PulseWidth</code>, <code>EdgeCount</code>; <code>sized</code>, with a <code>unib32</code> discriminant.</li>
+<li><code>CaptureSample</code> - <code>t: Second</code> (the end of the window), <code>value: CaptureValue</code>.</li>
+<li><code>CaptureValue</code> - <code>Frequency(Hertz)</code>, <code>DutyCycle(Duty16)</code>, <code>PulseWidth(Second)</code>, <code>EdgeCount(u32)</code>, with a <code>unib32</code> discriminant. The variant always matches <code>CaptureConfig::mode</code>.</li>
+<li><code>PwmError</code> - its own <code>SharedTimer</code>, beside the <a href="../../api/errors/#common-errors">common errors</a>. It is unsized and <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>, with a <code>unib32</code> discriminant. Each <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> lists the variants it returns (<code>#[errors]</code>).</li>
 </ul>
-<p>All enums and structs are behind <code>#[derive_shrink_wrap]</code> with <code>owned(feature = "std")</code> and
-<code>cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))</code>, so owned (<code>*Owned</code>) variants and <code>defmt::Format</code> are
-available by enabling the crate's <code>std</code> / <code>defmt</code> features. <code>Hertz</code> and <code>Second</code> don't derive <code>PartialEq</code> (their
-<code>NumericValue</code> can carry <code>f32</code>); compare their <code>prefix</code> and <code>value</code> fields directly where needed.</p>
+<p>Every enum and struct derives <code>#[derive_shrink_wrap]</code> with <code>owned(feature = "std")</code> and <code>cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))</code>. The crate's <code>std</code> feature therefore turns on the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> <code>*Owned</code> variants, and its <code>defmt</code> feature turns on <code>defmt::Format</code>. <code>Hertz</code> and <code>Second</code> don't derive <code>PartialEq</code>, because their <code>NumericValue</code> can carry an <code>f32</code>. Compare their <code>prefix</code> and <code>value</code> fields directly where needed.</p>
 <h2 id="composing-into-a-device-api">Composing into a device API<a class="headerlink" href="#composing-into-a-device-api" title="Permanent link">&para;</a></h2>
-<p>A device exposes <abbr title="pulse-width modulation">PWM</abbr> outputs and, if it can measure, capture inputs as separate resources on its API root, see the
-<code>tests/io_pwm_api</code> crate:</p>
+<p>A device puts its <abbr title="pulse-width modulation">PWM</abbr> outputs and, when it can measure, its capture inputs on its API root as separate <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a>, as the crate <code>tests/io_pwm_api</code> does:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">IoPwmTest</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">pwm</span><span class="p">:</span><span class="w"> </span><span class="n">ww_pwm</span><span class="p">::</span><span class="nc">Pwm</span><span class="p">);</span>
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">pwm_capture</span><span class="p">:</span><span class="w"> </span><span class="n">ww_pwm</span><span class="p">::</span><span class="nc">PwmCapture</span><span class="p">);</span>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Because <code>Pwm</code> and <code>PwmCapture</code> both contain their own <code>channel[]</code>, resources end up two levels deep:
-<code>pwm.channel(0).set_output(..)</code>, <code>pwm_capture.channel(0).set_capture(..)</code>.</p>
+<p><code>Pwm</code> and <code>PwmCapture</code> each contain their own <code>channel[]</code>, so the resources end up two levels deep: <code>pwm.channel(0).set_output(..)</code>, <code>pwm_capture.channel(0).set_capture(..)</code>.</p>
 <h2 id="mock-server-testsio_pwm">Mock server (<code>tests/io_pwm</code>)<a class="headerlink" href="#mock-server-testsio_pwm" title="Permanent link">&para;</a></h2>
-<p><code>tests/io_pwm</code> is a small in-memory <abbr title="pulse-width modulation">PWM</abbr> device used for end-to-end tests: it tracks each channel's actual output in
-a <code>Model</code> shared with the test, and a capture channel's last configured mode and measurement, instead of driving real
-hardware. It shows the handler shape <code>ww_codegen!</code> expects for a trait nested in an array
-(<code>pwm_channel_set_output</code>, <code>pwm_capture_channel_read_capture</code>, ...) and how to send a measurement on a channel's
-counted <code>capture</code> stream from the device's event loop, with the <code>ww_stream::tx::Counted</code> state the server keeps per
-channel (<code>stream_pwm_capture_channel_capture</code>):</p>
+<p><code>tests/io_pwm</code> is a small <abbr title="pulse-width modulation">PWM</abbr> device in memory for end-to-end tests. Instead of driving real hardware, it tracks each channel's actual output in a <code>Model</code> that the test shares. It also keeps the last configured mode and measurement of each capture channel.</p>
+<p>The mock shows the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> names that <code>ww_codegen!</code> expects for a trait nested in an array, such as <code>pwm_channel_set_output</code> and <code>pwm_capture_channel_read_capture</code>. It also shows how the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> sends a measurement on a channel's counted <code>capture</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> from the device's <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> loop. The server keeps a <code>ww_stream::tx::Counted</code> state per channel for that (<code>stream_pwm_capture_channel_capture</code>):</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api_impl</span><span class="p">::</span><span class="nf">stream_data_ser</span><span class="p">()</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">pwm_capture</span><span class="p">()</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="p">.</span><span class="nf">channel</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span>
@@ -14581,9 +14549,14 @@ channel (<code>stream_pwm_capture_channel_capture</code>):</p>
 </span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">        </span><span class="n">out</span><span class="p">,</span>
 </span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="p">);</span>
 </span></code></pre></div>
-<p>See <code>tests/io_pwm/src/lib.rs</code> for the full mock server and client-side test calls (<code>capabilities</code>, <code>set_output</code> /
-<code>set_duty</code> / <code>stop</code> / <code>state</code>, <code>set_capture</code> / <code>read_capture</code>, and the <code>capture</code> stream opened with its
-configuration, an invalid one refused, and closed).</p>
+<p><code>tests/io_pwm/src/lib.rs</code> holds the full mock server and the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> calls of the test:</p>
+<ul>
+<li><code>capabilities</code>;</li>
+<li><code>set_output</code>, <code>set_duty</code>, <code>stop</code> and <code>state</code>;</li>
+<li><code>set_capture</code> and <code>read_capture</code>;</li>
+<li>the <code>capture</code> stream opened with its configuration, an invalid configuration refused, and the stream closed.</li>
+</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-unit-48293e" role="tooltip"><strong>stream unit</strong>: What a counted or reliable stream counts, as its documentation says: a byte, a sample, an edge; an item may hold several.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
 
 
 
@@ -14676,7 +14649,7 @@ configuration, an invalid one refused, and closed).</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6994,7 +6994,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12446,7 +12446,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14411,12 +14411,13 @@
 </table>
 <p>The walks take the table: <code>AnyQuantity::to_si_f64(&amp;table)</code>, <code>display(&amp;table)</code>, and <code>SIExpr::dim</code>, <code>magnitude</code> and <code>same</code>. <code>Display</code> reads through <code>units::TABLE</code>.</p>
 <h2 id="when-the-table-lacks-a-unit">When the table lacks a unit<a class="headerlink" href="#when-the-table-lacks-a-unit" title="Permanent link">&para;</a></h2>
-<p>A <code>Ref</code> the table doesn't list is shown by its name. It has no dimension and no factor, so a conversion over it refuses.</p>
+<p>A <code>Ref</code> the table doesn't list is shown by its name. It has no <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a> and no factor, so a conversion over it refuses.</p>
 <p><code>compact_in</code> refuses a <code>Def</code> whose identity the table lists with another definition. Two units with one identity and two meanings would compact into one.</p>
 <h2 id="on-the-wire">On the wire<a class="headerlink" href="#on-the-wire" title="Permanent link">&para;</a></h2>
 <p>A value sent beside its API carries the compact form. <code>wire_weaver_client</code> compacts what it writes into an <code>AnyQuantity</code> against the API's model, and a device can compact against the units it uses.</p>
-<p>A tree that comes from another device is walked at most <code>MAX_UNIT_DEPTH</code> (32) levels deep. A deeper part has no dimension and is shown as <code>…</code>, so a hostile tree can't overflow the stack.</p>
+<p>A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> walks a tree that comes from another device at most <code>MAX_UNIT_DEPTH</code> (32) levels deep. A deeper part has no <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a> and is shown as <code>…</code>, so a hostile tree can't overflow the stack.</p>
 <p>The sizes of both forms are in the table on <a href="../runtime_units/#what-it-costs">Units known only at run time</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-dimension-36ab23" role="tooltip"><strong>dimension</strong>: What a unit measures, as exponents of the seven SI base units, so volts and watts per ampere are one dimension.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div></div>
 
 
 
@@ -14509,7 +14510,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

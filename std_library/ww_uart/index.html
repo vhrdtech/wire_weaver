@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -12816,6 +12816,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code>Uart</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#watching-a-link" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Watching a link
       </span>
     </span>
   </a>
@@ -14157,6 +14168,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#watching-a-link" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Watching a link
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -14376,19 +14398,19 @@
 
 
 <h1 id="ww_uart">ww_uart<a class="headerlink" href="#ww_uart" title="Permanent link">&para;</a></h1>
-<p>Part of the <a href="../io_family/">IO trait family</a>. <code>ww_uart</code> is a WireWeaver trait for bridging a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> (serial port) to
+<p>Part of the <a href="../io_family/"><abbr title="input and output">IO</abbr> trait family</a>. <code>ww_uart</code> is a WireWeaver trait for bridging a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> (serial port) to
 the host, and for watching both lines of a serial link without driving them. It is <code>no_std</code> by default and depends
 on <code>wire_weaver</code> and <code>ww_si</code> (for <code>Baud</code> rates, the <code>Volt</code> reference-voltage type and <code>Second</code> timestamps).</p>
-<p>Add it to a device API crate with:</p>
+<p>Add it to a device <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> with:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_uart</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
 </span></code></pre></div>
 <h2 id="traits">Traits<a class="headerlink" href="#traits" title="Permanent link">&para;</a></h2>
-<p><code>Uart</code> is one port: configure it, receive on <code>rx</code>, send on the <code>tx</code> credit sink, and, on ports with the hardware for
-it, watch both lines of a link between two other devices on the <a href="../../api/optional_items/">optional</a> <code>monitor</code>
-stream. It composes with the rest of the API using <a href="../../api/traits/"><code>ww_impl!</code></a> and is nested as an
-<a href="../../api/arrays/">array</a> when a device has more than one <abbr title="universal asynchronous receiver-transmitter">UART</abbr> (<code>ww_impl!(uart[]: ww_uart::Uart)</code>, as
-<code>examples/uart_api</code> does); monitoring comes with each element, no second array or trait to keep in step.</p>
+<p>A <code>Uart</code> is one port: you configure it, receive on <code>rx</code> and send on the <code>tx</code> <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a>. On ports with the
+hardware for it, the <a href="../../api/optional_items/">optional</a> <code>monitor</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> also watches both lines of a link
+between two other devices. <code>Uart</code> composes with the rest of the API using <a href="../../api/traits/"><code>ww_impl!</code></a>. A device
+with more than one <abbr title="universal asynchronous receiver-transmitter">UART</abbr> nests it as an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>, <code>ww_impl!(uart[]: ww_uart::Uart)</code>, as <code>examples/uart_api</code> does.
+Monitoring comes with each element, so no second array or trait has to match it.</p>
 <h3 id="uart"><code>Uart</code><a class="headerlink" href="#uart" title="Permanent link">&para;</a></h3>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// A serial port: configure, receive on `rx`, send on the `tx` credit sink.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[ww_trait]</span>
@@ -14452,33 +14474,38 @@ stream. It composes with the rest of the API using <a href="../../api/traits/"><
 </span><span id="__span-1-60"><a id="__codelineno-1-60" name="__codelineno-1-60" href="#__codelineno-1-60"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><code>rx</code> - received bytes, chunked as they arrive (see <a href="#types"><code>RxChunk</code></a> below). A chunk ends when the line stays
-  idle for more than <code>UartConfig::idle_chars</code> character times, when it is full, or on a line error, so each chunk is
-  one burst of back-to-back characters (a frame of most protocols, or the part of it that fit). A counted stream, opened by calling it: its unit is a
-  byte, so the event head carries each chunk's byte position, the device time of its first byte, and exactly how
-  many bytes the device dropped before it (<a href="../../nomicon/stream_loss/">stream delivery</a>); the chunk itself says
-  when its last byte arrived, if the device measures it (<a href="#time">Time</a> below).</li>
-<li><code>tx</code> - bytes to send, a <a href="../../nomicon/sink_credit/">credit sink</a> (API-28): the host tracks the device's <abbr title="transmit">TX</abbr> buffer
-  (<code>Capabilities::tx_buffer</code>) and never sends more than it holds, so a large write (e.g. a file piped to the <abbr title="universal asynchronous receiver-transmitter">UART</abbr>)
-  can't overrun it. Its positions count bytes of the payload (API-34), so the device's position is the bytes taken
-  for the line, and <code>credit_progress()</code> on the host says how many.</li>
-<li><code>capabilities()</code> - what this device supports: baud rate range, flow control modes, IO levels, buffer sizes.</li>
-<li><code>configure</code> - the whole line configuration in one <a href="#types"><code>UartConfig</code></a> (baud rate, data bits, parity, stop bits,
-  mode, back-feed detector, IO level, the idle time that ends a chunk), answered with what was actually set: the
-  hardware rounds the baud rate to what its divider can do and the idle time to what its receiver can time, and <code>io_level: None</code> keeps the level and is answered with the level in effect. One call
-  instead of a property per setting, so a port never runs with half a configuration.</li>
+<li><code>rx</code> - received bytes, in chunks of back-to-back characters (see <a href="#types"><code>RxChunk</code></a> below). A chunk ends when it
+  is full, on a line error, or when the line stays idle for more than <code>UartConfig::idle_chars</code> character times. <code>rx</code>
+  is a <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a>, opened by calling it, and its <a aria-describedby="vz-card-term-stream-unit-48293e" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-unit-48293e" href="/glossary/#term-stream-unit">stream unit</a> is a byte. Each <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>'s <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a>
+  carries the chunk's byte position, its first byte's device time and the bytes lost before it
+  (<a href="../../nomicon/stream_loss/">stream delivery</a>). The chunk itself says when its last byte arrived, if the device
+  measures it (<a href="#time">Time</a> below).</li>
+<li><code>tx</code> - bytes to send, a <a href="../../nomicon/sink_credit/">credit sink</a> (API-28). The host tracks the device's <abbr title="transmit">TX</abbr> buffer
+  (<code>Capabilities::tx_buffer</code>) and never sends more than it holds. A large write, such as a file piped to the <abbr title="universal asynchronous receiver-transmitter">UART</abbr>,
+  therefore can't overrun it. Its positions count bytes of the payload (API-34). The device's position is the number
+  of bytes taken for the line, and <code>credit_progress()</code> on the host reads it.</li>
+<li><code>capabilities()</code> - what this device supports: baud rate range, flow control modes, <abbr title="input and output">IO</abbr> levels, buffer sizes.</li>
+<li><code>configure</code> - sets the whole line in one <a href="#types"><code>UartConfig</code></a>: baud rate, data bits, parity, stop bits, mode,
+  back-feed detector, <abbr title="input and output">IO</abbr> level and <code>idle_chars</code>. It answers with what was actually set.
+  The hardware rounds the baud rate to what its divider can do and the idle time to what its receiver can time.
+  <code>io_level: None</code> keeps the level, and the answer carries the level in effect. One call replaces a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> per
+  setting, so a port never runs with half a configuration.</li>
 <li><code>set_pin_level</code> - manual control of a pin, only in <a href="#types"><code>Mode::Test</code></a>; every other mode answers
   <code>CommonError::WrongState</code>.</li>
 <li><code>send_break</code> - holds <abbr title="transmit">TX</abbr> low for <code>duration</code> (a break condition), after the bytes already queued.</li>
 <li><code>tx_pending()</code> - bytes queued for sending and not sent yet.</li>
-<li><code>monitor</code> - <code>#[optional]</code>, a counted <a href="../../api/streams/#stream-functions">stream function</a>: the host opens it with the line
-  settings of the watched link (baud rate, data bits, parity, stop bits, IO level) and gets back what was actually
-  set (as <code>Uart::configure</code> does), then both directions of the link (rePort: <abbr title="receive">RX</abbr> and CTS/RX2) in one stream, in
-  the order they arrived: each <code>MonitorChunk</code> says which <code>MonitorLine</code> it came from, so a request and its answer
-  stay in order. Closing the stream stops receiving. The unit is a byte of either line. Most bridges can't sniff a
-  link they aren't part of: such a device leaves it out with <code>omit = ["uart.monitor"]</code> in its <code>ww_codegen!</code>, and a
-  host sees that in the device's introspection.</li>
+<li><code>monitor</code> - <code>#[optional]</code>, watches both lines of a link between two other devices, see
+  <a href="#watching-a-link">Watching a link</a>.</li>
 </ul>
+<h3 id="watching-a-link">Watching a link<a class="headerlink" href="#watching-a-link" title="Permanent link">&para;</a></h3>
+<p><code>monitor</code> is a counted <a href="../../api/streams/#stream-functions">stream function</a>. The host opens it with the line
+settings of the watched link: baud rate, data bits, parity, stop bits and <abbr title="input and output">IO</abbr> level. It gets back what was actually
+set, as <code>Uart::configure</code> does. The <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> then carries both directions of the link in the order they arrived;
+on rePort these are <abbr title="receive">RX</abbr> and <abbr title="clear to send">CTS</abbr>/<code>RX2</code>. Each <code>MonitorChunk</code> says which <code>MonitorLine</code> it came from, so a request and its
+answer stay in order.</p>
+<p>Closing the stream stops receiving. The <a aria-describedby="vz-card-term-stream-unit-48293e" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-unit-48293e" href="/glossary/#term-stream-unit">stream unit</a> is a byte of either line. Most bridges can't sniff a link
+they aren't part of. Such a device leaves <code>monitor</code> out with <code>omit = ["uart.monitor"]</code> in its <code>ww_codegen!</code>, and a
+host sees that in the device's <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>.</p>
 <h2 id="time">Time<a class="headerlink" href="#time" title="Permanent link">&para;</a></h2>
 <p>Every received chunk, on <code>rx</code> and on <code>monitor</code>, says when it arrived, on the device's one clock
 (<a href="../ww_timebase/"><code>ww_timebase::Clock</code></a>) that also timestamps everything else the device captures:</p>
@@ -14506,22 +14533,23 @@ stream. It composes with the rest of the API using <a href="../../api/traits/"><
 <p>The bytes of a chunk came back to back, so the time of each one follows from the first. Byte <code>i</code> (from 0) of a chunk
 of <code>n</code> bytes arrived at:</p>
 <ul>
-<li><code>first + i * (end - first) / (n - 1)</code> when <code>end</code> is set. This takes up the sender's baud rate error: UARTs accept
-  2-3 % off the nominal rate, which adds up to milliseconds over a long burst, so a device that can time the last
-  byte does.</li>
+<li><code>first + i * (end - first) / (n - 1)</code> when <code>end</code> is set. This takes up the sender's baud rate error. UARTs accept
+  2-3 % off the nominal rate, which adds up to milliseconds over a long burst. A device that can time the last byte
+  therefore does.</li>
 <li><code>first + i * frame_bits / baud</code> when it isn't: <code>frame_bits</code> is start + data + parity + stop bits
   (<code>UartConfig::frame_bits()</code>, 10 for 8N1) and <code>baud</code> the rate <code>configure</code> answered. The last byte is then at
   <code>first + (n - 1) * frame_bits / baud</code>.</li>
 </ul>
-<p>All are <code>ww_si::Second</code>s since the device's clock started, in the prefix and number type the device picks (usually
-a <code>u32</code> of microseconds, which wraps every 71.6 minutes; the host unwraps it around <code>Clock::now()</code>). With them a host:</p>
+<p>All are <code>ww_si::Second</code>s since the device's clock started, in the <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> and number type the device picks. That
+is usually a <code>u32</code> of microseconds, which wraps every 71.6 minutes, and the host unwraps it around <code>Clock::now()</code>. With them a host:</p>
 <ul>
 <li>lines up serial traffic with the device's other data: a <abbr title="general-purpose input and output">GPIO</abbr> edge, an <abbr title="analog-to-digital converter">ADC</abbr> sample, an <abbr title="Inter-Integrated Circuit bus">I2C</abbr> transaction;</li>
 <li>tells a request and its answer apart in time on a <code>monitor</code> link, and measures the turnaround between them;</li>
-<li>sees the gaps on the line: a chunk ends on a silence of more than <code>idle_chars</code> character times, so the next
-  chunk's first byte comes at least that much after the previous chunk's last one.</li>
+<li>sees the gaps on the line. A chunk ends on a silence of more than <code>idle_chars</code> character times, so the next
+  chunk starts at least that long after the previous one ends.</li>
 </ul>
-<p>On the client the head's time is the <code>t</code> of <code>StreamEvent::Item</code> (<code>rx.recv_event()</code>), next to the chunk:</p>
+<p>On the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, the time in the <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a> is the <code>t</code> of <code>StreamEvent::Item</code> (<code>rx.recv_event()</code>), next to
+the chunk:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">actual</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">uart</span><span class="p">().</span><span class="nf">configure</span><span class="p">(</span><span class="n">config</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">char_time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">actual</span><span class="p">.</span><span class="nf">frame_bits</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">get</span><span class="p">()</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">actual</span><span class="p">.</span><span class="n">baud_rate</span><span class="p">.</span><span class="nf">to_f64</span><span class="p">();</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">rx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">uart</span><span class="p">().</span><span class="nf">rx</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
@@ -14545,28 +14573,30 @@ a <code>u32</code> of microseconds, which wraps every 71.6 minutes; the host unw
 </span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A device that can't time each byte (a <abbr title="direct memory access">DMA</abbr> that hands over a block when the line goes idle) times the block's end
-from the idle interrupt, sends it as <code>end</code>, and takes the first byte a character time per byte earlier at the
-configured baud rate, as <code>examples_mcu/usb_stm32h725ig</code> does.</p>
-<p><code>idle_chars</code> defaults to <code>IDLE_CHARS_DEFAULT</code> (2): a gap of one character time would split the output of senders
-that pause briefly between characters (a CPU feeding its <abbr title="universal asynchronous receiver-transmitter">UART</abbr> byte by byte, a USB-serial bridge between its USB
-packets), more would merge the frames of protocols that keep only a short gap between them (Modbus RTU separates
-frames by 3.5 character times, which 2 still splits). A protocol with its own rule sets it in <code>UartConfig</code>.</p>
+<p>Some devices can't time each byte, such as one whose <abbr title="direct memory access">DMA</abbr> hands over a block when the line goes idle. Such a device
+times the block's end from the idle interrupt and sends it as <code>end</code>. It places the first byte one character time per
+byte earlier, at the configured baud rate, as <code>examples_mcu/usb_stm32h725ig</code> does.</p>
+<p><code>idle_chars</code> defaults to <code>IDLE_CHARS_DEFAULT</code>, which is 2. A gap of one character time would split the output of
+senders that pause briefly between characters. A CPU feeding its <abbr title="universal asynchronous receiver-transmitter">UART</abbr> byte by byte does this, and so does a
+USB-serial bridge between its USB packets.</p>
+<p>A longer gap would merge the frames of protocols that keep only a short gap between them. Modbus <abbr title="Remote Terminal Unit, the binary form of Modbus">RTU</abbr> separates
+frames by 3.5 character times, which 2 still splits. A protocol with its own rule sets <code>idle_chars</code> in <code>UartConfig</code>.</p>
 <h2 id="types">Types<a class="headerlink" href="#types" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>ww_si::Baud</code> - a baud rate (<code>Baud::base(115_200u32)</code>), in the number type and prefix the caller picks, like every
+<li><code>ww_si::Baud</code> - a baud rate (<code>Baud::base(115_200u32)</code>), in the number type and <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> the caller picks, like every
   other <code>ww_si</code> quantity.</li>
-<li><code>Mode</code> - <code>Asynchronous</code> (no flow control), <code>HardwareFlowControl</code> (RTS/CTS), <code>SoftwareFlowControl</code> (XON/XOFF),
+<li><code>Mode</code> - <code>Asynchronous</code> (no flow control), <code>HardwareFlowControl</code> (<abbr title="request to send">RTS</abbr>/<abbr title="clear to send">CTS</abbr>), <code>SoftwareFlowControl</code> (<abbr title="transmit on">XON</abbr>/<abbr title="transmit off">XOFF</abbr>),
   <code>HighZ</code> (all pins High-Z), <code>Test</code> (manual pin control through <code>set_pin_level</code>).</li>
 <li><code>Pin</code> - <code>Tx</code>, <code>Rx</code>, <code>Rts</code>, <code>Cts</code>, used by <code>set_pin_level</code>.</li>
 <li><code>StopBits</code> - <code>Stop1</code>, <code>Stop2</code>.</li>
 <li><code>Parity</code> - <code>None</code>, <code>Odd</code>, <code>Even</code>.</li>
 <li><code>DataBits</code> - <code>Eight</code>, <code>Seven</code>, <code>Nine</code>, <code>Six</code>, <code>Five</code>.</li>
 <li>No error enum of its own: the <a href="../../api/errors/#common-errors">common errors</a> are all a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> call fails with. Each
-  method lists the variants it returns (<code>#[errors]</code>); line errors of received data are <code>RxFlags</code> of the chunk, not
+  <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> lists the variants it returns (<code>#[errors]</code>); line errors of received data are <code>RxFlags</code> of the chunk, not
   errors.</li>
-<li><code>RxChunk&lt;'i&gt;</code> - <code>end: Option&lt;Second&gt;</code> (when the last byte arrived, if the device measures it), <code>flags: Option&lt;RxFlags&gt;</code>, <code>bytes: MaxLen&lt;RefVec&lt;'i,
-  u8&gt;, UART_CHUNK_MAX&gt;</code>; when the first byte arrived is the time in the event head, see <a href="#time">Time</a>.</li>
+<li><code>RxChunk&lt;'i&gt;</code> - <code>end: Option&lt;Second&gt;</code> (when the last byte arrived, if the device measures it), <code>flags: Option&lt;RxFlags&gt;</code>,
+  <code>bytes: MaxLen&lt;RefVec&lt;'i, u8&gt;, UART_CHUNK_MAX&gt;</code>. The time of the first byte is in the <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a> of the
+  <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>, see <a href="#time">Time</a>.</li>
 <li><code>MonitorChunk&lt;'i&gt;</code> - <code>line: MonitorLine</code> (<code>A</code> or <code>B</code>, 1 bit), <code>chunk: RxChunk&lt;'i&gt;</code>.</li>
 <li><code>RxFlags</code> - <code>parity_error</code>, <code>framing_error</code>, <code>overrun</code>, <code>break_detected</code>, seen while receiving a chunk.</li>
 <li><code>UartConfig</code> - <code>baud_rate: Baud</code>, <code>data_bits</code>, <code>parity</code>, <code>stop_bits</code>, <code>mode</code>, <code>prevent_back_feed: bool</code>,
@@ -14580,14 +14610,15 @@ frames by 3.5 character times, which 2 still splits). A protocol with its own ru
   <code>hw_flow_control</code> / <code>sw_flow_control</code> / <code>high_z_mode</code> / <code>test_mode</code> /
   <code>back_feed_detector: bool</code>, <code>rx_buffer</code> / <code>tx_buffer: Bytes&lt;u32&gt;</code> (device receive and transmit buffer sizes).</li>
 </ul>
-<p>All enums and structs are behind <code>#[derive_shrink_wrap]</code> with <code>owned(feature = "std")</code>, so owned (<code>*Owned</code>)
+<p>All enums and structs are behind <code>#[derive_shrink_wrap]</code> with <code>owned(feature = "std")</code>, so <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> (<code>*Owned</code>)
 variants are available by enabling the crate's <code>std</code> feature; the plain configuration enums (<code>Mode</code>,
 <code>Pin</code>, <code>StopBits</code>, <code>Parity</code>, <code>DataBits</code>) also derive <code>PartialEq</code>/<code>Eq</code>.</p>
 <h2 id="using-it-in-a-device">Using it in a device<a class="headerlink" href="#using-it-in-a-device" title="Permanent link">&para;</a></h2>
-<p><a href="../uart_bridge/">A <abbr title="universal asynchronous receiver-transmitter">UART</abbr> bridge</a> puts <code>Uart</code> into an API as <code>uart[]: ww_uart::Uart</code>, serves it from a simulated board
-with a GPS receiver and a loopback, and calls it from Rust and Python. A device without monitoring hardware leaves
+<p><a href="../uart_bridge/">A <abbr title="universal asynchronous receiver-transmitter">UART</abbr> bridge</a> puts <code>Uart</code> into an API as <code>uart[]: ww_uart::Uart</code>. It serves the port from a
+<a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> with a <abbr title="Global Positioning System">GPS</abbr> receiver and a loopback, and calls it from Rust and Python. A device without monitoring hardware leaves
 <code>monitor</code> out with <code>omit = ["uart.monitor"]</code> in its <code>ww_codegen!</code> call; <code>tests/io_uart_api</code> shows a single port,
 <code>ww_impl!(uart: ww_uart::Uart)</code>, whose calls drop the index: <code>client.uart().rx()</code>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-unit-48293e" role="tooltip"><strong>stream unit</strong>: What a counted or reliable stream counts, as its documentation says: a byte, a sample, an edge; an item may hold several.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
 
 
 
@@ -14680,7 +14711,7 @@ with a GPS receiver and a loopback, and calls it from Rust and Python. A device 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

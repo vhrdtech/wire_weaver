@@ -7163,7 +7163,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12524,7 +12524,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14498,10 +14498,10 @@
 
 
 <h1 id="methods-in-depth">Methods in depth<a class="headerlink" href="#methods-in-depth" title="Permanent link">&para;</a></h1>
-<p><a href="../../basic/methods/">Methods</a> declares a method with arguments and a return value, writes its handler and calls it
-from a host. This page covers the rest: arguments that a later version adds, the server's steps and its two flavours,
-answers sent later, the handler's context, and the client's errors. The example trait below has methods of several
-shapes:</p>
+<p><a href="../../basic/methods/">Methods</a> declares a method with arguments and a return value, writes its <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> and calls it
+from a host. This page covers the rest. It explains arguments that a later version adds, and the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>'s steps and its
+two flavours. It also covers answers sent later, the handler's context, and the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s errors. The example trait below has
+<a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a> of several shapes:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">MyDevice</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="cp">#[effect(actuate)]</span>
@@ -14531,32 +14531,31 @@ shapes:</p>
 </span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="w">    </span><span class="n">c</span><span class="p">:</span><span class="w"> </span><span class="nc">SomeOtherType</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span>
 </span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Any number of arguments are supported, of any <a href="../../serdes/shrink_wrap/">ShrinkWrap</a> type. Arguments evolve like
+<p>A method takes any number of arguments, of any <a href="../../serdes/shrink_wrap/">ShrinkWrap</a> type. Arguments evolve like
 struct fields, see <a href="../arguments/">arguments that evolve</a>. A method that can fail returns
 <code>Result&lt;T, E&gt;</code>, see <a href="../errors/">Errors</a>. A quantity has its unit in its type (<code>Fixed</code>, <code>Point</code>, from <code>ww_si</code>), never
 in the argument's name: see <a href="../overview/#numbers-are-typed">Numbers are typed</a>.</p>
 <h2 id="arguments-that-evolve">Arguments that evolve<a class="headerlink" href="#arguments-that-evolve" title="Permanent link">&para;</a></h2>
 <p><a href="../arguments/">Arguments that evolve</a> has a chapter of its own.</p>
 <h2 id="server-side">Server side<a class="headerlink" href="#server-side" title="Permanent link">&para;</a></h2>
-<p>Server side is responsible for deserializing requests from clients and dispatching them to user-provided functions.
-On a high level, this is the process that takes place:</p>
+<p>The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> side reads <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> from <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> and passes each one to a function you write. It takes these
+steps for every request:</p>
 <ol>
-<li>Incoming byte array is deserialized into <code>ww_client_server::Request</code>.</li>
-<li>Resource path contained in the <code>Request</code> is used to reach appropriate resource (or <code>BadPath</code> error is sent back).</li>
-<li>Depending on the resource kind, appropriate actions are handled (Call, Read, Write, etc.).</li>
-<li>User defined request types are deserialized (method arguments, sink data, property set values).</li>
-<li>User provided action is called.</li>
-<li>User defined types are serialized (method return types, stream data, property get values).</li>
-<li>Response is serialized and sent back to client.</li>
+<li>It reads the incoming bytes into a <code>ww_client_server::Request</code>.</li>
+<li>It follows the <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> path in the <code>Request</code> to the resource, or answers with a <code>BadPath</code> error.</li>
+<li>It picks the action for the resource's kind: a call, a read, a write and so on.</li>
+<li>It reads your types out of the request: <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> arguments, <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> data or <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> values to set.</li>
+<li>It calls your <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>.</li>
+<li>It writes your types into the reply: method return values, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> data or property values read.</li>
+<li>It sends the reply back to the client.</li>
 </ol>
-<p>Generated code can be of two flavors - <code>async</code> and <code>sync</code>. The only difference is that each user action is <code>await</code>'ed in
-the async version.</p>
-<p>Additionally, there is <code>deferred</code> mode that can be turned on for user-selected methods. It works with both sync and
-async versions and allows to immediately return from the user handler and send an answer later. For example
-<code>move_motor(x: f32) -&gt; Result&lt;(), Error&gt;</code> method can take a long time to finish, without deferred, it would block all
-other API resources.</p>
+<p>The generated code comes in two flavours, <code>async</code> and <code>sync</code>. The only difference is that the async version <code>await</code>s
+each handler.</p>
+<p>Either flavour can also turn on the <code>deferred</code> mode for the methods you choose. A deferred handler returns at once
+and sends its answer later. A method such as <code>move_motor(x: f32) -&gt; Result&lt;(), Error&gt;</code> may take a long time to finish.
+Without deferred, it would block every other resource of the API until then.</p>
 <h3 id="async">async<a class="headerlink" href="#async" title="Permanent link">&para;</a></h3>
-<p>On the server side, this is how generated server code is tied with user provided implementation:</p>
+<p>On the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> side, <code>ww_codegen!</code> ties the generated code to your implementation:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">use</span><span class="w"> </span><span class="n">api</span><span class="p">::{</span><span class="nc">State</span><span class="p">,</span><span class="w"> </span><span class="nc">UserType</span><span class="p">};</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">struct</span><span class="w"> </span><span class="nc">ServerState</span><span class="w"> </span><span class="p">{</span>
@@ -14587,25 +14586,25 @@ other API resources.</p>
 </span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>ww_codegen!</code> implements <code>async fn process_request_bytes(bytes, scratch, out, medium) -&gt; Result&lt;..&gt;</code> on
-<code>ServerState</code>, which deserializes a request, calls one of the handlers and serializes the reply into <code>scratch</code>.
-<code>ww api scaffold &lt;api_crate&gt;</code> prints all the handlers a server is expected to implement, with exact signatures.</p>
+<code>ServerState</code>, which reads a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>, calls one of the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> and writes the reply into <code>scratch</code>.
+<code>ww api scaffold &lt;api_crate&gt;</code> prints every handler the server must implement, with its exact signature.</p>
 <h3 id="sync">sync<a class="headerlink" href="#sync" title="Permanent link">&para;</a></h3>
-<p>By setting <code>use_async = false</code>, a blocking implementation is generated: handlers are plain <code>fn</code>s and take
-<code>cx: &amp;mut Context&lt;'_, impl BlockingEventOut&gt;</code>. A sync server also runs on the async <code>ww_device::Server</code>: events
-sent by its handlers are queued and sent out after it returns (<code>EventWriter::queued()</code>), so they are limited by the
-event scratch buffer size.</p>
+<p>With <code>use_async = false</code>, <code>ww_codegen!</code> generates a blocking implementation. Its <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> are plain <code>fn</code>s and take
+<code>cx: &amp;mut Context&lt;'_, impl BlockingEventOut&gt;</code>. A sync <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> also runs on the async <code>ww_device::Server</code>. The
+<a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> its handlers send wait in a queue and go out after the handler returns (<code>EventWriter::queued()</code>). The
+event scratch buffer limits how many fit.</p>
 <h3 id="handler-context">Handler context<a class="headerlink" href="#handler-context" title="Permanent link">&para;</a></h3>
-<p>Every handler (methods, <code>get_</code>/<code>set_</code>/<code>changed_</code> of properties, <code>sideband_</code>/<code>write_</code> of streams) gets a
-<a aria-describedby="vz-card-item-wire-weaver-context-wire-weaver-src-context-fc7044" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-context-wire-weaver-src-context-fc7044" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver/src/context.rs#L343-L347"><code>Context</code></a> (<code>cx: &amp;mut wire_weaver::Context</code>) as the first argument:</p>
+<p>Every <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> (<a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, <code>get_</code>/<code>set_</code>/<code>changed_</code> of <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>, <code>sideband_</code>/<code>write_</code> of <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>) gets a
+<a aria-describedby="vz-card-item-wire-weaver-context-wire-weaver-src-context-fc7044" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-context-wire-weaver-src-context-fc7044" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver/src/context.rs#L343-L347"><code>Context</code></a> (<code>cx: &amp;mut wire_weaver::Context</code>) as the first argument:</p>
 <ul>
-<li><code>cx.seq()</code> - sequence number of the request, 0 if the client does not expect a reply.</li>
-<li><code>cx.medium()</code> - the medium the request came from. The type is set with <code>ww_codegen!(.., medium = "crate::Medium")</code>
-  (<code>()</code> by default) and the value with <code>Server::with_medium(..)</code>. A device with USB and <abbr title="Controller Area Network">CAN</abbr> runs one server per
+<li><code>cx.seq()</code> - <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a> of the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>, 0 if the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> does not expect a reply.</li>
+<li><code>cx.medium()</code> - the <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> the request came from. <code>ww_codegen!(.., medium = "crate::Medium")</code> sets its type
+  (<code>()</code> by default), and <code>Server::with_medium(..)</code> sets its value. A device with USB and <abbr title="Controller Area Network">CAN</abbr> runs one <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> per
   medium, all handling requests with the same server state.</li>
 <li><code>cx.priority()</code> - the request's priority (<code>wire_weaver::Priority</code>), its reply goes out at once when it is urgent,
   see <a href="../../advanced/framer/#latency">latency and priority</a>.</li>
 <li><code>cx.reply_to()</code> - medium, seq and priority to answer a deferred call later, <code>None</code> if no reply is expected.</li>
-<li><code>cx</code> sends events: stream updates and property updates with the generated
+<li><code>cx</code> sends <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a>: stream updates and property updates with the generated
   <code>stream_data_ser().&lt;name&gt;_send(&amp;value, cx).await</code> (<code>_send_blocking</code> for sync servers), or any event with
   <code>send_event()</code>. Events sent from a handler go out before its reply.</li>
 </ul>
@@ -14626,23 +14625,23 @@ event scratch buffer size.</p>
 <p><code>cx</code> only reaches the medium the request came from. Events for other media are sent from the event loop through
 their servers' <code>sink()</code>.</p>
 <h3 id="deferred">deferred<a class="headerlink" href="#deferred" title="Permanent link">&para;</a></h3>
-<p><code>method_model = "move_motor=deferred, _=immediate"</code> lets a method return <code>Deferred</code> and answer later. The handler
-keeps <code>cx.reply_to()</code>, and the reply is sent with the generated
-<code>ServerState::move_motor_send_return(out, reply_to, output)</code> (<code>_send_return_blocking</code> for sync), where <code>out</code> is another
-handler's <code>cx</code> or <code>server.sink()</code> of <code>reply_to.medium</code>. The reply to an urgent request goes out at once, others wait
-for the accumulation window like every message (see <a href="../../advanced/framer/#latency">latency and priority</a>).
-A deferred method on a nested level (<code>ww_impl!(plug: Plug)</code>) uses the prefixed name everywhere, like its handler:
+<p><code>method_model = "move_motor=deferred, _=immediate"</code> lets a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> return <code>Deferred</code> and answer later. The <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>
+keeps <code>cx.reply_to()</code>. The generated <code>ServerState::move_motor_send_return(out, reply_to, output)</code> sends the reply
+(<code>_send_return_blocking</code> for sync), where <code>out</code> is another handler's <code>cx</code> or <code>server.sink()</code> of <code>reply_to.medium</code>.
+The reply to an urgent <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> goes out at once. Other replies wait for the accumulation window like every message
+(see <a href="../../advanced/framer/#latency">latency and priority</a>).</p>
+<p>A <a aria-describedby="vz-card-term-deferred-method-ad424f" class="vz-ref vz-term" data-vz-card="vz-card-term-deferred-method-ad424f" href="/glossary/#term-deferred-method">deferred method</a> on a nested level (<code>ww_impl!(plug: Plug)</code>) uses the prefixed name everywhere, like its handler:
 <code>method_model = "plug_vbus_cycle=deferred, _=immediate"</code> and <code>ServerState::plug_vbus_cycle_send_return(..)</code>. On a
-resource array level the handler gets the index chain, the helper does not need it (<code>reply_to</code> identifies the call).
-A deferred call that is never answered times out on the client.</p>
+<a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> level the handler gets the index chain, but the helper does not need it: <code>reply_to</code> identifies
+the call. A deferred call that is never answered times out on the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>.</p>
 <h3 id="handler-names">Handler names<a class="headerlink" href="#handler-names" title="Permanent link">&para;</a></h3>
-<p>To avoid shared data structures and allocation on <code>no_std</code>, all API levels are flattened into one: every handler is
-a method of the one server struct, and handlers of nested traits carry the trait item chain as a prefix
-(<code>ww_impl!(plug: Plug)</code> with <code>fn vbus_cycle()</code> is <code>plug_vbus_cycle</code>). Items in arrays get their index chain after
-<code>cx</code>, see <a href="../arrays/">Arrays</a>.</p>
+<p>The generated code flattens all API levels into one, which avoids shared data structures and allocation on <code>no_std</code>.
+Every handler is a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> of the one <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> struct. The <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> of nested traits carry the trait item chain
+as a prefix: <code>ww_impl!(plug: Plug)</code> with <code>fn vbus_cycle()</code> gives <code>plug_vbus_cycle</code>. Items in <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">arrays</a> get their
+index chain after <code>cx</code>, see <a href="../arrays/">Arrays</a>.</p>
 <h2 id="client-side">Client side<a class="headerlink" href="#client-side" title="Permanent link">&para;</a></h2>
-<p><code>client = "..."</code> in <code>ww_codegen!</code> generates a client struct with one function per method. It returns a
-<code>PreparedCall</code>, which is executed with <code>call().await</code>, <code>blocking_call()</code>, <code>call_forget()</code> (no reply) or
+<p><code>client = "..."</code> in <code>ww_codegen!</code> generates a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> struct with one function per <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>. It returns a
+<code>PreparedCall</code>, which you run with <code>call().await</code>, <code>blocking_call()</code>, <code>call_forget()</code> (no reply) or
 <code>call_promise(marker)</code> (polled from immediate mode UI code).</p>
 <p>A method without <code>Result</code> gives <code>Result&lt;T, wire_weaver_client::Error&gt;</code>. A method returning <code>Result&lt;T, E&gt;</code> gives
 <code>Result&lt;T, CallError&lt;E&gt;&gt;</code>, so one <code>?</code> is enough:</p>
@@ -14667,18 +14666,18 @@ a method of the one server struct, and handlers of nested traits carry the trait
 </span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>Display</code> and <code>source()</code> of <code>CallError</code> are the inner error's, and it is <code>std::error::Error</code> when <code>E</code> is. Methods
-without <code>Result</code> tell an unimplemented method apart with <code>wire_weaver_client::Error::is_unimplemented()</code>. A property
+without <code>Result</code> tell an unimplemented method apart with <code>wire_weaver_client::Error::is_unimplemented()</code>. A <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>
 with a user error type (<code>property!(rw mode: u8, ModeError)</code>) gives the same <code>CallError&lt;ModeError&gt;</code> from <code>write()</code>.
-See <a href="../errors/">Errors</a> for declaring errors, common errors and errors of newer firmware.</p>
+See <a href="../errors/">Errors</a> for declaring errors, <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> and errors of newer firmware.</p>
 <h3 id="several-calls-in-one-request">Several calls in one request<a class="headerlink" href="#several-calls-in-one-request" title="Permanent link">&para;</a></h3>
-<p>Several methods can be called in one request/response pair, each answered on its own:
-<code>(client.inc(), client.dec()).multi_call().await</code>, or the same method across a whole array with <code>call_array(..)</code>.
-This is shared machinery with properties and reads/writes - see <a href="../multi_requests/">Multi requests</a> for the full
-picture (the server's <code>multi_req = true</code> option, <code>MultiIndex</code>, the generated/array/dynamic-client APIs, errors and
-limits).</p>
+<p>A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> can call several <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a> in one <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> and its reply, each answered on its own:
+<code>(client.inc(), client.dec()).multi_call().await</code>. It can also call the same method across a whole <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> with
+<code>call_array(..)</code>. <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">Properties</a> share this machinery for reads and writes. <a href="../multi_requests/">Multi requests</a> shows
+the full picture: the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>'s <code>multi_req = true</code> option, <code>MultiIndex</code>, the generated, array and <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>
+calls, the errors and the limits.</p>
 <h3 id="error-lists">Error lists<a class="headerlink" href="#error-lists" title="Permanent link">&para;</a></h3>
-<p><code>#[errors(..)]</code> on a method names the variants of its error enum it returns (API-32), <code>CommonError(InUse, Refused)</code>
-the common errors it returns (STD-16), <code>CommonError</code> all of them:</p>
+<p><code>#[errors(..)]</code> on a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> names the variants of its error enum it returns (API-32), <code>CommonError(InUse, Refused)</code>
+the <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> it returns (STD-16), <code>CommonError</code> all of them:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Sensor</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="sd">/// Reads one sample.</span>
@@ -14687,19 +14686,21 @@ the common errors it returns (STD-16), <code>CommonError</code> all of them:</p>
 </span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">read</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="nc">SensorError</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The list is checked when the trait is parsed (an unknown or repeated name is a compile error on that name), goes
-into the API model and from there into the generated client's docs (<code># Errors</code>, each entry with its variant's doc
-line), <code>ww api tree</code>, Python's <code>help()</code> and <code>ww api check</code> (a changed list is a compatible change). The device and
-the wire don't see it: a device may still return any variant, the client logs a <code>tracing</code> warning when one is
-outside the list, and <code>tests_common</code> makes that a test failure (<code>wire_weaver_client::set_strict_error_lists</code>).
-Without <code>#[errors]</code> a method may return every variant. Stream functions and properties take the same list. More in
-<a href="../errors/#which-errors-a-method-returns">Errors</a>.</p>
-<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-context-wire-weaver-src-context-fc7044" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver/src/context.rs#L343-L347">struct wire_weaver::Context</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="na">c</span><span class="p">,</span><span class="w"> </span><span class="n">O</span><span class="p">,</span><span class="w"> </span><span class="n">M</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<p>The macro checks the list when it parses the trait: an unknown or repeated name is a compile error on that name. The
+list goes into the API model, and from there into the generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s docs (<code># Errors</code>, each entry with its
+variant's doc line). <code>ww api tree</code>, Python's <code>help()</code> and <code>ww api check</code> show it too, and a changed list is a
+compatible change.</p>
+<p>The device and the wire don't see the list. A device may still return any variant, and the client logs a <code>tracing</code>
+warning when one is outside the list. <code>tests_common</code> makes that a test failure
+(<code>wire_weaver_client::set_strict_error_lists</code>). Without <code>#[errors]</code> a method may return every variant. <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">Stream</a>
+functions and <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> take the same list.</p>
+<p><a href="../errors/#which-errors-a-method-returns">Errors</a> has more on error lists. The next page, <a href="../arguments/">Arguments that evolve</a>, shows how a later version adds arguments to a method.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-context-wire-weaver-src-context-fc7044" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver/src/context.rs#L343-L347">struct wire_weaver::Context</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="na">c</span><span class="p">,</span><span class="w"> </span><span class="n">O</span><span class="p">,</span><span class="w"> </span><span class="n">M</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">call</span><span class="p">:</span><span class="w"> </span><span class="nc">CallContext</span><span class="p">,</span>
 <span class="w">    </span><span class="n">medium</span><span class="p">:</span><span class="w"> </span><span class="nc">M</span><span class="p">,</span>
 <span class="w">    </span><span class="n">out</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">&#39;</span><span class="na">c</span><span class="w"> </span><span class="nc">mut</span><span class="w"> </span><span class="n">O</span><span class="p">,</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Passed to every server handler: who asked (<a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver/src/call_context.rs#L21-L39">CallContext</a>, <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver/src/context.rs#L371-L373">Context::call</a>) and where to send events to.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">wire_weaver/src/context.rs:343</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver/src/context.rs#L343-L347">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver/src/context.rs">File on GitHub</a> · <a href="https://docs.rs/wire_weaver/latest/wire_weaver/struct.Context.html">docs.rs</a></div></div></div>
+</code></pre></div></div><div class="vz-card-doc"><p>Passed to every server handler: who asked (<a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver/src/call_context.rs#L21-L39">CallContext</a>, <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver/src/context.rs#L371-L373">Context::call</a>) and where to send events to.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">wire_weaver/src/context.rs:343</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver/src/context.rs#L343-L347">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver/src/context.rs">File on GitHub</a> · <a href="https://docs.rs/wire_weaver/latest/wire_weaver/struct.Context.html">docs.rs</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-deferred-method-ad424f" role="tooltip"><strong>deferred method</strong>: A method whose handler returns at once and sends its answer later, so a long action doesn't block the rest of the API.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div></div>
 
 
 
@@ -14792,7 +14793,7 @@ Without <code>#[errors]</code> a method may return every variant. Stream functio
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

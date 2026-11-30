@@ -7065,7 +7065,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12414,7 +12414,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14192,8 +14192,8 @@
 
 <h1 id="how-to-read-this-book">How to read this book<a class="headerlink" href="#how-to-read-this-book" title="Permanent link">&para;</a></h1>
 <p>The book has four parts, and each part goes one level deeper than the one before. This chapter explains the parts
-and their <a aria-describedby="vz-card-term-reading-level-223116" class="vz-ref vz-term" data-vz-card="vz-card-term-reading-level-223116" href="/glossary/#term-reading-level">reading level</a>, suggests a path for a few kinds of reader, and shows how the code and the outputs on
-the pages stay true.</p>
+and their <a aria-describedby="vz-card-term-reading-level-223116" class="vz-ref vz-term" data-vz-card="vz-card-term-reading-level-223116" href="/glossary/#term-reading-level">reading level</a>, and suggests a path for a few kinds of reader. It also shows how the code and the
+outputs on the pages stay true.</p>
 <h2 id="four-parts">Four parts<a class="headerlink" href="#four-parts" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -14222,7 +14222,8 @@ the pages stay true.</p>
 </tbody>
 </table>
 <p>The <a href="../../reference/">Reference</a> and the Articles follow the four parts. They hold pages to look things up in,
-such as every directive of the derive macro and every <code>ww</code> command, and essays that go deep into one topic.</p>
+such as every directive of the derive macro and every <code>ww</code> command. They also hold essays that go deep into one
+topic.</p>
 <h2 id="reading-levels">Reading levels<a class="headerlink" href="#reading-levels" title="Permanent link">&para;</a></h2>
 <p>Every page carries a badge above its title that names its level.</p>
 <div class="grid cards ww-level-cards">
@@ -14236,7 +14237,7 @@ Start here.</p>
 <li>
 <p><span class="ww-level ww-level--advanced"><svg class="ww-level__icon" viewBox="0 0 14 12" aria-hidden="true"><rect x="0" y="7" width="3.2" height="5" rx="0.6"/><rect x="5.4" y="3.5" width="3.2" height="8.5" rx="0.6"/><rect x="10.8" y="0" width="3.2" height="12" rx="0.6" class="ww-level__off"/></svg><span class="ww-level__label">Advanced</span></span></p>
 <hr />
-<p>Every option behind the defaults and when to pick it: compact layouts, observing at rate, services on the PC,
+<p>Every option behind the defaults and when to pick it: compact layouts, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a> at rate, services on the PC,
 the evolution rules in full. For when a default is not enough. Assumes the Basic part.</p>
 </li>
 <li>
@@ -14249,21 +14250,21 @@ changing WireWeaver itself.</p>
 </ul>
 </div>
 <p>A level says how much a page assumes, not how important it is. A Nomicon page can be the one you need for a
-bootloader that has to fit in 2 KB.</p>
+bootloader that has to fit in 2 KiB.</p>
 <p>The Basic part is a course: read its chapters in order. The Advanced and Nomicon parts are shelves: read the chapter
 you need.</p>
 <h2 id="paths-through-the-book">Paths through the book<a class="headerlink" href="#paths-through-the-book" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>You build a device and its host software.</strong> Read the Basic part in order. Come back to the Advanced part when a
   default is not enough.</li>
-<li><strong>You only need a compact format for files or packets.</strong> Read <a href="../../basic/types_on_the_wire/">Your data on the wire</a>
-  and the chapters after it up to <a href="../../basic/types_that_change/">Types that change</a>. The format needs no API and no
+<li><strong>You only need a compact format for files or packets.</strong> Read the chapters from
+  <a href="../../basic/types_on_the_wire/">Your data on the wire</a> to <a href="../../basic/types_that_change/">Types that change</a>. The format needs no API and no
   device.</li>
 <li><strong>You write test scripts for an existing device.</strong> Read <a href="../first_look/">A first look</a>, then
   <a href="../../basic/command_line/">From the command line</a> and <a href="../../basic/python/">From Python</a>.</li>
 <li><strong>You want to know whether WireWeaver fits your project.</strong> Read <a href="../what_it_does/">What WireWeaver does</a> and
-  <a href="../wire_format/">Why a wire format of its own</a>, then the Nomicon's
-  <a href="../../articles/flash_budget/">What a server costs in flash</a>.</li>
+  <a href="../wire_format/">Why a wire format of its own</a>. The article
+  <a href="../../articles/flash_budget/">What a server costs in flash</a> adds the cost on a microcontroller.</li>
 </ul>
 <h2 id="code-files-and-transcripts">Code, files and transcripts<a class="headerlink" href="#code-files-and-transcripts" title="Permanent link">&para;</a></h2>
 <p>The pages are built so that what you read is what you get when you run it:</p>
@@ -14274,8 +14275,9 @@ you need.</p>
 <li>Every code block in the Basic and Advanced parts is cut from a source that builds and runs.</li>
 <li>Every transcript of a command is the output of a test.</li>
 </ul>
-<p><a href="../../reference/for_writers/">For writers</a> explains how the pages are made.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-reading-level-223116" role="tooltip"><strong>reading level</strong>: How much a page assumes: Basic, Advanced or Nomicon, shown by the badge above its title.</div></div>
+<p><a href="../../reference/for_writers/">For writers</a> explains how the pages are made. The <a href="../../basic/">Basic part</a> comes
+next.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-reading-level-223116" role="tooltip"><strong>reading level</strong>: How much a page assumes: Basic, Advanced or Nomicon, shown by the badge above its title.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div></div>
 
 
 
@@ -14368,7 +14370,7 @@ you need.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

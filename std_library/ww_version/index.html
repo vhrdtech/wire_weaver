@@ -6994,7 +6994,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12457,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14434,9 +14434,9 @@
 </tr>
 </tbody>
 </table>
-<p>All are <code>final_structure</code>. <code>pre</code> takes part in compatibility checks and <code>build</code> is metadata only. Enabling <code>std</code> adds owned <code>*Owned</code> forms, with <code>String</code> instead of <code>&amp;str</code>.</p>
+<p>All are <code>final_structure</code>. <code>pre</code> takes part in compatibility checks and <code>build</code> is metadata only. Enabling <code>std</code> adds <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> <code>*Owned</code> forms, with <code>String</code> instead of <code>&amp;str</code>.</p>
 <h2 id="hashes-of-an-api">Hashes of an API<a class="headerlink" href="#hashes-of-an-api" title="Permanent link">&para;</a></h2>
-<p><code>ApiHashPair</code> lets a client detect any change to the API, not only the ones that bumped the version. It can still drop doc strings to save flash, and fall back to a cached full <code>ApiBundle</code> for compatibility checks. See <a href="../../nomicon/model_bundle/"><code>ww_self</code></a>.</p>
+<p><code>ApiHashPair</code> lets a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> detect any change to the API, not only the ones that bumped the version. It can still drop doc strings to save flash, and fall back to a cached full <code>ApiBundle</code> for compatibility checks. See <a href="../../nomicon/model_bundle/"><code>ww_self</code></a>.</p>
 <h2 id="compatibility-checks">Compatibility checks<a class="headerlink" href="#compatibility-checks" title="Permanent link">&para;</a></h2>
 <p><code>is_protocol_compatible</code> is SemVer's own rule:</p>
 <ul>
@@ -14483,8 +14483,8 @@
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="s">&quot;W2.3&quot;</span>: not a wire version: the prefix is a lower-case `w`: `<span class="m">w2.3</span>`
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="s">&quot;&quot;</span>: not a wire version: empty
 </span></code></pre></div>
-<p>Line 0 is the design line (EVO-41): an API still being designed. Breaks need no new line there, no snapshots are saved, and <code>#[since]</code> is refused.</p>
-<p><code>#[ww_api_root]</code> emits a <code>&lt;TRAIT&gt;_WIRE_VERSION</code> constant from the crate's <code>[package.metadata.wire_weaver] wire = "w2.3"</code>, and <code>#[since]</code> names one.</p>
+<p>Line 0 is the <a aria-describedby="vz-card-term-design-line-86ee5b" class="vz-ref vz-term" data-vz-card="vz-card-term-design-line-86ee5b" href="/glossary/#term-design-line">design line</a> (EVO-41): an API still being designed. Breaks need no new line there, no <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a> are saved, and <code>#[since]</code> is refused.</p>
+<p><code>#[ww_api_root]</code> emits a <code>&lt;TRAIT&gt;_WIRE_VERSION</code> const from the crate's <code>[package.metadata.wire_weaver] wire = "w2.3"</code>, and <code>#[since]</code> names one.</p>
 <h2 id="features">Features<a class="headerlink" href="#features" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -14513,6 +14513,7 @@
 </tbody>
 </table>
 <p>The bytes are on the next page: <a href="../version_on_the_wire/">versions on the wire</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-design-line-86ee5b" role="tooltip"><strong>design line</strong>: Wire line 0, <code>w0</code>, where an API lives before its first release: breaks need no new line, and its snapshot is preliminary.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div></div>
 
 
 
@@ -14605,7 +14606,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

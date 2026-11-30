@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14364,27 +14364,33 @@
 
 
 <h1 id="standard-library-crates">Standard library crates<a class="headerlink" href="#standard-library-crates" title="Permanent link">&para;</a></h1>
-<p>The standard library is a set of crates with ready-made WireWeaver traits and data types. This page lists them by
+<p>The <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> is a set of crates with ready-made WireWeaver traits and data types. This page lists them by
 group, each with its traits and its own page. <a href="../using/">Using the standard library</a> shows how a device puts them into
 its API, and the chapters after it build three devices from them.</p>
-<p>Every crate builds without <code>std</code> and without a heap; its <code>std</code> feature adds the owned types for host code. The API
-crates live in the <a href="https://github.com/vhrdtech/ww_stdlib"><code>ww_stdlib</code></a> repository, the base types (<code>ww_si</code>,
-<code>ww_numeric</code>, <code>ww_version</code>, <code>ww_error</code>, <code>ww_date_time</code>) and <code>ww_global</code> in
-<a href="https://github.com/vhrdtech/ww_base"><code>ww_base</code></a>, and the framework crates <code>ww_self</code>, <code>ww_client_server</code> and
-<code>ww_timebase</code> in <a href="https://github.com/vhrdtech/wire_weaver"><code>wire_weaver</code></a>. Each crate is versioned on its own: its
-name and version are part of the wire contract, so a host recognises a trait of it on any device.</p>
-<h2 id="io">I/O<a class="headerlink" href="#io" title="Permanent link">&para;</a></h2>
-<p>Traits for devices that expose IO over the wire: a dev board bridging its pins to a host, a USB adapter, a motor
-controller, a sensor node. The <a href="../io_family/">IO trait family</a> page has the conventions they share (capabilities
-queried at runtime, one <code>configure()</code> call per bus, common errors, typed <code>ww_si</code> values, counted streams).</p>
+<p>Every crate builds without <code>std</code> and without a heap; its <code>std</code> feature adds the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> types for host code. The
+crates live in three repositories:</p>
 <ul>
-<li><a href="../ww_gpio/"><code>ww_gpio</code></a> — <code>Bank</code>, <code>Pin</code>: read, drive and reconfigure pins, edge events as a stream</li>
+<li>the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crates</a> in <a href="https://github.com/vhrdtech/ww_stdlib"><code>ww_stdlib</code></a>;</li>
+<li>the base types (<code>ww_si</code>, <code>ww_numeric</code>, <code>ww_version</code>, <code>ww_error</code>, <code>ww_date_time</code>) and <code>ww_global</code> in
+  <a href="https://github.com/vhrdtech/ww_base"><code>ww_base</code></a>;</li>
+<li>the framework crates <code>ww_self</code>, <code>ww_client_server</code> and <code>ww_timebase</code> in
+  <a href="https://github.com/vhrdtech/wire_weaver"><code>wire_weaver</code></a>.</li>
+</ul>
+<p>Each crate has a version of its own. Its name and version are part of the wire contract, so a host recognises a trait
+of it on any device.</p>
+<h2 id="io">I/O<a class="headerlink" href="#io" title="Permanent link">&para;</a></h2>
+<p>These traits serve devices that expose <abbr title="input and output">IO</abbr> over the wire: dev boards bridging their pins to a host, USB adapters,
+motor controllers and sensor nodes. The <a href="../io_family/"><abbr title="input and output">IO</abbr> trait family</a> page has the conventions they share. Hosts
+query capabilities at run time and make one <code>configure()</code> call per bus. The traits share <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a>, typed <code>ww_si</code>
+values and <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted streams</a>.</p>
+<ul>
+<li><a href="../ww_gpio/"><code>ww_gpio</code></a> — <code>Bank</code>, <code>Pin</code>: read, drive and reconfigure pins, edge <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> as a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a></li>
 <li><a href="../ww_uart/"><code>ww_uart</code></a> — <code>Uart</code>: bridge a serial port, optionally watch a link without driving it</li>
-<li><a href="../ww_can_bus/"><code>ww_can_bus</code></a> — <code>Can</code>, <code>CanGroup</code>, <code>CanTimeTriggered</code>, <code>CanXl</code>: <abbr title="Controller Area Network">CAN</abbr>, <abbr title="Controller Area Network">CAN</abbr> FD and <abbr title="Controller Area Network">CAN</abbr> XL controllers,
+<li><a href="../ww_can_bus/"><code>ww_can_bus</code></a> — <code>Can</code>, <code>CanGroup</code>, <code>CanTimeTriggered</code>, <code>CanXl</code>: <abbr title="Controller Area Network">CAN</abbr>, <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> and <abbr title="Controller Area Network">CAN</abbr> <abbr title="extra long, as in CAN XL">XL</abbr> controllers,
   from simple bridges to bus debuggers</li>
 <li><a href="../ww_i2c/"><code>ww_i2c</code></a> — <code>I2c</code>, <code>I2cWatch</code>, <code>I2cMonitor</code>: master transfers and bus recovery, autonomous polling, bus
   sniffing</li>
-<li><a href="../ww_spi/"><code>ww_spi</code></a> — <code>Spi</code>: transfers with CS held across operations, optional bus sniffing</li>
+<li><a href="../ww_spi/"><code>ww_spi</code></a> — <code>Spi</code>: transfers with <abbr title="chip select">CS</abbr> held across operations, optional bus sniffing</li>
 <li><a href="../ww_adc/"><code>ww_adc</code></a> — <code>Adc</code>, <code>AdcStream</code>, <code>AdcCapture</code>: one calibrated reading, continuous streaming, triggered
   block capture</li>
 <li><a href="../ww_pwm/"><code>ww_pwm</code></a> — <code>Pwm</code>, <code>PwmCapture</code>: <abbr title="pulse-width modulation">PWM</abbr> outputs, pulse and frequency measurement</li>
@@ -14398,27 +14404,27 @@ queried at runtime, one <code>configure()</code> call per bus, common errors, ty
 <li><a href="../ww_memory/"><code>ww_memory</code></a> — <code>Memory8</code>, <code>Memory32</code>: read and write words at addresses, optional watches, for
   register maps and raw memory access</li>
 <li><a href="../ww_pin_diag/"><code>ww_pin_diag</code></a> — <code>PinDiag</code>: raw access to a board's digital points for bring-up and production
-  tests (shorts, pulls, connectivity), the board's rules kept in the firmware; with <code>ww_interned</code> names as ids</li>
-<li><a href="../ww_block/"><code>ww_block</code></a> — <code>BlockDevice</code>: read, <abbr title="cyclic redundancy check">CRC</abbr>, erase and write an <abbr title="Secure Digital card">SD</abbr> card, eMMC or flash by block; writes
-  under a lease that stops the card's own user, optional bulk sink and read stream</li>
+  tests (shorts, pulls, connectivity). The board's rules stay in the firmware, and names are <code>ww_interned</code> ids</li>
+<li><a href="../ww_block/"><code>ww_block</code></a> — <code>BlockDevice</code>: read, <abbr title="cyclic redundancy check">CRC</abbr>, erase and write an <abbr title="Secure Digital card">SD</abbr> card, eMMC or flash by block. Writes go
+  under a lease that stops the card's own user; a bulk <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> and a read stream are optional</li>
 <li><a href="../ww_sd/"><code>ww_sd</code></a> — <code>SdCard</code>: an <abbr title="Secure Digital card">SD</abbr> card's state, raw registers, init with a per-step report, raw commands with
   response, status bits and timing</li>
 </ul>
 <h2 id="device-contract">Device contract<a class="headerlink" href="#device-contract" title="Permanent link">&para;</a></h2>
-<p>The crates every device implements, whatever it does, so generic tools have one place to look. The
+<p>Every device implements these crates, whatever it does, so generic tools have one place to look. The
 <a href="../device_contract/">device contract</a> page shows where to put them and how a host finds the firmware's <abbr title="Executable and Linkable Format">ELF</abbr>.</p>
 <ul>
-<li><a href="../ww_firmware_info/"><code>ww_firmware_info</code></a> — <code>FirmwareInfo</code> (name, version, git, build time, build id),
+<li><a href="../ww_firmware_info/"><code>ww_firmware_info</code></a> — <code>FirmwareInfo</code> (name, version, git, build time, <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a>),
   <code>LastReset</code> (why the device last reset: fault record, stack words, boot count)</li>
 <li><a href="../ww_board_info/"><code>ww_board_info</code></a> — <code>BoardInfo</code>: PCB series, revision and how the revision was determined</li>
-<li><a href="../ww_uid/"><code>ww_uid</code></a> — <code>Uid</code>: the unit's unique ids (chip id, MAC, EUI-64, ...)</li>
+<li><a href="../ww_uid/"><code>ww_uid</code></a> — <code>Uid</code>: the unit's unique ids (chip id, <abbr title="media access control">MAC</abbr>, EUI-64, ...)</li>
 <li><a href="../ww_user_info/"><code>ww_user_info</code></a> — <code>UserInfo</code>: a name and notes the user gives a unit</li>
-<li><a href="../ww_log/"><code>ww_log</code></a> — <code>LogDefmt</code>, <code>LogText</code>: device logging over a reliable stream, raw <code>defmt</code> frames or text;
+<li><a href="../ww_log/"><code>ww_log</code></a> — <code>LogDefmt</code>, <code>LogText</code>: device logging over a <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a>, raw <code>defmt</code> frames or text;
   <code>ww_defmt_logger</code> (repo root) is the device side</li>
 <li><a href="../ww_counters/"><code>ww_counters</code></a> — <code>Counters</code>: the device's <code>cnt</code> counters, decoded on the host with the firmware's
   <abbr title="Executable and Linkable Format">ELF</abbr> (<code>ww counters</code>); <a href="../ww_counters_reference/">reference</a></li>
 <li><a href="../ww_recorder/"><code>ww_recorder</code></a> — <code>Recorder</code>, <code>Track</code>: control a logger that writes tracks to an <abbr title="Secure Digital card">SD</abbr> card or flash:
-  status, card facts, two-step format, recordings, markers, flush settings, counters; <a href="../ww_recorder_reference/">reference</a></li>
+  status, card facts, two-step format, recordings, <a aria-describedby="vz-card-term-recorder-marker-f5361d" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-marker-f5361d" href="/glossary/#term-recorder-marker">recorder markers</a>, flush settings, counters; <a href="../ww_recorder_reference/">reference</a></li>
 <li><a href="../ww_indication/"><code>ww_indication</code></a> — <code>Indication</code>: LED and buzzer mode, brightness, identify</li>
 <li><a href="../ww_dfu/"><code>ww_dfu</code></a> — <code>UpdateNode</code>, <code>BootControl</code>, <code>Inventory</code>, <code>Stage</code>, <code>StageBulk</code>: firmware updates, A/B or
   in place, step by step or bulk; <a href="../ww_dfu_reference/">reference</a></li>
@@ -14430,31 +14436,32 @@ queried at runtime, one <code>configure()</code> call per bus, common errors, ty
   the device picks</li>
 <li><a href="../ww_error/"><code>ww_error</code></a> — <code>CommonError</code>: the errors every item of every API can return (<code>Unsupported</code>, <code>InUse</code>,
   <code>Busy</code>, ...), beside a crate's own error enum</li>
-<li><a href="../ww_date_time/"><code>ww_date_time</code></a> — <code>DateTime</code> (ISO 8601, optional time zone and nanoseconds, 32 bits minimum),
+<li><a href="../ww_date_time/"><code>ww_date_time</code></a> — <code>DateTime</code> (<abbr title="International Organization for Standardization">ISO</abbr> 8601, optional time zone and nanoseconds, 32 bits minimum),
   <code>NaiveDate</code>, <code>NaiveTime</code></li>
 <li><a href="../ww_numeric/"><code>ww_numeric</code></a> — <code>NumericValue</code>, <code>NumericBaseType</code>, <code>NumericAnyType</code>: the number types <code>ww_si</code>
   quantities are stored as</li>
 </ul>
 <h2 id="framework">Framework<a class="headerlink" href="#framework" title="Permanent link">&para;</a></h2>
-<p>Used by the codegen and introspection; an API crate rarely depends on these directly.</p>
+<p>The code generator and <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> use these crates; an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> rarely depends on them directly.</p>
 <ul>
 <li><a href="../ww_version/"><code>ww_version</code></a> — <code>Version</code>, <code>FullVersion</code> (SemVer, with pre and build strings), <code>CompactVersion</code>
   (a global type id and the version numbers): how an API is identified on the wire</li>
-<li><a href="../../nomicon/wire_request/"><code>ww_client_server</code></a> — <code>Request</code>, <code>Event</code>, <code>Error</code>: the protocol every generated server and
-  client speaks underneath a device's own API (in <code>wire_weaver</code>)</li>
+<li><a href="../../nomicon/wire_request/"><code>ww_client_server</code></a> — <code>Request</code>, <code>Event</code>, <code>Error</code>: the protocol every generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> and
+  <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> speaks underneath a device's own API (in <code>wire_weaver</code>)</li>
 <li><a href="../../nomicon/model_bundle/"><code>ww_self</code></a> — <code>ApiBundle</code>, <code>ApiLevel</code>, <code>Type</code>, <code>Value</code>: WireWeaver's model of an API and its types,
   for introspection and dynamic access (in <code>wire_weaver</code>)</li>
 </ul>
 <p><code>ww_global</code> (the global type id registry, see <a href="../../nomicon/addressing_paths/">addressing</a>) lives in <code>ww_base</code>; it has no page
 of its own.</p>
 <h2 id="host-side-_hl-crates">Host-side <code>_hl</code> crates<a class="headerlink" href="#host-side-_hl-crates" title="Permanent link">&para;</a></h2>
-<p>Crates with a more ergonomic client on top of a generated one, for drivers, CLIs and GUIs rather than firmware.</p>
+<p>These crates put a more ergonomic <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> on top of a generated one, for drivers, CLIs and GUIs rather than firmware.</p>
 <ul>
 <li><code>ww_gpio_hl</code> — async, blocking and promise wrappers over <code>ww_gpio</code>'s generated client, with embedded-hal digital
   traits (<a href="../ww_gpio/#embedded-hal-ww_gpio_hl">ww_gpio</a>)</li>
 <li><a href="../ww_i2c_hl/"><code>ww_i2c_hl</code></a> — embedded-hal <abbr title="Inter-Integrated Circuit bus">I2C</abbr> (blocking and async) over a remote <code>ww_i2c::I2c</code>: stock driver
   crates run unchanged on the host</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-recorder-marker-f5361d" role="tooltip"><strong>recorder marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div></div>
 
 
 
@@ -14547,7 +14554,7 @@ of its own.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

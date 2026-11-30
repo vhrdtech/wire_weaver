@@ -7076,7 +7076,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12437,7 +12437,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14338,7 +14338,7 @@ stay the same.</p>
 <h2 id="bounded-lists-and-strings-maxlent-n">Bounded lists and strings: <code>MaxLen&lt;T, N&gt;</code><a class="headerlink" href="#bounded-lists-and-strings-maxlent-n" title="Permanent link">&para;</a></h2>
 <p><code>MaxLen&lt;T, N&gt;</code> wraps a list or a string and allows at most <code>N</code> elements, or <code>N</code> bytes for a string. The list is a
 <code>RefVec&lt;'i, T&gt;</code> or a <code>Vec&lt;T&gt;</code>, and the string is a <code>&amp;'i str</code> or a <code>String</code>. It works everywhere a type can appear:
-fields, method arguments and returns, properties, stream and sink items, and nested in other lists, such as
+fields, <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> arguments and returns, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> and <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> items, and nested in other lists, such as
 <code>MaxLen&lt;RefVec&lt;'i, MaxLen&lt;&amp;'i str, 8&gt;&gt;, 4&gt;</code>.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Largest piece `write` takes, the bound is read from this const.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="no">MAX_PIECE</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="p">;</span>
@@ -14364,7 +14364,7 @@ fields, method arguments and returns, properties, stream and sink items, and nes
 </span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>In a <code>#[ww_trait]</code>, <code>N</code> is an integer literal, <code>{literal}</code>, or the name of a <code>const</code> that is defined in the <code>lib.rs</code> of
-the API crate. In a plain <code>#[derive_shrink_wrap]</code> type it is any constant expression. A struct can hold a bounded
+the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>. In a plain <code>#[derive_shrink_wrap]</code> type it is any <a aria-describedby="vz-card-term-constant-c1b052" class="vz-ref vz-term" data-vz-card="vz-card-term-constant-c1b052" href="/glossary/#term-constant">constant</a> expression. A struct can hold a bounded
 field too:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[derive_shrink_wrap(owned(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), derive(Debug, PartialEq, Clone))]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Piece</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -14376,20 +14376,20 @@ field too:</p>
 <ul>
 <li><strong>Both ways, and never by cutting.</strong> <code>MaxLen::new</code> refuses a value that is too long. Serializing one fails with
   <code>Error::MaxLenExceeded</code>, for example after a change through <code>DerefMut</code>. Deserializing one fails the same way,
-  before any element is read. A server answers an argument that is too long with an error, and a client refuses to
+  before any element is read. A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> answers an argument that is too long with an error, and a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> refuses to
   send it.</li>
 <li><strong>Same bytes as the unbounded type.</strong> The bound exists only in the code of both ends. A bound can therefore be
-  added, raised, lowered or removed without a new wire format. The
-  <a href="../../evolution/rules/#maximum-lengths">evolution rules</a> say which of these old peers accept.</li>
-<li><strong>Visible in introspection.</strong> <code>ww_self</code> describes it as <code>Type::MaxLen { max_len, ty }</code>, so the dynamic client and
+  added, raised, lowered or removed without a new <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a>. The
+  <a href="../../evolution/rules/#maximum-lengths">evolution rules</a> say which of these old <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peers</a> accept.</li>
+<li><strong>Visible in <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>.</strong> <code>ww_self</code> describes it as <code>Type::MaxLen { max_len, ty }</code>, so the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> and
   the Python module check the bound too. Python raises <code>ValueError</code>.</li>
 </ul>
-<p><code>MaxLen</code> bounds the length of one value. The number of resources in a resource array, such as <code>stream!(adc[]: u16)</code>,
+<p><code>MaxLen</code> bounds the length of one value. The number of <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> in a resource <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>, such as <code>stream!(adc[]: u16)</code>,
 is a different thing, see <a href="../../api/arrays/">arrays</a>.</p>
 <h2 id="worst-case-size-at-compile-time">Worst-case size at compile time<a class="headerlink" href="#worst-case-size-at-compile-time" title="Permanent link">&para;</a></h2>
 <p>Every type has <code>SerializeShrinkWrap::MAX_SIZE: Option&lt;MaxSize&gt;</code>. It is <code>Some</code> when every part of the type is bounded:</p>
 <ul>
-<li>numbers and arrays,</li>
+<li>numbers and <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">arrays</a>,</li>
 <li><code>Option</code> and <code>Result</code>,</li>
 <li>structs and enums of such types,</li>
 <li><code>MaxLen</code> lists and strings of bounded elements.</li>
@@ -14397,10 +14397,10 @@ is a different thing, see <a href="../../api/arrays/">arrays</a>.</p>
 <p>It is <code>None</code> as soon as anything can grow without a limit: a plain <code>Vec</code>, <code>RefVec</code> or <code>String</code>, a <code>RefBox</code>, or a
 compressed sequence.</p>
 <p><code>MaxSize::buffer_len_of(T::MAX_SIZE)</code> is a buffer length that any value of <code>T</code> serializes into. It is an upper bound
-and not the exact worst case. Every length counts as at least four nibbles, and every alignment as needed. Owned types
+and not the exact worst case. Every length counts as at least four nibbles, and every alignment as needed. <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">Owned</a> types
 don't have <code>MAX_SIZE</code> yet.</p>
-<p>A generated <code>no_alloc</code> server also gets two constants for each method: <code>&lt;METHOD&gt;_REQUEST_MAX_LEN</code> and
-<code>&lt;METHOD&gt;_RESPONSE_MAX_LEN</code>. They are the longest request that calls the method and the longest reply, or <code>None</code> when
+<p>A generated <code>no_alloc</code> <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> also gets two <a aria-describedby="vz-card-term-constant-c1b052" class="vz-ref vz-term" data-vz-card="vz-card-term-constant-c1b052" href="/glossary/#term-constant">constants</a> for each <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>: <code>&lt;METHOD&gt;_REQUEST_MAX_LEN</code> and
+<code>&lt;METHOD&gt;_RESPONSE_MAX_LEN</code>. They are the longest <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> that calls the method and the longest reply, or <code>None</code> when
 an argument or the return type is unbounded. Firmware can then check at compile time that its message buffer is big
 enough:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// The largest `write` request fits the device&#39;s message buffer, checked at compile time.</span>
@@ -14410,10 +14410,13 @@ enough:</p>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="p">));</span>
 </span></code></pre></div>
 <h2 id="numbers-in-a-range">Numbers in a range<a class="headerlink" href="#numbers-in-a-range" title="Permanent link">&para;</a></h2>
-<p>A number can have bounds too. A <code>Fixed</code> has a bounds parameter, such as <code>Range&lt;0, 100&gt;</code>, and the bounds are checked
-when the number is decoded. A value that is out of range is refused before the handler runs, and a client refuses to
+<p>A number can have <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> too. A <code>Fixed</code> has a bounds parameter, such as <code>Range&lt;0, 100&gt;</code>, and the bounds are checked
+when the number is decoded. A value that is out of range is refused before the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> runs, and a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> refuses to
 send it. The page <a href="../../std_library/units_in_the_model/">Numbers are typed</a> shows the types. For other checks on the
 fields of a struct, use <a href="../../serdes/derive_reference/#validate-path"><code>validate</code></a>.</p>
+<p>A bound caps how deep a list goes, but not how deep a type nests in itself. The next page,
+<a href="../recursive_types/">Recursive types</a>, covers types that contain themselves.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-constant-c1b052" role="tooltip"><strong>constant</strong>: An item declared with <code>const</code> in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div></div>
 
 
 
@@ -14506,7 +14509,7 @@ fields of a struct, use <a href="../../serdes/derive_reference/#validate-path"><
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12442,7 +12442,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14315,9 +14315,9 @@
 
 
 <h1 id="code-a-server-leaves-out">Code a server leaves out<a class="headerlink" href="#code-a-server-leaves-out" title="Permanent link">&para;</a></h1>
-<p>The first measurements of a server showed code that a firmware carried and never ran. This page is the record
-of the changes that took it out. Each table compares two builds made when the change landed, so read it on its
-own: today's numbers are in <a href="../../articles/flash_budget/#the-recorded-numbers">What a server costs in flash</a>.</p>
+<p>The first measurements of a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> showed code that a firmware carried and never ran. This page is the record
+of the changes that took it out. Each table compares two builds made when its change landed, so read each table
+on its own. Today's numbers are in <a href="../../articles/flash_budget/#the-recorded-numbers">What a server costs in flash</a>.</p>
 <h2 id="the-first-baseline">The first baseline<a class="headerlink" href="#the-first-baseline" title="Permanent link">&para;</a></h2>
 <p>Measured 3 Nov 2026 on wire_weaver master of that day (5e695078) plus the harness, bytes:</p>
 <table>
@@ -14382,9 +14382,9 @@ own: today's numbers are in <a href="../../articles/flash_budget/#the-recorded-n
 </tr>
 </tbody>
 </table>
-<p>The <code>Series</code> codec is linked in every server (36 symbols, 3796 B at <code>z</code>), though none of them observes anything. Neither the <code>Debug</code> names of <code>shrink_wrap::Error</code> nor the trait path lookup by name are in these servers: the first comes from a caller in a real firmware's stack, the second only with global traits in the API.</p>
-<p>The per-kind numbers move with the inliner's choices, most in the <code>use_async</code> builds, where the arms of a level live inside one state machine. Compare the same cell before and after a change, and the mean for the overall trend. Compare only builds from the same checkout path: panic locations carry each source file's path, so a worktree at a shorter path is smaller by tens of bytes per file (one change looked 250 B better than it was, built in <code>/tmp</code>).</p>
-<p>For scale: Portwright (<code>use_async</code>, <code>fw-z</code> with <code>opt-level = "z"</code>, 43 resources of many types) spent about 616 B per resource under the generated dispatcher at wire_weaver 8b7b80ed, and 41.4 KB in all, measured from its <abbr title="Executable and Linkable Format">ELF</abbr> by inlined frames.</p>
+<p>The <code>Series</code> codec is linked in every server (36 symbols, 3796 B at <code>z</code>), though none of them <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> anything. Two other suspects are not in these <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">servers</a>. The <code>Debug</code> names of <code>shrink_wrap::Error</code> come from a caller in a real firmware's stack. The lookup of trait paths by name comes only with global traits in the API.</p>
+<p>The per-kind numbers move with the inliner's choices. They move most in the <code>use_async</code> builds, where the arms of a level live inside one state machine. Compare the same cell before and after a change, and the mean for the overall trend. Compare only builds from the same checkout path, because panic locations carry each source file's path. A worktree at a shorter path is smaller by tens of bytes per file: one change looked 250 B better than it was, built in <code>/tmp</code>.</p>
+<p>For scale, take Portwright: <code>use_async</code>, <code>fw-z</code> with <code>opt-level = "z"</code>, and 43 <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> of many types. At wire_weaver 8b7b80ed it spent about 616 B per resource under the generated <a aria-describedby="vz-card-term-dispatcher-660001" class="vz-ref vz-term" data-vz-card="vz-card-term-dispatcher-660001" href="/glossary/#term-dispatcher">dispatcher</a>, and 41.4 <abbr title="kilobyte">KB</abbr> in all. These numbers come from its <abbr title="Executable and Linkable Format">ELF</abbr> file, split by inlined frames.</p>
 <h2 id="sw-69-hand-written-error-debug">SW-69: hand-written <code>Error</code> Debug<a class="headerlink" href="#sw-69-hand-written-error-debug" title="Permanent link">&para;</a></h2>
 <p>Measured 3 Nov 2026, before (commit <code>f8f78726</code>, the harness alone) against after (with SW-69's hand-written <code>Debug</code>), bytes:</p>
 <table>
@@ -14421,10 +14421,12 @@ own: today's numbers are in <a href="../../articles/flash_budget/#the-recorded-n
 </tr>
 </tbody>
 </table>
-<p>The per-resource numbers (the "8 resources" row and every "one more X" row) don't move beyond ±1 B rounding, and the SW-69 check still reports "not linked" both before and after: none of this harness's servers formats <code>shrink_wrap::Error</code> with <code>Debug</code> or <code>Display</code>, so the ~450 B of variant names the feature item describes never reaches these builds either way. What moved is a small, constant-size remnant of the derived <code>Debug</code> impl that <abbr title="link-time optimization">LTO</abbr> didn't fully strip even though nothing called it. The bytes SW-69 actually saves show up only where a real on-target caller formats the error (or a type nesting it) through <code>core::fmt::Debug</code>: fixed in this repo at <code>ww_settings::Error</code> / <code>LoadReport</code> (<code>examples_mcu/nucleo_{g0b1re,h743zi2}</code> <code>settings.rs</code>, both already <code>defmt::Format</code>) and <code>ww_stream::store::RamRingError</code> (<code>examples_mcu/rp2</code> <code>usb_log.rs</code>, now behind <code>ww_stream</code>'s new <code>defmt</code> feature); Portwright's own <code>settings.rs</code> has the same shape of fix to make, on its own branch.</p>
-<p>These absolute floor numbers run a little higher than the first baseline above (e.g. 26378 B against 26286 B at <code>fw-z, sync</code>), measured the same day: most likely the checkout path (see the note under that table), since this worktree's checkout path is longer than whatever path the baseline table was built from, and panic locations carry it per source file. The before/after pair here was measured back to back from the same checkout, so the diff between them is the number that matters regardless.</p>
+<p>The per-resource numbers (the "8 <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a>" row and every "one more X" row) don't move beyond ±1 B rounding. The SW-69 check reports "not linked" both before and after. None of this harness's <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">servers</a> formats <code>shrink_wrap::Error</code> with <code>Debug</code> or <code>Display</code>, so the ~450 B of variant names never reach these builds.</p>
+<p>What moved is a small remnant of the derived <code>Debug</code> implementation that <abbr title="link-time optimization">LTO</abbr> didn't strip, though nothing called it. The bytes SW-69 saves show up only where a firmware formats the error, or a type nesting it, through <code>core::fmt::Debug</code>. In this repository such callers were <code>ww_settings::Error</code> and <code>LoadReport</code> in <code>examples_mcu/nucleo_{g0b1re,h743zi2}</code>, and <code>ww_stream::store::RamRingError</code> in <code>examples_mcu/rp2</code>. They use <code>defmt::Format</code> instead now.</p>
+<p>These floor numbers run a little higher than the first baseline above, such as 26378 B against 26286 B at <code>fw-z, sync</code>. Both were measured the same day, so the likely cause is the longer checkout path of this worktree. The pair here was measured back to back from one checkout, so the difference between them is the number that counts.</p>
 <h2 id="observe-left-out-srv-54">Observe left out (SRV-54)<a class="headerlink" href="#observe-left-out-srv-54" title="Permanent link">&para;</a></h2>
-<p>Server code stopped serializing whole <code>Event</code>s: the reply of a deferred method, introspection, stream sidebands and <code>ww_device</code>'s generic error are written in place, one writer per event kind (<code>ww_client_server::util</code>). <code>Event</code>'s serializer covers every <code>EventKind</code>, so any use of it linked the <code>Series&lt;Second&gt;</code> codec of observe's <code>sample_times</code>, the <code>StreamHead</code> writer and their <code>exact_units</code> code into every firmware. The body of <code>RequestKind::Observe</code> became a <code>RefBox&lt;ObserveRequest&gt;</code> (the same bytes), so only a server that observes links its decoder. Measured on f62c99f5 (before) and with the change (after), both built in the same worktree, bytes:</p>
+<p><a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">Server</a> code no longer serializes whole <code>Event</code>s. The reply of a deferred <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> sidebands and <code>ww_device</code>'s generic error are written in place, one writer per <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> kind (<code>ww_client_server::util</code>). <code>Event</code>'s serializer covers every <code>EventKind</code>. Any use of it therefore linked the <code>Series&lt;Second&gt;</code> codec of observe's <code>sample_times</code>, the <code>StreamHead</code> writer and their <code>exact_units</code> code into every firmware.</p>
+<p>The body of <code>RequestKind::Observe</code> became a <code>RefBox&lt;ObserveRequest&gt;</code> with the same bytes, so only a server that <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> links its decoder. Measured on f62c99f5 (before) and with the change (after), both built in the same worktree, bytes:</p>
 <table>
 <thead>
 <tr>
@@ -14541,9 +14543,9 @@ own: today's numbers are in <a href="../../articles/flash_budget/#the-recorded-n
 </tr>
 </tbody>
 </table>
-<p>Of the floor's 11.8 KB at <code>z</code> (sync), the events written in place are about 11.2 KB and the lazy <code>Observe</code> body about 0.46 KB (0.87 KB at <code>3</code>), measured as two steps on ff395f1a. The 8-resource servers lose 1 KB less than the floor: their stream links the <code>StreamHead</code> writer again, which the floor carried before only through <code>Event</code>'s serializer. The per-resource cells stay within the inliner's noise. Firmware that observes is unchanged: <code>qemu-foc-observe</code> prints the same as before.</p>
+<p>Of the floor's 11.8 <abbr title="kilobyte">KB</abbr> at <code>z</code> (sync), the events written in place are about 11.2 <abbr title="kilobyte">KB</abbr>. The lazy <code>Observe</code> body is about 0.46 <abbr title="kilobyte">KB</abbr>, 0.87 <abbr title="kilobyte">KB</abbr> at <code>3</code>; both were measured as two steps on ff395f1a. The 8-<a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> servers lose 1 <abbr title="kilobyte">KB</abbr> less than the floor, because their stream links the <code>StreamHead</code> writer again. The floor carried it before only through <code>Event</code>'s serializer. The per-resource cells stay within the inliner's noise, and firmware that observes is unchanged: <code>qemu-foc-observe</code> prints the same as before.</p>
 <h2 id="no-samples-no-encoder-srv-56">No samples, no encoder (SRV-56)<a class="headerlink" href="#no-samples-no-encoder-srv-56" title="Permanent link">&para;</a></h2>
-<p>A <code>+batched</code> property links a batcher, an outbox and the <code>Series</code> encoder for every column of its level, also on a firmware that never produces a row. <a href="../../advanced/observe_cells/#a-firmware-that-takes-no-samples"><code>observe_samples = false</code></a> leaves them out and keeps the property's <code>Batched</code> slot, its API and its wire shape. Three servers with the same 8 resources and 4 observed properties of <code>i32</code>, flash of the whole image on thumbv6m, bytes:</p>
+<p>A <code>+batched</code> property links a batcher, an outbox and the <code>Series</code> encoder for every column of its level, also on a firmware that never produces a row. <a href="../../advanced/observe_cells/#a-firmware-that-takes-no-samples"><code>observe_samples = false</code></a> leaves them out and keeps the property's <code>Batched</code> slot, its API and its wire shape. Three <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">servers</a> with the same 8 <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> and 4 <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> of <code>i32</code>, flash of the whole image on thumbv6m, bytes:</p>
 <table>
 <thead>
 <tr>
@@ -14593,11 +14595,12 @@ own: today's numbers are in <a href="../../articles/flash_budget/#the-recorded-n
 </tbody>
 </table>
 <p>No sampler runs in these bins, so the middle row is what a firmware without a producer of rows paid before. No symbol of <code>shrink_wrap::series</code> or <code>ww_stream::batch</code> is left with the switch, and <code>just flash-budget</code> checks that.</p>
-<p>Portwright (<code>use_async</code>, release at <code>opt-level = "z"</code>) with its <code>meter-samples</code> feature off went from 289,580 B to 266,404 B of text and data (−23,176 B) and 3,392 B less RAM. Dropping <code>+batched</code> from the API, which changes the wire, gave 266,268 B: keeping the wire shape costs 136 B. With <code>meter-samples</code> on the image keeps the same sizes, as it doesn't use the switch.</p>
+<p>Portwright (<code>use_async</code>, release at <code>opt-level = "z"</code>) with its <code>meter-samples</code> feature off went from 289,580 B to 266,404 B of text and data. That is 23,176 B less flash and 3,392 B less RAM. Dropping <code>+batched</code> from the API, which changes the wire, gave 266,268 B: keeping the wire shape costs 136 B. With <code>meter-samples</code> on, the image keeps the same sizes, as it doesn't use the switch.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../flash_dispatcher/">Smaller dispatcher arms</a>: what each resource of an API costs.</li>
+<li><a href="../flash_dispatcher/">Smaller dispatcher arms</a>: what each <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> of an API costs.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-dispatcher-660001" role="tooltip"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div></div>
 
 
 
@@ -14690,7 +14693,7 @@ own: today's numbers are in <a href="../../articles/flash_budget/#the-recorded-n
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

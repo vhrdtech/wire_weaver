@@ -5504,6 +5504,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7151,7 +7162,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12512,7 +12523,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14311,6 +14322,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14460,21 +14482,26 @@
 
 
 <h1 id="the-motor-controller">The motor controller<a class="headerlink" href="#the-motor-controller" title="Permanent link">&para;</a></h1>
-<p>A field oriented controller like the VESC firmware's drives a simulated motor, and a host
+<p>A field oriented controller like the <abbr title="Vedder Electronic Speed Controller, an open-source motor controller">VESC</abbr> firmware's drives a simulated motor, and a host
 <a href="../../advanced/observe_levels/">observes</a> its 52 variables. The host asks for each variable at the rate it wants, within a
-budget of bytes per second for each trait level. The demo shows what observing many fast variables costs on the link,
-and what the same values cost as one <code>StreamData</code> event each.</p>
+budget of bytes per second for each <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a>. The demo shows what <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a> many fast variables costs on the link,
+and what the same values cost as one <code>StreamData</code> <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> each.</p>
 <p>The demo is two crates in the repository's <code>examples/</code>:</p>
 <ul>
 <li><a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/motor_demo_api"><code>motor_demo_api</code></a>: the API, 52
-  <code>+observe</code> properties in three trait levels, one per rate tier.</li>
+  <code>+observe</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> in three trait levels, one per rate tier.</li>
 <li><a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/motor_demo"><code>motor_demo</code></a>: the controller, a small
   motor model, the device (in this process or on a UDP socket), the host side that counts, and the <code>motor_demo</code>
   command.</li>
 </ul>
-<p>The motor model is a permanent magnet motor in the rotor frame with an average inverter, one rotating mass with a
-load, current and voltage readings with offsets and noise, an encoder and faults a host can inject. A fuller
-simulator of motors, with the same demo on it, is <a href="https://github.com/vhrdtech/motor_sim">motor_sim</a>.</p>
+<p>The motor model has these parts:</p>
+<ul>
+<li>a permanent magnet motor in the rotor frame, with an average inverter;</li>
+<li>one rotating mass with a load;</li>
+<li>current and voltage readings with offsets and noise;</li>
+<li>an encoder, and faults a host can inject. A fuller
+simulator of motors, with the same demo on it, is <a href="https://github.com/vhrdtech/motor_sim">motor_sim</a>.</li>
+</ul>
 <h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>-p<span class="w"> </span>motor_demo<span class="w"> </span>--<span class="w"> </span>observe<span class="w"> </span>--compare<span class="w">        </span><span class="c1"># a device in this process, 3 tiers, 1 s reports</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>-p<span class="w"> </span>motor_demo<span class="w"> </span>--<span class="w"> </span>device<span class="w"> </span>--listen<span class="w"> </span><span class="m">127</span>.0.0.1:9000
@@ -14483,7 +14510,7 @@ simulator of motors, with the same demo on it, is <a href="https://github.com/vh
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nb">source</span><span class="w"> </span>&lt;<span class="o">(</span><span class="nv">COMPLETE</span><span class="o">=</span>bash<span class="w"> </span>target/release/motor_demo<span class="o">)</span><span class="w">             </span><span class="c1"># completion of commands and property names</span>
 </span></code></pre></div>
 <h2 id="one-trait-level-per-rate-tier">One trait level per rate tier<a class="headerlink" href="#one-trait-level-per-rate-tier" title="Permanent link">&para;</a></h2>
-<p>The VESC firmware (vedderb/bldc) computes its variables in three tiers, and so does this controller:</p>
+<p>The <abbr title="Vedder Electronic Speed Controller, an open-source motor controller">VESC</abbr> firmware (vedderb/bldc) computes its variables in three tiers, and so does this controller:</p>
 <table>
 <thead>
 <tr>
@@ -14533,7 +14560,7 @@ simulator of motors, with the same demo on it, is <a href="https://github.com/vh
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">sim</span><span class="p">:</span><span class="w"> </span><span class="nc">Sim</span><span class="p">);</span>
 </span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Each tier's trait lists its values as properties. The first three of <code>Foc</code>:</p>
+<p>Each tier's trait lists its values as <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>. The first three of <code>Foc</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Foc</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="sd">/// Phase a current as measured (offset calibrated): `Milli` `I32`.</span>
@@ -14543,14 +14570,14 @@ simulator of motors, with the same demo on it, is <a href="https://github.com/vh
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="sd">/// Phase c current: `Milli` `I32`.</span>
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="o">+</span><span class="n">batched</span><span class="w"> </span><span class="n">i_c</span><span class="p">:</span><span class="w"> </span><span class="nc">Ampere</span><span class="p">);</span>
 </span></code></pre></div>
-<p>Each level is one observe subscription. Whatever is due in a level goes out in one <code>PropertyUpdate</code>, so a host asks
+<p>Each level is one <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> subscription. Whatever is due in a level goes out in one <code>PropertyUpdate</code>, so a host asks
 for each tier at its own rate. A scope wants <code>foc</code> every millisecond, a dashboard <code>telemetry</code> ten times a second.</p>
 <h2 id="values-are-quantities">Values are quantities<a class="headerlink" href="#values-are-quantities" title="Permanent link">&para;</a></h2>
 <p>Every physical value is a <a href="../../std_library/ww_si/"><code>ww_si</code></a> quantity: <code>Ampere</code>, <code>Volt</code>, <code>Radian</code>, <code>Weber</code>,
 <code>AngularVelocity</code>, <code>Degree</code>, <code>Torque</code>, <code>Coulomb</code>, <code>Joule</code>, <code>Watt</code>, <code>Second</code>, and <code>Ratio</code> for duties, probabilities
-and the time scale. VESC's own units become SI units: erpm (electrical revolutions per minute) is <code>speed_electrical</code>
-in rad/s, amp hours are <code>charge_drawn</code> in coulombs and watt hours are <code>energy_drawn</code> in joules.</p>
-<p>The docs of each property give the prefix and the number type the device sends it in:</p>
+and the time scale. <abbr title="Vedder Electronic Speed Controller, an open-source motor controller">VESC</abbr>'s own units become <abbr title="International System of Units">SI</abbr> units. Erpm (electrical revolutions per minute) is <code>speed_electrical</code>
+in rad/s. Amp hours are <code>charge_drawn</code> in coulombs, and watt hours are <code>energy_drawn</code> in joules.</p>
+<p>The docs of each <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> give the <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> and the number type the device sends it in:</p>
 <table>
 <thead>
 <tr>
@@ -14580,8 +14607,8 @@ in rad/s, amp hours are <code>charge_drawn</code> in coulombs and watt hours are
 <p>The prefix sets the resolution, so noise below it costs nothing: the device marks a value as changed only when its
 quantity changes. Setters take any prefix and number type, and the command line writes <code>F32</code> in the base unit. A
 firmware of this API builds <code>ww_si</code> with only the <code>i32</code>, <code>u32</code> and <code>f32</code> number types. The command shows values in
-the old units (erpm, rpm, amp hours, watt hours, degrees), as VESC Tool does.</p>
-<p>A value that is not a physical quantity has a unit of its own. The tachometer counts sixths of an electrical turn,
+the old units (erpm, rpm, amp hours, watt hours, degrees), as <abbr title="Vedder Electronic Speed Controller, an open-source motor controller">VESC</abbr> Tool does.</p>
+<p>A value that is not a <a aria-describedby="vz-card-term-physical-quantity-d24f84" class="vz-ref vz-term" data-vz-card="vz-card-term-physical-quantity-d24f84" href="/glossary/#term-physical-quantity">physical quantity</a> has a unit of its own. The tachometer counts sixths of an electrical turn,
 and an injected current offset names one of the inverter's three legs:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">ww_si</span><span class="p">::</span><span class="fm">unit!</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="sd">/// One of the six 60° sectors of an electrical turn, what the tachometer counts</span>
@@ -14602,16 +14629,16 @@ and an injected current offset names one of the inverter's three legs:</p>
 <p>The device's clock is simulated time, one <abbr title="pulse-width modulation">PWM</abbr> period of 40 µs per step. Simulated time follows real time times
 <code>sim.time_scale</code>. In every step:</p>
 <ol>
-<li>The controller runs on the sensor readings: current offsets measured in the first 0.1 s, the Clarke and Park
-   transforms, a flux observer with a phase-locked loop, the current loops and space vector modulation. The speed
-   loop runs every 25<sup>th</sup> step and the counters every 500<sup>th</sup>. The motor model then steps with the duties it gives.</li>
+<li>The controller runs on the sensor readings. In the first 0.1 s it measures current offsets. Then it runs the
+   Clarke and Park transforms, a flux <a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observer</a> with a phase-locked loop, the current loops and space vector
+   modulation. The speed loop runs every 25<sup>th</sup> step and the counters every 500<sup>th</sup>. The motor model then steps with the duties it gives.</li>
 <li>Every value of a tier that ran and changed is marked, <code>mark_changed_&lt;name&gt;()</code>, so that <code>change:</code> observers get
-   it. Every sample also goes to the batches a <code>samples:</code> observer gets. <code>foc</code> writes its 21 values into its
-   <a href="../../advanced/observe_cells/">observe cells</a> and commits the row, as a current loop
+   it. Every sample also goes to the <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batches</a> a <code>samples:</code> observer gets. <code>foc</code> writes its 21 values into its
+   <a aria-describedby="vz-card-term-observe-cells-df10f6" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-cells-df10f6" href="/glossary/#term-observe-cells">observe cells</a> and commits the row, as a current loop
    interrupt would. <code>control</code> hands its row to <code>sample(t, ControlSamples { .. })</code>.</li>
 <li><code>poll_properties</code> sends what is due, with the simulated microseconds as the time.</li>
 </ol>
-<p>The server is generated with both paths in it:</p>
+<p>The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> is generated with both paths in it:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">mod</span><span class="w"> </span><span class="nn">api_impl</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="n">wire_weaver</span><span class="p">::</span><span class="fm">ww_codegen!</span><span class="p">(</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">        </span><span class="n">motor_demo_api</span><span class="w"> </span><span class="p">::</span><span class="w"> </span><span class="nc">MotorDemo</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="nc">Device</span><span class="p">,</span>
@@ -14623,21 +14650,21 @@ and an injected current offset names one of the inverter's three legs:</p>
 </span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Messages are up to 4 KiB each way. That holds the whole <code>foc</code> level in one batched update, where a series of 32
-values per property takes about 1.3 kB.</p>
-<p>The shortest observe period is one <abbr title="pulse-width modulation">PWM</abbr> period, so the 25 kHz tier can be observed at every step. Periods, timestamps
+values per <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> takes about 1.3 kB.</p>
+<p>The shortest observe period is one <abbr title="pulse-width modulation">PWM</abbr> period, so the 25 kHz tier can be <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> at every step. Periods, timestamps
 and budgets are in device time. With <code>time_scale</code> 0.01, <code>every:40us</code> arrives 250 times a second, and the command
 converts <code>--budget</code> from real bytes per second. When the device can't keep up, the simulation falls behind instead
-of catching up in a burst later, and <code>telemetry.real_time_factor</code> says how fast it really runs.</p>
-<p>The controller's gains come from the motor parameters, as VESC's motor detection would set them: current loops with a
-0.2 ms time constant and a 10 Hz speed loop. The phase-locked loop is faster than VESC's default, because the light
+of catching up in a burst later. <code>telemetry.real_time_factor</code> says how fast it really runs.</p>
+<p>The controller's gains come from the motor parameters, as <abbr title="Vedder Electronic Speed Controller, an open-source motor controller">VESC</abbr>'s motor detection would set them. The current loops
+have a 0.2 ms time constant, and the speed loop runs at 10 Hz. The phase-locked loop is faster than <abbr title="Vedder Electronic Speed Controller, an open-source motor controller">VESC</abbr>'s default, because the light
 outrunner accelerates fast enough to make the default slip.</p>
 <h2 id="measured">Measured<a class="headerlink" href="#measured" title="Permanent link">&para;</a></h2>
-<p>The demo's tests write every number in this section. They run the device and the host on a paused clock, with the
-VESC outrunner driving a propeller through the built-in speed steps, so the same run comes out on every PC. Rates are
+<p>The demo's tests write every number in this section. They run the device and the host on a paused clock. The <abbr title="Vedder Electronic Speed Controller, an open-source motor controller">VESC</abbr> outrunner drives a propeller through the built-in
+speed steps, so the same run comes out on every PC. Rates are
 per second of real time, which equals device time at <code>time_scale</code> 1.</p>
-<p>Bytes are whole messages, serialized <code>Event</code>s rebuilt on the host from what arrived. The framing of USB packets or
-UDP datagrams is shared by every message in a frame and is left out. "As StreamData" is the same values sent as one
-<code>StreamData</code> event each, as <code>stream_data_ser()</code> sends a property's change, without a timestamp.</p>
+<p>Bytes are whole messages, serialized <code>Event</code>s rebuilt on the host from what arrived. Every message in a USB packet or UDP
+<a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagram</a> shares that packet's framing, so the numbers leave it out. "As StreamData" is the same values sent as one
+<code>StreamData</code> <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> each, as <code>stream_data_ser()</code> sends a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>'s change, without a timestamp.</p>
 <p>The command's default run asks for <code>foc</code> and <code>control</code> every 10 ms and for <code>telemetry</code> on change:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>$ motor_demo observe --compare
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>Observing sim time ×1; periods and budgets below are device (simulated) time, rates real time
@@ -14708,7 +14735,7 @@ budget the host never reaches:</p>
 </tbody>
 </table>
 <h2 id="where-the-bytes-go">Where the bytes go<a class="headerlink" href="#where-the-bytes-go" title="Permanent link">&para;</a></h2>
-<p>A <code>PropertyUpdate</code> has a head with the sequence number, the result, the level's path and the time. The values follow,
+<p>A <code>PropertyUpdate</code> has a <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> with the <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a>, the result, the level's path and the time. The values follow,
 after a header that says which are present.</p>
 <table>
 <thead>
@@ -14732,12 +14759,12 @@ after a header that says which are present.</p>
 </tr>
 </tbody>
 </table>
-<p>A current in mA is a quantity of 5 bytes: its prefix and number type, then 4 bytes of integer. The <code>foc</code> and
-<code>control</code> values are <code>+batched</code>, so a value sent by itself in an update also carries a tag byte that says it is one
-sample, and half a byte for its length. <a href="../../advanced/every_sample/">Every sample</a> sends the samples of a property
-together and pays that once per batch. There the cost of a value is its change from the previous one, not its width.</p>
+<p>A current in mA is a quantity of 5 bytes: its <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> and number type, then 4 bytes of integer. The <code>foc</code> and
+<code>control</code> values are <code>+batched</code>. A value sent alone in an update therefore carries a tag byte for one sample and
+half a byte for its length. <a href="../../advanced/every_sample/">Every sample</a> sends the samples of a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>
+together and pays that once per <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a>. There the cost of a value is its change from the previous one, not its width.</p>
 <h2 id="a-level-short-of-budget">A level short of budget<a class="headerlink" href="#a-level-short-of-budget" title="Permanent link">&para;</a></h2>
-<p>Eight <code>foc</code> properties every millisecond ask for more than a budget of 30 kB/s:</p>
+<p>Eight <code>foc</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> every millisecond ask for more than a budget of 30 kB/s:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>-p<span class="w"> </span>motor_demo<span class="w"> </span>--<span class="w"> </span>observe<span class="w"> </span>--foc<span class="w"> </span>1ms<span class="w"> </span>--control<span class="w"> </span>off<span class="w"> </span>--telemetry<span class="w"> </span>off<span class="w"> </span>--budget<span class="w"> </span><span class="m">30000</span><span class="w"> </span><span class="se">\</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span>--prop<span class="w"> </span>i_a,i_b,i_c,i_alpha,i_beta,i_d,i_q,v_d
 </span></code></pre></div>
@@ -14764,7 +14791,7 @@ together and pays that once per batch. There the cost of a value is its change f
 </tbody>
 </table>
 <p>A level short of budget holds until all its due properties fit, or until its budget has built up as far as it goes
-(<code>ww_stream::observe</code>, SRV-18). Each update then carries every property, so the head is paid once for eight values
+(<code>ww_stream::observe</code>, SRV-18). Each update then carries every property, so the <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> is paid once for eight values
 instead of once per value. What does not fit is reported in <code>missed</code>. A property held back counts as missed only once
 it falls a whole period behind, so polling often does not inflate the count.</p>
 <h2 id="faster-than-real-time">Faster than real time<a class="headerlink" href="#faster-than-real-time" title="Permanent link">&para;</a></h2>
@@ -14772,16 +14799,16 @@ it falls a whole period behind, so polling often does not inflate the count.</p>
 factor it reaches in <code>telemetry.real_time_factor</code>:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>-p<span class="w"> </span>motor_demo<span class="w"> </span>--<span class="w"> </span>observe<span class="w"> </span>--time-scale<span class="w"> </span><span class="m">200</span><span class="w"> </span>--prop<span class="w"> </span>telemetry.real_time_factor
 </span></code></pre></div>
-<p>A release build on an Apple M1 Max reaches a factor of about 25. Asking for more than the PC reaches costs nothing
-but the difference: the device falls behind and says so.</p>
+<p>A release build on an Apple M1 Max reaches a factor of about 25 over real time. Asking for more than the PC reaches costs only the
+difference: the device falls behind and says so.</p>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
 <p><code>cargo nextest run -p motor_demo</code> runs:</p>
 <ul>
-<li><code>tests/it/controller.rs</code>: the controller against the motor model without WireWeaver. Current, speed and duty
-  control, the observer tracking the angle and running without the encoder, a start from standstill, every motor,
-  the counters against the model's energy.</li>
-<li><code>tests/it/observe.rs</code>: through the generated client on a paused clock. Each tier at its rate, a budget below what
-  is asked for, slow motion and fast forward, every sample in batches, an injected fault, UDP.</li>
+<li><code>tests/it/controller.rs</code>: the controller against the motor model without WireWeaver. It checks current, speed and duty
+  control, and the <a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observer</a> tracking the angle without the encoder. It also checks a start from standstill, every
+  motor, and the counters against the model's energy.</li>
+<li><code>tests/it/observe.rs</code>: through the generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> on a paused clock. It checks each tier at its rate, a budget below what
+  is asked for, and slow motion and fast forward. It also checks every sample in <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batches</a>, an injected fault and UDP.</li>
 <li><code>tests/it/cli.rs</code>: the command as a person runs it.</li>
 <li><code>tests/it/book.rs</code>: the outputs this page includes.</li>
 </ul>
@@ -14820,6 +14847,10 @@ but the difference: the device falls behind and says so.</p>
 </tr>
 </tbody>
 </table>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<p>The next chapter, <a href="../../advanced/settings_store/">Settings and flash</a>, leaves <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> behind and keeps a device's settings
+in its flash across a reboot.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-physical-quantity-d24f84" role="tooltip"><strong>physical quantity</strong>: What a number measures, such as torque or energy, which may share a dimension with another quantity.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-cells-df10f6" role="tooltip"><strong>observe cells</strong>: A ring of atomics an interrupt writes a level's samples into value by value, read later by <code>poll_properties</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div></div>
 
 
 
@@ -14912,7 +14943,7 @@ but the difference: the device falls behind and says so.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

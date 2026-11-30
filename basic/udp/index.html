@@ -7094,7 +7094,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12443,7 +12443,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14311,7 +14311,7 @@
 
 
 <h1 id="udp">UDP<a class="headerlink" href="#udp" title="Permanent link">&para;</a></h1>
-<p>UDP sends each message as a <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagram</a>: a packet that is sent without a connection and without a promise that it
+<p>UDP sends each message as a <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagram</a>: a packet that is sent without a <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> and without a promise that it
 arrives. It has less overhead than a TCP connection, and a stalled network never delays the datagrams behind it. This
 suits a device that sends many readings, where a missing one matters less than a late one.</p>
 <p>This chapter serves the thermometer over UDP from your PC, connects to it, and explains what a lost datagram costs.</p>
@@ -14321,7 +14321,7 @@ of its own:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>thermometer<span class="w"> </span>--example<span class="w"> </span>thermometer_sim<span class="w"> </span>--<span class="w"> </span>--udp<span class="w"> </span><span class="m">9000</span>
 </span></code></pre></div>
 <p>It prints <code>thermometer at udp://127.0.0.1:9000</code>. The serving code is <code>simulated_udp()</code> in
-<a aria-describedby="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer/src/lib.rs"><code>examples/thermometer/src/lib.rs</code></a>:</p>
+<a aria-describedby="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer/src/lib.rs"><code>examples/thermometer/src/lib.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// Serves a thermometer on `board` to the one UDP host that talks to `socket` at a time, until `stop` resolves;</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="sd">/// returns what it dropped or refused. A host that starts link setup takes the slot over from the one before it.</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="sd">/// Not `Send`, like [simulated].</span>
@@ -14346,7 +14346,7 @@ of its own:</p>
 </span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The function takes any <code>DatagramSocket</code>, a socket that receives from anyone and sends to an address. The device runs
-the same event loop as over every other medium, with <code>udp_server()</code> in place of <code>ws_server()</code>. A
+the same <a aria-describedby="vz-card-term-event-loop-068271" class="vz-ref vz-term" data-vz-card="vz-card-term-event-loop-068271" href="/glossary/#term-event-loop">event loop</a> as over every other <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a>, with <code>udp_server()</code> in place of <code>ws_server()</code>. A
 <code>UdpConnection</code> is the table of hosts that talk to the socket; this one holds one host. On a board, an
 <code>EmbassyNetUdpSocket</code> on an <code>embassy-net</code> stack is the socket, as the <a href="../../transport/udp/">UDP in depth</a> page shows.</p>
 <h2 id="connecting">Connecting<a class="headerlink" href="#connecting" title="Permanent link">&para;</a></h2>
@@ -14363,16 +14363,16 @@ sample of the earlier chapter:</p>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>input 1: 20.5 °C
 </span></code></pre></div>
 <p><a href="../transports/">Choosing a transport</a> runs the same program over WebSocket and gets the same line.</p>
-<p>Everything above the medium is the same as over USB or WebSocket: link setup, the version check, introspection, pings
+<p>Everything above the <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> is the same as over USB or WebSocket: link setup, the version check, <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>, pings
 and timeouts. Two things differ.</p>
 <ul>
-<li>UDP has no way to list devices, so the host has to know the address. A config can't filter by serial number or label
+<li>UDP has no way to list devices, so the host has to know the address. A config can't filter by serial number or <a aria-describedby="vz-card-term-label-bbd71d" class="vz-ref vz-term" data-vz-card="vz-card-term-label-bbd71d" href="/glossary/#term-label">label</a>
   before connecting.</li>
-<li>The host's socket is connected to the device address. The operating system therefore drops datagrams from anyone
+<li>The host's socket is connected to the device address. The operating system therefore drops <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagrams</a> from anyone
   else, and reports at once when nothing listens on the port.</li>
 </ul>
 <h2 id="what-a-lost-datagram-costs">What a lost datagram costs<a class="headerlink" href="#what-a-lost-datagram-costs" title="Permanent link">&para;</a></h2>
-<p>A network drops datagrams now and then, and UDP doesn't resend them. What a drop costs depends on what it carried.</p>
+<p>A network drops <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagrams</a> now and then, and UDP doesn't resend them. What a drop costs depends on what it carried.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 680 306" width="680" height="306" role="img" xmlns="http://www.w3.org/2000/svg">
   <title>What a lost UDP datagram costs</title>
@@ -14409,15 +14409,16 @@ resends it.</figcaption>
 </figure>
 
 <ul>
-<li>A lost request or reply makes the call fail with a timeout. The program decides whether to call again.</li>
-<li>A lost event of a stream is gone. The host sees the events before and after it, and nothing resends the missing one.</li>
+<li>A lost <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> or reply makes the call fail with a timeout. The program decides whether to call again.</li>
+<li>A lost event of a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> is gone. The host sees the <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> before and after it, and nothing resends the missing one.</li>
 </ul>
-<p>If a lost event is not acceptable, use a transport that resends, such as <a href="../websocket/">WebSocket</a>. A
+<p>If a lost event is not acceptable, use a <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> that resends, such as <a href="../websocket/">WebSocket</a>. A
 <a href="../../advanced/lossless/">counted stream</a> is the other choice: it tells the host what it missed.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
-<p><a href="../../transport/udp/">UDP in depth</a> lets several hosts share one device port, and shows how the tests drop datagrams on
+<p><a href="../../transport/udp/">UDP in depth</a> lets several hosts share one device port, and shows how the tests drop <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagrams</a> on
 purpose.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer/src/lib.rs">examples/thermometer/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Client of the thermometer example device ([thermometer_api]), and the device simulated on a PC.</span>
+<p>The next chapter, <a href="../websocket/">WebSocket</a>, connects a device over a link that resends what it loses.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-src-lib-rs-52ee5b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer/src/lib.rs">examples/thermometer/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Client of the thermometer example device ([thermometer_api]), and the device simulated on a PC.</span>
 <span class="sd">//!</span>
 <span class="sd">//! [Thermometer] is the host side: the generated calls, `read_once()`, `write_mode()`, `observe_gain()`,</span>
 <span class="sd">//! `samples()` and the rest. [simulated] runs the device itself, `thermometer_device` on its [SimBoard], over</span>
@@ -14433,7 +14434,7 @@ purpose.</p>
 <span class="k">use</span><span class="w"> </span><span class="n">futures_util</span><span class="p">::</span><span class="n">io</span><span class="p">::{</span><span class="n">AsyncRead</span><span class="p">,</span><span class="w"> </span><span class="n">AsyncWrite</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">thermometer_device</span><span class="p">::</span><span class="n">Thermometer</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">Device</span><span class="p">;</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">use</span><span class="w"> </span><span class="n">thermometer_device</span><span class="p">::{</span><span class="n">Counters</span><span class="p">,</span><span class="w"> </span><span class="n">SimBoard</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">98 more lines in the source</div><div class="vz-card-where">examples/thermometer/src/lib.rs:1-114</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer/src/lib.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">98 more lines in the source</div><div class="vz-card-where">examples/thermometer/src/lib.rs:1-114</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-event-loop-068271" role="tooltip"><strong>event loop</strong>: The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: <code>run()</code> of a device's server or the firmware's own loop, or the client's tasks on a host.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div></div>
 
 
 
@@ -14526,7 +14527,7 @@ purpose.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

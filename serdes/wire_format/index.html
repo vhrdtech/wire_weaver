@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12514,7 +12514,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14461,8 +14461,8 @@
 
 
 <h1 id="wire-format-internals">Wire format internals<a class="headerlink" href="#wire-format-internals" title="Permanent link">&para;</a></h1>
-<p>How ShrinkWrap lays values out in bytes, and the reader and writer that do it. You don't need any of this to use
-<a href="../derive/"><code>#[derive_shrink_wrap]</code></a>; it explains <em>why</em> the derive macro's directives (evolvable by default,
+<p>How <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> lays values out in bytes, and the reader and writer that do it. You don't need any of this to use
+<a href="../derive/"><code>#[derive_shrink_wrap]</code></a>; it explains <em>why</em> the derive macro's directives (<a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> by default,
 <code>final_structure</code> / <code>self_describing</code> / <code>sized</code>) exist and what each one trades. It is also the reference for a
 hand-written <code>SerializeShrinkWrap</code> impl or a reader in another language (see <a href="../../c/">ShrinkWrap in C</a>).</p>
 <p>The <a href="../showcase/">showcase</a> has worked byte-by-byte examples of most of what is described here.</p>
@@ -14474,31 +14474,31 @@ formats write a value's length right before the value:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>l1 abc l2 qwerty
 </span></code></pre></div>
 <p>That's fine for a string, whose length is known before its first byte is written. It falls apart for a nested
-struct or a <code>Vec</code> of them. Either you make a full pass first just to compute the serialized length (and get it
-exactly right), or you write a placeholder, serialize the value and patch the placeholder. But how many bytes should
+struct or a <code>Vec</code> of them. One way out is a full pass first, just to compute the serialized length exactly. The other
+is a placeholder: write it, serialize the value and patch the placeholder. But how many bytes should
 the placeholder take, if small lengths are to take little space?</p>
 <p>A fixed-width length field has the same problem in another shape. One byte caps a value at 255 bytes; four bytes
 waste space on the overwhelming majority of values, which are small.</p>
-<p>ShrinkWrap never writes a length where the value starts:</p>
+<p><a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> never writes a length where the value starts:</p>
 <ol>
-<li>When a value's size can't be known up front, a slot is reserved at the back of the buffer.</li>
-<li>The value is written normally from the front.</li>
-<li>The slot is filled in with the now-known size, as a variable-length <code>UNib32</code> (see the
+<li>When a value's size can't be known up front, the writer reserves a <a aria-describedby="vz-card-term-length-slot-f23e90" class="vz-ref vz-term" data-vz-card="vz-card-term-length-slot-f23e90" href="/glossary/#term-length-slot">length slot</a> at the back of the buffer.</li>
+<li>The writer writes the value normally from the front.</li>
+<li>The writer fills the slot in with the now-known size, as a variable-length <code>UNib32</code> (see the
    <a href="../showcase/#numbers-by-the-nibble">showcase</a>).</li>
 </ol>
-<p>Several slots stack up back to front, forming a <abbr title="first in, first out">FIFO</abbr> that a reader consumes in the same order while walking the
+<p>Several slots stack up back to front, forming the <a aria-describedby="vz-card-term-fifo-of-lengths-5309ad" class="vz-ref vz-term" data-vz-card="vz-card-term-fifo-of-lengths-5309ad" href="/glossary/#term-fifo-of-lengths"><abbr title="first in, first out">FIFO</abbr> of lengths</a> that a reader consumes in the same order while walking the
 buffer forward. The <a href="../showcase_flags/#lengths-at-the-back">showcase</a> has a
 worked byte-by-byte example.</p>
-<p>While it waits to be encoded, a slot of <code>BufWriter</code> is a <code>u16</code>: 2 bytes of the buffer, and a list, string or nested
-value of at most 65 535 bytes (<code>Error::LenTooLong</code> beyond). The <code>len32</code> cargo feature makes it a <code>u32</code>: 4 bytes of
+<p>While it waits to be encoded, a slot of <code>BufWriter</code> is a <code>u16</code>. It takes 2 bytes of the buffer and holds a list,
+string or nested value of at most 65 535 bytes (<code>Error::LenTooLong</code> beyond). The <code>len32</code> cargo feature makes it a <code>u32</code>: 4 bytes of
 the buffer per waiting length and no such limit, for firmware that sends larger values. The bytes on the wire are
 the same either way, and <code>MAX_SIZE</code> counts the slot of the build. <code>BufWriterOwned</code> has no slots in its buffer.</p>
 <h2 id="bufwriter-and-bufreader"><code>BufWriter</code> and <code>BufReader</code><a class="headerlink" href="#bufwriter-and-bufreader" title="Permanent link">&para;</a></h2>
 <p>The two core types are
 <a href="https://github.com/romixlab/shrink_wrap/blob/main/shrink_wrap/src/buf_writer.rs"><code>BufWriter</code></a> and
 <a href="https://github.com/romixlab/shrink_wrap/blob/main/shrink_wrap/src/buf_reader.rs"><code>BufReader</code></a>. Both
-work on plain byte slices that may start at any address: the bit, nibble and byte alignment below is tracked as a
-bit and byte cursor, not imposed by the platform.</p>
+work on plain byte slices that may start at any address. A bit and byte cursor keeps the bit, nibble and byte
+alignment described below; the platform imposes none.</p>
 <h3 id="bufwriter"><code>BufWriter</code><a class="headerlink" href="#bufwriter" title="Permanent link">&para;</a></h3>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[test]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">simple_wr</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
@@ -14510,9 +14510,9 @@ bit and byte cursor, not imposed by the platform.</p>
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">bytes</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="mh">0x80</span><span class="p">,</span><span class="w"> </span><span class="mh">0xaa</span><span class="p">]);</span>
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>BufWriter</code> is created from a mutable byte slice, which does not need to be zeroed first (zeroing a large scratch
-buffer isn't free on <code>no_std</code>). It keeps one index advancing from the front for the data, and one retreating from
-the back for the <abbr title="first in, first out">FIFO</abbr> of lengths.</p>
+<p>You create a <code>BufWriter</code> from a mutable byte slice. The slice doesn't need zeroing first, since zeroing a large
+scratch buffer isn't free on <code>no_std</code>. It keeps one index advancing from the front for the data, and one retreating from
+the back for the <a aria-describedby="vz-card-term-fifo-of-lengths-5309ad" class="vz-ref vz-term" data-vz-card="vz-card-term-fifo-of-lengths-5309ad" href="/glossary/#term-fifo-of-lengths"><abbr title="first in, first out">FIFO</abbr> of lengths</a>.</p>
 <ul>
 <li><code>write_bool</code> consumes a single bit, here the top bit of the first byte.</li>
 <li><code>write_u8</code> aligns to the next byte first, which is why the <code>true</code> sits alone in <code>0x80</code>.</li>
@@ -14521,8 +14521,8 @@ the back for the <abbr title="first in, first out">FIFO</abbr> of lengths.</p>
   <code>align_nibble</code> / <code>align_byte</code> comes along.</li>
 <li><code>finish()</code> encodes the lengths still pending as reversed <code>UNib32</code>s at the back and returns the written bytes.</li>
 </ul>
-<p>When nothing pushed a length (no string, list or nested <code>Unsized</code> value), <code>finish_no_lens()</code> returns the same bytes
-without linking the code that encodes the <abbr title="first in, first out">FIFO</abbr>, which matters on a CPU with a few kilobytes of flash (see
+<p>When nothing pushed a length (no string, list or nested <code>Unsized</code> value), <code>finish_no_lens()</code> returns the same bytes.
+It doesn't link the code that encodes the <abbr title="first in, first out">FIFO</abbr>, which matters on a CPU with a few kilobytes of flash (see
 <a href="../code_size/">code size</a>). <code>wr.finish_for::&lt;T&gt;()</code> picks one of the two at compile time by <code>T::PUSHES_LEN</code>, which
 <code>#[derive_shrink_wrap]</code> computes from the fields; <code>to_ww_bytes</code> does that for you. A hand-written impl may set
 <code>const PUSHES_LEN: bool = false;</code> when no path through its <code>ser_shrink_wrap</code> pushes a length. The default is <code>true</code>
@@ -14536,47 +14536,49 @@ for everything that is not <code>Sized</code>, which is always correct.</p>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">rd</span><span class="p">.</span><span class="nf">read_u8</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="mh">0xaa</span><span class="p">);</span>
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>BufReader</code> mirrors <code>BufWriter</code>: it walks the same slice forward with matching read methods, and can <code>split()</code> off a
-sub-reader bounded to exactly the number of bytes a length slot says a value takes.</p>
+<p><code>BufReader</code> mirrors <code>BufWriter</code>: it walks the same slice forward with matching read <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>. It can also
+<code>split()</code> off a sub-reader, bounded to exactly the number of bytes that a <a aria-describedby="vz-card-term-length-slot-f23e90" class="vz-ref vz-term" data-vz-card="vz-card-term-length-slot-f23e90" href="/glossary/#term-length-slot">length slot</a> gives for a value.</p>
 <p><code>split()</code> is also what makes evolution work. A reader bounded to a value's byte range never reads past it, so:</p>
 <ul>
 <li>code that doesn't know a newer field skips whatever trailing bytes it doesn't understand;</li>
 <li>code reading data that lacks a field it knows runs out of bytes and falls back to that field's default.</li>
 </ul>
-<p>A writer can use the second rule on purpose: a struct with
-<a href="../derive_reference/#elide_defaults"><code>elide_defaults</code></a> leaves its trailing defaulted fields off while they hold
-their defaults, so its bytes are those of the older version without them.</p>
+<p>A writer can use the second rule on purpose. A struct with <a href="../derive_reference/#elide_defaults"><code>elide_defaults</code></a>
+leaves its trailing defaulted fields off while they hold their defaults. Its bytes are then those of the older
+version without them.</p>
 <p>See the <a href="../../evolution/rules/">evolution rules</a> for which changes stay wire-compatible.</p>
 <h3 id="nesting-depth">Nesting depth<a class="headerlink" href="#nesting-depth" title="Permanent link">&para;</a></h3>
-<p>A type that contains itself (<code>Box&lt;T&gt;</code>, <code>RefBox&lt;T&gt;</code>, <code>Vec&lt;T&gt;</code> or <code>RefVec&lt;T&gt;</code> of a type with <code>T</code> in it, like a tree
-or the introspection <code>Type</code> / <code>Value</code>) is read by a recursion as deep as the data: 38 KB of 10 000 nested lists
-would overflow the stack of whoever reads them. So <code>BufReader</code> counts how deep it is, and a value nested deeper than
-it allows is <code>Error::NestingTooDeep</code>:</p>
+<p>Some types contain themselves: a <code>Box&lt;T&gt;</code>, <code>RefBox&lt;T&gt;</code>, <code>Vec&lt;T&gt;</code> or <code>RefVec&lt;T&gt;</code> of a type with <code>T</code> in it. A tree
+is one, and so are the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> <code>Type</code> and <code>Value</code>. Reading such a type takes a recursion as deep as the
+data. 38 <abbr title="kilobyte">KB</abbr> of 10 000 nested lists would overflow the stack of whoever reads them. So <code>BufReader</code> counts how deep
+it is, and a value nested deeper than it allows is <code>Error::NestingTooDeep</code>:</p>
 <ul>
 <li><code>read::&lt;T&gt;()</code> / <code>read_owned::&lt;T&gt;()</code> of a value that is neither <code>Sized</code> nor <code>SelfDescribing</code> goes one level deeper,
-  and back up when it is done; <code>split()</code> gives a reader one level deeper. Every field, list element and boxed value
-  is read that way, so every way a type can contain itself takes a level per step.</li>
-<li>Values read later keep the depth they were read at: a <code>RefBox</code>, a <code>RefVec</code>, the slots of a <code>sparse</code> struct and the
-  elements of an <code>EitherAnyVec</code> are read with a reader as deep as the one they came from.</li>
+  and back up when it is done. <code>split()</code> gives a reader one level deeper. Every field, list element and boxed value
+  goes through one of these, so each way a type can contain itself takes a level per nesting.</li>
+<li>Values read later keep the depth they were read at. A <code>RefBox</code>, a <code>RefVec</code>, the slots of a <code>sparse</code> struct and the
+  elements of an <code>EitherAnyVec</code> each get a reader as deep as the one they came from.</li>
 <li><code>BufReader::new</code> allows <code>BufReader::DEFAULT_MAX_DEPTH</code> = <strong>128</strong> levels, <code>from_ww_bytes</code> and
   <code>from_ww_bytes_owned</code> too. <code>BufReader::new(buf).with_max_depth(n)</code> sets another limit, <code>depth_left()</code> tells what
   is left.</li>
 </ul>
-<p>128 is far more than real data needs: the introspection data of every API in this repository's tests reads within 20. A
-level costs about 3.5 KiB of stack in a debug build (far less in release), so 128 levels of the introspection
+<p>128 is far more than real data needs: the introspection data of every API in the WireWeaver tests reads within 20.
+A level costs about 3.5 KiB of stack in a debug build, far less in release. So 128 levels of the introspection
 <code>Type</code> take about 450 KiB, well within the 2 MiB of a spawned thread. Lower the limit on a small stack (an <abbr title="microcontroller unit">MCU</abbr>) that
-decodes a recursive type. A hand-written <code>des_shrink_wrap</code> that calls <code>T::des_shrink_wrap</code> of a nested value directly,
-without <code>read</code>, takes no level for it: read nested values with <code>read</code> there too.</p>
+decodes a recursive type.</p>
+<p>A hand-written <code>des_shrink_wrap</code> may call <code>T::des_shrink_wrap</code> of a nested value directly, without <code>read</code>. That
+call takes no level, so read nested values with <code>read</code> there too.</p>
 <h3 id="bufwriterowned"><code>BufWriterOwned</code><a class="headerlink" href="#bufwriterowned" title="Permanent link">&para;</a></h3>
-<p><code>BufWriterOwned</code> writes the same bits into a growable <code>Vec&lt;u8&gt;</code> instead of a fixed slice (<code>std</code> only), and has no
-<code>u16::MAX</code> limit per value, which plain <code>BufWriter</code> currently has.</p>
+<p><code>BufWriterOwned</code> writes the same bits into a growable <code>Vec&lt;u8&gt;</code> instead of a slice (<code>std</code> only). It has no limit
+per value, unlike a <code>BufWriter</code> without the <code>len32</code> feature.</p>
 <h2 id="alignment">Alignment<a class="headerlink" href="#alignment" title="Permanent link">&para;</a></h2>
 <p><code>bool</code>, <code>U1</code>..<code>U64</code> and <code>I2</code>..<code>I64</code> are bit-aligned, <code>Nibble</code>, <code>UNib32</code> and <code>INib32</code> nibble-aligned, everything else
 byte-aligned. Byte arrays, strings and <code>Unsized</code> values are all byte-aligned, to keep the code and the computations
-small. A list aligns as its elements do, so an empty list (<code>Vec&lt;u8&gt;</code> / <code>RefVec&lt;u8&gt;</code> included) writes only its length
-in the <abbr title="first in, first out">FIFO</abbr> and no alignment: a field after it that starts mid-byte shares the byte of the field before the list. A
-string is one byte-aligned value, so an empty string still aligns. Unused bits are set to zero and can be reclaimed
-when evolving a type:</p>
+small.</p>
+<p>A list aligns as its elements do. An empty list (<code>Vec&lt;u8&gt;</code> / <code>RefVec&lt;u8&gt;</code> included) therefore writes only its length
+in the <abbr title="first in, first out">FIFO</abbr> and no alignment. A field after it that starts mid-byte shares the byte of the field before the list. A
+string is one byte-aligned value, so an empty string still aligns.</p>
+<p>The writer sets unused bits to zero, and a type can reclaim them when it evolves:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#[test]</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">version1</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">8</span><span class="p">];</span>
@@ -14604,12 +14606,12 @@ size didn't even change.</p>
 <h2 id="traits-and-elementsize">Traits and <code>ElementSize</code><a class="headerlink" href="#traits-and-elementsize" title="Permanent link">&para;</a></h2>
 <p>Every serializable type implements
 <a href="https://github.com/romixlab/shrink_wrap/blob/main/shrink_wrap/src/traits.rs"><code>SerializeShrinkWrap</code> and <code>DeserializeShrinkWrap</code></a>.
-Both work on borrowed data, no allocator required. Types that also support <code>std</code> implement the <code>..Owned</code>
+Both work on <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> data, no allocator required. Types that also support <code>std</code> implement the <code>..Owned</code>
 counterparts, <code>SerializeShrinkWrapOwned</code> / <code>DeserializeShrinkWrapOwned</code>, which write into a <code>BufWriterOwned</code>.
 <code>#[derive_shrink_wrap(..)]</code> generates one pair per representation you ask for (see
 <a href="../../basic/borrowed_and_owned/#which-types-the-derive-makes">borrowed, owned, or both?</a>).</p>
-<p>Each trait carries <code>ELEMENT_SIZE: ElementSize</code>, the one piece of information the <abbr title="first in, first out">FIFO</abbr> of lengths is built on. It
-tells a <em>parent</em> type, at compile time, whether a field needs a length slot at all:</p>
+<p>Each trait carries <code>ELEMENT_SIZE: ElementSize</code>, the one piece of information the <a aria-describedby="vz-card-term-fifo-of-lengths-5309ad" class="vz-ref vz-term" data-vz-card="vz-card-term-fifo-of-lengths-5309ad" href="/glossary/#term-fifo-of-lengths"><abbr title="first in, first out">FIFO</abbr> of lengths</a> is built on. It
+tells a <em>parent</em> type, at compile time, whether a field needs a <a aria-describedby="vz-card-term-length-slot-f23e90" class="vz-ref vz-term" data-vz-card="vz-card-term-length-slot-f23e90" href="/glossary/#term-length-slot">length slot</a> at all:</p>
 <table>
 <thead>
 <tr>
@@ -14640,9 +14642,9 @@ tells a <em>parent</em> type, at compile time, whether a field needs a length sl
 <ul>
 <li><code>ElementSize::add</code> combines fields. It is deliberately "sticky" upward: <code>Sized</code> + <code>SelfDescribing</code> =
   <code>SelfDescribing</code>, anything + <code>Unsized</code> = <code>Unsized</code>, and <code>UnsizedFinalStructure</code> wins over everything. A type can
-  never claim a stronger guarantee than its fields give; a compile-time assertion checks it.</li>
+  never promise a stronger guarantee than its fields give; a compile-time assertion checks it.</li>
 <li><code>ElementSize::one_of</code> combines the variants of an enum, of which only one is on the wire. Variants of the same
-  <code>Sized</code> size keep it, <code>Sized</code> variants of different sizes give <code>SelfDescribing</code> (the discriminant tells the
+  <code>Sized</code> size keep it, <code>Sized</code> variants of different sizes give <code>SelfDescribing</code> (the <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a> tells the
   length), anything else follows <code>add</code>.</li>
 <li>The discriminant is added on top: <code>Sized</code> for every <code>ww_repr</code> but <code>unib32</code>.</li>
 <li><code>size_bits</code> counts the bits of the value itself, without alignment padding: <code>struct { a: bool, b: u8 }</code> is 9 bits
@@ -14653,16 +14655,16 @@ tells a <em>parent</em> type, at compile time, whether a field needs a length sl
 <p>There are two ways to put a value into a <code>BufWriter</code>. They are <strong>not</strong> interchangeable: each has a read-side
 counterpart, and mixing them up gives a reader misaligned with what was written.</p>
 <ul>
-<li><strong><code>value.ser_shrink_wrap(&amp;mut wr)</code></strong> writes exactly the value's own bytes, with no length slot. The caller
+<li><strong><code>value.ser_shrink_wrap(&amp;mut wr)</code></strong> writes exactly the value's own bytes, with no <a aria-describedby="vz-card-term-length-slot-f23e90" class="vz-ref vz-term" data-vz-card="vz-card-term-length-slot-f23e90" href="/glossary/#term-length-slot">length slot</a>. The caller
   already knows (or doesn't need) its extent. Read back with <strong><code>T::des_shrink_wrap(&amp;mut rd)</code></strong>.</li>
-<li><strong><code>wr.write(&amp;value)</code></strong> first reserves a slot, but only if <code>T::ELEMENT_SIZE</code> is <code>Unsized</code>, then calls
-  <code>ser_shrink_wrap</code> and fills the slot in. Read back with <strong><code>rd.read::&lt;T&gt;()</code></strong>, which reads the length and
-  <code>split()</code>s a bounded sub-reader first, again only for <code>Unsized</code> types.</li>
+<li><strong><code>wr.write(&amp;value)</code></strong> first reserves a slot if <code>T::ELEMENT_SIZE</code> is <code>Unsized</code>. It then calls <code>ser_shrink_wrap</code>
+  and fills the slot in. Read back with <strong><code>rd.read::&lt;T&gt;()</code></strong>. For <code>Unsized</code> types it reads the length and <code>split()</code>s
+  a bounded sub-reader first.</li>
 </ul>
-<p><code>write</code> / <code>read</code> is what makes a value's size discoverable to whatever is <em>around</em> it: use it for a value that is a
-field of another one (generated code does exactly that for every field). <code>ser_shrink_wrap</code> / <code>des_shrink_wrap</code> is
-right when nothing needs to skip over the value from outside, most commonly the <em>top-level</em> value of a message,
-whose extent is the buffer's own length:</p>
+<p><code>write</code> / <code>read</code> makes a value's size known to whatever is <em>around</em> it. Use it for a value that is a field of
+another one; generated code does exactly that for every field. <code>ser_shrink_wrap</code> / <code>des_shrink_wrap</code> is right when
+nothing needs to skip over the value from outside. The most common case is the <em>top-level</em> value of a message, whose
+extent is the buffer's own length:</p>
 <div class="language-rust highlight"><span class="filename">sketch: a hand-written to_ww_bytes</span><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">to_ww_bytes</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;&#39;</span><span class="na">i</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;&amp;&#39;</span><span class="na">i</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span><span class="w"> </span><span class="nc">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">BufWriter</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="nf">ser_shrink_wrap</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="c1">// not `wr.write(self)`: no point sizing the whole message</span>
@@ -14670,7 +14672,7 @@ whose extent is the buffer's own length:</p>
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="to_ww_bytes-from_ww_bytes"><code>to_ww_bytes</code> / <code>from_ww_bytes</code><a class="headerlink" href="#to_ww_bytes-from_ww_bytes" title="Permanent link">&para;</a></h2>
-<p>The traits have default methods that wrap that boilerplate for the top-level value:</p>
+<p>The traits have default <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a> that wrap that boilerplate for the top-level value:</p>
 <div class="language-rust highlight"><span class="filename">sketch: calling to_ww_bytes / from_ww_bytes</span><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">64</span><span class="p">];</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">bytes</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">my_value</span><span class="p">.</span><span class="nf">to_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w">      </span><span class="c1">// SerializeShrinkWrap::to_ww_bytes</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">MyType</span><span class="p">::</span><span class="nf">from_ww_bytes</span><span class="p">(</span><span class="n">bytes</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w">               </span><span class="c1">// DeserializeShrinkWrap::from_ww_bytes</span>
@@ -14679,10 +14681,10 @@ whose extent is the buffer's own length:</p>
 </span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="kd">let</span><span class="w"> </span><span class="n">bytes</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">my_value</span><span class="p">.</span><span class="nf">to_ww_bytes_owned</span><span class="p">()</span><span class="o">?</span><span class="p">;</span><span class="w">      </span><span class="c1">// SerializeShrinkWrapOwned::to_ww_bytes_owned</span>
 </span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="kd">let</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">MyType</span><span class="p">::</span><span class="nf">from_ww_bytes_owned</span><span class="p">(</span><span class="o">&amp;</span><span class="n">bytes</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w">        </span><span class="c1">// DeserializeShrinkWrapOwned::from_ww_bytes_owned</span>
 </span></code></pre></div>
-<p>These are what every example on this site calls. <code>BufWriter</code> / <code>BufReader</code> and <code>write</code> / <code>read</code> only matter for a
-hand-written type, a streaming API on top of ShrinkWrap (see the
-<a href="../showcase_borrow/#choosing-the-variant-after-the-payload">builder pattern</a>), or
-anything else that needs more control than one call.</p>
+<p>Every example in this book calls these. <code>BufWriter</code> / <code>BufReader</code> and <code>write</code> / <code>read</code> matter only for a
+hand-written type or a streaming API on top of <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a>, such as the
+<a href="../showcase_borrow/#choosing-the-variant-after-the-payload">builder pattern</a>. They also serve anything else that
+needs more control than one call.</p>
 <h2 id="where-the-lengths-actually-go">Where the lengths actually go<a class="headerlink" href="#where-the-lengths-actually-go" title="Permanent link">&para;</a></h2>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 822 104" width="822" height="104" role="img" xmlns="http://www.w3.org/2000/svg">
@@ -14760,6 +14762,7 @@ from the back; a reader meets the values first and the FIFO of lengths last.</fi
 
 <p>The exact codes of <code>TailSize&lt;N&gt;</code>, <code>UN</code>/<code>IN</code>, the delta and <abbr title="exclusive or">XOR</abbr> codes, <code>OptionAnyVec</code> and <code>Series&lt;T&gt;</code> are in
 <a href="../wire_format_encodings/">Encodings of the special types</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-fifo-of-lengths-5309ad" role="tooltip"><strong>FIFO of lengths</strong>: The lengths of a ShrinkWrap message's lists, strings and evolvable values, written as nibble numbers at the back of the buffer in reverse, so the writer needs one pass.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-length-slot-f23e90" role="tooltip"><strong>length slot</strong>: The place a ShrinkWrap writer reserves in its FIFO of lengths for a value whose size it doesn't know yet, filled in once the value is written.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-borrowed-981a7b" role="tooltip"><strong>borrowed</strong>: A type whose values point into the buffer they were read from, so reading copies nothing; its owned twin copies the data out.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div></div>
 
 
 
@@ -14852,7 +14855,7 @@ from the back; a reader meets the values first and the FIFO of lengths last.</fi
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

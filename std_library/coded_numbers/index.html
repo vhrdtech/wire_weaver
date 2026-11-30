@@ -6994,7 +6994,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12457,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14386,9 +14386,9 @@
 
 
 <h1 id="non-linear-codes">Non-linear codes<a class="headerlink" href="#non-linear-codes" title="Permanent link">&para;</a></h1>
-<p>A <code>codec::Coded&lt;C, V, T&gt;</code> is a number given by a non-linear code instead of a linear step: a G.711 μ-law byte, a gamma-encoded pixel. On the wire it is its code <code>T</code>.</p>
+<p>A <code>codec::Coded&lt;C, V, T&gt;</code> is a number given by a non-linear code instead of a linear <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">step</a>: a G.711 μ-law byte, a gamma-encoded pixel. On the wire it is its code <code>T</code>.</p>
 <h2 id="in-an-api">In an API<a class="headerlink" href="#in-an-api" title="Permanent link">&para;</a></h2>
-<p>The <a aria-describedby="vz-card-term-codec-22bd24" class="vz-ref vz-term" data-vz-card="vz-card-term-codec-22bd24" href="/glossary/#term-codec">codec</a> <code>C</code> is a marker. The model carries its definition (<code>MarkerDef::Codec</code>, <code>exact_units</code>' <code>CodecDef</code>: an id and a shape). So a client decodes and encodes a value without the <code>Codec</code> trait or a generated type (STD-109).</p>
+<p>The <a aria-describedby="vz-card-term-codec-22bd24" class="vz-ref vz-term" data-vz-card="vz-card-term-codec-22bd24" href="/glossary/#term-codec">codec</a> <code>C</code> is a <a aria-describedby="vz-card-term-marker-type-78c4ab" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-type-78c4ab" href="/glossary/#term-marker-type">marker type</a>. The model carries its definition (<code>MarkerDef::Codec</code>, <code>exact_units</code>' <code>CodecDef</code>: an id and a shape). So a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> decodes and encodes a value without the <code>Codec</code> trait or a generated type (STD-109).</p>
 <p>Spell out all three arguments in an API. The walker doesn't follow the trait's associated types.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// A telephone line&#39;s sample, one G.711 μ-law byte: a non-linear code of the 14-bit linear sample (LVL-6)</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">voice</span><span class="p">:</span><span class="w"> </span><span class="nc">Coded</span><span class="o">&lt;</span><span class="nc">MuLaw</span><span class="p">,</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Ratio</span><span class="p">,</span><span class="w"> </span><span class="nc">Pow2</span><span class="o">&lt;-</span><span class="mi">13</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="kt">i16</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">);</span>
@@ -14396,7 +14396,7 @@
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="sd">/// means is the PQ transfer curve&#39;s (STD-112)</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">luma</span><span class="p">:</span><span class="w"> </span><span class="nc">Coded</span><span class="o">&lt;</span><span class="nc">Transfer</span><span class="o">&lt;</span><span class="nc">Narrow10</span><span class="p">,</span><span class="w"> </span><span class="nc">Pq</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">NarrowSignal10</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="o">&gt;</span><span class="p">);</span>
 </span></code></pre></div>
-<p>The first property is this page's. The second adds a transfer curve, which <a href="../transfer_curves/">the next page</a> covers.</p>
+<p>The first <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> is this page's. The second adds a transfer curve, which <a href="../transfer_curves/">the next page</a> covers.</p>
 <h2 id="reading-and-writing">Reading and writing<a class="headerlink" href="#reading-and-writing" title="Permanent link">&para;</a></h2>
 <p>A code is turned into the <code>Fixed</code> it means, and a <code>Fixed</code> into its nearest code under a rounding:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">codec</span><span class="p">::{</span><span class="nc">Coded</span><span class="p">,</span><span class="w"> </span><span class="nc">MuLaw</span><span class="p">,</span><span class="w"> </span><span class="nc">MuLawSingleZero</span><span class="p">};</span>
@@ -14417,10 +14417,10 @@
 </span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="s">&quot;127 is a spare code of MuLawSingleZero, no value&quot;</span>
 </span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="p">);</span>
 </span></code></pre></div>
-<p>The dynamic client, <code>ww</code> and Python read such a value as the <code>Fixed</code> it means: the byte 0x80 is the sample 8031. Python's <code>ww.Quantity</code> has the code it was read as in <code>code</code> (128 for 0x80), beside the linear <code>value</code>.</p>
-<p>Writing a quantity encodes it by the codec, exactly as a write into a <code>Fixed</code> is exact. A value between two codes is refused, naming the nearest one. The <a href="../units_in_tools/#writing-a-value">refusals of a write</a> show the message for <code>voice</code>.</p>
+<p>The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>, <code>ww</code> and Python read such a value as the <code>Fixed</code> it means. The byte 0x80, for example, is the sample 8031. Python's <code>ww.Quantity</code> has the code it was read as in <code>code</code> (128 for 0x80), beside the linear <code>value</code>.</p>
+<p>Writing a quantity encodes it by the <a aria-describedby="vz-card-term-codec-22bd24" class="vz-ref vz-term" data-vz-card="vz-card-term-codec-22bd24" href="/glossary/#term-codec">codec</a>, exactly as a write into a <code>Fixed</code> is exact. A value between two codes is refused, and the message names the nearest one. The <a href="../units_in_tools/#writing-a-value">refusals of a write</a> show the message for <code>voice</code>.</p>
 <h2 id="reading-a-definition">Reading a definition<a class="headerlink" href="#reading-a-definition" title="Permanent link">&para;</a></h2>
-<p>In Rust, <code>wire_weaver_client::quantity::coded_of(&amp;ty, &amp;bundle)</code> reads the type as a <code>CodedType</code>: the codec's definition, the linear <code>FixedType</code> and the code's storage. <code>ww_self::units::codec_decode</code> and <code>codec_encode</code> run a definition.</p>
+<p>In Rust, <code>wire_weaver_client::quantity::coded_of(&amp;ty, &amp;bundle)</code> reads the type as a <code>CodedType</code>: the <a aria-describedby="vz-card-term-codec-22bd24" class="vz-ref vz-term" data-vz-card="vz-card-term-codec-22bd24" href="/glossary/#term-codec">codec</a>'s definition, the linear <code>FixedType</code> and the code's storage. <code>ww_self::units::codec_decode</code> and <code>codec_encode</code> run a definition.</p>
 <p>The walker reads every shape from the codec's source:</p>
 <table>
 <thead>
@@ -14436,7 +14436,7 @@
 </tr>
 <tr>
 <td><code>Table</code></td>
-<td>a table of values, <abbr title="Controller Area Network">CAN</abbr> FD's data length code</td>
+<td>a table of values, <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr>'s data length code</td>
 </tr>
 <tr>
 <td><code>Offset</code></td>
@@ -14451,13 +14451,13 @@
 <p>A <code>Table</code> names the array literal of a <code>const</code> in the codec's module. Its numbers are literals or <code>+</code>, <code>-</code>, <code>*</code> and <code>&lt;&lt;</code> of them. The walker evaluates no <code>const</code> code, so a table computed in one is refused, naming it.</p>
 <p>A codec whose shape has no algorithm yet (<code>ALaw</code>) is shown as its code.</p>
 <h2 id="spare-codes">Spare codes<a class="headerlink" href="#spare-codes" title="Permanent link">&para;</a></h2>
-<p>A codec may name codes that mean no value, in <code>CodecDef::spare</code> as a list of <code>CodeSpan { low, high }</code>. <code>MuLawSingleZero</code> is μ-law with 0x7F spare, where <code>MuLaw</code> reads it as a second zero.</p>
-<p>A spare code read from the wire is refused, by the typed <code>Coded</code> and by every client from the definition in the model. The last lines of the example above show the message, with the code named.</p>
+<p>A <a aria-describedby="vz-card-term-codec-22bd24" class="vz-ref vz-term" data-vz-card="vz-card-term-codec-22bd24" href="/glossary/#term-codec">codec</a> may name codes that mean no value, in <code>CodecDef::spare</code> as a list of <code>CodeSpan { low, high }</code>. <code>MuLawSingleZero</code> is μ-law with 0x7F spare, where <code>MuLaw</code> reads it as a second zero.</p>
+<p>A spare code read from the wire is refused, by the typed <code>Coded</code> and by every <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> from the definition in the model. The last lines of the example above show the message, with the code named.</p>
 <p><code>codec_decode</code> gives <code>None</code> for a spare code, as <code>CodecDef::decode</code> does, and <code>codec_is_spare</code> asks.</p>
 <h2 id="a-niche">A niche<a class="headerlink" href="#a-niche" title="Permanent link">&para;</a></h2>
 <p>A spare code is where an <code>exact_units::niche::Niched</code> puts its own codes. <code>Niched&lt;Coded&lt;MuLawSingleZero, ..&gt;, Null&lt;0x7F&gt;, u8&gt;</code> is an <code>Option</code> of a μ-law sample in one byte, with 0x7F as the <code>None</code>.</p>
-<p>The model has no niche wrapper yet, so a client reads a <code>Niched</code> as its raw code.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-codec-22bd24" role="tooltip"><strong>codec</strong>: A marker for a non-linear code, such as G.711 μ-law: the wire holds the code, the model holds how a client turns it into a number.</div></div>
+<p>The model has no niche wrapper yet, so a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> reads a <code>Niched</code> as its raw code.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div><div class="vz-card vz-card-term" id="vz-card-term-codec-22bd24" role="tooltip"><strong>codec</strong>: A marker for a non-linear code, such as G.711 μ-law: the wire holds the code, the model holds how a client turns it into a number.</div><div class="vz-card vz-card-term" id="vz-card-term-marker-type-78c4ab" role="tooltip"><strong>marker type</strong>: A zero-size Rust type that only names something for the compiler and the API model: a unit, a scale, an origin, a quantity or a codec.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div></div>
 
 
 
@@ -14550,7 +14550,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

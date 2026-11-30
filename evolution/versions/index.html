@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -7743,10 +7743,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#how-markers-compare" class="md-nav__link">
+  <a href="#how-since-versions-compare" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        How markers compare
+        How <code>#[since]</code> versions compare
       </span>
     </span>
   </a>
@@ -12524,7 +12524,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14259,10 +14259,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#how-markers-compare" class="md-nav__link">
+  <a href="#how-since-versions-compare" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        How markers compare
+        How <code>#[since]</code> versions compare
       </span>
     </span>
   </a>
@@ -14478,37 +14478,37 @@
 
 
 <h1 id="versions-and-since">Versions and <code>#[since]</code><a class="headerlink" href="#versions-and-since" title="Permanent link">&para;</a></h1>
-<p><a href="../../basic/changing_your_api/">Changing your API</a> gave blinky one new method and two new versions. This chapter
-explains what those versions decide, and what <code>#[since]</code> tells a host that meets an older device. It also covers the
-design line, where an API lives before its first release.</p>
-<p>The chapters of this part follow one API through its whole life: a temperature logger in <a aria-describedby="vz-card-file-tests-thermo-api-src-lib-rs-28bc61" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-thermo-api-src-lib-rs-28bc61" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/thermo_api/src/lib.rs"><code>tests/thermo_api/src/lib.rs</code></a>. It
-went through three <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire lines</a> and seven released crate versions, and the repository keeps a
-<a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> of each. The simulated firmware of every line is in <a aria-describedby="vz-card-file-tests-thermo-devices-src-lib-rs-0ef589" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-thermo-devices-src-lib-rs-0ef589" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/thermo_devices/src/lib.rs"><code>tests/thermo_devices/src/lib.rs</code></a>, and a host driver that
-talks to all of them is in <a aria-describedby="vz-card-file-tests-thermo-src-lib-rs-ee4473" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-thermo-src-lib-rs-ee4473" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/thermo/src/lib.rs"><code>tests/thermo/src/lib.rs</code></a>. Run the driver's tests to see every line connect:</p>
+<p><a href="../../basic/changing_your_api/">Changing your API</a> gave blinky one new <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> and two new versions. This chapter
+explains what those versions decide, and what <code>#[since]</code> tells a host that meets an older device. It also covers
+<a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a> 0, where an API lives before its first release.</p>
+<p>The chapters of this part follow one API through its whole life: a temperature logger in <a aria-describedby="vz-card-file-tests-thermo-api-src-lib-rs-28bc61" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-thermo-api-src-lib-rs-28bc61" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/thermo_api/src/lib.rs"><code>tests/thermo_api/src/lib.rs</code></a>. It
+went through three <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire lines</a> and seven released versions of its crate, and the repository keeps a
+<a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> of each. The simulated firmware of every line is in <a aria-describedby="vz-card-file-tests-thermo-devices-src-lib-rs-0ef589" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-thermo-devices-src-lib-rs-0ef589" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/thermo_devices/src/lib.rs"><code>tests/thermo_devices/src/lib.rs</code></a>, and a host driver that
+talks to all of them is in <a aria-describedby="vz-card-file-tests-thermo-src-lib-rs-ee4473" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-thermo-src-lib-rs-ee4473" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/thermo/src/lib.rs"><code>tests/thermo/src/lib.rs</code></a>. Run the driver's tests to see every line connect:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span><span class="nf">cargo</span><span class="w"> </span><span class="nt">nextest</span><span class="w"> </span><span class="nt">run</span><span class="w"> </span><span class="na">-p</span><span class="w"> </span>thermo
 </span></code></pre></div>
 <h2 id="two-versions-for-two-jobs">Two versions for two jobs<a class="headerlink" href="#two-versions-for-two-jobs" title="Permanent link">&para;</a></h2>
-<p>An API crate carries two versions. The <strong>crate version</strong> is Cargo's: it follows SemVer for the Rust code built
+<p>An <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> carries two versions. The <strong><a aria-describedby="vz-card-term-crate-version-21cac2" class="vz-ref vz-term" data-vz-card="vz-card-term-crate-version-21cac2" href="/glossary/#term-crate-version">crate version</a></strong> is Cargo's: it follows SemVer for the Rust code built
 against the crate. The <strong><a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a></strong> is what devices and hosts compare when they connect. Link setup connects a
-device and a host on the same wire line, whatever their crate versions, and refuses another line.</p>
+device and a host on the same <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a>, whatever their crate versions, and refuses another line.</p>
 <p>The two move apart on purpose. A new trailing argument with a default keeps every byte, so old and new devices still
-talk, yet every call and every handler changes its signature. A field widened from <code>u8</code> to <code>u16</code> compiles everywhere,
+talk. Yet every call and every <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> changes its signature. A field widened from <code>u8</code> to <code>u16</code> compiles everywhere,
 yet breaks the wire. One version number could not say both.</p>
 <p>The crate's name and version still travel in link setup, for display in logs and tools. The name also tells APIs
-apart: a host whose client was generated from another API crate is refused. Nothing decides on the crate version's
+apart: a host whose <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> was generated from another API crate is refused. Nothing decides on the crate version's
 numbers.</p>
 <h2 id="the-wire-version">The wire version<a class="headerlink" href="#the-wire-version" title="Permanent link">&para;</a></h2>
-<p>An API crate with one root declares its wire version in its <code>Cargo.toml</code>. The thermometer of the Basic part is at the
+<p>An <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> with one root declares its <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> in its <code>Cargo.toml</code>. The thermometer of the Basic part is at the
 first revision of line 1:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">[package.metadata.wire_weaver]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">wire</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;w1.0&quot;</span>
 </span></code></pre></div>
 <p>The notation is <code>wL.R</code>: line <code>L</code>, revision <code>R</code>. A wire-compatible addition bumps the revision, from <code>w1.0</code> to <code>w1.1</code>.
-A wire break starts the next line at <code>w2.0</code>. The <code>w</code> belongs to the notation, so a crate version can never be taken
+A wire break starts the next line at <code>w2.0</code>. The <code>w</code> belongs to the notation, so a <a aria-describedby="vz-card-term-crate-version-21cac2" class="vz-ref vz-term" data-vz-card="vz-card-term-crate-version-21cac2" href="/glossary/#term-crate-version">crate version</a> can never be taken
 for a wire version: <code>1.0</code>, <code>w1.0.0</code> and <code>0.1.0</code> are refused.</p>
-<p>Codegen turns the declaration into a constant next to the API root, <code>THERMO_WIRE_VERSION</code>, beside <code>THERMO_FULL_GID</code>
+<p>Codegen turns the declaration into a Rust <code>const</code> next to the API root, <code>THERMO_WIRE_VERSION</code>, beside <code>THERMO_FULL_GID</code>
 with the crate's name and version. Firmware passes both to its link configuration, as blinky's does in
-<a aria-describedby="vz-card-file-examples-blinky-device-src-lib-rs-24226c" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-device-src-lib-rs-24226c" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/blinky_device/src/lib.rs"><code>examples/blinky_device/src/lib.rs</code></a>:</p>
+<a aria-describedby="vz-card-file-examples-blinky-device-src-lib-rs-24226c" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-device-src-lib-rs-24226c" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/blinky_device/src/lib.rs"><code>examples/blinky_device/src/lib.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// The link configuration a transport needs to serve this API.</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">link_config</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">LinkConfig</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nc">LinkConfig</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
@@ -14520,26 +14520,26 @@ with the crate's name and version. Firmware passes both to its link configuratio
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="p">)</span>
 </span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A generated client takes its own pair from the same constants. A full client needs the root's wire version, so
+<p>A generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> takes its own pair from the same two <code>const</code> items. A full client needs the root's wire version, so
 <code>ww_codegen!</code> stops with an error when the root trait is a plain <code>#[ww_trait]</code>.</p>
-<p>Every crate whose traits or types cross the wire declares a wire version the same way, standard library crates
+<p>Every crate whose traits or types cross the wire declares a wire version the same way, <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> crates
 included. <a href="../crate_layers/">Crate layers</a> shows how those versions stack.</p>
 <h2 id="what-link-setup-decides">What link setup decides<a class="headerlink" href="#what-link-setup-decides" title="Permanent link">&para;</a></h2>
-<p>When a host connects, the device reports its wire version and the host sends its own. Link setup then decides on the
+<p>When a host connects, the device reports its <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> and the host sends its own. Link setup then decides on the
 line alone:</p>
 <ul>
 <li><strong>The same line connects, whatever the revisions.</strong> A <code>w2.4</code> host talks to a <code>w2.3</code> device and the other way
   round. The host refuses items that are newer than the device, as the next section shows.</li>
 <li><strong>Another line is refused on both sides.</strong> The host fails with <code>Error::IncompatibleDeviceProtocol</code>, which names
   both lines and who should update. The device answers <code>Disconnect(IncompatibleVersion)</code>.</li>
-<li><strong>A host without generated code connects to any line.</strong> The dynamic client, <code>ww</code> and Python work from the device's
-  <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data, so they need no wire version of their own.</li>
+<li><strong>A host without generated code connects to any line.</strong> The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>, <code>ww</code> and Python read the device's
+  <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data and need no wire version.</li>
 </ul>
-<p>A host that must talk to devices of several lines carries one client per line.
+<p>A host that must talk to devices of several <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire lines</a> carries one <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> per line.
 <a href="../multi_line_host/">Several wire lines</a> builds such a host.</p>
 <h2 id="since-what-an-older-device-has"><code>#[since]</code>: what an older device has<a class="headerlink" href="#since-what-an-older-device-has" title="Permanent link">&para;</a></h2>
 <p>Inside a line, a newer host meets older devices all the time. <code>#[since = "w1.1"]</code> names the wire revision that added
-a resource, a field or a variant, so that the host can tell what an older device has. Line 1 of the temperature
+a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a>, a field or a variant, so that the host can tell what an older device has. Line 1 of the temperature
 logger gained two resources after its first release, <code>calibrate</code> in w1.1 and <code>uptime</code> in w1.2:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="cp">#[effect(edit)]</span>
@@ -14568,8 +14568,8 @@ logger gained two resources after its first release, <code>calibrate</code> in w
 </span><span id="__span-3-25"><a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>A host refuses to call a resource that is newer than the connected device. The refusal happens before anything is
-sent, so the device never sees a request it can't decode. Here the line 1 client calls <code>calibrate</code> on firmware that
-is still at w1.0, in <a aria-describedby="vz-card-file-tests-thermo-tests-book-rs-477825" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-thermo-tests-book-rs-477825" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/thermo/tests/book.rs"><code>tests/thermo/tests/book.rs</code></a>:</p>
+sent, so the device never sees a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> it can't decode. Here the line 1 <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> calls <code>calibrate</code> on firmware that
+is still at w1.0, in <a aria-describedby="vz-card-file-tests-thermo-tests-book-rs-477825" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-thermo-tests-book-rs-477825" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/thermo/tests/book.rs"><code>tests/thermo/tests/book.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Fixed</span><span class="p">::</span><span class="o">&lt;</span><span class="nc">Kelvin</span><span class="p">,</span><span class="w"> </span><span class="nc">Centi</span><span class="p">,</span><span class="w"> </span><span class="kt">i16</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">250</span><span class="p">);</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">calibrate</span><span class="p">(</span><span class="n">offset</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap_err</span><span class="p">();</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;calibrate: {e}&quot;</span><span class="p">);</span>
@@ -14577,27 +14577,27 @@ is still at w1.0, in <a aria-describedby="vz-card-file-tests-thermo-tests-book-r
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>calibrate: Connected device <span class="nn">thermo_api</span><span class="p">@</span><span class="m">2.0.0</span> has thermo_api at wire <span class="m">w1.0</span>, the operation needs <span class="m">w1.1</span> or newer
 </span></code></pre></div>
 <p>The error is <code>Error::OlderProtocol</code>. The same client calls <code>read_once</code> on that firmware without trouble, since that
-method was there from w1.0.</p>
-<h3 id="how-markers-compare">How markers compare<a class="headerlink" href="#how-markers-compare" title="Permanent link">&para;</a></h3>
-<p>A device has an item when its wire version is at least the item's marker. Wire versions compare by line first, then
-by revision:</p>
+<a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> was there from w1.0.</p>
+<h3 id="how-since-versions-compare">How <code>#[since]</code> versions compare<a class="headerlink" href="#how-since-versions-compare" title="Permanent link">&para;</a></h3>
+<p>A device has an item when its <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> is at least the version in the item's <code>#[since]</code>. Wire versions
+compare by line first, then by revision:</p>
 <ul>
-<li><strong>On one line</strong>, the marker is the revision that added the item. A <code>w1.2</code> device has an item marked <code>w1.1</code>, and
-  not one marked <code>w1.3</code>.</li>
-<li><strong>On a later line</strong>, every older marker counts as present. An item marked <code>w1.1</code> is callable on a <code>w2.0</code> device.
-  Keep the markers as they are when you start a new line; don't rewrite them.</li>
+<li><strong>On one line</strong>, <code>#[since]</code> names the revision that added the item. A <code>w1.2</code> device has an item marked <code>w1.1</code>,
+  and not one marked <code>w1.3</code>.</li>
+<li><strong>On a later line</strong>, every older <code>#[since]</code> counts as present. An item marked <code>w1.1</code> is callable on a <code>w2.0</code>
+  device. Keep each <code>#[since]</code> as it is when you start a new line; don't rewrite it.</li>
 </ul>
-<p>Whether an item survived a break is not the marker's to say. When a new line removed an item, the host finds out from
-the device's introspection data and fails with <code>Error::NotImplementedByDevice</code>.</p>
-<p>A marker names a revision of the crate that declares the item, not of the API root. A trait from a standard library
-crate carries that crate's markers, which are compared with the device's wire version of that crate. Those versions
-come with the device's introspection data, since link setup carries only the root's.</p>
-<p>A marker newer than the API's own wire version is always a mistake: the item would be refused on every device of
-this version. The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> fails on it, and also on a crate version written as a marker
+<p>Whether an item survived a break is not for <code>#[since]</code> to say. When a new line removed an item, the host finds out
+from the device's <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data and fails with <code>Error::NotImplementedByDevice</code>.</p>
+<p><code>#[since]</code> names a revision of the crate that declares the item, not of the API root. A trait from a
+<a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> crate names that crate's revisions. They are compared with the device's wire version of that
+crate, which comes with the device's introspection data, since link setup carries only the root's.</p>
+<p>A <code>#[since]</code> newer than the API's own wire version is always a mistake: the item would be refused on every device of
+this version. The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> fails on it, and also on a <a aria-describedby="vz-card-term-crate-version-21cac2" class="vz-ref vz-term" data-vz-card="vz-card-term-crate-version-21cac2" href="/glossary/#term-crate-version">crate version</a> written there
 (<code>#[since = "0.2.0"]</code>).</p>
 <h2 id="which-bump-a-change-needs">Which bump a change needs<a class="headerlink" href="#which-bump-a-change-needs" title="Permanent link">&para;</a></h2>
-<p>Each kind of change needs its own pair of bumps. The wire version follows what devices and hosts of the two versions
-can still say to each other. The crate version follows what Rust code can still compile against:</p>
+<p>Each kind of change needs its own pair of bumps. The <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> follows what devices and hosts of the two versions
+can still say to each other. The <a aria-describedby="vz-card-term-crate-version-21cac2" class="vz-ref vz-term" data-vz-card="vz-card-term-crate-version-21cac2" href="/glossary/#term-crate-version">crate version</a> follows what Rust code can still compile against:</p>
 <table>
 <thead>
 <tr>
@@ -14645,31 +14645,31 @@ can still say to each other. The crate version follows what Rust code can still 
 </tbody>
 </table>
 <p>"Compatible" is the crate's patch position before 1.0 and its minor position after. "Breaking" is the minor position
-before 1.0 and the major position after. A bigger bump than needed is always accepted, so you can start a new line by
-hand for a change of meaning that no checker can see. A wire version never goes back.</p>
+before 1.0 and the major position after. A bigger bump than needed is always accepted. You can use this to start a
+new line by hand when the meaning changes in a way no checker can see. A wire version never goes back.</p>
 <p>The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> derives both bumps from one comparison, as <a href="../checker_tool/">The checker</a> shows. The rules
 behind each row are in <a href="../rules/">Rules for data types</a> and <a href="../rules_api/">Rules for APIs</a>.</p>
 <h3 id="doc-comments">Doc comments<a class="headerlink" href="#doc-comments" title="Permanent link">&para;</a></h3>
-<p>Doc comments don't change a byte on the wire, yet they carry meaning the code can't express: what a value means, its
-limits, when to use which method. They travel in introspection data and in snapshots, so that <code>ww</code> and other tools
+<p>Doc comments don't change a byte on the wire. Yet they carry meaning the code can't express: what a value means, its
+limits, when to use which <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>. They travel in <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data and in <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a>, so that <code>ww</code> and other tools
 can show them. A released snapshot never changes, so a change of docs alone is still a new version with the
 compatible crate bump. Devices of the old version keep connecting, and tools can tell that better docs exist.</p>
 <p>This holds for the API's own doc comments. A trait or type of another crate is named in a snapshot by a signature
 that leaves its docs out. When only that dependency's docs change, the API is the same, and the checker says so in a
 <code>note:</code> line.</p>
 <h3 id="the-api-model">The API model<a class="headerlink" href="#the-api-model" title="Permanent link">&para;</a></h3>
-<p>Every generated server and client encodes requests and events the same way, as the <code>ww_client_server</code> crate defines.
-This <strong>API model</strong> is part of the contract too. Moving an API to a new major version of the model is a breaking change
+<p>Every generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> and <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> encodes <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> and <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> the same way, as the <code>ww_client_server</code> crate defines.
+This <strong><a aria-describedby="vz-card-term-api-model-4f6eb3" class="vz-ref vz-term" data-vz-card="vz-card-term-api-model-4f6eb3" href="/glossary/#term-api-model">API model</a></strong> is part of the contract too. Moving an API to a new major version of the model is a breaking change
 of the API. A device whose API does everything it should can stay on the model it has.</p>
 <h2 id="w0-the-design-line">w0, the design line<a class="headerlink" href="#w0-the-design-line" title="Permanent link">&para;</a></h2>
 <p>While an API is still being designed, bump rules only get in the way. The <strong><a aria-describedby="vz-card-term-design-line-86ee5b" class="vz-ref vz-term" data-vz-card="vz-card-term-design-line-86ee5b" href="/glossary/#term-design-line">design line</a></strong>, line 0, is for that
 time. Breaks are accepted without a new line, and nothing holds the API to an earlier shape. A new API starts at
 <code>w0.0</code>; its first release moves to <code>w1.0</code>, and from there every rule of this part applies.</p>
-<p>A crate on the design line still keeps a snapshot in git, as any other crate does. The snapshot is preliminary: it
-records the API as it is today, so that a file, a tool or another crate can name its types, but it promises nothing
+<p>A crate on the design line still keeps a <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> in git, as any other crate does. The snapshot is preliminary. It
+records the API as it is today, so that a file, a tool or another crate can name its types. It promises nothing
 about tomorrow. On the design line the tools behave differently:</p>
 <ul>
-<li><code>ww api save</code> saves the snapshot of the crate version. While the crate stays on <code>w0</code>, saving again replaces that
+<li><code>ww api save</code> saves the snapshot of the <a aria-describedby="vz-card-term-crate-version-21cac2" class="vz-ref vz-term" data-vz-card="vz-card-term-crate-version-21cac2" href="/glossary/#term-crate-version">crate version</a>. While the crate stays on <code>w0</code>, saving again replaces that
   snapshot, and no bump is asked for, whatever changed.</li>
 <li><code>ww api check</code> and the crate's evolution test list differences against an earlier version's snapshot as
   information and ask for no bump, also in their strict modes.</li>
@@ -14677,23 +14677,23 @@ about tomorrow. On the design line the tools behave differently:</p>
   names the fix, <code>ww api save</code>. With <code>require_current</code>, as in the crate's evolution test, a missing snapshot fails
   the same way.</li>
 <li><code>#[since]</code> is a compile error, since revisions mean nothing there.</li>
-<li>Link setup takes a device of any <code>w0</code> revision. When the API hashes differ, the client needs the device's
-  introspection data and refuses per call what differs. Without that data it refuses every call with
+<li>Link setup takes a device of any <code>w0</code> revision. When the API hashes differ, the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> needs the device's
+  <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data and refuses per call what differs. Without that data it refuses every call with
   <code>Error::DesignLineUnchecked</code>.</li>
 <li><code>ww api check</code> and <code>ww api save</code> warn when a crate that can be published has a root on <code>w0</code>. Others would build on
   an API that may still break, so move it to <code>w1.0</code> before publishing.</li>
 </ul>
-<p><code>ww api scaffold</code> suggests <code>w0.0</code> for an API that declares no wire version. Keep devices with a design-line API on the
+<p><code>ww api scaffold</code> suggests <code>w0.0</code> for an API that declares no <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a>. Keep devices with a design-line API on the
 bench: any build of it may break any other. Clients rely on a device's introspection data rather than on snapshots
 there, since a preliminary snapshot may already differ from the build the device runs.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../rules/">Rules for data types</a> lists which changes of a type keep the wire.</li>
-<li><a href="../rules_api/">Rules for APIs</a> does the same for methods, properties, streams and traits.</li>
+<li><a href="../rules_api/">Rules for APIs</a> does the same for <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and traits.</li>
 <li><a href="../checker_tool/">The checker</a> reads both versions and tells you which bump a change needs.</li>
-<li><a href="../multi_line_host/">Several wire lines</a> keeps every line of the temperature logger in one crate and one host.</li>
+<li><a href="../multi_line_host/">Several wire lines</a> keeps every <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a> of the temperature logger in one crate and one host.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-thermo-api-src-lib-rs-28bc61" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/thermo_api/src/lib.rs">tests/thermo_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The API of the multi-line bench (EVO-28, EVO-42), a small temperature logger, with every wire line still in use in</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-thermo-api-src-lib-rs-28bc61" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/thermo_api/src/lib.rs">tests/thermo_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The API of the multi-line bench (EVO-28, EVO-42), a small temperature logger, with every wire line still in use in</span>
 <span class="sd">//! one crate: [wire_v2] at w2.1 and [wire_v3] at w3.0, one API root each, their wire versions in `Cargo.toml`&#39;s</span>
 <span class="sd">//! `[package.metadata.wire_weaver.roots]`. Line 1 (`wire_v1`, w1.2) is retired: its module stays behind the</span>
 <span class="sd">//! `retired_wire_v1` feature. What more than one line uses unchanged is in [common], one Rust type for every line</span>
@@ -14709,7 +14709,7 @@ there, since a preliminary snapshot may already differ from the build the device
 <span class="sd">//!</span>
 <span class="sd">//! It touches every place a wire break can bite: methods with arguments, returns and errors, properties with get,</span>
 <span class="sd">//! set and observe, an enum, a stream up and a sink down, an array of sub-levels, items added within a line</span>
-</code></pre></div></div><div class="vz-card-more">9 more lines in the source</div><div class="vz-card-where">tests/thermo_api/src/lib.rs:1-25</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/thermo_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-thermo-devices-src-lib-rs-0ef589" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/thermo_devices/src/lib.rs">tests/thermo_devices/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Simulated firmware of every line of the `thermo_api` bench (EVO-28), on `tests_common`&#39;s in-process link: for</span>
+</code></pre></div></div><div class="vz-card-more">9 more lines in the source</div><div class="vz-card-where">tests/thermo_api/src/lib.rs:1-25</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/thermo_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-thermo-devices-src-lib-rs-0ef589" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/thermo_devices/src/lib.rs">tests/thermo_devices/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Simulated firmware of every line of the `thermo_api` bench (EVO-28), on `tests_common`&#39;s in-process link: for</span>
 <span class="sd">//! `tests/thermo`&#39;s driver tests, the dynamic client&#39;s and Python&#39;s (`thermo_pytest_devices`, which hosts them behind a</span>
 <span class="sd">//! ww hub).</span>
 
@@ -14725,7 +14725,7 @@ there, since a preliminary snapshot may already differ from the build the device
 <span class="sd">/// What a test reads back from a device.</span>
 <span class="cp">#[derive(Default, Debug)]</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">State</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">24 more lines in the source</div><div class="vz-card-where">tests/thermo_devices/src/lib.rs:1-40</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/thermo_devices/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-thermo-src-lib-rs-ee4473" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/thermo/src/lib.rs">tests/thermo/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A host driver for every wire line of `thermo_api` (EVO-28, EVO-42): line 1 (`wire_v1`, w1.2), line 2 (`wire_v2`,</span>
+</code></pre></div></div><div class="vz-card-more">24 more lines in the source</div><div class="vz-card-where">tests/thermo_devices/src/lib.rs:1-40</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/thermo_devices/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-thermo-src-lib-rs-ee4473" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/thermo/src/lib.rs">tests/thermo/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A host driver for every wire line of `thermo_api` (EVO-28, EVO-42): line 1 (`wire_v1`, w1.2), line 2 (`wire_v2`,</span>
 <span class="sd">//! w2.1, a wire break) and line 3 (`wire_v3`, w3.0, another break), one generated client each, behind one facade,</span>
 <span class="sd">//! [Thermo].</span>
 <span class="sd">//!</span>
@@ -14741,7 +14741,7 @@ there, since a preliminary snapshot may already differ from the build the device
 <span class="sd">//!   `Thermo::try_from_cmd` picks the client of the line the device reported. After `disconnect().keep_streams()`</span>
 <span class="sd">//!   or a lost link, `Thermo::reconnect()` picks the client again (CLT-63): a DFU may bring the device back on</span>
 <span class="sd">//!   another line this facade also speaks.</span>
-</code></pre></div></div><div class="vz-card-more">75 more lines in the source</div><div class="vz-card-where">tests/thermo/src/lib.rs:1-91</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/thermo/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-device-src-lib-rs-24226c" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/blinky_device/src/lib.rs">examples/blinky_device/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device ([blinky_api]): the server and its handlers, written once.</span>
+</code></pre></div></div><div class="vz-card-more">75 more lines in the source</div><div class="vz-card-where">tests/thermo/src/lib.rs:1-91</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/thermo/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-crate-version-21cac2" role="tooltip"><strong>crate version</strong>: Cargo's version of an API crate, which follows SemVer for the Rust code built against it; link setup never decides on it.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-device-src-lib-rs-24226c" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/blinky_device/src/lib.rs">examples/blinky_device/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device ([blinky_api]): the server and its handlers, written once.</span>
 <span class="sd">//!</span>
 <span class="sd">//! The same code runs in three places. A simulated device on a PC serves it over WebSocket; the firmware of a board</span>
 <span class="sd">//! serves it over USB; tests serve it in process. What differs between them is only the [Led] and the transport</span>
@@ -14756,7 +14756,7 @@ there, since a preliminary snapshot may already differ from the build the device
 <span class="sd">//!   (examples/blinky)               (examples_mcu/nucleo_g0b1re)</span>
 <span class="sd">//! ```</span>
 <span class="cp">#![cfg_attr(not(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), no_std)]</span>
-</code></pre></div></div><div class="vz-card-more">139 more lines in the source</div><div class="vz-card-where">examples/blinky_device/src/lib.rs:1-155</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/blinky_device/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-thermo-tests-book-rs-477825" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/thermo/tests/book.rs">tests/thermo/tests/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book&#39;s Evolution in depth chapters show of `thermo_api`, checked against `docs/generated/thermo/`: the</span>
+</code></pre></div></div><div class="vz-card-more">139 more lines in the source</div><div class="vz-card-where">examples/blinky_device/src/lib.rs:1-155</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/blinky_device/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-thermo-tests-book-rs-477825" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/thermo/tests/book.rs">tests/thermo/tests/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book&#39;s Evolution in depth chapters show of `thermo_api`, checked against `docs/generated/thermo/`: the</span>
 <span class="sd">//! checker&#39;s and the diff&#39;s transcripts over its snapshots, and the figure of its wire lines drawn from the snapshot</span>
 <span class="sd">//! files&#39; names.</span>
 
@@ -14771,7 +14771,7 @@ there, since a preliminary snapshot may already differ from the build the device
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">Fixed</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">prefix</span><span class="p">::</span><span class="n">Centi</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">units</span><span class="p">::</span><span class="n">Kelvin</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">221 more lines in the source</div><div class="vz-card-where">tests/thermo/tests/book.rs:1-237</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/thermo/tests/book.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-design-line-86ee5b" role="tooltip"><strong>design line</strong>: Wire line 0, <code>w0</code>, where an API lives before its first release: breaks need no new line, and its snapshot is preliminary.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div></div>
+</code></pre></div></div><div class="vz-card-more">221 more lines in the source</div><div class="vz-card-where">tests/thermo/tests/book.rs:1-237</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/thermo/tests/book.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-api-model-4f6eb3" role="tooltip"><strong>API model</strong>: The encoding of requests and events that every generated server and client speaks, defined by <code>ww_client_server</code>; its version travels in <code>DeviceInfo</code>, and a new major version of it breaks every API.</div><div class="vz-card vz-card-term" id="vz-card-term-design-line-86ee5b" role="tooltip"><strong>design line</strong>: Wire line 0, <code>w0</code>, where an API lives before its first release: breaks need no new line, and its snapshot is preliminary.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
 
 
 
@@ -14864,7 +14864,7 @@ there, since a preliminary snapshot may already differ from the build the device
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

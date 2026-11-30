@@ -6972,7 +6972,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12321,7 +12321,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14101,17 +14101,17 @@
 <p style="text-align:center"><img alt="WireWeaver logo" src="assets/wire_weaver_logo.svg#only-light" width="420" />
 <img alt="WireWeaver logo" src="assets/wire_weaver_logo-dark.svg#only-dark" width="420" /></p>
 <p>WireWeaver is a set of Rust crates for the API between a device and a computer. You describe what the device offers
-as one Rust trait, and WireWeaver generates the code for both ends: the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> that runs in the device's firmware
-and the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> that a program on the computer calls. The two ends exchange bytes in <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a>, a dense wire
-format of its own.</p>
+as one Rust trait. From it, WireWeaver generates the code for both ends.
+The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> runs in the device's firmware, and a program on the computer calls the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>. The two ends exchange bytes in <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a>, a dense
+<a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> of its own.</p>
 <div style="text-align:center">
 <p><a class="md-button md-button--primary" href="intro/first_look/">A first look</a>
 <a class="md-button" href="intro/what_it_does/">What WireWeaver does</a>
 <a class="md-button" href="intro/reading/">How to read this book</a></p>
 </div>
 <h2 id="one-trait-two-ends">One trait, two ends<a class="headerlink" href="#one-trait-two-ends" title="Permanent link">&para;</a></h2>
-<p>A device's API is a list of what a host may do with it: call a function, read or write a value, receive a stream of
-readings. In WireWeaver that list is an <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a>, a Rust trait marked <code>#[ww_api_root]</code>, in a crate of its own.
+<p>A device's API is a list of what a host may do with it. A host can call a function, read or write a value, or
+receive a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> of readings. In WireWeaver that list is an <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a>, a Rust trait marked <code>#[ww_api_root]</code>, in a crate of its own.
 The figure shows what grows from it.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 680 304" width="680" height="304" role="img" xmlns="http://www.w3.org/2000/svg">
@@ -14165,32 +14165,32 @@ The figure shows what grows from it.</p>
 <code>ww_codegen!</code> writes the client and the server, so both ends agree on every byte.</figcaption>
 </figure>
 
-<p>The <code>ww_codegen!</code> macro reads the trait and writes the server on the device side. The server decodes each request,
+<p>The <code>ww_codegen!</code> macro reads the trait and writes the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on the device side. The server decodes each <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>,
 calls the function you wrote for it, a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>, and encodes the reply. On the host side the same macro writes a
-client with one Rust function per item of the trait. Neither side hand-writes a byte of the protocol, so the two
+<a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> with one Rust function per item of the trait. Neither side hand-writes a byte of the protocol, so the two
 can't disagree about it.</p>
-<p>The device also carries a description of its own API. The <code>ww</code> command line tool and the Python package read that
+<p>The device also carries a description of its own API. The <code>ww</code> command line tool and the Python module read that
 description from the device and call it without any generated code. You can poke a new firmware from a terminal
 before a host program for it exists.</p>
 <h2 id="who-it-is-for">Who it is for<a class="headerlink" href="#who-it-is-for" title="Permanent link">&para;</a></h2>
-<p>WireWeaver is for people who build a device and the software that talks to it: a sensor, a motor controller, a lab
-instrument, a board on a test bench. It assumes that the firmware is written in Rust.</p>
+<p>WireWeaver is for people who build a device and the software that talks to it. The device can be a sensor, a motor
+controller, a lab instrument or a board on a test bench. It assumes that the firmware is written in Rust.</p>
 <ul>
-<li><strong>Firmware on small targets.</strong> The server needs no allocator and no operating system. It runs on a Cortex-M0+,
+<li><strong>Firmware on small targets.</strong> The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> needs no allocator and no operating system. It runs on a Cortex-M0+,
   such as the STM32G0B1 of the book's board examples.</li>
-<li><strong>Host programs.</strong> The client works with <code>async</code> Rust and with blocking calls.</li>
+<li><strong>Host programs.</strong> The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> works with <code>async</code> Rust and with blocking calls.</li>
 <li><strong>Scripts and test benches.</strong> Python and the <code>ww</code> tool call any device, so a calibration script needs no build
   step.</li>
 </ul>
 <h2 id="what-it-is-not-for">What it is not for<a class="headerlink" href="#what-it-is-not-for" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>APIs written in other languages.</strong> The API is a Rust trait. A C program can read and write the wire format, and
+<li><strong>APIs written in other languages.</strong> The API is a Rust trait. A C program can read and write the <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a>, and
   Python can call any device, but neither can declare an API.</li>
-<li><strong>A device that calls another device.</strong> Today the client needs the standard library, so it runs on a computer,
+<li><strong>A device that calls another device.</strong> Today the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> needs the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>, so it runs on a computer,
   not in firmware. A <code>no_std</code> client without an allocator is planned, for example for nodes on a <abbr title="Controller Area Network">CAN</abbr> bus that call
   each other (<code>CLT-14</code> in <a href="https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md"><code>FEATURES.md</code></a>).</li>
-<li><strong>Data that any tool must read without its type.</strong> ShrinkWrap stores no field names, so a reader needs the type.
-  JSON or CBOR suit data that strangers read.</li>
+<li><strong>Data that any tool must read without its type.</strong> <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> stores no field names, so a reader needs the type.
+  JSON or <abbr title="Concise Binary Object Representation">CBOR</abbr> suit data that strangers read.</li>
 <li><strong>A stable 1.0.</strong> The crates and the wire format can still change between releases. Each change that breaks
   something is listed in the changelogs.</li>
 </ul>
@@ -14199,9 +14199,9 @@ instrument, a board on a test bench. It assumes that the firmware is written in 
 <li><a href="intro/first_look/">A first look</a> runs a small device on your PC and calls it from the command line and from
   Python, in about five minutes.</li>
 <li><a href="intro/what_it_does/">What WireWeaver does</a> goes through every area the book covers.</li>
-<li><a href="intro/reading/">How to read this book</a> explains the four parts of the book and their reading levels.</li>
+<li><a href="intro/reading/">How to read this book</a> explains the four parts of the book and their <a aria-describedby="vz-card-term-reading-level-223116" class="vz-ref vz-term" data-vz-card="vz-card-term-reading-level-223116" href="/glossary/#term-reading-level">reading levels</a>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-reading-level-223116" role="tooltip"><strong>reading level</strong>: How much a page assumes: Basic, Advanced or Nomicon, shown by the badge above its title.</div></div>
 
 
 
@@ -14278,7 +14278,7 @@ instrument, a board on a test bench. It assumes that the firmware is written in 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

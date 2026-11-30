@@ -7116,7 +7116,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12465,7 +12465,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14356,8 +14356,8 @@ the air pressure. Nodes on old roofs keep the first firmware for years, and a ga
 nodes it hears. This chapter adds a field and an enum variant so that every old and new end keeps reading the
 others' bytes.</p>
 <h2 id="adding-a-field">Adding a field<a class="headerlink" href="#adding-a-field" title="Permanent link">&para;</a></h2>
-<p>A new field goes after all the others and gets a default with <code>#[default = ..]</code>. Here is the reading of the next
-firmware, from <a aria-describedby="vz-card-file-examples-sensor-packet-src-v2-rs-99061a" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-src-v2-rs-99061a" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/sensor_packet/src/v2.rs"><code>examples/sensor_packet/src/v2.rs</code></a>:</p>
+<p>A new field goes after all the others and gets a default with <code>#[default = ..]</code>. The next firmware sends this reading,
+from <a aria-describedby="vz-card-file-examples-sensor-packet-src-v2-rs-99061a" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-src-v2-rs-99061a" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/sensor_packet/src/v2.rs"><code>examples/sensor_packet/src/v2.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// One reading of a weather station, with the air pressure the next firmware adds.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[derive_shrink_wrap(owned(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), derive(Debug, PartialEq))]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Reading</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -14370,8 +14370,8 @@ firmware, from <a aria-describedby="vz-card-file-examples-sensor-packet-src-v2-r
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">pressure</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">Pressure</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The example keeps both versions side by side, the first one as <code>Reading</code> and the next one as <code>v2::Reading</code>, so that a
-test can check them against each other. In a real project there is one <code>Reading</code>, and the next firmware's source
+<p>The example keeps both versions side by side, the first one as <code>Reading</code> and the next one as <code>v2::Reading</code>. A test
+can then check them against each other. In a real project there is one <code>Reading</code>, and the next firmware's source
 replaces the first.</p>
 <p>The default is what a reader of the next version gets from bytes the first version wrote. Those bytes end before the
 new field, so the reader takes the default instead. Here, a reading from the first firmware has no pressure.</p>
@@ -14411,7 +14411,7 @@ new field, so the reader takes the default instead. Here, a reading from the fir
 reader stops before the field it doesn't know.</figcaption>
 </figure>
 
-<p>The test <code>book_output_versions</code> in <a aria-describedby="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/sensor_packet/tests/it/book.rs"><code>examples/sensor_packet/tests/it/book.rs</code></a> writes the bytes of both firmwares and
+<p>The test <code>book_output_versions</code> in <a aria-describedby="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/sensor_packet/tests/it/book.rs"><code>examples/sensor_packet/tests/it/book.rs</code></a> writes the bytes of both firmwares and
 reads each with the other version:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>first firmware sends: 72 6f 6f 66 66 08 80 30 04
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>next firmware sends:  72 6f 6f 66 66 08 80 30 40 94 27 04
@@ -14429,12 +14429,12 @@ first firmware, gets a last byte of its own, <code>04</code>.</p>
   pressure.</li>
 </ul>
 <h2 id="padding-becomes-a-field">Padding becomes a field<a class="headerlink" href="#padding-becomes-a-field" title="Permanent link">&para;</a></h2>
-<p>The first firmware's last byte, <code>04</code>, holds <code>battery_low</code>, three bits of padding and the station's length. The next
+<p>The first firmware's last byte, <code>04</code>, holds <code>battery_low</code>, three bits of <a aria-describedby="vz-card-term-padding-899bbc" class="vz-ref vz-term" data-vz-card="vz-card-term-padding-899bbc" href="/glossary/#term-padding">padding</a> and the station's length. The next
 version reads the pressure's flag from the bit right after <code>battery_low</code>, which in the first firmware's bytes is
 padding. Padding is always zero, so the flag reads as 0, which means <code>None</code>.</p>
 <p>This works because the default is <code>None</code>, the value that a zero bit means. A new field that takes one bit, such as a
-<code>bool</code> or the flag of an <code>Option</code>, may land in such padding, so give it the default its zero bits mean: <code>false</code> for a
-<code>bool</code>, <code>None</code> for an <code>Option</code>.</p>
+<code>bool</code> or the flag of an <code>Option</code>, may land in such padding. Give it the default that its zero bits mean: <code>false</code> for
+a <code>bool</code>, <code>None</code> for an <code>Option</code>.</p>
 <h2 id="a-new-variant">A new variant<a class="headerlink" href="#a-new-variant" title="Permanent link">&para;</a></h2>
 <p>The next firmware also sends a message when its rain sensor gets wet. The new variant goes after the others, so the
 variants that exist keep their numbers:</p>
@@ -14457,8 +14457,8 @@ variants that exist keep their numbers:</p>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>first gateway reads it:
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>  Ok(Unknown(3))
 </span></code></pre></div>
-<p><code>Rain</code> has no fields. A new variant may carry fields too: the reader finds the end of an enum it doesn't know from
-the enum's length, which it records like a struct does.</p>
+<p><code>Rain</code> has no fields. A new variant may carry fields too. The reader finds the end of an enum it doesn't know from
+the enum's length, which the enum records as a struct does.</p>
 <h2 id="what-breaks-old-readers">What breaks old readers<a class="headerlink" href="#what-breaks-old-readers" title="Permanent link">&para;</a></h2>
 <p>A reader finds each field by its place in the bytes, not by its name. A change that moves a field or changes what
 its bits mean therefore breaks every reader of the other version:</p>
@@ -14468,16 +14468,16 @@ its bits mean therefore breaks every reader of the other version:</p>
 <li>reordering the variants of an enum, or adding one anywhere but at the end.</li>
 </ul>
 <p>Renaming a field or a variant leaves the bytes as they are, because names never go on the wire. The
-<a href="../../evolution/rules/">evolution rules</a> list every change and what it does to old and new readers, and the
+<a href="../../evolution/rules/">evolution rules</a> list every change and what it does to old and new readers. The
 <a href="../../evolution/checker_tool/">evolution checker</a> compares two versions of a type for you.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../api/overview/">A device on your PC</a> puts these types into an API: methods, properties and streams of a
-  device.</li>
+<li><a href="../first_device/">A device on your PC</a>, the next chapter, puts types into an API. It declares a trait with
+  <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, serves it from a device and calls it from a host.</li>
 <li><a href="../../serdes/size_assumptions/">Size assumptions</a> shows how a type that will never change can drop its length and
   save a nibble or two.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-src-v2-rs-99061a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/sensor_packet/src/v2.rs">examples/sensor_packet/src/v2.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The next firmware of the sensor node: its reading has a field more, and its messages a variant more. Old and new</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-src-v2-rs-99061a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/sensor_packet/src/v2.rs">examples/sensor_packet/src/v2.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The next firmware of the sensor node: its reading has a field more, and its messages a variant more. Old and new</span>
 <span class="sd">//! nodes and gateways keep reading each other&#39;s bytes.</span>
 
 <span class="k">use</span><span class="w"> </span><span class="k">crate</span><span class="p">::{</span><span class="n">Humidity</span><span class="p">,</span><span class="w"> </span><span class="n">NodeId</span><span class="p">,</span><span class="w"> </span><span class="n">Pressure</span><span class="p">,</span><span class="w"> </span><span class="n">Temperature</span><span class="p">};</span>
@@ -14493,7 +14493,7 @@ its bits mean therefore breaks every reader of the other version:</p>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">battery_low</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
 <span class="w">    </span><span class="sd">/// `None` from a node that has no pressure sensor, or runs the first firmware.</span>
 <span class="w">    </span><span class="cp">#[default = None]</span>
-</code></pre></div></div><div class="vz-card-more">27 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/src/v2.rs:1-43</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/sensor_packet/src/v2.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/sensor_packet/tests/it/book.rs">examples/sensor_packet/tests/it/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book shows of the sensor packet, checked against `docs/generated/sensor_packet/`: every byte comes from a</span>
+</code></pre></div></div><div class="vz-card-more">27 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/src/v2.rs:1-43</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/sensor_packet/src/v2.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-tests-it-book-rs-f51c09" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/sensor_packet/tests/it/book.rs">examples/sensor_packet/tests/it/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book shows of the sensor packet, checked against `docs/generated/sensor_packet/`: every byte comes from a</span>
 <span class="sd">//! real `to_ww_bytes`, every reading from a real `from_ww_bytes`.</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">sensor_packet</span><span class="p">::{</span><span class="n">Message</span><span class="p">,</span><span class="w"> </span><span class="n">NodeId</span><span class="p">,</span><span class="w"> </span><span class="n">ROOF</span><span class="p">,</span><span class="w"> </span><span class="n">Reading</span><span class="p">,</span><span class="w"> </span><span class="n">hex</span><span class="p">,</span><span class="w"> </span><span class="n">radio</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">};</span>
@@ -14509,7 +14509,7 @@ its bits mean therefore breaks every reader of the other version:</p>
 <span class="sd">/// The body of a `bits` fence: `fields` (kind, bit count, label) cut from the bits of `bytes`, then the bytes.</span>
 <span class="k">fn</span><span class="w"> </span><span class="nf">bits_fence</span><span class="p">(</span><span class="n">bytes</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span><span class="w"> </span><span class="n">fields</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[(</span><span class="o">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="kt">str</span><span class="p">)])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">bits</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bytes</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">b</span><span class="o">|</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">&quot;{b:08b}&quot;</span><span class="p">)).</span><span class="n">collect</span><span class="p">();</span>
-</code></pre></div></div><div class="vz-card-more">175 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/tests/it/book.rs:1-191</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/sensor_packet/tests/it/book.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">175 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/tests/it/book.rs:1-191</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/sensor_packet/tests/it/book.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
 
 
 
@@ -14602,7 +14602,7 @@ its bits mean therefore breaks every reader of the other version:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

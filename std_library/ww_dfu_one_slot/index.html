@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12518,7 +12518,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14518,38 +14518,38 @@ the traits and the codes that this chapter uses.</p>
 plan area; it is also the fastest from start to end. Neither arrangement can revert. A <code>1L</code> device reports
 <code>Profile::InPlace</code>, and so does a <code>1S</code> device; the host says which one it wants with the <code>Target</code> of <code>begin</code>.</p>
 <h2 id="storing-the-plan-then-applying-it">Storing the plan, then applying it<a class="headerlink" href="#storing-the-plan-then-applying-it" title="Permanent link">&para;</a></h2>
-<p>The bootloader of a <code>1S</code> device has no link. It applies a stored plan on its own and keeps an <strong>apply journal</strong>, one
-bit for each step, which it clears without an erase. The application serves <code>UpdateNode</code>, <code>BootControl</code>, <code>Inventory</code>
-and <code>Stage</code>, plus <code>StageBulk</code> for updates in one stream. <code>Stage::limits</code> reports <code>stored</code> as true and the size of the
-plan area.</p>
+<p>The bootloader of a <code>1S</code> device has no link. It applies a stored plan on its own and keeps an <a aria-describedby="vz-card-term-apply-journal-293dea" class="vz-ref vz-term" data-vz-card="vz-card-term-apply-journal-293dea" href="/glossary/#term-apply-journal">apply journal</a>: one bit
+for each <a aria-describedby="vz-card-term-plan-step-2d25d0" class="vz-ref vz-term" data-vz-card="vz-card-term-plan-step-2d25d0" href="/glossary/#term-plan-step">plan step</a>, which it clears without an erase. The application serves <code>UpdateNode</code>, <code>BootControl</code>,
+<code>Inventory</code> and <code>Stage</code>, plus <code>StageBulk</code> for updates on one <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>. <code>Stage::limits</code> reports <code>stored</code> as true and the
+size of the plan area.</p>
 <ol>
 <li>The host calls <code>UpdateNode::node</code>. It reads <code>Inventory::layout</code> and <code>Inventory::chunks</code> when it does not know the
-   manifest digest, as with a development build or after an interrupted update.</li>
+   <a aria-describedby="vz-card-term-manifest-600516" class="vz-ref vz-term" data-vz-card="vz-card-term-manifest-600516" href="/glossary/#term-manifest">manifest</a> digest, as with a development build or after an interrupted update.</li>
 <li>The host reads <code>Stage::limits</code> and calls <code>Stage::begin(Target::Stored, header)</code>. A plan that does not fit the plan
    area is refused with <code>PlanTooBig</code>.</li>
-<li>The host sends the steps. The device stores them in the plan area in the plan's byte form, and the application slot
-   does not change.</li>
-<li>The host calls <code>Stage::finish</code>. The device checks the stored plan <strong>before anything is touched</strong>: that it is
-   complete, the signature of the header, the hash of every COPY source and of every WRITE chunk. The state becomes
-   <code>PlanStored</code>.</li>
+<li>The host sends the plan steps. The device stores them in the plan area in the plan's byte form, and the application
+   slot does not change.</li>
+<li>The host calls <code>Stage::finish</code>. The device checks the stored plan <strong>before anything is touched</strong>. The plan must be
+   complete, and the header must carry a valid signature. Every <code>COPY</code> source and every <code>WRITE</code> chunk must match its
+   hash. The state becomes <code>PlanStored</code>.</li>
 <li>The host calls <code>BootControl::reboot(BootTarget::App)</code>. The bootloader applies the plan, checks the new image
    against its descriptor and starts it. There is no trial: <code>LastResult</code> reports <code>Confirmed</code>.</li>
 </ol>
-<p>In one stream, the host calls <code>StageBulk::begin_bulk(Target::Stored, ..)</code> and sends the plan on the <code>plan</code>
+<p>On one sink, the host calls <code>StageBulk::begin_bulk(Target::Stored, ..)</code> and sends the plan on the <code>plan</code>
 <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a>. The bytes after the header are the content of the plan area, unchanged. The application answers other
-calls in the meantime, and with <code>ack_every</code> it reports its position every so many bytes during a very long download.</p>
+calls in the meantime. With <code>ack_every</code>, it reports its position every so many bytes during a very long download.</p>
 <p>A power cut during the download loses nothing that the device has stored. After the reset, <code>begin</code> or <code>begin_bulk</code> with
-the same header continues where the plan area ends. During the apply, the bootloader writes each finished step into its
-journal; after a power cut it does the step in progress again and goes on. The host sees only a longer reboot.</p>
+the same header continues where the plan area ends. During the apply, the bootloader writes each finished plan step into
+its journal. After a power cut, it does the plan step in progress again and goes on. The host sees only a longer reboot.</p>
 <p>A plan that fails while the bootloader applies it leaves the application slot unbootable. The device then reports
 <code>Outcome::Recovery</code> and needs an updater, so keep a way to recover for this case.</p>
 <h2 id="applying-the-plan-while-it-arrives">Applying the plan while it arrives<a class="headerlink" href="#applying-the-plan-while-it-arrives" title="Permanent link">&para;</a></h2>
-<p>The updater of a <code>1L</code> device is either the bootloader with its own link, such as USB or <abbr title="Controller Area Network">CAN</abbr>, or a small write-protected
-recovery application at its own address. <code>NodeInfo::role</code> says which of the two it is (<code>Bootloader</code> or <code>Recovery</code>);
-the flow is the same. The updater must come back up after any power cut and finish the job, so it keeps the session
-header and the next step in flash.</p>
+<p>The updater of a <code>1L</code> device is the bootloader with its own link, such as USB or <abbr title="Controller Area Network">CAN</abbr>. It can also be a small
+write-protected recovery application at its own address. <code>NodeInfo::role</code> says which of the two it is (<code>Bootloader</code> or
+<code>Recovery</code>); the flow is the same. The updater must come back up after any power cut and finish the job. It therefore
+keeps the session header and the next <a aria-describedby="vz-card-term-plan-step-2d25d0" class="vz-ref vz-term" data-vz-card="vz-card-term-plan-step-2d25d0" href="/glossary/#term-plan-step">plan step</a> in flash.</p>
 <p>The application only needs <code>UpdateNode</code> and <code>BootControl</code>, often only to reboot into the updater. The updater serves
-<code>UpdateNode</code>, <code>BootControl</code>, <code>Inventory</code> and <code>Stage</code>, plus <code>StageBulk</code> for updates in one stream.</p>
+<code>UpdateNode</code>, <code>BootControl</code>, <code>Inventory</code> and <code>Stage</code>, plus <code>StageBulk</code> for updates on one <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>.</p>
 <ol>
 <li>The host calls <code>UpdateNode::node</code> on the application. Its <code>offers</code> have no <code>stage</code>, so the host reboots into the
    updater with <code>BootControl::reboot(BootTarget::Updater)</code>.</li>
@@ -14558,24 +14558,24 @@ header and the next step in flash.</p>
    pieces of <code>max_piece</code>.</li>
 <li>The host calls <code>Stage::begin(Target::Live, header)</code>. From here until the session finishes, the application slot does
    not boot, and the state is <code>Updating</code>.</li>
-<li>The updater applies each step as it arrives. The planner of the host never copies from a chunk that an earlier step
-   has overwritten.</li>
+<li>The updater applies each plan step as it arrives. The planner of the host never copies from a chunk that an earlier
+   plan step has overwritten.</li>
 <li>The host calls <code>Stage::finish</code>. The updater checks the new image against its descriptor and marks it bootable.</li>
 <li>The host calls <code>BootControl::reboot(BootTarget::App)</code>, and the new application runs.</li>
 </ol>
-<p>The test shows the first two steps:</p>
+<p>The test shows how the host gets from the application to the updater:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">app</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">connect!</span><span class="p">(</span><span class="nc">LeanAppClient</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">dev</span><span class="p">.</span><span class="n">addr</span><span class="p">);</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">app</span><span class="p">.</span><span class="nf">node</span><span class="p">().</span><span class="nf">node</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="fm">assert!</span><span class="p">(</span><span class="o">!</span><span class="n">node</span><span class="p">.</span><span class="n">offers</span><span class="p">.</span><span class="n">stage</span><span class="p">);</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">app</span><span class="p">.</span><span class="nf">boot</span><span class="p">().</span><span class="nf">reboot</span><span class="p">(</span><span class="nc">BootTarget</span><span class="p">::</span><span class="nc">Updater</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nb">drop</span><span class="p">(</span><span class="n">app</span><span class="p">);</span>
 </span></code></pre></div>
-<p>In one stream, the host calls <code>StageBulk::begin_bulk(Target::Live, ..)</code> and sends the plan in segments of at most
-<code>max_piece</code>. The updater parses the steps from the stream and applies each one as soon as it is complete.</p>
+<p>On one sink, the host calls <code>StageBulk::begin_bulk(Target::Live, ..)</code> and sends the plan in segments of at most
+<code>max_piece</code>. The updater parses the plan steps from the segments and applies each one as soon as it is complete.</p>
 <h3 id="resuming-after-a-power-cut">Resuming after a power cut<a class="headerlink" href="#resuming-after-a-power-cut" title="Permanent link">&para;</a></h3>
 <p>A power cut leaves no bootable application. The bootloader sees that and starts the updater again, which reports the
 state <code>Updating</code> and no application. The host calls <code>begin</code> with the same header and continues at <code>resume_step</code>. The
-step that was in progress is done again from its first piece:</p>
+<a aria-describedby="vz-card-term-plan-step-2d25d0" class="vz-ref vz-term" data-vz-card="vz-card-term-plan-step-2d25d0" href="/glossary/#term-plan-step">plan step</a> that was in progress is done again from its first piece:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">connect!</span><span class="p">(</span><span class="nc">UpdaterClient</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">dev</span><span class="p">.</span><span class="n">addr</span><span class="p">);</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">host</span><span class="p">.</span><span class="nf">node</span><span class="p">().</span><span class="nf">node</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="fm">assert_eq!</span><span class="p">(</span>
@@ -14591,19 +14591,25 @@ step that was in progress is done again from its first piece:</p>
 </span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="fm">assert_eq!</span><span class="p">((</span><span class="n">session</span><span class="p">.</span><span class="n">resumed</span><span class="p">,</span><span class="w"> </span><span class="n">session</span><span class="p">.</span><span class="n">resume_step</span><span class="p">.</span><span class="nf">get</span><span class="p">()),</span><span class="w"> </span><span class="p">(</span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">));</span>
 </span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="fm">send_steps!</span><span class="p">(</span><span class="n">stage</span><span class="p">,</span><span class="w"> </span><span class="n">plan</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="n">limits</span><span class="p">.</span><span class="n">max_piece</span><span class="p">.</span><span class="nf">get</span><span class="p">());</span>
 </span></code></pre></div>
-<p>For a stream, <code>begin_bulk</code> answers with the byte after the last applied step, and the host sends the bytes of an
-incomplete step again. A step that fails ends the session with the status <code>Failed</code> and the device stays in the updater
-until a session finishes.</p>
+<p>On a <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>, <code>begin_bulk</code> answers with the byte after the last applied plan step. The host sends the bytes of an
+incomplete plan step again. A plan step that fails ends the session with the status <code>Failed</code>, and the device stays in
+the updater until a session finishes.</p>
 <h2 id="what-the-device-checks">What the device checks<a class="headerlink" href="#what-the-device-checks" title="Permanent link">&para;</a></h2>
-<p>In both arrangements the device checks the header (format, layout, lowest security counter and signature) before it
-changes anything, every index against the slot, the hash of every COPY source and of every WRITE chunk, and the
-finished image against its descriptor. A <code>1S</code> device checks the COPY and WRITE hashes twice: as the steps arrive and
-again in <code>finish</code>, before it applies anything.</p>
+<p>In both arrangements, the device checks the following:</p>
+<ul>
+<li>the header (format, layout, lowest security counter and signature), before it changes anything;</li>
+<li>every index against the slot;</li>
+<li>the hash of every <code>COPY</code> source and of every <code>WRITE</code> chunk;</li>
+<li>the finished image against its descriptor.</li>
+</ul>
+<p>A <code>1S</code> device checks the <code>COPY</code> and <code>WRITE</code> hashes twice: as the <a aria-describedby="vz-card-term-plan-step-2d25d0" class="vz-ref vz-term" data-vz-card="vz-card-term-plan-step-2d25d0" href="/glossary/#term-plan-step">plan steps</a> arrive and again in <code>finish</code>,
+before it applies anything.</p>
 <h2 id="1s-app-step-parcel-shuttle">1S-APP-STEP: Parcel Shuttle<a class="headerlink" href="#1s-app-step-parcel-shuttle" title="Permanent link">&para;</a></h2>
-<p>A stored plan, step by step, over simulated USB with 64-byte packets. The host does not know the manifest and reads it
-with <code>layout</code> and <code>chunks</code>. It stores a plan of ten steps, one of which copies from a block that is not erased yet. It
-reboots, and the power fails while the bootloader applies step 5. The journal resumes, and version 2 boots. The test is
-<code>parcel_shuttle_1s_app_step</code>.</p>
+<p>This scenario stores the plan and makes one call per <a aria-describedby="vz-card-term-plan-step-2d25d0" class="vz-ref vz-term" data-vz-card="vz-card-term-plan-step-2d25d0" href="/glossary/#term-plan-step">plan step</a>, over simulated USB with 64-byte packets. The host
+does not know the <a aria-describedby="vz-card-term-manifest-600516" class="vz-ref vz-term" data-vz-card="vz-card-term-manifest-600516" href="/glossary/#term-manifest">manifest</a> and reads it with <code>layout</code> and <code>chunks</code>. It stores a plan of ten plan steps, one of which
+copies from a block that is not erased yet. It reboots, and the power fails while the bootloader applies plan step 5.
+The journal resumes, and version 2 boots.</p>
+<p>The test is <code>parcel_shuttle_1s_app_step</code>.</p>
 <details class="example">
 <summary>The recorded exchange</summary>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>   ── device runs the app
@@ -14791,9 +14797,9 @@ reboots, and the power fails while the bootloader applies step 5. The journal re
 </details>
 </details>
 <h2 id="1s-app-bulk-parcel-freight">1S-APP-BULK: Parcel Freight<a class="headerlink" href="#1s-app-bulk-parcel-freight" title="Permanent link">&para;</a></h2>
-<p>A stored plan, in one stream, over simulated UDP. The application answers <code>node</code> in the middle of the download, still
-as version 1 in the state <code>Confirmed</code>. The rest of the plan follows, then one <code>Complete</code>, <code>finish</code> into <code>PlanStored</code>,
-the reboot and the apply. The test is <code>parcel_freight_1s_app_bulk</code>.</p>
+<p>This scenario stores the plan and sends it on one <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>, over simulated UDP. The application answers <code>node</code> in the
+middle of the download, still as version 1 in the state <code>Confirmed</code>. The rest of the plan follows, then one <code>Complete</code>,
+<code>finish</code> into <code>PlanStored</code>, the reboot and the apply. The test is <code>parcel_freight_1s_app_bulk</code>.</p>
 <details class="example">
 <summary>The recorded exchange</summary>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>   ── device runs the app
@@ -14979,9 +14985,10 @@ the reboot and the apply. The test is <code>parcel_freight_1s_app_bulk</code>.</
 </details>
 </details>
 <h2 id="1l-upd-step-pit-stop-shuttle">1L-UPD-STEP: Pit-stop Shuttle<a class="headerlink" href="#1l-upd-step-pit-stop-shuttle" title="Permanent link">&para;</a></h2>
-<p>A live plan, step by step, over simulated USB with 64-byte packets. The application reboots into the updater, which
-takes chunks in pieces of 32 bytes. The power fails halfway through step 7, the device comes back in the updater, and
-<code>begin</code> continues at step 7. The test is <code>pit_stop_shuttle_1l_upd_step</code>.</p>
+<p>This scenario applies the plan live and makes one call per <a aria-describedby="vz-card-term-plan-step-2d25d0" class="vz-ref vz-term" data-vz-card="vz-card-term-plan-step-2d25d0" href="/glossary/#term-plan-step">plan step</a>, over simulated USB with 64-byte packets. The
+application reboots into the updater, which takes chunks in pieces of 32 bytes. The power fails halfway through plan
+step 7, the device comes back in the updater, and <code>begin</code> continues at plan step 7. The test is
+<code>pit_stop_shuttle_1l_upd_step</code>.</p>
 <details class="example">
 <summary>The recorded exchange</summary>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>   ── device runs the app
@@ -15252,9 +15259,9 @@ takes chunks in pieces of 32 bytes. The power fails halfway through step 7, the 
 </details>
 </details>
 <h2 id="1l-upd-bulk-pit-stop-freight">1L-UPD-BULK: Pit-stop Freight<a class="headerlink" href="#1l-upd-bulk-pit-stop-freight" title="Permanent link">&para;</a></h2>
-<p>A live plan, in one stream, over a simulated WebSocket. The application reboots into the updater, the plan goes in
-segments of 32 bytes, then one <code>Complete</code> and <code>finish</code> into <code>Confirmed</code>, and the new application starts. The test is
-<code>pit_stop_freight_1l_upd_bulk</code>.</p>
+<p>This scenario applies the plan live and sends it on one <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>, over a simulated WebSocket. The application reboots
+into the updater, and the plan goes in segments of 32 bytes. One <code>Complete</code> and <code>finish</code> into <code>Confirmed</code> follow, and
+the new application starts. The test is <code>pit_stop_freight_1l_upd_bulk</code>.</p>
 <details class="example">
 <summary>The recorded exchange</summary>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>   ── device runs the app
@@ -15474,9 +15481,9 @@ segments of 32 bytes, then one <code>Complete</code> and <code>finish</code> int
 <ul>
 <li><a href="../ww_dfu_ab/">Updates into two slots</a> covers devices that can hold two images.</li>
 <li><a href="../ww_dfu_transcripts/">Reading a transcript</a> explains the notation of the recorded exchanges.</li>
-<li><a href="../ww_recorder/">Recording onto a tape</a> is the next chapter.</li>
+<li><a href="../ww_recorder/">Recording on the device</a> is the next chapter.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-apply-journal-293dea" role="tooltip"><strong>apply journal</strong>: A record in flash, one bit per plan step, in which a bootloader marks each finished step of a stored update plan, so that it can resume after a power cut.</div><div class="vz-card vz-card-term" id="vz-card-term-plan-step-2d25d0" role="tooltip"><strong>plan step</strong>: One operation of an update plan: erase a block, copy a chunk the device already holds, or write a chunk of new data.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-manifest-600516" role="tooltip"><strong>manifest</strong>: The list of chunks that a device holds, with their hashes; a host plans a delta update against it.</div></div>
 
 
 
@@ -15569,7 +15576,7 @@ segments of 32 bytes, then one <code>Complete</code> and <code>finish</code> int
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

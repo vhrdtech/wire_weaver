@@ -6994,7 +6994,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12457,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14407,24 +14407,24 @@
 </tr>
 </tbody>
 </table>
-<p>On the wire it is still <code>Q</code>'s code. <code>Coded&lt;Transfer&lt;Narrow10, Pq&gt;, ..&gt;</code> is a 10-bit PQ pixel in two bytes, and the <code>luma</code> property of the <a href="../coded_numbers/#in-an-api">previous page's</a> API is one.</p>
+<p>On the wire it is still <code>Q</code>'s code. <code>Coded&lt;Transfer&lt;Narrow10, Pq&gt;, ..&gt;</code> is a 10-bit <abbr title="Perceptual Quantizer, the SMPTE ST 2084 transfer function">PQ</abbr> pixel in two bytes, and the <code>luma</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> of the <a href="../coded_numbers/#in-an-api">previous page's</a> API is one.</p>
 <h2 id="what-the-model-holds">What the model holds<a class="headerlink" href="#what-the-model-holds" title="Permanent link">&para;</a></h2>
-<p><code>Transfer</code> is generic, so its definition is one per instance. The model holds three markers:</p>
+<p><code>Transfer</code> is generic, so its definition is one per instance. The model holds three <a aria-describedby="vz-card-term-marker-type-78c4ab" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-type-78c4ab" href="/glossary/#term-marker-type">marker types</a>:</p>
 <ol>
 <li><code>Transfer</code> itself, <code>MarkerDef::Transfer</code>, the variant alone;</li>
-<li>the quantizer's codec, <code>MarkerDef::Codec</code>;</li>
+<li>the quantizer's <a aria-describedby="vz-card-term-codec-22bd24" class="vz-ref vz-term" data-vz-card="vz-card-term-codec-22bd24" href="/glossary/#term-codec">codec</a>, <code>MarkerDef::Codec</code>;</li>
 <li>the curve, <code>MarkerDef::Curve</code>, <code>exact_units</code>' <code>CurveDef</code>: the light's unit and scale, the signal's domain and the exact segments.</li>
 </ol>
-<p><code>ww_self::units::codec_of</code> puts an instance together as <code>Transfer</code>'s <code>DEF</code> does: <code>Q</code>'s definition with <code>curve</code> set to <code>C</code>'s. So the client reads the code as <code>Q</code>'s signal. Code 940 is E′ = 876/876.</p>
+<p><code>ww_self::units::codec_of</code> puts an instance together as <code>Transfer</code>'s <code>DEF</code> does: <code>Q</code>'s definition with <code>curve</code> set to <code>C</code>'s. So the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> reads the code as <code>Q</code>'s signal. Code 940 is E′ = 876/876.</p>
 <h2 id="the-light-a-code-means">The light a code means<a class="headerlink" href="#the-light-a-code-means" title="Permanent link">&para;</a></h2>
 <p>In Rust, <code>CodedType::light(raw)</code> and <code>ww_self::units::codec_light</code> give a <code>Light</code>:</p>
 <ul>
-<li>the unit by its marker (<code>Nit</code> for PQ);</li>
+<li>the unit by its <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a> (<code>Nit</code> for <abbr title="Perceptual Quantizer, the SMPTE ST 2084 transfer function">PQ</abbr>);</li>
 <li>scene or display light;</li>
 <li>the exact value where it is a rational;</li>
 <li>the curve's float edge.</li>
 </ul>
-<p>PQ's code 940 is exactly 10 000 cd/m², and 64 is exactly 0. Every code between has an irrational light, so only the float edge has it and <code>exact</code> is <code>None</code>. A code outside the curve's domain, such as footroom below black, has no light.</p>
+<p><abbr title="Perceptual Quantizer, the SMPTE ST 2084 transfer function">PQ</abbr>'s code 940 is exactly 10 000 cd/m², and code 64 is exactly 0. Every code between them means an irrational light. Only the float edge holds it, and <code>exact</code> is <code>None</code>. A code outside the curve's domain, such as footroom below black, has no light.</p>
 <p>Python's <code>ww.Quantity</code> has <code>light</code> (the float), <code>light_exact</code> (a <code>fractions.Fraction</code>, or <code>None</code>) and <code>light_unit</code> (<code>"Nit"</code>). Writing goes through the signal: a quantity is written as its exact code, as any <code>Coded</code> is.</p>
 <h2 id="how-the-walker-reads-a-curve">How the walker reads a curve<a class="headerlink" href="#how-the-walker-reads-a-curve" title="Permanent link">&para;</a></h2>
 <p>The walker reads a curve from its source: <code>impl Curve for Pq { const DEF: CurveDef&lt;'static&gt; = Pq::DEF; }</code>. It puts in the constants the definition names:</p>
@@ -14434,11 +14434,12 @@
 <li><code>Self::</code> in an inherent <code>impl</code>.</li>
 </ul>
 <p><code>Fraction</code>'s checked arithmetic runs with <code>exact_units</code>' own <code>Fraction</code>, exactly as the compiled <code>DEF</code> computes it. That is <code>Hlg::A.checked_div_int(3)</code>, through an unwrap helper of the module such as <code>known(..)</code>. Any other call is refused, naming it.</p>
-<p>A generic <code>impl&lt;..&gt; Codec</code> of another crate is refused where an API uses it, because code the walker doesn't run puts its definition together. <code>Transfer</code> is the one generic codec the model knows.</p>
+<p>A generic <code>impl&lt;..&gt; Codec</code> of another crate is refused where an API uses it, because code the walker doesn't run puts its definition together. <code>Transfer</code> is the one generic <a aria-describedby="vz-card-term-codec-22bd24" class="vz-ref vz-term" data-vz-card="vz-card-term-codec-22bd24" href="/glossary/#term-codec">codec</a> the model knows.</p>
 <h2 id="fractions">Fractions<a class="headerlink" href="#fractions" title="Permanent link">&para;</a></h2>
-<p>The numbers of a curve above a codec are <code>exact_units::Fraction</code>s: the segments' gains, offsets and exponents in <code>CodecDef::curve</code>. A <code>Fraction</code> is <code>±num/den · 10^exp</code>, with <code>exp</code> the value's power of 5. That gives one canonical form per value: 1/800 is <code>{ neg: false, num: 1, den: 8, exp: -2 }</code>.</p>
+<p>The numbers of a curve above a <a aria-describedby="vz-card-term-codec-22bd24" class="vz-ref vz-term" data-vz-card="vz-card-term-codec-22bd24" href="/glossary/#term-codec">codec</a> are <code>exact_units::Fraction</code>s: the segments' gains, offsets and exponents in <code>CodecDef::curve</code>. A <code>Fraction</code> is <code>±num/den · 10^exp</code>, with <code>exp</code> the value's power of 5. That gives one canonical form per value: 1/800 is <code>{ neg: false, num: 1, den: 8, exp: -2 }</code>.</p>
 <p>On the wire a <code>Fraction</code> is its four fields, in <code>final_structure</code>: 37 bytes. The <code>stdlib.si.fraction.*</code> cases of the <a href="../../serdes/conformance/">conformance corpus</a> hold the bytes.</p>
-<p>A form that isn't the canonical one (<code>10 · 10⁰</code> for <code>1 · 10¹</code>) doesn't decode in Rust. The dynamic client and Python read and write a <code>Fraction</code> by its fields without that check, which is Rust code the model can't carry (SW-20). A device refuses a non-canonical one they send.</p>
+<p>A form that isn't the canonical one (<code>10 · 10⁰</code> for <code>1 · 10¹</code>) doesn't decode in Rust. The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> and Python read and write a <code>Fraction</code> by its fields without that check, which is Rust code the model can't carry (SW-20). A device refuses a non-canonical one they send.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-marker-type-78c4ab" role="tooltip"><strong>marker type</strong>: A zero-size Rust type that only names something for the compiler and the API model: a unit, a scale, an origin, a quantity or a codec.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-codec-22bd24" role="tooltip"><strong>codec</strong>: A marker for a non-linear code, such as G.711 μ-law: the wire holds the code, the model holds how a client turns it into a number.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div></div>
 
 
 
@@ -14531,7 +14532,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

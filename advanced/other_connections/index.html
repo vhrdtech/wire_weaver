@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12463,7 +12463,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14354,7 +14354,7 @@
 address of a device, and <code>--rtt</code> reaches a board through a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>. Both work with every command that
 connects, and both can be kept in <a href="../ww_toml/"><code>ww.toml</code></a>.</p>
 <h2 id="over-websocket">Over WebSocket<a class="headerlink" href="#over-websocket" title="Permanent link">&para;</a></h2>
-<p><code>--websocket</code> connects to one <code>ws://</code> address. The simulated devices of this book listen on one:</p>
+<p><code>--websocket</code> connects to one <code>ws://</code> address. The <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated devices</a> of this book listen on one:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ww<span class="w"> </span>--websocket<span class="w"> </span>ws://127.0.0.1:8080/ww<span class="w"> </span>info
 </span></code></pre></div>
 <p>The address names the device, so there is nothing to search for. <code>--api</code> still works, but <code>ww</code> can check it only after
@@ -14363,7 +14363,7 @@ it has connected:</p>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="gr">Error</span>: the device at ws://<span class="m">127.0.0</span>.1:<span class="m">8080</span>/ww serves thermometer_api <span class="m">1.0.0</span>, not api=blinky_api (--api)
 </span></code></pre></div>
 <h2 id="through-a-debug-probe">Through a debug probe<a class="headerlink" href="#through-a-debug-probe" title="Permanent link">&para;</a></h2>
-<p>A board without its own USB connector is reached over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> through the debug probe, with
+<p>A board without its own USB connector is reached over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> through the <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>, with
 <a href="https://probe.rs">probe-rs</a>. <code>--rtt</code> takes the name of the chip. The firmware serves the API as
 <a href="../../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> shows, and <code>ww</code> attaches to it as it runs, without a reset.</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>ww<span class="w"> </span>--rtt<span class="w"> </span>STM32G0B1RETx<span class="w"> </span>info<span class="w">                          </span><span class="c1"># the only probe</span>
@@ -14376,7 +14376,7 @@ it has connected:</p>
 <tr>
 <th>Flag</th>
 <th>Environment variable</th>
-<th><code>ww.toml</code> key</th>
+<th><code>ww.toml</code> setting</th>
 <th>What it sets</th>
 </tr>
 </thead>
@@ -14402,7 +14402,7 @@ it has connected:</p>
 </tbody>
 </table>
 <p>Without <code>--elf</code>, <code>ww</code> scans the chip's memory for the place where the two sides meet. The scan takes about 1.5 s for
-144 KiB through an ST-LINK. With the <abbr title="Executable and Linkable Format">ELF</abbr> file, <code>ww</code> reads the address from the file instead. If the running firmware
+144 KiB through an <abbr title="STMicroelectronics">ST</abbr>-LINK. With the <abbr title="Executable and Linkable Format">ELF</abbr> file, <code>ww</code> reads the address from the file instead. If the running firmware
 doesn't match the file, <code>ww</code> warns you and scans. <code>ww counters</code> and <code>ww report</code> also decode with the file, when you
 give it as a flag.</p>
 <p><code>--probe</code> and <code>--probe-speed-khz</code> mean nothing without <code>--rtt</code>, so <code>ww</code> refuses them:</p>
@@ -14435,7 +14435,7 @@ behind a probe or at an address has none of these. What <code>ww</code> does wit
 <tbody>
 <tr>
 <td>a weaker place than <code>--rtt</code> or <code>--websocket</code></td>
-<td>a label in <code>ww.toml</code>, <code>--rtt</code> on the command line</td>
+<td>a <code>label</code> filter in <code>ww.toml</code>, <code>--rtt</code> on the command line</td>
 <td>left out, and <code>ww</code> names it in its messages</td>
 </tr>
 <tr>
@@ -14452,10 +14452,11 @@ behind a probe or at an address has none of these. What <code>ww</code> does wit
 <p>For the same reason, <code>--rtt</code> and <code>--websocket</code> together are refused.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> shows the firmware side of a probe connection.</li>
+<li><a href="../../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> shows how the firmware serves the API over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>.</li>
 <li><a href="../choosing_a_device/">Choosing a device</a> lists the filters.</li>
+<li><a href="../python_streams/">Python: streams that lose nothing</a> reads a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> from Python, complete and in order.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
 
 
 
@@ -14548,7 +14549,7 @@ behind a probe or at an address has none of these. What <code>ww</code> does wit
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

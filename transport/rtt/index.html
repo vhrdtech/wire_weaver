@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -8207,6 +8207,34 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Framing">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#finding-the-hello" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Finding the hello
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-payload-that-looks-like-a-hello" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A payload that looks like a hello
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -12479,7 +12507,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14221,6 +14249,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Framing">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#finding-the-hello" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Finding the hello
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-payload-that-looks-like-a-hello" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A payload that looks like a hello
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -14410,18 +14466,18 @@
 
 
 <h1 id="rtt-in-depth"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> in depth<a class="headerlink" href="#rtt-in-depth" title="Permanent link">&para;</a></h1>
-<p><a href="../../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> serves a device over a debug probe and connects to it. This page adds the framing in stream
-mode, the cost in flash and instructions, and the timing settings.</p>
-<p><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> (SEGGER Real-Time Transfer) turns the debug probe that is already attached to a dev board into a transport:
-an <em>up</em> channel (device → host) and a <em>down</em> channel (host → device) are ring buffers in the device's RAM, read
-and written by the probe over <abbr title="Serial Wire Debug">SWD</abbr> / JTAG. No USB peripheral, no <abbr title="universal asynchronous receiver-transmitter">UART</abbr> wiring, and it works next to <code>defmt</code>
-logging, which uses another <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> channel.</p>
-<p>Useful when a board has no USB, when the USB peripheral is taken by something else, or to try an API out before
-any transport hardware exists.</p>
+<p><a href="../../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> serves a device over a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a> and connects to it. This page adds the framing on a
+<a aria-describedby="vz-card-term-byte-stream-06275f" class="vz-ref vz-term" data-vz-card="vz-card-term-byte-stream-06275f" href="/glossary/#term-byte-stream">byte stream</a>, the cost in flash and instructions, and the timing settings.</p>
+<p><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> turns the debug probe that is already attached to a dev board into a <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a>. Two [[ring
+buffers|ring buffer]] in the device's RAM carry the data: an <em>up</em> channel (device → host) and a <em>down</em> channel (host → device).
+The probe reads and writes them over <abbr title="Serial Wire Debug">SWD</abbr> or <abbr title="the Joint Test Action Group debug interface">JTAG</abbr>. <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> needs no USB peripheral and no <abbr title="universal asynchronous receiver-transmitter">UART</abbr> wiring, and it works next to
+<code>defmt</code> logging, which uses another <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> channel.</p>
+<p><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> helps when a board has no USB, or when something else already uses the USB peripheral. It also lets you try an API
+out before any transport hardware exists.</p>
 <h2 id="device-side">Device side<a class="headerlink" href="#device-side" title="Permanent link">&para;</a></h2>
-<p>Device support is in <code>ww_device</code> behind the <code>rtt</code> feature, on top of the
-<a href="https://docs.rs/rtt-target">rtt-target</a> crate. Create the channels with <code>rtt_init!</code>, hand one pair to
-<code>rtt_server()</code> and run the same <a href="../../advanced/link_sessions/#how-the-device-runs-a-session">Server</a> loop as for USB:</p>
+<p><code>ww_device</code> supports <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> behind its <code>rtt</code> feature, on top of the <a href="https://docs.rs/rtt-target">rtt-target</a> crate.
+Create the channels with <code>rtt_init!</code>, hand one pair to <code>rtt_server()</code> and run the same <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> loop as for USB
+(<a href="../../advanced/link_sessions/#how-the-device-runs-a-session">how the device runs a session</a>):</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_device</span><span class="p">::</span><span class="n">rtt</span><span class="p">::{</span><span class="nc">RttBuffers</span><span class="p">,</span><span class="w"> </span><span class="nc">RttConfig</span><span class="p">,</span><span class="w"> </span><span class="n">rtt_server</span><span class="p">};</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_device</span><span class="p">::{</span><span class="nc">EmbassyClock</span><span class="p">,</span><span class="w"> </span><span class="nc">LinkConfig</span><span class="p">};</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
@@ -14461,85 +14517,92 @@ has the matching host side: <code>cargo run -p blinky --features rtt --example b
 <h2 id="host-side">Host side<a class="headerlink" href="#host-side" title="Permanent link">&para;</a></h2>
 <p><code>wire_weaver_client</code> connects over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> with the <code>rtt</code> feature, through <a href="https://probe.rs">probe-rs</a>. Select it with
 <code>ClientConfig::rtt(target, speed_hz)</code>, where <code>target</code> is the probe-rs chip name (the same one <code>probe-rs run --chip</code>
-takes) and <code>speed_hz</code> is the <abbr title="Serial Wire Debug">SWD</abbr> / JTAG clock (<code>None</code> for the probe's default):</p>
+takes) and <code>speed_hz</code> is the <abbr title="Serial Wire Debug">SWD</abbr> / <abbr title="the Joint Test Action Group debug interface">JTAG</abbr> clock (<code>None</code> for the probe's default):</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">rtt</span><span class="p">(</span><span class="s">&quot;RP2040&quot;</span><span class="p">.</span><span class="nf">into</span><span class="p">(),</span><span class="w"> </span><span class="nb">None</span><span class="p">)).</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<ul>
-<li><strong>Probe selection</strong>: with a single probe connected, it is used. Otherwise, pick one with <code>usb_vid_pid(..)</code>,
-  <code>serial_eq(..)</code> or <code>serial_contains(..)</code> placed <em>after</em> <code>.rtt(..)</code>. Filters before it describe the device behind
-  the probe, which is not known before connecting, and are not used to select the probe, so a driver crate's config
-  works as is: <code>Blinky::default_config().rtt("RP2040".into(), None).serial_contains("820102657".into())</code>. The device
-  API is checked during link setup as usual. WireWeaver USB is not tried when <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> is selected.</li>
-<li><strong>Attaching</strong> does not reset the core, a running firmware is attached to as is. probe-rs halts it for a few
-  milliseconds to clear hardware breakpoints, on attach and on detach. RAM is scanned for the <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> control block, which takes
-  a noticeable time on chips with a lot of RAM (about 1.5 s for 144 KiB on an STM32G0 through an ST-LINK V2-1). In
-  case the firmware has just started and has not initialized <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> yet, the scan is retried for 2 s, and at least once,
-  however long a single scan takes. To skip the scan, pass the firmware's <abbr title="Executable and Linkable Format">ELF</abbr> file with <code>.rtt_elf(path)</code> (the address
-  of the <code>_SEGGER_RTT</code> symbol is taken from it, attaching then takes tens of milliseconds), or the address itself
-  with <code>.rtt_control_block_at(address)</code>. If the running firmware doesn't match the file, RAM is scanned anyway after
-  0.5 s, with a warning; a file that can't be read or has no <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> fails the connection. Then channels named <code>ww_up</code> and <code>ww_down</code> are
-  looked up, so these names must be used on the device side. Connecting returns only once all this is done. Whatever is left in the up channel from a previous host
-  is dropped. Nothing else may use the probe at the same time, e.g., a <code>probe-rs run</code> or a debugger session showing
-  <code>defmt</code> logs: a probe can only be opened once.</li>
-<li><strong>Polling</strong>: probe-rs is a blocking API and <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> cannot notify the host, so a dedicated thread polls the up channel
-  and writes to the down channel, sleeping 1 ms whenever there was nothing to do. Each poll is a few probe USB
-  transfers, so the round trip is a few milliseconds, depending on the probe.</li>
-</ul>
+<p>On the host, a connect picks the probe, attaches to the running firmware and then polls the channels.</p>
+<p><strong>Probe selection.</strong> With a single probe connected, the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> uses it. Otherwise, pick one with
+<code>usb_vid_pid(..)</code>, <code>serial_eq(..)</code> or <code>serial_contains(..)</code> placed <em>after</em> <code>.rtt(..)</code>. Filters before it describe the
+device behind the probe, which the host can't know before connecting. They don't select the probe, so a driver
+crate's config works as is: <code>Blinky::default_config().rtt("RP2040".into(), None).serial_contains("820102657".into())</code>.</p>
+<p>Link setup checks the device's API as usual. The client doesn't try WireWeaver USB when <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> is selected.</p>
+<p><strong>Attaching</strong> doesn't reset the core: the host attaches to the running firmware as it is. probe-rs halts the core for
+a few milliseconds to clear hardware breakpoints, on attach and on detach. Then the host scans RAM for the <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> control
+block.</p>
+<p>The scan is slow on chips with a lot of RAM: about 1.5 s on an STM32G0 with 144 KiB, through an <abbr title="STMicroelectronics">ST</abbr>-LINK V2-1. The firmware may have just started and not set up <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> yet. The host therefore repeats the scan for up
+to 2 s, and scans at least once, however long a single scan takes.</p>
+<p>To skip the scan, pass the firmware's <abbr title="Executable and Linkable Format">ELF</abbr> file with <code>.rtt_elf(path)</code>. The host takes the address of the <code>_SEGGER_RTT</code>
+symbol from it, and attaching then takes tens of milliseconds. You can also pass the address itself with
+<code>.rtt_control_block_at(address)</code>. If the running firmware doesn't match the file, the host scans RAM anyway after
+0.5 s and logs a warning. A file that can't be read or has no <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> fails the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>.</p>
+<p>After that, the host looks up the channels named <code>ww_up</code> and <code>ww_down</code>. The device side must use these names.
+Connecting returns only once all this is done. The host drops whatever a previous host left in the up channel.</p>
+<p>Only one program can open a probe at a time. A <code>probe-rs run</code> or a debugger session showing <code>defmt</code> logs can't run
+next to the client.</p>
+<p><strong>Polling.</strong> probe-rs is a blocking API and <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> can't notify the host. A dedicated thread therefore polls the up
+channel and writes to the down channel, and sleeps 1 ms whenever there was nothing to do. Each poll is a few probe
+USB transfers, so the round trip takes a few milliseconds, depending on the probe.</p>
 <h2 id="sizing">Sizing<a class="headerlink" href="#sizing" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>MAX_MESSAGE_LEN</code> is the longest message the device accepts and the longest reply it can serialize, reported to
-  the host as is. <code>RttBuffers</code> takes <code>3 * MAX_MESSAGE_LEN</code> plus a few bytes of framing overhead.</li>
-<li><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> channel buffers are separate, allocated by <code>rtt_init!</code>. A chunk (one or more messages, up to
-  <code>MAX_MESSAGE_LEN</code> plus framing) is written to the up channel in one go, and in <code>NoBlockSkip</code> mode a write that
-  does not fit is skipped entirely, so the <strong>up channel must be at least <code>MAX_MESSAGE_LEN + 5</code> bytes</strong>, better
-  twice that. <code>NoBlockTrim</code> works too. <code>BlockIfFull</code> must not be used: it spins forever when no host reads.</li>
+<li><code>MAX_MESSAGE_LEN</code> is the longest message the device accepts and the longest reply it can serialize. The device
+  reports it to the host as is. <code>RttBuffers</code> takes <code>3 * MAX_MESSAGE_LEN</code> plus a few bytes of framing overhead.</li>
+<li><code>rtt_init!</code> allocates the <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> channel buffers separately. The device writes one or more messages to the up channel
+  in one go, up to <code>MAX_MESSAGE_LEN</code> plus framing. In <code>NoBlockSkip</code> mode, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> skips a write that doesn't fit
+  entirely. The <strong>up channel must therefore hold at least <code>MAX_MESSAGE_LEN + 5</code> bytes</strong>, better twice that.</li>
+<li><code>NoBlockTrim</code> works too. Never use <code>BlockIfFull</code>: it spins forever when no host reads.</li>
 <li>The down channel only needs to hold what the host writes between two polls.</li>
 </ul>
 <h2 id="timing">Timing<a class="headerlink" href="#timing" title="Permanent link">&para;</a></h2>
-<p><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> has no notion of a connection and cannot wake the device: the down channel is polled every
-<code>RttConfig::poll_interval</code> (1 ms by default), which bounds the request latency, and the same interval is used
-to retry a write into a full up channel. A host that is gone shows up as an up channel that stays full for
-<code>RttConfig::write_timeout</code> (500 ms), and in any case as the link's peer timeout (10 s without a message).</p>
-<p>A probe polls the target on its own schedule, so the round trip is set by the host side (probe-rs polling
-interval, <abbr title="Serial Wire Debug">SWD</abbr> clock) rather than by the device.</p>
+<p><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> has no notion of a <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> and can't wake the device. The device polls the down channel every
+<code>RttConfig::poll_interval</code> (1 ms by default), which limits how fast it answers a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>. It retries a write into
+a full up channel at the same interval. A host that is gone shows up as an up channel that stays full for
+<code>RttConfig::write_timeout</code> (500 ms). In any case it shows up as the link's peer timeout (10 s without a message).</p>
+<p>A probe polls the target on its own schedule. The host side therefore sets the round trip (the probe-rs polling
+interval, the <abbr title="Serial Wire Debug">SWD</abbr> clock), not the device.</p>
 <h2 id="framing">Framing<a class="headerlink" href="#framing" title="Permanent link">&para;</a></h2>
-<p><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> is a byte stream: what the device writes as one chunk may be read by the host in any number of pieces, and
-the other way around, so the <a href="../../advanced/framer/">framer</a> is used in <em>stream mode</em> — every message is a <code>Full</code> one, never
-split across chunks (<code>Tx::write_full</code>), and the receiver cuts messages out of the stream by their length
-(<code>StreamTx</code> / <code>StreamRx</code> in <code>ww_device</code>). The configuration is <code>RttHead</code> / <code>RttChecksum</code> / <code>RttTail</code> from
-<code>ww_link</code>: <code>U2Head</code>, no checksum and no tail, since the ring buffers are in RAM and cannot corrupt bytes, and
-<code>NoBlockSkip</code> writes are atomic, so nothing is lost mid-message either.</p>
-<p>Without a delimiter there is nothing to re-synchronize on: a message larger than the receiver's buffer is skipped,
-but the bytes that follow are misinterpreted until the transport is reset. The one exception is the hello: both sides scan
-every read for the peer's <a href="../../advanced/link_sessions/#the-hello">frozen hello</a> before the framer sees it, so a new session
-starts cleanly from it, and a peer whose framer is of another generation still has its hello read.</p>
-<p>The stream has no checksum, so a message payload that itself holds a whole hello frame of the peer's role (head, magic,
-role, generation count, token: 19 bytes in a fixed pattern) is taken for a hello. What that costs on the device: the
-message it was assembling is dropped, and the false hello starts a new host session, so a link that was up goes down
-(<code>LinkEvent::Down(NewSession)</code>) and the device answers with its own hello. The host drops that hello (its token is
-not this session's), its requests then time out, and it sets the link up again. Only data that carries WireWeaver
-hello frames does this.</p>
+<p><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> is a <a aria-describedby="vz-card-term-byte-stream-06275f" class="vz-ref vz-term" data-vz-card="vz-card-term-byte-stream-06275f" href="/glossary/#term-byte-stream">byte stream</a>. The host may read what the device wrote in one go in any number of pieces, and the other
+way around. The <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a> therefore writes every message as a <code>Full</code> one, never split across
+writes (<code>Tx::write_full</code>). The receiver cuts messages out of the byte stream by their length (<code>StreamTx</code> / <code>StreamRx</code> in
+<code>ww_device</code>).</p>
+<p>The configuration is <code>RttHead</code> / <code>RttChecksum</code> / <code>RttTail</code> from <code>ww_link</code>: <code>U2Head</code>, no checksum and no tail. The
+<a aria-describedby="vz-card-term-ring-buffer-4d93af" class="vz-ref vz-term" data-vz-card="vz-card-term-ring-buffer-4d93af" href="/glossary/#term-ring-buffer">ring buffers</a> are in RAM and can't corrupt bytes. <code>NoBlockSkip</code> writes are atomic, so nothing is lost
+mid-message either.</p>
+<p>The device reports its <code>MAX_MESSAGE_LEN</code> during link setup, and a host never sends more than that. The framer still
+packs many small messages into one write. It collects them for the window the device asks for in <code>DeviceInfo</code> (1 ms
+by default), and sends control messages right away.</p>
+<h3 id="finding-the-hello">Finding the hello<a class="headerlink" href="#finding-the-hello" title="Permanent link">&para;</a></h3>
+<p>Without a delimiter there is nothing to re-synchronize on. The receiver skips a message larger than its buffer, but
+it misreads the bytes that follow until the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> is reset.</p>
+<p>The one exception is the hello. Both sides scan
+every read for the peer's <a href="../../advanced/link_sessions/#the-hello">frozen hello</a> before the <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a> sees it. A new
+session therefore starts cleanly from it. A peer whose framer is of another <a aria-describedby="vz-card-term-generation-980fcb" class="vz-ref vz-term" data-vz-card="vz-card-term-generation-980fcb" href="/glossary/#term-generation">generation</a> still has its hello read.</p>
 <p>The scan costs about 4 instructions per received byte on a Cortex-M3, against the framer's 8 to 10 for the same
-bytes, about 60 per read, and up to 21 per byte for a run of <code>0x30</code> bytes (ASCII zeros), the head's first byte; a
-firmware with <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> grows by 1.8 KB of flash and 72 B of RAM. The numbers and how they were measured are in
-<code>FEATURES.md</code> under EVO-23. The device reports its
-<code>MAX_MESSAGE_LEN</code> during link setup, a host must never send more than that.</p>
-<p>Many small messages are still packed into one chunk, accumulated for the window the device asks for in
-<code>DeviceInfo</code> (1 ms by default); control messages are flushed right away.</p>
+bytes. It adds about 60 instructions per read. A run of <code>0x30</code> bytes (ASCII zeros), the first byte of the
+<a aria-describedby="vz-card-term-message-head-c67ae1" class="vz-ref vz-term" data-vz-card="vz-card-term-message-head-c67ae1" href="/glossary/#term-message-head">message head</a>,
+costs up to 21 per byte. A firmware with <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> grows by 1.8 kB of flash and 72 B of RAM. <code>FEATURES.md</code> lists the
+numbers and how they were measured under EVO-23.</p>
+<h3 id="a-payload-that-looks-like-a-hello">A payload that looks like a hello<a class="headerlink" href="#a-payload-that-looks-like-a-hello" title="Permanent link">&para;</a></h3>
+<p>The <a aria-describedby="vz-card-term-byte-stream-06275f" class="vz-ref vz-term" data-vz-card="vz-card-term-byte-stream-06275f" href="/glossary/#term-byte-stream">byte stream</a> has no checksum, so a payload that holds a whole hello of the peer's role passes for a hello.
+Such a hello is 19 bytes in a set pattern: the <a aria-describedby="vz-card-term-message-head-c67ae1" class="vz-ref vz-term" data-vz-card="vz-card-term-message-head-c67ae1" href="/glossary/#term-message-head">message head</a>, magic, role, <a aria-describedby="vz-card-term-generation-980fcb" class="vz-ref vz-term" data-vz-card="vz-card-term-generation-980fcb" href="/glossary/#term-generation">generation</a> count and token.</p>
+<p>On the device, the false hello drops the message it was assembling and starts a new host session. A link that was up
+goes down (<code>LinkEvent::Down(NewSession)</code>), and the device answers with its own hello. The host drops that hello,
+because its token is not this session's. The host's <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> then time out, and it sets the link up again.
+Only data that carries WireWeaver hellos does this.</p>
 <h2 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>defmt</code> logs go to another up channel of the same control block, but can't be read while the client holds the
-  probe.</li>
-<li>A message larger than the other side's buffer is skipped, but the stream is out of sync until the link is set up
-  again (see <a href="#framing">Framing</a>). Both sides advertise and respect their maximum message length, so this only
-  happens on a bug.</li>
+<li><code>defmt</code> logs go to another up channel of the same control block, but nothing can read them while the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>
+  holds the probe.</li>
+<li>The receiver skips a message larger than its buffer. The <a aria-describedby="vz-card-term-byte-stream-06275f" class="vz-ref vz-term" data-vz-card="vz-card-term-byte-stream-06275f" href="/glossary/#term-byte-stream">byte stream</a> then stays out of sync until the next
+  link setup (see <a href="#finding-the-hello">Finding the hello</a>). Both sides announce and respect their maximum message length, so this only happens
+  on a bug.</li>
 </ul>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../advanced/link_layer/">ww_link</a> — session lifecycle, messages, how the device runs it</li>
-<li><a href="../../advanced/framer/">ww_framer</a> — head layout, <code>write_full</code> for stream media</li>
-<li><a href="../usb/">USB</a> — the primary transport</li>
+<li><a href="../../advanced/framer/">ww_framer</a> — the layout of a <a aria-describedby="vz-card-term-message-head-c67ae1" class="vz-ref vz-term" data-vz-card="vz-card-term-message-head-c67ae1" href="/glossary/#term-message-head">message head</a>, <code>write_full</code> for <a aria-describedby="vz-card-term-byte-stream-06275f" class="vz-ref vz-term" data-vz-card="vz-card-term-byte-stream-06275f" href="/glossary/#term-byte-stream">byte streams</a></li>
+<li><a href="../usb/">USB</a> — the primary <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a></li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-byte-stream-06275f" role="tooltip"><strong>byte stream</strong>: A medium that delivers bytes in order but keeps no message boundaries, such as a serial line, a pipe or RTT; the framer cuts messages out of it by their lengths.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-ring-buffer-4d93af" role="tooltip"><strong>ring buffer</strong>: A fixed region of memory that one side writes and the other reads, wrapping around at its end; RTT's channels are two of them.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div><div class="vz-card vz-card-term" id="vz-card-term-message-head-c67ae1" role="tooltip"><strong>message head</strong>: The bytes the framer writes before each message, or each piece of a split one: whether the piece is whole or split, the user kind and the length.</div></div>
 
 
 
@@ -14632,7 +14695,7 @@ firmware with <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

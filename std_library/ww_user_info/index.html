@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14323,13 +14323,15 @@
 </span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>CAPABILITIES</code> (<code>name_max: Bytes&lt;u8, Range&lt;0, 32&gt;&gt;</code>, <code>notes_max: Bytes&lt;u16, Range&lt;0, 256&gt;&gt;</code>, <code>persistent</code>) says
-what this device keeps: a device may keep less than the bounds of 32 and 256 bytes (<code>MAX_NAME_LEN</code>,
-<code>MAX_NOTES_LEN</code>), and a device without room for notes leaves them out with <code>omit = ["user.notes"]</code> (<code>notes_max</code> is
-then 0). It is a <a href="../../api/properties/#const-items"><code>const</code> item</a>, usually a Rust const in the server's consts impl.</p>
+what this device keeps. A device may keep less than the limits of 32 and 256 bytes (<code>MAX_NAME_LEN</code>,
+<code>MAX_NOTES_LEN</code>). A device without room for notes leaves them out with <code>omit = ["user.notes"]</code>. Its <code>notes_max</code> is
+then 0. <code>CAPABILITIES</code> is a <a href="../../api/properties/#const-items"><code>const</code> item</a>, usually a Rust const in the consts impl
+of the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>.</p>
 <h2 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h2>
-<p>A write returns <code>UserInfoError::TooLong { max }</code> with what the device keeps, or a <a href="../ww_error/">common error</a>:
-<code>CommonError::Busy</code> means storage can't be touched right now, <code>CommonError::Fault</code> that saving failed. The
-property syntax has no per-property <code>#[errors]</code> list yet, so the doc comment names the variants a device returns.</p>
+<p>A write returns <code>UserInfoError::TooLong { max }</code> with what the device keeps, or a <a href="../ww_error/">common error</a>.
+<code>CommonError::Busy</code> means that the storage can't be touched right now, and <code>CommonError::Fault</code> that saving failed.
+The <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> syntax has no <code>#[errors]</code> list per property yet, so the doc comment names the variants that a device
+returns.</p>
 <h2 id="persistence">Persistence<a class="headerlink" href="#persistence" title="Permanent link">&para;</a></h2>
 <ul>
 <li>When <code>persistent</code>, <strong>a write is saved before the call answers</strong>: <code>Ok</code> means it survives a power cut.</li>
@@ -14337,6 +14339,7 @@ property syntax has no per-property <code>#[errors]</code> list yet, so the doc 
   (flash wear).</li>
 <li>A failed write leaves the old value in place.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div></div>
 
 
 
@@ -14429,7 +14432,7 @@ property syntax has no per-property <code>#[errors]</code> list yet, so the doc 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

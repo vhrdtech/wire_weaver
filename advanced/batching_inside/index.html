@@ -7129,7 +7129,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12490,7 +12490,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14416,11 +14416,11 @@
 
 
 <h1 id="inside-batching">Inside batching<a class="headerlink" href="#inside-batching" title="Permanent link">&para;</a></h1>
-<p>A batched stream and a batched observed level share one mechanism on the device: a batcher that collects items,
-seals a batch, and hands it to the event loop to encode. This chapter explains when a batch is sealed, how it is
-stored, and what each step costs on a microcontroller, so that you can pick rates a device can afford.</p>
+<p>A batched <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> and a batched <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> level share one mechanism on the device. A <a aria-describedby="vz-card-term-batcher-56d0d0" class="vz-ref vz-term" data-vz-card="vz-card-term-batcher-56d0d0" href="/glossary/#term-batcher">batcher</a> collects items,
+seals a <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a>, and hands it to the <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> loop to encode. This chapter explains when a batch is sealed, how it is
+stored, and what each step costs on a microcontroller. With these numbers you can pick rates a device can afford.</p>
 <h2 id="two-stores-and-a-seal">Two stores and a seal<a class="headerlink" href="#two-stores-and-a-seal" title="Permanent link">&para;</a></h2>
-<p>A batcher holds two stores of <code>N</code> items: one filling, one spare. Sealing a batch swaps them. The filling store
+<p>A <a aria-describedby="vz-card-term-batcher-56d0d0" class="vz-ref vz-term" data-vz-card="vz-card-term-batcher-56d0d0" href="/glossary/#term-batcher">batcher</a> holds two stores of <code>N</code> items: one filling, one spare. Sealing a <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> swaps them. The filling store
 becomes the sealed batch, and the spare, now empty, starts filling. The swap is one atomic word, so a push stays
 quick and safe in an interrupt; the module documentation of <code>ww_stream::batch</code> gives the bit layout.</p>
 <p>A batch is sealed for one of four reasons, <code>ww_stream::batch::Cause</code>:</p>
@@ -14450,36 +14450,37 @@ quick and safe in an interrupt; the module documentation of <code>ww_stream::bat
 </tr>
 </tbody>
 </table>
-<p>A push decides <code>Full</code> and <code>Budget</code> itself. The event loop's next poll decides <code>Age</code> and <code>Flush</code>.</p>
+<p>A push decides <code>Full</code> and <code>Budget</code> itself. The <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> loop's next poll decides <code>Age</code> and <code>Flush</code>.</p>
 <p>When a batch should seal but the spare is still being encoded, the batch's items are lost instead, and the store
-starts over. The push returns <code>Seal::Lost</code>, and the next batch reports the count: a stream as its <code>missed</code>, an
-observed level in its update's <code>missed</code>.</p>
+starts over. The push returns <code>Seal::Lost</code>, and the next batch reports the count: a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> as its <code>missed</code>, an
+<a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> level in its update's <code>missed</code>.</p>
 <h2 id="keeping-a-batch-within-one-event">Keeping a batch within one event<a class="headerlink" href="#keeping-a-batch-within-one-event" title="Permanent link">&para;</a></h2>
-<p>The event loop gives the batcher a byte budget per event, and the push seals at the most items that fit it. Before
-anything was encoded, the batcher uses the worst case: the most bytes a series of that many items can take, from the
-type's <a href="../../serdes/series_sizes/#the-most-a-batch-can-take">size bounds</a>. That is always safe but far from what real data takes. After
-the first batch, it uses the measured bytes per item of the last batch, with a margin that aims at 80 % of the
-budget. Real data is almost always much smaller than the worst case, so the measured limit soon lets a batch hold
+<p>The event loop gives the <a aria-describedby="vz-card-term-batcher-56d0d0" class="vz-ref vz-term" data-vz-card="vz-card-term-batcher-56d0d0" href="/glossary/#term-batcher">batcher</a> a byte budget per <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>, and the push seals at the most items that fit it.
+Before anything was encoded, the batcher uses the worst case. That is the most bytes a series of that many items can
+take, from the type's <a href="../../serdes/series_sizes/#the-most-a-batch-can-take">size bounds</a>. It is always safe but far
+from what real data takes.</p>
+<p>After the first <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a>, the batcher uses the measured bytes per item of the last batch. Its margin aims at 80 % of
+the budget. Real data is almost always much smaller than the worst case, so the measured limit soon lets a batch hold
 its whole <code>N</code> items.</p>
-<p>A sealed batch that still turns out bigger than its room is split: the largest part that fits goes out, and the rest
-waits for the next call. Nothing is lost or sent twice when the data surprises the estimate.</p>
-<p>For an observed level, the budget is also the level's <a aria-describedby="vz-card-term-observe-budget-19f6c5" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-budget-19f6c5" href="/glossary/#term-observe-budget">observe budget</a>, shared with the level's other properties.
+<p>A sealed batch may still turn out bigger than its room. Then the batcher splits it: the largest part that fits goes
+out, and the rest waits for the next call. Nothing is lost or sent twice when the data surprises the estimate.</p>
+<p>For an <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> level, the budget is also the level's <a aria-describedby="vz-card-term-observe-budget-19f6c5" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-budget-19f6c5" href="/glossary/#term-observe-budget">observe budget</a>, shared with the level's other <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>.
 A sample taken is always encoded. A batch that then doesn't fit the level's outbox is dropped, oldest first, and
 counted as missed.</p>
 <h2 id="the-store">The store<a class="headerlink" href="#the-store" title="Permanent link">&para;</a></h2>
-<p>A batcher's stores keep their items as a struct of arrays: one array per field of the item, with no padding between
+<p>A <a aria-describedby="vz-card-term-batcher-56d0d0" class="vz-ref vz-term" data-vz-card="vz-card-term-batcher-56d0d0" href="/glossary/#term-batcher">batcher</a>'s stores keep their items as a struct of <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">arrays</a>: one array per field of the item, with no padding between
 items. That is usually less RAM than two arrays of whole items, and encoding reads each column straight from its
 array. The <a href="../../serdes/series_store/"><code>SeriesStore</code> section</a> of the <code>Series</code> page
 has the size per item.</p>
 <p>Columns where an enum's or an <code>Option</code>'s tag changes are rebuilt in the shared <code>Scratch</code> and written from there.
-<code>scratch_bytes::&lt;T&gt;(N)</code> gives the size for one batcher; a server with several batchers shares one <code>Scratch</code> as big as
+<code>scratch_bytes::&lt;T&gt;(N)</code> gives the size for one batcher; a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> with several batchers shares one <code>Scratch</code> as big as
 its biggest. An item type aligned to more than 16 bytes, or a store that doesn't fit the scratch, fails to compile.</p>
-<p>An observed level adds an outbox after the batcher. Each sealed batch is encoded into it once: the time column, then
-the column of each property in <code>Samples</code> mode. The batches wait there, oldest first, for <code>poll_properties</code> to send
-each one whole as the budget allows. A stream has no outbox: its encoded batch goes into the stream's store, for a
-reliable stream, or straight into the next event.</p>
+<p>An <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> level adds an outbox after the batcher. Each sealed <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> is encoded into it once: the time column, then
+the column of each <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> in <code>Samples</code> mode. The batches wait there, oldest first, for <code>poll_properties</code> to send
+each one whole as the budget allows. A <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> has no outbox: its encoded batch goes into the stream's store, for a
+<a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a>, or straight into the next <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>.</p>
 <h2 id="what-a-push-and-a-poll-cost">What a push and a poll cost<a class="headerlink" href="#what-a-push-and-a-poll-cost" title="Permanent link">&para;</a></h2>
-<p>Pushing an item and polling for a seal cost the same however big the batch is. On a Cortex-M3 at <code>opt-level = "z"</code>
+<p>Pushing an item and polling for a seal cost the same however big the <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> is. On a Cortex-M3 at <code>opt-level = "z"</code>
 with fat <abbr title="link-time optimization">LTO</abbr>, counted under <abbr title="Quick Emulator">QEMU</abbr> with a <code>Timed&lt;Ampere&gt;</code> item:</p>
 <table>
 <thead>
@@ -14510,15 +14511,16 @@ with fat <abbr title="link-time optimization">LTO</abbr>, counted under <abbr ti
 <p>No interrupt is masked: the swap uses the core's exclusive load and store. Cortex-M0 and M0+ cores have no
 compare-and-swap, and there a short critical section takes its place.</p>
 <p>Encoding is where the cost grows with the batch. <a href="../../serdes/series_cost/">CPU and flash on an <abbr title="microcontroller unit">MCU</abbr></a>
-on the <code>Series</code> page has the measured table per codec and core. The <code>DeltaPacked</code> codec, the default without <code>std</code>,
-costs about 341 instructions per item at 32 items on a Cortex-M3, and links about 15 KB of flash there. The batcher's
+on the <code>Series</code> page has the measured table per codec and core. The <code>DeltaPacked</code> codec is the default without <code>std</code>. On a Cortex-M3 it costs about 341 instructions per item at
+32 items, and links about 15 <abbr title="kilobyte">KB</abbr> of flash. The <a aria-describedby="vz-card-term-batcher-56d0d0" class="vz-ref vz-term" data-vz-card="vz-card-term-batcher-56d0d0" href="/glossary/#term-batcher">batcher</a>'s
 own work, rebuilding a batch into the scratch, is a small part of the encode.</p>
 <h2 id="which-rates-fit-an-mcu">Which rates fit an <abbr title="microcontroller unit">MCU</abbr><a class="headerlink" href="#which-rates-fit-an-mcu" title="Permanent link">&para;</a></h2>
-<p>Count the samples per second: properties times rate, or a stream's items per second. A timed stream encodes each
-item with its own time, about 341 instructions per item on a Cortex-M3 or <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr>, and about 790 cycles on an STM32H725.</p>
-<p>The <code>+batched</code> properties of one observed level share one time column, which halves that. Measured on the motor
-demo's 21 <code>foc</code> values with <code>DeltaPacked</code> at 32 rows, a level batch takes about 213 instructions per sample on a
-Cortex-M3 or <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> under <abbr title="Quick Emulator">QEMU</abbr>, and about 380 cycles per sample on the STM32H725. With a time column per property it
+<p>Count the samples per second: <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> times rate, or a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>'s items per second. A <a aria-describedby="vz-card-term-timed-dc50ae" class="vz-ref vz-term" data-vz-card="vz-card-term-timed-dc50ae" href="/glossary/#term-timed">timed</a> stream encodes each
+item with its own time. That costs about 341 instructions per item on a Cortex-M3 or <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr>, and about 790 cycles on an
+STM32H725.</p>
+<p>The <code>+batched</code> properties of one <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> level share one time column, which halves that. The measurement takes
+the motor demo's 21 <code>foc</code> values with <code>DeltaPacked</code> at 32 rows. A level <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> then takes about 213 instructions per sample on a Cortex-M3 or <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> under <abbr title="Quick Emulator">QEMU</abbr>. On the STM32H725 it
+takes about 380 cycles per sample. With a time column per property it
 was 395 instructions and 786 cycles, and 36 % more bytes:</p>
 <table>
 <thead>
@@ -14562,12 +14564,12 @@ was 395 instructions and 786 cycles, and 36 % more bytes:</p>
 </tbody>
 </table>
 <p>On a small microcontroller, observe or stream a handful of values at a few kHz, or take every tenth sample with
-<code>every</code>. A device that samples faster than its CPU encodes needs a floor on what it accepts,
-<code>ObserveLimits::samples_min_every_us</code>, since every sample taken is encoded whether its batch then fits or not.</p>
+<code>every</code>. Every sample taken is encoded, whether its batch then fits or not. A device that samples faster than its CPU
+encodes therefore needs a floor on what it accepts: <code>ObserveLimits::samples_min_every_us</code>.</p>
 <h2 id="observe-cells-measured">Observe cells, measured<a class="headerlink" href="#observe-cells-measured" title="Permanent link">&para;</a></h2>
-<p><a href="../observe_cells/">Observe cells</a> move the copy of a row out of the interrupt. Measured on the motor demo's 21 <code>foc</code>
-values with a host observing all of them in <code>Samples</code> mode, a poll every 16 rows, 32 rows per batch and a ring of 32
-rows (<code>examples_mcu</code>: <code>stm32h725ig-foc-observe-cycles</code>, cycles with caches on):</p>
+<p><a href="../observe_cells/">Observe cells</a> move the copy of a row out of the interrupt. The table measures the motor demo's 21
+<code>foc</code> values with a host <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a> all of them in <code>Samples</code> mode. It polls every 16 rows, with 32 rows per <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a>
+and a ring of 32 rows (<code>examples_mcu</code>: <code>stm32h725ig-foc-observe-cycles</code>, cycles with caches on):</p>
 <table>
 <thead>
 <tr>
@@ -14616,15 +14618,15 @@ rows (<code>examples_mcu</code>: <code>stm32h725ig-foc-observe-cycles</code>, cy
 </tr>
 </tbody>
 </table>
-<p>On the Cortex-M3 and <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> models under <abbr title="Quick Emulator">QEMU</abbr>, a row takes 189 instructions on cells against 250 through <code>sample()</code> at
-<code>opt-level = "z"</code>, and 206 against 260 at <code>3</code>. Both send the same 2 021 bytes for 64 rows, and both take 8 656 bytes
-of RAM. Without observers, the cells' setters still store, while the sampler returns before copying: skip the
+<p>On the Cortex-M3 and <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> models under <abbr title="Quick Emulator">QEMU</abbr>, a row on cells takes 189 instructions at <code>opt-level = "z"</code>, against 250
+through <code>sample()</code>. At <code>3</code> it takes 206 against 260. Both send the same 2 021 bytes for 64 rows, and both take 8 656 bytes
+of RAM. Without <a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observers</a>, the cells' setters still store, while the sampler returns before copying: skip the
 setters with <code>is_sampling()</code>.</p>
 <h2 id="the-motor-demo-measured">The motor demo, measured<a class="headerlink" href="#the-motor-demo-measured" title="Permanent link">&para;</a></h2>
-<p>On a PC, the motor demo's levels observed in <code>Samples</code> mode take far fewer bytes than the same values observed every
-sample one update at a time. Measured with the full simulator of the
-<a href="https://github.com/vhrdtech/motor_sim">motor_sim</a> repository through the generated code, one level per run, 32 rows
-per batch, with the codec <code>std</code> uses:</p>
+<p>On a PC, the motor demo's levels <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> in <code>Samples</code> mode take far fewer bytes than the same values observed
+one sample per update. The table comes from the full simulator of the
+<a href="https://github.com/vhrdtech/motor_sim">motor_sim</a> repository, run through the generated code. Each run observes one
+level, with 32 rows per <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> and the codec <code>std</code> uses:</p>
 <table>
 <thead>
 <tr>
@@ -14636,7 +14638,7 @@ per batch, with the codec <code>std</code> uses:</p>
 <tbody>
 <tr>
 <td>every sample, one update each</td>
-<td>3.73 MB/s</td>
+<td>3.73 <abbr title="megabyte">MB</abbr>/s</td>
 <td>99.0 kB/s</td>
 </tr>
 <tr>
@@ -14656,16 +14658,16 @@ per batch, with the codec <code>std</code> uses:</p>
 </tr>
 </tbody>
 </table>
-<p>A <code>ww_si</code> quantity sent alone is bigger on the wire than a bare <code>f32</code>: its prefix and number type come with it. In a
+<p>A <code>ww_si</code> quantity sent alone is bigger on the wire than a bare <code>f32</code>: its <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> and number type come with it. In a
 batch the series pays those once per column, and what is left is each value's change from the one before. Quantities
 pay off once they are batched, as <a href="../../serdes/series_sizes/#integers-beat-floats">integer storage</a> on the <code>Series</code>
 page explains.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../totals/">Running totals</a>: small changes many times a second, over a sink that may lose some.</li>
+<li><a href="../totals/">Running totals</a>: small changes many times a second, over a <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> that may lose some.</li>
 <li><a href="../../examples/motor_demo/">The motor controller</a>: the demo these numbers come from.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-observe-budget-19f6c5" role="tooltip"><strong>observe budget</strong>: The bytes per second an observed level's updates may take, granted by the device and kept with a token bucket.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-batcher-56d0d0" role="tooltip"><strong>batcher</strong>: The device-side part of a batched stream or level that collects items into two stores and seals a batch for the event loop to encode.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-budget-19f6c5" role="tooltip"><strong>observe budget</strong>: The bytes per second an observed level's updates may take, granted by the device and kept with a token bucket.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-timed-dc50ae" role="tooltip"><strong>Timed</strong>: A value together with the time it was taken: <code>Timed&lt;V, Tm&gt;</code>, whose time <code>t</code> is a point on a time scale.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div></div>
 
 
 
@@ -14758,7 +14760,7 @@ page explains.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

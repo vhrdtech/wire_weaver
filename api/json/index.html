@@ -4894,6 +4894,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7163,7 +7174,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12524,7 +12535,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14335,6 +14346,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14498,8 +14520,8 @@
 
 
 <h1 id="json-and-toml-for-any-api">JSON and TOML for any API<a class="headerlink" href="#json-and-toml-for-any-api" title="Permanent link">&para;</a></h1>
-<p>A program that reads a device it doesn't know, such as <a href="../dynamic_client/">the one in the previous chapter</a>, needs the values in a form other tools take. <code>ww_json</code> turns the values of any API into JSON and back, and describes both with a JSON Schema. The same walk reads and writes <a href="#toml">TOML</a>, for settings files.</p>
-<p>It works from the API model, which comes from introspection data or an API crate, so nothing is written per command. An MCP server, a web client or a script gets arguments as a JSON object, results as JSON, and a schema per method, property and stream item.</p>
+<p>A program that reads a device it doesn't know needs the values in a form other tools take. <a href="../dynamic_client/">The previous page</a> built such a program. <code>ww_json</code> turns the values of any API into JSON and back, and describes both with a JSON Schema. The same walk reads and writes <a href="#toml">TOML</a>, for settings files.</p>
+<p>It works from the API model, which comes from <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data or an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>, so nothing is written per command. An <abbr title="Model Context Protocol">MCP</abbr> <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>, a web <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> or a script gets arguments as a JSON object and results as JSON. It also gets a schema per <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> and <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item.</p>
 <p>The example program reads channel 1's rating of the bench supply, a <code>Limits</code> struct, and writes it in each form:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">codec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Codec</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">bundle</span><span class="p">);</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">json</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">codec</span><span class="p">.</span><span class="nf">to_json</span><span class="p">(</span><span class="o">&amp;</span><span class="n">value</span><span class="p">,</span><span class="w"> </span><span class="n">ty</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
@@ -14507,7 +14529,7 @@
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">toml</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">codec</span><span class="p">.</span><span class="nf">to_toml</span><span class="p">(</span><span class="o">&amp;</span><span class="n">value</span><span class="p">,</span><span class="w"> </span><span class="n">ty</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;toml:</span><span class="se">\n</span><span class="s">{toml}&quot;</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p>The JSON codec is a <code>Codec</code> over the model. It converts <code>ValueOwned</code>, the dynamic client's value, to <code>serde_json::Value</code> and back. Serializing to bytes is the dynamic client's job. A rating comes out like this:</p>
+<p>The JSON codec is a <code>Codec</code> over the model. It converts <code>ValueOwned</code>, the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>'s value, to <code>serde_json::Value</code> and back. Serializing to bytes is the dynamic client's job. A rating comes out like this:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gp">$ </span><span class="nf">cargo</span><span class="w"> </span><span class="nt">run</span><span class="w"> </span><span class="na">-p</span><span class="w"> </span>bench_supply<span class="w"> </span><span class="na">--example</span><span class="w"> </span>bench_supply_json
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="go">json: {&quot;voltage&quot;:&quot;30000 mV&quot;,&quot;current&quot;:&quot;5000 mA&quot;}</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="go">toml:</span>
@@ -14532,7 +14554,7 @@
 </span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">)</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
 <h2 id="the-model-in-a-program">The model in a program<a class="headerlink" href="#the-model-in-a-program" title="Permanent link">&para;</a></h2>
-<p>A host program that talks to a device has the device's introspection data. A program that only reads and writes values of its own types (settings files, an MCP server of its commands) takes the model from the API crate: <code>bundle</code> in a <code>ww_codegen!</code> call there emits the whole model as a byte const (API-73).</p>
+<p>A host program that talks to a device has the device's <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data. A program may only read and write values of its own types, such as settings files or an <abbr title="Model Context Protocol">MCP</abbr> <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> of its commands. It takes the model from the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>: <code>bundle</code> in a <code>ww_codegen!</code> call there emits the whole model as a byte const (API-73).</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// in the API crate, next to the root: emits `SETTINGS_BUNDLE`</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="fm">ww_codegen!</span><span class="p">(</span><span class="k">crate</span><span class="w"> </span><span class="p">::</span><span class="w"> </span><span class="nc">Settings</span><span class="p">,</span><span class="w"> </span><span class="n">bundle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;no_docs&quot;</span><span class="p">);</span><span class="w"> </span><span class="c1">// or &quot;with_docs&quot;</span>
 </span></code></pre></div>
@@ -14541,7 +14563,7 @@
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">ww_self</span><span class="p">::</span><span class="n">generics</span><span class="p">::</span><span class="nf">prepare</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">bundle</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">codec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ww_json</span><span class="p">::</span><span class="nc">Codec</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">bundle</span><span class="p">).</span><span class="nf">root</span><span class="p">(</span><span class="s">&quot;settings&quot;</span><span class="p">);</span>
 </span></code></pre></div>
-<p>Unlike a device's <code>WW_SELF_BYTES</code>, nothing is left out: dependency types (<code>ww_si</code>'s quantities, a standard library trait) are in the bytes, so no snapshot is looked up. The API crate stays free of the runtime: the call needs no server, client or <code>for &lt;struct&gt;</code>. With <code>"with_docs"</code> the bytes are those of the bundle <code>wire_weaver_core::load</code> gives from source, so tests and the installed program use the same model.</p>
+<p>Unlike a device's <code>WW_SELF_BYTES</code>, nothing is left out. Dependency types, such as <code>ww_si</code>'s quantities or a <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> trait, are in the bytes, so no <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> is looked up. The API crate stays free of the runtime: the call needs no server, <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> or <code>for &lt;struct&gt;</code>. With <code>"with_docs"</code> the bytes are those of the bundle <code>wire_weaver_core::load</code> gives from source, so tests and the installed program use the same model.</p>
 <h2 id="the-forms">The forms<a class="headerlink" href="#the-forms" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -14628,7 +14650,7 @@
 </span></code></pre></div>
 <p>The same goes for <code>i128</code>, <code>u128</code> and a <code>Fixed</code> of <code>u64</code> (a timestamp in µs). Floats are numbers, written by their shortest text, so an <code>f32</code> <code>0.1</code> is <code>0.1</code>. NaN and the infinities are strings.</p>
 <h3 id="quantities">Quantities<a class="headerlink" href="#quantities" title="Permanent link">&para;</a></h3>
-<p>A quantity is written as text in the field's own unit and scale, exactly: <code>"5 ms"</code> for a <code>Fixed&lt;Second, Milli, u16&gt;</code>, <code>"4 KiB"</code>, <code>"3300 mV"</code>. A scale without a symbol is its factor, <code>"2048·33/40960 V"</code>. A <code>Point</code> is shown in its origin, <code>"25 °C"</code>, <code>"90.25 °"</code>.</p>
+<p>A quantity is written as text in the field's own unit and scale, exactly: <code>"5 ms"</code> for a <code>Fixed&lt;Second, Milli, u16&gt;</code>, <code>"4 KiB"</code>, <code>"3300 mV"</code>. A scale without a symbol is its factor, <code>"2048·33/40960 V"</code>. A <code>Point</code> is shown in its <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a>, <code>"25 °C"</code>, <code>"90.25 °"</code>.</p>
 <p>Input takes the same text, or the text in any unit that converts exactly:</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="s2">&quot;0.005 s&quot;</span><span class="w">     </span><span class="err">→</span><span class="w"> </span><span class="s2">&quot;5 ms&quot;</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="s2">&quot;5000 µs&quot;</span><span class="w">     </span><span class="err">→</span><span class="w"> </span><span class="s2">&quot;5 ms&quot;</span>
@@ -14637,10 +14659,10 @@
 </span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="s2">&quot;5 V&quot;</span><span class="w">         </span><span class="err">→</span><span class="w"> </span><span class="err">error</span><span class="p">:</span><span class="w"> </span><span class="err">`</span><span class="mi">5</span><span class="w"> </span><span class="err">V`</span><span class="p">:</span><span class="w"> </span><span class="err">expec</span><span class="kc">te</span><span class="err">d</span><span class="w"> </span><span class="err">a</span><span class="w"> </span><span class="err">qua</span><span class="kc">nt</span><span class="err">i</span><span class="kc">t</span><span class="err">y</span><span class="w"> </span><span class="err">i</span><span class="kc">n</span><span class="w"> </span><span class="err">Seco</span><span class="kc">n</span><span class="err">d</span><span class="w"> </span><span class="err">(s)</span><span class="p">,</span><span class="w"> </span><span class="err">e.g.</span><span class="w"> </span><span class="err">`</span><span class="mi">1</span><span class="w"> </span><span class="err">s`</span><span class="w"> </span><span class="err">or</span><span class="w"> </span><span class="err">wi</span><span class="kc">t</span><span class="err">h</span><span class="w"> </span><span class="err">a</span><span class="w"> </span><span class="err">pre</span><span class="kc">f</span><span class="err">ix</span>
 </span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="s2">&quot;6 s&quot;</span><span class="w">         </span><span class="err">→</span><span class="w"> </span><span class="err">error</span><span class="p">:</span><span class="w"> </span><span class="mi">6</span><span class="w"> </span><span class="err">s</span><span class="w"> </span><span class="err">ca</span><span class="kc">n</span><span class="err">&#39;</span><span class="kc">t</span><span class="w"> </span><span class="err">be</span><span class="w"> </span><span class="err">wri</span><span class="kc">tten</span><span class="w"> </span><span class="err">i</span><span class="kc">nt</span><span class="err">o</span><span class="w"> </span><span class="err">Fixed&lt;Seco</span><span class="kc">n</span><span class="err">d</span><span class="p">,</span><span class="w"> </span><span class="err">Milli</span><span class="p">,</span><span class="w"> </span><span class="err">u</span><span class="mi">16</span><span class="p">,</span><span class="w"> </span><span class="err">Ra</span><span class="kc">n</span><span class="err">ge&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">5000</span><span class="err">&gt;&gt;</span><span class="p">:</span><span class="w"> </span><span class="mi">6000</span><span class="w"> </span><span class="err">is</span><span class="w"> </span><span class="err">ou</span><span class="kc">t</span><span class="w"> </span><span class="err">o</span><span class="kc">f</span><span class="w"> </span><span class="mf">1..</span><span class="err">=</span><span class="mi">5000</span>
 </span></code></pre></div>
-<p>A plain number is the stored number of a <code>Fixed</code>, <code>Index</code> or <code>Seq</code> (<code>5</code> into <code>Fixed&lt;Second, Milli, u16&gt;</code> is 5 ms), as Python accepts it; of a <code>ww_si::Quantity&lt;U&gt;</code> it is the number in the unit itself. A <code>Point</code> takes no plain number (raw or shown?), an <code>AnyQuantity</code> has no unit to read one in.</p>
-<p>A <code>ww_si::Quantity&lt;U&gt;</code> stores any number type: text is read as an <code>i32</code> or <code>f32</code>, so a value read back is the same quantity, possibly with another number type than the device sent.</p>
+<p>A plain number is the stored number of a <code>Fixed</code>, <code>Index</code> or <code>Seq</code>, as Python accepts it: <code>5</code> into <code>Fixed&lt;Second, Milli, u16&gt;</code> is 5 ms. For a <code>ww_si::Quantity&lt;U&gt;</code>, it is the number in the unit itself. A <code>Point</code> takes no plain number, since it could be the raw or the shown one. An <code>AnyQuantity</code> has no unit to read one in.</p>
+<p>A <code>ww_si::Quantity&lt;U&gt;</code> stores any number type, and the codec reads text as an <code>i32</code> or <code>f32</code>. A value read back is the same quantity, possibly with another number type than the device sent.</p>
 <h3 id="arguments">Arguments<a class="headerlink" href="#arguments" title="Permanent link">&para;</a></h3>
-<p>A method's or stream function's arguments are one object by name, in the order of the definition (a <code>#[flatten]</code> argument's fields in its place). An argument with a default (<code>#[default]</code>, a trailing <code>Option</code>, <code>Vec</code> or <code>String</code>) may be left out:</p>
+<p>A <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>'s or <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> function's arguments are one object by name, in the order of the definition. A <code>#[flatten]</code> argument's fields stand in its place. An argument with a default (<code>#[default]</code>, a trailing <code>Option</code>, <code>Vec</code> or <code>String</code>) may be left out:</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p">{</span><span class="nt">&quot;delay&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2 s&quot;</span><span class="p">}</span><span class="w">     </span><span class="err">→</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;delay&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2000000 µs&quot;</span><span class="p">}</span><span class="w">   </span><span class="err">(wai</span><span class="kc">t</span><span class="err">)</span>
 </span></code></pre></div>
 <h2 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h2>
@@ -14651,7 +14673,7 @@
 </span></code></pre></div>
 <p><code>ww_json::JsonError</code> has the <code>JsonPath</code> (<code>args.timeout</code>, <code>items[2].name</code>) and an <code>ErrorKind</code>: <code>WrongType</code>, <code>OutOfRange</code>, <code>UnknownField</code>, <code>MissingField</code>, <code>UnknownVariant</code>, <code>Length</code>, <code>Quantity</code>, <code>Unsupported</code>, <code>Model</code>, <code>Mismatch</code>, <code>TooDeep</code>.</p>
 <h2 id="structural-form">Structural form<a class="headerlink" href="#structural-form" title="Permanent link">&para;</a></h2>
-<p><code>Codec::raw()</code> writes the structs quantities are on the wire (<code>{"value": 5000}</code>, <code>{"prefix": "Milli", "value": {"U32": 3300}}</code>) and byte lists as lists. It is what the conformance corpus is written in, so every consumer reads the same values (<a href="../../serdes/conformance/">conformance</a>).</p>
+<p><code>Codec::raw()</code> writes quantities as the structs they are on the wire (<code>{"value": 5000}</code>, <code>{"prefix": "Milli", "value": {"U32": 3300}}</code>) and byte lists as lists. It is what the <a aria-describedby="vz-card-term-conformance-corpus-318cc8" class="vz-ref vz-term" data-vz-card="vz-card-term-conformance-corpus-318cc8" href="/glossary/#term-conformance-corpus">conformance corpus</a> is written in, so every consumer reads the same values (<a href="../../serdes/conformance/">conformance</a>).</p>
 <h2 id="toml">TOML<a class="headerlink" href="#toml" title="Permanent link">&para;</a></h2>
 <p><code>ww_json::toml</code> is the same codec for TOML files, such as an application's settings levels, on <code>toml_edit</code> (re-exported as <code>ww_json::toml_edit</code>, without serde). It follows the JSON form's rules, with what TOML holds natively:</p>
 <table>
@@ -14707,8 +14729,14 @@
 </span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">level</span><span class="p">:</span><span class="w"> </span><span class="nc">DocumentMut</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="nf">parse</span><span class="p">()</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">settings</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">codec</span><span class="p">.</span><span class="nf">decode_onto</span><span class="p">(</span><span class="o">&amp;</span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">level</span><span class="p">,</span><span class="w"> </span><span class="n">ty</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w">       </span><span class="c1">// each level onto the one before</span>
 </span></code></pre></div>
-<p><code>decode_onto(base, table, ty)</code> sets only the keys the table holds and keeps every other field of <code>base</code>. A key naming a nested struct (or a <code>Some</code> option of one) goes onto that field key by key; any other key replaces the field. A caller's built-in level is the type's <code>Default</code> encoded to a value, and each level's table goes onto the result of the one before, so field defaults need not enter the API model. <code>to_toml</code> gives the full table.</p>
-<p><code>write_onto(&amp;mut level, &amp;base, &amp;settings, ty)</code> is the inverse, for write-back: it edits the parsed document so that <code>decode_onto</code> of it gives <code>settings</code>. A key whose value already decodes to the wanted one stays as typed (<code>"0.4 s"</code> stays, although the encoder writes <code>"400 ms"</code>), a changed key gets its new value with the old one's comment, and a field equal to <code>base</code> that the level doesn't name is not added. Untouched lines and comments stay:</p>
+<p><code>decode_onto(base, table, ty)</code> sets only the keys the table holds and keeps every other field of <code>base</code>. A key naming a nested struct, or a <code>Some</code> option of one, goes onto that field key by key; any other key replaces the field. A caller's built-in level is the type's <code>Default</code> encoded to a value. Each level's table goes onto the result of the one before, so field defaults need not enter the API model. <code>to_toml</code> gives the full table.</p>
+<p><code>write_onto(&amp;mut level, &amp;base, &amp;settings, ty)</code> is the inverse, for write-back: it edits the parsed document so that <code>decode_onto</code> of it gives <code>settings</code>.</p>
+<ul>
+<li>A key whose value already decodes to the wanted one stays as typed: <code>"0.4 s"</code> stays, although the encoder writes <code>"400 ms"</code>.</li>
+<li>A changed key gets its new value with the old one's comment.</li>
+<li>A field equal to <code>base</code> that the level doesn't name is not added.</li>
+<li>Untouched lines and comments stay:</li>
+</ul>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># the streamer&#39;s level</span>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="k">[audio]</span>
 </span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="n">gain</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">3.0</span><span class="w"> </span><span class="c1"># louder        ← was 2.0</span>
@@ -14729,11 +14757,11 @@
 <tbody>
 <tr>
 <td><code>{ unset_to_none = true }</code></td>
-<td>an <code>Option</code> field is <code>None</code> over any base value, where a left-out key would keep it (Q22)</td>
+<td>an <code>Option</code> field is <code>None</code> over any base value, where a left-out key would keep it</td>
 </tr>
 <tr>
 <td><code>{ use_parent = true }</code></td>
-<td>the field keeps the base's value outright, the same as leaving the key out (Q23)</td>
+<td>the field keeps the base's value outright, the same as leaving the key out</td>
 </tr>
 </tbody>
 </table>
@@ -14741,15 +14769,25 @@
 </span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="n">max_clip_length</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">unset_to_none</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1"># the channel clears the streamer&#39;s limit</span>
 </span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="n">window</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">use_parent</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span><span class="w">               </span><span class="c1"># explicit: this level keeps the channel&#39;s value</span>
 </span></code></pre></div>
-<p><code>write_onto</code> writes <code>{ unset_to_none = true }</code> when it must: <code>None</code> set over a base that has a value, where TOML's own way of saying so, leaving the key out, would read back as the base's value instead. It never writes <code>{ use_parent = true }</code> itself, since a field equal to the base is left out as usual, but keeps an existing line of either marker alone when the value it stands for still matches, same as any other untouched key.</p>
-<p>No struct field may be named <code>unset_to_none</code> or <code>use_parent</code>: a one-key table of either name is read as the marker, never as a struct's own value, so the two names stay unambiguous.</p>
-<p>Errors are the JSON form's, with the path from the root: an unknown key is <code>UnknownField</code> with the names valid there (so a caller can offer the nearest), a value of another kind <code>WrongType</code>, a value that doesn't parse in its unit <code>Quantity</code>:</p>
+<p><code>write_onto</code> writes <code>{ unset_to_none = true }</code> when it must: for <code>None</code> set over a base that has a value. TOML's own way of saying so, leaving the key out, would read back as the base's value instead. <code>write_onto</code> never writes <code>{ use_parent = true }</code> itself, since it leaves out a field equal to the base. It keeps an existing line of either marker as long as the value it stands for still matches, like any other untouched key.</p>
+<p>No struct field may be named <code>unset_to_none</code> or <code>use_parent</code>. A one-key table of either name is always read as the marker, never as a struct's own value, so the two names stay unambiguous.</p>
+<p>Errors are the JSON form's, with the path from the root:</p>
+<ul>
+<li>An unknown key is <code>UnknownField</code>, with the names valid there, so a caller can offer the nearest.</li>
+<li>A value of another kind is <code>WrongType</code>.</li>
+<li>A value that doesn't parse in its unit is <code>Quantity</code>.</li>
+</ul>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>streamer.audio: no field `span`, expected one of: window, rate, duty, gain, mode, limits
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>streamer.audio.window: `3 V`: expected a quantity in Second (s), e.g. `1 s` or with a prefix
 </span></code></pre></div>
 <h2 id="json-schema">JSON Schema<a class="headerlink" href="#json-schema" title="Permanent link">&para;</a></h2>
-<p><code>ww_json::schema</code> writes a JSON Schema (draft 2020-12) of the same forms: <code>item_schemas(item, bundle)</code> for one API item (the arguments of a method as an object, its result, the value of a property, the item of a stream), <code>type_schema</code> and <code>args_schema</code> for any type or argument list. Each schema is a complete document with the <code>$defs</code> it refers to; doc comments are <code>description</code>s. A test validates every value the codec writes for the conformance corpus against the schema of its type.</p>
-<p>A struct is an object with <code>properties</code> in the order of the definition, <code>required</code> listing the fields without a default that are not <code>Option</code>, and <code>additionalProperties: false</code>. An enum is a <code>oneOf</code>: <code>{"const": "Unit"}</code> or <code>{"Variant": fields}</code>. A quantity is a string that names its unit and bounds:</p>
+<p><code>ww_json::schema</code> writes a JSON Schema (draft 2020-12) of the same forms:</p>
+<ul>
+<li><code>item_schemas(item, bundle)</code> for one API item: the arguments of a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> as an object, its result, the value of a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, the item of a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>;</li>
+<li><code>type_schema</code> and <code>args_schema</code> for any type or argument list.</li>
+</ul>
+<p>Each schema is a complete document with the <code>$defs</code> it refers to, and doc comments become its <code>description</code> fields. A test validates every value the codec writes for the <a aria-describedby="vz-card-term-conformance-corpus-318cc8" class="vz-ref vz-term" data-vz-card="vz-card-term-conformance-corpus-318cc8" href="/glossary/#term-conformance-corpus">conformance corpus</a> against the schema of its type.</p>
+<p>A struct is an object with <code>properties</code> in the order of the definition and <code>additionalProperties: false</code>. Its <code>required</code> lists the fields without a default that are not <code>Option</code>. An enum is a <code>oneOf</code>: <code>{"const": "Unit"}</code> or <code>{"Variant": fields}</code>. A quantity is a string that names its unit and <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a>:</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="p">{</span>
 </span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;string&quot;</span><span class="p">,</span>
 </span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">  </span><span class="nt">&quot;x-min&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;1 ms&quot;</span><span class="p">,</span>
@@ -14760,12 +14798,21 @@
 </span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="w">  </span><span class="nt">&quot;x-storage&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;u16&quot;</span>
 </span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>An integer that a JSON number does not hold exactly is a number up to ±2⁵³ or a decimal string, with its range in <code>description</code> and <code>x-range</code>:</p>
+<p>An integer that a JSON number does not hold exactly is a number up to ±2⁵³ or a decimal string. Its range is in <code>description</code> and <code>x-range</code>:</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="p">{</span><span class="nt">&quot;anyOf&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;integer&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;minimum&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;maximum&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">9007199254740992</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;string&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;pattern&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;^-?[0-9]+$&quot;</span><span class="p">}],</span>
 </span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w"> </span><span class="nt">&quot;description&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;An integer from 0 to 18446744073709551615: a number up to ±2^53, a decimal string beyond.&quot;</span><span class="p">,</span>
 </span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w"> </span><span class="nt">&quot;x-range&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;0&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;18446744073709551615&quot;</span><span class="p">]}</span>
 </span></code></pre></div>
-<p>Bytes are a hex string or a list of numbers, a string is <code>maxLength</code>-limited for <code>MaxLen</code>, a list has <code>minItems</code> and <code>maxItems</code> for an array, a tuple is <code>prefixItems</code>. A recursive type is one <code>$defs</code> entry referring to itself. The schema is never looser than the codec: it names the forms the codec writes, and leaves out a whole float for an integer or a plain number for a quantity, which the codec also takes.</p>
+<ul>
+<li>Bytes are a hex string or a list of numbers.</li>
+<li>A string has a <code>maxLength</code> for <code>MaxLen</code>.</li>
+<li>A fixed-size list has <code>minItems</code> and <code>maxItems</code>, and a tuple is <code>prefixItems</code>.</li>
+<li>A recursive type is one <code>$defs</code> entry referring to itself.</li>
+</ul>
+<p>The schema is never looser than the codec: it names the forms the codec writes. It leaves out two forms the codec also takes, a whole float for an integer and a plain number for a quantity.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<p><a href="../streams/">Streams in depth</a>, the next page, starts the chapter on <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-origin-e7010c" role="tooltip"><strong>origin</strong>: The place on a scale where a point counts zero, such as <code>Celsius</code> at 273.15 K; it exists only in the type.</div><div class="vz-card vz-card-term" id="vz-card-term-conformance-corpus-318cc8" role="tooltip"><strong>conformance corpus</strong>: The set of wire-format cases with their exact bytes that every implementation (the derive, the dynamic client, Python and C) must reproduce.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div></div>
 
 
 
@@ -14858,7 +14905,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

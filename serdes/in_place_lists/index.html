@@ -7087,7 +7087,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12448,7 +12448,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14499,7 +14499,7 @@ builder for each element:</p>
 </span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>
 </span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">wr</span><span class="p">.</span><span class="nf">finish_and_take</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="fm">hex!</span><span class="p">(</span><span class="s">&quot;61 62 63 64 11 21 22&quot;</span><span class="p">));</span>
 </span></code></pre></div>
-<p><code>push_with</code> writes the element as its own serializer would. For an evolvable element, the builder stores its size
+<p><code>push_with</code> writes the element as its own serializer would. For an <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> element, the builder stores its size
 around it.</p>
 <h2 id="when-something-goes-wrong">When something goes wrong<a class="headerlink" href="#when-something-goes-wrong" title="Permanent link">&para;</a></h2>
 <ul>
@@ -14535,6 +14535,8 @@ inside the block of four bytes. Then come <code>99</code>, written after the lis
 <p><code>write_bytes_with</code> starts and ends on a byte boundary. A closure that writes nothing adds nothing, and after an error
 the writer is back where it was. To read the values again, read the list as a <code>RefVec&lt;u8&gt;</code> and give its bytes to a
 new <code>BufReader</code>.</p>
+<p>The next page, <a href="../sparse_slots/">Sparse slots</a>, sends only some of many optional values.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div></div>
 
 
 
@@ -14627,7 +14629,7 @@ new <code>BufReader</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

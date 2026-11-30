@@ -6994,7 +6994,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12457,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14386,9 +14386,9 @@
 
 
 <h1 id="ww_date_time">ww_date_time<a class="headerlink" href="#ww_date_time" title="Permanent link">&para;</a></h1>
-<p><code>ww_date_time</code> gives device APIs a compact ISO 8601 date and time. It is nibble-packed instead of a fixed-width timestamp.</p>
+<p><code>ww_date_time</code> gives device APIs a compact <abbr title="International Organization for Standardization">ISO</abbr> 8601 date and time. It is nibble-packed, so a date close to now takes few bytes.</p>
 <p><code>DateTime</code> is built from a <code>NaiveDate</code>, a <code>NaiveTime</code> and a <code>Timezone</code>. The crate is <code>no_std</code> by default and depends only on <code>shrink_wrap</code>. An optional <code>chrono</code> feature converts to and from <code>chrono</code>'s own types, for host code.</p>
-<p>Add it to a device API crate:</p>
+<p>Add it to a device <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_date_time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
 </span></code></pre></div>
@@ -14429,7 +14429,7 @@
 </table>
 <p>All are <code>self_describing</code>, and <code>Timezone</code> has <code>ww_repr = u1</code>. <code>OtherTimezone</code> has <code>ww_repr = u3</code>, which leaves room for 6 more kinds without breaking compatibility.</p>
 <p>The day is not checked against the month. A <code>frac</code> is left out when zero, and goes up to 1 999 999 999 only in a leap second, which <code>NaiveTime::from_hms_opt</code> checks.</p>
-<p>Every type derives <code>Copy</code>, <code>Clone</code>, <code>PartialEq</code>, <code>Eq</code>, <code>PartialOrd</code>, <code>Ord</code> and <code>Hash</code>. With <code>std</code> each gets an owned <code>*Owned</code> form.</p>
+<p>Every type derives <code>Copy</code>, <code>Clone</code>, <code>PartialEq</code>, <code>Eq</code>, <code>PartialOrd</code>, <code>Ord</code> and <code>Hash</code>. With <code>std</code> each gets an <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> <code>*Owned</code> form.</p>
 <h2 id="construction">Construction<a class="headerlink" href="#construction" title="Permanent link">&para;</a></h2>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// a build timestamp can be a const: UTC is the preferred zone</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">const</span><span class="w"> </span><span class="no">BUILT</span><span class="p">:</span><span class="w"> </span><span class="nc">DateTime</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">match</span><span class="w"> </span><span class="nc">DateTime</span><span class="p">::</span><span class="nf">from_ymd_hms_utc_opt</span><span class="p">(</span><span class="mi">2025</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="mi">14</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
@@ -14493,6 +14493,7 @@
 </tbody>
 </table>
 <p>How big a <code>DateTime</code> is: <a href="../date_time_sizes/">sizes on the wire</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div></div>
 
 
 
@@ -14585,7 +14586,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

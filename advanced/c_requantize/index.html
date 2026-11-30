@@ -7006,7 +7006,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12367,7 +12367,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14214,16 +14214,16 @@
 
 
 <h1 id="requantize-in-c">Requantize in C<a class="headerlink" href="#requantize-in-c" title="Permanent link">&para;</a></h1>
-<p><code>sw_requantize.h</code> and <code>sw_requantize.c</code> next to them convert a stored number to another scale and storage with a
-named rounding and overflow policy, the same number as Rust's <code>exact_units::Requantizer</code> and the typed
+<p><code>sw_requantize.h</code> and <code>sw_requantize.c</code> convert a stored number to another scale and storage, with a named rounding
+and overflow policy. They give the same number as Rust's <code>exact_units::Requantizer</code> and the typed
 <code>Fixed::requantize</code>, bit for bit (see <a href="../../std_library/rounding/">Rounding and overflow</a>). They don't need the
 reader and writer, and nothing from libc beyond <code>&lt;stdint.h&gt;</code>, <code>&lt;stdbool.h&gt;</code> and <code>&lt;string.h&gt;</code>.</p>
-<p>The factor (the source scale over the target scale) is worked out on the host, as typed Rust does at compile time,
-and given as constants: an exact ratio <code>num / den</code> (two 64-bit halves each) or, for a factor that isn't a fraction
-of integers (π, a half exponent), the fixed point <code>m * 2^shift</code> of <code>Magnitude::fixed_point()</code>.
-<code>shrink_wrap_c::requantize::CFactor::of(&amp;magnitude)</code> computes them and
-<code>c_initializer()</code> writes them as C. Millivolts in an <code>int16_t</code> to decivolts in an <code>int8_t</code>, rounded to the nearest
-with ties to even:</p>
+<p>The factor is the source scale over the target scale. The host works it out, as typed Rust does at compile time,
+and the C code takes it as constants. An exact ratio is <code>num / den</code>, with two 64-bit halves each. A factor that isn't a
+fraction of integers (π, a half exponent) is the fixed point <code>m * 2^shift</code> of <code>Magnitude::fixed_point()</code>.</p>
+<p><code>shrink_wrap_c::requantize::CFactor::of(&amp;magnitude)</code> computes these constants. <code>c_initializer()</code> writes them as C.
+This example converts millivolts in an <code>int16_t</code> to decivolts in an <code>int8_t</code>, rounded to the nearest with ties to
+even:</p>
 <div class="language-c highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">static</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">sw_requantizer</span><span class="w"> </span><span class="n">mv_to_dv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p">{.</span><span class="n">ratio</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">num_hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">num_lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">den_hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">den_lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span><span class="p">},</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="p">{</span><span class="n">SW_NUM_INT</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">},</span>
@@ -14240,13 +14240,35 @@ with ties to even:</p>
 <p>The program prints the converted number:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>12
 </span></code></pre></div>
-<p>Integers are converted exactly in 128 bits (sign and magnitude in two 64-bit halves, no <code>__int128</code>), whatever the
-storages: rounding is <code>SW_ROUND_TRUNCATE</code>, <code>_FLOOR</code>, <code>_CEIL</code>, <code>_NEAREST_EVEN</code> or <code>_NEAREST_AWAY</code>, overflow
-<code>SW_OVERFLOW_CHECKED</code> (<code>false</code>, no value), <code>_SATURATE</code> or <code>_WRAP</code>. With a float on either side (<code>SW_NUM_F32</code>,
-<code>SW_NUM_F64</code>) the product is worked exactly from the float's bits and rounded once by the same policy, never by a
-float multiply: 2147483647 into an f32 is 2147483520 truncated and 2147483648 to the nearest; past the largest
-finite float, saturating gives that float and wrapping an infinity. With <code>SW_NO_F64</code> only integers are there. The conversion decides the policy at run time, so
-for a hot path on a small <abbr title="microcontroller unit">MCU</abbr> the typed Rust conversion (constants and policy fixed at compile time) is cheaper.</p>
+<p>The conversion of integers is exact in 128 bits, whatever the storages: sign and magnitude sit in two 64-bit
+halves, with no <code>__int128</code>. Two policies steer it:</p>
+<table>
+<thead>
+<tr>
+<th>Policy</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rounding</td>
+<td><code>SW_ROUND_TRUNCATE</code>, <code>_FLOOR</code>, <code>_CEIL</code>, <code>_NEAREST_EVEN</code>, <code>_NEAREST_AWAY</code></td>
+</tr>
+<tr>
+<td>overflow</td>
+<td><code>SW_OVERFLOW_CHECKED</code> (<code>false</code>, no value), <code>_SATURATE</code>, <code>_WRAP</code></td>
+</tr>
+</tbody>
+</table>
+<p>With a float on either side (<code>SW_NUM_F32</code>, <code>SW_NUM_F64</code>), the code works the product exactly from the float's bits.
+It rounds once by the same policy, never through a float multiply. For example, 2147483647 into an f32 is 2147483520
+truncated and 2147483648 to the nearest. Past the largest finite float, saturating gives that float and wrapping
+gives an infinity. With <code>SW_NO_F64</code> only integers are available.</p>
+<p>The C conversion decides the policy at run time. For a hot path on a small <abbr title="microcontroller unit">MCU</abbr>, the typed Rust conversion is
+therefore cheaper: it fixes the constants and the policy at compile time.</p>
+<p>This ends the types chapter. The next chapter, The API in depth, starts with <a href="../../api/methods/">methods</a>: what a
+call carries, and the ways a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> can answer it.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
 
 
 
@@ -14339,7 +14361,7 @@ for a hot path on a small <abbr title="microcontroller unit">MCU</abbr> the type
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

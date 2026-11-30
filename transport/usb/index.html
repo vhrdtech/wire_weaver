@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12457,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14368,19 +14368,20 @@
 <h1 id="usb-in-depth">USB in depth<a class="headerlink" href="#usb-in-depth" title="Permanent link">&para;</a></h1>
 <p><a href="../../basic/usb/">USB</a> connects a host program to a board and shows the firmware that serves it. This page adds the
 device filters in full, a driver that <code>usb_init()</code> doesn't name, your own <abbr title="vendor ID">VID</abbr> and <abbr title="product ID">PID</abbr>, and the limits.</p>
-<p>USB is the primary transport for embedded devices: fast, always available on a dev board, and — because
-WireWeaver uses a vendor-specific interface with plain bulk or interrupt endpoints — it needs <strong>no drivers</strong> on
-Windows, macOS or Linux. The host side is <a href="https://github.com/kevinmehall/nusb">nusb</a>, a pure-Rust USB library, so
+<p>USB is the primary <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> for embedded devices: it is fast and always available on a dev board. WireWeaver
+uses a vendor-specific interface with plain bulk or interrupt endpoints, so it needs <strong>no drivers</strong> on Windows, macOS
+or Linux. The host side is <a href="https://github.com/kevinmehall/nusb">nusb</a>, a pure-Rust USB library, so
 there is no libusb to ship either.</p>
 <h2 id="host-side">Host side<a class="headerlink" href="#host-side" title="Permanent link">&para;</a></h2>
-<p>USB is the default feature of <code>wire_weaver_client</code>. A generated client connects to the first device that matches its
+<p>USB is the default feature of <code>wire_weaver_client</code>. A generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> connects to the first device that matches its
 default filter, or to the one picked with a config closure:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">new</span><span class="p">().</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w">                       </span><span class="c1">// default config of the driver crate</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">usb_vid_pid</span><span class="p">(</span><span class="mh">0xC0DE</span><span class="p">,</span><span class="w"> </span><span class="mh">0xCAFE</span><span class="p">).</span><span class="nf">serial_eq</span><span class="p">(</span><span class="n">serial</span><span class="p">)).</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p>Devices can be selected by <abbr title="vendor ID">VID</abbr>:<abbr title="product ID">PID</abbr>, by physical port (<code>usb_port_chain</code>, survives re-enumeration), by serial string,
-user label or API (<code>user_label_eq</code>, <code>implements_api</code>), or just "any WireWeaver device" (<code>.usb()</code>). All of these are
-read from string descriptors, so the host doesn't have to open a device to know what it is.</p>
+<p>A filter selects devices by <abbr title="vendor ID">VID</abbr>:<abbr title="product ID">PID</abbr> or by physical port (<code>usb_port_chain</code>, survives re-enumeration). It can also
+select by serial string, by the name a user gave the device (<code>user_label_eq</code>), by API (<code>implements_api</code>), or just "any
+WireWeaver device" (<code>.usb()</code>). The host reads all of these from <a aria-describedby="vz-card-term-string-descriptor-46613f" class="vz-ref vz-term" data-vz-card="vz-card-term-string-descriptor-46613f" href="/glossary/#term-string-descriptor">string descriptors</a>, so it doesn't have to
+open a device to know what it is.</p>
 <p><code>ww list</code> shows every connected device with its API (install the CLI with
 <code>cargo install --git https://github.com/vhrdtech/ww_tools ww</code>):</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>$ ww list
@@ -14393,7 +14394,7 @@ id, and <code>--plain</code> prints one line per device for scripts. See <a href
 filters, and <a href="../../advanced/ww_toml/">A project's <code>ww.toml</code></a> for keeping the selection. From code, <code>wire_weaver_client::list_usb_devices()</code> gives the same
 list.</p>
 <h2 id="device-side">Device side<a class="headerlink" href="#device-side" title="Permanent link">&para;</a></h2>
-<p><code>wire_weaver_usb_embassy</code> (in the <code>mcu/</code> workspace) puts the generated server on top of any
+<p><code>wire_weaver_usb_embassy</code> (in the <code>mcu/</code> workspace) puts the generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on top of any
 <a href="https://docs.rs/embassy-usb">embassy-usb</a> driver. <code>usb_init()</code> returns the USB device to run and the server, each
 runs in its own task:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">const</span><span class="w"> </span><span class="no">MAX_USB_PACKET_LEN</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">64</span><span class="p">;</span><span class="w"> </span><span class="c1">// 64 for Full Speed, 512 (Bulk) or 1024 (Interrupt) for High Speed</span>
@@ -14422,27 +14423,27 @@ runs in its own task:</p>
 </span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="n">spawner</span><span class="p">.</span><span class="nf">spawn</span><span class="p">(</span><span class="fm">unwrap!</span><span class="p">(</span><span class="nf">ww_server_task</span><span class="p">(</span><span class="n">server</span><span class="p">,</span><span class="w"> </span><span class="n">state</span><span class="p">)));</span><span class="w"> </span><span class="c1">// server.run(&amp;mut state).await</span>
 </span></code></pre></div>
 <p><code>examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</code> is the complete firmware, <code>examples/blinky</code> the host side.
-<code>server.run()</code> is the whole event loop; to wait on other things next to it (<abbr title="universal asynchronous receiver-transmitter">UART</abbr> data, timers), use
+<code>server.run()</code> is the whole <a aria-describedby="vz-card-term-event-loop-068271" class="vz-ref vz-term" data-vz-card="vz-card-term-event-loop-068271" href="/glossary/#term-event-loop">event loop</a>; to wait on other things next to it (<abbr title="universal asynchronous receiver-transmitter">UART</abbr> data, timers), use
 <code>server.wait()</code> / <code>server.handle()</code> in your own loop, see <a href="../../advanced/link_sessions/#how-the-device-runs-a-session">link layer</a>.</p>
-<p>A driver with endpoint kinds <code>usb_init()</code> doesn't name (e.g. embassy-stm32's double-buffered bulk endpoints on USB
-v4 parts) can use <code>usb_init_with_endpoints()</code> instead: same as <code>usb_init()</code>, with a closure allocating the OUT and
-IN endpoints.</p>
+<p>Some drivers have endpoint kinds that <code>usb_init()</code> doesn't name, such as embassy-stm32's double-buffered bulk
+endpoints on USB v4 parts. Such a driver uses <code>usb_init_with_endpoints()</code> instead. It works like <code>usb_init()</code> and
+takes a closure that allocates the endpoints of both directions.</p>
 <p><abbr title="vendor ID">VID</abbr>:<abbr title="product ID">PID</abbr> defaults to the shared test ID <code>0xc0de:0xcafe</code> seen above and can't be changed from the <code>config_mut</code>
 closure (embassy-usb keeps <code>Config::vendor_id</code>/<code>product_id</code> crate-private). Pass your own assigned <abbr title="vendor ID">VID</abbr>:<abbr title="product ID">PID</abbr> with
 <code>usb_init_with_ids()</code> / <code>usb_init_with_endpoints_with_ids()</code> instead, which take a <code>UsbIds { vid, pid }</code> argument
 right before the closure.</p>
-<p><code>UsbTimings</code> also sets the accumulation window the host and device batch messages in (1 ms for
-<code>fs_higher_speed()</code>): a request or reply waits for it at most, an urgent one (<code>.urgent()</code> on the host) not at all,
-see <a href="../../advanced/framer/#latency">latency and priority</a>.</p>
+<p><code>UsbTimings</code> also sets the accumulation window in which the host and device collect messages into one packet
+(1 ms for <code>fs_higher_speed()</code>). A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> or reply waits for it at most, and an urgent one (<code>.urgent()</code> on the
+host) not at all; see <a href="../../advanced/framer/#latency">latency and priority</a>.</p>
 <h2 id="supported-mcus">Supported MCUs<a class="headerlink" href="#supported-mcus" title="Permanent link">&para;</a></h2>
 <p>Any <abbr title="microcontroller unit">MCU</abbr> with an <code>embassy-usb</code> driver. Tested on STM32G0B1 (Full Speed), STM32H743 (Full Speed), STM32H725 with a
 <abbr title="UTMI+ Low Pin Interface">ULPI</abbr> <abbr title="physical-layer transceiver">PHY</abbr> (High Speed, 480 Mbit/s) and RP2350, see the <a href="../../examples/examples/">firmware examples</a>.</p>
 <h2 id="limitations-and-notes">Limitations and notes<a class="headerlink" href="#limitations-and-notes" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Endpoint addresses (<code>0x01</code>/<code>0x81</code>) and interface <code>0</code> are currently fixed.</li>
+<li>Endpoint addresses (<code>0x01</code>/<code>0x81</code>) and interface <code>0</code> can't be changed yet.</li>
 <li>Isochronous endpoints are not supported (nor needed).</li>
-<li>On Linux no udev rule is required for enumeration, but opening the device needs read/write access to
-  <code>/dev/bus/usb/...</code> — a rule granting that to your user is the usual setup.</li>
+<li>On Linux, enumeration needs no udev rule, but opening the device needs read/write access to <code>/dev/bus/usb/...</code>.
+  The usual setup is a rule that grants that access to your user.</li>
 </ul>
 <p>More: <a href="../../advanced/usb_inside/">how USB works inside</a> — device layout, identity strings, framing, transfer queues,
 reconnection.</p>
@@ -14453,6 +14454,7 @@ reconnection.</p>
 <li><a href="../../advanced/framer/">Framer</a> — packing and splitting messages</li>
 <li><a href="../overview/">Transport overview</a></li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-string-descriptor-46613f" role="tooltip"><strong>string descriptor</strong>: A short text of a USB device, such as its product name, serial number or API id, that the host reads without opening the device.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-event-loop-068271" role="tooltip"><strong>event loop</strong>: The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: <code>run()</code> of a device's server or the firmware's own loop, or the client's tasks on a host.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div></div>
 
 
 
@@ -14545,7 +14547,7 @@ reconnection.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

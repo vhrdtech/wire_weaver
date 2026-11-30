@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14377,7 +14377,7 @@
 
 <h1 id="ww_firmware_info">ww_firmware_info<a class="headerlink" href="#ww_firmware_info" title="Permanent link">&para;</a></h1>
 <p><code>ww_firmware_info</code> answers two questions about any device: <strong>which firmware is this</strong> (<code>FirmwareInfo</code>) and <strong>why did
-it last reset</strong> (<code>LastReset</code>). It is <code>no_std</code> by default; <code>std</code> adds the owned types and every architecture's fault
+it last reset</strong> (<code>LastReset</code>). It is <code>no_std</code> by default; <code>std</code> adds the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> types and every architecture's fault
 record.</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_firmware_info</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">default-features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;build-id&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;cortex-m&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
@@ -14407,15 +14407,16 @@ record.</p>
 <ul>
 <li><code>FIRMWARE</code> - name, <code>ww_version::Version</code>, git commit (20 bytes) and dirty flag, build time and profile. A host
   prints <code>b200_usb_io 0.5.0 (a1b2c3d-dirty, built 3 Oct 2026 18:20)</code> from it, as our CLIs print <code>--version</code>.</li>
-<li><code>BUILD_ID</code> - the <strong>GNU build id</strong> of the image. It is the firmware's identity: the linker hashes the linked output,
-  so it changes with every byte of code, unlike a git commit (dirty builds, two profiles of one commit) or a version.
+<li><code>BUILD_ID</code> - the <strong><abbr title="GNU's Not Unix">GNU</abbr> <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a></strong> of the image, which is the firmware's identity. The linker hashes the linked
+  output, so the build id changes with every byte of code. A git commit or a version does not: dirty builds and two
+  profiles of one commit share them.
   A host finds the firmware's <abbr title="Executable and Linkable Format">ELF</abbr> by it, which defmt logs, <code>cnt</code> counters and crash records need. Empty when the
   firmware did not keep the note.</li>
 <li><code>BUILD_RECORD</code> - the <code>bedrock_build_info</code> compact record as stored in flash (crate features, dependencies,
   compiler, target); the full one is in the <abbr title="Executable and Linkable Format">ELF</abbr> only. Optional: leave it out with <code>omit = ["firmware.BUILD_RECORD"]</code>.</li>
 </ul>
-<p>All three are <a href="../../api/properties/#const-items"><code>const</code> items</a>: they do not change while the firmware runs, a server
-provides them without handlers and a host reads each once per connection. <code>FIRMWARE</code> and <code>BUILD_RECORD</code> are Rust
+<p>All three are <a href="../../api/properties/#const-items"><code>const</code> items</a>: they do not change while the firmware runs. A
+<a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> provides them without <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a>, and a host reads each once per <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>. <code>FIRMWARE</code> and <code>BUILD_RECORD</code> are Rust
 consts, <code>BUILD_ID</code> is known at link time only, so it is a <code>fn</code> (<code>const_model = "BUILD_ID=fn"</code>); <code>ww api scaffold</code>
 prints the impl with the exact names.</p>
 <h3 id="producing-the-summary">Producing the summary<a class="headerlink" href="#producing-the-summary" title="Permanent link">&para;</a></h3>
@@ -14452,8 +14453,8 @@ rerun when <code>.git/HEAD</code> or <code>.git/index</code> changes. <code>firm
 </span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>  } &gt; FLASH
 </span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>} INSERT AFTER .rodata;
 </span></code></pre></div>
-<p>With the <code>build-id</code> feature, <code>ww_firmware_info::build_id()</code> returns the bytes of the note between the two symbols
-(<code>parse_build_id_note</code> does the parsing and is available everywhere, for hosts reading an <abbr title="Executable and Linkable Format">ELF</abbr>'s section).</p>
+<p>With the <code>build-id</code> feature, <code>ww_firmware_info::build_id()</code> returns the bytes of the note between the two symbols.
+<code>parse_build_id_note</code> does the parsing and is available everywhere, for hosts that read an <abbr title="Executable and Linkable Format">ELF</abbr>'s section.</p>
 <h2 id="lastreset"><code>LastReset</code><a class="headerlink" href="#lastreset" title="Permanent link">&para;</a></h2>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="sd">/// Why the device last reset and what the firmware saved before it, see [LastReset::last_reset].</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="sd">///</span>
@@ -14474,22 +14475,30 @@ rerun when <code>.git/HEAD</code> or <code>.git/index</code> changes. <code>firm
 </span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">clear</span><span class="p">();</span>
 </span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>ResetRecord</code> has the <code>cause</code> (<code>PowerOn</code>, <code>Brownout</code>, <code>Pin</code>, <code>Watchdog</code>, <code>Software</code>, <code>Lockup</code>, <code>Fault</code>, <code>Panic</code>,
-<code>Updated</code>, <code>Undetermined</code>), the <code>build_id</code> of the firmware that crashed (the record may be older than an update),
-<code>uptime</code> at the crash, the architecture's <code>fault</code> registers, up to 32 words of <code>stack</code> (at a fault the raw words
-from the stack pointer; at a panic of <code>bedrock_crash</code> firmware the return addresses found on the stack, innermost
-first, which <code>ww report</code> <a href="../device_contract/#crash-call-chain">turns into <code>file:line</code></a>), a <code>message</code> of up to 128
-bytes and <code>boots_since_crash</code> (0: the last reset was the crash; a crash kept across later normal resets shows a
-<code>cause</code> other than <code>Fault</code> / <code>Panic</code> and a count above 0). <code>boot_count</code> with the cause tells a reset loop from a single crash; <code>clear</code> forgets both once the host saved
-them. Capturing the record (a fault or panic handler writing into RAM that survives a reset) is firmware
-infrastructure; this trait only reports it.</p>
+<p><code>ResetRecord</code> holds:</p>
+<ul>
+<li><code>cause</code>: <code>PowerOn</code>, <code>Brownout</code>, <code>Pin</code>, <code>Watchdog</code>, <code>Software</code>, <code>Lockup</code>, <code>Fault</code>, <code>Panic</code>, <code>Updated</code> or
+  <code>Undetermined</code>;</li>
+<li>the <code>build_id</code> of the firmware that crashed, since the record may be older than an update;</li>
+<li>the <code>uptime</code> at the crash and the architecture's <code>fault</code> registers;</li>
+<li>up to 32 words of <code>stack</code>. At a fault these are the raw words from the stack pointer. At a panic of <code>bedrock_crash</code>
+  firmware they are the return addresses found on the stack, innermost first, which <code>ww report</code>
+  <a href="../device_contract/#crash-call-chain">turns into <code>file:line</code></a>;</li>
+<li>a <code>message</code> of up to 128 bytes;</li>
+<li><code>boots_since_crash</code>: 0 when the last reset was the crash.</li>
+</ul>
+<p>A crash kept across later normal resets shows a <code>cause</code> other than <code>Fault</code> / <code>Panic</code> and a <code>boots_since_crash</code> above
+0. <code>boot_count</code> together with the cause tells a reset loop from a single crash, and <code>clear</code> forgets both once the host
+saved them. Capturing the record is firmware infrastructure: a fault or panic handler writes it into RAM that
+survives a reset. This trait only reports it.</p>
 <p><code>Fault</code> has one variant per architecture behind a cargo feature: <code>CortexM(CortexMFault)</code> (<code>cortex-m</code>) and
 <code>RiscV(RiscVFault)</code> (<code>riscv</code>); <code>std</code> enables all. A variant keeps its number whether it is compiled in or not
-(see <a href="../../serdes/derive_reference/#cfg-on-enum-variants"><code>#[cfg]</code> on enum variants</a>), so firmware enables the one it needs and a
-host all of them. At least one must be enabled for <code>ResetRecord</code> to be usable.</p>
+(see <a href="../../serdes/derive_reference/#cfg-on-enum-variants"><code>#[cfg]</code> on enum variants</a>). Firmware therefore enables the
+one it needs, and a host enables all of them. At least one must be enabled for <code>ResetRecord</code> to be usable.</p>
 <h2 id="evolution">Evolution<a class="headerlink" href="#evolution" title="Permanent link">&para;</a></h2>
-<p>Everything is evolvable: <code>FirmwareSummary</code>, <code>ResetRecord</code> and the enums can grow with <code>#[default]</code> fields and new
+<p>Everything is <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>: <code>FirmwareSummary</code>, <code>ResetRecord</code> and the enums can grow with <code>#[default]</code> fields and new
 variants. Hosts print <code>Unknown</code> causes as numbers.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div></div>
 
 
 
@@ -14582,7 +14591,7 @@ variants. Hosts print <code>Unknown</code> causes as numbers.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

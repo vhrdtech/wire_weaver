@@ -7120,7 +7120,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12481,7 +12481,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14420,10 +14420,10 @@
 <h1 id="seriest-compressed-sequences"><code>Series&lt;T&gt;</code>: compressed sequences<a class="headerlink" href="#seriest-compressed-sequences" title="Permanent link">&para;</a></h1>
 <p><code>Series&lt;'i, T&gt;</code> is a list of <code>T</code> that is written column by column instead of item by item. Each leaf field of <code>T</code> is
 a column, and each column is compressed on its own. For samples that change slowly, such as sensor readings,
-counters and timestamps, the result is three to eight times smaller than a plain list. It stays evolvable, can be
+counters and timestamps, the result is three to eight times smaller than a plain list. It stays <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>, can be
 read without copying, and works without <code>std</code> and without an allocator.</p>
-<p>You use a <code>Series</code> where you would use a list: as a field, a property, a method argument or a stream item. A stream
-can also batch many samples into one <code>Series</code> for you, see <a href="../../advanced/batched_streams/">Batching</a>.</p>
+<p>You use a <code>Series</code> where you would use a list: as a field, a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> argument or a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item. A stream
+can also <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> many samples into one <code>Series</code> for you, see <a href="../../advanced/batched_streams/">Batching</a>.</p>
 <h2 id="a-list-of-numbers">A list of numbers<a class="headerlink" href="#a-list-of-numbers" title="Permanent link">&para;</a></h2>
 <p>A <code>Series</code> of plain numbers is one column. It starts with the item count and a header that names the codec. Each
 value then follows as a small step from the one before.</p>
@@ -14635,15 +14635,15 @@ rules.</p>
 <h2 id="reading-and-evolving">Reading and evolving<a class="headerlink" href="#reading-and-evolving" title="Permanent link">&para;</a></h2>
 <p>Reading checks every column in one pass without allocating. The result keeps only the item count and where the
 columns start, so a message with a <code>Series</code> stays small on a microcontroller's stack. <code>iter()</code> then finds the
-columns again without checking them a second time, and decodes one item at a time. Only a column before another is
-walked to find where the next starts, so a <code>Series</code> of one column decodes in two passes, the check and the items.</p>
+columns again without checking them a second time, and decodes one item at a time. Finding where a column starts
+walks only the columns before it. A <code>Series</code> of one column therefore decodes in two passes: the check and the items.</p>
 <p>Malformed data is always an error, never a panic. The count is capped at 65,535 items. A column can take no bits per item, so the
 count can't be checked against the bytes left.</p>
 <p>A <code>Series&lt;T&gt;</code> evolves as <code>T</code> does. A field that you append with <code>#[default = ..]</code> gets a column at the end. An older
 reader skips it, and a newer reader that reads older data fills it from the default.</p>
 <h2 id="reading-it-without-the-type">Reading it without the type<a class="headerlink" href="#reading-it-without-the-type" title="Permanent link">&para;</a></h2>
-<p>A <code>Series&lt;T&gt;</code> is in the introspection data, so clients without generated code read it too. <code>ww</code> and the dynamic
-client show a list of items. Python gives the items, or with <code>decode_columns</code> one array per leaf field:</p>
+<p>A <code>Series&lt;T&gt;</code> is in the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data, so <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> without generated code read it too. <code>ww</code> and the
+<a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> show a list of items. Python gives the items, or with <code>decode_columns</code> one array per leaf field:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">cols</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">readings</span><span class="o">.</span><span class="n">decode_columns</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">cols</span><span class="p">[</span><span class="s2">&quot;value&quot;</span><span class="p">]</span>               <span class="c1"># array([3298, 3299, ...], dtype=int32)</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">cols</span><span class="p">[</span><span class="s2">&quot;status&quot;</span><span class="p">]</span>              <span class="c1"># array([&#39;Idle&#39;, &#39;Busy&#39;, ...], dtype=object)</span>
@@ -14654,9 +14654,10 @@ the length of the bytes.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../series_sizes/">Sizes of series</a>: how small, and why.</li>
-<li><a href="../series_store/">Collecting items on a device</a>: the store that holds a batch until it is written.</li>
+<li><a href="../series_store/">Collecting items on a device</a>: the store that holds a <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> until it is written.</li>
 <li><a href="../series_cost/">What a series costs on a microcontroller</a>: instructions, cycles and flash.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div></div>
 
 
 
@@ -14749,7 +14750,7 @@ the length of the bytes.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

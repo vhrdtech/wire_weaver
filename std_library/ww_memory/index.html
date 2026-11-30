@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14303,8 +14303,8 @@ optionally watch addresses for changes. It is <code>no_std</code> by default and
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_memory</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
 </span></code></pre></div>
-<p>A card or flash read and written in whole blocks (geometry and erase units, a write lease, CRCs, bulk transfers) is a
-different contract: that is <a href="../ww_block/"><code>ww_block</code></a>.</p>
+<p>A card or a flash that a host reads and writes in whole blocks has a different contract. It has geometry and erase
+units, a write lease, CRCs and bulk transfers. That contract is <a href="../ww_block/"><code>ww_block</code></a>.</p>
 <h2 id="traits">Traits<a class="headerlink" href="#traits" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -14330,8 +14330,8 @@ different contract: that is <a href="../ww_block/"><code>ww_block</code></a>.</p
 </tr>
 </tbody>
 </table>
-<p>Both have the same items; every read, write and watch of a trait uses its one word type, and an address counts words
-of that type.</p>
+<p>Both traits have the same items. Every read, write and watch of a trait uses the trait's one word type, and an
+address counts words of that type.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// Memory or registers with 32-bit addresses and 32-bit words.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Memory32</span><span class="w"> </span><span class="p">{</span>
@@ -14379,21 +14379,22 @@ of that type.</p>
 </span><span id="__span-1-45"><a id="__codelineno-1-45" name="__codelineno-1-45" href="#__codelineno-1-45"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><code>read</code> / <code>read_many</code> - the word at <code>addr</code>, or <code>len</code> words from it. With <code>allow_side_effects</code> false, an address
-  whose read changes the device's state (a status register cleared on read) isn't read: <code>read</code> answers
-  <code>CommonError::Refused</code>, <code>read_many</code> skips it.</li>
+<li><code>read</code> / <code>read_many</code> - the word at <code>addr</code>, or <code>len</code> words from it. With <code>allow_side_effects</code> false, the device
+  doesn't read an address whose read changes its state, such as a status register cleared on read. <code>read</code> then
+  answers <code>CommonError::Refused</code>, and <code>read_many</code> skips the address.</li>
 <li><code>write</code> / <code>write_many</code> - the word at <code>addr</code>, or consecutive words from it; <code>CommonError::Refused</code> for a read-only
   address.</li>
 <li><code>watch</code>, <code>watching</code>, <code>changed</code> - the <a href="../../api/optional_items/">optional</a> group <code>watches</code>: start watching a word,
-  list the watched addresses, and a stream of <code>(address, new value)</code> changes. A device without it writes
+  list the watched addresses, and a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> of <code>(address, new value)</code> changes. A device without it writes
   <code>omit = ["mem.watches"]</code> (with its own path to the trait), and a host calling them gets <code>Unimplemented</code>.</li>
 <li><code>address_range</code> - the first and last valid address.</li>
 <li><code>access</code> - <code>Access::ReadOnly</code>, <code>WriteOnly</code>, <code>ReadWrite</code> or <code>Custom(Nibble)</code>.</li>
 </ul>
 <h2 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h2>
-<p><code>MemoryError</code> holds the crate's own variants, the <a href="../../api/errors/#common-errors">common errors</a> come beside it:
-<code>WrongAddress</code> (outside <code>address_range</code>, or a range running past its end) and <code>OutOfWatchSlots</code>. Each method lists
+<p><code>MemoryError</code> holds the crate's own variants: <code>WrongAddress</code> (outside <code>address_range</code>, or a range running past its
+end) and <code>OutOfWatchSlots</code>. The <a href="../../api/errors/#common-errors">common errors</a> come beside it. Each <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> lists
 the variants it returns with <code>#[errors(..)]</code>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
 
 
 
@@ -14486,7 +14487,7 @@ the variants it returns with <code>#[errors(..)]</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

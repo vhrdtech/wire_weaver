@@ -30,7 +30,7 @@
     
     
       
-        <title>ww config, ww elf, ww settings and ww udev - WireWeaver</title>
+        <title>ww config, ww elf, ww settings, ww udev - WireWeaver</title>
       
     
     
@@ -127,7 +127,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              ww config, ww elf, ww settings and ww udev
+              ww config, ww elf, ww settings, ww udev
             
           </span>
         </div>
@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12337,7 +12337,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -12354,7 +12354,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14315,7 +14315,7 @@
   
 
 
-<h1 id="ww-config-ww-elf-ww-settings-and-ww-udev"><code>ww config</code>, <code>ww elf</code>, <code>ww settings</code> and <code>ww udev</code><a class="headerlink" href="#ww-config-ww-elf-ww-settings-and-ww-udev" title="Permanent link">&para;</a></h1>
+<h1 id="ww-config-ww-elf-ww-settings-ww-udev"><code>ww config</code>, <code>ww elf</code>, <code>ww settings</code>, <code>ww udev</code><a class="headerlink" href="#ww-config-ww-elf-ww-settings-ww-udev" title="Permanent link">&para;</a></h1>
 <p>These commands need no device. They work on files of the host, or print what the host needs.</p>
 <h2 id="ww-config"><code>ww config</code><a class="headerlink" href="#ww-config" title="Permanent link">&para;</a></h2>
 <p><code>ww config</code> manages the <a href="../../../advanced/ww_toml/">project config file</a>, <code>ww.toml</code>:</p>
@@ -14323,9 +14323,9 @@
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>ww<span class="w"> </span>config<span class="w"> </span>show<span class="w">                                         </span><span class="c1"># resolved selection and where each setting comes from</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>ww<span class="w"> </span>config<span class="w"> </span><span class="nb">unset</span><span class="w"> </span>serial<span class="w">                                 </span><span class="c1"># remove settings from ww.toml</span>
 </span></code></pre></div>
-<p><code>ww config save</code> writes into the <code>--config</code> file if given, otherwise into the <code>ww.toml</code> found in the current directory
-or its closest parent, otherwise it creates <code>ww.toml</code> in the current directory. Only flags from the command line are
-saved, never environment variables, so a <code>WW_*</code> variable that a shell profile exports does not end up in project files.</p>
+<p><code>ww config save</code> writes into the <code>--config</code> file if you give one. Otherwise it writes into the <code>ww.toml</code> of the current
+directory or its closest parent, or creates <code>ww.toml</code> in the current directory. It saves only flags from the command
+line, never environment variables. A <code>WW_*</code> variable that a shell profile exports does not end up in project files.</p>
 <div class="language-text highlight"><span class="filename">ww config save --help</span><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>Save device selection flags given on the command line into ww.toml
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>Saves into --config file if given, otherwise into ww.toml found in the current directory or its closest parent,
@@ -14409,14 +14409,14 @@ saved, never environment variables, so a <code>WW_*</code> variable that a shell
 </span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
 <h2 id="ww-elf"><code>ww elf</code><a class="headerlink" href="#ww-elf" title="Permanent link">&para;</a></h2>
-<p><code>ww elf</code> keeps the <abbr title="Executable and Linkable Format">ELF</abbr> directory, <code>~/.cache/ww/elf</code> or the ones in <code>WW_ELF_PATH</code>, where firmware <abbr title="Executable and Linkable Format">ELF</abbr> files are found by
-build id for <code>ww counters</code>, <code>ww report</code> and <code>cnt</code>.</p>
+<p><code>ww elf</code> keeps the <abbr title="Executable and Linkable Format">ELF</abbr> directory, <code>~/.cache/ww/elf</code> or the ones in <code>WW_ELF_PATH</code>. There, <code>ww counters</code>, <code>ww report</code>
+and <code>cnt</code> find firmware <abbr title="Executable and Linkable Format">ELF</abbr> files by <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a>.</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>ww<span class="w"> </span>elf<span class="w"> </span>add<span class="w"> </span>usb_io_fw-0.5.0-elf.tar.zst<span class="w">   </span><span class="c1"># every ELF of a release, stored as &lt;build id&gt;.elf</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>ww<span class="w"> </span>elf<span class="w"> </span>add<span class="w"> </span>target/release/usb_io_fw<span class="w">      </span><span class="c1"># one ELF</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>ww<span class="w"> </span>elf<span class="w"> </span>id<span class="w"> </span>target/release/usb_io_fw<span class="w">       </span><span class="c1"># its build id, and whether it is in the directory</span>
 </span></code></pre></div>
-<p>A file without a build id is listed as skipped. The <a href="../../../std_library/device_contract/#the-release-archive">release
-archive</a> says how such an archive is built.</p>
+<p>The command lists a file without a build id as skipped. The <a href="../../../std_library/device_contract/#the-release-archive">release
+archive</a> says how to build such an archive.</p>
 <div class="language-text highlight"><span class="filename">ww elf add --help</span><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>Add ELFs to the ELF directory (~/.cache/ww/elf), stored by build id: single ELFs, or a firmware release&#39;s ELF archive
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>(`&lt;firmware&gt;-&lt;version&gt;-elf.tar.zst`, or .tar)
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
@@ -14457,8 +14457,8 @@ archive</a> says how such an archive is built.</p>
 </span></code></pre></div>
 <h2 id="ww-settings"><code>ww settings</code><a class="headerlink" href="#ww-settings" title="Permanent link">&para;</a></h2>
 <p><code>ww settings dump</code> decodes a flash dump of a <code>ww_settings::Store</code>. It needs no device, only the raw bytes of the store's
-range of flash, read off the chip, from a <code>.bin</code> file or a dump of a debug probe. The word size and page size are not in
-the dump, so you give them on the command line. Shell completion suggests the sizes that <code>Store</code> supports, with an
+range of flash, read off the chip. They come from a <code>.bin</code> file or a dump of a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>. The word size and page
+size are not in the dump, so you give them on the command line. Shell completion suggests the sizes that <code>Store</code> supports, with an
 example chip for each.</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">settings</span> <span class="nt">dump</span> settings.bin <span class="na">--word-size</span> 8 <span class="na">--page-size</span> 2048 <span class="na">--base</span> 0x08078000
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="m">2</span> pages, word <span class="m">8</span> bytes, page <span class="m">2048</span> bytes, base <span class="mh">0x08078000</span>
@@ -14477,11 +14477,11 @@ example chip for each.</p>
 </span><span id="__span-9-15"><a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a>  key <span class="m">0</span> @ <span class="mh">0x08078b40</span> (page <span class="m">1</span>), seq <span class="m">40</span>, <span class="m">30</span> bytes: <span class="m">27272727</span>...
 </span><span id="__span-9-16"><a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a>  key <span class="m">1</span> @ <span class="mh">0x08078b70</span> (page <span class="m">1</span>), seq <span class="m">40</span>, <span class="m">10</span> bytes: <span class="mh">d8d8d8d8</span>...
 </span></code></pre></div>
-<p>Every item slot is shown, valid or not: <code>cut</code> is a write that a power loss interrupted, and <code>garbage</code> is neither a valid
-item nor erased. Slots of a page whose header is itself invalid are shown too, although the <code>Store</code> of a device never
-looks at them. The section <code>current record per key</code> is cross-checked against a real <code>Store</code> run over the same bytes, so
-it is exactly what the device would read. A mismatch is a bug in the decoder, not a sign of a bad dump, and is reported
-as an error. <code>--format json</code> gives the same information as JSON.</p>
+<p>The command shows every item slot, valid or not: <code>cut</code> is a write that a power loss interrupted, and <code>garbage</code> is
+neither a valid item nor erased. It also shows the slots of a page whose header is itself invalid, although the <code>Store</code>
+of a device never looks at them. The command checks the section <code>current record per key</code> against a real <code>Store</code> run
+over the same bytes, so it is exactly what the device would read. A mismatch is a bug in the decoder, not a sign of a
+bad dump, and the command reports it as an error. <code>--format json</code> gives the same information as JSON.</p>
 <div class="language-text highlight"><span class="filename">ww settings dump --help</span><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>Decode a ww_settings::Store flash dump: pages, every item (valid, cut or garbage) and the current record of each key,
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>cross-checked against a real Store over the same bytes
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
@@ -14535,27 +14535,24 @@ as an error. <code>--format json</code> gives the same information as JSON.</p>
 </span><span id="__span-11-12"><a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a>  -V, --version  Print version
 </span></code></pre></div>
 <h2 id="ww-udev"><code>ww udev</code><a class="headerlink" href="#ww-udev" title="Permanent link">&para;</a></h2>
-<p><code>ww udev</code> is meant to print a udev rule that gives your user access to WireWeaver USB devices, on Linux only. It is not
-implemented yet (TOOL-37): the command stops with an error that says so, whatever its help text promises. Until then,
+<p><code>ww udev</code> is to print a udev rule that gives your user access to WireWeaver USB devices, on Linux only. Nobody has
+written it yet (TOOL-37): the command stops with an error that says so. Until then,
 write the rule by hand, as <a href="../../../transport/usb/">USB</a> shows.</p>
-<div class="language-text highlight"><span class="filename">ww udev --help</span><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>Print udev rule to the stdout, run &#39;ww udev --help&#39; for more information
+<div class="language-text highlight"><span class="filename">ww udev --help</span><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>Print a udev rule that gives your user access to WireWeaver USB devices, on Linux.
 </span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
-</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>Create udev rule:
-</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>ww udev | sudo tee /etc/udev/rules.d/70-ww_device.rules
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>Not implemented yet (TOOL-37): the command stops with an error. Write the rule by hand,
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>as the USB page of the book shows.
 </span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>
-</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>Reload rules and trigger:
-</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>sudo udevadm control --reload-rules
-</span><span id="__span-12-8"><a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a>sudo udevadm trigger
-</span><span id="__span-12-9"><a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a>
-</span><span id="__span-12-10"><a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a>Usage: ww udev
+</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>Usage: ww udev
+</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>
+</span><span id="__span-12-8"><a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a>Options:
+</span><span id="__span-12-9"><a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a>  -h, --help
+</span><span id="__span-12-10"><a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a>          Print help (see a summary with &#39;-h&#39;)
 </span><span id="__span-12-11"><a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a>
-</span><span id="__span-12-12"><a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a>Options:
-</span><span id="__span-12-13"><a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a>  -h, --help
-</span><span id="__span-12-14"><a id="__codelineno-12-14" name="__codelineno-12-14" href="#__codelineno-12-14"></a>          Print help (see a summary with &#39;-h&#39;)
-</span><span id="__span-12-15"><a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a>
-</span><span id="__span-12-16"><a id="__codelineno-12-16" name="__codelineno-12-16" href="#__codelineno-12-16"></a>  -V, --version
-</span><span id="__span-12-17"><a id="__codelineno-12-17" name="__codelineno-12-17" href="#__codelineno-12-17"></a>          Print version
+</span><span id="__span-12-12"><a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a>  -V, --version
+</span><span id="__span-12-13"><a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a>          Print version
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
 
 
 
@@ -14648,7 +14645,7 @@ write the rule by hand, as <a href="../../../transport/usb/">USB</a> shows.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

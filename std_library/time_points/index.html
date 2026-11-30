@@ -6994,7 +6994,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12424,7 +12424,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14320,9 +14320,9 @@
 
 
 <h1 id="time-points-on-the-device">Time points on the device<a class="headerlink" href="#time-points-on-the-device" title="Permanent link">&para;</a></h1>
-<p>A stream item's time is a point on the device's clock, and the clock wraps. This page picks the type and shows the device side. The host side is <a href="../time_unwrapping/">the full time</a>.</p>
+<p>A <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item's time is a <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">point</a> on the device's clock, and the clock wraps. This page picks the type and shows the device side. The host side is <a href="../time_unwrapping/">the full time</a>.</p>
 <h2 id="which-time-point">Which time point<a class="headerlink" href="#which-time-point" title="Permanent link">&para;</a></h2>
-<p><code>Tm</code> is any <code>TimePoint</code>: a <code>Point&lt;O, Fixed&lt;Second, P, T&gt;&gt;</code> of a linear origin in seconds, in integer steps <code>P</code> stored in an integer <code>T</code>, without bounds. The type fixes the step and the storage, per stream.</p>
+<p><code>Tm</code> is any <code>TimePoint</code>: a <code>Point&lt;O, Fixed&lt;Second, P, T&gt;&gt;</code> of a linear <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a> in seconds, in integer <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">steps</a> <code>P</code> stored in an integer <code>T</code>, without <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a>. The type fixes the step and the storage, per <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>.</p>
 <p>Pick the one that holds the longest silence between two items of a stream, at the device's resolution:</p>
 <table>
 <thead>
@@ -14360,7 +14360,7 @@
 </tr>
 </tbody>
 </table>
-<p>A device that keeps a known time scale sends it the same way: <code>UnixMicros&lt;u64&gt;</code> for one that keeps <abbr title="Coordinated Universal Time">UTC</abbr>. A device whose resolution changes at run time picks one <code>Tm</code> fine and wide enough for all of it. A fixed <code>u32</code> column in a <code>Series</code> costs less than a per-item prefix and number tag did.</p>
+<p>A device that keeps a known time scale sends it the same way: <code>UnixMicros&lt;u64&gt;</code> for one that keeps <abbr title="Coordinated Universal Time">UTC</abbr>. A device whose resolution changes at run time picks one <code>Tm</code> fine and wide enough for all of it. A <code>u32</code> column in a <code>Series</code> costs less than a <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> and a number tag on every item.</p>
 <p>A batched stream picks its <code>Tm</code> with <a href="../../advanced/batched_streams/"><code>batched(time = ..)</code></a>.</p>
 <h2 id="steps-on-the-device">Steps on the device<a class="headerlink" href="#steps-on-the-device" title="Permanent link">&para;</a></h2>
 <p>On the device only the wrapping operations of <code>TimePoint</code> are used:</p>
@@ -14386,7 +14386,7 @@
 </tr>
 </tbody>
 </table>
-<p><code>dt</code> is a <code>TimeStep&lt;Tm&gt;</code>: <code>Fixed&lt;Second, Micro, u32&gt;</code> for the default. A plain <code>+</code> of a <code>u32</code> point panics in a debug build once the clock wraps.</p>
+<p><code>dt</code> is a <code>TimeStep&lt;Tm&gt;</code>: <code>Fixed&lt;Second, Micro, u32&gt;</code> for the default. A plain <code>+</code> of a <code>u32</code> <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">point</a> panics in a debug build once the clock wraps.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="nc">TimePoint</span><span class="p">,</span><span class="w"> </span><span class="nc">TimeStep</span><span class="p">,</span><span class="w"> </span><span class="n">origins</span><span class="p">::</span><span class="nc">DeviceMicros</span><span class="p">};</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">t0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">DeviceMicros</span><span class="p">::</span><span class="nf">from_raw</span><span class="p">(</span><span class="mi">4_294_967_000</span><span class="k">u32</span><span class="p">);</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">dt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">TimeStep</span><span class="p">::</span><span class="o">&lt;</span><span class="nc">DeviceMicros</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">40</span><span class="p">);</span>
@@ -14395,6 +14395,7 @@
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">times</span><span class="p">[</span><span class="mi">8</span><span class="p">].</span><span class="nf">raw</span><span class="p">(),</span><span class="w"> </span><span class="mi">24</span><span class="p">);</span>
 </span></code></pre></div>
 <p>The test takes 32 samples 40 µs apart, the first at 4 294 967 000 µs. The ninth lands at 24 µs, past 2³² µs.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-point-7a3a56" role="tooltip"><strong>point</strong>: A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point.</div><div class="vz-card vz-card-term" id="vz-card-term-origin-e7010c" role="tooltip"><strong>origin</strong>: The place on a scale where a point counts zero, such as <code>Celsius</code> at 273.15 K; it exists only in the type.</div><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div></div>
 
 
 
@@ -14487,7 +14488,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

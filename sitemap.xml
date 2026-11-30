@@ -295,9 +295,6 @@
         <loc>https://ww.vhrd.tech/articles/units_budget/</loc>
       </url>
       <url>
-        <loc>https://ww.vhrd.tech/assets/src/</loc>
-      </url>
-      <url>
         <loc>https://ww.vhrd.tech/basic/</loc>
       </url>
       <url>
@@ -452,45 +449,6 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/examples/wire_sizes/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/motor_demo/budget/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/motor_demo/measured/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/motor_demo/overhead/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/protocol/clock_now_requests/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/sensor_packet/messages/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/sensor_packet/types_bits/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/sensor_packet/types_numbers/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/sensor_packet/types_option/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/sensor_packet/types_text/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/sensor_packet/types_tuples/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/sensor_packet/types_varint/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/thermometer/rate_bits/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/generated/thermometer/u16_bits/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/glossary/</loc>

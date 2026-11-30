@@ -1847,6 +1847,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7083,7 +7094,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12432,7 +12443,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14154,6 +14165,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14287,10 +14309,10 @@
 
 
 <h1 id="common-errors-in-an-api">Common errors in an API<a class="headerlink" href="#common-errors-in-an-api" title="Permanent link">&para;</a></h1>
-<p>A handler returns a common error beside its API's own error, and the generated client gives both back to the host. This page shows the declaration, the handler on the device and the call on the host. The list of common errors is on <a href="../ww_error/">Common errors</a>.</p>
+<p>A <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> returns a common error beside its API's own error, and the generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> gives both back to the host. This page shows the declaration, the handler on the device and the call on the host. The list of <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> is on <a href="../ww_error/">Common errors</a>.</p>
 <h2 id="declaring-the-apis-own-errors">Declaring the API's own errors<a class="headerlink" href="#declaring-the-apis-own-errors" title="Permanent link">&para;</a></h2>
 <p>An API's error enum holds only what a tool or a caller should act on specifically (<code>Nack</code>, <code>UnsupportedSpeed</code> with
-the range). The common errors need no variant, and an item that can only fail with a common error needs no <code>Result</code>:</p>
+the range). The <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> need no variant, and an item that can only fail with a common error needs no <code>Result</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">#[ww_trait]</span>
@@ -14310,10 +14332,10 @@ the range). The common errors need no variant, and an item that can only fail wi
 </span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="n">ww_api</span><span class="p">::</span><span class="fm">api_error!</span><span class="p">(</span><span class="nc">SensorError</span><span class="p">);</span>
 </span></code></pre></div>
 <p><code>api_error!</code> gives <code>wire_weaver::Error&lt;'_, SensorError&gt;</code> a <code>From&lt;SensorError&gt;</code>, one line per error enum (and one for
-its <code>Owned</code> type where the crate makes one, under <code>#[cfg(feature = "std")]</code>). A method declared <code>-&gt; Result&lt;T,
+its <code>Owned</code> type where the crate makes one, under <code>#[cfg(feature = "std")]</code>). A <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> declared <code>-&gt; Result&lt;T,
 CommonError&gt;</code> is refused when the trait is parsed: the common errors come with every item already.</p>
 <h2 id="device-side">Device side<a class="headerlink" href="#device-side" title="Permanent link">&para;</a></h2>
-<p>A handler of a method returning <code>Result&lt;T, E&gt;</code> returns <code>Result&lt;T, wire_weaver::Error&lt;'_, E&gt;&gt;</code>:
+<p>A <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> of a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> returning <code>Result&lt;T, E&gt;</code> returns <code>Result&lt;T, wire_weaver::Error&lt;'_, E&gt;&gt;</code>:
 <code>Error::Common(CommonError)</code> or <code>Error::Api(E)</code>, and <code>?</code> takes both. A handler of a method without a <code>Result</code> returns
 <code>T</code>, or <code>Result&lt;T, CommonError&lt;'_&gt;&gt;</code> when it can refuse:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">claim</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -14342,26 +14364,29 @@ CommonError&gt;</code> is refused when the trait is parsed: the common errors co
 </span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="w">    </span><span class="nc">Ready</span><span class="p">(</span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">reading</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="nc">CommonError</span><span class="p">::</span><span class="nc">Busy</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(())</span><span class="w"> </span><span class="p">})</span>
 </span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Properties follow the same rule: <code>GetResult&lt;T, wire_weaver::Error&lt;'_, E&gt;&gt;</code> and <code>SetResult&lt;wire_weaver::Error&lt;'_,
+<p><a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">Properties</a> follow the same rule: <code>GetResult&lt;T, wire_weaver::Error&lt;'_, E&gt;&gt;</code> and <code>SetResult&lt;wire_weaver::Error&lt;'_,
 E&gt;&gt;</code> with an error type, <code>GetResult&lt;T, CommonError&lt;'_&gt;&gt;</code> and <code>SetResult&lt;CommonError&lt;'_&gt;&gt;</code> without one. A deferred
 method answers with <code>&lt;method&gt;_send_return(out, reply_to, output)</code>, where <code>output</code> is the same <code>Result</code>. <code>ww api
 scaffold</code> prints the signatures.</p>
-<p>On the wire the API's own error is still the <code>Err</code> of the method's <code>Result</code> in the value; a common error is an error
-event of the protocol (<code>ww_client_server::ErrorKind::Common</code>) at the item's handler site, the same event for a
-method, a property, a stream function or a refused claim at the hub. The handler's <code>Ok</code> costs nothing new: the
+<p>On the wire the API's own error is still the <code>Err</code> of the method's <code>Result</code> in the value. A <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a> is an
+error <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> of the protocol (<code>ww_client_server::ErrorKind::Common</code>) at the item's handler site. It is the same
+event for a method, a property, a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> function or a refused <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> at the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>. The handler's <code>Ok</code> costs nothing new: the
 reply is written through the same path as before.</p>
 <h2 id="host-side">Host side<a class="headerlink" href="#host-side" title="Permanent link">&para;</a></h2>
-<p>The generated client answers a method <code>-&gt; Result&lt;T, E&gt;</code> with <code>Result&lt;T, CallError&lt;E&gt;&gt;</code>: <code>CallError::Device(E)</code> for
-the API's own error, <code>CallError::Common(CommonErrorOwned)</code> for a common one, and <code>common()</code> on both call error types
-gives the common error without a match:</p>
+<p>The generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> answers a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> <code>-&gt; Result&lt;T, E&gt;</code> with <code>Result&lt;T, CallError&lt;E&gt;&gt;</code>. It returns
+<code>CallError::Device(E)</code> for the API's own error and <code>CallError::Common(CommonErrorOwned)</code> for a common one. <code>common()</code>
+on both call error types gives the <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a> without a match:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">is_retryable</span><span class="o">&lt;</span><span class="nc">E</span><span class="o">&gt;</span><span class="p">(</span><span class="n">e</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">CallError</span><span class="o">&lt;</span><span class="nc">E</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="fm">matches!</span><span class="p">(</span><span class="n">e</span><span class="p">.</span><span class="nf">common</span><span class="p">(),</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="nc">CommonErrorOwned</span><span class="p">::</span><span class="nc">Busy</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nc">CommonErrorOwned</span><span class="p">::</span><span class="nc">Timeout</span><span class="p">))</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>A method without a <code>Result</code> answers <code>Result&lt;T, wire_weaver_client::Error&gt;</code>, and <code>Error::common()</code> holds the common
-error the device refused with. The dynamic client, Python and <code>ww</code> read the same event, no crate's definition needed.</p>
-<p><code>tests/common_error</code> runs these through a generated server, the generated client and the dynamic client;
-<code>wire_weaver_py</code>'s <code>test_errors.py</code> reads them from Python through the hub.</p>
+error the device refused with. The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>, Python and <code>ww</code> read the same <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>, no crate's definition needed.</p>
+<p><code>tests/common_error</code> runs these through a generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>, the generated client and the dynamic client;
+<code>wire_weaver_py</code>'s <code>test_errors.py</code> reads them from Python through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<p><a href="../../basic/effects/">What a call does</a> marks what each item of an API does to the device.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div></div>
 
 
 
@@ -14454,7 +14479,7 @@ error the device refused with. The dynamic client, Python and <code>ww</code> re
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

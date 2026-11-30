@@ -7065,7 +7065,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12426,7 +12426,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14311,13 +14311,13 @@
 
 <h1 id="recursive-types">Recursive types<a class="headerlink" href="#recursive-types" title="Permanent link">&para;</a></h1>
 <p>A type that contains itself, such as a tree or an expression, needs an indirection. <code>RefBox&lt;'i, T&gt;</code> gives it without
-an allocator. A value that was read from a buffer points into it and is decoded when you call <code>read()</code>. The owned
+an allocator. A value that was read from a buffer points into it and is decoded when you call <code>read()</code>. The <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a>
 counterpart is a <code>Box&lt;T&gt;</code>.</p>
 <p>On the wire, a <code>RefBox</code> is the value plus its size, so a reader can jump over it. <a href="../../serdes/showcase_borrow/#types-that-contain-themselves">Borrowing and patching</a>
 shows the bytes.</p>
 <h2 id="in-an-api">In an API<a class="headerlink" href="#in-an-api" title="Permanent link">&para;</a></h2>
-<p>Recursive types work everywhere in an API: as arguments, return values, properties and stream items. The dynamic
-client, <code>ww</code> and Python read them too.</p>
+<p>Recursive types work everywhere in an API: as arguments, return values, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> and <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> items. The
+<a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>, <code>ww</code> and Python read them too.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[effect(edit)]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Recursive</span><span class="w"> </span><span class="p">{</span>
@@ -14362,15 +14362,18 @@ through a <code>RefBox</code> or a list.</p>
 <li>A type with parameters can't be part of a cycle. <code>struct List&lt;T&gt; { next: Option&lt;RefBox&lt;'i, List&lt;T&gt;&gt;&gt; }</code> is an
   error. A type without parameters can use itself as an argument, such as <code>children: RefVec&lt;'i, Timed&lt;Tree&lt;'i&gt;&gt;&gt;</code>.</li>
 <li>A value is as deep as its bytes say, and decoding is bounded. The reader stops at
-  <a href="../../serdes/wire_format/#nesting-depth">its depth limit</a>, and the dynamic client at about 70 levels. A malformed or
+  <a href="../../serdes/wire_format/#nesting-depth">its depth limit</a>, and the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> at about 70 levels. A malformed or
   hostile value is an error, not a stack overflow on a host.</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Recursive types in firmware</p>
-<p>Generated server code reads arguments with a limit of 128 levels, which the stack of a small microcontroller may
-not hold. A host can send a value that deep. Until the server takes a lower limit, keep recursive types out of the
-arguments of methods and properties that a device serves, or give its task a stack for 128 levels.</p>
+<p>Generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> code reads arguments with a limit of 128 levels, which the stack of a small microcontroller may
+not hold. A host can send a value that deep. Keep recursive types out of the arguments of <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a> and
+<a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> that a device serves, or give its task a stack for 128 levels.</p>
 </div>
+<p>The types so far live in the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>. The next page, <a href="../types_from_crates/">Types from other crates</a>, takes
+them from other modules and crates.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
 
 
 
@@ -14463,7 +14466,7 @@ arguments of methods and properties that a device serves, or give its task a sta
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

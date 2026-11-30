@@ -6413,6 +6413,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7076,7 +7087,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12437,7 +12448,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14159,6 +14170,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14343,9 +14365,10 @@
 
 
 <h1 id="who-calls-through-a-slot">Who calls through a slot<a class="headerlink" href="#who-calls-through-a-slot" title="Permanent link">&para;</a></h1>
-<p>A call through a slot passes two servers, so it is checked twice. The front's authorization hook sees it before it is sent on, and the backend's hook sees it before it runs. Each side decides with what it knows: the front knows its client, the backend knows its own items. This page shows what each hook sees, and how the backend learns which client of the front called. The hook itself is explained in <a href="../service_access/">Who may call</a>.</p>
+<p>A call through a slot passes two <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">servers</a>, so two hooks check it. The front's <a aria-describedby="vz-card-term-authorization-hook-8bd839" class="vz-ref vz-term" data-vz-card="vz-card-term-authorization-hook-8bd839" href="/glossary/#term-authorization-hook">authorization hook</a> sees it before the front sends it on, and the <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a>'s hook sees it before it runs. The front is the server with the slot. Each side decides with what it knows: the front knows its <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, the backend knows its own items.</p>
+<p>This page shows what each hook sees, and how the backend learns which client of the front called. <a href="../service_access/">Who may call</a> explains the hook itself.</p>
 <h2 id="the-fronts-hook">The front's hook<a class="headerlink" href="#the-fronts-hook" title="Permanent link">&para;</a></h2>
-<p>The front's hook sees the whole path of a request, also below the slot. The steps after the slot's <code>api</code> are the mounted API's items, with the <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a> its backend declares, taken from the API learned when the backend came up. A slot's API is learned before its presence turns <code>Up</code>, so a hook never sees a request into an <code>Up</code> slot without them.</p>
+<p>The front's hook sees the whole path of a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>, also below the slot. The steps after the slot's <code>api</code> are the <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mounted</a> API's items, with the <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a> its <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a> declares. The front takes them from the API it learned when the backend came up. It learns a slot's API before the slot's presence turns <code>Up</code>, so a hook never sees a request into an <code>Up</code> slot without them.</p>
 <p>The media box refuses everything destructive, in its own items and in its slots alike:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Who may do what through the box: nothing destructive, also in the slots, judged by the effects their backends</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">/// declare.</span>
@@ -14358,16 +14381,17 @@
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="p">})</span>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>Resource::mount</code> says that a request goes into a slot. Its <code>api_path</code> is the path of the slot's <code>api</code>, and its <code>api</code> the learned API. When none could be learned, because the backend turned introspection off or its data is longer than 4 MiB, <code>api</code> is <code>None</code> and so are the items. Nothing is known of what such a request does, so <code>effects()</code> is empty. A stricter policy refuses it with one more check, <code>resource.mount.is_some_and(|m| m.api.is_none())</code>. That check also refuses every request into an empty slot, with <code>Denied</code> instead of <code>Unavailable</code>.</p>
+<p><code>Resource::mount</code> says that a request goes into a slot. Its <code>api_path</code> is the path of the slot's <code>api</code>, and its <code>api</code> the learned API. The front may fail to learn an API, because the backend turned <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> off or its data is longer than 4 MiB. <code>api</code> is then <code>None</code>, and so are the items. The front knows nothing of what such a request does, so <code>effects()</code> is empty.</p>
+<p>A stricter policy refuses such a request with one more check, <code>resource.mount.is_some_and(|m| m.api.is_none())</code>. That check also refuses every request into an empty slot, with <code>Denied</code> instead of <code>Unavailable</code>.</p>
 <p>The front trusts the backend's word on its effects. A hostile backend can misstate them, and the front's hook then judges its calls by the wrong effects. It still reaches nothing of the front's own tree, since every path it sends gets the slot's path in front.</p>
 <h2 id="the-backend-learns-who-called">The backend learns who called<a class="headerlink" href="#the-backend-learns-who-called" title="Permanent link">&para;</a></h2>
-<p>The backend sees a connection from the front, not from the client. To let the backend decide by the client, the forwarder names the client in each request's context, in <code>RequestContext::forwarded_for</code>. It names the peer that the front's transport saw (<code>cx.call().peer</code>: a unix user, a key, an address, or <code>Unknown</code>), and replaces whatever the client put there. A call from the front's own process names nobody.</p>
-<p>The backend takes that word only from a peer it trusts to forward. The hub's socket lets in only its own user, and the box runs as that user, so the hub trusts every unix peer:</p>
+<p>The <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a> sees a <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> from the front, not from the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>. To let the backend decide by the client, the <a aria-describedby="vz-card-term-forwarder-593d78" class="vz-ref vz-term" data-vz-card="vz-card-term-forwarder-593d78" href="/glossary/#term-forwarder">forwarder</a> names the client in each <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>'s context, in <code>RequestContext::forwarded_for</code>. It names the <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> that the front's <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> saw, <code>cx.call().peer</code>: a unix user, a key, an address, or <code>Unknown</code>. It replaces whatever the client put there. A call from the front's own process names nobody.</p>
+<p>The backend takes that word only from a peer it trusts to forward. The home hub's socket lets in only its own user, and the box runs as that user. The home hub therefore trusts every unix peer:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// the socket lets in only this user, and the box runs as this user: it may say whom it forwards for</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nc">Server</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">TokioClock</span><span class="p">::</span><span class="nf">new</span><span class="p">()).</span><span class="nf">trust_forwarders</span><span class="p">(</span><span class="o">|</span><span class="n">peer</span><span class="o">|</span><span class="w"> </span><span class="fm">matches!</span><span class="p">(</span><span class="n">peer</span><span class="p">,</span><span class="w"> </span><span class="nc">Peer</span><span class="p">::</span><span class="nc">Unix</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}));</span>
 </span></code></pre></div>
-<p>Then the hub's handlers and its own hook see the front's client as <code>cx.call().peer</code>, with <code>cx.call().forwarded</code> set. The connection's peer, <code>Connection::peer</code>, stays the forwarder. Without <code>trust_forwarders</code>, or from any other peer, the name is ignored and the request is the forwarder's own. A trusted forwarder's request whose context doesn't decode belongs to <code>Unknown</code>, never to the forwarder.</p>
+<p>Then the hub's <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> and its own hook see the front's client as <code>cx.call().peer</code>, with <code>cx.call().forwarded</code> set. The connection's peer, <code>Connection::peer</code>, stays the forwarder. Without <code>trust_forwarders</code>, or from any other peer, the backend ignores the name, and the request is the forwarder's own. A trusted forwarder's request whose context doesn't decode belongs to <code>Unknown</code>, never to the forwarder.</p>
 <p>A trusted peer may name any client for any request, so trust only the forwarder.</p>
 <h2 id="what-each-side-relies-on">What each side relies on<a class="headerlink" href="#what-each-side-relies-on" title="Permanent link">&para;</a></h2>
 <table>
@@ -14391,8 +14415,12 @@
 </tr>
 </tbody>
 </table>
-<p>Every effect passes a slot: the front limits a mounted API's calls through its hook. Network peers are known by their address only, until peer authentication lands (<code>TR-24</code> in <code>FEATURES.md</code>).</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div></div>
+<p>Every <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effect</a> passes a slot: the front limits a <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mounted</a> API's calls through its hook. Network <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peers</a> are known by their address only, until peer authentication lands (<code>TR-24</code> in <code>FEATURES.md</code>).</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../mount_clients/">Clients of a slot</a>: views of a <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mounted</a> API, generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> on a view, and walking into mounts with <code>ww</code>.</li>
+</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-72c584" role="tooltip"><strong>mount</strong>: An API served by another process or a loaded module and attached into a device's API at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-forwarder-593d78" role="tooltip"><strong>forwarder</strong>: The part of a server with mount slots that sends each request below a slot on to its backend and the backend's answers back, rewriting only the paths.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
 
 
 
@@ -14485,7 +14513,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

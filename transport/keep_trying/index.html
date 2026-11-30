@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12479,7 +12479,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14412,10 +14412,10 @@
 <h1 id="keep-trying-connections-in-depth">Keep-trying connections in depth<a class="headerlink" href="#keep-trying-connections-in-depth" title="Permanent link">&para;</a></h1>
 <p><a href="../../basic/connection_loss/">When the device goes away</a> connects the thermometer with <code>connect_keep_trying()</code> and
 follows it through a reset and an unplug. This page adds several addresses per attempt, other revisions of the
-device's API, and the hub.</p>
-<p>A phone app on Wi-Fi, a dashboard next to a board that reboots, a tool started before the device is up: they want a
-client that exists at once, connects when the device answers, and connects again whenever the link goes.
-<code>connect_keep_trying()</code> makes one (CLT-75).</p>
+device's API, and the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>.</p>
+<p>Think of a phone app on Wi-Fi, a dashboard next to a board that reboots, or a tool started before the device is up.
+Each wants a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> that exists at once and connects when the device answers. It also wants the client to connect
+again whenever the link goes. <code>connect_keep_trying()</code> makes such a client (CLT-75).</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">tv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Tv</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">c</span><span class="p">.</span><span class="nf">websocket_urls</span><span class="p">([</span><span class="s">&quot;ws://192.168.1.95:7590/ww&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;ws://tv.tailnet:7590/ww&quot;</span><span class="p">])</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">        </span><span class="p">.</span><span class="nf">keep_trying</span><span class="p">(</span><span class="nc">KeepTrying</span><span class="p">::</span><span class="nf">default</span><span class="p">())</span>
@@ -14440,37 +14440,41 @@ client that exists at once, connects when the device answers, and connects again
 </span></code></pre></div>
 <p>It runs on the caller's tokio runtime and needs one (an error says so otherwise).</p>
 <h2 id="what-it-does">What it does<a class="headerlink" href="#what-it-does" title="Permanent link">&para;</a></h2>
+<p><strong>The handle at once.</strong> <code>connect_keep_trying()</code> returns the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> before any <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>. The first attempt
+starts right away, in a task of its own.</p>
+<p><strong>Addresses at once (CLT-80).</strong> Each attempt opens all of the config's addresses at once.
+<code>ClientConfig::websocket_urls([..])</code> gives them for WebSocket: a <abbr title="local area network">LAN</abbr> address and a <abbr title="virtual private network">VPN</abbr> one, or a discovered one and a
+typed one. <code>in_process_paths([..])</code> gives the registered in-process devices. The first address to open (TCP and the
+WebSocket handshake) goes on to link setup, and the client drops the others still opening. On a tie the earlier
+address wins.</p>
+<p>An address that doesn't open within the link setup timeout counts as failed. The timeout is 1 s for WebSocket, or
+<code>ClientConfig::link_setup_timeout</code> when set. A host gone from the <abbr title="local area network">LAN</abbr> therefore costs nothing while another answers.
+When link setup fails on the winner, the other addresses race again within the same attempt.</p>
+<p><code>connect()</code> and
+<code>reconnect()</code> race the same way; <code>connect_blocking()</code> races too, without the second race. The winner is the
+<code>address</code> of <code>Connected</code> and <code>ConnectionState::Connected</code>. When all fail, the error names each.</p>
+<p><strong><a aria-describedby="vz-card-term-backoff-bdd533" class="vz-ref vz-term" data-vz-card="vz-card-term-backoff-bdd533" href="/glossary/#term-backoff">Backoff</a>.</strong> Between attempts the client waits <code>KeepTrying::backoff</code>. It waits <code>first</code> after the first
+failed attempt, and doubles the wait after each further one up to <code>max</code> (<code>Backoff::NETWORK</code>: 100 ms up to 5 s). Each
+new outage starts from <code>first</code> again.</p>
+<p><strong>Calls.</strong> Until the link is up, and while it is down again, every call fails at once with <code>Error::Disconnected</code>.
+So do calls in flight when the link goes. The client sends none of them again by itself. A call may have reached the
+device before the link went, and calls aren't idempotent in general.</p>
+<p><strong>Streams and observers.</strong> After each reconnect, the client restores what was open, the same way as
+<a href="../../advanced/lossless_resume/"><code>disconnect().keep_streams()</code> and <code>Commander::resume_streams()</code></a>:</p>
 <ul>
-<li><strong>The handle at once.</strong> <code>connect_keep_trying()</code> returns the client before any connection; the first attempt starts
-  right away in a task of its own.</li>
-<li><strong>Addresses at once (CLT-80).</strong> Each attempt opens all of the config's addresses at once:
-  <code>ClientConfig::websocket_urls([..])</code> for WebSocket (a <abbr title="local area network">LAN</abbr> address and a <abbr title="virtual private network">VPN</abbr> one, a discovered one and a typed
-  one), <code>in_process_paths([..])</code> for in-process devices (the registered ones). The first to open (TCP and the
-  WebSocket handshake) goes on to link setup, the others still opening are dropped; on a tie the earlier address
-  wins. An address that doesn't open within the link setup timeout (1 s for WebSocket,
-  <code>ClientConfig::link_setup_timeout</code> when set) counts as failed, so a host gone from the <abbr title="local area network">LAN</abbr> costs nothing while
-  another answers. When link setup fails on the winner, the other addresses race again within the same attempt.
-  <code>connect()</code> and <code>reconnect()</code> race the same way; <code>connect_blocking()</code> races too, without the second race. The
-  winner is the <code>address</code> of <code>Connected</code> and <code>ConnectionState::Connected</code>; when all fail, the error names each.</li>
-<li><strong>Backoff.</strong> Between attempts the client waits <code>KeepTrying::backoff</code>: <code>first</code> after the first failed attempt,
-  doubled after each further one up to <code>max</code> (<code>Backoff::NETWORK</code>: 100 ms up to 5 s). Each new gap starts from
-  <code>first</code> again.</li>
-<li><strong>Calls.</strong> Until the link is up, and while it is down again, every call fails at once with <code>Error::Disconnected</code>,
-  as do calls in flight when the link goes. None is sent again by itself: a call may have reached the device before
-  the link went, and calls aren't idempotent in general.</li>
-<li><strong>Streams and observers.</strong> After each reconnect, counted and reliable streams resume from their cursor, observed
-  trait levels are subscribed again (<code>ObserveEvent::Resumed</code>), sinks are registered again: the same path as
-  <a href="../../advanced/lossless_resume/"><code>disconnect().keep_streams()</code> and <code>Commander::resume_streams()</code></a>. Plain streams end
-  with the link; open them again after <code>Reconnected</code>. Streams and observers open only while connected: open them after
-  <code>Connected</code>.</li>
-<li><strong>Stopping.</strong> <code>disconnect()</code> stops trying; dropping the last handle ends everything. <code>KeepTrying::give_up</code>
-  (<code>None</code> by default: never) stops after that long without a link, the first connect included: the waiting streams
-  end and <code>GaveUp</code> says why.</li>
+<li><a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">Counted</a> and <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable streams</a> resume from their <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a>.</li>
+<li>It subscribes <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait levels</a> again (<code>ObserveEvent::Resumed</code>).</li>
+<li>It registers <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a> again.</li>
 </ul>
+<p>Plain <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> end with the link; open them again after <code>Reconnected</code>. Streams and
+<a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observers</a> open only while connected, so open them after <code>Connected</code>.</p>
+<p><strong>Stopping.</strong> <code>disconnect()</code> stops trying, and dropping the last handle ends everything. <code>KeepTrying::give_up</code>
+(<code>None</code> by default: never) stops after that long without a link, the first connect included. The waiting streams then
+end, and <code>GaveUp</code> says why.</p>
 <h2 id="retry-now">Retry now<a class="headerlink" href="#retry-now" title="Permanent link">&para;</a></h2>
-<p>The backoff is a guess; the app often knows better: the network just came back, the screen woke up, the user
-pressed "retry". <code>Commander::retry_now().await</code> hurries a connection that reconnects by itself (a keep-trying one,
-or one <a href="#through-the-hub">through the hub</a>) and says what it did:</p>
+<p>The <a aria-describedby="vz-card-term-backoff-bdd533" class="vz-ref vz-term" data-vz-card="vz-card-term-backoff-bdd533" href="/glossary/#term-backoff">backoff</a> is a guess, and the app often knows better: the network just came back, the screen woke up, or the
+user pressed "retry". <code>Commander::retry_now().await</code> hurries a <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> that reconnects by itself. That is a
+keep-trying one, or one through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> (<a href="#through-the-hub">Through the hub</a>). It says what it did:</p>
 <table>
 <thead>
 <tr>
@@ -14502,11 +14506,12 @@ or one <a href="#through-the-hub">through the hub</a>) and says what it did:</p>
 </tr>
 </tbody>
 </table>
-<p>The ping finds a link whose other end is gone when the medium fails on it (a TCP connection the peer reset); a
-silent one (a phone that left the Wi-Fi without a word) goes at the peer timeout, 10 s without a word from the
-device, as before. Either way the lost link is then reconnected as usual. A stopped attempt is not an
-<code>AttemptFailed</code>; the new one comes as <code>Connecting { attempt }</code> with the next number.
-<code>TotalsSender::retry_now()</code> reaches the connection its <code>run</code> sends on (<a href="../../advanced/totals/">running totals</a>).</p>
+<p>The ping finds a link whose other end is gone when the <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> fails on it, such as a TCP connection the peer
+reset. A silent link goes at the peer timeout as before, after 10 s without a word from the device. A phone that left
+the Wi-Fi is such a link. Either way the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> then reconnects the lost link as usual. A stopped attempt is
+not an <code>AttemptFailed</code>; the new one comes as <code>Connecting { attempt }</code> with the next number.</p>
+<p><code>TotalsSender::retry_now()</code> reaches the connection its <code>run</code> sends on, for <a aria-describedby="vz-card-term-running-totals-ff2836" class="vz-ref vz-term" data-vz-card="vz-card-term-running-totals-ff2836" href="/glossary/#term-running-totals">running totals</a>
+(<a href="../../advanced/totals/">chapter</a>).</p>
 <h2 id="events-and-state">Events and state<a class="headerlink" href="#events-and-state" title="Permanent link">&para;</a></h2>
 <p><code>Commander::connection_events()</code> is a broadcast receiver of what happens, from the moment it is called:</p>
 <table>
@@ -14543,50 +14548,66 @@ device, as before. Either way the lost link is then reconnected as usual. A stop
 </tr>
 </tbody>
 </table>
-<p><code>Commander::connection_state()</code> is a <code>watch</code> of where the connection is now, for an app that shows it rather than
-following every event (and can't miss the first ones): <code>ConnectionState::Connecting { attempt }</code>,
-<code>Connected { address }</code> or <code>Disconnected</code> (not trying).</p>
+<p><code>Commander::connection_state()</code> is a <code>watch</code> of where the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> is now. It suits an app that shows the
+state rather than following every change, and it can't miss the first ones. The state is
+<code>ConnectionState::Connecting { attempt }</code>, <code>Connected { address }</code> or <code>Disconnected</code> (not trying).</p>
 <h2 id="the-devices-api">The device's API<a class="headerlink" href="#the-devices-api" title="Permanent link">&para;</a></h2>
-<p>Until the first connect the client assumes the device runs the client's own API; a client that speaks several wire
-lines (<a href="../../evolution/multi_line_host/">EVO-28</a>) assumes its first one. The first connect learns the device's API as
-<code>connect()</code> does (link setup, introspection data when the device's API differs from the client's, the resource
-check), and every clone of the handle sees it. A device on another wire line than the assumed one ends the trying
-with <code>GaveUp</code>, and so does one that comes back on another line later (a <abbr title="device firmware update">DFU</abbr> to a new line): make a new client for it,
-or use <code>Commander::reconnect_as</code> (<a href="../../evolution/multi_line_host/#reconnecting-onto-another-line">CLT-63</a>).</p>
+<p>Until the first connect, the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> assumes the device runs the client's own API. A client that speaks several
+<a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire lines</a> (<a href="../../evolution/multi_line_host/">EVO-28</a>) assumes its first one. The first connect learns
+the device's API as <code>connect()</code> does. It runs link setup, fetches <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data when the device's API
+differs from the client's, and checks each <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a>. Every clone of the handle sees the result.</p>
+<p>A device on another wire line than the assumed one ends the trying with <code>GaveUp</code>. So does one that comes back on
+another line later, after a <abbr title="device firmware update">DFU</abbr> to a new line. Make a new client for it, or use <code>Commander::reconnect_as</code>
+(<a href="../../evolution/multi_line_host/#reconnecting-onto-another-line">CLT-63</a>).</p>
 <h2 id="another-revision-of-the-devices-api">Another revision of the device's API<a class="headerlink" href="#another-revision-of-the-devices-api" title="Permanent link">&para;</a></h2>
-<p>A device that comes back with another API hash on the same wire line (other firmware: a method added, a type
-changed) is learned again, exactly as on a first connect (CLT-81): its introspection data unless the client has it,
-the global trait paths, the resource check against the client's API, and a refusal when its introspection data names
-another wire version than its hello (<code>Error::HelloWireMismatch</code>). Every clone of the handle sees the new device from
-then on (<code>device_api_info()</code>, <code>device_introspect()</code>), and calls are checked against its API: one whose resource
-changed fails with <code>Error::IncompatibleResource</code> before anything is sent. The values of <code>const</code> items read before
-and the keys of keyed arrays are forgotten.</p>
-<p>Kept streams, observed levels and sinks resume only where their resource still holds on the new device, and end
-with a warning otherwise:</p>
+<p>A device may come back with another API hash on the same <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a>: other firmware, with a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> added or a
+type changed. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> learns its API again, exactly as on a first connect (CLT-81):</p>
+<ol>
+<li>It fetches the device's <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data, unless the client has it.</li>
+<li>It resolves the <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait paths</a>.</li>
+<li>It checks each <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> against the client's API.</li>
+<li>It refuses the device when its introspection data names another <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> than its hello
+   (<code>Error::HelloWireMismatch</code>).</li>
+</ol>
+<p>Every clone of the handle sees the new device from then on (<code>device_api_info()</code>, <code>device_introspect()</code>). The client
+checks calls against its API: a call whose resource changed fails with <code>Error::IncompatibleResource</code> before anything
+is sent. The client forgets the values of <code>const</code> items it read before, and the <a aria-describedby="vz-card-term-key-a70504" class="vz-ref vz-term" data-vz-card="vz-card-term-key-a70504" href="/glossary/#term-key">keys</a> of
+<a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed arrays</a>.</p>
+<p>Kept <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> levels and <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a> resume only where their resource still holds
+on the new device. Otherwise they end with a warning. A resource holds when both of these are true:</p>
 <ul>
-<li>the client's API must still match the device's at the resource's path (the same check a call makes), and</li>
-<li>the device's resource at that path must be compatible with the one it had before, so that a resource that moved to
-  another id is never resumed onto whatever took its place; an observed level holds when each of its properties does.</li>
+<li>The client's API still matches the device's at the resource's path, the same check a call makes.</li>
+<li>The device's resource at that path is compatible with the one it had before. A resource that moved to another id
+  therefore never resumes onto whatever took its place. An observed level holds when each of its
+  <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> does.</li>
 </ul>
-<p>When the device's API before or now is unknown (introspection off and nothing cached), a moved resource can't be told
-apart, and nothing resumes. A sink addressed by a trait path resumes: the device finds the trait itself, in a
-compatible version. <code>ConnectionEvent::Reconnected</code> comes as on any reconnect, its <code>resumed</code> counting what went on.
+<p>When the device's API before or now is unknown (introspection off and nothing cached), the client can't tell a moved
+resource apart, and nothing resumes. A sink addressed by a trait path resumes: the device finds the trait itself, in
+a compatible version. <code>ConnectionEvent::Reconnected</code> comes as on any reconnect, and its <code>resumed</code> counts what went on.
 <code>Commander::reconnect</code> and <code>Commander::reconnect_as</code> do the same on the same line.</p>
 <h2 id="through-the-hub">Through the hub<a class="headerlink" href="#through-the-hub" title="Permanent link">&para;</a></h2>
-<p>A connection through the ww hub reconnects by itself already (<a href="../../advanced/hub_handover/#reconnect-after-a-hub-restart">CLT-40</a>),
-with its own backoff (10 ms up to 1 s) and give-up time (<code>ClientConfig::hub_reconnect</code>). A keep-trying connection
-follows its own settings on every transport.</p>
+<p>A <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> through the ww <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> already reconnects by itself
+(<a href="../../advanced/hub_handover/#reconnect-after-a-hub-restart">CLT-40</a>). It has its own <a aria-describedby="vz-card-term-backoff-bdd533" class="vz-ref vz-term" data-vz-card="vz-card-term-backoff-bdd533" href="/glossary/#term-backoff">backoff</a> (10 ms up to 1 s)
+and give-up time (<code>ClientConfig::hub_reconnect</code>). A keep-trying connection follows its own settings on every
+<a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a>.</p>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
-<p><code>tests/keep_trying</code> runs a generated client against a generated server on the
-<a href="../websocket/#simulated-websocket-in-tests">simulated WebSocket</a> (<code>tests_common::start_device_async_ws</code>), on tokio's
-paused clock: the server starts after the client, goes away and comes back while an observer keeps delivering; the
-first address with a server wins; the waits between attempts and the give-up time are the configured ones;
-<code>retry_now()</code> hurries a waiting connection, restarts an attempt whose WebSocket handshake never ends, pings a running
-link and leaves a plain <code>connect()</code> alone; an address whose handshake never ends doesn't hold the next one, a winner
-that fails link setup leaves the others to race, and addresses that all fail do so after one open timeout.
-<code>tests/reconnect_revision</code> reconnects onto other revisions of the device's API on the same line (CLT-81), through a
-keep-trying connection, <code>Commander::reconnect</code> and <code>Commander::reconnect_as</code>: a method added resumes everything, a
-stream whose item type changed ends alone and its calls are refused.</p>
+<p><code>tests/keep_trying</code> runs a generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> against a generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on the simulated WebSocket
+(<a href="../websocket/#simulated-websocket-in-tests">Simulated WebSocket in tests</a>, <code>tests_common::start_device_async_ws</code>).
+It runs on tokio's paused clock and checks these cases:</p>
+<ul>
+<li>The server starts after the client, goes away and comes back while an <a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observer</a> keeps delivering.</li>
+<li>The first address with a server wins.</li>
+<li>The waits between attempts and the give-up time are the configured ones.</li>
+<li><code>retry_now()</code> hurries a waiting <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> and restarts an attempt whose WebSocket handshake never ends. It
+  pings a running link and leaves a plain <code>connect()</code> alone.</li>
+<li>An address whose handshake never ends doesn't hold the next one.</li>
+<li>A winner that fails link setup leaves the others to race.</li>
+<li>Addresses that all fail do so after one open timeout.</li>
+</ul>
+<p><code>tests/reconnect_revision</code> reconnects onto other revisions of the device's API on the same line (CLT-81). It does so
+through a keep-trying connection, <code>Commander::reconnect</code> and <code>Commander::reconnect_as</code>. A <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> added resumes
+everything. A <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> whose item type changed ends alone, and the client refuses its calls.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-backoff-bdd533" role="tooltip"><strong>backoff</strong>: The wait between two connection attempts, doubled after each failure up to a limit, so that a long outage doesn't flood the network.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-running-totals-ff2836" role="tooltip"><strong>running totals</strong>: Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-key-a70504" role="tooltip"><strong>key</strong>: A value that identifies an element of a keyed array whatever index the device gave it, such as a flow's protocol and endpoints.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div></div>
 
 
 
@@ -14679,7 +14700,7 @@ stream whose item type changed ends alone and its calls are refused.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

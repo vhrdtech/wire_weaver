@@ -7061,7 +7061,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12410,7 +12410,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14247,10 +14247,10 @@
 
 
 <h1 id="what-an-api-can-have">What an API can have<a class="headerlink" href="#what-an-api-can-have" title="Permanent link">&para;</a></h1>
-<p>Blinky's API in <a href="../../basic/first_device/">A device on your PC</a> has only methods. A trait can hold more: values a
-host reads and writes, data that streams out of the device or into it, and groups of items. This page lists them
-all, with the chapter that teaches each. From one trait, <code>ww_codegen!</code> generates the device's server and the host's
-client for every item.</p>
+<p>Blinky's API in <a href="../../basic/first_device/">A device on your PC</a> has only <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>. A trait can hold more: values a
+host reads and writes, data that <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> out of the device or into it, and groups of items. This page lists them
+all, with the chapter that teaches each. From one trait, <code>ww_codegen!</code> generates the device's <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> and the host's
+<a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> for every item.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="nc">Fixed</span><span class="p">,</span><span class="w"> </span><span class="nc">Point</span><span class="p">,</span><span class="w"> </span><span class="nc">Range</span><span class="p">,</span><span class="w"> </span><span class="n">origins</span><span class="p">::</span><span class="nc">Celsius</span><span class="p">,</span><span class="w"> </span><span class="n">prefix</span><span class="p">::{</span><span class="nc">Centi</span><span class="p">,</span><span class="w"> </span><span class="nc">Milli</span><span class="p">}};</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">units</span><span class="p">::{</span><span class="nc">Ampere</span><span class="p">,</span><span class="w"> </span><span class="nc">Kelvin</span><span class="p">,</span><span class="w"> </span><span class="nc">Meter</span><span class="p">,</span><span class="w"> </span><span class="nc">Per</span><span class="p">,</span><span class="w"> </span><span class="nc">Ratio</span><span class="p">,</span><span class="w"> </span><span class="nc">Second</span><span class="p">};</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
@@ -14308,19 +14308,23 @@ client for every item.</p>
 </tr>
 </tbody>
 </table>
-<p>Everything else builds on these: items can be <a href="../arrays/">arrays</a> (<code>gpio[]</code>), <a href="../optional_items/">optional</a> for
-devices that lack them, <a href="../../basic/observing/">observed</a> without polling, and many can be answered in one
-<a href="../multi_requests/">multi request</a>. The <a href="../../std_library/overview/">standard library</a> has ready-made traits for
+<p>Everything else builds on these. Items can be <a href="../arrays/">arrays</a> (<code>gpio[]</code>), or
+<a href="../optional_items/">optional</a> for devices that lack them. They can be <a href="../../basic/observing/">observed</a> without
+polling, and many can be answered in one <a href="../multi_requests/">multi request</a>. The <a href="../../std_library/overview/">standard library</a> has ready-made traits for
 <abbr title="general-purpose input and output">GPIO</abbr>, <abbr title="Inter-Integrated Circuit bus">I2C</abbr>, <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, firmware updates, logs and more.</p>
-<p>The API and its types can evolve: newer hosts work with older devices and the other way round, as long as the
-<a href="../../evolution/rules/">evolution rules</a> are followed.</p>
+<p>The API and its types can evolve. Newer hosts work with older devices and the other way round, as long as changes
+follow the <a href="../../evolution/rules/">evolution rules</a>.</p>
 <h2 id="numbers-are-typed">Numbers are typed<a class="headerlink" href="#numbers-are-typed" title="Permanent link">&para;</a></h2>
-<p>Almost every number in an API (an argument, a return value, a property, a stream item, a field of a data type) is
-typed, not a bare <code>u32</code> or <code>f32</code>: a physical quantity has its unit in its type, an
-<a href="../../std_library/exact_units/"><code>exact_units::Fixed</code></a> (re-exported by <code>ww_si</code>); a count is a counted unit; an
-identifier is a newtype; a position or sequence number is <code>Index</code>/<code>IndexFrom1</code>/<code>Seq</code>. <code>timeout_ms: u16</code> becomes
-<code>timeout: Millis&lt;u16&gt;</code>, the same two bytes on the wire and the same code on the device, and <code>ww</code>, Python and the
-dynamic client show <code>100 ms</code>, take <code>q!(0.1 s)</code> and refuse what doesn't fit. A bare integer or float stays only with
+<p>Almost every number in an API is typed, not a bare <code>u32</code> or <code>f32</code>. That holds for an argument, a return value, a
+<a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item and a field of a data type:</p>
+<ul>
+<li>A <a aria-describedby="vz-card-term-physical-quantity-d24f84" class="vz-ref vz-term" data-vz-card="vz-card-term-physical-quantity-d24f84" href="/glossary/#term-physical-quantity">physical quantity</a> has its unit in its type, an <a href="../../std_library/exact_units/"><code>exact_units::Fixed</code></a>,
+  re-exported by <code>ww_si</code>.</li>
+<li>A count is a counted unit, and an identifier is a newtype.</li>
+<li>A position or a <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a> is <code>Index</code>, <code>IndexFrom1</code> or <code>Seq</code>.</li>
+</ul>
+<p><code>timeout_ms: u16</code> becomes <code>timeout: Millis&lt;u16&gt;</code>, with the same two bytes on the wire and the same code on the
+device. <code>ww</code>, Python and the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> then show <code>100 ms</code>, take <code>q!(0.1 s)</code> and refuse what doesn't fit. A bare integer or float stays only with
 a reason: a raw protocol field or a truly dimensionless scale.</p>
 <table>
 <thead>
@@ -14364,13 +14368,16 @@ a reason: a raw protocol field or a truly dimensionless scale.</p>
 </tr>
 </tbody>
 </table>
-<p>Choose the number type as the smallest that holds the largest value at the device's real resolution (integers unless
-the value has no fixed resolution), and give bounds whenever the device can't take every value: they are checked on
-every read from the wire. A value whose resolution each device picks is a <a href="../../std_library/ww_si/"><code>ww_si::Quantity</code></a>.
-Positions and sequence numbers are on <a href="../../std_library/indices/">Indices</a>, temperatures and other readings against a
-zero on <a href="../../std_library/points/">Points</a>. An instant against a named epoch (Unix, GPS) has no type yet (STD-65):
-until then it is a <code>Micros&lt;u64&gt;</code> with the epoch in its doc comment. <code>ww api check</code> points at plain integers whose names
-end in a unit (<code>_ms</code>, <code>_us</code>, <code>_hz</code>, <code>_bytes</code>, ...).</p>
+<p>Choose the number type as the smallest that holds the largest value at the device's real resolution. Use integers
+unless the value has no fixed resolution. Give <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> whenever the device can't take every value: every read
+from the wire checks them. <code>ww api check</code> points at plain integers whose names end in a unit (<code>_ms</code>, <code>_us</code>, <code>_hz</code>,
+<code>_bytes</code>, ...).</p>
+<p>A value whose resolution each device picks is a <a href="../../std_library/ww_si/"><code>ww_si::Quantity</code></a>. Positions and
+sequence numbers are on <a href="../../std_library/indices/">Indices</a>, temperatures and other readings against a zero on
+<a href="../../std_library/points/">Points</a>. An instant against a named epoch, such as Unix or <abbr title="Global Positioning System">GPS</abbr> time, has no type yet
+(STD-65). Until it has one, it is a <code>Micros&lt;u64&gt;</code> with the epoch in its doc comment.</p>
+<p>The next chapter, <a href="../folder_structure/">Folder structure</a>, lays out the crates of a device project.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-physical-quantity-d24f84" role="tooltip"><strong>physical quantity</strong>: What a number measures, such as torque or energy, which may share a dimension with another quantity.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div></div>
 
 
 
@@ -14463,7 +14470,7 @@ end in a unit (<code>_ms</code>, <code>_us</code>, <code>_hz</code>, <code>_byte
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

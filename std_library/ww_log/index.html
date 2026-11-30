@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14420,10 +14420,8 @@
 
 
 <h1 id="ww_log">ww_log<a class="headerlink" href="#ww_log" title="Permanent link">&para;</a></h1>
-<p><code>ww_log</code> is the log of a device: its <code>defmt</code> frames, decoded on the host with the firmware's <abbr title="Executable and Linkable Format">ELF</abbr> (<code>LogDefmt</code>), or
-text records for firmware without <code>defmt</code> (<code>LogText</code>). Both are <a href="../../nomicon/stream_loss/">reliable streams</a>:
-the device keeps what it logged until the host has it, also while no host is connected, and tells the host exactly
-how many messages it dropped and where. It is <code>no_std</code> by default and depends only on <code>wire_weaver</code>.</p>
+<p><code>ww_log</code> is the log of a device. It carries either the device's <code>defmt</code> frames, which the host decodes with the firmware's <abbr title="Executable and Linkable Format">ELF</abbr> (<code>LogDefmt</code>), or text records for firmware without <code>defmt</code> (<code>LogText</code>). Both are <a href="../../nomicon/stream_loss/">reliable streams</a>: the device keeps what it logged until the host has it, also while no host is connected. It tells the host exactly how many messages it dropped and where.</p>
+<p>The crate is <code>no_std</code> by default and depends only on <code>wire_weaver</code>.</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_log</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
 </span></code></pre></div>
@@ -14432,8 +14430,7 @@ how many messages it dropped and where. It is <code>no_std</code> by default and
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">log</span><span class="p">:</span><span class="w"> </span><span class="n">ww_log</span><span class="p">::</span><span class="nc">LogDefmt</span><span class="p">);</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The device side of <code>LogDefmt</code> is the <code>ww_defmt_logger</code> crate: the firmware's <code>defmt</code> global logger, which also
-tees every frame to <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> (see <a href="#the-device-side-ww_defmt_logger">below</a>).</p>
+<p>The device side of <code>LogDefmt</code> is the crate <code>ww_defmt_logger</code>. It is the firmware's <code>defmt</code> global logger, and it also copies every frame to <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> (see <a href="#the-device-side-ww_defmt_logger">below</a>).</p>
 <h2 id="logdefmt"><code>LogDefmt</code><a class="headerlink" href="#logdefmt" title="Permanent link">&para;</a></h2>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// defmt logs of the firmware, decoded on the host with its ELF (the format strings are interned there).</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="cp">#[ww_trait]</span>
@@ -14476,18 +14473,12 @@ tees every frame to <abbr title="Real-Time Transfer, SEGGER's debug-probe channe
 </span><span id="__span-2-39"><a id="__codelineno-2-39" name="__codelineno-2-39" href="#__codelineno-2-39"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><code>DEFMT</code> - the encoding <code>defmt</code> is built with (its <code>encoding-raw</code> / <code>encoding-rzcobs</code> cargo feature), and the
-  GNU build id of the firmware: the host takes the <abbr title="Executable and Linkable Format">ELF</abbr> with this build id to decode the frames (the format
-  strings are interned there, not sent).</li>
-<li><code>frames</code> - the log. <strong>Its unit is one <code>defmt</code> frame</strong>, so the stream head's <code>units</code> is the number of frames in an
-  item and its <code>lost</code> is the exact number of log messages the host won't get. An item never holds half a frame: a
-  decoder fed one item after the other never loses sync, also with raw encoding and after a loss.</li>
+<li><code>DEFMT</code> - the encoding that <code>defmt</code> is built with, which is its cargo feature <code>encoding-raw</code> or <code>encoding-rzcobs</code>. It also holds the <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> of the firmware. The host takes the <abbr title="Executable and Linkable Format">ELF</abbr> with this build id to decode the frames, since the format strings are interned there and never sent.</li>
+<li><code>frames</code> - the log. <strong>Its unit is one <code>defmt</code> frame.</strong> The <code>units</code> of the <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a> is therefore the number of frames in an item. Its <code>lost</code> is the exact number of log messages that the host won't get. An item never holds half a frame. A decoder fed one item after the other therefore never loses sync, also with raw encoding and after a loss.</li>
 </ul>
-<p>Timestamps are <code>defmt</code>'s own (<code>defmt::timestamp!</code>), inside each frame; the head's <code>t</code> stays off.</p>
+<p>The timestamps are those of <code>defmt</code> (<code>defmt::timestamp!</code>), inside each frame, and the head's <code>t</code> stays off.</p>
 <h3 id="logs-from-before-the-host-connects">Logs from before the host connects<a class="headerlink" href="#logs-from-before-the-host-connects" title="Permanent link">&para;</a></h3>
-<p>The device starts the stream's session at boot, without a host, and keeps logging into the store. A host that
-wants these logs <strong>resumes</strong> that session from its start instead of opening the stream (opening starts a new
-session and empties the store):</p>
+<p>The device starts the session of the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> at boot, without a host, and keeps logging into the store. A host that wants these logs <strong>resumes</strong> that session from its start. Opening the stream instead starts a new session and empties the store:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">defmt</span><span class="p">().</span><span class="nf">frames_status</span><span class="p">().</span><span class="nf">read</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">cursor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">StreamCursor</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="n">session</span><span class="p">:</span><span class="w"> </span><span class="n">status</span>
@@ -14497,24 +14488,15 @@ session and empties the store):</p>
 </span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">};</span>
 </span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">frames</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">defmt</span><span class="p">().</span><span class="nf">frames_resume</span><span class="p">(</span><span class="n">cursor</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span></code></pre></div>
-<p>The backlog arrives as the backfill run while new logs come live, see
-<a href="../../nomicon/stream_loss/">stream reliability</a>. When the store is full, its <code>FullPolicy</code> decides: with
-<code>DropOldest</code> it keeps the latest logs, which matter most after a fault, and the host gets the dropped ones as one
-gap. A store on <abbr title="Secure Digital card">SD</abbr> or <abbr title="NOR flash memory">NOR</abbr> flash (<code>ww_stream</code>'s <code>LogStore</code>) keeps the logs across reboots and power cuts with nothing
-changed in the API.</p>
+<p>The backlog arrives as the <a aria-describedby="vz-card-term-backfill-424122" class="vz-ref vz-term" data-vz-card="vz-card-term-backfill-424122" href="/glossary/#term-backfill">backfill</a> while new logs come live; see <a href="../../nomicon/stream_loss/">stream reliability</a>. When the store is full, its <code>FullPolicy</code> decides what goes. With <code>DropOldest</code> it keeps the latest logs, which matter most after a fault, and the host gets the dropped ones as one gap. A store on <abbr title="Secure Digital card">SD</abbr> or <abbr title="NOR flash memory">NOR</abbr> flash (<code>LogStore</code> of <code>ww_stream</code>) keeps the logs across reboots and power cuts, with nothing changed in the API.</p>
 <h3 id="decoding-on-the-host">Decoding on the host<a class="headerlink" href="#decoding-on-the-host" title="Permanent link">&para;</a></h3>
-<p><code>defmt-decoder</code> does the decoding: <code>Table::parse(&amp;elf)</code> for the table, a stream decoder fed with the bytes of each
-item, frames out of it until it needs more bytes. <code>examples/defmt_log</code> is a complete host program: it reads
-<code>DEFMT</code>, refuses an <abbr title="Executable and Linkable Format">ELF</abbr> whose build id differs from the device's (<code>--force</code> to use it anyway), resumes the session
-and prints decoded frames and gaps, something like:</p>
+<p><code>defmt-decoder</code> does the decoding. <code>Table::parse(&amp;elf)</code> reads the table, and a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> decoder fed with the bytes of each item yields frames until it needs more bytes. <code>examples/defmt_log</code> is a complete host program. It reads <code>DEFMT</code> and refuses an <abbr title="Executable and Linkable Format">ELF</abbr> whose <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> differs from the device's, unless you pass <code>--force</code>. Then it resumes the session and prints the decoded frames and the gaps, for example:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>INFO  heartbeat 41
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>--- 312 log messages lost (Device) ---
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>INFO  flood 189 of 500
 </span></code></pre></div>
 <h3 id="the-build-id">The build id<a class="headerlink" href="#the-build-id" title="Permanent link">&para;</a></h3>
-<p>The linker writes a GNU build id when asked (<code>-C link-arg=--build-id=sha1</code>, a hash of the linked output: it
-changes with every byte of code); a section in <code>memory.x</code> puts it into flash where the firmware reads it at run
-time:</p>
+<p>The linker writes a <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> into the note <code>.note.gnu.build-id</code> when asked with <code>-C link-arg=--build-id=sha1</code>. The id is a hash of the linked output, so it changes with every byte of code. A section in <code>memory.x</code> puts it into flash, where the firmware reads it at run time:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>SECTIONS {
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    .note.gnu.build-id : ALIGN(4)
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    {
@@ -14524,23 +14506,17 @@ time:</p>
 </span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>    } &gt; FLASH
 </span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>} INSERT AFTER .rodata;
 </span></code></pre></div>
-<p><code>ww_firmware_info::build_id()</code> (its <code>build-id</code> feature) reads the id between the two symbols. <code>examples_mcu/rp2</code>
-does all three steps (<code>build.rs</code>, <code>memory.x</code>, <code>src/bin/usb_log.rs</code>). Without the note, <code>build_id</code> is empty and a
-host can only guess the <abbr title="Executable and Linkable Format">ELF</abbr>.</p>
+<p><code>ww_firmware_info::build_id()</code>, behind its feature <code>build-id</code>, reads the id between the two symbols. <code>examples_mcu/rp2</code> does all three steps, in <code>build.rs</code>, <code>memory.x</code> and <code>src/bin/usb_log.rs</code>. Without the note, <code>build_id</code> is empty and a host can only guess the <abbr title="Executable and Linkable Format">ELF</abbr>.</p>
 <h2 id="the-device-side-ww_defmt_logger">The device side: <code>ww_defmt_logger</code><a class="headerlink" href="#the-device-side-ww_defmt_logger" title="Permanent link">&para;</a></h2>
-<p><code>defmt</code> allows one global logger, called from any context, interrupts included, and it can't wait; a reliable
-stream's store is async. <code>ww_defmt_logger</code> sits between them:</p>
+<p><code>defmt</code> allows one global logger, which any context calls, interrupts included, and which can't wait. The store of a <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> is async. <code>ww_defmt_logger</code> sits between them:</p>
 <ol>
-<li><code>global_logger!(LOG, 4096)</code> makes a <code>DefmtLogger</code> with a ring of 4 KiB the <code>#[defmt::global_logger]</code>. A <code>defmt</code>
-   macro takes a critical section (as <code>defmt-rtt</code> does), encodes the frame into the ring and, with the <code>rtt</code>
-   feature, into an <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> up channel. The whole frame is committed at once; a frame that doesn't fit the free space
-   (or is longer than 512 bytes) is dropped whole and counted.
-   The <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> tee never blocks, also when a probe sets the channel to blocking on attach (<code>probe-rs</code> does): each frame
-   goes to the channel in one write, whole or skipped when the channel has no room (<code>LOG.rtt_skipped()</code>), so the
-   firmware runs the same with or without a probe and the host never decodes half a frame.</li>
-<li><code>LOG.pump(&amp;mut stream)</code> in the event loop takes the committed frames out of the ring, without a critical section,
-   packs up to 512 bytes of whole frames into one <code>DefmtFrames</code> item and pushes it into the store, <code>units</code> =
-   frames. Frames the ring dropped become the stream's <code>lost</code> exactly where they were dropped.</li>
+<li>
+<p><code>global_logger!(LOG, 4096)</code> makes a <code>DefmtLogger</code> with a ring of 4 KiB the <code>#[defmt::global_logger]</code>. A <code>defmt</code> macro takes a critical section, as <code>defmt-rtt</code> does. It encodes the frame into the ring and, with the feature <code>rtt</code>, into an <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> up channel. The logger commits the whole frame at once. It drops and counts a frame that doesn't fit the free space or is longer than 512 bytes.</p>
+<p>The copy to <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> never blocks, also when a probe sets the channel to blocking on attach, as <code>probe-rs</code> does. Each frame goes to the channel in one write, whole, or is skipped when the channel has no room (<code>LOG.rtt_skipped()</code>). The firmware thus runs the same with or without a probe, and the host never decodes half a frame.</p>
+</li>
+<li>
+<p><code>LOG.pump(&amp;mut stream)</code> runs in the <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> loop and takes the committed frames out of the ring, without a critical section. It packs up to 512 bytes of whole frames into one <code>DefmtFrames</code> item, with <code>units</code> = frames, and pushes the item into the store of the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>. The frames that the ring dropped become the stream's <code>lost</code>, exactly where the ring dropped them.</p>
+</li>
 </ol>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">ww_defmt_logger</span><span class="p">::</span><span class="fm">global_logger!</span><span class="p">(</span><span class="no">LOG</span><span class="p">,</span><span class="w"> </span><span class="mi">4096</span><span class="p">);</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
@@ -14583,20 +14559,15 @@ stream's store is async. <code>ww_defmt_logger</code> sits between them:</p>
 </span><span id="__span-6-39"><a id="__codelineno-6-39" name="__codelineno-6-39" href="#__codelineno-6-39"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><strong>RAM</strong>: the ring (a power of two; each frame takes its encoded length plus 6 bytes) and about 1 KiB for packing
-  an item. The ring only has to hold what is logged between two pumps; the store holds the rest.</li>
-<li><strong>Encoding</strong>: <code>ww_defmt_logger::encoding()</code> tells which one <code>defmt</code> is built with, for <code>DEFMT</code>. With rzCOBS the
-  very first frame after boot starts with an extra <code>0x00</code> (defmt's resync marker), which decoders skip.</li>
-<li><strong>Contexts</strong>: frames from an interrupt never interleave with one being written. A <code>defmt</code> macro inside a <code>defmt</code>
-  macro panics, as with <code>defmt-rtt</code>. <code>defmt::flush()</code> doesn't wait, the ring is emptied by <code>pump</code> only.</li>
-<li><strong>Other global loggers</strong>: none may be linked next to it: not <code>defmt-rtt</code>, not <code>rtt-target</code>'s <code>defmt</code> feature.</li>
-<li><strong>Async server</strong>: a reliable stream needs <code>use_async = true</code>.</li>
+<li><strong>RAM</strong>: the ring, and about 1 KiB for packing an item. The ring size is a power of two, and each frame takes its encoded length plus 6 bytes. The ring only has to hold what the firmware logs between two pumps, and the store holds the rest.</li>
+<li><strong>Encoding</strong>: <code>ww_defmt_logger::encoding()</code> tells which encoding <code>defmt</code> is built with, for <code>DEFMT</code>. With rzCOBS the very first frame after boot starts with an extra <code>0x00</code>, the resync byte of <code>defmt</code>, which decoders skip.</li>
+<li><strong>Contexts</strong>: frames from an interrupt never interleave with a frame being written. A <code>defmt</code> macro inside a <code>defmt</code> macro panics, as with <code>defmt-rtt</code>. <code>defmt::flush()</code> doesn't wait, and only <code>pump</code> empties the ring.</li>
+<li><strong>Other global loggers</strong>: none may be linked next to it, neither <code>defmt-rtt</code> nor the <code>defmt</code> feature of <code>rtt-target</code>.</li>
+<li><strong>Async <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a></strong>: a reliable stream needs <code>use_async = true</code>.</li>
 </ul>
-<p>The ring is tested on the host with four threads logging into a 512-byte ring while another pumps: every frame
-arrives whole and in order, and received plus lost is exactly what was logged. <code>examples_mcu/rp2</code>'s <code>rp2_usb_log</code>
-logs over USB and <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> at once (<code>just run rp2 usb_log</code>, host: <code>examples/defmt_log</code>, <code>--flood 500</code> to overload it).</p>
+<p>A test on the host has four threads log into a ring of 512 bytes while another thread pumps. Every frame arrives whole and in order, and the received plus the lost frames are exactly what the threads logged. <code>rp2_usb_log</code> of <code>examples_mcu/rp2</code> logs over USB and <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> at once. Run it with <code>just run rp2 usb_log</code>, and on the host <code>examples/defmt_log</code>, with <code>--flood 500</code> to overload it.</p>
 <h2 id="logtext"><code>LogText</code><a class="headerlink" href="#logtext" title="Permanent link">&para;</a></h2>
-<p>For firmware without <code>defmt</code>: the <code>log</code> crate on embassy or std targets, ESP-IDF.</p>
+<p><code>LogText</code> is for firmware without <code>defmt</code>: the <code>log</code> crate on embassy or <code>std</code> targets, or ESP-IDF.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="sd">/// Text log for firmware without defmt (the `log` crate on embassy or std targets, ESP-IDF).</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">LogText</span><span class="w"> </span><span class="p">{</span>
@@ -14650,16 +14621,13 @@ logs over USB and <abbr title="Real-Time Transfer, SEGGER's debug-probe channel"
 </span><span id="__span-7-51"><a id="__codelineno-7-51" name="__codelineno-7-51" href="#__codelineno-7-51"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><code>records</code> - one record per message, unit: record. The head's <code>t</code> carries the device time of the record. Logs from
-  before the host connects come the same way as with <code>LogDefmt</code>, by resuming.</li>
-<li><code>level</code> - records less severe than this are not produced (<code>LevelFilter::allows(severity)</code>); filters compiled into
-  the firmware still apply. Writing it may fail with <code>CommonError::Unsupported</code> when the level is fixed at compile time.</li>
+<li><code>records</code> - one record per message, with the record as the unit. The <code>t</code> of the <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a> carries the device time of the record. Logs from before the host connects come the same way as with <code>LogDefmt</code>, by resuming.</li>
+<li><code>level</code> - the device produces no records less severe than this (<code>LevelFilter::allows(severity)</code>). Filters compiled into the firmware still apply. Writing the level may fail with <code>CommonError::Unsupported</code> when the firmware sets it at compile time.</li>
 </ul>
-<p><code>Severity</code> and <code>LevelFilter</code> are complete as they are (<code>no_future_version</code>): the five levels of <code>log</code>, <code>tracing</code>
-and <code>defmt</code>.</p>
+<p><code>Severity</code> and <code>LevelFilter</code> are complete as they are (<code>no_future_version</code>): they hold the five levels of <code>log</code>, <code>tracing</code> and <code>defmt</code>.</p>
 <h2 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h2>
-<p><code>LogText</code> has no error type of its own, only the <a href="../ww_error/">common errors</a>: <code>Busy</code> when another host has the
-log open, <code>Unsupported</code> when the device logs elsewhere only. It stays an enum so variants can be added.</p>
+<p><code>LogText</code> has no error type of its own, only the <a href="../ww_error/">common errors</a>. <code>Busy</code> means that another host has the log open, and <code>Unsupported</code> that the device logs elsewhere only. The error type stays an enum, so that variants can be added.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-backfill-424122" role="tooltip"><strong>backfill</strong>: The items a resumed reliable stream sends from its store, from the host's cursor up to where its newest items started; they arrive beside the live ones.</div><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div></div>
 
 
 
@@ -14752,7 +14720,7 @@ log open, <code>Unsupported</code> when the device logs elsewhere only. It stays
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12409,7 +12409,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14240,7 +14240,7 @@
 
 <h1 id="the-repositories">The repositories<a class="headerlink" href="#the-repositories" title="Permanent link">&para;</a></h1>
 <p>The layers of <a href="../layers/">the previous page</a> live in several repositories. Each sibling repository has its own
-tests and API snapshots, and its own book or feature tracker. A page of this book stays in the repository that owns
+tests and API <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a>, and its own book or feature tracker. A page of this book stays in the repository that owns
 its subject; <code>just book-assemble</code> copies the pages of the siblings into <code>docs/</code>, as <a href="../../reference/for_writers/">For writers</a>
 describes.</p>
 <h2 id="where-each-layer-lives">Where each layer lives<a class="headerlink" href="#where-each-layer-lives" title="Permanent link">&para;</a></h2>
@@ -14279,12 +14279,14 @@ describes.</p>
 </tbody>
 </table>
 <h2 id="changing-two-repositories-together">Changing two repositories together<a class="headerlink" href="#changing-two-repositories-together" title="Permanent link">&para;</a></h2>
-<p>A change that spans this repository and a layer above it, such as a new codegen option and the standard library
-crate that uses it, is made in both at once. Put a <code>[patch]</code> to the other checkout into the worktree's
+<p>Some changes span this repository and a layer above it, such as a new codegen option and the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>
+crate that uses it. Make such a change in both repositories at once. Put a <code>[patch]</code> to the other checkout into the worktree's
 <code>.cargo/config.toml</code>, and never commit it. The crate walker that reads dependency sources reads that file too, so
 codegen sees the patched crate.</p>
-<p>The base crates and the wire format are taken by git. A break on their side shows up fast: the next
+<p>The base crates and the <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> are taken by git. A break on their side shows up fast: the next
 <code>cargo update -p ww_si</code> moves the commit in <code>Cargo.lock</code>, and the tests of this repository run against it.</p>
+<p><a href="../crates/">The next page</a> lists the crates of this repository, layers 4 and 5.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div></div>
 
 
 
@@ -14377,7 +14379,7 @@ codegen sees the patched crate.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

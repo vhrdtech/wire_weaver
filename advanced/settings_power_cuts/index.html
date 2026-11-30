@@ -7107,7 +7107,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12468,7 +12468,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14361,33 +14361,33 @@
 
 <h1 id="power-cuts">Power cuts<a class="headerlink" href="#power-cuts" title="Permanent link">&para;</a></h1>
 <p>A device loses power whenever someone pulls its plug, and nothing tells it in advance. The store must therefore
-survive a power cut at any point: in the middle of programming a word, half way through an erase, or between the two
-halves of a compaction. This chapter states what the store guarantees, how it keeps the promise, and how the tests
+survive a power cut at any point. The cut may come in the middle of programming a word, half way through an erase,
+or between the two halves of a <a aria-describedby="vz-card-term-compaction-f8a9e2" class="vz-ref vz-term" data-vz-card="vz-card-term-compaction-f8a9e2" href="/glossary/#term-compaction">compaction</a>. This page states what the store guarantees, how it keeps the promise, and how the tests
 check it.</p>
 <h2 id="what-the-store-guarantees">What the store guarantees<a class="headerlink" href="#what-the-store-guarantees" title="Permanent link">&para;</a></h2>
 <p>At any point of any write or erase, a power cut leaves a store for which these hold:</p>
 <ul>
 <li><code>load</code> returns, for each key, either the record from before the interrupted write or the one being written. It
   returns nothing else, and no error.</li>
-<li>The next write works, and first finishes what the interrupted one left half done, such as a compaction.</li>
+<li>The next write works, and first finishes what the interrupted one left half done, such as a <a aria-describedby="vz-card-term-compaction-f8a9e2" class="vz-ref vz-term" data-vz-card="vz-card-term-compaction-f8a9e2" href="/glossary/#term-compaction">compaction</a>.</li>
 <li>Loading never writes. A device that boots in a loop, in a brown-out say, wears and erases nothing.</li>
-<li>Every flash word is programmed once between erases, and only a word that reads erased is programmed. <abbr title="error-correcting code">ECC</abbr> flash,
+<li>Every <a aria-describedby="vz-card-term-flash-word-b45b70" class="vz-ref vz-term" data-vz-card="vz-card-term-flash-word-b45b70" href="/glossary/#term-flash-word">flash word</a> is programmed once between erases, and only a word that reads erased is programmed. <abbr title="error-correcting code">ECC</abbr> flash,
   such as the STM32G0's and STM32H7's, refuses or corrupts a second program of a word.</li>
 </ul>
 <h2 id="how-it-keeps-them">How it keeps them<a class="headerlink" href="#how-it-keeps-them" title="Permanent link">&para;</a></h2>
-<p>Every item carries a sequence number per key and a <abbr title="cyclic redundancy check">CRC</abbr>. The current record of a key is the valid item with the
+<p>Every item carries a <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a> per key and a <abbr title="cyclic redundancy check">CRC</abbr>. The current record of a key is the valid item with the
 highest sequence number, wherever it is. A cut write leaves an item that fails its <abbr title="cyclic redundancy check">CRC</abbr>. The store skips it a word at
 a time, and the item before it stays current. The figure of <a href="../settings_records/#going-around-the-pages">What the store writes</a>
 shows such a cut item at the end of page 2.</p>
 <p>Every page carries a sequence number in a header with its own <abbr title="cyclic redundancy check">CRC</abbr>, which says which page is current. A cut header
 write leaves a page that is not used, and that is erased again before it is.</p>
 <p>An erase is the dangerous step, because it destroys records. The store never erases a page that holds a current
-record: compaction copies the current records off a page before that page is erased. A cut erase can therefore leave
+record: <a aria-describedby="vz-card-term-compaction-f8a9e2" class="vz-ref vz-term" data-vz-card="vz-card-term-compaction-f8a9e2" href="/glossary/#term-compaction">compaction</a> copies the current records off a page before that page is erased. A cut erase can therefore leave
 only older records and copies of current ones, whatever bytes it cleared and in whatever order. A cut copy leaves the
 page it copied from untouched, and the next write finishes the copy first.</p>
 <p>The layout and its rules are in the <code>ww_settings::store</code> module documentation.</p>
 <h2 id="how-the-tests-check-it">How the tests check it<a class="headerlink" href="#how-the-tests-check-it" title="Permanent link">&para;</a></h2>
-<p>The tests in <code>ww_settings/tests/power_cut.rs</code> run a store several times around its pages on a simulated flash, and
+<p>The tests in <code>ww_settings/tests/power_cut.rs</code> run a store several times around its pages on a simulated flash. They
 cut the power at every word written and every byte erased. After each cut they power the flash on again, check the
 guarantees above, and cut again while the store recovers. They do this for three kinds of flash:</p>
 <ul>
@@ -14405,16 +14405,17 @@ word, the device resets, and the load faults again. The store would skip the ite
 <p>The flash driver has to return such a word as zeros instead, which the store skips like any damaged item. <a href="../ecc_flash/"><abbr title="error-correcting code">ECC</abbr>-safe
 flash</a> is that driver.</p>
 <h2 id="why-a-store-of-its-own">Why a store of its own<a class="headerlink" href="#why-a-store-of-its-own" title="Permanent link">&para;</a></h2>
-<p><code>sequential-storage</code>, an existing store for <abbr title="NOR flash memory">NOR</abbr> flash, was the first choice. Under the same tests its <code>map</code> ends
-permanently corrupted, or returns an older value, when an erase is cut while the marker at the end of a page
-already reads erased but the marker at its start doesn't. It assumes that the start of a page clears first, which a
+<p><code>sequential-storage</code>, an existing store for <abbr title="NOR flash memory">NOR</abbr> flash, fails the same tests. Its <code>map</code> can end permanently
+corrupted, or return an older value. That happens when a cut stops an erase at a bad moment. The marker at the end of the
+page then already reads erased, but the marker at its start doesn't. The crate assumes that the start of a page clears first, which a
 sector erase doesn't promise.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../ecc_flash/"><abbr title="error-correcting code">ECC</abbr>-safe flash</a>: the driver that turns a torn word into zeros.</li>
+<li><a href="../ecc_flash/"><abbr title="error-correcting code">ECC</abbr>-safe flash</a>: the driver that turns a <a aria-describedby="vz-card-term-torn-word-cafe43" class="vz-ref vz-term" data-vz-card="vz-card-term-torn-word-cafe43" href="/glossary/#term-torn-word">torn word</a> into zeros.</li>
 <li><a href="../../evolution/rules_settings/">The rules for settings stored on a device</a>: how a group may
   change between firmware versions.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-compaction-f8a9e2" role="tooltip"><strong>compaction</strong>: What a settings store does when it moves to its next page: it copies the current records off the page after that one, so that page can be erased.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-flash-word-b45b70" role="tooltip"><strong>flash word</strong>: The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash.</div><div class="vz-card vz-card-term" id="vz-card-term-torn-word-cafe43" role="tooltip"><strong>torn word</strong>: A flash word whose programming or erase a power cut interrupted, so its data and ECC check bits no longer match.</div></div>
 
 
 
@@ -14507,7 +14508,7 @@ sector erase doesn't promise.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

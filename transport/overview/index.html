@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12446,7 +12446,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14344,10 +14344,10 @@
 
 
 <h1 id="connecting-in-depth">Connecting in depth<a class="headerlink" href="#connecting-in-depth" title="Permanent link">&para;</a></h1>
-<p><a href="../../basic/transports/">Choosing a transport</a> picks a transport and runs the thermometer over two of them. This page
-lists the host features and device crates of every transport, and the steps of a connect that can be timed.</p>
-<p>Generated server and client code does no IO: the same API runs over any medium, and the medium is picked when
-connecting. On the host, each transport is a feature of <code>wire_weaver_client</code>; on the device, of <code>ww_device</code> (or the
+<p><a href="../../basic/transports/">Choosing a transport</a> picks a <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> and runs the thermometer over two of them. This
+page lists the host features and device crates of every transport, and the stages of a connect that you can measure.</p>
+<p>Generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> and <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> code does no <abbr title="input and output">IO</abbr> of its own. The same API runs over any
+<a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a>, and you pick the medium when connecting. On the host, each transport is a feature of <code>wire_weaver_client</code>; on the device, of <code>ww_device</code> (or the
 <code>wire_weaver_usb_embassy</code> crate for USB).</p>
 <h2 id="which-one-to-pick">Which one to pick<a class="headerlink" href="#which-one-to-pick" title="Permanent link">&para;</a></h2>
 <table>
@@ -14392,10 +14392,10 @@ connecting. On the host, each transport is a feature of <code>wire_weaver_client
 </tr>
 </tbody>
 </table>
-<p><abbr title="Controller Area Network">CAN</abbr> bus, <abbr title="Inter-Integrated Circuit bus">I2C</abbr> and <abbr title="universal asynchronous receiver-transmitter">UART</abbr> as transports are planned (the <code>can</code>, <code>i2c</code> and <code>uart</code> features of <code>wire_weaver_client</code> are
+<p><abbr title="Controller Area Network">CAN</abbr> bus, <abbr title="Inter-Integrated Circuit bus">I2C</abbr> and <abbr title="universal asynchronous receiver-transmitter">UART</abbr> as <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transports</a> are planned (the <code>can</code>, <code>i2c</code> and <code>uart</code> features of <code>wire_weaver_client</code> are
 placeholders without code yet).</p>
 <h2 id="connecting">Connecting<a class="headerlink" href="#connecting" title="Permanent link">&para;</a></h2>
-<p>The medium is chosen in the client config, the rest of the code doesn't change:</p>
+<p>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> config names the <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a>; the rest of the code doesn't change:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">new</span><span class="p">().</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w">                                    </span><span class="c1">// USB, driver&#39;s default filter</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">usb</span><span class="p">().</span><span class="nf">serial_eq</span><span class="p">(</span><span class="n">serial</span><span class="p">)).</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w">   </span><span class="c1">// USB, one device of several</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">rtt</span><span class="p">(</span><span class="s">&quot;RP2040&quot;</span><span class="p">.</span><span class="nf">into</span><span class="p">(),</span><span class="w"> </span><span class="nb">None</span><span class="p">)).</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="c1">// RTT through a debug probe</span>
@@ -14403,16 +14403,16 @@ placeholders without code yet).</p>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">udp_addr</span><span class="p">(</span><span class="s">&quot;192.168.1.10:9000&quot;</span><span class="p">)).</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">in_process_path</span><span class="p">(</span><span class="s">&quot;sim/blinky&quot;</span><span class="p">.</span><span class="nf">into</span><span class="p">())).</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p><code>connect_blocking()</code> does the same without an async runtime of your own. After connecting, every transport behaves
-the same: link setup with a version check, introspection, pings and timeouts, streams.</p>
+<p><code>connect_blocking()</code> does the same without an async runtime of your own. After connecting, every <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> behaves
+the same: link setup with a version check, <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>, pings and timeouts, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>.</p>
 <h2 id="where-a-connects-time-goes">Where a connect's time goes<a class="headerlink" href="#where-a-connects-time-goes" title="Permanent link">&para;</a></h2>
-<p>A connect runs in steps, each a debug <code>tracing</code> span named in <code>wire_weaver_client::connect_spans</code>, so any subscriber
-can time them:</p>
+<p>A connect runs in stages. Each stage is a debug <code>tracing</code> span named in <code>wire_weaver_client::connect_spans</code>, so any
+subscriber can time them:</p>
 <table>
 <thead>
 <tr>
 <th>Span</th>
-<th>Step</th>
+<th>Stage</th>
 </tr>
 </thead>
 <tbody>
@@ -14434,7 +14434,7 @@ can time them:</p>
 </tr>
 <tr>
 <td><code>ww_connect_open</code></td>
-<td>within the link step: the medium is opened (USB: open and claim the interface)</td>
+<td>within the link stage: the medium is opened (USB: open and claim the interface)</td>
 </tr>
 <tr>
 <td><code>ww_connect_learn</code></td>
@@ -14442,20 +14442,22 @@ can time them:</p>
 </tr>
 <tr>
 <td><code>ww_connect_introspect</code></td>
-<td>within the learn step: introspection data from the cache or the device</td>
+<td>within the learn stage: introspection data from the cache or the device</td>
 </tr>
 </tbody>
 </table>
-<p><code>just connect-bench</code> prints these per round, for in-process devices or a blinky board on USB (<code>--transport usb</code>),
-with the generated async or blocking client or <code>DynClient</code> (<code>--client</code>), one client or many at once (<code>--clients</code>).
-It runs a new process with an empty cache, then one with the machine's own: the first round of each is a cold
-connect, later rounds are warm.</p>
+<p><code>just connect-bench</code> prints these spans per round, for in-process devices or a blinky board on USB (<code>--transport
+usb</code>). It uses the generated async or blocking <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> or <code>DynClient</code> (<code>--client</code>), and one client or many at once
+(<code>--clients</code>). It runs a new process with an empty cache, then one with the machine's own cache. The first round of
+each process is a cold connect, and later rounds are warm.</p>
 <h2 id="how-the-layers-fit">How the layers fit<a class="headerlink" href="#how-the-layers-fit" title="Permanent link">&para;</a></h2>
-<p>Messages from the generated code are packed into frames by the <a href="../../advanced/framer/">framer</a>: many small messages share
-one USB packet or UDP datagram, a big one is split across several. The <a href="../../advanced/link_layer/">link layer</a> on top of it sets up
-the session (versions, buffer sizes), keeps it alive with pings and ends it with a reason; it also has the device's
-event loop. WebSocket and in-process connections carry whole messages and skip the framer (the simulated USB device
-of <code>in_process::usb_device</code> keeps it, to test exactly what goes over USB).</p>
+<p>The <a href="../../advanced/framer/">framer</a> packs messages from the generated code into <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frames</a>. Many small
+messages share one USB packet or UDP <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagram</a>, and the <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a> splits a big one across several.</p>
+<p>The <a href="../../advanced/link_layer/">link layer</a> on top of the framer sets up the session (versions, buffer sizes). It
+keeps the session alive with pings and ends it with a reason. It also runs the device's <a aria-describedby="vz-card-term-event-loop-068271" class="vz-ref vz-term" data-vz-card="vz-card-term-event-loop-068271" href="/glossary/#term-event-loop">event loop</a>. WebSocket and in-process
+<a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connections</a> carry whole messages and skip the framer. The simulated USB device of
+<code>in_process::usb_device</code> keeps the framer, to test exactly what goes over USB.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-event-loop-068271" role="tooltip"><strong>event loop</strong>: The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: <code>run()</code> of a device's server or the firmware's own loop, or the client's tasks on a host.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div></div>
 
 
 
@@ -14548,7 +14550,7 @@ of <code>in_process::usb_device</code> keeps it, to test exactly what goes over 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

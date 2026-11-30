@@ -7109,7 +7109,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12470,7 +12470,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14417,17 +14417,17 @@
 
 
 <h1 id="where-clients-come-from">Where clients come from<a class="headerlink" href="#where-clients-come-from" title="Permanent link">&para;</a></h1>
-<p>A service of <a href="../pc_service/">A service on the PC</a> gets its clients from a listener. A <code>Listener</code> yields
-connections, each a pair of message halves together with the peer. The halves are <code>ww_device::MessageTx</code> and
-<code>MessageRx</code>, the traits every device medium implements. This page shows the listeners for clients in the same
-process and on byte streams. <a href="../service_local_socket/">Programs on the same computer</a> covers local sockets, and <a href="../service_udp_calloop/">UDP
+<p>A service of <a href="../pc_service/">A service on the PC</a> gets its <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> from a <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a>. A <code>Listener</code> yields
+<a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connections</a>, each a pair of message halves together with the <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a>. The halves are <code>ww_device::MessageTx</code> and
+<code>MessageRx</code>, the traits every device <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> implements. This page shows the listeners for clients in the same
+process and on byte <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>. <a href="../service_local_socket/">Programs on the same computer</a> covers <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local sockets</a>, and <a href="../service_udp_calloop/">UDP
 and other event loops</a> the rest.</p>
 <p>When a listener says that no more connections come, because it served one stream or its source closed, <code>serve</code> ends
 once its connections have ended. <code>accepting</code> then gives <code>None</code>.</p>
 <h2 id="clients-in-the-same-process">Clients in the same process<a class="headerlink" href="#clients-in-the-same-process" title="Permanent link">&para;</a></h2>
-<p><code>InProcessListener</code> (feature <code>in_process</code>) accepts clients of the same process, which connect with
-<code>ClientConfig::in_process_path</code>. It exists for tests and simulators. It lets you choose the peer that every
-connection reports, so a test can check what the service does for a peer it can't easily become. The job queue's
+<p><code>InProcessListener</code> (feature <code>in_process</code>) accepts <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> of the same process, which connect with
+<code>ClientConfig::in_process_path</code>. It exists for tests and simulators. It lets you choose the <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> that every
+<a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> reports. A test can then check what the service does for a peer it can't easily become. The job queue's
 tests serve one queue to two users this way:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Two users share one queue: each sees themself, and only a job&#39;s owner cancels it.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[tokio::test(flavor = </span><span class="s">&quot;multi_thread&quot;</span><span class="cp">, worker_threads = 2)]</span>
@@ -14453,10 +14453,10 @@ tests serve one queue to two users this way:</p>
 </span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">    </span><span class="fm">assert!</span><span class="p">(</span><span class="n">bob_cancels_his</span><span class="p">.</span><span class="nf">is_ok</span><span class="p">());</span>
 </span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">queued</span><span class="p">.</span><span class="n">jobs</span><span class="p">.</span><span class="nf">get</span><span class="p">(),</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
 </span></code></pre></div>
-<p>The tests' <code>serve_as</code> gives each listener its peer with <code>InProcessListener::new(path, MESSAGE_LEN_MAX).with_peer(..)</code>.</p>
+<p>The tests' <code>serve_as</code> gives each <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a> its peer with <code>InProcessListener::new(path, MESSAGE_LEN_MAX).with_peer(..)</code>.</p>
 <h2 id="byte-streams">Byte streams<a class="headerlink" href="#byte-streams" title="Permanent link">&para;</a></h2>
-<p>Every other transport is a byte stream: a TCP connection, a local socket, the process's own stdin and stdout, or a
-stream the program accepted itself. <code>byte_stream::listen</code> makes a listener from a source of such streams and a
+<p>Every other <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> is a byte stream. It may be a TCP <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>, a <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a>, the process's own stdin
+and stdout, or a stream the program accepted itself. <code>byte_stream::listen</code> makes a <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a> from a source of such <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and a
 framing. The framing says how a connection opens and how its messages are cut (<a href="../../basic/byte_streams/">Byte
 streams</a>). The job queue serves on TCP this way, twice, as the next section explains:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// Serves `queue` on TCP twice: to every client, with only reads from the network, and as the service `admin`,</span>
@@ -14539,23 +14539,23 @@ streams</a>). The job queue serves on TCP this way, twice, as the next section e
 </tbody>
 </table>
 <p>The listener reads up to <code>HANDSHAKES_MAX</code> openings side by side, each within <code>OPENING_TIMEOUT</code> (two seconds). A
-client that connects and sends nothing therefore delays nobody else. A source can be any <code>Stream</code> of <code>(stream,
-peer)</code> results with futures-io streams; tokio streams are wrapped with <code>tokio_util::compat</code>. The peer comes from the
+<a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> that connects and sends nothing therefore delays nobody else. A source can be any <code>Stream</code> of <code>(stream,
+peer)</code> results with futures-io streams; tokio streams are wrapped with <code>tokio_util::compat</code>. The <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> comes from the
 source, never from what the client says about itself.</p>
 <h2 id="several-apis-on-one-source">Several APIs on one source<a class="headerlink" href="#several-apis-on-one-source" title="Permanent link">&para;</a></h2>
-<p><code>listen</code> returns the listener of the default API: preamble clients that ask for a device, and WebSocket clients on
+<p><code>listen</code> returns the <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a> of the default API: preamble <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> that ask for a device, and WebSocket clients on
 <code>/</code>. <code>StreamListener::service(name)</code> makes another listener on the same source, for the clients that ask for the
-service <code>name</code>: <code>ClientConfig::service(name)</code>, or the path <code>/name</code>. Each listener goes to a server of its own, with
+service <code>name</code>: <code>ClientConfig::service(name)</code>, or the path <code>/name</code>. Each listener goes to a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> of its own, with
 its own link setup, version check and authorization.</p>
 <p>In the job queue above, <code>admin_listener</code> serves the same API with a <a href="../service_access/#authorization">policy</a> in
 front of it. The two servers could as well serve two different APIs, each with its own <code>link()</code> and factory.</p>
 <p>A client that asks for a service nobody serves there is refused: <code>Error::HubRefused</code> with the status
-<code>UnknownService</code>, an HTTP <code>404</code> over WebSocket. When a listener holds <code>QUEUED_MAX</code> connections that its server has not
+<code>UnknownService</code>, an HTTP <code>404</code> over WebSocket. When a listener holds <code>QUEUED_MAX</code> <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connections</a> that its server has not
 taken yet, the next client is refused as busy.</p>
 <h2 id="streams-the-program-accepted">Streams the program accepted<a class="headerlink" href="#streams-the-program-accepted" title="Permanent link">&para;</a></h2>
-<p>A program may accept its clients itself: to log each one, to read an address it trusts, or because the stream comes
-from a library of its own, such as an iroh stream. <code>handed_in</code> makes a source of such streams. The program passes
-each stream with its peer to <code>StreamSender::serve_stream</code>, and the listener on the other end serves it like any
+<p>A program may accept its <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> itself. It may want to log each one or to read an address it trusts. The stream
+may also come from a library of its own, such as an iroh stream. <code>handed_in</code> makes a source of such <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>. The program passes
+each stream with its <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> to <code>StreamSender::serve_stream</code>, and the <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a> on the other end serves it like any
 other:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// Serves `queue` to the TCP clients the program accepts in its own loop, here to keep a log of every client.</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">serve_handed_in</span><span class="p">(</span>
@@ -14590,23 +14590,24 @@ other:</p>
 </span><span id="__span-2-31"><a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>serve_stream</code> waits while the listener holds <code>n</code> streams that it hasn't opened yet. It fails with <code>Gone</code>, giving the
-stream back, once the listener is gone. The source ends when every sender is dropped, and the server ends after its
-connections.</p>
+stream back, once the listener is gone. The source ends when every sender is dropped, and the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> ends after its
+<a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connections</a>.</p>
 <h2 id="connections-the-program-opened">Connections the program opened<a class="headerlink" href="#connections-the-program-opened" title="Permanent link">&para;</a></h2>
-<p>A program that answers each client's opening itself, because it serves several things on one socket, hands
-connections of one API to a server through <code>opened</code>. Such a connection is open already, so the server starts it with
-link setup. The <a href="../hub_sharing/#the-hubs-api">ww hub</a> works this way: its preamble picks the hub's own API or a tunnel
+<p>Some programs answer each <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s opening themselves, because they serve several things on one socket. Such a
+program hands <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connections</a> of one API to a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> through <code>opened</code>. Such a connection is open already, so the server starts it with
+link setup. The <a href="../hub_sharing/#the-hubs-api">ww hub</a> works this way. Its preamble picks the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>'s own API or a tunnel
 to a device, and only the API's connections go to the server.</p>
 <p><code>opened(16)</code> gives an <code>OpenedSender</code> and an <code>OpenedListener</code>. The program calls <code>sender.serve(tx, rx, peer)</code> with the
 message halves of each connection, for example from <code>wire_weaver_client::local_socket::device::connection_medium</code>.
-<code>serve</code> waits while the listener holds 16 connections that its server hasn't taken yet, and fails with <code>Closed</code> once
+<code>serve</code> waits while the <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a> holds 16 connections that its server hasn't taken yet, and fails with <code>Closed</code> once
 the listener is gone. The server ends after its connections once every sender is dropped.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../service_local_socket/">Programs on the same computer</a>: local sockets, who may connect, stdio and socket
+<li><a href="../service_local_socket/">Programs on the same computer</a>: <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local sockets</a>, who may connect, stdio and socket
   activation.</li>
-<li><a href="../service_udp_calloop/">UDP and other event loops</a>: hosts on UDP, and a server on a calloop loop.</li>
+<li><a href="../service_udp_calloop/">UDP and other event loops</a>: hosts on UDP, and a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on a calloop loop.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-listener-6be23a" role="tooltip"><strong>listener</strong>: The source of a service's connections on the PC: in process, TCP, a local socket, UDP or byte streams the program hands in; it gives each connection its peer.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div></div>
 
 
 
@@ -14699,7 +14700,7 @@ the listener is gone. The server ends after its connections once every sender is
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

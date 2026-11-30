@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12420,7 +12420,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14271,16 +14271,17 @@
 
 
 <h1 id="one-copy-of-each-reply-path">One copy of each reply path<a class="headerlink" href="#one-copy-of-each-reply-path" title="Permanent link">&para;</a></h1>
-<p>A generic function is compiled once for every type it is used with. In a server this multiplies the reply
+<p>A generic function is compiled once for every type it is used with. In a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> this multiplies the reply
 code by the number of types in the API. This page shows how the reply paths, and later the lookup of global
 paths, came to exist once.</p>
 <h2 id="reply-paths-without-a-copy-per-type-srv-55">Reply paths without a copy per type (SRV-55)<a class="headerlink" href="#reply-paths-without-a-copy-per-type-srv-55" title="Permanent link">&para;</a></h2>
-<p>After SRV-51 and SRV-52 the shared reply paths (<code>reply_call</code>, <code>reply_value</code>, <code>reply_get</code>, ...) were generic over the value type, so a firmware had one copy of each path per type, with the type's serializer inlined in it. In Portwright that was 177 functions and 25.8 KB, and the firmware was 14.2 KB larger than before SRV-51. Three changes take that back:</p>
+<p>After SRV-51 and SRV-52 the shared reply paths (<code>reply_call</code>, <code>reply_value</code>, <code>reply_get</code>, ...) were generic over the value type. A firmware therefore had one copy of each path per type, with the type's serializer inlined in it. In Portwright that was 177 functions and 25.8 <abbr title="kilobyte">KB</abbr>, and the firmware was 14.2 <abbr title="kilobyte">KB</abbr> larger than before SRV-51. Three changes take that back:</p>
 <ol>
-<li>The generic entry points in <code>ww_client_server::dispatch</code> are <code>#[inline(always)]</code>. They only match the handler's result and pass the value on as an <code>ErasedValue</code>: a pointer to it and a <code>fn</code> pointer to a small thunk around its type's <code>ser_shrink_wrap</code>. Each path behind them is compiled once per server mode. <code>SerializeShrinkWrap</code> has associated constants and is not dyn-compatible, and a <code>&amp;dyn</code> of a helper trait would add a 16 B vtable per type, so the handle is a plain <code>fn</code> pointer. Whether the type is unsized is a separate <code>bool</code> argument, not a field: LLVM drops it from every path of a server without <code>multi_req</code>.</li>
-<li><code>MaxLen&lt;T, N&gt;</code> decodes through <code>des_bounded::&lt;T&gt;(rd, N)</code> (<code>#[inline(never)]</code> in <code>shrink_wrap</code>), one copy per <code>T</code> instead of one per bound: a <code>&amp;str</code> decoder used to be inlined into each <code>N</code>'s <code>des</code>.</li>
-<li><code>ww_device::Server::handle</code> polls its state machine in a function of its own (<code>PollOutOfLine</code>). Once the dispatcher got smaller, LLVM inlined <code>handle</code> into Portwright's server task, and with it what both call (<code>poll_properties</code>, <code>observe_request</code>, the writers): the task went from 24.6 KB to 45.0 KB while <code>handle</code>'s 14.2 KB went away, 6.2 KB more in all.</li>
+<li>The generic entry points in <code>ww_client_server::dispatch</code> are <code>#[inline(always)]</code>. They only match the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>'s result and pass the value on as an <code>ErasedValue</code>. That is a pointer to the value and a <code>fn</code> pointer to a small thunk around its type's <code>ser_shrink_wrap</code>. Each path behind the entry points is compiled once per <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> mode.</li>
 </ol>
+<p><code>SerializeShrinkWrap</code> has associated constants and is not dyn-compatible. A <code>&amp;dyn</code> of a helper trait would add a 16 B vtable per type, so the handle is a plain <code>fn</code> pointer. Whether the type is unsized is a separate <code>bool</code> argument, not a field: <abbr title="the compiler back end that rustc uses">LLVM</abbr> drops it from every path of a server without <code>multi_req</code>.
+2. <code>MaxLen&lt;T, N&gt;</code> decodes through <code>des_bounded::&lt;T&gt;(rd, N)</code>, which is <code>#[inline(never)]</code> in <code>shrink_wrap</code>. That gives one copy per <code>T</code> instead of one per bound: a <code>&amp;str</code> decoder used to be inlined into each <code>N</code>'s <code>des</code>.
+3. <code>ww_device::Server::handle</code> polls its state machine in a function of its own (<code>PollOutOfLine</code>). Once the <a aria-describedby="vz-card-term-dispatcher-660001" class="vz-ref vz-term" data-vz-card="vz-card-term-dispatcher-660001" href="/glossary/#term-dispatcher">dispatcher</a> got smaller, <abbr title="the compiler back end that rustc uses">LLVM</abbr> inlined <code>handle</code> into Portwright's server task, and with it what both call (<code>poll_properties</code>, <code>observe_request</code>, the writers). The task went from 24.6 <abbr title="kilobyte">KB</abbr> to 45.0 <abbr title="kilobyte">KB</abbr> while <code>handle</code>'s 14.2 <abbr title="kilobyte">KB</abbr> went away, 6.2 <abbr title="kilobyte">KB</abbr> more in all.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 680 190" width="680" height="190" role="img" xmlns="http://www.w3.org/2000/svg">
   <title>From a dispatcher arm to the shared reply path</title>
@@ -14347,7 +14348,7 @@ paths, came to exist once.</p>
 </span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Making the per-type wrappers <code>#[inline(never)]</code> instead (one small function per type that matches and calls the erased path) was tried and is 7.5 KB worse in Portwright: LLVM inlines the serializer thunks back into them. <code>des</code> stays generic: it is the type's decoder and a <code>BufReader</code>, nothing to share.</p>
+<p>Another option is to make the per-type wrappers <code>#[inline(never)]</code>: one small function per type that matches and calls the erased path. It is 7.5 <abbr title="kilobyte">KB</abbr> worse in Portwright, because <abbr title="the compiler back end that rustc uses">LLVM</abbr> inlines the serializer thunks back into those wrappers. <code>des</code> stays generic: it is the type's decoder and a <code>BufReader</code>, nothing to share.</p>
 <p>Real firmware, text + data in bytes, every build in the same paths (so that panic locations weigh the same):</p>
 <table>
 <thead>
@@ -14379,7 +14380,7 @@ paths, came to exist once.</p>
 </tr>
 </tbody>
 </table>
-<p>In Portwright <code>ww_client_server::dispatch</code> went from 177 functions and 25,790 B to 116 and 15,556 B. 52 of them are the serializer thunks (7,978 B), 50 are <code>des</code> (6,576 B): what is left per type is the type's own serdes. In portwright_template the dispatch functions went from 11,260 B to 9,270 B.</p>
+<p>In Portwright <code>ww_client_server::dispatch</code> went from 177 functions and 25,790 B to 116 functions and 15,556 B. Of those, 52 are the serializer thunks (7,978 B) and 50 are <code>des</code> (6,576 B). What is left per type is the type's own <a aria-describedby="vz-card-term-serdes-be68e7" class="vz-ref vz-term" data-vz-card="vz-card-term-serdes-be68e7" href="/glossary/#term-serdes">serdes</a>. In portwright_template the dispatch functions went from 11,260 B to 9,270 B.</p>
 <p>TEST-30 (<code>just flash-budget</code>, thumbv6m), SRV-52 → SRV-55, bytes:</p>
 <table>
 <thead>
@@ -14453,10 +14454,11 @@ paths, came to exist once.</p>
 </tr>
 </tbody>
 </table>
-<p>The <code>MaxLen</code> kind is below its cost before SRV-51 (236, 206, 324 and 292 B) except at <code>z</code> with <code>use_async</code>, 24 B above. A call with types of its own is 23 B dearer at <code>fw-3</code> sync. The harness's resources share their types, so the per-type copies SRV-55 removes are few there; a real API has a type per resource or two.</p>
-<p>Instructions per request (<code>just dispatch-budget</code>, Cortex-M3 under <abbr title="Quick Emulator">QEMU</abbr>) are within 1.5 % of SRV-52 in every cell. A call without arguments or output costs 17-23 more (2284 → 2307 at <code>z</code> sync, 1375 → 1395 at <code>fw-3</code> sync, 1.0-1.5 %); every other request is within 0.3 %. The thunk is one indirect call per reply. The reply bytes are the same (TEST-31 and the replies' hashes).</p>
+<p>The <code>MaxLen</code> kind is below its cost before SRV-51 (236, 206, 324 and 292 B) except at <code>z</code> with <code>use_async</code>, 24 B above. A call with types of its own is 23 B dearer at <code>fw-3</code> sync. The harness's <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> share their types, so the per-type copies SRV-55 removes are few there; a real API has a type per resource or two.</p>
+<p>Instructions per <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> (<code>just dispatch-budget</code>, Cortex-M3 under <abbr title="Quick Emulator">QEMU</abbr>) are within 1.5 % of SRV-52 in every cell. A call without arguments or output costs 17-23 more, 1.0-1.5 %: 2284 → 2307 at <code>z</code> sync, 1375 → 1395 at <code>fw-3</code> sync. Every other request is within 0.3 %. The thunk is one indirect call per reply. The reply bytes are the same (TEST-31 and the replies' hashes).</p>
 <h2 id="global-trait-paths-by-hash-srv-53">Global trait paths by hash (SRV-53)<a class="headerlink" href="#global-trait-paths-by-hash-srv-53" title="Permanent link">&para;</a></h2>
-<p>Every server had a function that matched the crate and trait names of a <code>GlobalFull</code> request against every trait of its API as strings, with a version check per arm, and the names in flash (862 B of code and 240 B of names in Portwright). Now a server with introspection has no global lookup at all: the client resolves a global path from the introspection data and sends the absolute one. A server without introspection keeps a <code>const</code> table of the reachable traits, each a 32-bit FNV-1a hash of crate and trait name, the crate's major and minor and the trait's path, looked up by one shared function, <code>ww_client_server::dispatch::global_full_path</code>, that hashes the request's names. See <a href="../addressing_resolving/">Addressing</a>.</p>
+<p>Every <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> had a function that matched a <code>GlobalFull</code> <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>'s crate and trait names against each trait of its API. It compared them as strings, with a version check per arm. The names stayed in flash: 862 B of code and 240 B of names in Portwright.</p>
+<p>Now a server with <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> has no global lookup at all. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> resolves a global path from the introspection data and sends the absolute one. A server without introspection keeps a <code>const</code> table of the reachable traits. Each entry holds a 32-bit FNV-1a hash of crate and trait name, the crate's major and minor, and the trait's path. One shared function, <code>ww_client_server::dispatch::global_full_path</code>, hashes the request's names and looks them up, as <a href="../addressing_resolving/">Who resolves a global path</a> explains.</p>
 <p>Measured 3 Nov 2026 against SRV-52 (master <code>f5f88ea4</code> plus the <code>Globals*</code> kind), in the same worktree, bytes:</p>
 <table>
 <thead>
@@ -14519,8 +14521,9 @@ paths, came to exist once.</p>
 </tr>
 </tbody>
 </table>
-<p>The servers with introspection are 120-156 B smaller at the floor, 244-388 B with the eight resources, whose lookup had two traits (the root and <code>Base</code>) instead of one. Without introspection one more trait costs 80 B instead of 120 B at <code>z</code> sync, and no crate or trait name is in flash (<code>GlobalTrait15</code> and <code>flash_budget_api</code> were before). The means moved by 0-4 B, within the per-kind noise the baseline describes. Instructions per <code>GlobalFull</code> request were not measured again (no <abbr title="Quick Emulator">QEMU</abbr> on the PC that ran this); the hash is one multiply per byte of the names, where the string match compared them with every trait's.</p>
-<p>Real firmware, release (<code>z</code>), introspection as each ships (on, so no global lookup), text + data in bytes, both builds in the same paths, master <code>512f59e</code> (SRV-55) against this change:</p>
+<p>The servers with introspection are 120-156 B smaller at the floor. With the eight <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> they are 244-388 B smaller, as their lookup had two traits, the root and <code>Base</code>, instead of one. Without introspection one more trait costs 80 B instead of 120 B at <code>z</code> sync. No crate or trait name is in flash any more; <code>GlobalTrait15</code> and <code>flash_budget_api</code> were before. The means moved by 0-4 B, within the per-kind noise the baseline describes.</p>
+<p>Instructions per <code>GlobalFull</code> request were not measured again, as the PC that ran this has no <abbr title="Quick Emulator">QEMU</abbr>. The hash is one multiply per byte of the names, where the string match compared them with every trait's.</p>
+<p>Real firmware, release (<code>z</code>), with introspection on as each ships, so with no global lookup. The numbers are text + data in bytes, both builds in the same paths, master <code>512f59e</code> (SRV-55) against this change:</p>
 <table>
 <thead>
 <tr>
@@ -14545,11 +14548,12 @@ paths, came to exist once.</p>
 </tr>
 </tbody>
 </table>
-<p>Both lose more than the 1,102 B the lookup had in Portwright on SRV-52; where the rest comes from was not broken down by symbol.</p>
+<p>Both lose more than the 1,102 B that the lookup had in Portwright on SRV-52. No breakdown by symbol shows where the rest comes from.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../flash_plumbing/">Reader and writer code</a>: the code under every serializer.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-dispatcher-660001" role="tooltip"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler.</div><div class="vz-card vz-card-term" id="vz-card-term-serdes-be68e7" role="tooltip"><strong>serdes</strong>: The code that serializes and deserializes a type: what writes it into bytes and reads it back.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
 
 
 
@@ -14642,7 +14646,7 @@ paths, came to exist once.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

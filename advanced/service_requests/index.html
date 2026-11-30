@@ -7098,7 +7098,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12459,7 +12459,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14395,21 +14395,21 @@
 
 
 <h1 id="requests-limits-and-shutdown">Requests, limits and shutdown<a class="headerlink" href="#requests-limits-and-shutdown" title="Permanent link">&para;</a></h1>
-<p>A service on the PC answers many clients, each with many requests in flight. This page explains in which order the
-requests of one connection run, how a client's deadline and cancel reach the server, what a server and each
-connection hold at most, and how a server shuts down.</p>
+<p>A service on the PC answers many <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a>, each with many <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> in flight. This page explains in which order the
+requests of one <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> run, and how a client's deadline and cancel reach the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>. It then shows what a
+server and each connection hold at most, and how a server shuts down.</p>
 <h2 id="the-order-of-requests">The order of requests<a class="headerlink" href="#the-order-of-requests" title="Permanent link">&para;</a></h2>
-<p>The requests of one connection start in the order they arrive. How they run depends on the item, as the
-<code>receiver_model</code> of the server says (<a href="../../api/handlers/">Sync, async and shared handlers</a>):</p>
+<p>The <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> of one <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> start in the order they arrive. How they run depends on the item, as the
+<code>receiver_model</code> of the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> says (<a href="../../api/handlers/">Sync, async and shared handlers</a>):</p>
 <ul>
-<li><strong>Shared</strong> calls and reads run side by side through their <code>&amp;self</code> handlers. A quick call is answered while a slow
+<li>Shared calls and reads run side by side through their <code>&amp;self</code> <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a>. A quick call is answered while a slow
   one still runs, and replies come back in the order the calls finish.</li>
-<li><strong>Everything else runs alone</strong>: property writes, stream opens and closes, sinks, observing, and every item that the
+<li>Everything else runs alone: <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> writes, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> opens and closes, <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a>, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a>, and every item that the
   model leaves exclusive. Such a request waits until the shared requests before it have finished, and the requests
   after it wait until it has finished. A write followed by a read is therefore never reordered.</li>
 </ul>
 <p>The job queue's <code>receiver_model = "queued|whoami|paused=shared"</code> makes <code>queued</code>, <code>whoami</code> and the read of <code>paused</code>
-shared. Its <code>submit</code>, <code>cancel</code>, <code>hold</code>, <code>release</code> and <code>clear</code> run alone, so two jobs a client submits keep their
+shared. Its <code>submit</code>, <code>cancel</code>, <code>hold</code>, <code>release</code> and <code>clear</code> run alone, so two jobs a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> submits keep their
 order.</p>
 <p>A server without a <code>receiver_model</code> runs every request alone, one at a time. In every case a slow handler delays only
 the later requests of its own connection, never another connection.</p>
@@ -14417,21 +14417,21 @@ the later requests of its own connection, never another connection.</p>
 call thus holds up every request after the next write on the same connection, for as long as the call's deadline
 allows. An API with calls that take long should make such a call a stream, or the client should send its writes on
 another connection.</p>
-<p>While a handler runs, the connection keeps working. It reads further requests into a queue, answers the pings of the
-link and writes out the events that the handler sends, such as stream items. A handler can send as many events as it
+<p>While a handler runs, the connection keeps working. It reads further requests into a queue and answers the pings of the
+link. It also writes out the <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> that the handler sends, such as stream items. A handler can send as many events as it
 likes before it returns its reply, and the client receives them in order, before the reply.</p>
 <h2 id="deadline-and-cancel">Deadline and cancel<a class="headerlink" href="#deadline-and-cancel" title="Permanent link">&para;</a></h2>
-<p>A client tells the server how long it waits for each request, and the server stops working on requests nobody waits
+<p>A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> tells the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> how long it waits for each request, and the server stops working on <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> nobody waits
 for any more:</p>
 <ul>
 <li><strong>Deadline.</strong> A request carries what was left of the client's timeout when it was sent. The server drops the
-  request when that time runs out, whether it still waits in the queue or its handler runs, and answers
+  request when that time runs out, whether it still waits in the queue or its <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> runs, and answers
   <code>DeadlineExceeded</code>. A dropped handler stops at the <code>.await</code> where it waits, and a write that was still queued never
   runs.</li>
-<li><strong>Cancel.</strong> When a client gives up on a request, because its timeout passed or the future of a <code>call()</code> was
-  dropped, it sends a cancel for it. The server drops the request, queued or running, and answers <code>Cancelled</code>. A
+<li><strong>Cancel.</strong> A client gives up on a request when its timeout passed or the future of a <code>call()</code> was dropped.
+  It then sends a cancel for it. The server drops the request, queued or running, and answers <code>Cancelled</code>. A
   request that finished already is not answered again.</li>
-<li><strong>Trace.</strong> A client that calls with <code>with_call_context(&amp;cx)</code> sends <code>cx.trace</code>, the W3C trace context of its span. A
+<li><strong>Trace.</strong> A client that calls with <code>with_call_context(&amp;cx)</code> sends <code>cx.trace</code>, the <abbr title="World Wide Web Consortium">W3C</abbr> trace context of its span. A
   handler reads it from <code>cx.call().trace</code>, next to <code>cx.call().deadline</code>.</li>
 </ul>
 <p>These terms travel in the request's context, an optional part of the request on the wire. The server says in link
@@ -14441,7 +14441,7 @@ requests as before.</p>
 <code>ww_client_server</code> predates them as a <code>UserStr</code> with the same text. The client maps both forms to the error kind of
 the same name. Its own timeout is <code>DeadlineExceeded</code> too, so a caller sees one kind whichever side gave up first.</p>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
-<p><code>Limits</code> bounds what a server and each connection may hold, and <code>Server::limits</code> sets them. The job queue's server
+<p><code>Limits</code> bounds what a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> and each <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> may hold, and <code>Server::limits</code> sets them. The job queue's server
 for a small PC:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// A server for a small PC: 16 clients, 4 calls at once per client, a second to finish at shutdown.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">small_server</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Server</span><span class="o">&lt;</span><span class="nc">TokioClock</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -14500,30 +14500,31 @@ for a small PC:</p>
 </tr>
 </tbody>
 </table>
-<p>None of these limits drops a request. A full queue slows down the client that filled it, and nobody else.</p>
+<p>None of these limits drops a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>. A full queue slows down the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> that filled it, and nobody else.</p>
 <p><code>requests_max</code> is the one limit that answers instead of waiting. Back pressure works per connection, so it can't
 bound the work of all connections together. A request that would go over that bound is answered with the error kind
-<code>Overloaded</code> at once, and its handler never runs. Since nothing ran, the client may send it again later. On the
-client the error is <code>call::ErrorKind::Overloaded</code>, the same kind as a handler's common error <code>Busy</code>. A handler's
-<code>Busy</code> speaks about a resource it guards, and <code>Overloaded</code> about the server as a whole.</p>
-<p>The longest message is not a limit of the server. It comes from the listener's medium and from the client, and link
+<code>Overloaded</code> at once, and its <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> never runs. Since nothing ran, the client may send it again later.</p>
+<p>On the client the error is <code>call::ErrorKind::Overloaded</code>, the same kind as a handler's <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a> <code>Busy</code>. A
+handler's <code>Busy</code> speaks about a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> it guards, and <code>Overloaded</code> about the server as a whole.</p>
+<p>The longest message is not a limit of the server. It comes from the <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a>'s <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> and from the client, and link
 setup agrees on the smaller of the two (<a href="../../api/large_messages/">Large messages</a>). A reply over it is answered with
 an error that names both sides' limits.</p>
 <h2 id="shutting-down">Shutting down<a class="headerlink" href="#shutting-down" title="Permanent link">&para;</a></h2>
-<p>When the shutdown future completes, the server stops accepting connections. Each connection then answers the
-requests it already has, sends the stream items that are ready, disconnects its client and ends.</p>
+<p>When the shutdown future completes, the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> stops accepting <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connections</a>. Each connection then answers the
+<a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> it already has, sends the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> items that are ready, disconnects its <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> and ends.</p>
 <p>The client is told the reason the shutdown future completes with. <code>()</code> is <code>DisconnectReason::Shutdown</code>, and a future
-of a <code>DisconnectReason</code> gives that one; the ww hub gives <code>HubHandover</code> when a newer hub takes over. Any type that
+of a <code>DisconnectReason</code> gives that one; the ww <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> gives <code>HubHandover</code> when a newer hub takes over. Any type that
 implements <code>ShutdownReason</code> works. A future that never completes is <code>std::future::pending::&lt;()&gt;()</code>.</p>
-<p>The connection stays open for <code>disconnect_linger</code> after the disconnect message, so a client that is writing at that
-moment still reads the reason instead of a transport error. A connection with nothing to answer ends at once.</p>
+<p>The connection stays open for <code>disconnect_linger</code> after the disconnect message. A client that is writing at that
+moment then still reads the reason instead of a <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> error. A connection with nothing to answer ends at once.</p>
 <p>Requests that are still running when <code>shutdown_grace</code> has passed are dropped, and their connections are
-disconnected. Each backend's <a href="../service_pushing/#when-a-connection-ends"><code>end</code></a> then runs, again within
+disconnected. Each <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a>'s <a href="../service_pushing/#when-a-connection-ends"><code>end</code></a> then runs, again within
 <code>shutdown_grace</code>. <code>serve</code> returns after the last connection ended.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../service_pushing/">Sending without being asked</a>: streams, observed properties and what a client leaves behind.</li>
+<li><a href="../service_pushing/">Sending without being asked</a>: <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> and what a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> leaves behind.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-listener-6be23a" role="tooltip"><strong>listener</strong>: The source of a service's connections on the PC: in process, TCP, a local socket, UDP or byte streams the program hands in; it gives each connection its peer.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div></div>
 
 
 
@@ -14616,7 +14617,7 @@ disconnected. Each backend's <a href="../service_pushing/#when-a-connection-ends
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

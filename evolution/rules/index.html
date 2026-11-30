@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -7732,6 +7732,23 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Unsized types">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tuple-structs-tail-sizes-and-series" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tuple structs, tail sizes and series
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -12512,7 +12529,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14210,6 +14227,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Unsized types">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tuple-structs-tail-sizes-and-series" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tuple structs, tail sizes and series
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -14456,9 +14490,9 @@
 <h1 id="rules-for-data-types">Rules for data types<a class="headerlink" href="#rules-for-data-types" title="Permanent link">&para;</a></h1>
 <p>Every rule of this chapter answers two questions about a change of a type:</p>
 <ol>
-<li>Can each version still read what the other one writes? If not, the change breaks the <strong>wire</strong> and needs a new
+<li>Can each version still read what the other one writes? If not, the change breaks the wire and needs a new
    <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a>.</li>
-<li>Does Rust code written against the old crate still compile? If not, the change breaks the <strong>crate</strong> and needs its
+<li>Does Rust code written against the old crate still compile? If not, the change breaks the crate and needs its
    breaking position bumped.</li>
 </ol>
 <p>A change that passes both is an addition: a new wire revision and the crate's compatible bump, as
@@ -14472,22 +14506,23 @@ buys every kind of growth below. Stay with unsized types unless every byte count
 assumptions</a> explains the others.</p>
 <p><strong>Fields can be appended.</strong> A new field with <code>#[default = ..]</code> can go at the end of a struct or of an enum's struct
 variant. Old data reads as the default, and old readers skip the new field, as <a href="../../serdes/derive/#evolving-types">Evolving
-types</a> shows byte by byte. Any field type works: <code>Option&lt;T&gt;</code> with
-<code>#[default = None]</code>, a <code>Vec&lt;T&gt;</code> or <code>String</code> with an empty default, or a bit-sized field that lands in the padding of
-the old data's last byte and so reads as zero.</p>
-<p><strong>Fields can fill padding.</strong> A new fixed-size field can go between old ones when it fits into padding bits and moves
-no other field. <a href="../../nomicon/checker_padding/">Inside the checker</a> gives the exact conditions.</p>
+types</a> shows byte by byte. Any field type works. An <code>Option&lt;T&gt;</code> takes
+<code>#[default = None]</code>, and a <code>Vec&lt;T&gt;</code> or <code>String</code> an empty default. A bit-sized field may land in the <a aria-describedby="vz-card-term-padding-899bbc" class="vz-ref vz-term" data-vz-card="vz-card-term-padding-899bbc" href="/glossary/#term-padding">padding</a> of
+the old data's last byte, so it reads as zero.</p>
+<p><strong>Fields can fill padding.</strong> A new field of known size can take padding bits between old ones if it moves no other
+field. <a href="../../nomicon/checker_padding/">Inside the checker</a> gives the exact conditions.</p>
 <p><strong>Variants can be appended.</strong> A new enum variant can go at the end. An older reader takes it as the enum's
 catch-all, the <a href="../../serdes/derive/#enum-variants-from-a-newer-version"><code>#[future_version]</code> variant</a>, which every
 unsized enum has unless it says <code>no_future_version</code>. Without a catch-all, an older reader fails on the new variant,
 so the addition breaks the wire. A variant inserted before others, or a reordering, moves variants to other
-discriminants and always breaks.</p>
+<a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminants</a> and always breaks.</p>
 <p><strong>Names can change, positions can't.</strong> A field or variant can be renamed, since the wire knows it by position.
 Renaming still breaks Rust code, and Python and <code>ww</code> scripts that name it change with it.</p>
 <p><strong>Variants are never removed.</strong> Rust code naming the variant breaks, so the crate takes a breaking bump. With a
 catch-all the wire stays readable: a reader of the new version takes an older writer's value as the catch-all. So
-the wire version needs no bump of its own. Without a catch-all the removal also breaks the wire.</p>
-<p>Three more kinds of field follow the same idea:</p>
+the <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> needs no bump of its own. Without a catch-all the removal also breaks the wire.</p>
+<h3 id="tuple-structs-tail-sizes-and-series">Tuple structs, tail sizes and series<a class="headerlink" href="#tuple-structs-tail-sizes-and-series" title="Permanent link">&para;</a></h3>
+<p>Three more kinds of field follow the rules of unsized types too:</p>
 <ul>
 <li>A <strong>tuple struct</strong> goes by position like any struct: new fields only at the end, with defaults. Naming the fields of
   a tuple struct keeps every byte, but the model then describes another type, which the checker reports as breaking.</li>
@@ -14501,14 +14536,14 @@ the wire version needs no bump of its own. Without a catch-all the removal also 
 so it can't grow at the end. Three changes remain:</p>
 <ul>
 <li><code>sized</code> can become <code>self_describing</code> and back. Neither gets a size slot from its parent, so the bytes are the same.</li>
-<li>A new fixed-size field can fill padding bits, under the same conditions as above.</li>
+<li>A new field of known size can fill <a aria-describedby="vz-card-term-padding-899bbc" class="vz-ref vz-term" data-vz-card="vz-card-term-padding-899bbc" href="/glossary/#term-padding">padding</a> bits, under the same conditions as above.</li>
 <li>A field or variant can be renamed, keeping its position.</li>
 </ul>
 <p>A <code>final_structure</code> enum can still take new variants when it has a catch-all written out. An older reader reads the
-newer variant's discriminant as the catch-all, but it can't step over that variant's fields. Everything after the
-enum in the same value is then unreadable, and the protocol has to recover around it. The stream codec in
-<code>ww_client_server</code> is such an enum. A host that reads an unknown codec closes the stream and opens it again asking
-for the raw codec, whose answer it can read whole.</p>
+newer variant's <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a> as the catch-all, but it can't skip that variant's fields. Everything after the
+enum in the same value is then unreadable, and the protocol has to recover around it. The <code>StreamCodec</code> enum of
+<code>ww_client_server</code> is such an enum: it names how a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> compresses its items. A host that reads an unknown
+<code>StreamCodec</code> closes the stream and opens it again uncompressed, which it can read whole.</p>
 <h2 id="maximum-lengths">Maximum lengths<a class="headerlink" href="#maximum-lengths" title="Permanent link">&para;</a></h2>
 <p>A <a href="../../advanced/bounded_values/#bounded-lists-and-strings-maxlent-n"><code>MaxLen&lt;T, N&gt;</code></a> has the same bytes as <code>T</code>, so a bound never
 changes the wire. It changes which values a reader accepts: a longer one is an error, never truncated. Whether a
@@ -14522,24 +14557,24 @@ change is compatible depends on what the old version writes:</p>
 </ul>
 <h2 id="units-scales-and-wrappers">Units, scales and wrappers<a class="headerlink" href="#units-scales-and-wrappers" title="Permanent link">&para;</a></h2>
 <p>The trickiest changes keep every byte and still break. A <a href="../../serdes/derive_reference/#transparent"><code>transparent</code></a>
-struct is exactly its one field on the wire, and <a aria-describedby="vz-card-term-fixed-e907a5" class="vz-ref vz-term" data-vz-card="vz-card-term-fixed-e907a5" href="/glossary/#term-fixed">Fixed</a> is one: a number <code>T</code> with its unit, scale and bounds in the
+struct is exactly its one field on the wire, and <a aria-describedby="vz-card-term-fixed-e907a5" class="vz-ref vz-term" data-vz-card="vz-card-term-fixed-e907a5" href="/glossary/#term-fixed">Fixed</a> is one: a number <code>T</code> with its unit, scale and <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> in the
 type. The checker compares such a type by what it means, not only by its bytes:</p>
 <ul>
 <li><strong><code>T</code> to a wrapper of <code>T</code>, or back</strong> keeps the bytes and is compatible. A field <code>shared_us: u64</code> that becomes
   <code>shared: Fixed&lt;Second, Micro, u64&gt;</code> is reported as <code>u64 -&gt; Fixed&lt;Second, Micro, u64, Unbounded&gt;, same bytes</code>.</li>
-<li><strong>Another unit or scale</strong> breaks, although the bytes stay. A reader of the old version would take milliseconds for
+<li><strong>A different unit or scale</strong> breaks, although the bytes stay. A reader of the old version would take milliseconds for
   microseconds. Two names of the same scale are the same, so <code>Milli</code> to <code>Pow10&lt;-3&gt;</code> is compatible.</li>
-<li><strong>Another <code>T</code></strong>, such as <code>u32</code> to <code>u64</code>, breaks as for plain numbers.</li>
-<li><strong><code>Quantity&lt;U&gt;</code> to <code>Fixed&lt;U, ..&gt;</code></strong> breaks: a <code>Quantity</code> sends its prefix and number type with every value, a
+<li><strong>A wider or narrower <code>T</code></strong>, such as <code>u32</code> to <code>u64</code>, breaks as for plain numbers.</li>
+<li><strong><code>Quantity&lt;U&gt;</code> to <code>Fixed&lt;U, ..&gt;</code></strong> breaks: a <code>Quantity</code> sends its <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> and number type with every value, a
   <code>Fixed</code> only the number. It is the intended move for values whose prefix never changes, so plan it for a new line.</li>
 </ul>
-<p><a href="../units_by_meaning/">Units by meaning</a> shows how the checker compares units, scales and origins by value. The rule
-holds for every generic type, not only <code>Fixed</code>: a type parameter that no field uses is a marker that gives the bytes
-a meaning. A marker with a definition in the model, such as a unit, is compared by that definition. Any other marker
-is compared by name, so <code>Count&lt;Apples&gt;</code> to <code>Count&lt;Pears&gt;</code> breaks.</p>
+<p><a href="../units_by_meaning/">Units by meaning</a> shows how the checker compares units, scales and <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origins</a> by value. The rule
+holds for every generic type, not only <code>Fixed</code>: a type parameter that no field uses gives the bytes a meaning. Such a
+parameter with a definition in the model, such as a unit, is compared by that definition. Any other one is compared
+by name, so <code>Count&lt;Apples&gt;</code> to <code>Count&lt;Pears&gt;</code> breaks.</p>
 <h2 id="bounds">Bounds<a class="headerlink" href="#bounds" title="Permanent link">&para;</a></h2>
 <p>A bound such as <code>Range&lt;1, 16&gt;</code> doesn't change the bytes either, but a reader refuses a value outside it before any
-handler runs. So a bound is part of the contract, and any change of it breaks one side:</p>
+<a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> runs. So a bound is part of the contract, and any change of it breaks one side:</p>
 <ul>
 <li><strong>Narrowed</strong>, as <code>Range&lt;0, 300&gt;</code> to <code>Range&lt;0, 100&gt;</code>: the new version refuses values that the old one writes.</li>
 <li><strong>Widened</strong>, as <code>Range&lt;0, 100&gt;</code> to <code>Range&lt;0, 300&gt;</code>: the old version refuses values that the new one writes.</li>
@@ -14549,7 +14584,7 @@ handler runs. So a bound is part of the contract, and any change of it breaks on
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>breaking: <span class="nc">Thermo::gain</span>: B of Fixed: bound <span class="m">100</span><span class="o">..=</span><span class="m">1600</span> on the new version, <span class="m">1</span><span class="o">..=</span><span class="m">16</span> on the old version: values the new version writes outside <span class="m">1</span><span class="o">..=</span><span class="m">16</span> are refused by the old version; argument <span class="m">2</span> of Fixed: u16 on the new version, u8 on the old version
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    rule: a bound is part of the contract: narrowed, the new version refuses what the old one writes; widened, the old version refuses what the new one writes (docs/evolution/rules.md#bounds)
 </span></code></pre></div>
-<p>Bounds are compared by value: <code>RangeDec&lt;-5, 25, -1&gt;</code> and <code>RangeDec&lt;-50, 250, -2&gt;</code> are both <code>-0.5..=2.5</code>, the same
+<p><a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">Bounds</a> are compared by value: <code>RangeDec&lt;-5, 25, -1&gt;</code> and <code>RangeDec&lt;-50, 250, -2&gt;</code> are both <code>-0.5..=2.5</code>, the same
 bound. <code>Saturating</code> in the place of a bound accepts the same values as <code>Unbounded</code>, so a change between the two is
 compatible. <code>Wrapping</code> on one side only breaks: a wrapping number is a position modulo its storage, and a reader
 would take a wrap for a jump.</p>
@@ -14561,31 +14596,31 @@ and kind:</p>
 <li>Renaming a parameter changes nothing.</li>
 <li>Adding, removing or reordering parameters breaks, also when a default keeps old code compiling: every use on the
   wire carries one argument per parameter.</li>
-<li>Turning a fixed length into a parameter, <code>[u16; 4]</code> to <code>[u16; N]</code>, breaks the definition. Uses that end up with the
+<li>Turning a literal length into a parameter, <code>[u16; 4]</code> to <code>[u16; N]</code>, breaks the definition. Uses that end up with the
   same length, such as <code>Window&lt;4&gt;</code>, keep their bytes.</li>
 <li>A use with other arguments, <code>Window&lt;4&gt;</code> to <code>Window&lt;8&gt;</code>, is another type.</li>
 </ul>
 <h2 id="sparse-structs">Sparse structs<a class="headerlink" href="#sparse-structs" title="Permanent link">&para;</a></h2>
 <p>A <a href="../../serdes/sparse/"><code>sparse</code> struct</a> has a slot per field, each an
 <code>Option&lt;T&gt;</code>. New fields can be appended after the last slot, without <code>#[default]</code>: older data reads them as <code>None</code>,
-and older readers ignore them. A field can't be inserted before the last slot, also not into a gap. A reader that
-doesn't know the slot can't step over a value in it. A field's slot and type stay as they are, while its name may
-change. Turning an ordinary struct into a sparse one, or back, changes every byte.</p>
+and older readers ignore them.</p>
+<p>A field can't be inserted before the last slot, also not into an unused one. A reader that doesn't know the slot
+can't skip a value in it. A field's slot and type stay as they are, while its name may change. Turning an ordinary struct into a sparse one, or back, changes every byte.</p>
 <h2 id="series">Series<a class="headerlink" href="#series" title="Permanent link">&para;</a></h2>
 <p>A <a href="../../serdes/series/"><code>Series</code></a> has bytes of its own, so <code>Vec&lt;T&gt;</code> to <code>Series&lt;T&gt;</code>, or <code>Series&lt;u32&gt;</code> to
-<code>Series&lt;u64&gt;</code>, breaks. The codecs of its columns are not part of the type: each writer picks its own, and every reader
-reads them all. A struct or enum inside a series evolves as it does on its own.</p>
+<code>Series&lt;u64&gt;</code>, breaks. How its columns are encoded is not part of the type: each writer picks an encoding, and every
+reader reads all of them. A struct or enum inside a series evolves as it does on its own.</p>
 <h2 id="not-decided-yet">Not decided yet<a class="headerlink" href="#not-decided-yet" title="Permanent link">&para;</a></h2>
-<p>Two changes of a return type are open questions rather than rules: <code>T</code> to a struct that contains <code>T</code>, other than a
-transparent wrapper of it, and <code>T</code> to <code>Vec&lt;T&gt;</code>. The checker reports both as breaking for now.</p>
+<p>Two changes of a return type are open questions rather than rules. One is <code>T</code> to a struct that contains <code>T</code>, other
+than a transparent wrapper of it. The other is <code>T</code> to <code>Vec&lt;T&gt;</code>. The checker reports both as breaking for now.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../rules_api/">Rules for APIs</a> applies these rules to arguments, results and items, and adds the rules for
-  methods, properties, streams and traits.</li>
+  <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and traits.</li>
 <li><a href="../rules_settings/">Rules for stored settings</a> covers values that outlive the firmware that wrote them.</li>
-<li><a href="../units_by_meaning/">Units by meaning</a> shows how units, scales and origins compare.</li>
+<li><a href="../units_by_meaning/">Units by meaning</a> shows how units, scales and <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origins</a> compare.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-origin-e7010c" role="tooltip"><strong>origin</strong>: The place on a scale where a point counts zero, such as <code>Celsius</code> at 273.15 K; it exists only in the type.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div></div>
 
 
 
@@ -14678,7 +14713,7 @@ transparent wrapper of it, and <code>T</code> to <code>Vec&lt;T&gt;</code>. The 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

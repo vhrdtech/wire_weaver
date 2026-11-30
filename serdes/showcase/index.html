@@ -7098,7 +7098,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12459,7 +12459,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14376,12 +14376,12 @@
 <h1 id="showcase-bits-and-numbers">Showcase: bits and numbers<a class="headerlink" href="#showcase-bits-and-numbers" title="Permanent link">&para;</a></h1>
 <p>The showcase pages are a tour of tricks that make messages small. Each example is real code, and the bytes shown are
 asserted by a test. Read <a href="../size_assumptions/">size assumptions</a> first, because the pages use the terms <code>sized</code>,
-<code>self_describing</code> and evolvable.</p>
+<code>self_describing</code> and <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>.</p>
 <p>This page covers packing below a byte and numbers of variable length. <a href="../showcase_flags/">Flags and lengths</a> and
 <a href="../showcase_borrow/">borrowing and patching</a> follow.</p>
 <h2 id="sub-byte-packing">Sub-byte packing<a class="headerlink" href="#sub-byte-packing" title="Permanent link">&para;</a></h2>
 <p>A <code>bool</code> takes one bit and a <code>Nibble</code> four. The types <code>U1</code> to <code>U64</code> and <code>I2</code> to <code>I64</code> take exactly as many bits as
-their name says. Fields of these types follow each other bit after bit, with no padding in between:</p>
+their name says. Fields of these types follow each other bit after bit, with no <a aria-describedby="vz-card-term-padding-899bbc" class="vz-ref vz-term" data-vz-card="vz-card-term-padding-899bbc" href="/glossary/#term-padding">padding</a> in between:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">wr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">BufWriter</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">wr</span><span class="p">.</span><span class="nf">write_bool</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span><span class="w"> </span><span class="c1">// 1 bit</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">wr</span><span class="p">.</span><span class="nf">write</span><span class="p">(</span><span class="o">&amp;</span><span class="no">U2</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">3</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">()).</span><span class="nf">unwrap</span><span class="p">();</span><span class="w"> </span><span class="c1">// 2 bits</span>
@@ -14397,8 +14397,8 @@ their name says. Fields of these types follow each other bit after bit, with no 
 <p>A <code>sized</code> struct or enum is laid out the same way. A <code>bool</code> or a small enum next to another sized field is free,
 because they share its byte.</p>
 <h2 id="a-7-bit-or-a-10-bit-address">A 7-bit or a 10-bit address<a class="headerlink" href="#a-7-bit-or-a-10-bit-address" title="Permanent link">&para;</a></h2>
-<p>The bit types also work as struct fields, as enum payloads, and in the arguments, returns and properties of an API.
-Next to a one-bit discriminant, they share its byte:</p>
+<p>The bit types also work as struct fields, as enum payloads, and in the arguments, returns and <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> of an API.
+Next to a one-bit <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>, they share its byte:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, derive(Debug, PartialEq, Eq, Copy, Clone), ww_repr = u1, self_describing)]</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">I2cAddress</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nc">Seven</span><span class="p">(</span><span class="no">U7</span><span class="p">),</span>
@@ -14517,7 +14517,7 @@ example:</p>
 </figure>
 
 <p><code>U7::new(x)</code> returns <code>None</code> when <code>x</code> doesn't fit. <code>U7::try_from(x)</code> returns <code>Error::SubtypeOutOfRange</code>, and
-<code>addr.value()</code> gives the number back. The dynamic client reads and writes these types as the smallest standard
+<code>addr.value()</code> gives the number back. The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> reads and writes these types as the smallest standard
 integer, such as a <code>u8</code> for <code>U7</code>, and rejects values that don't fit.</p>
 <h2 id="numbers-by-the-nibble">Numbers by the nibble<a class="headerlink" href="#numbers-by-the-nibble" title="Permanent link">&para;</a></h2>
 <p><code>UNib32</code> writes a <code>u32</code> as one or more nibbles. Each nibble has one continuation bit and three value bits:</p>
@@ -14526,10 +14526,10 @@ integer, such as a <code>u8</code> for <code>U7</code>, and rejects values that 
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nc">UNib32</span><span class="p">(</span><span class="mi">8</span><span class="p">).</span><span class="nf">to_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="p">[</span><span class="mh">0x81</span><span class="p">]);</span><span class="w"> </span><span class="c1">// 2 nibbles</span>
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nc">UNib32</span><span class="p">(</span><span class="mo">0o777</span><span class="p">).</span><span class="nf">to_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="p">[</span><span class="mh">0xff</span><span class="p">,</span><span class="w"> </span><span class="mh">0x70</span><span class="p">]);</span><span class="w"> </span><span class="c1">// 3 nibbles</span>
 </span></code></pre></div>
-<p>Small numbers cost a single nibble. Lengths, indices and discriminants are mostly small. A reader finds the end of
-the number from its continuation bits alone, so the number needs no length. This is also the code of the lengths that
-<a href="../showcase_flags/#lengths-at-the-back">the queue of lengths</a> keeps at the back of a message.</p>
-<p><code>INib32</code> is the signed twin. It maps the number to an unsigned one in the order 0, -1, 1, -2, 2.
+<p>Small numbers cost a single nibble. Lengths, indices and <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminants</a> are mostly small. A reader finds the end of
+the number from its continuation bits alone, so the number needs no length. The
+<a href="../showcase_flags/#lengths-at-the-back">queue of lengths</a> at the back of a message uses the same code.</p>
+<p><code>INib32</code> is the signed twin. It maps the number to an unsigned one in the order 0, -1, 1, -2, 2, and so on.
 So small negative numbers cost as little as small positive ones:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nc">INib32</span><span class="p">(</span><span class="mi">0</span><span class="p">).</span><span class="nf">to_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="p">[</span><span class="mh">0x00</span><span class="p">]);</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nc">INib32</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">).</span><span class="nf">to_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="p">[</span><span class="mh">0x10</span><span class="p">]);</span>
@@ -14565,7 +14565,7 @@ takes one to five bytes:</p>
 </span></code></pre></div>
 <h2 id="a-number-that-is-known-late">A number that is known late<a class="headerlink" href="#a-number-that-is-known-late" title="Permanent link">&para;</a></h2>
 <p><code>UVlq32Backfill</code> is a <code>UVlq32</code> that is always written as five bytes, padded with empty <code>0x80</code> groups in front. That
-reserves room for a value that you know only after the message is serialized, such as a sequence number assigned just
+reserves room for a value that you know only after the message is serialized, such as a <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a> assigned just
 before sending.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="cp">#[derive_shrink_wrap(borrowed)]</span>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Message</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -14589,8 +14589,10 @@ encoding, so the number costs no more than a plain <code>UVlq32</code>:</p>
 </span><span id="__span-12-11"><a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">bytes</span><span class="p">,</span><span class="w"> </span><span class="fm">hex!</span><span class="p">(</span><span class="s">&quot;82 2c 61 62 02&quot;</span><span class="p">));</span>
 </span></code></pre></div>
 <p>The derive rejects <code>UVlq32Backfill</code> anywhere but the first field of a struct. It can't be after another field, nested
-in an <code>Option</code>, a list, a tuple or an array, or in an enum, whose discriminant comes first. The macro sees one type at
+in an <code>Option</code>, a list, a tuple or an array, or in an enum, whose <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a> comes first. The macro sees one type at
 a time, so it can't check that the struct itself is serialized first.</p>
+<p>The next page, <a href="../showcase_flags/">flags and lengths</a>, shows how presence flags, discriminants and lengths take few bits.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div></div>
 
 
 
@@ -14683,7 +14685,7 @@ a time, so it can't check that the struct itself is serialized first.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

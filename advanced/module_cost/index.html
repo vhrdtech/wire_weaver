@@ -6647,6 +6647,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7076,7 +7087,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12437,7 +12448,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14159,6 +14170,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14343,12 +14365,12 @@
 
 
 <h1 id="limits-and-cost">Limits and cost<a class="headerlink" href="#limits-and-cost" title="Permanent link">&para;</a></h1>
-<p>A module slot is sized when the firmware is built, so its limits are fixed and its cost can be measured once. This page gives both: the limits a module must fit, then the cost of a slot and of each interpreter. All numbers come from the benches named with them. Instructions are counted under <abbr title="Quick Emulator">QEMU</abbr> and cycles on the board, and the two are not the same thing.</p>
+<p>A module slot gets its size when the firmware is built, so its limits are fixed and a bench measures its cost once. This page gives both: the limits a <a aria-describedby="vz-card-term-mount-module-28a40e" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-module-28a40e" href="/glossary/#term-mount-module">mount module</a> must fit, then the cost of a slot and of each interpreter. All numbers come from the benches named with them. <abbr title="Quick Emulator">QEMU</abbr> counts instructions and the board counts cycles, and the two are not the same thing.</p>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A module holds at most 16 traits (<code>MODULE_TRAITS_MAX</code>), whose paths take 48 ids together (<code>MODULE_TRAIT_IDS_MAX</code>), each at most 14 levels deep (<code>MODULE_TRAIT_DEPTH_MAX</code>). A module past them is refused at <code>load</code> with <code>LoadError::TooManyTraits</code> or <code>TraitsTooDeep</code>, never served with part of its traits.</li>
+<li>A module holds at most 16 traits (<code>MODULE_TRAITS_MAX</code>), whose paths take 48 ids together (<code>MODULE_TRAIT_IDS_MAX</code>), each at most 14 levels deep (<code>MODULE_TRAIT_DEPTH_MAX</code>). <code>load</code> refuses a module past them with <code>LoadError::TooManyTraits</code> or <code>TraitsTooDeep</code>. The slot never serves part of a module's traits.</li>
 <li><code>GlobalCompact</code> doesn't reach a trait of a dependency crate that the module's model leaves out, because it carries no <code>ww_global</code> id there. <code>GlobalFull</code> does.</li>
-<li>One <code>ModuleSlot</code> serves one front connection.</li>
+<li>One <code>ModuleSlot</code> serves one front <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>.</li>
 </ul>
 <h2 id="a-slot-with-a-linked-module">A slot with a linked module<a class="headerlink" href="#a-slot-with-a-linked-module" title="Permanent link">&para;</a></h2>
 <p>The <code>qemu-mount-module</code> bench in <code>examples_mcu/mcu_qemu</code> measures a slot with <code>mount_backend_api</code>'s hub, <code>MSG</code> 128 and <code>OUT</code> 256, on a Cortex-M3 under <abbr title="Quick Emulator">QEMU</abbr>. The stack is painted below each call.</p>
@@ -14414,17 +14436,17 @@
 </tr>
 </tbody>
 </table>
-<p>The slot takes 2 920 B of RAM at these sizes, 584 B of it the trait table. Most of <code>load</code>'s stack is the decode of the borrowed <code>ApiBundle</code>. A walk of the model per request instead of the table would cost about 69 000 instructions and 8 KB of stack each time.</p>
-<p>The whole bench is 76 750 B of flash at <code>fw-z</code>. The slot's code is about 12 KB of it, the <abbr title="Secure Hash Algorithm">SHA</abbr>-256 of the model hash 7 KB, and decoding the model at <code>load</code> 8 KB. Global paths add about 9 KB: 3.2 KB of it decodes the model's items, and 1.1 KB a <code>Request</code>, which a firmware's dispatch has already.</p>
+<p>The slot takes 2 920 B of RAM at these sizes, 584 B of it the trait table. Most of <code>load</code>'s stack is the decode of the <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> <code>ApiBundle</code>. A walk of the model per <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> instead of the table would cost about 69 000 instructions and 8 <abbr title="kilobyte">KB</abbr> of stack each time.</p>
+<p>The whole bench is 76 750 B of flash at <code>fw-z</code>. The slot's code is about 12 <abbr title="kilobyte">KB</abbr> of it, the <abbr title="Secure Hash Algorithm">SHA</abbr>-256 of the model hash 7 <abbr title="kilobyte">KB</abbr>, and decoding the model at <code>load</code> 8 <abbr title="kilobyte">KB</abbr>. Global paths add about 9 <abbr title="kilobyte">KB</abbr>. Of that, 3.2 <abbr title="kilobyte">KB</abbr> decodes the model's items, and 1.1 <abbr title="kilobyte">KB</abbr> decodes a <code>Request</code>, which a firmware's dispatch has already.</p>
 <h2 id="the-interpreters-on-b135b">The interpreters on B135B<a class="headerlink" href="#the-interpreters-on-b135b" title="Permanent link">&para;</a></h2>
 <p>The wasm slot firmware measures the module <code>add(a, b)</code> of the example guest on B135B:</p>
 <ul>
 <li>an STM32H725 at 540 MHz, I- and D-cache on, the images in flash;</li>
 <li>the cycles counted by <abbr title="Data Watchpoint and Trace unit">DWT</abbr> <code>CYCCNT</code>;</li>
-<li>the stack painted below the handler;</li>
+<li>the stack painted below the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>;</li>
 <li>the heap counted by the firmware's allocator.</li>
 </ul>
-<p>The firmware is built at its shipping profile, <code>opt-level = "z"</code>. The guest image is 19.3 KB prepared (15.3 KB without the side table), its model 111 B, and its memory one 64 KiB page with a 4 KiB stack.</p>
+<p>The firmware is built at its shipping profile, <code>opt-level = "z"</code>. The guest image is 19.3 <abbr title="kilobyte">KB</abbr> prepared, or 15.3 <abbr title="kilobyte">KB</abbr> without the side table. Its model is 111 B, and its memory one 64 KiB page with a 4 KiB stack.</p>
 <table>
 <thead>
 <tr>
@@ -14436,8 +14458,8 @@
 <tbody>
 <tr>
 <td>Flash, the interpreter and its glue</td>
-<td style="text-align: right;">76.0 KB</td>
-<td style="text-align: right;">527 KB</td>
+<td style="text-align: right;">76.0 <abbr title="kilobyte">KB</abbr></td>
+<td style="text-align: right;">527 <abbr title="kilobyte">KB</abbr></td>
 </tr>
 <tr>
 <td>Heap after <code>load</code></td>
@@ -14487,14 +14509,17 @@
 </tbody>
 </table>
 <ul>
-<li>Flash is the firmware with the interpreter less the one without it, the two images (38.8 KB) left out.</li>
+<li>Flash is the firmware with the interpreter less the one without it, the two images (38.8 <abbr title="kilobyte">KB</abbr>) left out.</li>
 <li>wasmi's heap is the guest's 64 KiB page, its 16 KiB stack, and the code of every function, translated at load. wasefire-interpreter takes only the memory it is given, 8 KiB here.</li>
 <li>wasmi's 64 B after the calls is its frame stack, grown at the first call.</li>
 <li>The slot's own <code>load</code> is the same for both: 62 000 cycles and 6 656 B of stack, the model's decode above.</li>
 </ul>
-<p>wasefire-interpreter executes the binary in place, about 29 times slower than wasmi per call. It is the call itself: <code>add</code> runs about 6 400 wasm instructions (wasmi's fuel), some 600 cycles each. Looking up the export and the side table takes under 0.1 % of a call (156 ns of 177 µs on the host), and nothing is validated per call.</p>
-<p>At <code>opt-level = 3</code>, wasefire-interpreter takes 1 328 148 cycles to instantiate and 1 057 376 per call, with 780 B of stack. wasmi doesn't fit the 1 MB of flash at <code>opt-level = 3</code>, alone (524 B over) or next to wasefire-interpreter.</p>
+<p>wasefire-interpreter executes the binary in place, about 29 times slower than wasmi per call. It is the call itself: <code>add</code> runs about 6 400 wasm instructions (wasmi's fuel), some 600 cycles each. Looking up the export and the side table takes under 0.1 % of a call (156 ns of 177 µs on the host). Nothing is validated per call.</p>
+<p>At <code>opt-level = 3</code>, wasefire-interpreter takes 1 328 148 cycles to instantiate and 1 057 376 per call, with 780 B of stack. At that level wasmi doesn't fit the 1 <abbr title="megabyte">MB</abbr> of flash, alone (524 B over) or next to wasefire-interpreter.</p>
 <p>The <code>numbers</code> test of <code>examples/wasm_slot</code> prints these from the board.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<p>This page ends the chapter on serving an API in a process, a service and a slot. The next chapter, <a href="../../std_library/units_in_the_model/">Units in depth</a>, turns to the numbers an API carries: how units, <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">points</a> and indices appear in the API model.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-mount-module-28a40e" role="tooltip"><strong>mount module</strong>: A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link.</div><div class="vz-card vz-card-term" id="vz-card-term-borrowed-981a7b" role="tooltip"><strong>borrowed</strong>: A type whose values point into the buffer they were read from, so reading copies nothing; its owned twin copies the data out.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-point-7a3a56" role="tooltip"><strong>point</strong>: A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
 
 
 
@@ -14587,7 +14612,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

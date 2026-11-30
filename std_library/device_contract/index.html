@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -13000,10 +13000,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#linking-a-firmware-to-its-elf-the-build-id" class="md-nav__link">
+  <a href="#finding-the-elf-by-build-id" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Linking a firmware to its ELF: the build id
+        Finding the ELF by build id
       </span>
     </span>
   </a>
@@ -14179,10 +14179,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#linking-a-firmware-to-its-elf-the-build-id" class="md-nav__link">
+  <a href="#finding-the-elf-by-build-id" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Linking a firmware to its ELF: the build id
+        Finding the ELF by build id
       </span>
     </span>
   </a>
@@ -14442,11 +14442,16 @@
 
 
 <h1 id="device-contract">Device contract<a class="headerlink" href="#device-contract" title="Permanent link">&para;</a></h1>
-<p>Six <code>ww_stdlib</code> crates that every device implements, whatever it does. Together they answer what a host, a tester's
-bug report or a production line asks of any unit: <em>what firmware is this and where is its <abbr title="Executable and Linkable Format">ELF</abbr>, what board, which
-unit, what has it counted, what did it log, and why did it last reset.</em> One host tool, <a href="../../reference/cli/info/"><code>ww info</code></a>
-and <a href="../cli_report/"><code>ww report</code></a>, asks the same questions of every device, because all of them implement the
-same global traits.</p>
+<p>The <a aria-describedby="vz-card-term-device-contract-30e7bc" class="vz-ref vz-term" data-vz-card="vz-card-term-device-contract-30e7bc" href="/glossary/#term-device-contract">device contract</a> is six <code>ww_stdlib</code> crates that every device implements, whatever it does. Together they answer
+what a host, a tester's bug report or a production line asks of any unit:</p>
+<ul>
+<li>what firmware is this, and where is its <abbr title="Executable and Linkable Format">ELF</abbr>;</li>
+<li>what board, and which unit;</li>
+<li>what has it counted, and what did it log;</li>
+<li>why did it last reset.</li>
+</ul>
+<p>One host tool asks the same questions of every device, because all of them implement the same global traits. Its
+commands are <a href="../../reference/cli/info/"><code>ww info</code></a> and <a href="../cli_report/"><code>ww report</code></a>.</p>
 <table>
 <thead>
 <tr>
@@ -14479,7 +14484,7 @@ same global traits.</p>
 <td>Which unit?</td>
 <td><a href="../ww_uid/"><code>ww_uid</code></a></td>
 <td><code>Uid</code></td>
-<td>chip id, MAC, ..., the first is the primary id</td>
+<td>chip id, <abbr title="media access control">MAC</abbr>, ..., the first is the primary id</td>
 </tr>
 <tr>
 <td>What did the user call it?</td>
@@ -14502,17 +14507,22 @@ same global traits.</p>
 </tbody>
 </table>
 <h2 id="where-to-put-them">Where to put them<a class="headerlink" href="#where-to-put-them" title="Permanent link">&para;</a></h2>
-<p><a href="../device_info/">A device that tells about itself</a> puts the traits into a <code>Device</code> subtree of the API root and serves
-them from a simulated sensor node. Each trait goes in once, at any depth: <code>ww</code> finds it by its global trait path
-(<a href="../../nomicon/addressing_paths/">addressing</a>), so <code>ww info</code> works with any device, also one flashed years ago. A device that
-doesn't implement a trait, or an incompatible version of it, is reported as such for that part, and the rest is still
-shown. Every item of the first four crates is a <code>const</code>, served from a value without a handler
-(<a href="../../api/properties/#const-items">const items</a>), and a host reads it once per connection.</p>
-<h2 id="linking-a-firmware-to-its-elf-the-build-id">Linking a firmware to its <abbr title="Executable and Linkable Format">ELF</abbr>: the build id<a class="headerlink" href="#linking-a-firmware-to-its-elf-the-build-id" title="Permanent link">&para;</a></h2>
-<p>Three of the traits need the firmware's <strong><abbr title="Executable and Linkable Format">ELF</abbr></strong> on the host: <code>defmt</code> logs (the format strings are in the <abbr title="Executable and Linkable Format">ELF</abbr>, not on the
-wire), <code>cnt</code> counters (names, types and units are in non-loaded sections of the <abbr title="Executable and Linkable Format">ELF</abbr>), and a crash record (addresses
-to name). The <abbr title="Executable and Linkable Format">ELF</abbr> is found by the firmware's <strong>GNU build id</strong>: the linker hashes the linked output, so it changes with
-every byte of code, and the device has it in flash while the <abbr title="Executable and Linkable Format">ELF</abbr> has it in a note.</p>
+<p><a href="../device_info/">A device that tells about itself</a> puts the traits into a <code>Device</code> subtree of the API root. It serves
+them from a <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a>, a sensor node. Each trait goes in once, at any depth: <code>ww</code> finds it by its
+<a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait path</a> (<a href="../../nomicon/addressing_paths/">addressing</a>). <code>ww info</code> therefore works with any device, also
+one flashed years ago.</p>
+<p><code>ww info</code> reports a trait that a device doesn't implement, or implements in an incompatible version, as such for that
+part, and still shows the rest. Every item of the first four crates is a <code>const</code>, served from a value without a
+<a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> (<a href="../../api/properties/#const-items">const items</a>). A host reads each such item once per <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>.</p>
+<h2 id="finding-the-elf-by-build-id">Finding the <abbr title="Executable and Linkable Format">ELF</abbr> by build id<a class="headerlink" href="#finding-the-elf-by-build-id" title="Permanent link">&para;</a></h2>
+<p>Three of the traits need the firmware's <strong><abbr title="Executable and Linkable Format">ELF</abbr></strong> on the host:</p>
+<ul>
+<li><code>defmt</code> logs, because the format strings are in the <abbr title="Executable and Linkable Format">ELF</abbr>, not on the wire;</li>
+<li><code>cnt</code> counters, because their names, types and units are in non-loaded sections of the <abbr title="Executable and Linkable Format">ELF</abbr>;</li>
+<li>a crash record, whose addresses only the <abbr title="Executable and Linkable Format">ELF</abbr> names.</li>
+</ul>
+<p>A host finds the <abbr title="Executable and Linkable Format">ELF</abbr> by the firmware's <strong><abbr title="GNU's Not Unix">GNU</abbr> <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a></strong>. The linker hashes the linked output, so the build id
+changes with every byte of code. The device keeps it in flash, and the <abbr title="Executable and Linkable Format">ELF</abbr> keeps it in a note.</p>
 <p>Three lines make a firmware report it:</p>
 <ol>
 <li>
@@ -14543,7 +14553,7 @@ every byte of code, and the device has it in flash while the <abbr title="Execut
 <p>Without the note the build id is empty. <code>ww</code> then can't tell which <abbr title="Executable and Linkable Format">ELF</abbr> belongs to the device: it uses only an <abbr title="Executable and Linkable Format">ELF</abbr>
 passed with <code>--elf</code>, and says it couldn't check it.</p>
 <h2 id="where-ww-looks-for-the-elf">Where <code>ww</code> looks for the <abbr title="Executable and Linkable Format">ELF</abbr><a class="headerlink" href="#where-ww-looks-for-the-elf" title="Permanent link">&para;</a></h2>
-<p>For each build id the device reports, in this order:</p>
+<p>For each <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> the device reports, in this order:</p>
 <ol>
 <li><code>--elf PATH</code>: used, and <strong>refused</strong> if its build id differs from the device's (<code>--force</code> to use it anyway).</li>
 <li>The <abbr title="Executable and Linkable Format">ELF</abbr> directory: <code>&lt;build id&gt;.elf</code> in each directory of <code>WW_ELF_PATH</code>, then <code>~/.cache/ww/elf</code>.</li>
@@ -14560,13 +14570,13 @@ places searched. <code>--force</code> takes the newest binary under <code>target
 <h2 id="the-release-archive">The release archive<a class="headerlink" href="#the-release-archive" title="Permanent link">&para;</a></h2>
 <p>A firmware release ships <strong>one archive of all its ELFs</strong>, not loose files: <code>&lt;firmware&gt;-&lt;version&gt;-elf.tar.zst</code>, with
 every board variant and profile of the release. A tester who got a bug report from a unit runs <code>ww elf add</code> on the
-archive of the version printed in the report, and <code>ww report</code> finds the right <abbr title="Executable and Linkable Format">ELF</abbr> by build id from then on.</p>
+archive of the version printed in the report. From then on, <code>ww report</code> finds the right <abbr title="Executable and Linkable Format">ELF</abbr> by <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a>.</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># at release time, in the firmware&#39;s repo: every ELF of the release, and a plain list of build ids to read</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">for</span><span class="w"> </span>elf<span class="w"> </span><span class="k">in</span><span class="w"> </span>release/*.elf<span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;</span><span class="k">$(</span>ww<span class="w"> </span>elf<span class="w"> </span>id<span class="w"> </span><span class="nv">$elf</span><span class="k">)</span><span class="s2"> </span><span class="k">$(</span>basename<span class="w"> </span><span class="nv">$elf</span><span class="k">)</span><span class="s2">&quot;</span><span class="p">;</span><span class="w"> </span><span class="k">done</span><span class="w"> </span>&gt;<span class="w"> </span>index.txt
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>tar<span class="w"> </span>--zstd<span class="w"> </span>-cf<span class="w"> </span>usb_io_fw-0.5.0-elf.tar.zst<span class="w"> </span>index.txt<span class="w"> </span>release/*.elf
 </span></code></pre></div>
-<p><code>ww elf add</code> reads each <abbr title="Executable and Linkable Format">ELF</abbr>'s build id from the <abbr title="Executable and Linkable Format">ELF</abbr> itself, so a file in the archive that is not an <abbr title="Executable and Linkable Format">ELF</abbr> (the index,
-notes) is ignored and an <abbr title="Executable and Linkable Format">ELF</abbr> without a build id is listed as skipped. The version a unit runs is in its report
+<p><code>ww elf add</code> reads each <abbr title="Executable and Linkable Format">ELF</abbr>'s build id from the <abbr title="Executable and Linkable Format">ELF</abbr> itself. It ignores a file in the archive that is not an <abbr title="Executable and Linkable Format">ELF</abbr>, such
+as the index or notes. It lists an <abbr title="Executable and Linkable Format">ELF</abbr> without a build id as skipped. The version a unit runs is in its report
 (<code>FirmwareInfo::FIRMWARE</code>), which says which archive to fetch.</p>
 <h2 id="ww-info"><code>ww info</code><a class="headerlink" href="#ww-info" title="Permanent link">&para;</a></h2>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>$ ww info --serial 4B333720
@@ -14580,32 +14590,33 @@ notes) is ignored and an <abbr title="Executable and Linkable Format">ELF</abbr>
 </span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>Last reset Panic, boot 3 since cleared, ran 2.5 s
 </span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>            message: index out of bounds
 </span></code></pre></div>
-<p>The same data as JSON with <code>--format json</code> (each part is <code>{"status": "value" | "not_implemented" | "error", ...}</code>).
-It needs no <abbr title="Executable and Linkable Format">ELF</abbr> and no user API. <code>API</code>'s crate version is for display; <code>wire w2.3</code> is what <a href="../ww_version/">link setup and
-<code>#[since]</code></a> decide on. <code>Hello</code> is the per-layer generations this connection agreed on
-(<a href="../../advanced/link_sessions/#the-hello">the frozen hello</a>).</p>
+<p><code>--format json</code> gives the same data as JSON, where each part is
+<code>{"status": "value" | "not_implemented" | "error", ...}</code>. It needs no <abbr title="Executable and Linkable Format">ELF</abbr> and no user API. The crate version after
+<code>API</code> is for display only; <a href="../ww_version/">link setup and <code>#[since]</code></a> decide on <code>wire w2.3</code>. <code>Hello</code> lists the
+per-layer <a aria-describedby="vz-card-term-generation-980fcb" class="vz-ref vz-term" data-vz-card="vz-card-term-generation-980fcb" href="/glossary/#term-generation">generations</a> this <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> agreed on (<a href="../../advanced/link_sessions/#the-hello">the frozen hello</a>).</p>
 <h2 id="ww-report"><code>ww report</code><a class="headerlink" href="#ww-report" title="Permanent link">&para;</a></h2>
-<p><code>ww report</code> is <code>ww info</code> plus the counters, the stored log and the last reset's addresses named with the <abbr title="Executable and Linkable Format">ELF</abbr>, in one
-file a tester sends along with a bug report:</p>
+<p><code>ww report</code> is <code>ww info</code> plus the counters, the stored log and the last reset's addresses named with the <abbr title="Executable and Linkable Format">ELF</abbr>. It writes
+one file that a tester sends along with a bug report:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>ww<span class="w"> </span>report<span class="w"> </span>--serial<span class="w"> </span>4B333720<span class="w"> </span>-o<span class="w"> </span>report.md
 </span></code></pre></div>
 <p>It has the sections of the output above, then:</p>
 <ul>
-<li><strong>Last reset</strong>: the crash's call chain as <code>file:line</code> frames, decoded with the <abbr title="Executable and Linkable Format">ELF</abbr> of the firmware that <em>crashed</em>
-  (the record carries its build id: it may be older than an update since), see <a href="#crash-call-chain">below</a>.</li>
+<li><strong>Last reset</strong>: the crash's call chain as <code>file:line</code> frames, decoded with the <abbr title="Executable and Linkable Format">ELF</abbr> of the firmware that <em>crashed</em>.
+  The record carries that firmware's <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a>, since it may be older than a later update; see
+  <a href="#crash-call-chain">below</a>.</li>
 <li><strong>Counters</strong>: every <code>cnt</code> counter of RAM and backup with its value and unit, decoded with the <abbr title="Executable and Linkable Format">ELF</abbr>.</li>
 <li><strong>Log</strong>: what the device's log store holds, from the first message since boot, decoded with <code>defmt</code>; gaps are
   shown where the device dropped messages. Reading it does not empty the store.</li>
 </ul>
 <h3 id="crash-call-chain">Crash call chain<a class="headerlink" href="#crash-call-chain" title="Permanent link">&para;</a></h3>
-<p>Release firmware built with <code>-Zlocation-detail=none</code> (a few KB less flash) has no <code>file:line</code> in its panic messages,
-so the record's addresses are the way back to the panic site. <code>ww report</code> turns them into frames with the <abbr title="Executable and Linkable Format">ELF</abbr>'s DWARF
+<p>Release firmware built with <code>-Zlocation-detail=none</code> saves a few kilobytes of flash but has no <code>file:line</code> in its
+panic messages. The record's addresses are then the only way back to where it panicked. <code>ww report</code> turns them into frames with the <abbr title="Executable and Linkable Format">ELF</abbr>'s <abbr title="Debugging With Attributed Record Formats">DWARF</abbr>
 (<code>ww_report::crash</code>, CLT-59):</p>
 <ul>
 <li>a fault's <code>pc</code> is looked up as it is, its <code>lr</code> and the stack words as return addresses, at the <code>BL</code> / <code>BLX</code> before
   them;</li>
-<li>stack words that are not return addresses are dropped: a return address has the Thumb bit set, points into
-  <code>.text</code> and follows a <code>BL</code> or <code>BLX</code> (read from the <abbr title="Executable and Linkable Format">ELF</abbr>'s code). For a panic, <code>bedrock_crash</code> already keeps only
+<li>stack words that are not return addresses are dropped. A return address has the Thumb bit set, points into
+  <code>.text</code> and follows a <code>BL</code> or <code>BLX</code> in the <abbr title="Executable and Linkable Format">ELF</abbr>'s code. For a panic, <code>bedrock_crash</code> already keeps only
   such words; a fault's raw stack words are filtered on the host;</li>
 <li>each address shows the functions inlined there too, innermost first, with shortened paths
   (<code>core/src/option.rs</code>, <code>embassy-usb-0.6.0/src/lib.rs</code>, <code>ww_device/src/server.rs</code>);</li>
@@ -14621,16 +14632,16 @@ so the record's addresses are the way back to the panic site. <code>ww report</c
 </span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>stack 0x08000027  Reset at src/main.rs:38:13
 </span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>(3 stack words are not return addresses)
 </span></code></pre></div>
-<p>A stack scan without frame pointers is a heuristic: a stale return address left in unused stack space passes too,
-so the chain is a likely one. An <abbr title="Executable and Linkable Format">ELF</abbr> without debug info still gives function names from its symbol table. Other
+<p>A stack scan without frame pointers is a heuristic. A stale return address left in unused stack space passes too,
+so the chain is only a likely one. An <abbr title="Executable and Linkable Format">ELF</abbr> without debug info still gives function names from its symbol table. Other
 host tools call the same code: <code>Symbolizer::load(elf)?.symbolize(&amp;CrashAddresses::from_record(&amp;record))</code> gives
 <code>CrashFrames</code> (serializable, the <code>crash</code> part of <code>ww report --format json</code>).</p>
-<p>Each part that needs an <abbr title="Executable and Linkable Format">ELF</abbr> it couldn't get says why and the rest of the report is still complete, so a tester
-without the archive still sends something useful. <code>--elf</code>, <code>--force</code> and <code>--format json</code> behave as for
+<p>A part that needs an <abbr title="Executable and Linkable Format">ELF</abbr> it couldn't get says why, and the rest of the report is still complete. A tester without the
+archive therefore still sends something useful. <code>--elf</code>, <code>--force</code> and <code>--format json</code> behave as for
 <a href="../ww_counters/#on-the-host"><code>ww counters</code></a>.</p>
-<p>The log is a stream, which is opened on the trait's absolute path in the device's API (the host reads the device's
-introspection data for it, it needs no API of its own): that is the one part where <code>ww report</code> is more than global
-trait calls.</p>
+<p>The log is a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>, opened on the trait's absolute path in the device's API. The host finds that path in the
+device's <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data and needs no API of its own. The log is the one part where <code>ww report</code> is more than
+global trait calls.</p>
 <h2 id="on-the-host-rust">On the host (Rust)<a class="headerlink" href="#on-the-host-rust" title="Permanent link">&para;</a></h2>
 <p><code>ww_report</code> is the library behind both commands:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">DynClient</span><span class="p">::</span><span class="nf">from_config</span><span class="p">(</span><span class="n">config</span><span class="p">).</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
@@ -14640,6 +14651,7 @@ trait calls.</p>
 </span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;{}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">ww_report</span><span class="p">::</span><span class="n">report</span><span class="p">::</span><span class="nf">render_report</span><span class="p">(</span><span class="o">&amp;</span><span class="n">report</span><span class="p">));</span>
 </span></code></pre></div>
 <p><code>tests/device_report</code> runs it against a mock device implementing every trait of the contract.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-device-contract-30e7bc" role="tooltip"><strong>device contract</strong>: The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication.</div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div></div>
 
 
 
@@ -14732,7 +14744,7 @@ trait calls.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

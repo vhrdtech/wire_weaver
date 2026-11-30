@@ -7098,7 +7098,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12459,7 +12459,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14377,10 +14377,10 @@
 
 <h1 id="head-and-tail-lists-for-tiny-readers">Head and tail: lists for tiny readers<a class="headerlink" href="#head-and-tail-lists-for-tiny-readers" title="Permanent link">&para;</a></h1>
 <p>A type with a list, a string or an optional value in the middle has no fixed layout. For such types, <code>head_tail</code> is
-a wire format of its own, made for the smallest reader on a microcontroller.</p>
+a <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> of its own, made for the smallest reader on a microcontroller.</p>
 <p>A value has two parts:</p>
 <ul>
-<li>The <strong>head</strong> has a length that is known at compile time. It holds every fixed-width field at a constant offset.
+<li>The <strong><a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a></strong> has a length that is known at compile time. It holds every fixed-width field at a constant offset.
   For each variable field it holds what is fixed about it. That is the count of a list or a string, or the presence
   bit of an <code>Option</code> or a <code>Result</code>.</li>
 <li>The <strong>tail</strong> follows the head and holds the variable parts in the order of the fields. Those are list items,
@@ -14581,11 +14581,11 @@ its bytes and reads an item when its iterator reaches it. The items are numbers 
 <p>An optional value or a <code>Result</code> holds numbers, arrays of them, or <code>head_tail</code> and fixed-layout types. Every
 fixed-layout type also implements <code>HeadTail</code>, so the types of one protocol mix freely.</p>
 <h2 id="what-it-cant-do">What it can't do<a class="headerlink" href="#what-it-cant-do" title="Permanent link">&para;</a></h2>
-<p>A <code>head_tail</code> type has one format and no other. It doesn't implement <code>SerializeShrinkWrap</code> or an owned version, so it
+<p>A <code>head_tail</code> type has one format and no other. It doesn't implement <code>SerializeShrinkWrap</code> or an <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> version, so it
 can't be a field of an ordinary type, or an argument of a WireWeaver API.</p>
 <h2 id="reading-without-building-the-value">Reading without building the value<a class="headerlink" href="#reading-without-building-the-value" title="Permanent link">&para;</a></h2>
 <p>Firmware that only needs a few fields can read them in place. <code>view</code> checks the lengths and walks the tail once, then
-gives a view whose methods read each field at its offset when you call them:</p>
+gives a view whose <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a> read each field at its offset when you call them:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">view</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Transmit</span><span class="p">::</span><span class="nf">view</span><span class="p">(</span><span class="o">&amp;</span><span class="n">buf</span><span class="p">[</span><span class="o">..</span><span class="n">written</span><span class="p">]).</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">view</span><span class="p">.</span><span class="nf">channel</span><span class="p">(),</span><span class="w"> </span><span class="mi">7</span><span class="p">);</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="fm">assert!</span><span class="p">(</span><span class="n">view</span><span class="p">.</span><span class="nf">defer</span><span class="p">());</span>
@@ -14598,14 +14598,16 @@ Both are generated from the same code as <code>from_head_tail</code> and <code>t
 <p>View types are always <code>pub</code>.</p>
 <h2 id="variants-that-only-some-builds-have">Variants that only some builds have<a class="headerlink" href="#variants-that-only-some-builds-have" title="Permanent link">&para;</a></h2>
 <p>An enum variant can carry a <code>#[cfg]</code>. A variant that is compiled out keeps its tag, and a build without it reads that
-tag as an unknown one. One protocol enum can then serve firmware images that each handle a part of it.</p>
+tag as an unknown one. One protocol enum can then serve <a aria-describedby="vz-card-term-firmware-image-258cec" class="vz-ref vz-term" data-vz-card="vz-card-term-firmware-image-258cec" href="/glossary/#term-firmware-image">firmware images</a> that each handle a part of it.</p>
 <h2 id="c-readers-and-code-size">C readers and code size<a class="headerlink" href="#c-readers-and-code-size" title="Permanent link">&para;</a></h2>
-<p><code>write_c_ht</code> prints a C reader of a type: the constants of the head, and a checked view that walks the tail.
+<p><code>write_c_ht</code> prints a C reader of a type: the constants of the <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a>, and a checked view that walks the tail.
 <code>shrink_wrap::head_tail::write_c_header</code> writes a whole header file, see
 <a href="../../advanced/c_readers/">generated readers in C</a>.</p>
-<p>On a Cortex-M0, the codec of one protocol's request and reply enums takes 4,590 bytes through values. Through views
+<p>On a Cortex-M0, the codec of one protocol's <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> and reply enums takes 4,590 bytes through values. Through views
 and writers it takes 3,894 bytes. A hand-written codec takes 4,408, and the derived <code>shrink_wrap</code> one 6,652.
 <a href="../code_size_bytes/#head-and-tail">The code size page</a> has the measurements.</p>
+<p>The next page, <a href="../sparse/">Sparse structs</a>, turns to the third layout: a struct that writes only its present fields.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-firmware-image-258cec" role="tooltip"><strong>firmware image</strong>: The bytes of one version of a program, as they are stored in flash and run.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div></div>
 
 
 
@@ -14698,7 +14700,7 @@ and writers it takes 3,894 bytes. A hand-written codec takes 4,408, and the deri
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

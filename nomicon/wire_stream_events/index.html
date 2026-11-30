@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12433,7 +12433,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14374,15 +14374,21 @@
 
 
 <h1 id="stream-and-observe-messages">Stream and observe messages<a class="headerlink" href="#stream-and-observe-messages" title="Permanent link">&para;</a></h1>
-<p>Four things in <code>ww_client_server</code> exist for streams and observed properties: the head of a stream item, the
-messages that open and resume a stream, the observe protocol, and the writes of a credit sink. This page shows the
+<p>Four things in <code>ww_client_server</code> exist for <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>:</p>
+<ul>
+<li>the <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a> of a stream item;</li>
+<li>the messages that open and resume a stream;</li>
+<li>the observe protocol;</li>
+<li>the writes of a <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a>.</li>
+</ul>
+<p>This page shows the
 types and one item on the wire. How the sender and the receiver use them, with acknowledgements and resends, is
 in <a href="../stream_open/">The stream protocol</a>.</p>
 <h2 id="a-stream-item">A stream item<a class="headerlink" href="#a-stream-item" title="Permanent link">&para;</a></h2>
-<p>A plain stream sends <code>StreamData</code>. A counted or reliable stream sends <code>StreamItem</code> instead, whose <code>head</code> says where
+<p>A plain <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> sends <code>StreamData</code>. A counted or <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> sends <code>StreamItem</code> instead, whose <code>head</code> says where
 the item's units sit in the stream, so a host can tell what it lost. One item, two bytes of data, at position 9:</p>
 <div class="ww-bits"><div class="ww-bits__strip" role="img" aria-label="64 bits in 8 bytes: 00 84 30 02 09 aa bb 01"><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--value ww-bit--start" title="bit 0: seq: 0, a stream sends no answers">0</span><span class="ww-bit ww-bit--value" title="bit 1: seq: 0, a stream sends no answers">0</span><span class="ww-bit ww-bit--value" title="bit 2: seq: 0, a stream sends no answers">0</span><span class="ww-bit ww-bit--value" title="bit 3: seq: 0, a stream sends no answers">0</span><span class="ww-bit ww-bit--value" title="bit 4: seq: 0, a stream sends no answers">0</span><span class="ww-bit ww-bit--value" title="bit 5: seq: 0, a stream sends no answers">0</span><span class="ww-bit ww-bit--value" title="bit 6: seq: 0, a stream sends no answers">0</span><span class="ww-bit ww-bit--value" title="bit 7: seq: 0, a stream sends no answers">0</span></span><span class="ww-bits__hex">00</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--head ww-bit--start" title="bit 8: Ok">1</span><span class="ww-bit ww-bit--pad ww-bit--start" title="bit 9: padding">0</span><span class="ww-bit ww-bit--pad" title="bit 10: padding">0</span><span class="ww-bit ww-bit--pad" title="bit 11: padding">0</span><span class="ww-bit ww-bit--head ww-bit--start" title="bit 12: EventKind::StreamItem">0</span><span class="ww-bit ww-bit--head" title="bit 13: EventKind::StreamItem">1</span><span class="ww-bit ww-bit--head" title="bit 14: EventKind::StreamItem">0</span><span class="ww-bit ww-bit--head" title="bit 15: EventKind::StreamItem">0</span></span><span class="ww-bits__hex">84</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--value ww-bit--start" title="bit 16: path: resource 3">0</span><span class="ww-bit ww-bit--value" title="bit 17: path: resource 3">0</span><span class="ww-bit ww-bit--value" title="bit 18: path: resource 3">1</span><span class="ww-bit ww-bit--value" title="bit 19: path: resource 3">1</span><span class="ww-bit ww-bit--pad ww-bit--start" title="bit 20: the head starts on a byte">0</span><span class="ww-bit ww-bit--pad" title="bit 21: the head starts on a byte">0</span><span class="ww-bit ww-bit--pad" title="bit 22: the head starts on a byte">0</span><span class="ww-bit ww-bit--pad" title="bit 23: the head starts on a byte">0</span></span><span class="ww-bits__hex">30</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--head ww-bit--start" title="bit 24: head flags: no units, lost, t, ext">0</span><span class="ww-bit ww-bit--head" title="bit 25: head flags: no units, lost, t, ext">0</span><span class="ww-bit ww-bit--head" title="bit 26: head flags: no units, lost, t, ext">0</span><span class="ww-bit ww-bit--head" title="bit 27: head flags: no units, lost, t, ext">0</span><span class="ww-bit ww-bit--head ww-bit--start" title="bit 28: bytes of pos after this one: 1">0</span><span class="ww-bit ww-bit--head" title="bit 29: bytes of pos after this one: 1">0</span><span class="ww-bit ww-bit--head" title="bit 30: bytes of pos after this one: 1">1</span><span class="ww-bit ww-bit--head ww-bit--start" title="bit 31: top bit of pos">0</span></span><span class="ww-bits__hex">02</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--value ww-bit--start" title="bit 32: pos: 9">0</span><span class="ww-bit ww-bit--value" title="bit 33: pos: 9">0</span><span class="ww-bit ww-bit--value" title="bit 34: pos: 9">0</span><span class="ww-bit ww-bit--value" title="bit 35: pos: 9">0</span><span class="ww-bit ww-bit--value" title="bit 36: pos: 9">1</span><span class="ww-bit ww-bit--value" title="bit 37: pos: 9">0</span><span class="ww-bit ww-bit--value" title="bit 38: pos: 9">0</span><span class="ww-bit ww-bit--value" title="bit 39: pos: 9">1</span></span><span class="ww-bits__hex">09</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--value ww-bit--start" title="bit 40: the item: aa bb">1</span><span class="ww-bit ww-bit--value" title="bit 41: the item: aa bb">0</span><span class="ww-bit ww-bit--value" title="bit 42: the item: aa bb">1</span><span class="ww-bit ww-bit--value" title="bit 43: the item: aa bb">0</span><span class="ww-bit ww-bit--value" title="bit 44: the item: aa bb">1</span><span class="ww-bit ww-bit--value" title="bit 45: the item: aa bb">0</span><span class="ww-bit ww-bit--value" title="bit 46: the item: aa bb">1</span><span class="ww-bit ww-bit--value" title="bit 47: the item: aa bb">0</span></span><span class="ww-bits__hex">aa</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--value" title="bit 48: the item: aa bb">1</span><span class="ww-bit ww-bit--value" title="bit 49: the item: aa bb">0</span><span class="ww-bit ww-bit--value" title="bit 50: the item: aa bb">1</span><span class="ww-bit ww-bit--value" title="bit 51: the item: aa bb">1</span><span class="ww-bit ww-bit--value" title="bit 52: the item: aa bb">1</span><span class="ww-bit ww-bit--value" title="bit 53: the item: aa bb">0</span><span class="ww-bit ww-bit--value" title="bit 54: the item: aa bb">1</span><span class="ww-bit ww-bit--value" title="bit 55: the item: aa bb">1</span></span><span class="ww-bits__hex">bb</span></span><span class="ww-bits__byte"><span class="ww-bits__cells"><span class="ww-bit ww-bit--pad ww-bit--start" title="bit 56: padding">0</span><span class="ww-bit ww-bit--pad" title="bit 57: padding">0</span><span class="ww-bit ww-bit--pad" title="bit 58: padding">0</span><span class="ww-bit ww-bit--pad" title="bit 59: padding">0</span><span class="ww-bit ww-bit--head ww-bit--start" title="bit 60: length of the path: 1">0</span><span class="ww-bit ww-bit--head" title="bit 61: length of the path: 1">0</span><span class="ww-bit ww-bit--head" title="bit 62: length of the path: 1">0</span><span class="ww-bit ww-bit--head" title="bit 63: length of the path: 1">1</span></span><span class="ww-bits__hex">01</span></span></div><div class="ww-bits__legend"><span class="ww-bits__key"><span class="ww-bit ww-bit--head"></span>header</span><span class="ww-bits__key"><span class="ww-bit ww-bit--value"></span>value</span><span class="ww-bits__key"><span class="ww-bit ww-bit--pad"></span>padding</span></div><table class="ww-bits__fields"><thead><tr><th>bit</th><th>bits</th><th>field</th></tr></thead><tbody><tr><td class="ww-bits__at">0</td><td><span class="ww-bits__chip ww-bit--value">00000000</span></td><td><code>seq</code>: 0, a stream sends no answers</td></tr><tr><td class="ww-bits__at">8</td><td><span class="ww-bits__chip ww-bit--head">1</span></td><td><code>Ok</code></td></tr><tr><td class="ww-bits__at">9</td><td><span class="ww-bits__chip ww-bit--pad">000</span></td><td>padding</td></tr><tr><td class="ww-bits__at">12</td><td><span class="ww-bits__chip ww-bit--head">0100</span></td><td><code>EventKind::StreamItem</code></td></tr><tr><td class="ww-bits__at">16</td><td><span class="ww-bits__chip ww-bit--value">0011</span></td><td>path: resource 3</td></tr><tr><td class="ww-bits__at">20</td><td><span class="ww-bits__chip ww-bit--pad">0000</span></td><td>the head starts on a byte</td></tr><tr><td class="ww-bits__at">24</td><td><span class="ww-bits__chip ww-bit--head">0000</span></td><td>head flags: no <code>units</code>, <code>lost</code>, <code>t</code>, <code>ext</code></td></tr><tr><td class="ww-bits__at">28</td><td><span class="ww-bits__chip ww-bit--head">001</span></td><td>bytes of <code>pos</code> after this one: 1</td></tr><tr><td class="ww-bits__at">31</td><td><span class="ww-bits__chip ww-bit--head">0</span></td><td>top bit of <code>pos</code></td></tr><tr><td class="ww-bits__at">32</td><td><span class="ww-bits__chip ww-bit--value">00001001</span></td><td><code>pos</code>: 9</td></tr><tr><td class="ww-bits__at">40</td><td><span class="ww-bits__chip ww-bit--value">10101010 10111011</span></td><td>the item: <code>aa bb</code></td></tr><tr><td class="ww-bits__at">56</td><td><span class="ww-bits__chip ww-bit--pad">0000</span></td><td>padding</td></tr><tr><td class="ww-bits__at">60</td><td><span class="ww-bits__chip ww-bit--head">0001</span></td><td>length of the path: 1</td></tr></tbody></table></div>
-<p>The head is laid out by hand so its flags share a byte with the length of <code>pos</code>:</p>
+<p>The <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> is laid out by hand so its flags share a byte with the length of <code>pos</code>:</p>
 <table>
 <thead>
 <tr>
@@ -14416,8 +14422,8 @@ the item's units sit in the stream, so a host can tell what it lost. One item, t
 <p>The smallest head, one unit at a position below 2, is one byte. Every 8 bits more of <code>pos</code> cost another byte, up to
 8. The item's bytes follow the head directly.</p>
 <h2 id="opening-resuming-and-the-cursor">Opening, resuming and the cursor<a class="headerlink" href="#opening-resuming-and-the-cursor" title="Permanent link">&para;</a></h2>
-<p><code>StreamOpen</code> calls the stream function. With <code>resume</code> set it continues a session from a <code>StreamCursor</code>, a <code>session</code>
-and a <code>pos</code> the host kept. Its answer is a <code>Value</code> event holding a <code>StreamOpened</code>:</p>
+<p><code>StreamOpen</code> calls the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> function. With <code>resume</code> set it continues a session from a <code>StreamCursor</code>, a <code>session</code>
+and a <code>pos</code> the host kept. Its answer is a <code>Value</code> <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> holding a <code>StreamOpened</code>:</p>
 <table>
 <thead>
 <tr>
@@ -14456,12 +14462,12 @@ and a <code>pos</code> the host kept. Its answer is a <code>Value</code> event h
 </tr>
 </tbody>
 </table>
-<p>A read of a sink or stream returns a <code>StreamStatus</code>: whether a host has it open, the session, the next position,
-the oldest and newest kept, the bytes in flight and the store's state.</p>
+<p>A read of a <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> or stream returns a <code>StreamStatus</code>. It says whether a host has the stream open and which
+session it is in. It also holds the next position, the oldest and newest kept, the bytes in flight and the store's state.</p>
 <h2 id="observed-properties">Observed properties<a class="headerlink" href="#observed-properties" title="Permanent link">&para;</a></h2>
-<p>The <code>observe</code> module sets how a trait level's properties are sent, any subset in one event. A level is one trait,
-addressed by its path; its properties are named by their resource index in the level. Only properties declared
-with <code>+observe</code> can be observed. <a href="../../advanced/observe_levels/">Observing properties</a> shows how a device and a host
+<p>The <code>observe</code> module sets how a <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a>'s <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> are sent, any subset in one <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>. A level is one trait,
+addressed by its path; its properties are named by their <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> index in the level. Only properties declared
+with <code>+observe</code> can be <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a>. <a href="../../advanced/observe_levels/">Observing properties</a> shows how a device and a host
 use it.</p>
 <table>
 <thead>
@@ -14485,16 +14491,22 @@ use it.</p>
 </tr>
 </tbody>
 </table>
-<p>An update is <code>EventKind::PropertyUpdate { path, t, missed, sample_times, data }</code>: the device time, how many sends
-were due but did not fit the budget since the previous update, the sample times of batched properties, and one slot
-per resource index with the properties sent this time present. Without <code>t</code> and <code>missed</code>, it costs 4 bytes plus its
-data for a level one deep. An old host never sends <code>Observe</code>, so it never receives an update. A device without
+<p>An update is <code>EventKind::PropertyUpdate { path, t, missed, sample_times, data }</code>. Its fields are:</p>
+<ul>
+<li><code>path</code>, the trait level whose properties it carries;</li>
+<li><code>t</code>, the device time;</li>
+<li><code>missed</code>, how many sends were due since the previous update but did not fit the budget;</li>
+<li><code>sample_times</code>, the sample times of <a aria-describedby="vz-card-term-batched-property-ee09cf" class="vz-ref vz-term" data-vz-card="vz-card-term-batched-property-ee09cf" href="/glossary/#term-batched-property">batched properties</a>;</li>
+<li><code>data</code>, one slot per resource index, present for the properties sent this time.</li>
+</ul>
+<p>Without <code>t</code> and <code>missed</code>, an update costs 4 bytes plus its data for a level one deep. An old host never sends <code>Observe</code>, so it never receives an update. A device without
 observe answers <code>OperationNotSupported</code>.</p>
 <h2 id="credit-sinks">Credit sinks<a class="headerlink" href="#credit-sinks" title="Permanent link">&para;</a></h2>
-<p>A credit sink uses the messages of reliable streams the other way round. The host opens its session with
-<code>StreamOpen { resume: Some(cursor) }</code>, answered with a <code>StreamOpened</code> whose <code>capacity</code> is the sink's buffer. It
+<p>A <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a> uses the messages of <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable streams</a> the other way round. The host opens its session with
+<code>StreamOpen { resume: Some(cursor) }</code>, answered with a <code>StreamOpened</code> whose <code>capacity</code> is the <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>'s buffer. It
 writes with <code>SinkWrite { pos, data }</code> for an item of one unit, or <code>SinkWriteUnits { units, pos, data }</code>, and the
 device answers with <code>Ack</code>, <code>Resend</code> and <code>Query</code>. <a href="../sink_credit/">Credit sinks</a> explains the exchange.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-batched-property-ee09cf" role="tooltip"><strong>batched property</strong>: A property marked <code>+observe+batched</code>, whose every sample a host may ask for, sent in batches instead of one update per value.</div></div>
 
 
 
@@ -14587,7 +14599,7 @@ device answers with <code>Ack</code>, <code>Resend</code> and <code>Query</code>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

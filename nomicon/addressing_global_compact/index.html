@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12431,7 +12431,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14365,7 +14365,7 @@ wire, so the ranges follow the encoded size:</p>
 <tr>
 <td>8-63</td>
 <td>1 byte</td>
-<td>the device contract and common IO: firmware and board info, identity, firmware update, clock, indication, <abbr title="general-purpose input and output">GPIO</abbr>, <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, <abbr title="Inter-Integrated Circuit bus">I2C</abbr>, <abbr title="Serial Peripheral Interface">SPI</abbr>, <abbr title="Controller Area Network">CAN</abbr>, <abbr title="analog-to-digital converter">ADC</abbr>, <abbr title="pulse-width modulation">PWM</abbr></td>
+<td>the device contract and common <abbr title="input and output">IO</abbr>: firmware and board info, identity, firmware update, clock, indication, <abbr title="general-purpose input and output">GPIO</abbr>, <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, <abbr title="Inter-Integrated Circuit bus">I2C</abbr>, <abbr title="Serial Peripheral Interface">SPI</abbr>, <abbr title="Controller Area Network">CAN</abbr>, <abbr title="analog-to-digital converter">ADC</abbr>, <abbr title="pulse-width modulation">PWM</abbr></td>
 </tr>
 <tr>
 <td>64-511</td>
@@ -14398,14 +14398,15 @@ nowhere else. Code never carries the number: the codegen looks a trait's id up b
 <p>A <code>GlobalCompact</code> path is resolved like a <code>GlobalFull</code> one. The trait is found by its id wherever it sits in the API
 tree, and the requested version must be protocol compatible. An id the device doesn't know, a crate's id or an
 incompatible version is answered with <code>ErrorKind::TraitNotFound</code>.</p>
-<p>A server that serves it by itself spends 64 bytes of flash and about 170 instructions more than for an absolute path
-on a Cortex-M3, measured by <code>examples_mcu/mcu_qemu/src/bin/global_paths.rs</code>.</p>
+<p>A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> that serves it by itself spends 64 bytes of flash and about 170 instructions more than for an absolute path
+on a Cortex-M3. <code>examples_mcu/mcu_qemu/src/bin/global_paths.rs</code> measures both.</p>
 <h2 id="what-a-host-sends">What a host sends<a class="headerlink" href="#what-a-host-sends" title="Permanent link">&para;</a></h2>
 <p>The host prefers the compact form. A global call to a trait the registry knows goes out with its id, whether the
-client asked for <code>GlobalFull</code> or not. A device built before the trait had an id answers <code>TraitNotFound</code>. The client
-then sends the same request again with <code>GlobalFull</code> and keeps using it for that trait for the rest of the connection.</p>
+<a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> asked for <code>GlobalFull</code> or not. A device built before the trait had an id answers <code>TraitNotFound</code>. The client
+then sends the same <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> again with <code>GlobalFull</code> and keeps using it for that trait for the rest of the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>.</p>
 <p>The tap decoder, <code>ww monitor --layer api</code> and <code>ww explain</code> name compact calls through the registry and decode them
-from the trait's snapshot.</p>
+from the trait's <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div></div>
 
 
 
@@ -14498,7 +14499,7 @@ from the trait's snapshot.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

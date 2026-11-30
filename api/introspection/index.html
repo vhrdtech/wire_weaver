@@ -4779,6 +4779,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7102,7 +7113,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12463,7 +12474,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14213,6 +14224,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14377,10 +14399,10 @@
 
 <h1 id="introspection-data">Introspection data<a class="headerlink" href="#introspection-data" title="Permanent link">&para;</a></h1>
 <p>A device built with <code>introspect = "no_docs"</code> or <code>"with_docs"</code> keeps its whole API in flash, as a serialized
-<code>ww_self</code> bundle (<code>WW_SELF_BYTES</code>, see <a href="../../nomicon/model_bundle/">ww_self</a>). A client asks for it with
-<code>RequestKind::Introspect</code> and gets every method, property, stream and type the device serves, with doc comments
-when the device kept them. The dynamic client, <code>ww</code>, Python and the hub work from it, so they talk to a device
-without its API crate.</p>
+<code>ww_self</code> bundle (<code>WW_SELF_BYTES</code>, see <a href="../../nomicon/model_bundle/">ww_self</a>). A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> asks for it with
+<code>RequestKind::Introspect</code>. It gets every <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> and type the device serves, with doc
+comments when the device kept them. The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>, <code>ww</code>, Python and the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> work from it, so they talk to a device
+without its <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">wire_weaver</span><span class="p">::</span><span class="fm">ww_codegen!</span><span class="p">(</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">my_api</span><span class="w"> </span><span class="p">::</span><span class="w"> </span><span class="nc">MyApi</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="nc">Server</span><span class="p">,</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="n">no_alloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="n">use_async</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
@@ -14389,31 +14411,31 @@ without its API crate.</p>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="p">);</span>
 </span></code></pre></div>
 <h2 id="what-a-device-sends">What a device sends<a class="headerlink" href="#what-a-device-sends" title="Permanent link">&para;</a></h2>
-<p>The answer is a stream at the root path (<code>[]</code>), under the request's seq:</p>
+<p>The answer is a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> at the root path (<code>[]</code>), under the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>'s seq:</p>
 <ol>
-<li>The bytes of <code>WW_SELF_BYTES</code> as stream data, 128 bytes per event.</li>
+<li>The bytes of <code>WW_SELF_BYTES</code> as stream data, 128 bytes per <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>.</li>
 <li><code>StreamSideband::Close</code>.</li>
 </ol>
-<p>A device with introspection off answers with <code>Close</code> alone, and the client reports no introspection data. The
-client joins the data events in order, so the chunk size is not part of the format.</p>
-<p>A device built with introspection off still has <code>WW_SELF_BYTES</code> in its <code>api_impl</code>, unused by its code, so it takes no
-flash. A host that knows the device's build puts them into a client's cache with
-<code>wire_weaver_client::cache_introspection</code>, and the client then finds the API without asking the device, as the
-test harness (<code>tests_common::api!</code>) does.</p>
-<p>Traits and types known from the API snapshots of <code>ww_stdlib</code> and the framework are left out of what a device sends,
-and the client puts them back (<code>ww_snapshots</code>, <a href="../../evolution/snapshots/">finding snapshots</a>). What is left is mostly the device's own API and its doc
-comments: on a real board the docs are the larger part.</p>
+<p>A device with <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> off answers with <code>Close</code> alone, and the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> reports no introspection data. The
+client joins the data events in order, so the size of each piece is not part of the format.</p>
+<p>A device built with introspection off still has <code>WW_SELF_BYTES</code> in its <code>api_impl</code>. Its code doesn't use them, so they
+take no flash. A host that knows the device's build puts them into a client's cache with
+<code>wire_weaver_client::cache_introspection</code>. The client then finds the API without asking the device, as the test
+harness (<code>tests_common::api!</code>) does.</p>
+<p>A device leaves out the traits and types that the API <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a> of <code>ww_stdlib</code> and the framework know. The client
+puts them back (<code>ww_snapshots</code>, <a href="../../evolution/snapshots/">finding snapshots</a>). What is left is mostly the
+device's own API and its doc comments: on a real board the docs are the larger part.</p>
 <h2 id="api-hashes-and-the-cache">API hashes and the cache<a class="headerlink" href="#api-hashes-and-the-cache" title="Permanent link">&para;</a></h2>
 <p><code>API_HASH_NO_DOCS</code> and <code>API_HASH_WITH_DOCS</code> (<code>api_hash()</code>, <code>API_ID</code>) are the hashes of the bundle without and with
-docs, as a device would send it uncompressed. A device reports them at link setup, and a client looks the bundle up
-in its cache (<code>~/.wire_weaver/</code>) by them before it downloads anything. <code>Introspect::get</code> uses the cache,
+docs, as a device would send it uncompressed. A device reports them at link setup. A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> looks the bundle up in
+its cache (<code>~/.wire_weaver/</code>) by them before it downloads anything. <code>Introspect::get</code> uses the cache, while
 <code>download</code> and <code>download_promise</code> always ask the device and store what they got.</p>
 <h2 id="compressed-introspection-data">Compressed introspection data<a class="headerlink" href="#compressed-introspection-data" title="Permanent link">&para;</a></h2>
-<p><code>introspect_compression = "lz4"</code> keeps <code>WW_SELF_BYTES</code> compressed. The bundle is compressed at build time with
-<code>ww_lz4</code>'s encoder; the device only stores the bytes and sends them, it carries no decoder. The client decompresses
-them before anything else, so the dynamic client, <code>ww</code>, Python, the hub and <code>ww tap</code> work the same with both. The
-default is <code>"none"</code>. <code>ww api scaffold --introspect with_docs --introspect-compression lz4</code> prints the same arguments.</p>
-<p>What it saves, release builds measured with and without the option from the same checkout (3 Nov 2026):</p>
+<p><code>introspect_compression = "lz4"</code> keeps <code>WW_SELF_BYTES</code> compressed. The build compresses the bundle with <code>ww_lz4</code>'s
+encoder. The device only stores the bytes and sends them, and carries no decoder.</p>
+<p>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> decompresses them before anything else, so the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>, <code>ww</code>, Python, the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> and
+<code>ww tap</code> work the same with both. The default is <code>"none"</code>. <code>ww api scaffold --introspect with_docs --introspect-compression lz4</code> prints the same arguments.</p>
+<p>The table shows what it saves, in release builds with and without the option from the same checkout:</p>
 <table>
 <thead>
 <tr>
@@ -14438,12 +14460,12 @@ default is <code>"none"</code>. <code>ww api scaffold --introspect with_docs --i
 </tr>
 </tbody>
 </table>
-<p>The answer is sent as for a plain bundle, so the option costs no code: the flash saved is what the bundle shrinks
-(Portwright's 2 B more are alignment). <abbr title="a fast Lempel-Ziv compression format">LZ4</abbr> does about 1.3-1.45x on this data, mostly doc text; it pays off for a
-device with a large API or many doc comments.</p>
-<p>The API's identity doesn't change: the hashes stay those of the uncompressed bundle, so a compressed and a plain
-build of the same API have the same <code>API_ID</code>, share their cache entries, and are compared by the evolution rules
-as the same API.</p>
+<p>The device sends the answer as for a plain bundle, so the option costs no code. The flash saved is what the bundle
+shrinks; Portwright's 2 B more are alignment. <abbr title="a fast Lempel-Ziv compression format">LZ4</abbr> shrinks this data, mostly doc text, by about 1.3-1.45x. It pays
+off for a device with a large API or many doc comments.</p>
+<p>The API's identity doesn't change: the hashes stay those of the uncompressed bundle. A compressed and a plain build
+of the same API have the same <code>API_ID</code> and share their cache entries. The evolution rules treat them as the same
+API.</p>
 <h3 id="the-format">The format<a class="headerlink" href="#the-format" title="Permanent link">&para;</a></h3>
 <p><code>ww_self::compressed</code> has the encoder for build time and the decoder for hosts. All integers are little-endian:</p>
 <table>
@@ -14468,17 +14490,20 @@ as the same API.</p>
 </tr>
 </tbody>
 </table>
-<p>A block may refer back into the blocks before it, up to 64 KiB, as in a <code>ww_lz4</code> stream; a bundle up to 32 KiB is
+<p>A block may refer back into the blocks before it, up to 64 KiB, as in a <code>ww_lz4</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>. A bundle up to 32 KiB is
 one block. Any <abbr title="a fast Lempel-Ziv compression format">LZ4</abbr> block decoder with a dictionary reads it (<code>ww_lz4::Decoder</code>, lz4_flex's
 <code>decompress_into_with_dict</code>). A host refuses a declared length over 16 MiB and blocks that decompress to another
 length than the header says.</p>
 <h3 id="how-a-client-tells-them-apart">How a client tells them apart<a class="headerlink" href="#how-a-client-tells-them-apart" title="Permanent link">&para;</a></h3>
-<p>By the first four bytes, the only signal there is: a plain bundle starts with <code>ww_self::MAGIC</code> (<code>F0 14 1B A9</code>), a
-compressed one with <code>WWz4</code>. The answer, the API hashes and <code>DeviceInfo</code> are the same either way, so a host needs
-nothing else and learns the format only when it has the data. A host refuses data that starts with neither
-(<code>compressed::Error::UnknownFormat</code>, "likely a newer format than this host reads"), so a format added later fails
-cleanly in today's clients instead of being read as a bundle. Clients built before INT-16 don't check the magic:
-they fail to decode compressed data with a deserialization error.</p>
+<p>The first four bytes are the only signal. A plain bundle starts with <code>ww_self::MAGIC</code> (<code>F0 14 1B A9</code>), a compressed
+one with <code>WWz4</code>. The answer, the API hashes and <code>DeviceInfo</code> are the same either way, so a host learns the format
+only when it has the data.</p>
+<p>A host refuses data that starts with neither, with <code>compressed::Error::UnknownFormat</code> ("likely a newer format than
+this host reads"). A format added later then fails cleanly in today's <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> instead of being read as a bundle.
+Clients built before INT-16 don't check the magic: they fail to decode compressed data with a deserialization error.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<p><a href="../dynamic_client/">The dynamic client</a>, the next page, calls a device through this data, without its <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div></div>
 
 
 
@@ -14571,7 +14596,7 @@ they fail to decode compressed data with a deserialization error.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

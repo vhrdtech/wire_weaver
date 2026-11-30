@@ -6994,7 +6994,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12435,7 +12435,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14344,7 +14344,7 @@
 <h1 id="exact-integers-across-number-types">Exact integers across number types<a class="headerlink" href="#exact-integers-across-number-types" title="Permanent link">&para;</a></h1>
 <p>Two devices of one API may store a value in different number types: a <code>u32</code> here, an <code>i32</code> there. <code>NumericValue::to_integer()</code> turns an integer variant into an <code>Integer</code>, so the two compare and add exactly.</p>
 <h2 id="integer">Integer<a class="headerlink" href="#integer" title="Permanent link">&para;</a></h2>
-<p>An <code>Integer</code> is a sign and a magnitude. The magnitude is the narrowest unsigned type that holds every number type you enabled:</p>
+<p>An <code>Integer</code> is a sign and an absolute value. The absolute value is stored in the narrowest unsigned type that holds every number type you enabled:</p>
 <table>
 <thead>
 <tr>
@@ -14425,7 +14425,8 @@
 </tr>
 </tbody>
 </table>
-<p>The <code>From</code> impls let an API take <code>impl Into&lt;NumericValue&gt;</code>. Scaling by a prefix is not here: <code>ww_si</code>'s comparisons and conversions take the sign and magnitude from <code>to_integer()</code> and scale them with <code>exact_units</code>' kernel.</p>
+<p>The <code>From</code> impls let an API take <code>impl Into&lt;NumericValue&gt;</code>. Scaling by a <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> is not here: <code>ww_si</code>'s comparisons and conversions take the sign and absolute value from <code>to_integer()</code> and scale them with <code>exact_units</code>' kernel.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div></div>
 
 
 
@@ -14518,7 +14519,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

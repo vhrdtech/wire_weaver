@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12468,7 +12468,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14389,33 +14389,34 @@
 
 <h1 id="clock-sync-in-the-hub">Clock sync in the hub<a class="headerlink" href="#clock-sync-in-the-hub" title="Permanent link">&para;</a></h1>
 <p>A device that serves <a href="../../std_library/ww_timebase/"><code>ww_timebase::Clock</code></a> with its <code>host_sync</code> group can be steered
-onto the PC's <abbr title="Coordinated Universal Time">UTC</abbr> by a host. When the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> holds such a device, the hub steers it, on its own connection to the
-device, so the local socket hop of the programs isn't in its round trips. The hub is the one steerer for the devices
-of its user: programs see its steering through the hub's API instead of steering themselves. This chapter covers
+onto the PC's <abbr title="Coordinated Universal Time">UTC</abbr> by a host. When the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> holds such a device, the hub steers it on its own <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> to the
+device. The <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a> hop of the programs is then not in its round trips. The hub is the one steerer for the
+devices of its user: programs see its steering through the hub's API instead of steering themselves.</p>
+<p>This chapter covers
 what the hub does, how to watch and switch it, and what it measured. It builds on
 <a href="../hub_tunnels/">Device tunnels</a>.</p>
 <h2 id="what-the-hub-does">What the hub does<a class="headerlink" href="#what-the-hub-does" title="Permanent link">&para;</a></h2>
-<p>The hub finds the clock anywhere in a device's API, from the introspection data it fetches once when it opens the
-device. It then runs a <code>wire_weaver_client::clock_sync::ClockSync</code> on the device.</p>
+<p>The <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> finds the clock anywhere in a device's API, from the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data it fetches once when it opens
+the device. It then runs a <code>wire_weaver_client::clock_sync::ClockSync</code> on the device.</p>
 <ul>
 <li><strong>Steering outlives commands.</strong> A steered device stays open for the <em>sync linger</em> after its last program left:
   30 minutes, which <code>WW_HUB_SYNC_LINGER</code> (seconds, or <code>forever</code>) or <code>HubConfig::sync_linger</code> changes. A board used by
   short commands now and then so stays on <abbr title="Coordinated Universal Time">UTC</abbr> instead of coasting between them. When the sync linger runs out, the
   hub closes the device, which goes on in holdover.</li>
 <li><strong>Fast start.</strong> The hub uses the <a href="../../std_library/ww_timebase/#the-rate-cache">rate cache</a> in the user's state
-  directory, shared with programs that steer directly. A device the PC has seen before gets its first steer point a
+  directory, shared with programs that steer directly. A device the PC has seen before gets its first <a aria-describedby="vz-card-term-steer-point-fd4aa6" class="vz-ref vz-term" data-vz-card="vz-card-term-steer-point-fd4aa6" href="/glossary/#term-steer-point">steer point</a> a
   round trip after the hub opens it.</li>
 <li><strong>Who steers.</strong> The hub's steer points name it: <code>ww hub</code>, its pid and a random id. A device that another host
   reaches too follows <a href="../../std_library/ww_timebase/#one-steerer-at-a-time">one steerer at a time</a> and says which.</li>
 <li><strong>Pace.</strong> Ten readings and steer points a second until the device says <code>Locked</code>, then five readings and one steer
   point a second. <code>HubConfig::sync_options</code> changes it.</li>
 </ul>
-<p>A program that holds a device directly steers it the same way on its own connection, as
+<p>A program that holds a device directly steers it the same way on its own <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>, as
 <a href="../../std_library/ww_timebase/#steering-in-every-direct-connection">steering in every direct connection</a> describes. A
 connection through the hub leaves it to the hub, and <code>ww sync</code> with a hub running only shows the hub's steering.</p>
 <h2 id="watching-it">Watching it<a class="headerlink" href="#watching-it" title="Permanent link">&para;</a></h2>
-<p>The hub's API has the group <code>sync</code>. <code>sync().devices()</code> returns a <code>SyncEntry</code> per steered device, here in the hub's
-test <a aria-describedby="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/hub/src/clock_sync.rs"><code>tests/hub/src/clock_sync.rs</code></a>:</p>
+<p>The <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>'s API has the group <code>sync</code>. <code>sync().devices()</code> returns a <code>SyncEntry</code> per steered device, here in the hub's
+test <a aria-describedby="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/hub/src/clock_sync.rs"><code>tests/hub/src/clock_sync.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">entries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hub</span><span class="p">.</span><span class="nf">sync</span><span class="p">().</span><span class="nf">devices</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">entries</span><span class="p">.</span><span class="nf">into_iter</span><span class="p">().</span><span class="nf">find</span><span class="p">(</span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">key</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">key</span><span class="p">)</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span>
@@ -14429,11 +14430,12 @@ test <a aria-describedby="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" class
 <li>the device's <code>SyncState</code> and source, the steerer it follows, and whether it follows the hub;</li>
 <li>the rate in ppb, and whether it still is the cached one;</li>
 <li>the shortest round trip of the fit, and the residual against the PC's <abbr title="Coordinated Universal Time">UTC</abbr>, good to half a round trip;</li>
-<li>the device's error bound, the slew left, the samples and steer points, the restarts and the last error.</li>
+<li>the device's error bound, the slew left, the samples and <a aria-describedby="vz-card-term-steer-point-fd4aa6" class="vz-ref vz-term" data-vz-card="vz-card-term-steer-point-fd4aa6" href="/glossary/#term-steer-point">steer points</a>, the restarts and the last
+  error.</li>
 </ul>
-<p><code>sync().stats()</code> is a stream of the same entries as they change, about four a second at most.</p>
+<p><code>sync().stats()</code> is a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> of the same entries as they change, about four a second at most.</p>
 <h2 id="switching-it">Switching it<a class="headerlink" href="#switching-it" title="Permanent link">&para;</a></h2>
-<p><code>WW_HUB_SYNC=off</code>, or <code>HubConfig::sync</code>, starts the hub with steering off for every device. At run time,
+<p><code>WW_HUB_SYNC=off</code>, or <code>HubConfig::sync</code>, starts the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> with steering off for every device. At run time,
 <code>sync().set_enabled(key, on)</code> switches it for one device, or for all with <code>None</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">hub</span><span class="p">.</span><span class="nf">sync</span><span class="p">()</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">set_enabled</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="n">bench</span><span class="p">.</span><span class="n">key</span><span class="p">.</span><span class="nf">clone</span><span class="p">()),</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span>
@@ -14447,11 +14449,11 @@ devices open for ever:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">hub</span><span class="p">.</span><span class="nf">sync</span><span class="p">().</span><span class="nf">write_linger</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="mi">0</span><span class="p">)).</span><span class="nf">write</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span></code></pre></div>
 <h2 id="while-a-program-has-the-whole-device">While a program has the whole device<a class="headerlink" href="#while-a-program-has-the-whole-device" title="Permanent link">&para;</a></h2>
-<p>While one program has the whole device to itself, by a claim on its root or a lend (see
-<a href="../hub_claims/#the-whole-device">Claims</a>), the hub's steering is <code>Paused</code>. The device is still read, so the fit stays
-current, but no steer point is sent and the device coasts in holdover. <code>ww dfu</code> takes such a claim, so a firmware
-update isn't disturbed. Steering goes on as soon as the claim goes. A lent device is closed, so its steering stops,
-and starts again when the hub opens it after the lend.</p>
+<p>While one program has the whole device to itself, by a <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> on its root or a lend (see
+<a href="../hub_claims/#the-whole-device">Claims</a>), the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>'s steering is <code>Paused</code>. The device is still read, so the fit
+stays current, but no <a aria-describedby="vz-card-term-steer-point-fd4aa6" class="vz-ref vz-term" data-vz-card="vz-card-term-steer-point-fd4aa6" href="/glossary/#term-steer-point">steer point</a> is sent and the device coasts in holdover. <code>ww dfu</code> takes such a claim, so a
+firmware update isn't disturbed. Steering goes on as soon as the claim goes. A lent device is closed, so its steering
+stops, and starts again when the hub opens it after the lend.</p>
 <h2 id="what-it-measured">What it measured<a class="headerlink" href="#what-it-measured" title="Permanent link">&para;</a></h2>
 <p>Two USB full-speed boards, with <code>ww sync</code> as the view:</p>
 <table>
@@ -14485,15 +14487,15 @@ and starts again when the hub opens it after the lend.</p>
 </tr>
 </tbody>
 </table>
-<p>A loop of short <code>ww</code> calls goes through the hub from its third call, by the
+<p>A loop of short <code>ww</code> calls goes through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> from its third call, by the
 <a href="../hub_reaching/#repeated-opens">open counter</a>. The board then stays open and steered without programs until the sync
 linger runs out. A single command, with no hub holding the device, opens it directly and isn't steered.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../hub_captures/">Captures and who holds a device</a>: recording a device's traffic through the hub, and the lock
-  files that say who holds what.</li>
+<li><a href="../hub_captures/">Captures and who holds a device</a>: how the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> keeps a device's traffic in a file, and the
+  lock files that say who holds what.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/hub/src/clock_sync.rs">tests/hub/src/clock_sync.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Clock sync in the hub (SRV-31): a device serving `ww_timebase::Clock` with host sync is steered by the hub as soon</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-hub-src-clock-sync-rs-77c9dd" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/hub/src/clock_sync.rs">tests/hub/src/clock_sync.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Clock sync in the hub (SRV-31): a device serving `ww_timebase::Clock` with host sync is steered by the hub as soon</span>
 <span class="sd">//! as the hub opens it, stays open for the sync linger after its clients left, and programs see the steering through</span>
 <span class="sd">//! `ClockSync` instead of steering themselves.</span>
 
@@ -14509,7 +14511,7 @@ linger runs out. A single command, with no hub holding the device, opens it dire
 <span class="k">use</span><span class="w"> </span><span class="n">ww_hub_api</span><span class="p">::{</span><span class="n">DeviceStateOwned</span><span class="p">,</span><span class="w"> </span><span class="n">SyncEntryOwned</span><span class="p">,</span><span class="w"> </span><span class="n">SyncPhaseOwned</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">ww_numeric</span><span class="p">::</span><span class="n">NumericValue</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Prefix</span><span class="p">,</span><span class="w"> </span><span class="n">Second</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">495 more lines in the source</div><div class="vz-card-where">tests/hub/src/clock_sync.rs:1-511</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/hub/src/clock_sync.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">495 more lines in the source</div><div class="vz-card-where">tests/hub/src/clock_sync.rs:1-511</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/hub/src/clock_sync.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-steer-point-fd4aa6" role="tooltip"><strong>steer point</strong>: A message from a host that steers a device's clock: the time and rate the host's fit gives the device, and which host sends it.</div></div>
 
 
 
@@ -14602,7 +14604,7 @@ linger runs out. A single command, with no hub holding the device, opens it dire
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

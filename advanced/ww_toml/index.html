@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12468,7 +12468,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14363,14 +14363,15 @@
 <p>A project usually talks to the same device every day. Instead of typing the same flags, save the
 <a aria-describedby="vz-card-term-device-selection-657ec0" class="vz-ref vz-term" data-vz-card="vz-card-term-device-selection-657ec0" href="/glossary/#term-device-selection">device selection</a> in a file named <code>ww.toml</code> at the root of the project.</p>
 <h2 id="what-the-file-holds">What the file holds<a class="headerlink" href="#what-the-file-holds" title="Permanent link">&para;</a></h2>
-<p>The file has one table, <code>[device]</code>. Its keys are the names in the <a href="../choosing_a_device/#the-filters">table of filters</a>
-and the two timeouts. The thermometer example has this one:</p>
+<p>The file has one table, <code>[device]</code>. Its settings are the filters of the
+<a href="../choosing_a_device/#the-filters">table of filters</a> and the two timeouts, under the same names. This is the file of
+the thermometer example:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[device]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;thermometer_api@^1.0&quot;</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Rack 3&quot;</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">timeout_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2000</span>
 </span></code></pre></div>
-<p>The timeouts are numbers and every other value is a string. <code>ww</code> reports an unknown key or a value of the wrong type
+<p>The timeouts are numbers and every other value is a string. <code>ww</code> reports an unknown setting or a value of the wrong type
 as an error, so a typo never passes silently.</p>
 <h2 id="where-ww-looks-for-it">Where <code>ww</code> looks for it<a class="headerlink" href="#where-ww-looks-for-it" title="Permanent link">&para;</a></h2>
 <p><code>ww</code> reads <code>ww.toml</code> from the current directory. If there is none, it tries each parent directory in turn. One file
@@ -14427,22 +14428,23 @@ environment variable that would set it. Run in <code>examples/thermometer</code>
 </span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>timeout_ms             <span class="m">2000</span>  (book/ww.toml)
 </span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>link_setup_timeout_ms  -  (--link-setup-timeout-ms / WW_LINK_SETUP_TIMEOUT_MS)
 </span></code></pre></div>
-<p>The serial number comes from the command line. The label, the API and the request timeout come from the file.</p>
+<p>The serial number comes from the command line. The <a aria-describedby="vz-card-term-device-label-23ec79" class="vz-ref vz-term" data-vz-card="vz-card-term-device-label-23ec79" href="/glossary/#term-device-label">device label</a>, the API and the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> timeout come from the
+file.</p>
 <h2 id="changing-the-file">Changing the file<a class="headerlink" href="#changing-the-file" title="Permanent link">&para;</a></h2>
 <p><code>ww config save</code> writes the selection flags of its command line into <code>ww.toml</code>:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>ww<span class="w"> </span>config<span class="w"> </span>save<span class="w"> </span>--api<span class="w"> </span>thermometer_api@^1.0<span class="w"> </span>--label<span class="w"> </span><span class="s2">&quot;Rack 3&quot;</span>
 </span></code></pre></div>
 <p>It writes to the file given with <code>--config</code>, or else to the <code>ww.toml</code> it finds. If there is none, it creates one in
 the current directory. It saves only flags, never environment variables, and it keeps the comments in the file.</p>
-<p><code>ww config unset</code> removes settings by their keys:</p>
+<p><code>ww config unset</code> removes settings by their names:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>ww<span class="w"> </span>config<span class="w"> </span><span class="nb">unset</span><span class="w"> </span>label
 </span></code></pre></div>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../other_connections/">Devices that are not on USB</a> shows a <code>ww.toml</code> for a board behind a debug probe.</li>
+<li><a href="../other_connections/">Devices that are not on USB</a> shows a <code>ww.toml</code> for a board behind a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>.</li>
 <li><a href="../../reference/cli/files/#ww-config"><code>ww config</code></a> in the command reference.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-device-selection-657ec0" role="tooltip"><strong>device selection</strong>: The settings that name the device <code>ww</code> connects to, from its flags, the environment and a project's <code>ww.toml</code>.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-device-selection-657ec0" role="tooltip"><strong>device selection</strong>: The settings that name the device <code>ww</code> connects to, from its flags, the environment and a project's <code>ww.toml</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-device-label-23ec79" role="tooltip"><strong>device label</strong>: A name the user gives one device, such as where it sits, shown by <code>ww list</code> and matched by <code>--label</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
 
 
 
@@ -14535,7 +14537,7 @@ the current directory. It saves only flags, never environment variables, and it 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

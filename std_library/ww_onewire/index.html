@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14386,26 +14386,32 @@
 
 
 <h1 id="ww_onewire">ww_onewire<a class="headerlink" href="#ww_onewire" title="Permanent link">&para;</a></h1>
-<p>Part of the <a href="../io_family/">IO trait family</a>. <code>ww_onewire</code> is a global WireWeaver trait for 1-Wire masters: reset the bus, find the devices on it (paged or
-bit-level search), and run addressed transactions, with strong pull-up for parasite-powered parts. It is <code>no_std</code>
+<p>Part of the <a href="../io_family/"><abbr title="input and output">IO</abbr> trait family</a>. <code>ww_onewire</code> is a global WireWeaver trait for 1-Wire masters. It resets the bus, finds the
+devices on it with a paged or a bit-level search, and runs addressed transactions. A strong pull-up powers
+parasite-powered parts. It is <code>no_std</code>
 by default and depends only on <code>wire_weaver</code> and <code>ww_si</code> (for the <code>Second</code> type <code>OneWireTransaction::strong_pullup</code>
 uses as a duration).</p>
-<p>Add it to a device API crate with:</p>
+<p>Add it to a device <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> with:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_onewire</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
 </span></code></pre></div>
 <h2 id="the-protocol-briefly">The protocol, briefly<a class="headerlink" href="#the-protocol-briefly" title="Permanent link">&para;</a></h2>
-<p>A 1-Wire bus is a single data line shared by a master and one or more slaves, each identified by an 8-byte <abbr title="read-only memory">ROM</abbr> id
-(<code>RomId</code>): a family code, a 48-bit serial number, and a CRC8 of the other seven bytes. Every operation starts with
+<p>A 1-Wire bus is a single data line shared by a master and one or more slaves. Each slave has an 8-byte <abbr title="read-only memory">ROM</abbr> id
+(<code>RomId</code>): a family code, a 48-bit serial number, and an 8-bit <abbr title="cyclic redundancy check">CRC</abbr> of the other seven bytes. Every operation starts with
 a reset pulse and a presence pulse from any slave listening (<code>OneWire::reset</code>); <code>OneWire::transaction</code> does this
 implicitly. A slave is picked with its <code>RomId</code> (<code>Match ROM</code>) or, on a bus with one device, skipped entirely
 (<code>rom: None</code>, <code>Skip ROM</code>).</p>
-<p>Finding the <abbr title="read-only memory">ROM</abbr> ids on a bus (there is no broadcast "who's there") is a bit-level search: a reset, the <code>Search ROM</code>
-command (<code>0xF0</code>) written through <code>OneWire::transaction</code> with an empty read, then up to 64 calls to
-<code>OneWire::triplet</code>, one per <abbr title="read-only memory">ROM</abbr> bit, walking a binary tree of every bit position where connected devices disagree.
-<code>OneWire::search</code> runs this on the device and returns whole ids a page at a time, which is what most hosts want;
-<code>OneWire::triplet</code> exposes the same primitive for a host that wants to drive the tree walk itself (e.g. to stop
-early once it has found the family code it is looking for).</p>
+<p>1-Wire has no broadcast that asks who is there, so finding the <abbr title="read-only memory">ROM</abbr> ids on a bus is a bit-level search. It takes
+three steps:</p>
+<ol>
+<li>a reset;</li>
+<li>the <code>Search ROM</code> command (<code>0xF0</code>), written through <code>OneWire::transaction</code> with an empty read;</li>
+<li>up to 64 calls to <code>OneWire::triplet</code>, one per <abbr title="read-only memory">ROM</abbr> bit.</li>
+</ol>
+<p>The calls walk a binary tree that branches at every bit position where connected devices disagree.
+<code>OneWire::search</code> runs this on the device and returns whole ids a page at a time, which is what most hosts want.
+<code>OneWire::triplet</code> exposes the same primitive to a host that drives the tree walk itself. Such a host can stop early,
+for example once it has found the family code it looks for.</p>
 <h2 id="trait">Trait<a class="headerlink" href="#trait" title="Permanent link">&para;</a></h2>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// A 1-Wire master: reset the bus, find the devices on it, and run addressed transactions.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[ww_trait]</span>
@@ -14469,48 +14475,54 @@ early once it has found the family code it is looking for).</p>
 </span><span id="__span-1-60"><a id="__codelineno-1-60" name="__codelineno-1-60" href="#__codelineno-1-60"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><code>transaction</code> - reset, <abbr title="read-only memory">ROM</abbr> select (or skip <abbr title="read-only memory">ROM</abbr>), write, read <code>read_len</code> bytes, optional strong pull-up after the
-  last byte. The common way to talk to one known device.</li>
+<li><code>transaction</code> - the common way to talk to one known device. It resets the bus, selects the <abbr title="read-only memory">ROM</abbr> (or skips it),
+  writes, and reads <code>read_len</code> bytes. An optional strong pull-up follows the last byte.</li>
 <li><code>reset</code> - reset pulse on its own; <code>true</code> when a device answered with a presence pulse (not an error - an empty
   bus is a normal <code>false</code>).</li>
 <li><code>search</code> - paged <abbr title="read-only memory">ROM</abbr> search: start with <code>from: None</code>, continue with each page's <code>next</code> until it comes back
   <code>None</code>. <code>family</code>, when given, only returns ids whose first byte matches it.</li>
-<li><code>capabilities</code> - pins the bus can be put on, IO levels, and whether overdrive / strong pull-up are supported.</li>
-<li><code>configure</code> - puts the bus on one of <code>capabilities().pins</code> at a given speed and IO level (<code>io_level: None</code> leaves
-  it as it is), or disables it; answers with what was actually set, as the <code>configure</code> of the other IO crates does.</li>
+<li><code>capabilities</code> - pins the bus can be put on, <abbr title="input and output">IO</abbr> levels, and whether overdrive / strong pull-up are supported.</li>
+<li><code>configure</code> - puts the bus on one of <code>capabilities().pins</code> at a given speed and <abbr title="input and output">IO</abbr> level, or disables it.
+  <code>io_level: None</code> leaves the level as it is. It answers with what was actually set, as the <code>configure</code> of the other
+  <abbr title="input and output">IO</abbr> crates does.</li>
 <li><code>triplet</code> - one search step at bit level, for a search run on the host instead of the device (see
   <a href="#the-protocol-briefly">The protocol, briefly</a>).</li>
 </ul>
 <h2 id="strong-pull-up">Strong pull-up<a class="headerlink" href="#strong-pull-up" title="Permanent link">&para;</a></h2>
-<p>Parasite-powered parts (no separate Vcc pin) draw their supply from the data line and need it actively driven high
-for the duration of certain operations (EEPROM writes, DS18B20 temperature conversions) rather than left to the bus
-pull-up resistor. <code>OneWireTransaction::strong_pullup</code> asks the device to do this for the given duration right after
+<p>Parasite-powered parts have no separate Vcc pin and draw their supply from the data line. During some operations,
+such as <abbr title="electrically erasable programmable read-only memory">EEPROM</abbr> writes and DS18B20 temperature conversions, they need the line actively driven high. The bus pull-up
+resistor alone is too weak for that. <code>OneWireTransaction::strong_pullup</code> asks the device to do this for the given duration right after
 the transaction's last byte; <code>OneWireCapabilities::strong_pullup</code> says whether it can.</p>
 <h2 id="types">Types<a class="headerlink" href="#types" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>RomId</code> - <code>bytes: [u8; 8]</code>: family code, 48-bit serial, CRC8, most to least significant.</li>
+<li><code>RomId</code> - <code>bytes: [u8; 8]</code>: family code, 48-bit serial and 8-bit <abbr title="cyclic redundancy check">CRC</abbr>, most to least significant.</li>
 <li><code>FamilyCode</code> - <code>RomId</code>'s first byte, <code>pub u8</code>: a newtype, exactly its <code>u8</code> on the wire (<code>transparent</code>).</li>
 <li><code>OneWireTransaction&lt;'i&gt;</code> - <code>rom: Option&lt;RomId&gt;</code> (<code>None</code> = skip <abbr title="read-only memory">ROM</abbr>), <code>write: MaxLen&lt;RefVec&lt;'i, u8&gt;, OW_MAX&gt;</code>,
   <code>read_len: Bytes&lt;u16&gt;</code>, <code>strong_pullup: Option&lt;Second&gt;</code>.</li>
-<li><code>SearchState</code> - where a paged <code>search</code> left off: <code>last_rom: RomId</code>, <code>last_discrepancy:
-  IndexFrom1&lt;RomBit, u8, Range&lt;1, 64&gt;&gt;</code> (the classic Dallas/Maxim search state, carried from one page to the next;
-  <code>RomBit</code> is a counted marker of this crate, declared with <code>unit!</code>).</li>
+<li><code>SearchState</code> - where a paged <code>search</code> left off: <code>last_rom: RomId</code> and <code>last_discrepancy:
+  IndexFrom1&lt;RomBit, u8, Range&lt;1, 64&gt;&gt;</code>. It is the classic Dallas/Maxim search state, carried from one page to the
+  next. <code>RomBit</code> is a counted <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a> of this crate, declared with <code>unit!</code>.</li>
 <li><code>SearchPage&lt;'i&gt;</code> - <code>roms: MaxLen&lt;RefVec&lt;'i, RomId&gt;, MAX_ROMS&gt;</code>, <code>next: Option&lt;SearchState&gt;</code> (<code>None</code> when all
   devices were found).</li>
-<li><code>Triplet</code> - one <code>triplet</code> step's result: <code>id_bit</code>, <code>cmp_bit</code> (both set when every remaining device agrees on this
-  bit, both clear at a fork), <code>direction</code> (the bit this step actually drove onto the bus).</li>
+<li><code>Triplet</code> - the result of one <code>triplet</code> call: <code>id_bit</code>, <code>cmp_bit</code> and <code>direction</code>. <code>id_bit</code> and <code>cmp_bit</code> are both
+  set when every remaining device agrees on this bit, and both clear at a fork. <code>direction</code> is the bit the call
+  actually drove onto the bus.</li>
 <li><code>OneWireConfig</code> - <code>enabled: bool</code>, <code>pin: Index&lt;Pin, u8&gt;</code> (index into <code>OneWireCapabilities::pins</code>, <code>Pin</code> a counted
-  marker of <code>ww_si</code>), <code>speed: OneWireSpeed</code>, <code>io_level: Option&lt;Volt&gt;</code>; the argument and the answer of <code>configure</code>.</li>
+  unit marker of <code>ww_si</code>), <code>speed: OneWireSpeed</code>, <code>io_level: Option&lt;Volt&gt;</code>; the argument and the answer of <code>configure</code>.</li>
 <li><code>OneWireSpeed</code> - <code>Standard</code> / <code>Overdrive</code>; <code>sized</code>, 1 bit.</li>
 <li><code>OneWireCapabilities&lt;'i&gt;</code> - <code>pins: MaxLen&lt;RefVec&lt;'i, MaxLen&lt;&amp;'i str, 16&gt;&gt;, MAX_PINS&gt;</code> (by name), <code>io_levels:
   MaxLen&lt;RefVec&lt;'i, Volt&gt;, MAX_IO_LEVELS&gt;</code>, <code>io_level_min</code> / <code>io_level_max: Option&lt;Volt&gt;</code>, <code>overdrive: bool</code>,
   <code>strong_pullup: bool</code>.</li>
 <li><code>OneWireError</code> - the <a href="../../api/errors/#common-errors">common errors</a> beside its own <code>NoPresence</code>,
-  <code>CrcMismatch</code>, <code>ShortCircuit</code>; unsized (<code>unib32</code> discriminant), evolvable.</li>
+  <code>CrcMismatch</code>, <code>ShortCircuit</code>; unsized (<code>unib32</code> <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>), <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>.</li>
 </ul>
-<p>Constants: <code>OW_MAX</code> (256, largest write or read of one transaction), <code>MAX_ROMS</code> (16, most <abbr title="read-only memory">ROM</abbr> ids in one search
-page), <code>MAX_PINS</code> (8, most pins a bus can be put on).</p>
-<p>All enums and structs are behind <code>#[derive_shrink_wrap]</code> with <code>owned(feature = "std")</code>, so owned (<code>*Owned</code>)
+<p>Three Rust constants bound the types:</p>
+<ul>
+<li><code>OW_MAX</code> (256) is the largest write or read of one transaction;</li>
+<li><code>MAX_ROMS</code> (16) is the most <abbr title="read-only memory">ROM</abbr> ids in one search page;</li>
+<li><code>MAX_PINS</code> (8) is the most pins a bus can be put on.</li>
+</ul>
+<p>All enums and structs are behind <code>#[derive_shrink_wrap]</code> with <code>owned(feature = "std")</code>, so <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> (<code>*Owned</code>)
 variants are available by enabling the crate's <code>std</code> feature (on by default).</p>
 <h2 id="composing-into-a-device-api">Composing into a device API<a class="headerlink" href="#composing-into-a-device-api" title="Permanent link">&para;</a></h2>
 <p>A device with one 1-Wire bus implements <code>OneWire</code> once, flat, on its API root:</p>
@@ -14520,11 +14532,12 @@ variants are available by enabling the crate's <code>std</code> feature (on by d
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="testing-testsio_onewire">Testing (<code>tests/io_onewire</code>)<a class="headerlink" href="#testing-testsio_onewire" title="Permanent link">&para;</a></h2>
-<p><code>tests/io_onewire</code> (with its <code>tests/io_onewire_api</code> companion) is a worked, in-process example: a mock bus server
-driven by the generated client through <code>tests_common::start_device</code>. The mock implements the actual Dallas/Maxim
-search algorithm against a handful of simulated <code>RomId</code>s (not just canned answers), so <code>search</code>'s paging and
-<code>triplet</code>'s bit-level walk are both exercised for real, including the <code>family</code> filter and a full 64-bit
-<code>triplet</code>-driven search that reconstructs a known <code>RomId</code>.</p>
+<p><code>tests/io_onewire</code> (with its <code>tests/io_onewire_api</code> companion) is a worked, in-process example: a mock bus <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>
+driven by the generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> through <code>tests_common::start_device</code>. The mock runs the real Dallas/Maxim search
+algorithm against a handful of simulated <code>RomId</code>s, not canned answers. The test therefore exercises <code>search</code>'s
+paging, including the <code>family</code> filter, and <code>triplet</code>'s bit-level walk. A full 64-bit search driven by <code>triplet</code>
+rebuilds a known <code>RomId</code>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div></div>
 
 
 
@@ -14617,7 +14630,7 @@ search algorithm against a handful of simulated <code>RomId</code>s (not just ca
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

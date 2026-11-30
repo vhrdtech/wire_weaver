@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12420,7 +12420,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14318,11 +14318,11 @@
 
 
 <h1 id="a-credit-sink-on-the-device">A credit sink on the device<a class="headerlink" href="#a-credit-sink-on-the-device" title="Permanent link">&para;</a></h1>
-<p>Generated server code does the bookkeeping. User code says how many bytes it can buffer, and when it frees some.</p>
+<p>Generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> code does the bookkeeping. User code says how many bytes it can buffer, and when it frees some.</p>
 <h2 id="the-handlers">The handlers<a class="headerlink" href="#the-handlers" title="Permanent link">&para;</a></h2>
-<p>A credit sink has one more handler than a plain one, <code>credit_&lt;name&gt;()</code>. It returns the sink's state, a
-<a aria-describedby="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/sink/credit.rs#L19-L47"><code>SinkCredit</code></a>, so the firmware crate depends on <code>ww_stream</code>. The state is usually a field of the server. An array of
-sinks gets the index chain and needs one state per index.</p>
+<p>A <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a> has one more <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> than a plain one, <code>credit_&lt;name&gt;()</code>. It returns the sink's state, a
+<a aria-describedby="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/sink/credit.rs#L19-L47"><code>SinkCredit</code></a>, so the firmware crate depends on <code>ww_stream</code>. The state is usually a field of the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>. An array of
+<a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a> gets the index chain and needs one state per index.</p>
 <div class="language-rust highlight"><span class="filename">sketch: a server with a plan sink</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">const</span><span class="w"> </span><span class="no">BUF</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4096</span><span class="p">;</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">/// Some(1024), from the API&#39;s MaxLen bound</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">const</span><span class="w"> </span><span class="no">LARGEST</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server_impl</span><span class="p">::</span><span class="nf">stream_data_ser</span><span class="p">().</span><span class="nf">plan_max_item_bytes</span><span class="p">();</span>
@@ -14363,23 +14363,23 @@ sinks gets the index chain and needs one state per index.</p>
 called with, to <code>free()</code> once that value is consumed, and <code>last_item_units()</code> its units as the host named them.</p>
 <h2 id="what-generated-code-does">What generated code does<a class="headerlink" href="#what-generated-code-does" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>On <code>StreamOpen</code></strong> it calls <code>SinkCredit::open(cursor)</code>: the host's session is kept if it is the one the device is in,
-  else a new one starts at 0. For a new session it first calls <code>sideband_&lt;name&gt;</code> with <code>Open</code>, so user code sees where
-  one logical write starts, and may change the capacity there. A resume of the same session doesn't call it. It then
-  answers with <code>StreamOpened</code>, where the device is and its buffer, and sends an <code>Ack</code> with the grant. An open without
-  the host's session is refused.</li>
+<li><strong>On <code>StreamOpen</code></strong> it calls <code>SinkCredit::open(cursor)</code>. The device keeps the host's session if it is the one the
+  device is in, else a new one starts at 0. For a new session, but not for a resume, it first calls <code>sideband_&lt;name&gt;</code>
+  with <code>Open</code>. User code sees there where one logical write starts, and may change the capacity. It then answers with
+  <code>StreamOpened</code>, where the device is and its buffer, and sends an <code>Ack</code> with the grant.</li>
+<li><strong>On a <code>StreamOpen</code> without the host's session</strong> it refuses the open.</li>
 <li><strong>On a write</strong>, <code>SinkWrite</code> or <code>SinkWriteUnits</code>, it checks the position and calls <code>write_&lt;name&gt;</code> for writes in order
   only. After it returns, it sends an <code>Ack</code> with new credit if <code>free()</code> moved the limit far enough. A write after a lost
   one asks for a <code>Resend</code>, once per gap. A write while the device has no session, after a reboot or a close, answers
   <code>Close</code> once, and the host opens its session again.</li>
-<li><strong><code>Query</code></strong> is answered by generated code; <code>sideband_&lt;name&gt;</code> doesn't see it.</li>
-<li><strong><code>Close</code></strong> ends the session with <code>SinkCredit::close()</code>, then goes to <code>sideband_&lt;name&gt;</code> like any other sideband, which
+<li><strong><code>Query</code></strong> gets its answer from generated code; <code>sideband_&lt;name&gt;</code> doesn't see it.</li>
+<li><strong><code>Close</code></strong> ends the session with <code>SinkCredit::close()</code>, then goes to <code>sideband_&lt;name&gt;</code> like any other <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a>, which
   may free what is left.</li>
-<li><strong>A read on the sink</strong>, <code>&lt;name&gt;_status()</code> on the host, returns its <code>StreamStatus</code>: open or not, the session, the
+<li><strong>A read on the <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a></strong>, <code>&lt;name&gt;_status()</code> on the host, returns its <code>StreamStatus</code>: open or not, the session, the
   position, bytes buffered and the capacity.</li>
 </ul>
 <h2 id="freeing-outside-a-handler">Freeing outside a handler<a class="headerlink" href="#freeing-outside-a-handler" title="Permanent link">&para;</a></h2>
-<p>Data freed outside a handler, after a flash write in the event loop say, is announced by the code that frees it:</p>
+<p>The code that frees data outside a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>, after a flash write in the event loop for example, announces it:</p>
 <div class="language-rust highlight"><span class="filename">sketch: an Ack after freeing in the event loop</span><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">sb</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">state</span><span class="p">.</span><span class="n">plan_credit</span><span class="p">.</span><span class="nf">take_ack</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="nf">stream_data_ser</span><span class="p">().</span><span class="nf">plan_sideband_send_blocking</span><span class="p">(</span><span class="n">sb</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="c1">// plan_sideband_send in an async server</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="p">}</span>
@@ -14387,8 +14387,8 @@ called with, to <code>free()</code> once that value is consumed, and <code>last_
 <p>If that is skipped, the host's next <code>Query</code> picks it up after its query interval.</p>
 <p><code>SinkCredit::overruns()</code> counts bytes the host sent beyond its credit. It should stay 0; such writes still reach the
 handler.</p>
-<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/sink/credit.rs#L19-L47">struct ww_stream::sink::SinkCredit</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">SinkCredit</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Flow control state of one credit sink on the device, the receiver.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_stream/src/sink/credit.rs:19</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/sink/credit.rs#L19-L47">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/sink/credit.rs">File on GitHub</a></div></div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/sink/credit.rs#L19-L47">struct ww_stream::sink::SinkCredit</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">SinkCredit</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Flow control state of one credit sink on the device, the receiver.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_stream/src/sink/credit.rs:19</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/sink/credit.rs#L19-L47">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/sink/credit.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-sideband-d35138" role="tooltip"><strong>sideband</strong>: A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals.</div></div>
 
 
 
@@ -14481,7 +14481,7 @@ handler.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -7107,7 +7107,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12468,7 +12468,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14360,16 +14360,18 @@
 
 
 <h1 id="ecc-safe-flash"><abbr title="error-correcting code">ECC</abbr>-safe flash<a class="headerlink" href="#ecc-safe-flash" title="Permanent link">&para;</a></h1>
-<p>A store in a microcontroller's own flash is written for power cuts: a record cut in the middle fails its <abbr title="cyclic redundancy check">CRC</abbr> and is
-skipped, a half-erased page is erased again. On STM32 parts whose flash has <abbr title="error-correcting code">ECC</abbr>, a power cut has one more outcome,
-and it stops a device from booting unless the flash driver handles it. This chapter explains that outcome and the
+<p>A store in a microcontroller's own flash is written for power cuts. A record cut in the middle fails its <abbr title="cyclic redundancy check">CRC</abbr> and is
+skipped, and a half-erased page is erased again. On STM32 parts whose flash has <abbr title="error-correcting code">ECC</abbr>, a power cut has one more
+outcome. It stops a device from booting unless the flash driver handles it.</p>
+<p>This page explains that outcome and the
 driver that handles it, <code>ww_ecc_flash</code>. The settings firmware of the Nucleo G0B1RE,
-<a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/nucleo_g0b1re/src/bin/settings.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/settings.rs</code></a>, uses it.</p>
+<a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/nucleo_g0b1re/src/bin/settings.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/settings.rs</code></a>, uses it.</p>
 <h2 id="a-word-that-cant-be-read">A word that can't be read<a class="headerlink" href="#a-word-that-cant-be-read" title="Permanent link">&para;</a></h2>
-<p>Flash with <abbr title="error-correcting code">ECC</abbr> stores a few check bits next to every flash word, and corrects a single wrong bit when it reads the
-word. The word is 8 bytes on the STM32G0, G4 and L4, and 32 bytes on the STM32H74x, H75x, H72x and H73x (16 bytes on
-the H7A3 and H7B0). A power cut while a word is programmed, or while its page is erased, can leave data and check
-bits that don't match in more than one bit. That is an <a aria-describedby="vz-card-term-uncorrectable-ecc-error-55a08e" class="vz-ref vz-term" data-vz-card="vz-card-term-uncorrectable-ecc-error-55a08e" href="/glossary/#term-uncorrectable-ecc-error">uncorrectable <abbr title="error-correcting code">ECC</abbr> error</a>, and a read of such a word
+<p>Flash with <abbr title="error-correcting code">ECC</abbr> stores a few check bits next to every <a aria-describedby="vz-card-term-flash-word-b45b70" class="vz-ref vz-term" data-vz-card="vz-card-term-flash-word-b45b70" href="/glossary/#term-flash-word">flash word</a>. When it reads the word, it corrects a single
+wrong bit. The word is 8 bytes on the STM32G0, G4 and L4. It is 32 bytes on the STM32H74x, H75x, H72x and H73x, and
+16 bytes on the H7A3 and H7B0.</p>
+<p>A power cut can strike while a word is programmed or while its page is erased. It can then leave a word whose data
+and check bits differ in more than one bit. That is an <a aria-describedby="vz-card-term-uncorrectable-ecc-error-55a08e" class="vz-ref vz-term" data-vz-card="vz-card-term-uncorrectable-ecc-error-55a08e" href="/glossary/#term-uncorrectable-ecc-error">uncorrectable <abbr title="error-correcting code">ECC</abbr> error</a>, and a read of such a word
 doesn't return data:</p>
 <table>
 <thead>
@@ -14405,7 +14407,7 @@ reads as zeros. Writes and erases go to the wrapped driver unchanged.</p>
 <li>a page marker of zeros counts as written, which is a legal outcome of a cut marker write.</li>
 </ul>
 <p><code>EccSafeFlash</code> implements both the blocking <code>NorFlash</code> and the async one of <code>embedded-storage-async</code>, so it serves
-a <a aria-describedby="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-a8328b" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-a8328b" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/store.rs#L121-L127"><code>ww_settings::Store</code></a> of <code>ww_settings</code> as well as <code>sequential-storage</code>. It never implements <code>MultiwriteNorFlash</code>, because <abbr title="error-correcting code">ECC</abbr>
+a <a aria-describedby="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-a8328b" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-a8328b" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/store.rs#L121-L127"><code>ww_settings::Store</code></a> of <code>ww_settings</code> as well as <code>sequential-storage</code>. It never implements <code>MultiwriteNorFlash</code>, because <abbr title="error-correcting code">ECC</abbr>
 flash doesn't allow a word to be programmed twice. <code>ww_ecc_flash::ecc_errors()</code> counts the words that failed their
 <abbr title="error-correcting code">ECC</abbr> check since boot, a number worth reporting in a device's diagnostics.</p>
 <h2 id="on-the-stm32g0">On the STM32G0<a class="headerlink" href="#on-the-stm32g0" title="Permanent link">&para;</a></h2>
@@ -14433,7 +14435,7 @@ flash doesn't allow a word to be programmed twice. <code>ww_ecc_flash::ecc_error
 <p><code>EccSafeFlash::new</code> takes the address at which the wrapped driver's offset 0 sits in memory, here the start of bank
 2. It reads the flash at these addresses directly, not through the driver. That is why it is <code>unsafe</code>: with a wrong
 address, it reads other memory than the driver writes.</p>
-<p>On the STM32G0 the failed read raises an <abbr title="non-maskable interrupt">NMI</abbr>, and the crate's feature <code>stm32g0</code> needs the application's <abbr title="non-maskable interrupt">NMI</abbr> handler to
+<p>On the STM32G0 the failed read raises an <abbr title="non-maskable interrupt">NMI</abbr>, and the crate's feature <code>stm32g0</code> needs the application's <abbr title="non-maskable interrupt">NMI</abbr> <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> to
 give <code>ww_ecc_flash</code> the first look:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// A read through [EccSafeFlash] of a word with an uncorrectable ECC error raises an NMI; `on_nmi` takes it, and</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="sd">/// the word reads as zeros. Any other NMI is a fault of the application.</span>
@@ -14446,18 +14448,18 @@ give <code>ww_ecc_flash</code> the first look:</p>
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>on_nmi()</code> takes only an <abbr title="error-correcting code">ECC</abbr> error at the address <code>EccSafeFlash</code> reads at that moment. An <abbr title="error-correcting code">ECC</abbr> error anywhere else, in
-code, in constants or in another driver's read, stays the application's fault. The feature <code>nmi-handler</code> defines
+code, in <a aria-describedby="vz-card-term-constant-c1b052" class="vz-ref vz-term" data-vz-card="vz-card-term-constant-c1b052" href="/glossary/#term-constant">constants</a> or in another driver's read, stays the application's fault. The feature <code>nmi-handler</code> defines
 this handler for a firmware that has no <abbr title="non-maskable interrupt">NMI</abbr> handler of its own, and panics on any other <abbr title="non-maskable interrupt">NMI</abbr>.</p>
 <h2 id="on-the-stm32h7">On the STM32H7<a class="headerlink" href="#on-the-stm32h7" title="Permanent link">&para;</a></h2>
-<p>The feature <code>stm32h7</code> needs no handler. <code>EccSafeFlash</code> reads each word with all exceptions masked and the bus error
+<p>The feature <code>stm32h7</code> needs no <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>. <code>EccSafeFlash</code> reads each word with all exceptions masked and the bus error
 ignored (<code>FAULTMASK</code> and <code>SCB.CCR.BFHFNMIGN</code>), then checks and clears <code>DBECCERR</code> of the word's bank. With the data
 cache on, it invalidates the word's cache lines before the read. Keep the store's range out of the data cache anyway,
-with the <abbr title="memory protection unit">MPU</abbr>: a bus error during a cache line fill may be reported imprecisely, and an imprecise bus error is not
-ignored.</p>
+with the <abbr title="memory protection unit">MPU</abbr>. The core may report a bus error during a cache line fill imprecisely, and it doesn't ignore an
+imprecise bus error.</p>
 <h2 id="strict-reads-for-bootloaders">Strict reads for bootloaders<a class="headerlink" href="#strict-reads-for-bootloaders" title="Permanent link">&para;</a></h2>
-<p>Zeros are right for a store, but not for code that checks or boots a firmware image. An image with a torn word must
+<p>Zeros are right for a store, but not for code that checks or boots a <a aria-describedby="vz-card-term-firmware-image-258cec" class="vz-ref vz-term" data-vz-card="vz-card-term-firmware-image-258cec" href="/glossary/#term-firmware-image">firmware image</a>. An image with a <a aria-describedby="vz-card-term-torn-word-cafe43" class="vz-ref vz-term" data-vz-card="vz-card-term-torn-word-cafe43" href="/glossary/#term-torn-word">torn word</a> must
 count as unreadable, not as an image with zeros in it. The hash check would fail anyway, but a bootloader could not
-tell a torn word from a wrong image, and a progress flag of zeros looks set.</p>
+tell a torn word from a wrong image. A progress flag of zeros also looks set.</p>
 <p><code>EccSafeFlash::new_strict</code> gives an <code>EccStrictFlash</code> instead, whose read fails at the first word that fails its <abbr title="error-correcting code">ECC</abbr>
 check. The error is <code>Error::Ecc { offset }</code>, with the offset of that word, and <code>Error::is_ecc()</code> tells it from other
 errors. The bytes before the word are read; the rest of the buffer is not. The hardware check on the STM32H7 reads a
@@ -14480,7 +14482,7 @@ range with a torn word in it:</p>
 <ul>
 <li><a href="../ecc_flash_hardware/"><abbr title="error-correcting code">ECC</abbr> flash on real hardware</a>: what the hardware checks show, and how to run them.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/nucleo_g0b1re/src/bin/settings.rs">examples_mcu/nucleo_g0b1re/src/bin/settings.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! `settings_api::SettingsDemo` over RTT (next to defmt logging on another RTT channel, same layout as</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/nucleo_g0b1re/src/bin/settings.rs">examples_mcu/nucleo_g0b1re/src/bin/settings.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! `settings_api::SettingsDemo` over RTT (next to defmt logging on another RTT channel, same layout as</span>
 <span class="sd">//! `ww_rtt.rs`), `meter_window` / `led_on_at_boot` kept in the last 4 pages of bank 2 (`memory.x`) through</span>
 <span class="sd">//! `ww_settings`. `led_on_at_boot` also drives the board&#39;s user LED live, so a change is visible without a</span>
 <span class="sd">//! reboot.</span>
@@ -14496,15 +14498,15 @@ range with a torn word in it:</p>
 <span class="cp">#![feature(impl_trait_in_assoc_type)]</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">cortex_m_rt</span><span class="p">::</span><span class="n">exception</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">229 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/settings.rs:1-245</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/nucleo_g0b1re/src/bin/settings.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-uncorrectable-ecc-error-55a08e" role="tooltip"><strong>uncorrectable ECC error</strong>: A flash word whose data and check bits disagree in more than one bit, left by a power cut: reading it faults on STM32G0 and STM32H7.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-a8328b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/store.rs#L121-L127">struct ww_settings::Store</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Store</span><span class="o">&lt;</span><span class="n">S</span><span class="p">:</span><span class="w"> </span><span class="nc">NorFlash</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">B</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">512</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">K</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div></div><div class="vz-card-more">229 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/settings.rs:1-245</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/nucleo_g0b1re/src/bin/settings.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-flash-word-b45b70" role="tooltip"><strong>flash word</strong>: The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash.</div><div class="vz-card vz-card-term" id="vz-card-term-uncorrectable-ecc-error-55a08e" role="tooltip"><strong>uncorrectable ECC error</strong>: A flash word whose data and check bits disagree in more than one bit, left by a power cut: reading it faults on STM32G0 and STM32H7.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-a8328b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/store.rs#L121-L127">struct ww_settings::Store</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Store</span><span class="o">&lt;</span><span class="n">S</span><span class="p">:</span><span class="w"> </span><span class="nc">NorFlash</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">B</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">512</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">K</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">flash</span><span class="p">:</span><span class="w"> </span><span class="nc">S</span><span class="p">,</span>
 <span class="w">    </span><span class="n">range</span><span class="p">:</span><span class="w"> </span><span class="nc">Range</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="w">    </span><span class="n">buf</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">;</span><span class="w"> </span><span class="n">B</span><span class="p">],</span>
 <span class="w">    </span><span class="n">entries</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">Entry</span><span class="o">&gt;</span><span class="p">;</span><span class="w"> </span><span class="n">K</span><span class="p">],</span>
 <span class="w">    </span><span class="n">state</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">State</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>The records of every settings group in <code>range</code> of <code>flash</code>, one current record per <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/store.rs#L60-L60">Key</a>; see the
-module docs for the layout and how it survives power cuts.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_settings/ww_settings/src/store.rs:121</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/store.rs#L121-L127">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/store.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-doc"><p>The records of every settings group in <code>range</code> of <code>flash</code>, one current record per <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/store.rs#L60-L60">Key</a>; see the
+module docs for the layout and how it survives power cuts.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_settings/ww_settings/src/store.rs:121</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/store.rs#L121-L127">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/store.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-constant-c1b052" role="tooltip"><strong>constant</strong>: An item declared with <code>const</code> in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection.</div><div class="vz-card vz-card-term" id="vz-card-term-firmware-image-258cec" role="tooltip"><strong>firmware image</strong>: The bytes of one version of a program, as they are stored in flash and run.</div><div class="vz-card vz-card-term" id="vz-card-term-torn-word-cafe43" role="tooltip"><strong>torn word</strong>: A flash word whose programming or erase a power cut interrupted, so its data and ECC check bits no longer match.</div></div>
 
 
 
@@ -14597,7 +14599,7 @@ module docs for the layout and how it survives power cuts.</p></div><div class="
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

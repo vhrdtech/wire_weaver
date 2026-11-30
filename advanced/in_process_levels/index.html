@@ -7087,7 +7087,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12448,7 +12448,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14361,9 +14361,9 @@
 
 
 <h1 id="levels-and-arrays-in-process">Levels and arrays in process<a class="headerlink" href="#levels-and-arrays-in-process" title="Permanent link">&para;</a></h1>
-<p>The door lock of <a href="../in_process/">The same API in process</a> has doors: a resource array of a nested level, addressed
+<p>The door lock of <a href="../in_process/">The same API in process</a> has doors: a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> array of a nested level, addressed
 by index or by name. In the <a aria-describedby="vz-card-term-local-trait-092cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-local-trait-092cd8" href="/glossary/#term-local-trait">local trait</a>, every level gets a trait of its own, and the parent's trait hands out
-its levels. This page shows how, for nested levels, resource arrays and keyed arrays.</p>
+its levels. This page shows how, for nested levels, resource <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">arrays</a> and <a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed arrays</a>.</p>
 <h2 id="nested-levels">Nested levels<a class="headerlink" href="#nested-levels" title="Permanent link">&para;</a></h2>
 <p>An API with a nested level, here <code>ww_impl!(door[]: DoorApi)</code>, gets one trait per level. <code>ww_codegen!</code> names only the
 root's trait, so each level names its own on its definition, with <code>#[ww_trait(local = "..")]</code>:</p>
@@ -14400,31 +14400,34 @@ is an associated type of the parent's trait, so a local parent hands out a refer
 </span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="p">))</span>
 </span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>&amp;T</code> of any implementor implements the trait too, so <code>&amp;LocalDoor</code> is a <code>Door</code>. The client's accessor gives the
+<p><code>&amp;T</code> of any implementor implements the trait too, so <code>&amp;LocalDoor</code> is a <code>Door</code>. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s accessor gives the
 client's level struct, which implements <code>Door</code> as the root's client implements <code>DoorLock</code>.</p>
 <p>A level defined in another crate keeps that crate's trait. The other crate generates it with its own <code>ww_codegen!</code>
 and re-exports it at its root, next to the <code>#[ww_trait]</code> it belongs to. The root's trait finds it there.</p>
 <p>A level whose API is known only at run time, such as another process's that may come and go, is not a nested level.
-It is a mount (<a href="../mounts/">Mounts</a>).</p>
+It is a <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mount</a> (<a href="../mounts/">Mounts</a>).</p>
 <h2 id="resource-arrays">Resource arrays<a class="headerlink" href="#resource-arrays" title="Permanent link">&para;</a></h2>
-<p>An array of levels gets an accessor that takes the element's index and can fail. Every array also has
+<p>An <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of levels gets an accessor that takes the element's index and can fail. Every array also has
 <code>&lt;array&gt;_valid_indices</code>, the indices that exist right now. A local implementation answers both from its own state, as
-the accessor above does. The client reads the valid indices from the device.</p>
+the accessor above does. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> reads the valid indices from the device.</p>
 <p>An index that names no element is refused with <code>ErrorKind::BadIndex</code>, the same error a device answers for it. The
 door lock has two doors, so <code>lock.door(2)</code> fails at once on the local lock. On the client, the accessor can't know the
 device's indices, so the call on the door fails with <code>BadIndex</code> when it reaches the device. The call site of
 <a href="../in_process/#one-call-site">One call site</a> checks both.</p>
-<p>An array of properties or streams has no accessor. Its functions take the element's index as their first argument
-after <code>cx</code>: <code>read_slot(cx, index)</code>, <code>write_slot(cx, index, value)</code> and <code>feed(cx, index)</code> for <code>property!(rw slot[]:
-..)</code> and <code>stream!(feed[]: ..)</code>.</p>
+<p>An array of <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> or <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> has no accessor. Its functions take the element's index as their first argument
+after <code>cx</code>:</p>
+<ul>
+<li><code>read_slot(cx, index)</code> and <code>write_slot(cx, index, value)</code> for <code>property!(rw slot[]: ..)</code>;</li>
+<li><code>feed(cx, index)</code> for <code>stream!(feed[]: ..)</code>.</li>
+</ul>
 <p>The index is a <code>u32</code> for an array declared <code>name[]</code>. An array with an index type of its own, such as
 <code>channel[ChannelIdx]</code>, takes that type instead. The type converts into <code>u32</code> for the client (<code>From&lt;ChannelIdx&gt; for
-u32</code>), and a served trait gets it back from the request through <code>TryFrom&lt;u32&gt;</code>. An index that doesn't convert is
+u32</code>), and a served trait gets it back from the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> through <code>TryFrom&lt;u32&gt;</code>. An index that doesn't convert is
 answered <code>BadIndex</code>. <code>tests/serve_trait</code> runs every kind of nested level and array against a local implementation,
 both directly and through the client.</p>
 <h2 id="keyed-arrays">Keyed arrays<a class="headerlink" href="#keyed-arrays" title="Permanent link">&para;</a></h2>
-<p>A <a href="../../api/arrays/#keyed-arrays">keyed array</a> addresses its elements by a key: <code>keyed!(door by DoorName&lt;'i&gt;)</code>
-follows <code>door[]</code>. Its trait gets three functions, and an array of levels a fourth one that the trait provides:</p>
+<p>A <a href="../../api/arrays/#keyed-arrays">keyed array</a> addresses its elements by a <a aria-describedby="vz-card-term-key-a70504" class="vz-ref vz-term" data-vz-card="vz-card-term-key-a70504" href="/glossary/#term-key">key</a>: <code>keyed!(door by DoorName&lt;'i&gt;)</code>
+follows <code>door[]</code>. Its trait gets three functions, and an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of levels a fourth one that the trait provides:</p>
 <table>
 <thead>
 <tr>
@@ -14451,8 +14454,8 @@ follows <code>door[]</code>. Its trait gets three functions, and an array of lev
 </tr>
 </tbody>
 </table>
-<p>A key that borrows, such as <code>DoorName&lt;'i&gt;</code>, is taken and given in its owned form, <code>DoorNameOwned</code>. A local
-implementation answers <code>door_index_of</code> and <code>door_key</code> from its table and builds <code>door_keys</code> from its own events. It
+<p>A key that borrows, such as <code>DoorName&lt;'i&gt;</code>, is taken and given in its <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> form, <code>DoorNameOwned</code>. A local
+implementation answers <code>door_index_of</code> and <code>door_key</code> from its table and builds <code>door_keys</code> from its own <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a>. It
 never implements <code>door_by</code>. The door lock's doors never change, so its <code>door_keys</code> sends every door once and ends:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">door_index_of</span><span class="p">(</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span>
@@ -14484,16 +14487,16 @@ never implements <code>door_by</code>. The door lock's doors never change, so it
 </span><span id="__span-2-28"><a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(</span><span class="nf">item_stream</span><span class="p">(</span><span class="n">futures_lite</span><span class="p">::</span><span class="n">stream</span><span class="p">::</span><span class="nf">iter</span><span class="p">(</span><span class="n">added</span><span class="p">)))</span>
 </span><span id="__span-2-29"><a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The client asks the device once per key and keeps the answer in the connection's key cache, which follows the
-<code>keys</code> stream. The call site's <code>lock.door_by(cx, DoorNameOwned("front".into()))</code> therefore costs one request the first
+<p>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> asks the device once per key and keeps the answer in the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>'s key cache, which follows the
+<code>keys</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>. The call site's <code>lock.door_by(cx, DoorNameOwned("front".into()))</code> therefore costs one <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> the first
 time and none after that.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../pc_service/">A service on the PC</a>: serving an API from a program on the PC, the step before serving a local
-  trait.</li>
-<li><a href="../../api/arrays/">Arrays</a>: resource and keyed arrays as the device declares and serves them.</li>
+<li><a href="../pc_service/">A service on the PC</a>: serving an API from a program on the PC, the step before serving a
+<a aria-describedby="vz-card-term-local-trait-092cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-local-trait-092cd8" href="/glossary/#term-local-trait">local trait</a>.</li>
+<li><a href="../../api/arrays/">Arrays</a>: <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> and <a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed arrays</a> as the device declares and serves them.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-72c584" role="tooltip"><strong>mount</strong>: An API served by another process or a loaded module and attached into a device's API at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-key-a70504" role="tooltip"><strong>key</strong>: A value that identifies an element of a keyed array whatever index the device gave it, such as a flow's protocol and endpoints.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div></div>
 
 
 
@@ -14586,7 +14589,7 @@ time and none after that.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -7085,7 +7085,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12446,7 +12446,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14316,23 +14316,24 @@
 
 
 <h1 id="flash-for-the-store">Flash for the store<a class="headerlink" href="#flash-for-the-store" title="Permanent link">&para;</a></h1>
-<p>A store needs a range of flash that nothing else uses, cut into whole pages. This chapter says how many pages to give
-it, how long they last, and what an erase does to the rest of the device while it runs. The numbers come from <a href="../settings_records/">What
+<p>A store needs a range of flash that nothing else uses, cut into whole pages. This page says how many pages to give
+it and how long they last. It also shows what an erase does to the rest of the device while it runs. The numbers come from <a href="../settings_records/">What
 the store writes</a> and from the parts' datasheets.</p>
 <h2 id="how-many-pages">How many pages<a class="headerlink" href="#how-many-pages" title="Permanent link">&para;</a></h2>
 <p>A store needs at least 2 pages, and <code>Store::new</code> refuses fewer. The store always keeps the page after the current one
 free of current records, so that it has a page to compact into. With one page there would be nowhere to keep the
 current records while the page is erased.</p>
 <p>The current records of all keys, plus the one being written, must fit into one page. Otherwise a write fails with
-<code>StoreError::Full</code>, and what is stored stays readable. Keep them under half a page: a copy cut by a power loss
+<code>StoreError::Full</code>, and what is stored stays readable. Keep them under half a page. A copy cut by a power loss
 wastes its space until its page is erased, and must not fill the page.</p>
 <p>More pages spread the erases. With <code>p</code> pages, <code>n</code> items per page and an endurance of <code>E</code> erase cycles per page, the
-flash lasts about <code>p · n · E</code> writes. The STM32 parts below promise 10 000 cycles. On the STM32G0 with 4 pages and
-the user group of the example fully set, 84 items per page, that is 4 · 84 · 10 000, about 3.4 million writes. With
-the debounce of <a href="../settings_writes/">When settings are written</a>, that is plenty.</p>
-<p>On the STM32G0B1, 4 pages of 2 KiB at the end of the second bank are a good choice: 2 would work, and 4 halve the
-wear and leave room for records to grow. The Nucleo firmware keeps them out of the code's reach in its linker
-script, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/nucleo_g0b1re/memory.x"><code>examples_mcu/nucleo_g0b1re/memory.x</code></a>:</p>
+flash lasts about <code>p · n · E</code> writes. The STM32 parts below promise 10 000 cycles.</p>
+<p>Take the STM32G0 with 4 pages and
+the user group of the example fully set, which fits 84 items per page. That is 4 · 84 · 10 000, about 3.4 million
+writes. With the <a aria-describedby="vz-card-term-debounce-0e3eb1" class="vz-ref vz-term" data-vz-card="vz-card-term-debounce-0e3eb1" href="/glossary/#term-debounce">debounce</a> of <a href="../settings_writes/">When settings are written</a>, that is plenty.</p>
+<p>On the STM32G0B1, 4 pages of 2 KiB at the end of the second bank are a good choice. 2 pages would work, but 4 halve
+the wear and leave room for records to grow. The Nucleo firmware keeps them out of the code's reach in its linker
+script, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/nucleo_g0b1re/memory.x"><code>examples_mcu/nucleo_g0b1re/memory.x</code></a>:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>MEMORY
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>{
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  /* FLASH and RAM are mandatory memory regions */
@@ -14353,9 +14354,9 @@ script, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27
 reboot</a> shows. Flashing a new firmware with probe-rs erases only the pages the image
 covers, so the settings survive an update. A full chip erase doesn't keep them.</p>
 <h2 id="what-an-erase-stalls">What an erase stalls<a class="headerlink" href="#what-an-erase-stalls" title="Permanent link">&para;</a></h2>
-<p>Programming a flash word takes microseconds, an erase takes milliseconds to seconds. While either runs, the CPU
+<p>Programming a <a aria-describedby="vz-card-term-flash-word-b45b70" class="vz-ref vz-term" data-vz-card="vz-card-term-flash-word-b45b70" href="/glossary/#term-flash-word">flash word</a> takes microseconds, an erase takes milliseconds to seconds. While either runs, the CPU
 can't fetch code from the same flash bank. On a part with one bank, every interrupt, the USB stack and the executor
-stop until the operation is done. Code and interrupt handlers placed in RAM keep running. The datasheets give these
+stop until the operation is done. Code and interrupt <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> placed in RAM keep running. The datasheets give these
 times:</p>
 <table>
 <thead>
@@ -14412,30 +14413,31 @@ times:</p>
 </tr>
 </tbody>
 </table>
-<p>On a single bank, a stall has three effects. USB keeps answering NAK in hardware, so the host sees a pause and not a
-disconnect, but a request whose timeout is shorter than the erase fails. A watchdog must allow more than the longest
+<p>On a single bank, a stall has three effects. USB keeps answering <abbr title="negative acknowledgement">NAK</abbr> in hardware, so the host sees a pause and not a
+disconnect. Still, a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> whose timeout is shorter than the erase fails.</p>
+<p>A watchdog must allow more than the longest
 erase. Anything with a deadline, such as a control loop or a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> without <abbr title="direct memory access">DMA</abbr>, misses it. A 25 ms page erase on the
 STM32G0 is a hiccup; a 128 KiB sector at 1 to 4 s is not.</p>
-<p><code>Store::maintain()</code> moves the stall to a time the device picks. It erases the page the next compaction will move to,
-if that page needs it, so that the write that starts a new page doesn't erase. <code>Store::erase_pending()</code> says whether
-such an erase is due. A device can call <code>maintain</code> right after a write, as the Nucleo firmware does, when the host is
+<p><code>Store::maintain()</code> moves the stall to a time the device picks. It erases the page the next <a aria-describedby="vz-card-term-compaction-f8a9e2" class="vz-ref vz-term" data-vz-card="vz-card-term-compaction-f8a9e2" href="/glossary/#term-compaction">compaction</a> will move to,
+if that page needs it. The write that starts a new page then doesn't erase. <code>Store::erase_pending()</code> says whether
+such an erase is due.</p>
+<p>A device can call <code>maintain</code> right after a write, as the Nucleo firmware does. It can also call it when the host is
 idle, or at boot, and answer requests with a busy error meanwhile.</p>
 <h2 id="parts-with-big-sectors">Parts with big sectors<a class="headerlink" href="#parts-with-big-sectors" title="Permanent link">&para;</a></h2>
-<p>On an STM32F4 or STM32H7 the store needs two whole sectors, and on a single-bank part each erase stops the CPU for one
+<p>On an STM32F4 or STM32H7 the store needs two whole sectors. On a single-bank part, each erase stops the CPU for one
 to four seconds. The choices, best first:</p>
 <ol>
-<li><strong>The other bank.</strong> On a dual-bank part (STM32H743/753, H7A3/7B3, F42x/F43x in dual-bank mode), put the store in
-   the bank the code doesn't run from, and no erase stalls anything. On the H743 that is two 128 KiB sectors of bank
+<li><strong>The other bank.</strong> Some parts have two banks: STM32H743/753, H7A3/7B3, and F42x/F43x in dual-bank
+   mode. Put the store in the bank the code doesn't run from, and no erase stalls anything. On the H743 that is two 128 KiB sectors of bank
    2, on the H7A3 two 8 KiB sectors.</li>
-<li><strong>The small sectors at the start of an STM32F4.</strong> Sectors 0 to 3 are 16 KiB each. Sector 0 holds the vector
-   table, because the part boots from <code>0x0800_0000</code>. The store takes sectors 1 and 2, from <code>0x0800_4000</code> to
-   <code>0x0800_C000</code>, and the code starts after them: with <code>cortex-m-rt</code>, the linker script sets <code>_stext</code> to
-   <code>0x0800_C000</code>. The vector table stays where it is, and the rest of sector 0 stays empty or holds a bootloader.
+<li><strong>The small sectors at the start of an STM32F4.</strong> Sectors 0 to 3 are 16 KiB each. Sector 0 keeps the vector
+   table, because the part boots from <code>0x0800_0000</code>, and the rest of it stays empty or holds a bootloader. The store
+   takes sectors 1 and 2, up to <code>0x0800_C000</code>, where the linker script of <code>cortex-m-rt</code> starts the code with <code>_stext</code>.
    An erase still stalls the CPU for 250 to 500 ms, so use <code>maintain()</code>.</li>
-<li><strong>External <abbr title="Serial Peripheral Interface">SPI</abbr> or <abbr title="Quad Serial Peripheral Interface">QSPI</abbr> <abbr title="NOR flash memory">NOR</abbr> flash.</strong> Its 4 KiB sectors erase in about 45 ms without touching the CPU, since the
-   flash is on a bus of its own, and they last 100 000 cycles. Any driver that implements <code>embedded-storage-async</code>'s
-   <code>NorFlash</code> works. This doesn't hold for a <abbr title="Quad Serial Peripheral Interface">QSPI</abbr> flash the code runs from (<abbr title="execute in place: code run straight from an external flash">XIP</abbr>), which stalls like internal flash.</li>
-<li><strong>Two big sectors with <code>maintain()</code>.</strong> On a single-bank STM32H723 or H733, with eight sectors of 128 KiB, nothing
+<li><strong>External <abbr title="Serial Peripheral Interface">SPI</abbr> or <abbr title="Quad Serial Peripheral Interface">QSPI</abbr> <abbr title="NOR flash memory">NOR</abbr> flash.</strong> Its 4 KiB sectors erase in about 45 ms. The flash is on
+   a bus of its own, so an erase doesn't touch the CPU. They last 100 000 cycles. Any driver that implements <code>embedded-storage-async</code>'s
+   <code>NorFlash</code> works. A <abbr title="Quad Serial Peripheral Interface">QSPI</abbr> flash the code runs from (<abbr title="execute in place: code run straight from an external flash">XIP</abbr>) is the exception: it stalls like internal flash.</li>
+<li><strong>Two big sectors with <code>maintain()</code>.</strong> A single-bank STM32H723 or H733 has eight sectors of 128 KiB. Nothing there
    avoids a stall of about 2 s per erase. With 64-byte items, one comes every 2000 writes or so, and <code>maintain()</code> puts
    it where it hurts least.</li>
 </ol>
@@ -14447,7 +14449,7 @@ spare, external <abbr title="NOR flash memory">NOR</abbr> flash is the better pl
 <ul>
 <li><a href="../settings_power_cuts/">Power cuts</a>: what the store guarantees when the power fails during a write or an erase.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/nucleo_g0b1re/memory.x">examples_mcu/nucleo_g0b1re/memory.x</a></div><div class="vz-card-src"><div class="language-text highlight"><pre><span></span><code>/* --8&lt;-- [start:settings] */
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-debounce-0e3eb1" role="tooltip"><strong>debounce</strong>: How long <code>ww_settings</code> waits before it writes a changed group: until it was left alone for <code>quiet_ms</code>, at most <code>max_ms</code> after the first change.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/nucleo_g0b1re/memory.x">examples_mcu/nucleo_g0b1re/memory.x</a></div><div class="vz-card-src"><div class="language-text highlight"><pre><span></span><code>/* --8&lt;-- [start:settings] */
 MEMORY
 {
   /* FLASH and RAM are mandatory memory regions */
@@ -14463,7 +14465,7 @@ MEMORY
 
 __settings_start = ORIGIN(FLASH) + LENGTH(FLASH);
 __settings_end = __settings_start + 8K;
-</code></pre></div></div><div class="vz-card-more">6 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/memory.x:1-22</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/nucleo_g0b1re/memory.x">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">6 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/memory.x:1-22</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/nucleo_g0b1re/memory.x">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-flash-word-b45b70" role="tooltip"><strong>flash word</strong>: The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-compaction-f8a9e2" role="tooltip"><strong>compaction</strong>: What a settings store does when it moves to its next page: it copies the current records off the page after that one, so that page can be erased.</div></div>
 
 
 
@@ -14556,7 +14558,7 @@ __settings_end = __settings_start + 8K;
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

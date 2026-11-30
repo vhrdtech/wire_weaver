@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12431,7 +12431,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14338,7 +14338,7 @@
 <h2 id="one-core-one-clock">One core, one clock<a class="headerlink" href="#one-core-one-clock" title="Permanent link">&para;</a></h2>
 <p>The device runs as a task next to the host on one single-threaded runtime, as firmware runs on one core. Every run of a scenario interleaves host and device the same way. Over the simulated links the clock is paused too, so timeouts never depend on the load of the machine.</p>
 <p>A reset restarts the device task on the same link endpoint, running the bootloader logic first. The host reconnects as it would to a real device.</p>
-<p>The firmwares are generated <code>ww_dfu</code> servers: <code>tests/dfu_app_api</code>, <code>tests/dfu_lean_app_api</code> and <code>tests/dfu_updater_api</code>.</p>
+<p>The firmwares are generated <code>ww_dfu</code> <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">servers</a>: <code>tests/dfu_app_api</code>, <code>tests/dfu_lean_app_api</code> and <code>tests/dfu_updater_api</code>.</p>
 <h2 id="power-cuts">Power cuts<a class="headerlink" href="#power-cuts" title="Permanent link">&para;</a></h2>
 <p>A test injects a cut at a given step, half way into it:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// A power cut injected by a test.</span>
@@ -14379,12 +14379,13 @@
 </tr>
 </tbody>
 </table>
-<p>With nothing in a kernel, every scenario runs on tokio's paused clock. The packing of messages into packets and datagrams and the order of both ends' frames are then the same on every run.</p>
-<p>Two tests run a scenario over real sockets on localhost and check its outcome only: <code>parcel_freight_1s_app_bulk_over_udp_sockets</code> and <code>pit_stop_freight_1l_upd_bulk_over_tcp</code>. <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> is not used: with a debug probe attached a device is flashed directly, without a bootloader.</p>
+<p>With nothing in a kernel, every scenario runs on tokio's paused clock. The packing of messages into packets and <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagrams</a> and the order of both ends' frames are then the same on every run.</p>
+<p>Two tests run a scenario over real sockets on localhost and check its outcome only: <code>parcel_freight_1s_app_bulk_over_udp_sockets</code> and <code>pit_stop_freight_1l_upd_bulk_over_tcp</code>. <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> is not used: with a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a> attached a device is flashed directly, without a bootloader.</p>
 <p>Changing a scenario's link is one line:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">const</span><span class="w"> </span><span class="no">CODE</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="kt">str</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;2C-APP-STEP&quot;</span><span class="p">;</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">const</span><span class="w"> </span><span class="no">LINK</span><span class="p">:</span><span class="w"> </span><span class="nc">Link</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Link</span><span class="p">::</span><span class="nc">UsbFullSpeed</span><span class="p">;</span>
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
 
 
 
@@ -14477,7 +14478,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

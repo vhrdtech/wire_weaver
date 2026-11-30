@@ -7098,7 +7098,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12459,7 +12459,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14386,36 +14386,36 @@
 
 
 <h1 id="positions-gaps-and-cursors">Positions, gaps and cursors<a class="headerlink" href="#positions-gaps-and-cursors" title="Permanent link">&para;</a></h1>
-<p>A counted stream tells the host what it missed by numbering what it sends. This page explains the numbers: units
-and positions, the gaps the host finds between them, and the cursor a host keeps to continue later. Reliable streams
+<p>A <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> tells the host what it missed by numbering what it sends. This page explains the numbers: units
+and positions, the <a aria-describedby="vz-card-term-gap-d5ef7d" class="vz-ref vz-term" data-vz-card="vz-card-term-gap-d5ef7d" href="/glossary/#term-gap">gaps</a> the host finds between them, and the <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a> a host keeps to continue later. <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">Reliable streams</a>
 number their items the same way, so everything here holds for them too.</p>
 <h2 id="units-and-positions">Units and positions<a class="headerlink" href="#units-and-positions" title="Permanent link">&para;</a></h2>
-<p>A counted stream counts <a aria-describedby="vz-card-term-stream-unit-48293e" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-unit-48293e" href="/glossary/#term-stream-unit">stream units</a>, not items. What a unit is, the stream's documentation says, and the device
+<p>A <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> counts <a aria-describedby="vz-card-term-stream-unit-48293e" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-unit-48293e" href="/glossary/#term-stream-unit">stream units</a>, not items. What a unit is, the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>'s documentation says, and the device
 says how many units each item has when it sends it. The analyzer's <code>edges</code> stream has one unit per item, an edge.
 Its <code>samples</code> stream counts samples: a block of 64 samples is one item of 64 units.</p>
 <p>The <a aria-describedby="vz-card-term-stream-position-24bb04" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-position-24bb04" href="/glossary/#term-stream-position">stream position</a> of an item is the number of units sent before it in the stream's session. Each item
 carries the position of its first unit and its number of units, so the next item starts at the position plus the
 units. A position is a <code>u64</code>, and the wire carries only the bytes it needs.</p>
 <p>Counting units rather than items keeps every position exact. A protocol decoder can say "the frame starts at byte
-4711 of this capture". When the device drops raw data before it ever became an item, the gap still says how much is
+4711 of this capture". When the device drops raw data before it ever became an item, the <a aria-describedby="vz-card-term-gap-d5ef7d" class="vz-ref vz-term" data-vz-card="vz-card-term-gap-d5ef7d" href="/glossary/#term-gap">gap</a> still says how much is
 missing.</p>
 <h2 id="gaps">Gaps<a class="headerlink" href="#gaps" title="Permanent link">&para;</a></h2>
 <p>The host compares each item's position with the one it expects. When they differ, units are missing, and the host
 reports a <a aria-describedby="vz-card-term-gap-d5ef7d" class="vz-ref vz-term" data-vz-card="vz-card-term-gap-d5ef7d" href="/glossary/#term-gap">gap</a>: where it starts, how many units it spans, and its cause.</p>
 <ul>
-<li><strong>Device</strong>: the device dropped the units. Its buffer overflowed, a reliable stream's store was full, or no host had
-  the stream open. The device counts such units and sends the count in front of its next item, so the host knows the
+<li><strong>Device</strong>: the device dropped the units. Its buffer overflowed, a <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a>'s store was full, or no host had
+  the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> open. The device counts such units and sends the count in front of its next item, so the host knows the
   gap is the device's.</li>
-<li><strong>Link</strong>: the units went out, and never arrived. This happens on a medium that loses datagrams, such as UDP. A
-  reliable stream gets them sent again; a counted stream only reports them.</li>
+<li><strong>Link</strong>: the units went out, and never arrived. This happens on a <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> that loses <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagrams</a>, such as UDP. A
+  reliable stream gets them sent again; a <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> only reports them.</li>
 <li><strong>Store</strong>: a reliable stream's store no longer had them for a resume.</li>
 <li><strong>Host</strong>: the host's queue for the stream was full, because the program didn't read.</li>
 </ul>
 <p>An item that starts before the expected position was received already. The host drops it and counts it as a
 duplicate.</p>
 <h2 id="a-run-with-two-gaps">A run with two gaps<a class="headerlink" href="#a-run-with-two-gaps" title="Permanent link">&para;</a></h2>
-<p>The figure is a run of the analyzer's <code>edges</code> stream over simulated UDP, from the test
-<a aria-describedby="vz-card-file-examples-capture-tests-it-positions-rs-75fb0b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-tests-it-positions-rs-75fb0b" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/tests/it/positions.rs"><code>examples/capture/tests/it/positions.rs</code></a>. The device records six bursts. The datagram that carries the second
+<p>The figure is a run of the analyzer's <code>edges</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> over simulated UDP, from the test
+<a aria-describedby="vz-card-file-examples-capture-tests-it-positions-rs-75fb0b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-tests-it-positions-rs-75fb0b" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture/tests/it/positions.rs"><code>examples/capture/tests/it/positions.rs</code></a>. The device records six bursts. The <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagram</a> that carries the second
 burst's four edges, and the answer to its <code>record</code> call, is lost on the way. The fourth burst has 12 edges, and the analyzer sends at most 8 per burst.
 After it the host closes the stream, saves where it was, and opens it again from there after the fifth burst.</p>
 <figure class="vz-figure" markdown="0">
@@ -14516,7 +14516,7 @@ where it sent them and on amber where it dropped them. Below, what the host saw:
 gaps it reported.</figcaption>
 </figure>
 
-<p>The host saw these events:</p>
+<p>The host saw these <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a>:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>edges 0 to 2
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>gap at 3: 4 edges, cause Link
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>edges 7 to 18
@@ -14525,28 +14525,30 @@ gaps it reported.</figcaption>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>gap at 19: 8 edges, cause Device
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>edges 27 to 30
 </span></code></pre></div>
-<p>The first gap is the lost datagram. The edges after it start at 7, not at 3, and nothing in front of them explains
-the jump, so the host reports 4 units lost on the link. The second gap is the device's. Four edges were over the
+<p>The first <a aria-describedby="vz-card-term-gap-d5ef7d" class="vz-ref vz-term" data-vz-card="vz-card-term-gap-d5ef7d" href="/glossary/#term-gap">gap</a> is the lost datagram. The edges after it start at 7, not at 3, and nothing in front of them
+explains the jump. The host therefore reports 4 units lost on the link.</p>
+<p>The second gap is the device's. Four edges were over the
 burst limit, and four more came while no host had the stream open. The device counted all eight, and its first item
 after the resume said so.</p>
 <h2 id="sessions-and-cursors">Sessions and cursors<a class="headerlink" href="#sessions-and-cursors" title="Permanent link">&para;</a></h2>
 <p>A <a aria-describedby="vz-card-term-stream-session-bc13ce" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-session-bc13ce" href="/glossary/#term-stream-session">stream session</a> is one run of it with one meaning of its positions. Positions start at 0 when
-the session starts, and the device numbers each session. A session starts when a host opens the stream, and ends
-when the stream is opened again: the units may mean something else now, here a new sample rate. It doesn't end when
+the session starts, and the device numbers each session. A session starts when a host opens the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>. It ends
+when a host opens the stream again, because the units may mean something else now, here a new sample rate. It doesn't end when
 the link goes down.</p>
 <p>A <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a> is a session and a position in it: everything before the position was received. A host that saves data
 saves the cursor with it. Opening the stream again from that cursor continues the session where the host left it,
 which <a href="../lossless_resume/">Resuming a stream</a> shows. A cursor of a session that has ended starts with the new
 session instead, and the host is told.</p>
-<p>The device keeps counting while the host is away. A counted stream keeps nothing, so after a resume its first item
-reports what the host missed as a gap, as in the run above. A reliable stream sends those items from its store.</p>
+<p>The device keeps counting while the host is away. A <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> keeps nothing, so after a resume its first item
+reports what the host missed as a <a aria-describedby="vz-card-term-gap-d5ef7d" class="vz-ref vz-term" data-vz-card="vz-card-term-gap-d5ef7d" href="/glossary/#term-gap">gap</a>, as in the run above. A <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> sends those items from its store.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../lossless_device/">The device side</a> shows the state that does this numbering on the device.</li>
-<li><a href="../../nomicon/stream_loss/">Where stream data gets lost</a> explains where on the way data goes, per transport, and
-  <a href="../../nomicon/stream_timestamps/">timestamps of stream events</a> the device's times in each item's head.</li>
+<li><a href="../../nomicon/stream_loss/">Where stream data gets lost</a> explains where on the way data goes, per <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a>.
+  <a href="../../nomicon/stream_timestamps/">Timestamps of stream events</a> explains the device's times in each item's
+  <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-unit-48293e" role="tooltip"><strong>stream unit</strong>: What a counted or reliable stream counts, as its documentation says: a byte, a sample, an edge; an item may hold several.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-position-24bb04" role="tooltip"><strong>stream position</strong>: The number of units a counted or reliable stream sent before an item in its session; each item carries the position of its first unit.</div><div class="vz-card vz-card-term" id="vz-card-term-gap-d5ef7d" role="tooltip"><strong>gap</strong>: A run of positions of a counted or reliable stream that the host did not receive, with its cause: the device, the link, the store or the host.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-tests-it-positions-rs-75fb0b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/tests/it/positions.rs">examples/capture/tests/it/positions.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The edges stream across a datagram lost on its way to the host, an overflow on the device and a resume, over the</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-gap-d5ef7d" role="tooltip"><strong>gap</strong>: A run of positions of a counted or reliable stream that the host did not receive, with its cause: the device, the link, the store or the host.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-unit-48293e" role="tooltip"><strong>stream unit</strong>: What a counted or reliable stream counts, as its documentation says: a byte, a sample, an edge; an item may hold several.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-position-24bb04" role="tooltip"><strong>stream position</strong>: The number of units a counted or reliable stream sent before an item in its session; each item carries the position of its first unit.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-tests-it-positions-rs-75fb0b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture/tests/it/positions.rs">examples/capture/tests/it/positions.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The edges stream across a datagram lost on its way to the host, an overflow on the device and a resume, over the</span>
 <span class="sd">//! simulated UDP: the run that the book&#39;s figure of positions is drawn from.</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">cell</span><span class="p">::</span><span class="n">Cell</span><span class="p">;</span>
@@ -14562,7 +14564,7 @@ reports what the host missed as a gap, as in the run above. A reliable stream se
 <span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::{</span><span class="n">Cause</span><span class="p">,</span><span class="w"> </span><span class="n">PositionedStream</span><span class="p">,</span><span class="w"> </span><span class="n">StreamEvent</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_device</span><span class="p">::</span><span class="n">udp</span><span class="p">::</span><span class="n">DatagramSocket</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Fixed</span><span class="p">,</span><span class="w"> </span><span class="n">Index</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">307 more lines in the source</div><div class="vz-card-where">examples/capture/tests/it/positions.rs:1-323</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/tests/it/positions.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-stream-session-bc13ce" role="tooltip"><strong>stream session</strong>: One run of a counted or reliable stream with one meaning of its positions, numbered by the device; it starts when a host opens the stream.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div></div>
+</code></pre></div></div><div class="vz-card-more">307 more lines in the source</div><div class="vz-card-where">examples/capture/tests/it/positions.rs:1-323</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture/tests/it/positions.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-session-bc13ce" role="tooltip"><strong>stream session</strong>: One run of a counted or reliable stream with one meaning of its positions, numbered by the device; it starts when a host opens the stream.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div></div>
 
 
 
@@ -14655,7 +14657,7 @@ reports what the host missed as a gap, as in the run above. A reliable stream se
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

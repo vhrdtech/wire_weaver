@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12328,7 +12328,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14179,8 +14179,8 @@
 
 <h1 id="ww-counters"><code>ww counters</code><a class="headerlink" href="#ww-counters" title="Permanent link">&para;</a></h1>
 <p><code>ww counters</code> reads the <code>cnt</code> counters of any device that implements <a href="../ww_counters/"><code>ww_counters::Counters</code></a> anywhere
-in its API (a global trait, as for <code>ww dfu</code>). It decodes them with the <abbr title="Executable and Linkable Format">ELF</abbr> file of the firmware, found by the build id
-that the device reports, and shows them with the same views as <code>cnt</code> over a debug probe.</p>
+in its API (a global trait, as for <code>ww dfu</code>). It decodes them with the <abbr title="Executable and Linkable Format">ELF</abbr> file of the firmware, which it finds by the
+<a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> that the device reports. It shows them with the same views as <code>cnt</code> over a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>.</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">counters</span> <span class="na">--serial</span> 4B333720
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>Using ELF target/thumbv8m.main-none-eabihf/release/usb_io_fw
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>📍 RAM counters at <span class="mh">0x20000000</span>, <span class="m">64</span> B
@@ -14193,8 +14193,8 @@ backup counters. <code>reset</code> zeroes the RAM counters, and with <code>--bk
 <code>cnt</code> format, the build id and the <abbr title="Executable and Linkable Format">ELF</abbr> that matches.</p>
 <p>Without <code>--elf</code>, the <abbr title="Executable and Linkable Format">ELF</abbr> comes from <code>WW_ELF_PATH</code>, the <abbr title="Executable and Linkable Format">ELF</abbr> directory <code>~/.cache/ww/elf</code> (filled by
 <a href="../../reference/cli/files/#ww-elf"><code>ww elf add</code></a> or <code>cnt elf add</code>), or <code>target/</code> of the Cargo project in the current
-directory. <code>--elf PATH</code> names it, and is refused when its build id differs from the one of the device, unless you add
-<code>--force</code>. <a href="../ww_counters/#on-the-host">ww_counters</a> explains the search.</p>
+directory. <code>--elf PATH</code> names it. The command refuses that file when its build id differs from the one of the device, unless you
+add <code>--force</code>. <a href="../ww_counters/#on-the-host">ww_counters</a> explains the search.</p>
 <div class="language-text highlight"><span class="filename">ww counters --help</span><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>The device&#39;s cnt counters (ww_counters), decoded with the firmware&#39;s ELF found by its build id
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>Works with any device implementing `ww_counters::Counters` anywhere in its API. Read once (default), watch changes, the
@@ -14396,6 +14396,7 @@ directory. <code>--elf PATH</code> names it, and is refused when its build id di
 </span><span id="__span-6-28"><a id="__codelineno-6-28" name="__codelineno-6-28" href="#__codelineno-6-28"></a>--config, --no-config
 </span><span id="__span-6-29"><a id="__codelineno-6-29" name="__codelineno-6-29" href="#__codelineno-6-29"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
 
 
 
@@ -14488,7 +14489,7 @@ directory. <code>--elf PATH</code> names it, and is refused when its build id di
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12468,7 +12468,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14390,26 +14390,28 @@
 <h1 id="websocket-in-depth">WebSocket in depth<a class="headerlink" href="#websocket-in-depth" title="Permanent link">&para;</a></h1>
 <p><a href="../../basic/websocket/">WebSocket</a> serves the thermometer over WebSocket, connects to it, and finds devices on the
 local network. This page adds the device side on a board, both announcing responders, simulated WebSocket for tests
-and the wire format.</p>
-<p>Connects the host to a device on a network: a Linux board, a simulator in another process or on another machine,
-or a gateway in front of devices on other media.</p>
+and the <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> of the messages.</p>
+<p>WebSocket connects the host to a device on a network. The device may be a Linux board or a simulator, in another
+process or on another machine. It may also be a gateway in front of devices on other media.</p>
 <h2 id="host-side">Host side<a class="headerlink" href="#host-side" title="Permanent link">&para;</a></h2>
 <p>Enable the <code>ws</code> feature of <code>wire_weaver_client</code> and select the device by URL:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">websocket_url</span><span class="p">(</span><span class="s">&quot;ws://192.168.1.10:8080/ww&quot;</span><span class="p">))</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">connect</span><span class="p">()</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p>Everything above the medium is the same as with <a href="../usb/">USB</a> or <a href="../rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a>: <a href="../../advanced/link_layer/">link setup</a>, version
-check, introspection, pings, timeouts, streams. The client takes a URL: it doesn't browse for
-<a href="#announcing-on-the-lan">announced servers</a> yet, so device filters (serial, label, ...) are not checked before
-connecting, and only plain <code>ws://</code> is supported, no <code>wss://</code>.</p>
-<p><code>websocket_urls([..])</code> gives several URLs, opened at once, the first to answer wins (CLT-80); <code>connect_keep_trying()</code> makes a client
-that connects when the device comes up and again whenever the link goes (<a href="../keep_trying/">keep-trying connections</a>).</p>
+<p>Everything above the <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> is the same as with <a href="../usb/">USB</a> or <a href="../rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a>: <a href="../../advanced/link_layer/">link setup</a>,
+the version check, <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>, pings, timeouts and <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> takes a URL and doesn't
+browse for announced <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">servers</a> (<a href="#announcing-on-the-lan">Announcing on the <abbr title="local area network">LAN</abbr></a>) yet. Device filters, such as
+the serial number, therefore don't apply before connecting. The client supports only plain <code>ws://</code>, no <code>wss://</code>.</p>
+<p><code>websocket_urls([..])</code> gives several URLs, which the client opens at once; the first to answer wins (CLT-80).
+<code>connect_keep_trying()</code> makes a client that connects when the device comes up, and again whenever the link goes
+(<a href="../keep_trying/">keep-trying connections</a>).</p>
 <h2 id="device-side">Device side<a class="headerlink" href="#device-side" title="Permanent link">&para;</a></h2>
-<p>The <code>ws</code> feature of <code>ww_device</code> is the device end: <code>ww_device::ws::WsTx</code> / <code>WsRx</code> implement <code>MessageTx</code> /
-<code>MessageRx</code> with the <a href="#wire-format">wire format</a> below, on top of any TCP-like <code>ws::Socket</code> (accept one client at a time, read, write).
-They run the same <a href="../../advanced/link_sessions/#how-the-device-runs-a-session">Server</a> loop as over USB. The <code>embassy-net</code> feature adds
-<code>EmbassyNetSocket</code> on an <code>embassy-net</code> TCP socket, and <code>ws_server()</code> puts it all together:</p>
+<p>The <code>ws</code> feature of <code>ww_device</code> is the device end. <code>ww_device::ws::WsTx</code> / <code>WsRx</code> implement <code>MessageTx</code> /
+<code>MessageRx</code> with the <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> described <a href="#wire-format">below</a>. They work on top of any TCP-like <code>ws::Socket</code>,
+which accepts one <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> at a time, reads and writes. They run the same <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> loop as over USB
+(<a href="../../advanced/link_sessions/#how-the-device-runs-a-session">how the device runs a session</a>). The <code>embassy-net</code>
+feature adds <code>EmbassyNetSocket</code> on an <code>embassy-net</code> TCP socket, and <code>ws_server()</code> puts it all together:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">TcpSocket</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">stack</span><span class="p">,</span><span class="w"> </span><span class="n">rx_buf</span><span class="p">,</span><span class="w"> </span><span class="n">tx_buf</span><span class="p">);</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">socket</span><span class="p">.</span><span class="nf">set_timeout</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_secs</span><span class="p">(</span><span class="mi">5</span><span class="p">)));</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">socket</span><span class="p">.</span><span class="nf">set_keep_alive</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_secs</span><span class="p">(</span><span class="mi">2</span><span class="p">)));</span>
@@ -14418,19 +14420,21 @@ They run the same <a href="../../advanced/link_sessions/#how-the-device-runs-a-s
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">server</span><span class="p">.</span><span class="nf">run</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">state</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
 </span></code></pre></div>
 <ul>
-<li>No allocation, no extra copies: frames are received and unmasked in place, replies are accumulated in the tx
-  buffer until the event loop flushes. <code>WsBuffers&lt;MAX_MESSAGE_LEN&gt;</code> holds all of it; the client's HTTP upgrade
-  request must fit into the rx buffer too (a few hundred bytes).</li>
-<li><code>wait_message()</code> and <code>wait_connected()</code> are cancel-safe: the handshake and partially received frames are kept in
-  <code>WsRx</code>, so <code>server.wait()</code> can be selected on together with anything else.</li>
-<li>Handshake and frame headers come from the sans-IO parts of <code>edge-http</code> and <code>edge-ws</code>. Any request path is
-  accepted, a plain HTTP request gets <code>400 Bad Request</code>.</li>
-<li>Unfragmented binary messages only; Ping and Pong are ignored, Text, fragmented messages and Close drop the
-  connection. When the link goes down (e.g., ping timeout), the client is dropped and the next one is accepted.</li>
-<li><code>EmbassyNetSocket</code> disables Nagle's algorithm on each accepted connection, for the same reason as on the host.
-  Set a timeout on the socket, so that writes to a host that is gone without closing the connection fail.</li>
+<li>No allocation and no extra copies: the device receives and unmasks <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frames</a> in place. It collects replies
+  in the transmit buffer until the <a aria-describedby="vz-card-term-event-loop-068271" class="vz-ref vz-term" data-vz-card="vz-card-term-event-loop-068271" href="/glossary/#term-event-loop">event loop</a> flushes. <code>WsBuffers&lt;MAX_MESSAGE_LEN&gt;</code> holds all of it. The
+  client's HTTP upgrade <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> must fit into the receive buffer too (a few hundred bytes).</li>
+<li><code>wait_message()</code> and <code>wait_connected()</code> are cancel-safe: <code>WsRx</code> keeps the handshake and partly received frames. A
+  <code>select</code> can therefore wait on <code>server.wait()</code> together with anything else.</li>
+<li>The handshake and frame headers come from the sans-<abbr title="input and output">IO</abbr> parts of <code>edge-http</code> and <code>edge-ws</code>. The device accepts any
+  request path, and answers a plain HTTP request with <code>400 Bad Request</code>.</li>
+<li>The device takes only unfragmented binary messages. It ignores Ping and Pong, and drops the
+  <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> on Text, fragmented messages and Close. When the link goes down (a ping timeout, for example), the
+  device drops the client and accepts the next one.</li>
+<li><code>EmbassyNetSocket</code> disables Nagle's algorithm on each accepted connection, for the same reason as on the host
+  (<a href="#wire-format">Wire format</a>). Set a timeout on the socket, so that writes fail to a host that went away without
+  closing the connection.</li>
 </ul>
-<p>On a PC, the <code>futures-io</code> feature (needs <code>std</code>) adds <code>IoSocket</code>: a <code>ws::Socket</code> whose clients are the streams of any
+<p>On a PC, the <code>futures-io</code> feature (needs <code>std</code>) adds <code>IoSocket</code>. It is a <code>ws::Socket</code> whose clients come from any
 futures-io source, such as a tokio TCP listener's connections wrapped with <code>tokio_util::compat</code>
 (<code>examples/blinky/examples/ws_device.rs</code>):</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">incoming</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Box</span><span class="p">::</span><span class="nf">pin</span><span class="p">(</span><span class="n">futures_util</span><span class="p">::</span><span class="n">stream</span><span class="p">::</span><span class="nf">unfold</span><span class="p">(</span><span class="n">listener</span><span class="p">,</span><span class="w"> </span><span class="o">|</span><span class="n">listener</span><span class="o">|</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">move</span><span class="w"> </span><span class="p">{</span>
@@ -14439,17 +14443,17 @@ futures-io source, such as a tokio TCP listener's connections wrapped with <code
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">}));</span>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">conn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">WsConnection</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">IoSocket</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">incoming</span><span class="p">));</span>
 </span></code></pre></div>
-<p>A host server with many clients at once, and several APIs on one port, is <code>wire_weaver_server</code> with
+<p>For a server on a PC with many clients at once and several APIs on one port, use <code>wire_weaver_server</code> with
 <code>WsFraming</code> (<a href="../byte_streams/">byte streams</a>).</p>
-<p><code>examples_mcu/rp2</code> has a complete example, <code>ww_ws_ncm</code>: the board shows up on the host as a USB CDC-NCM Ethernet
-adapter, runs <code>embassy-net</code> with a static address and a small <abbr title="Dynamic Host Configuration Protocol">DHCP</abbr> server (<code>edge-dhcp</code>), so the host is configured
-automatically, and serves the blinky API at <code>ws://192.168.7.1:8080/ww</code>. Run it with <code>just run rp2 ww_ws_ncm</code> from
+<p><code>examples_mcu/rp2</code> has a complete example, <code>ww_ws_ncm</code>. The board shows up on the host as a USB CDC-NCM Ethernet
+adapter. It runs <code>embassy-net</code> with a static address and a small <abbr title="Dynamic Host Configuration Protocol">DHCP</abbr> server (<code>edge-dhcp</code>) that sets up the host's
+side. It serves the blinky API at <code>ws://192.168.7.1:8080/ww</code>. Run it with <code>just run rp2 ww_ws_ncm</code> from
 <code>examples_mcu/rp2</code>, then blink from the host with <code>cargo run -p blinky --example blinky_ws</code>.</p>
 <h2 id="announcing-on-the-lan">Announcing on the <abbr title="local area network">LAN</abbr><a class="headerlink" href="#announcing-on-the-lan" title="Permanent link">&para;</a></h2>
-<p>A WebSocket server on a <abbr title="local area network">LAN</abbr> can announce itself over <abbr title="DNS Service Discovery">DNS-SD</abbr> (multicast DNS), so that clients and people find it
-without a typed address: <code>avahi-browse -r _wireweaver._tcp</code> on Linux, <code>dns-sd -B _wireweaver._tcp</code> on macOS. The
-<code>ww_dns_sd</code> crate does it for any server, on any runtime or none: its calls block for a moment (a message to the
-responder's thread or a D-Bus round trip) and return.</p>
+<p>A WebSocket <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on a <abbr title="local area network">LAN</abbr> can announce itself over <abbr title="DNS Service Discovery">DNS-SD</abbr> (multicast DNS). <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">Clients</a> and people then
+find it without a typed address: <code>avahi-browse -r _wireweaver._tcp</code> on Linux, <code>dns-sd -B _wireweaver._tcp</code> on macOS.
+The <code>ww_dns_sd</code> crate announces any server, on any async runtime or none. Its calls block for a moment (a message to
+the responder's thread or a D-Bus round trip) and return.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_dns_sd</span><span class="p">::{</span><span class="nc">Advertiser</span><span class="p">,</span><span class="w"> </span><span class="nc">InstanceId</span><span class="p">,</span><span class="w"> </span><span class="nc">InstanceName</span><span class="p">,</span><span class="w"> </span><span class="nc">ResponderChoice</span><span class="p">,</span><span class="w"> </span><span class="nc">ServiceRecord</span><span class="p">,</span><span class="w"> </span><span class="nc">Txt</span><span class="p">};</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">txt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Txt</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
@@ -14465,7 +14469,7 @@ responder's thread or a D-Bus round trip) and return.</p>
 </span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="n">advertiser</span><span class="p">.</span><span class="nf">set_addresses</span><span class="p">(</span><span class="n">ww_dns_sd</span><span class="p">::</span><span class="nf">interface_addresses</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="s">&quot;eth0&quot;</span><span class="p">))</span><span class="o">?</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="c1">// dropping the advertiser withdraws the record</span>
 </span></code></pre></div>
-<p>What is announced, as service type <code>_wireweaver._tcp</code>:</p>
+<p>The announcement has the service type <code>_wireweaver._tcp</code> and these parts:</p>
 <table>
 <thead>
 <tr>
@@ -14491,28 +14495,32 @@ responder's thread or a D-Bus round trip) and return.</p>
 <td>the WebSocket server's</td>
 </tr>
 <tr>
-<td>TXT <code>path</code></td>
+<td><abbr title="a DNS text record">TXT</abbr> <code>path</code></td>
 <td>the request path of the upgrade, <code>/ww</code></td>
 </tr>
 <tr>
-<td>TXT <code>api</code></td>
+<td><abbr title="a DNS text record">TXT</abbr> <code>api</code></td>
 <td>the API crate and version, <code>blinky_api@0.1.0</code></td>
 </tr>
 <tr>
-<td>TXT <code>wire</code></td>
+<td><abbr title="a DNS text record">TXT</abbr> <code>wire</code></td>
 <td>the wire version of the API root, <code>w1.0</code>; left out when unknown</td>
 </tr>
 <tr>
-<td>TXT <code>id</code></td>
+<td><abbr title="a DNS text record">TXT</abbr> <code>id</code></td>
 <td>a stable instance id the caller keeps, <code>a-z</code>, <code>0-9</code> and <code>-</code></td>
 </tr>
 </tbody>
 </table>
-<p><code>Advertiser::set_addresses</code> follows a change: the same set in another order sends nothing, a new set replaces the
-old one (browsers may report the instance gone for a moment), no addresses withdraw the record until some come
-back. Dropping the advertiser withdraws it with a goodbye, so browsers see it go at once. A process that dies
-without dropping it leaves the record in caches until its TTL runs out (Avahi drops a dead client's records by
-itself).</p>
+<p><code>Advertiser::set_addresses</code> follows a change of addresses:</p>
+<ul>
+<li>The same set in another order sends nothing.</li>
+<li>A new set replaces the old one; browsers may report the instance gone for a moment.</li>
+<li>An empty set withdraws the record until addresses come back.</li>
+</ul>
+<p>Dropping the advertiser withdraws the record with a goodbye, so browsers see it go at once. A process that dies
+without dropping it leaves the record in caches until its <abbr title="time to live">TTL</abbr> runs out. Avahi drops a dead client's records by
+itself.</p>
 <p>Two responders, each behind a feature of <code>ww_dns_sd</code>:</p>
 <ul>
 <li><code>MdnsResponder</code> (feature <code>mdns</code>, on by default) answers in-process: the <code>mdns-sd</code> crate on its own thread, joined to
@@ -14523,30 +14531,32 @@ itself).</p>
   installed and running there.</li>
 </ul>
 <p><code>start_responder(ResponderChoice::Auto)</code> starts the in-process one and falls back to Avahi when it fails to start;
-<code>InProcess</code> and <code>Avahi</code> pick one. Multicast DNS stays on its link: a server in a VM behind NAT, or on another subnet,
-is not seen from the <abbr title="local area network">LAN</abbr>.</p>
+<code>InProcess</code> and <code>Avahi</code> pick one. Multicast DNS stays on its link: the <abbr title="local area network">LAN</abbr> doesn't see a server in a <abbr title="virtual machine">VM</abbr> behind <abbr title="network address translation">NAT</abbr>,
+or on another subnet.</p>
 <p><code>examples/blinky</code>'s <code>blinky_ws_device</code> serves the blinky API over WebSocket from a PC and announces it: <code>cargo run -p
 blinky --example blinky_ws_device -- --id blinky-demo --interface eth0</code>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Everything announced reaches the whole <abbr title="local area network">LAN</abbr></p>
 <p>Every device on the link sees the record, unauthenticated: the server's addresses and port, the API it serves
-with its version, and the instance id. Announcing makes a server easy to find; it was reachable before by
-anyone who could guess or scan the port, and a WebSocket server takes any client that connects
-(peer authentication is planned as TR-24, <code>ws-auth</code>). Announce only a server that may be found by everyone on
-that network, never put a secret in the TXT keys or the id (hash a machine id with an application key rather
-than announcing it raw), and pass only the addresses of the interfaces meant for it.</p>
+with its version, and the instance id. Announcing makes a server easy to find. Anyone who could guess or scan
+the port reached it before, and a WebSocket server takes any client that connects. Peer authentication is
+planned as TR-24, <code>ws-auth</code>.</p>
+<p>Announce only a server that everyone on that network may find. Never put a secret in the <abbr title="a DNS text record">TXT</abbr> entries or the id:
+hash a machine id with an application secret rather than announcing it raw. Pass only the addresses of the
+interfaces meant for the announcement.</p>
 </div>
-<p><code>ww_dns_sd</code> itself reads nothing from the network except through its responder: <code>mdns-sd</code> parses incoming
-queries (bounded by its packet size), Avahi does so in its own daemon. Every value the caller passes is checked
-against DNS limits before anything is sent: the instance name, the id, the path, each <code>key=value</code> within 255
-bytes, at most 16 addresses.</p>
+<p><code>ww_dns_sd</code> itself reads nothing from the network except through its responder. <code>mdns-sd</code> parses incoming queries,
+limited by its packet size, and Avahi parses them in its own daemon. Before anything goes out, <code>ww_dns_sd</code> checks
+every value the caller passes against DNS limits. The instance name, the id, the path and each <code>key=value</code> must fit
+in 255 bytes, and a record has at most 16 addresses.</p>
 <h2 id="finding-servers-on-the-lan">Finding servers on the <abbr title="local area network">LAN</abbr><a class="headerlink" href="#finding-servers-on-the-lan" title="Permanent link">&para;</a></h2>
-<p><code>ww_dns_sd::Discovery</code> (feature <code>mdns</code>) browses the <abbr title="local area network">LAN</abbr> for <code>_wireweaver._tcp</code> and keeps the list of servers
-current as they come, change address and go, on a thread of its own and without an async runtime (CLT-82). Each
-<code>FoundServer</code> has its instance name, port, path, TXT <code>api</code>, <code>wire</code> and <code>id</code>, and its addresses, IPv4 first.
-<code>wire_weaver_client</code> re-exports it under its <code>dns_sd</code> feature (off by default), and <code>discovery::urls</code> hands a
-<code>ClientConfig</code> a source of WebSocket URLs that is asked again at every connect and every reconnect attempt, so a
-keep-trying client follows a server to its new address after a <abbr title="Dynamic Host Configuration Protocol">DHCP</abbr> change:</p>
+<p><code>ww_dns_sd::Discovery</code> (feature <code>mdns</code>) browses the <abbr title="local area network">LAN</abbr> for <code>_wireweaver._tcp</code> (CLT-82). It keeps the list of
+<a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">servers</a> current as they come, change address and go. It runs on a thread of its own, without an async
+runtime.
+Each <code>FoundServer</code> has its instance name, port, path, <abbr title="a DNS text record">TXT</abbr> <code>api</code>, <code>wire</code> and <code>id</code>, and its addresses, IPv4 first.</p>
+<p><code>wire_weaver_client</code> re-exports it under its <code>dns_sd</code> feature (off by default). <code>discovery::urls</code> hands a
+<code>ClientConfig</code> a source of WebSocket URLs, which the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> asks again at every connect and reconnect attempt. A
+keep-trying client therefore follows a server to its new address after a <abbr title="Dynamic Host Configuration Protocol">DHCP</abbr> change:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::</span><span class="n">discovery</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="nc">Discovery</span><span class="p">,</span><span class="w"> </span><span class="nc">Select</span><span class="p">};</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">discovery</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Discovery</span><span class="p">::</span><span class="nf">start</span><span class="p">()</span><span class="o">?</span><span class="p">;</span>
@@ -14563,40 +14573,44 @@ keep-trying client follows a server to its new address after a <abbr title="Dyna
 </span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="p">})</span>
 </span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="p">.</span><span class="nf">connect_keep_trying</span><span class="p">()</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p><code>Select</code> picks a server by instance name, by TXT <code>id</code> (stable across renames) or by API crate. While the server is
-not found, the attempt has only the fallback URLs; with none, it finds no device and the next attempt asks again.
-Browsing stops when the last clone of the <code>Discovery</code> is dropped. <code>Discovery::fed()</code> gives a discovery that the
-caller fills by hand instead, for tests or servers known some other way. <code>ww_dns_sd::Browser</code> is the browser
-underneath, for a caller that keeps its own list.</p>
+<p><code>Select</code> picks a server by instance name, by <abbr title="a DNS text record">TXT</abbr> <code>id</code> (stable across renames) or by <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>. Until the
+browser finds the server, an attempt has only the fallback URLs. Without fallback URLs it finds no device, and the
+next attempt asks again. Browsing stops when the program drops the last clone of the <code>Discovery</code>.</p>
+<p><code>Discovery::fed()</code> gives a discovery that the caller fills by hand instead, for tests or servers known some other way.
+<code>ww_dns_sd::Browser</code> is the browser underneath, for a caller that keeps its own list.</p>
 <p>The browser runs <code>mdns-sd</code> in-process, on every interface. On Android the app must hold a
-<code>WifiManager.MulticastLock</code> while it browses, or the Wi-Fi driver drops the multicast answers; browse only while
-the app is on screen. The <code>dns_sd</code> feature builds without <code>usb</code>, so a WebSocket-only client (an Android app) builds
-no USB code. A found server is what someone on the <abbr title="local area network">LAN</abbr> announced: names are not authenticated, and link setup still
-checks the API. Values read from the <abbr title="local area network">LAN</abbr> are checked against the same limits as announced ones; a record that breaks
-them is skipped, and at most <code>SERVERS_MAX</code> servers are kept.</p>
+<code>WifiManager.MulticastLock</code> while it browses, or the Wi-Fi driver drops the multicast answers. Browse only while the
+app is on screen. The <code>dns_sd</code> feature builds without <code>usb</code>, so a WebSocket-only client (an Android app) builds no USB
+code.</p>
+<p>A found server is only what someone on the <abbr title="local area network">LAN</abbr> announced. Nothing authenticates the names, and link setup still
+checks the API. The browser checks values read from the <abbr title="local area network">LAN</abbr> against the same limits as announced ones. It skips a
+record that breaks them, and keeps at most <code>SERVERS_MAX</code> servers.</p>
 <h2 id="simulated-websocket-in-tests">Simulated WebSocket in tests<a class="headerlink" href="#simulated-websocket-in-tests" title="Permanent link">&para;</a></h2>
-<p>With the client's <code>in_process</code> and <code>ws</code> features, <code>wire_weaver_client::in_process::ws_device(path)</code> registers a device
-that speaks WebSocket over an in-memory pipe instead of TCP (TR-22). The host connects with
-<code>ClientConfig::in_process_path(path)</code> and runs the <code>ws</code> transport's own client over the pipe: the same handshake, one
-binary message per link message. The device serves the returned <code>WsPort</code> with <code>IoSocket</code>, <code>WsConnection</code>, <code>WsTx</code> and
+<p>With the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s <code>in_process</code> and <code>ws</code> features, <code>wire_weaver_client::in_process::ws_device(path)</code> registers a
+device that speaks WebSocket over an in-memory pipe instead of TCP (TR-22). The host connects with
+<code>ClientConfig::in_process_path(path)</code> and runs the <code>ws</code> <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a>'s own client over the pipe. It has the same
+handshake and one binary message per link message. The device serves the returned <code>WsPort</code> with <code>IoSocket</code>, <code>WsConnection</code>, <code>WsTx</code> and
 <code>WsRx</code>, as it would a TCP listener.</p>
-<p>Nothing waits in a kernel, so a test on tokio's paused clock (<code>start_paused</code>) drives both ends exactly, and the order
-of the host's and the device's frames is the same on every run. ww_stdlib's <code>tests/dfu_scenarios</code> pins its WebSocket transcripts
-this way (<code>1L-UPD-BULK</code>, <code>2R-APP-STEP</code>) and keeps one run over a real TCP socket, which checks that the update gets
-through. The same holds for UDP, see <a href="../udp/#simulated-udp-in-tests">Simulated UDP in tests</a>.</p>
+<p>Nothing waits in a kernel, so a test on tokio's paused clock (<code>start_paused</code>) drives both ends exactly. The order of
+the host's and the device's <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frames</a> is the same on every run. ww_stdlib's <code>tests/dfu_scenarios</code> pins its
+WebSocket transcripts this way (<code>1L-UPD-BULK</code>, <code>2R-APP-STEP</code>). It keeps one run over a real TCP socket, which checks
+that the update gets through. The same holds for UDP, see <a href="../udp/#simulated-udp-in-tests">Simulated UDP in tests</a>.</p>
 <h2 id="wire-format">Wire format<a class="headerlink" href="#wire-format" title="Permanent link">&para;</a></h2>
 <p>Each <a href="../../advanced/link_layer/">ww_link</a> message is one binary WebSocket message:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>| kind: u8 | payload ... |
 </span></code></pre></div>
-<p><code>kind</code> is <code>ww_link::Kind</code>, the payload is what the same message carries over other media. The hello is frozen in this form, kind
-<code>04</code> and its payload (<a href="../../advanced/link_sessions/#the-hello">the frozen hello</a>, <code>ww_link::hello::ws</code>). WebSocket has its own
-framing over a reliable stream, so <a href="../../advanced/framer/">ww_framer</a> is not used: messages are never split or packed
-together, and there is nothing to re-synchronize on. Small messages still share TCP segments: the host buffers them
-until the event loop flushes (after the accumulation time) and writes them out in one go. The host's socket has
-<code>TCP_NODELAY</code> set, so Nagle's algorithm doesn't hold back a flush while an earlier segment is waiting for its ACK,
-which would add up to a delayed-ACK timeout (tens of ms) to a request.</p>
-<p>Text messages are not expected and drop the connection. Ping and Pong are answered by the WebSocket library and
-are not needed to keep the link alive, <code>ww_link</code> pings do that.</p>
+<p><code>kind</code> is <code>ww_link::Kind</code>, and the payload is what the same message carries over other media. The hello keeps this
+form for good: kind <code>04</code> and its payload (<a href="../../advanced/link_sessions/#the-hello">the frozen hello</a>,
+<code>ww_link::hello::ws</code>).</p>
+<p>WebSocket has its own framing on top of TCP, a reliable <a aria-describedby="vz-card-term-byte-stream-06275f" class="vz-ref vz-term" data-vz-card="vz-card-term-byte-stream-06275f" href="/glossary/#term-byte-stream">byte stream</a>. WireWeaver therefore doesn't use
+<a href="../../advanced/framer/">ww_framer</a>: it never splits messages or packs them together, and there is nothing to
+re-synchronize on. Small messages still share TCP segments. The host buffers them until the <a aria-describedby="vz-card-term-event-loop-068271" class="vz-ref vz-term" data-vz-card="vz-card-term-event-loop-068271" href="/glossary/#term-event-loop">event loop</a> flushes
+(after the accumulation time) and writes them out in one go.</p>
+<p>The host's socket has <code>TCP_NODELAY</code> set. Without it, Nagle's algorithm would hold back a flush while an earlier
+segment waits for its <abbr title="acknowledgement">ACK</abbr>. That would add up to a delayed-<abbr title="acknowledgement">ACK</abbr> timeout (tens of ms) to a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>.</p>
+<p>A Text message drops the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>. The WebSocket library answers Ping and Pong, but the link doesn't need them:
+<code>ww_link</code> pings keep it alive.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-byte-stream-06275f" role="tooltip"><strong>byte stream</strong>: A medium that delivers bytes in order but keeps no message boundaries, such as a serial line, a pipe or RTT; the framer cuts messages out of it by their lengths.</div><div class="vz-card vz-card-term" id="vz-card-term-event-loop-068271" role="tooltip"><strong>event loop</strong>: The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: <code>run()</code> of a device's server or the firmware's own loop, or the client's tasks on a host.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div></div>
 
 
 
@@ -14689,7 +14703,7 @@ are not needed to keep the link alive, <code>ww_link</code> pings do that.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

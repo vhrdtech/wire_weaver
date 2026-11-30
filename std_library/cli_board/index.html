@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12328,7 +12328,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14273,7 +14273,7 @@
 
 <h1 id="ww-board"><code>ww board</code><a class="headerlink" href="#ww-board" title="Permanent link">&para;</a></h1>
 <p><code>ww board</code> works with <a href="../ww_board_info/"><code>ww_board_info::BoardInfo</code></a> wherever it is in the API of the device, through a
-global trait attachment, so it works whatever the API and its version, as <code>ww info</code> does. <code>ww board rework set</code> and
+global trait <a aria-describedby="vz-card-term-attachment-b95d1a" class="vz-ref vz-term" data-vz-card="vz-card-term-attachment-b95d1a" href="/glossary/#term-attachment">attachment</a>. Like <code>ww info</code>, it works whatever the API and its version. <code>ww board rework set</code> and
 <code>clear</code> <a href="../ww_board_info/#recording-a-rework">record a rework</a> that was done on the bench:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">board</span> <span class="nt">rework</span> <span class="nt">set</span> 7
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="gi">✔</span> applied rework(s) <span class="m">7</span>; the board runs on it from the next boot
@@ -14286,7 +14286,7 @@ global trait attachment, so it works whatever the API and its version, as <code>
 </span></code></pre></div>
 <p>The numbers are comma separated (<code>7</code> or <code>1,3,5</code>), and the command stores all of them or none, as <code>set_reworks</code> does.
 <code>--dry-run</code> checks every number without storing anything. <code>ww info</code> shows the record that <code>set</code> and <code>clear</code> leave, as
-the board boots on it; it is read once for each connection.</p>
+the board boots on it. <code>ww info</code> reads it once for each <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>.</p>
 <div class="language-text highlight"><span class="filename">ww board --help</span><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>Tools around `ww_board_info::BoardInfo` (TOOL-28)
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>Works with any device implementing `BoardInfo` anywhere in its API, whatever its API and version.
@@ -14386,7 +14386,7 @@ the board boots on it; it is read once for each connection.</p>
 </span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
 <h2 id="ww-board-rework-allow-disallow"><code>ww board rework allow</code> and <code>disallow</code><a class="headerlink" href="#ww-board-rework-allow-disallow" title="Permanent link">&para;</a></h2>
-<p>On a board that is already in its boot <abbr title="read-only memory">ROM</abbr> (BOOTSEL or the STM32 bootloader), <code>allow</code> stores the allowance that lets the
+<p>On a board that is already in its boot <abbr title="read-only memory">ROM</abbr> (BOOTSEL or the STM32 bootloader), <code>allow</code> stores an allowance. It lets the
 installed image run with reworks that it does not know (STD-101), and <code>disallow</code> clears it. It is the fallback, after a
 flash, to the <a href="../cli_dfu/#checking-the-boards-reworks"><code>--allow-unknown-reworks</code></a> of the flashers.</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">info</span> <span class="na">-s</span> E661
@@ -14399,12 +14399,12 @@ flash, to the <a href="../cli_dfu/#checking-the-boards-reworks"><code>--allow-un
 </span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">board</span> <span class="nt">rework</span> <span class="nt">disallow</span> <span class="na">-s</span> E661
 </span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="gi">✔</span> the stored allowance is cleared
 </span></code></pre></div>
-<p>The numbers of <code>allow</code> must cover every rework that <code>ww info</code> lists as unknown there; covering more is fine, and giving
-fewer is refused, with what is left out named. The allowance is bound to the build id of the installed image, read from
-its GNU build id note (an image without one is refused). A different image that is flashed later ignores it, and the
-next flashing by <code>ww</code> that needs no allowance clears it. <code>ww info</code> shows the new verdict only after a reboot into the
-image (<code>ww dfu rp reboot -s SERIAL</code> on an RP2350, a power cycle or reset on an STM32), because the guard is decided
-once, at boot.</p>
+<p>The numbers of <code>allow</code> must cover every rework that <code>ww info</code> lists as unknown there. Covering more is fine; the
+command refuses fewer and names what is left out. The allowance holds the <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> of the installed image, read
+from its <code>.note.gnu.build-id</code> section, and the command refuses an image without one. A different image flashed later
+ignores the allowance, and the next flashing by <code>ww</code> that needs no allowance clears it.</p>
+<p>The device decides the guard once, at boot. <code>ww info</code> therefore shows the new verdict only after a reboot into the
+image: <code>ww dfu rp reboot -s SERIAL</code> on an RP2350, a power cycle or reset on an STM32.</p>
 <div class="language-text highlight"><span class="filename">ww board rework allow --help</span><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>On a board in its boot ROM (BOOTSEL / the STM32 bootloader): let the installed image run with these unknown reworks
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>(STD-101)
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
@@ -14453,9 +14453,9 @@ once, at boot.</p>
 </span><span id="__span-7-18"><a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
 <h2 id="ww-info-in-the-boot-rom"><code>ww info</code> in the boot <abbr title="read-only memory">ROM</abbr><a class="headerlink" href="#ww-info-in-the-boot-rom" title="Permanent link">&para;</a></h2>
-<p>On a board that sits in BOOTSEL or in the STM32 bootloader, because it refused to boot on a rework that it does not know
-(STD-101), <a href="../../reference/cli/info/"><code>ww info</code></a> reads the image in flash and the bench record through the <abbr title="read-only memory">ROM</abbr> instead,
-the same way as <a href="../cli_dfu/#checking-the-boards-reworks">the rework check</a> of the flashers:</p>
+<p>A board may sit in BOOTSEL or in the STM32 bootloader because it refused to boot on a rework that it does not know
+(STD-101). There, <a href="../../reference/cli/info/"><code>ww info</code></a> reads the image in flash and the bench record through the <abbr title="read-only memory">ROM</abbr>
+instead. It reads them the same way as <a href="../cli_dfu/#checking-the-boards-reworks">the rework check</a> of the flashers:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">info</span> <span class="na">-s</span> E661
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>Image      build id <span class="mh">5e5e5e5e5e5e5e5e</span>, boards B200 A, B200 B
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>Board      B200 A rev A, reworks applied <span class="m">1</span>, <span class="m">5</span>, <span class="m">9</span>
@@ -14463,6 +14463,7 @@ the same way as <a href="../cli_dfu/#checking-the-boards-reworks">the rework che
 </span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>Verdict    refuses to boot: unknown rework(s) <span class="m">9</span> (blink code <span class="m">1</span>); flash a firmware that knows it, or `ww board rework allow <span class="m">9</span>`
 </span></code></pre></div>
 <p><a href="#ww-board-rework-allow-disallow"><code>ww board rework allow</code></a> fixes it from here, without a reboot.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-attachment-b95d1a" role="tooltip"><strong>attachment</strong>: A handle to one trait on one device, with its crate, version and name, that host code takes instead of the device.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div></div>
 
 
 
@@ -14555,7 +14556,7 @@ the same way as <a href="../cli_dfu/#checking-the-boards-reworks">the rework che
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

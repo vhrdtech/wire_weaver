@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12409,7 +12409,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14251,26 +14251,28 @@
 
 
 <h1 id="code-size-on-small-cpus">Code size on small CPUs<a class="headerlink" href="#code-size-on-small-cpus" title="Permanent link">&para;</a></h1>
-<p>How much code <code>shrink_wrap</code> costs on a CPU with a few kilobytes of memory, where the bytes go, what was changed
-because of it and what is left. Measured in October 2026 for a softcore firmware with 8 KB of RAM for code, data and
-stack (the QERV <abbr title="reduced instruction set computer">RISC</abbr>-V of fpga_tools' <code>busgen</code>). Its request/reply codec was hand-written because the derived one did
-not fit; since fpga_tools 0.9.0 (BUS-12) the firmware runs on <code>head_tail</code> views and variant writers (SW-52, SW-53,
-SW-54), and no hand-written codec is left.</p>
+<p>This page measures how much code <code>shrink_wrap</code> costs on a CPU with a few kilobytes of memory. It shows where the
+bytes go, what changed because of them and what is left. The firmware under test is a softcore firmware with 8 <abbr title="kilobyte">KB</abbr> of
+RAM for code, data and stack: the <abbr title="a small bit-serial RISC-V core, a four-bit-wide SERV">QERV</abbr> <abbr title="reduced instruction set computer">RISC</abbr>-V of fpga_tools' <code>busgen</code>. That firmware once had a hand-written
+<a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>/reply codec, because the derived one did not fit. From fpga_tools 0.9.0 (BUS-12) on, it runs on
+<code>head_tail</code> views and variant writers (SW-52, SW-53, SW-54), and no hand-written codec is left.</p>
 <p>Summary:</p>
 <ul>
-<li>The derived codec of that firmware went from 11.3 KB to 9.0 KB on RV32IC (15.1 → 12.5 KB on RV32I, 9.3 → 7.3 KB
-  on Cortex-M0) with five changes that keep the wire format as it is. With <code>sized</code> / <code>final_structure</code> types and
-  linker relaxation it is 7.3 KB. The same codec written by hand is 5.2 to 5.8 KB.</li>
-<li>Half of what was saved came from one thing: plain fields are no longer checked for an error one by one.</li>
-<li>An encoder whose types have no lists, strings or nested evolvable types does not link the code for lengths at
-  all: a struct of eight fields is 964 bytes on RV32IC instead of 1476 (1934 before any of this).</li>
-<li>No cargo feature was needed, and none is proposed: what a firmware does not call is not linked, and a feature
-  that changes the wire format would be a trap (see <a href="../code_size_hot_paths/#feature-flags">Feature flags</a>).</li>
-<li>A build setting found on the way is worth more than any of the code changes on <abbr title="reduced instruction set computer">RISC</abbr>-V: linker relaxation was off,
-  <a href="../code_size_hot_paths/#build-settings"><code>-C target-feature=+relax</code></a> saves 9 to 11 % for any firmware, hand-written ones too.</li>
+<li>Five changes shrank the derived codec of that firmware from 11.3 <abbr title="kilobyte">KB</abbr> to 9.0 <abbr title="kilobyte">KB</abbr> on RV32IC. All five keep the
+  <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> as it is. On RV32I it went from 15.1 to 12.5 <abbr title="kilobyte">KB</abbr>, on Cortex-M0 from 9.3 to 7.3 <abbr title="kilobyte">KB</abbr>. With <code>sized</code> /
+  <code>final_structure</code> types and linker relaxation it is 7.3 <abbr title="kilobyte">KB</abbr>. The same codec written by hand is 5.2 to 5.8 <abbr title="kilobyte">KB</abbr>.</li>
+<li>Half of the savings came from one change: the code no longer checks plain fields for an error one by one.</li>
+<li>An encoder whose types have no lists, strings or nested <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> types does not link the code for lengths at
+  all. A struct of eight fields then takes 964 bytes on RV32IC instead of 1476, and 1934 before any of these changes.</li>
+<li>The changes need no cargo feature, and this page proposes none. The linker leaves out what a firmware does not
+  call, and a feature that changes the wire format would be a trap (see
+  <a href="../code_size_hot_paths/#feature-flags">Feature flags</a>).</li>
+<li>On <abbr title="reduced instruction set computer">RISC</abbr>-V, one build setting is worth more than any of the code changes. Linker relaxation was off, and
+  <a href="../code_size_hot_paths/#build-settings"><code>-C target-feature=+relax</code></a> saves 9 to 11 % for any firmware, hand-written
+  ones too.</li>
 </ul>
 <h2 id="the-bench">The bench<a class="headerlink" href="#the-bench" title="Permanent link">&para;</a></h2>
-<p><code>just size-bench</code> (the <code>size_bench</code> crate) builds one bare firmware image per test case
+<p><code>just size-bench</code> (the <code>size_bench</code> crate) builds one bare <a aria-describedby="vz-card-term-firmware-image-258cec" class="vz-ref vz-term" data-vz-card="vz-card-term-firmware-image-258cec" href="/glossary/#term-firmware-image">firmware image</a> per test case
 from <code>size_bench/fw</code> and prints <code>.text</code> + <code>.rodata</code> in bytes. <code>just size-bench -c busgen -t rv32ic -s 30</code>
 prints the 30 largest symbols of an image instead.</p>
 <p>The build profile is the one of the softcore firmware: nightly, <code>build-std = ["core"]</code>, <code>panic = "immediate-abort"</code>,
@@ -14312,8 +14314,8 @@ prints the 30 largest symbols of an image instead.</p>
 </tbody>
 </table>
 <p>Every case is a <code>run(rx, tx)</code> that decodes from one buffer and encodes into another. Inputs and outputs go through
-<code>core::hint::black_box</code>, so nothing is computed at compile time and every decoded field counts as used. The images
-are measured, not run.</p>
+<code>core::hint::black_box</code>, so the compiler computes nothing ahead of time and every decoded field counts as used. The bench
+measures the images and never runs them.</p>
 <table>
 <thead>
 <tr>
@@ -14328,7 +14330,7 @@ are measured, not run.</p>
 </tr>
 <tr>
 <td><code>rw_de</code>, <code>rw_ser</code></td>
-<td><code>BufReader</code> / <code>BufWriter</code> alone: a <code>u8</code>, a <code>bool</code>, a <code>u16</code>, a <code>u32</code> (<code>rw_ser</code> ends with <code>finish_no_lens()</code> since step 4)</td>
+<td><code>BufReader</code> / <code>BufWriter</code> alone: a <code>u8</code>, a <code>bool</code>, a <code>u16</code>, a <code>u32</code> (<code>rw_ser</code> ends with <code>finish_no_lens()</code> after step 4)</td>
 </tr>
 <tr>
 <td><code>struct_de</code>, <code>struct_ser</code></td>
@@ -14344,7 +14346,7 @@ are measured, not run.</p>
 </tr>
 <tr>
 <td><code>bits_de</code>, <code>bits_ser</code></td>
-<td>a bit-packed struct: <code>U3</code>, <code>bool</code>, <code>U4</code>, <code>U12</code>, <code>I10</code>, <code>U20</code>, <code>U5</code>, <code>u8</code> (<code>Sample</code>, since SW-38)</td>
+<td>a bit-packed struct: <code>U3</code>, <code>bool</code>, <code>U4</code>, <code>U12</code>, <code>I10</code>, <code>U20</code>, <code>U5</code>, <code>u8</code> (<code>Sample</code>, SW-38)</td>
 </tr>
 <tr>
 <td><code>option_de</code>, <code>option_ser</code></td>
@@ -14374,10 +14376,10 @@ are measured, not run.</p>
 </table>
 <p><code>reply</code> needs the WireWeaver framework, so it lives there: <code>just size-bench-reply</code> in the wire_weaver repository
 builds its image with the same runner (the <code>size_bench</code> library) and <code>size_bench_rt</code>.</p>
-<p>The cases with derived types are built twice: <code>evolvable</code> (the default, every type <code>Unsized</code>) and <code>final</code> (<code>sized</code>
+<p>The bench builds the cases with derived types twice: <code>evolvable</code> (the default, every type <code>Unsized</code>) and <code>final</code> (<code>sized</code>
 where the fields allow it, else <code>final_structure</code>). The two differ only where a type is nested in another, so the
 small cases give the same number for both.</p>
-<p><code>busgen_hand</code> is the yardstick, not <code>empty</code>: the handler that acts on a request, the enum values it builds and the
+<p><code>busgen_hand</code> is the yardstick, not <code>empty</code>. The <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> that acts on a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>, the enum values it builds and the
 bench's own <code>black_box</code> calls are in both <code>busgen</code> and <code>busgen_hand</code>. What the two differ by is the codec.</p>
 <h2 id="results">Results<a class="headerlink" href="#results" title="Permanent link">&para;</a></h2>
 <p><code>.text</code> + <code>.rodata</code> in bytes, before (as of <code>f661ec9c</code>) and after the five <a href="../code_size_bytes/#what-was-changed">changes</a>:</p>
@@ -14626,10 +14628,11 @@ bench's own <code>black_box</code> calls are in both <code>busgen</code> and <co
 </tr>
 </tbody>
 </table>
-<p><code>vec_de</code>, <code>busgen_de</code> and <code>busgen</code> are 50 to 140 bytes larger since SW-37, which is not in these tables: see
+<p>These tables leave out SW-37, which makes <code>vec_de</code>, <code>busgen_de</code> and <code>busgen</code> 50 to 140 bytes larger: see
 <a href="../code_size_bytes/#lists-of-plain-numbers-time-for-bytes">Lists of plain numbers</a>.</p>
-<p>Read as: on RV32IC the derived codec is now 1.55 times the hand-written one with evolvable types and 1.4 times with
-final ones (it was 1.95 and 1.8 times), and Cortex-M0 code is about 20 % smaller than RV32IC for the same source.</p>
+<p>With <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> types, the derived codec on RV32IC is 1.55 times the size of the hand-written one. With final
+types it is 1.4 times. Before the changes it was 1.95 and 1.8 times. Cortex-M0 code is about 20 % smaller than RV32IC
+code for the same source.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 440 316" width="440" height="316" role="img" xmlns="http://www.w3.org/2000/svg">
   <title>Flash per feature on Cortex-M0+ and RISC-V</title>
@@ -14670,7 +14673,7 @@ final ones (it was 1.95 and 1.8 times), and Cortex-M0 code is about 20 % smaller
 RISC-V with the C extension, after the changes below.</figcaption>
 </figure>
 
-<p>The encoders, before and after steps 4 and 5 alone (the length <abbr title="first in, first out">FIFO</abbr>, SW-36; the decoders did not change):</p>
+<p>The encoders, before and after steps 4 and 5 alone (the <a aria-describedby="vz-card-term-fifo-of-lengths-5309ad" class="vz-ref vz-term" data-vz-card="vz-card-term-fifo-of-lengths-5309ad" href="/glossary/#term-fifo-of-lengths"><abbr title="first in, first out">FIFO</abbr> of lengths</a>, SW-36; the decoders did not change):</p>
 <table>
 <thead>
 <tr>
@@ -14759,10 +14762,11 @@ RISC-V with the C extension, after the changes below.</figcaption>
 </table>
 <p><code>rw_ser</code>, <code>struct_ser</code>, <code>enum_ser</code> and <code>option_ser</code> have no lengths and lose the <abbr title="first in, first out">FIFO</abbr> code (step 4). <code>vec_ser</code> and
 the <code>busgen</code> cases have lists and keep it, smaller (step 5).</p>
-<p>Where the 11 KB of the first <code>busgen</code> build went, and what each of the five changes did to it, is
+<p>Where the 11 <abbr title="kilobyte">KB</abbr> of the first <code>busgen</code> build went, and what each of the five changes did to it, is
 <a href="../code_size_bytes/">Where the bytes went</a>. What the build profile itself is worth is in
 <a href="../code_size_hot_paths/">Hot paths and build settings</a>, and the headroom still on the table in
 <a href="../code_size_left/">What is left</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-firmware-image-258cec" role="tooltip"><strong>firmware image</strong>: The bytes of one version of a program, as they are stored in flash and run.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-fifo-of-lengths-5309ad" role="tooltip"><strong>FIFO of lengths</strong>: The lengths of a ShrinkWrap message's lists, strings and evolvable values, written as nibble numbers at the back of the buffer in reverse, so the writer needs one pass.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div></div>
 
 
 
@@ -14855,7 +14859,7 @@ the <code>busgen</code> cases have lists and keep it, smaller (step 5).</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

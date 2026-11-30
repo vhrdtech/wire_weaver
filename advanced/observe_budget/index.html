@@ -7118,7 +7118,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12479,7 +12479,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14394,14 +14394,14 @@
 
 
 <h1 id="budgets-and-missed-updates">Budgets and missed updates<a class="headerlink" href="#budgets-and-missed-updates" title="Permanent link">&para;</a></h1>
-<p>A host can ask for more than a link carries. The 21 values of the motor demo's current loop, every millisecond, take
-about 150 kB/s: more than a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> at 921 600 baud carries, which is about 92 kB/s. The device therefore gives every observed level an
+<p>A host can ask for more than a link carries. The 21 values of the motor demo's current loop take about 150 kB/s
+when sent every millisecond. A <abbr title="universal asynchronous receiver-transmitter">UART</abbr> at 921 600 baud carries only about 92 kB/s. The device therefore gives every <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> level an
 <a aria-describedby="vz-card-term-observe-budget-19f6c5" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-budget-19f6c5" href="/glossary/#term-observe-budget">observe budget</a>: the bytes per second its updates may take. This chapter shows what the device grants, how it
 keeps a level within its budget, and how a host learns what did not fit.</p>
 <p>The chapter goes on with the motor controller of <a href="../observe_levels/">Observing a whole level</a>. Its outputs come
-from the tests in <a aria-describedby="vz-card-file-examples-motor-demo-tests-it-book-tiers-rs-48724b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-motor-demo-tests-it-book-tiers-rs-48724b" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/motor_demo/tests/it/book_tiers.rs"><code>examples/motor_demo/tests/it/book_tiers.rs</code></a> and <a aria-describedby="vz-card-file-examples-motor-demo-tests-it-book-rs-b925e6" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-motor-demo-tests-it-book-rs-b925e6" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/motor_demo/tests/it/book.rs"><code>examples/motor_demo/tests/it/book.rs</code></a>.</p>
+from the tests in <a aria-describedby="vz-card-file-examples-motor-demo-tests-it-book-tiers-rs-48724b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-motor-demo-tests-it-book-tiers-rs-48724b" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/motor_demo/tests/it/book_tiers.rs"><code>examples/motor_demo/tests/it/book_tiers.rs</code></a> and <a aria-describedby="vz-card-file-examples-motor-demo-tests-it-book-rs-b925e6" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-motor-demo-tests-it-book-rs-b925e6" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/motor_demo/tests/it/book.rs"><code>examples/motor_demo/tests/it/book.rs</code></a>.</p>
 <h2 id="what-the-device-allows">What the device allows<a class="headerlink" href="#what-the-device-allows" title="Permanent link">&para;</a></h2>
-<p>The device's limits are an <code>ObserveLimits</code>, a constant of the firmware. The motor demo sets its own:</p>
+<p>The device's limits are an <code>ObserveLimits</code>, a <a aria-describedby="vz-card-term-constant-c1b052" class="vz-ref vz-term" data-vz-card="vz-card-term-constant-c1b052" href="/glossary/#term-constant">constant</a> of the firmware. The motor demo sets its own:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="no">LIMITS</span><span class="p">:</span><span class="w"> </span><span class="nc">ObserveLimits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ObserveLimits</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">min_period_us</span><span class="p">:</span><span class="w"> </span><span class="no">STEP_US</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">default_budget</span><span class="p">:</span><span class="w"> </span><span class="mi">20_000</span><span class="p">,</span>
@@ -14446,12 +14446,12 @@ from the tests in <a aria-describedby="vz-card-file-examples-motor-demo-tests-it
 </tr>
 </tbody>
 </table>
-<p>The motor demo's shortest period is one <abbr title="pulse-width modulation">PWM</abbr> period of 40 µs, so the 25 kHz loop can be observed at its full rate.
+<p>The motor demo's shortest period is one <abbr title="pulse-width modulation">PWM</abbr> period of 40 µs, so the 25 kHz loop can be <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> at its full rate.
 Its times and budgets are in simulated time, as <a href="../../examples/motor_demo/#the-device">The motor controller</a>
 explains.</p>
 <h2 id="asking-for-too-much">Asking for too much<a class="headerlink" href="#asking-for-too-much" title="Permanent link">&para;</a></h2>
-<p>A request outside these limits is not refused as a whole. The device clamps what it can and refuses only the
-entries it can't apply. This request asks for <code>i_q</code> every 10 µs, a budget of 10 MB/s, and every sample of
+<p>A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> outside these limits is not refused as a whole. The device clamps what it can and refuses only the
+entries it can't apply. This request asks for <code>i_q</code> every 10 µs, a budget of 10 <abbr title="megabyte">MB</abbr>/s, and every sample of
 <code>fault</code>, which is not <code>+batched</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">us</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_micros</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">foc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span>
@@ -14472,7 +14472,7 @@ entries it can't apply. This request asks for <code>i_q</code> every 10 µs, a b
 </span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span>
 </span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;observes telemetry&quot;</span><span class="p">);</span>
 </span></code></pre></div>
-<p>The observers' <code>granted()</code> show what the device applied:</p>
+<p>The <a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observers</a>' <code>granted()</code> show what the device applied:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>foc: budget <span class="m">4000000</span> B/s
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>  i_q: every <span class="m">40</span> µs
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>telemetry: budget <span class="m">20000</span> B/s
@@ -14480,23 +14480,27 @@ entries it can't apply. This request asks for <code>i_q</code> every 10 µs, a b
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>  fault: not observed
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>  refused: index <span class="m">11</span> ModeNotSupported
 </span></code></pre></div>
-<p>The period was raised to 40 µs and the budget lowered to <code>max_level_budget</code>. <code>fault</code>, property 11 of <code>Telemetry</code>,
-was refused with <code>ModeNotSupported</code>, and the rest of the request still applies. An entry is refused when its index is
-not a property of the level, when the property has no <code>+observe</code>, when its mode is unknown to the device or not
-supported, or when the request lists it twice.</p>
+<p>The device raised the period to 40 µs and lowered the budget to <code>max_level_budget</code>. It refused <code>fault</code>,
+<a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> 11 of <code>Telemetry</code>, with <code>ModeNotSupported</code>, and the rest of the request still applies. The device refuses an entry when:</p>
+<ul>
+<li>its index is not a property of the level;</li>
+<li>the property has no <code>+observe</code>;</li>
+<li>its mode is unknown to the device or not supported;</li>
+<li>the request lists it twice.</li>
+</ul>
 <p>A request that can't be decoded at all changes nothing and fails with an error. So does one with more than 16
-refused entries. A device without any <code>+observe</code> property answers every observe request with <code>BadPath</code>.</p>
+refused entries. A device without any <code>+observe</code> property answers every <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> request with <code>BadPath</code>.</p>
 <h2 id="how-a-level-keeps-to-its-budget">How a level keeps to its budget<a class="headerlink" href="#how-a-level-keeps-to-its-budget" title="Permanent link">&para;</a></h2>
-<p>Each level has a token bucket: a store of bytes that fills at the level's budget, up to a tenth of a second of it
-and at least 64 bytes. An update may go out only when the bucket holds its bytes, and sending it takes them out.
+<p>Each level has a <a aria-describedby="vz-card-term-token-bucket-1ed9f5" class="vz-ref vz-term" data-vz-card="vz-card-term-token-bucket-1ed9f5" href="/glossary/#term-token-bucket">token bucket</a>: a store of bytes that fills at the level's budget. It holds up to a tenth of a second
+of the budget, and at least 64 bytes. An update may go out only when the bucket holds its bytes, and sending it takes them out.
 A level can therefore send a short burst, but over a second it never sends more than its budget.</p>
-<p>When several properties are due, the device takes them earliest deadline first: the property that has waited
-longest goes first, as many as fit the bucket and the message. What is left out keeps its deadline, so it goes
+<p>When several <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> are due, the device takes them earliest deadline first. The property that has waited
+longest goes first, and the device takes as many as fit the bucket and the message. What is left out keeps its deadline, so it goes
 first next time and no property starves.</p>
 <h2 id="a-level-short-of-budget-holds">A level short of budget holds<a class="headerlink" href="#a-level-short-of-budget-holds" title="Permanent link">&para;</a></h2>
-<p>A level whose due properties don't all fit sends nothing at that moment. It waits until they all fit or its bucket
-is full, and then sends one fuller update. Sending what fits at once would also stay within the budget, but every
-update would carry a few values and pay the head for each few. Holding sends fewer, fuller updates, so more of the
+<p>A level whose due <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> don't all fit sends nothing at that moment. It waits until they all fit or its bucket
+is full, and then sends one fuller update. Sending what fits at once would also stay within the budget. But then every
+update would carry a few values and pay the <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> for each few. Holding sends fewer, fuller updates, so more of the
 budget goes into values.</p>
 <p>This run asks for eight <code>foc</code> properties every millisecond, within a budget of 30 kB/s:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>-p<span class="w"> </span>motor_demo<span class="w"> </span>--<span class="w"> </span>observe<span class="w"> </span>--foc<span class="w"> </span>1ms<span class="w"> </span>--control<span class="w"> </span>off<span class="w"> </span>--telemetry<span class="w"> </span>off<span class="w"> </span>--budget<span class="w"> </span><span class="m">30000</span><span class="w"> </span><span class="se">\</span>
@@ -14525,28 +14529,28 @@ budget goes into values.</p>
 </tbody>
 </table>
 <p>Every update carries all eight values, and the head is paid once for eight. The same values as one <code>StreamData</code>
-event each would take more than the budget.</p>
+<a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> each would take more than the budget.</p>
 <h2 id="missed-sends">Missed sends<a class="headerlink" href="#missed-sends" title="Permanent link">&para;</a></h2>
-<p>What does not fit is counted, and the count travels in the next update's <code>missed</code>. A periodic property counts one
+<p>What does not fit is counted, and the count travels in the next update's <code>missed</code>. A periodic <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> counts one
 missed send for each whole period it fell behind. An on-change property counts one once it was held back for its
 <code>min</code> or longer.</p>
 <p>A property held back for less than that is only late, not missed. A device that polls often therefore doesn't
 inflate the count. In the run above, <code>missed</code> says how many sends the budget cost each second.</p>
-<p>On the host, <code>Observed::missed</code> is the count of one update. A plot can mark the gap, and a logger can record it next
-to the values.</p>
+<p>On the host, <code>Observed::missed</code> is the count of one update. A plot can mark the missed sends, and a logger can record
+their count next to the values.</p>
 <h2 id="timestamps">Timestamps<a class="headerlink" href="#timestamps" title="Permanent link">&para;</a></h2>
 <p>With <code>ObserveLimits::timestamps</code> set, every update carries <code>t</code>, the device's clock in microseconds when it took the
 values. On the wire it is a <code>u32</code> that wraps every 71.6 minutes, 5 bytes in all. The host unwraps it into a
 <code>u64</code> per level that counts on across wraps. Without
-timestamps, each update is 6 bytes shorter: the motor demo measures the head with and without them in
+timestamps, each update is 6 bytes shorter: the motor demo measures the <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> with and without them in
 <a href="../../examples/motor_demo/#where-the-bytes-go">Where the bytes go</a>.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../observe_device/">The device's side of observing</a>: the state that holds the buckets and deadlines, and the loop
   that sends.</li>
-<li><a href="../every_sample/">Every sample</a>: every value the device takes, in batches, within the same budget.</li>
+<li><a href="../every_sample/">Every sample</a>: every value the device takes, in <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batches</a>, within the same budget.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-observe-budget-19f6c5" role="tooltip"><strong>observe budget</strong>: The bytes per second an observed level's updates may take, granted by the device and kept with a token bucket.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-motor-demo-tests-it-book-tiers-rs-48724b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/motor_demo/tests/it/book_tiers.rs">examples/motor_demo/tests/it/book_tiers.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book&#39;s chapter on observing at rate shows: three levels of the motor demo observed at their own rates,</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-budget-19f6c5" role="tooltip"><strong>observe budget</strong>: The bytes per second an observed level's updates may take, granted by the device and kept with a token bucket.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-motor-demo-tests-it-book-tiers-rs-48724b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/motor_demo/tests/it/book_tiers.rs">examples/motor_demo/tests/it/book_tiers.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book&#39;s chapter on observing at rate shows: three levels of the motor demo observed at their own rates,</span>
 <span class="sd">//! each update as the host receives it, and the figure of those updates over time.</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fmt</span><span class="p">::</span><span class="n">Write</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">_</span><span class="p">;</span>
@@ -14562,7 +14566,7 @@ timestamps, each update is 6 bytes shorter: the motor demo measures the head wit
 <span class="w">    </span><span class="n">Carried</span><span class="p">,</span><span class="w"> </span><span class="n">Level</span><span class="p">,</span><span class="w"> </span><span class="n">control_present</span><span class="p">,</span><span class="w"> </span><span class="n">foc_present</span><span class="p">,</span><span class="w"> </span><span class="n">property_update_len</span><span class="p">,</span><span class="w"> </span><span class="n">telemetry_present</span><span class="p">,</span>
 <span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="n">shrink_wrap</span><span class="p">::</span><span class="n">UNib32</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">291 more lines in the source</div><div class="vz-card-where">examples/motor_demo/tests/it/book_tiers.rs:1-307</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/motor_demo/tests/it/book_tiers.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-motor-demo-tests-it-book-rs-b925e6" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/motor_demo/tests/it/book.rs">examples/motor_demo/tests/it/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book shows of the motor demo: the tables `motor_demo observe` prints and what observing costs, each</span>
+</code></pre></div></div><div class="vz-card-more">291 more lines in the source</div><div class="vz-card-where">examples/motor_demo/tests/it/book_tiers.rs:1-307</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/motor_demo/tests/it/book_tiers.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-motor-demo-tests-it-book-rs-b925e6" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/motor_demo/tests/it/book.rs">examples/motor_demo/tests/it/book.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book shows of the motor demo: the tables `motor_demo observe` prints and what observing costs, each</span>
 <span class="sd">//! counted over a whole turn of the speed steps (2 s of device time) after the first half second.</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fmt</span><span class="p">::</span><span class="n">Write</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">_</span><span class="p">;</span>
@@ -14578,7 +14582,7 @@ timestamps, each update is 6 bytes shorter: the motor demo measures the head wit
 <span class="k">use</span><span class="w"> </span><span class="k">crate</span><span class="p">::{</span><span class="n">in_process</span><span class="p">,</span><span class="w"> </span><span class="n">observe_window</span><span class="p">,</span><span class="w"> </span><span class="n">request</span><span class="p">,</span><span class="w"> </span><span class="n">whole_level</span><span class="p">,</span><span class="w"> </span><span class="n">with_device</span><span class="p">};</span>
 
 <span class="k">const</span><span class="w"> </span><span class="n">MS</span><span class="p">:</span><span class="w"> </span><span class="nc">Duration</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Duration</span><span class="p">::</span><span class="n">from_millis</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
-</code></pre></div></div><div class="vz-card-more">136 more lines in the source</div><div class="vz-card-where">examples/motor_demo/tests/it/book.rs:1-152</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/motor_demo/tests/it/book.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">136 more lines in the source</div><div class="vz-card-where">examples/motor_demo/tests/it/book.rs:1-152</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/motor_demo/tests/it/book.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-constant-c1b052" role="tooltip"><strong>constant</strong>: An item declared with <code>const</code> in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-token-bucket-1ed9f5" role="tooltip"><strong>token bucket</strong>: A store of bytes per observed level that fills at the level's budget; an update goes out only when the bucket holds its bytes.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div></div>
 
 
 
@@ -14671,7 +14675,7 @@ timestamps, each update is 6 bytes shorter: the motor demo measures the head wit
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

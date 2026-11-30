@@ -7163,7 +7163,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12524,7 +12524,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14485,9 +14485,9 @@
 
 <h1 id="streams-in-depth">Streams in depth<a class="headerlink" href="#streams-in-depth" title="Permanent link">&para;</a></h1>
 <p><a href="../../basic/streams/">Streams and sinks</a> streams the thermometer's samples and sends it commands. This page covers
-the rest: byte streams, streams that count or resend their items, stream functions with arguments and a result, the
-handlers and host handles in full, flow control for each kind, and arrays of streams. A stream goes out of the device
-to the host (<code>stream!</code>), a sink goes into the device from the host (<code>sink!</code>).</p>
+the rest: byte <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>, streams that count or resend their items, and streams opened with arguments and a result.
+It also covers the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> and host handles in full, flow control for each kind, and <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">arrays</a> of streams. A stream
+goes out of the device to the host (<code>stream!</code>), a <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> goes into the device from the host (<code>sink!</code>).</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">MyDevice</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="fm">stream!</span><span class="p">(</span><span class="n">button</span><span class="p">:</span><span class="w"> </span><span class="nc">ButtonEvent</span><span class="p">);</span>
@@ -14498,13 +14498,13 @@ to the host (<code>stream!</code>), a sink goes into the device from the host (<
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="fm">sink!</span><span class="p">(</span><span class="n">leds</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="nc">LedState</span><span class="o">&gt;</span><span class="p">);</span>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Any type the SerDes system supports works as a stream item. Items keep their boundaries: each value sent arrives as
+<p>Any type the <a aria-describedby="vz-card-term-serdes-be68e7" class="vz-ref vz-term" data-vz-card="vz-card-term-serdes-be68e7" href="/glossary/#term-serdes">SerDes</a> system supports works as a stream item. Items keep their boundaries: each value sent arrives as
 one value, in order, even when several are packed into one packet on the way. Sending <code>[1, 2, 3]</code>, <code>[4]</code>, <code>[5, 6]</code>
 on <code>uart_rx</code> gives the same three slices on the other end. A byte item (<code>[u8]</code>, <code>Vec&lt;u8&gt;</code>, or
 <a href="../../advanced/bounded_values/#bounded-lists-and-strings-maxlent-n"><code>MaxLen&lt;RefVec&lt;'i, u8&gt;, N&gt;</code></a> to bound it) is sent as is, without a
 length prefix.</p>
-<p>How a recorder lays a stream out on a tape (events at instants, spans with an end, or samples of a series) is
-<code>#[track(..)]</code> on the stream, see <a href="../tracks/">Tracks</a>.</p>
+<p>A <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> lays a stream out on a tape as <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> at instants, spans with an end, or samples of a series.
+<code>#[track(..)]</code> on the stream chooses which, see <a href="../tracks/">Tracks</a>.</p>
 <p>Streams and sinks come in kinds that differ in what they promise about delivery:</p>
 <table>
 <thead>
@@ -14542,13 +14542,13 @@ length prefix.</p>
 </tr>
 </tbody>
 </table>
-<p>The kind is part of the API and visible in introspection, so it is chosen in the API crate. This page shows the
+<p>The kind is part of the API and visible in <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>, so it is chosen in the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>. This page shows the
 common case, plain streams and sinks, and what every kind shares. The others have pages of their own:
 <a href="../../advanced/lossless/">Streams that lose nothing</a> (what they guarantee: <a href="../../nomicon/stream_loss/">where stream data gets lost</a>)
 and <a href="../../nomicon/sink_credit/">Credit sinks and sideband</a>.</p>
 <h2 id="stream-functions">Stream functions<a class="headerlink" href="#stream-functions" title="Permanent link">&para;</a></h2>
-<p>A stream is opened by calling it, like a method: the host sends its arguments, the device decides whether to start,
-and answers with a result. A stream that takes arguments or returns a result is declared as a <strong>stream function</strong>, a
+<p>The host opens a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> by calling it, like a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>. It sends the stream's arguments, and the device decides
+whether to start and answers with a result. A stream that takes arguments or returns a result is declared as a <a aria-describedby="vz-card-term-stream-function-8098e7" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-function-8098e7" href="/glossary/#term-stream-function">stream function</a>, a
 trait <code>fn</code> with a <code>#[stream(ItemType)]</code> or <code>#[stream(ItemType, counted | reliable)]</code> attribute:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Adc</span><span class="w"> </span><span class="p">{</span>
@@ -14562,17 +14562,17 @@ trait <code>fn</code> with a <code>#[stream(ItemType)]</code> or <code>#[stream(
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="fm">stream!</span><span class="p">(</span><span class="n">rx</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">]);</span>
 </span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>stream!(name: T)</code> is the short form of a stream function without arguments and result, <code>#[counted]</code> /
-<code>#[reliable]</code> above it choose its kind. The return type is either nothing or a <code>Result&lt;A, E&gt;</code>: <code>Ok</code> opens the stream
-and gives the host <code>A</code> (e.g. the rate the device actually picked), <code>Err</code> answers with the error and leaves the stream
-as it was. Calling an open stream again opens it again, a new session, e.g. with another configuration.</p>
+<p><code>stream!(name: T)</code> is the short form of a stream function without arguments and result, and <code>#[counted]</code> /
+<code>#[reliable]</code> above it choose its kind. The return type is either nothing or a <code>Result&lt;A, E&gt;</code>. <code>Ok</code> opens the stream
+and gives the host <code>A</code>, such as the rate the device picked. <code>Err</code> answers with the error and leaves the stream as it
+was. Calling an open stream again opens it again, a new session, e.g. with another configuration.</p>
 <p><code>#[errors(..)]</code> above a stream function lists the variants of <code>E</code> opening it returns, as on methods (see
 <a href="../errors/#which-errors-a-method-returns">Errors</a>); a <code>stream!</code> has no result, so no list. <code>#[optional]</code> /
-<code>#[optional(group)]</code> lets a device leave a stream or sink out (see <a href="../optional_items/">Optional items</a>). Counted
-streams document their <strong>unit</strong> (byte, sample set, transaction), the doc comments above do so with <code>unit: ..</code>.</p>
+<code>#[optional(group)]</code> lets a device leave a stream or <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> out (see <a href="../optional_items/">Optional items</a>).
+<a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">Counted streams</a> document their <strong>unit</strong> (byte, sample set, transaction), the doc comments above do so with <code>unit: ..</code>.</p>
 <h2 id="device-side">Device side<a class="headerlink" href="#device-side" title="Permanent link">&para;</a></h2>
-<p><code>ww api scaffold &lt;api_crate&gt;</code> prints every handler and state field a server needs, with the right signatures for
-the <code>ww_codegen!</code> options (see <a href="../../reference/cli/api/"><code>ww api</code></a>). For a stream named <code>samples</code> they are:</p>
+<p><code>ww api scaffold &lt;api_crate&gt;</code> prints every <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> and state field a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> needs, with the right signatures for
+the <code>ww_codegen!</code> options (see <a href="../../reference/cli/api/"><code>ww api</code></a>). For a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> named <code>samples</code> they are:</p>
 <table>
 <thead>
 <tr>
@@ -14586,37 +14586,37 @@ the <code>ww_codegen!</code> options (see <a href="../../reference/cli/api/"><co
 <tbody>
 <tr>
 <td><code>fn samples(&amp;mut self, cx, args..) -&gt; RpcResult&lt;R&gt;</code></td>
-<td>✓</td>
-<td>✓</td>
-<td>✓</td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
 <td>the host opens the stream</td>
 </tr>
 <tr>
 <td><code>fn close_samples(&amp;mut self, cx)</code></td>
-<td>✓</td>
-<td>✓</td>
-<td>✓</td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
 <td>the host closes it</td>
 </tr>
 <tr>
 <td><code>fn sideband_samples(&amp;mut self, cx, sideband) -&gt; Option&lt;StreamSideband&gt;</code></td>
-<td>✓</td>
-<td></td>
-<td></td>
+<td>yes</td>
+<td>no</td>
+<td>no</td>
 <td>other sideband from the host, see <a href="../../nomicon/sideband/">Sideband</a></td>
 </tr>
 <tr>
 <td><code>fn stream_samples(&amp;mut self) -&gt; &amp;mut Counted</code> / <code>&amp;mut Reliable&lt;S&gt;</code></td>
-<td></td>
-<td>✓</td>
-<td>✓</td>
+<td>no</td>
+<td>yes</td>
+<td>yes</td>
 <td>whenever generated code needs the stream's state</td>
 </tr>
 <tr>
 <td><code>fn new_stream_session(&amp;mut self) -&gt; u32</code> (one per server)</td>
-<td></td>
-<td>✓</td>
-<td>✓</td>
+<td>no</td>
+<td>yes</td>
+<td>yes</td>
 <td>a host opens a counted or reliable stream</td>
 </tr>
 </tbody>
@@ -14624,13 +14624,13 @@ the <code>ww_codegen!</code> options (see <a href="../../reference/cli/api/"><co
 <p>All handlers get <code>cx: &amp;mut Context&lt;'_, impl EventOut, Medium&gt;</code> (<code>impl BlockingEventOut</code> for <code>use_async = false</code>);
 streams in <a href="#arrays-of-streams">arrays</a> get their index chain after it. The open handler answers right away:
 <code>Ready(..)</code> with the result, <code>Unimplemented</code> refuses it; a deferred answer is not supported for an open. How
-counted and reliable streams keep their state and send is in
+counted and <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable streams</a> keep their state and send is in
 <a href="../../advanced/lossless_device/">The device side</a>.</p>
 <h3 id="plain-streams">Plain streams<a class="headerlink" href="#plain-streams" title="Permanent link">&para;</a></h3>
-<p>The generated <code>stream_data_ser()</code> has, for every plain stream, <code>&lt;name&gt;_send(&amp;value, out)</code> (async),
-<code>&lt;name&gt;_send_blocking(&amp;value, out)</code>, and <code>&lt;name&gt;(&amp;value, scratch)</code> returning the serialized event. <code>out</code> is the <code>cx</code> of
-a handler, or <code>server.sink()</code> of the <code>ww_device</code> server anywhere in the event loop (in the snippets, <code>server</code> is the
-<code>ww_device</code> server and <code>state</code> the struct the API is implemented on):</p>
+<p>For every plain <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>, the generated <code>stream_data_ser()</code> has three functions: <code>&lt;name&gt;_send(&amp;value, out)</code> (async),
+<code>&lt;name&gt;_send_blocking(&amp;value, out)</code>, and <code>&lt;name&gt;(&amp;value, scratch)</code>, which returns the serialized <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>. <code>out</code> is the
+<code>cx</code> of a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>, or <code>server.sink()</code> of the <code>ww_device</code> <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> anywhere in the event loop. In the snippets,
+<code>server</code> is the <code>ww_device</code> server and <code>state</code> is the struct that implements the API:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">impl</span><span class="w"> </span><span class="nc">ServerState</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">button</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RpcResult</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">button_open</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
@@ -14650,9 +14650,9 @@ a handler, or <code>server.sink()</code> of the <code>ww_device</code> server an
 </span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Nothing stops the device from sending to a plain stream no host opened: the host drops events no handle waits for.
-Keeping track of whether a host listens is up to the open and close handlers.</p>
+The open and close handlers are where the device records whether a host listens.</p>
 <h2 id="host-side">Host side<a class="headerlink" href="#host-side" title="Permanent link">&para;</a></h2>
-<p>Generated clients have one function per stream. A stream function prepares the open; <code>.call().await</code> (or
+<p>Generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> have one function per <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>. A <a aria-describedby="vz-card-term-stream-function-8098e7" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-function-8098e7" href="/glossary/#term-stream-function">stream function</a> prepares the open; <code>.call().await</code> (or
 <code>.blocking_call()</code>) sends it and returns the stream handle, together with the function's result when it has one:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// stream!(button: ButtonEvent): a plain stream, Stream&lt;ButtonEvent&gt;</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">button</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">button</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
@@ -14662,64 +14662,64 @@ Keeping track of whether a host listens is up to the open and close handlers.</p
 </span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">actual</span><span class="p">,</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">samples</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">samples</span><span class="p">(</span><span class="n">config</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">??</span><span class="p">;</span>
 </span></code></pre></div>
 <p>Before <code>.call()</code>, the prepared open takes <code>.with_timeout(..)</code>, <code>.queue_bytes(..)</code> (how much the host queues before it
-drops, plain and counted streams), <code>.window(..)</code> and <code>.ack_mode(..)</code> (reliable streams). Only what the device sends
-after the open reaches the handle; events before it are not buffered.</p>
+drops, plain and <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted streams</a>), <code>.window(..)</code> and <code>.ack_mode(..)</code> (<a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable streams</a>). Only what the device sends
+after the open reaches the handle; <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> before it are not buffered.</p>
 <h3 id="plain-streams-streamt">Plain streams: <code>Stream&lt;T&gt;</code><a class="headerlink" href="#plain-streams-streamt" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>recv()</code> returns the next value, <code>recv_blocking()</code> and <code>try_recv()</code> (<code>None</code> when nothing is there yet) the same
-  without async. They skip <code>Connected</code> and fail on a sideband event or a disconnect.</li>
+  without async. They skip <code>Connected</code> and fail on a <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a> <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> or a disconnect.</li>
 <li><code>recv_any()</code> (<code>recv_any_blocking()</code>) returns every event: <code>TypedStreamEvent::Data(value)</code>, <code>Sideband(..)</code>,
   <code>Connected</code>, <code>Disconnected</code>, <code>Dropped { events, bytes }</code>.</li>
-<li>A byte stream (<code>Stream&lt;TailBytesOwned&gt;</code>) has <code>recv_all_bytes()</code>, collecting everything until the device sends
+<li>A byte <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> (<code>Stream&lt;TailBytesOwned&gt;</code>) has <code>recv_all_bytes()</code>, collecting everything until the device sends
   <code>Close</code>, with <code>_blocking</code> and <code>_timeout</code> variants.</li>
 <li><code>close()</code> closes the stream on the device. Dropping the handle doesn't.</li>
 </ul>
-<p>The host queues at most <code>ClientConfig::stream_queue_bytes</code> (4 MiB by default) of a stream's items when user code
-doesn't read; what comes beyond is dropped, counted in <code>dropped()</code> and reported once as <code>Dropped</code>.</p>
-<p>Counted and reliable streams return a <code>PositionedStream&lt;T&gt;</code> instead, with positions, gaps and resuming, see
+<p>When user code doesn't read, the host queues at most <code>ClientConfig::stream_queue_bytes</code> (4 MiB by default) of a
+stream's items. The host drops what comes beyond, counts it in <code>dropped()</code> and reports it once as <code>Dropped</code>.</p>
+<p>Counted and <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable streams</a> return a <code>PositionedStream&lt;T&gt;</code> instead, with positions, <a aria-describedby="vz-card-term-gap-d5ef7d" class="vz-ref vz-term" data-vz-card="vz-card-term-gap-d5ef7d" href="/glossary/#term-gap">gaps</a> and resuming, see
 <a href="../../advanced/lossless_host/">Reading on the host</a>.</p>
 <h2 id="sinks">Sinks<a class="headerlink" href="#sinks" title="Permanent link">&para;</a></h2>
-<p>A sink is written by the host, one value per write:</p>
+<p>A <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> is written by the host, one value per write:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// host</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">leds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">leds</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w">            </span><span class="c1">// Sink&lt;Vec&lt;LedState&gt;&gt;, `leds_blocking()` without async</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">leds</span><span class="p">.</span><span class="nf">send</span><span class="p">(</span><span class="fm">vec!</span><span class="p">[</span><span class="nc">LedState</span><span class="p">::</span><span class="nc">On</span><span class="p">,</span><span class="w"> </span><span class="nc">LedState</span><span class="p">::</span><span class="nc">Off</span><span class="p">]).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">tx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">uart_tx</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w">           </span><span class="c1">// Sink&lt;TailBytesOwned&gt;</span>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">tx</span><span class="p">.</span><span class="nf">send_bytes</span><span class="p">(</span><span class="s">b&quot;hello&quot;</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p><code>send()</code> / <code>send_blocking()</code> take a borrowed value, <code>send_owned()</code> an owned type (<code>FooOwned</code>), <code>send_bytes()</code> the
-bytes of a byte sink; <code>try_send()</code> (<code>try_send_owned()</code>, <code>try_send_bytes()</code>) returns <code>Ok(false)</code> instead of waiting,
-for GUIs and promise-style code.</p>
-<p>On the device, each write calls <code>write_&lt;name&gt;(cx, value)</code>; a byte sink gets the bytes as <code>&amp;TailBytes&lt;'_&gt;</code>, a byte sink
-with a <code>MaxLen</code> bound refuses a longer write before the handler sees it:</p>
+<p><code>send()</code> / <code>send_blocking()</code> take a <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> value, <code>send_owned()</code> an <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> type (<code>FooOwned</code>), and
+<code>send_bytes()</code> the bytes of a byte sink. <code>try_send()</code> (<code>try_send_owned()</code>, <code>try_send_bytes()</code>) returns <code>Ok(false)</code>
+instead of waiting, for GUIs and promise-style code.</p>
+<p>On the device, each write calls <code>write_&lt;name&gt;(cx, value)</code>, and a byte sink gets the bytes as <code>&amp;TailBytes&lt;'_&gt;</code>. A byte
+sink with a <code>MaxLen</code> bound refuses a longer write before the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> sees it:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">write_uart_tx</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">BlockingEventOut</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">TailBytes</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">tx_ring</span><span class="p">.</span><span class="nf">push_slice</span><span class="p">(</span><span class="n">data</span><span class="p">.</span><span class="mi">0</span><span class="p">).</span><span class="nf">is_err</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">tx_dropped</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="c1">// the device can&#39;t push back on a plain sink</span>
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A plain sink's writes are sent without a request id: the device sends nothing back, and the host doesn't wait. A
-plain sink needs no opening, <code>send()</code> works right away; <code>open()</code> and <code>close()</code> send the <code>Open</code> and <code>Close</code> sideband,
-which reach the device's <code>sideband_&lt;name&gt;</code> handler, for devices that want to know.</p>
-<p>A plain sink of <a href="../../advanced/totals/">running totals</a> (<code>sink!(motion: Totals&lt;Delta&gt;)</code>) loses no change on a lossy link: each
-write carries the sum of all changes so far, so the next write brings what a lost one had.</p>
+<p>A plain sink's writes are sent without a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> id: the device sends nothing back, and the host doesn't wait. A
+plain sink needs no opening, and <code>send()</code> works right away. <code>open()</code> and <code>close()</code> send the <code>Open</code> and <code>Close</code>
+<a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a>, which reach the device's <code>sideband_&lt;name&gt;</code> handler, for devices that want to know.</p>
+<p>A plain sink of <a href="../../advanced/totals/">running totals</a>, such as <code>sink!(motion: Totals&lt;Delta&gt;)</code>, loses no change on a
+lossy link. Each write carries the sum of all changes so far, so the next write brings what a lost one had.</p>
 <h2 id="flow-control">Flow control<a class="headerlink" href="#flow-control" title="Permanent link">&para;</a></h2>
 <p>What keeps a fast side from overrunning a slow one depends on the kind:</p>
 <ul>
-<li><strong>Plain streams</strong>: nothing. The device sends what it has, the host queues up to <code>stream_queue_bytes</code> per stream and
+<li><strong>Plain <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a></strong>: nothing. The device sends what it has, the host queues up to <code>stream_queue_bytes</code> per stream and
   drops beyond it.</li>
-<li><strong>Counted streams</strong>: nothing slows the device down either, but every loss, on the device, on the link or in the
-  host's queue, is reported with its size and place.</li>
-<li><strong>Reliable streams</strong>: the host grants the device a window of bytes in flight and acknowledges what it received; a
-  host that doesn't read stops granting, and the device keeps the data in its store (see
+<li><strong><a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">Counted streams</a></strong>: nothing slows the device down either. The host reports every loss with its size and place,
+  whether it happened on the device, on the link or in the host's queue.</li>
+<li><strong><a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">Reliable streams</a></strong>: the host grants the device a window of bytes in flight and acknowledges what it received.
+  A host that doesn't read stops granting, and the device keeps the data in its store (see
   <a href="../../nomicon/stream_acks/">Acknowledgements and resends</a>).</li>
-<li><strong>Plain sinks</strong>: the host's writes go through the client's bounded command queue (<code>ClientConfig::cmd_queue_size</code>),
-  so a program can't outrun its own link; nothing tells it whether the device keeps up. A device that can't has to drop,
-  or tell the host with its own sideband events.</li>
-<li><strong>Credit sinks</strong>: the device grants room in bytes and the host never sends more, see
+<li><strong>Plain <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a></strong>: the host's writes go through the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s bounded command queue
+  (<code>ClientConfig::cmd_queue_size</code>), so a program can't outrun its own link. Nothing tells it whether the device keeps
+  up. A device that can't has to drop, or tell the host with its own <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a> <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a>.</li>
+<li><strong><a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">Credit sinks</a></strong>: the device grants room in bytes and the host never sends more, see
   <a href="../../nomicon/sink_credit/">Credit sinks</a>.</li>
 </ul>
 <h2 id="arrays-of-streams">Arrays of streams<a class="headerlink" href="#arrays-of-streams" title="Permanent link">&para;</a></h2>
-<p>Streams and sinks can be <a href="../arrays/">arrays</a>, and sit in arrays of traits:</p>
+<p><a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">Streams</a> and <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a> can be <a href="../arrays/">arrays</a>, and sit in <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">arrays</a> of traits:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Board</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="cp">#[counted]</span>
@@ -14732,28 +14732,31 @@ write carries the sum of all changes so far, so the next write brings what a los
 </span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">    </span><span class="fm">stream!</span><span class="p">(</span><span class="n">event</span><span class="p">:</span><span class="w"> </span><span class="nc">PinEvent</span><span class="p">);</span>
 </span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Each index is its own stream: the host opens <code>device.adc(2).call()</code> or <code>device.port(0).event().call()</code>, and every
-device handler gets the index chain after <code>cx</code> (<code>index_chain: [ww_client_server::ResourceIndex; 1]</code>), as does <code>stream_adc(index_chain)</code>.
+<p>Each index is its own stream: the host opens <code>device.adc(2).call()</code> or <code>device.port(0).event().call()</code>. Every device
+<a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> gets the index chain after <code>cx</code> (<code>index_chain: [ww_client_server::ResourceIndex; 1]</code>), and so does
+<code>stream_adc(index_chain)</code>.
 <code>valid_indices_root_adc()</code> says which indices exist. On the device, send through the same chain:
 <code>stream_data_ser().adc_send(2, &amp;mut state.adc_streams[2], &amp;chunk, units, t, out)</code> for the array itself,
 <code>stream_data_ser().port(0).event_send(&amp;event, cx)</code> inside an array of traits.</p>
-<p>Reliable streams can't be in arrays yet: <code>poll_streams</code> refuses them with a compile error.</p>
+<p><a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">Reliable streams</a> can't be in arrays yet: <code>poll_streams</code> refuses them with a compile error.</p>
 <h2 id="properties-as-streams">Properties as streams<a class="headerlink" href="#properties-as-streams" title="Permanent link">&para;</a></h2>
-<p>An <code>ro</code> or <code>rw</code> property sends its changes as stream data on its own path:
+<p>An <code>ro</code> or <code>rw</code> property sends its changes as <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> data on its own path:
 <code>stream_data_ser().&lt;property&gt;_send(&amp;value, out)</code> on the device, <code>observe_&lt;property&gt;()</code> on the host, a plain
-<code>Stream&lt;T&gt;</code>. See <a href="../../advanced/observe_levels/">Observing properties</a>, superseded by <code>+observe</code> for properties that have it.</p>
+<code>Stream&lt;T&gt;</code>. See <a href="../../advanced/observe_levels/">Observing properties</a>, superseded by <code>+observe</code> for <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> that have it.</p>
 <h2 id="more-on-streams">More on streams<a class="headerlink" href="#more-on-streams" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../advanced/lossless/">Streams that lose nothing</a>: device state, producers, <code>PositionedStream</code>, resuming.</li>
-<li><a href="../../nomicon/stream_loss/">Where stream data gets lost</a>: what each medium loses and what a stream repairs.</li>
-<li><a href="../../nomicon/stream_timestamps/">Timestamps of stream events</a>: the device's time in each head.</li>
-<li><a href="../../nomicon/stream_stores/">Stream stores</a>: where a reliable stream keeps its data (RAM, <abbr title="Secure Digital card">SD</abbr> card, flash).</li>
-<li><a href="../../nomicon/sink_credit/">Credit sinks and sideband</a>: flow control into the device, the sideband channel.</li>
+<li><a href="../../nomicon/stream_loss/">Where stream data gets lost</a>: what each <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> loses and what a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> repairs.</li>
+<li><a href="../../nomicon/stream_timestamps/">Timestamps of stream events</a>: the device's time in each <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a>.</li>
+<li><a href="../../nomicon/stream_stores/">Stream stores</a>: where a <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> keeps its data (RAM, <abbr title="Secure Digital card">SD</abbr> card, flash).</li>
+<li><a href="../../nomicon/sink_credit/">Credit sinks and sideband</a>: flow control into the device, the <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a> channel.</li>
 <li><a href="../../advanced/totals/">Running totals</a>: pointer, scroll or jog dial changes over a lossy link, without resends.</li>
 <li><a href="../../nomicon/stream_open/">Stream protocol</a>: the bytes on the wire, acknowledgements, the <code>ww_stream</code> crate.</li>
 <li><a href="../../advanced/batched_streams/">Batching</a>: a plain, counted or reliable stream of a <code>series</code> type can opt into sending samples in
-  <code>Series</code> batches instead of one item per event.</li>
+  <code>Series</code> <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batches</a> instead of one item per <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>.</li>
 </ul>
+<p><a href="../../advanced/observe_levels/">Observing a whole level</a>, the next page, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> the fifty values of a motor controller, which change at three rates.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-serdes-be68e7" role="tooltip"><strong>serdes</strong>: The code that serializes and deserializes a type: what writes it into bytes and reads it back.</div><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-function-8098e7" role="tooltip"><strong>stream function</strong>: A trait <code>fn</code> with a <code>#[stream(..)]</code> attribute: a stream the host opens with arguments, which the device answers with a result.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-gap-d5ef7d" role="tooltip"><strong>gap</strong>: A run of positions of a counted or reliable stream that the host did not receive, with its cause: the device, the link, the store or the host.</div><div class="vz-card vz-card-term" id="vz-card-term-borrowed-981a7b" role="tooltip"><strong>borrowed</strong>: A type whose values point into the buffer they were read from, so reading copies nothing; its owned twin copies the data out.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-sideband-d35138" role="tooltip"><strong>sideband</strong>: A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div></div>
 
 
 
@@ -14846,7 +14849,7 @@ device handler gets the index chain after <code>cx</code> (<code>index_chain: [w
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

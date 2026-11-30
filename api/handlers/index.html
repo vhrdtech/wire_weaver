@@ -7085,7 +7085,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12446,7 +12446,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14342,7 +14342,7 @@
 
 
 <h1 id="sync-and-async-handlers">Sync and async handlers<a class="headerlink" href="#sync-and-async-handlers" title="Permanent link">&para;</a></h1>
-<p>A server generated with <code>use_async = true</code> expects every handler to be an <code>async fn</code>, and with <code>use_async = false</code> every handler to be a plain <code>fn</code>. Most handlers of a device never wait for anything: they read a field, set a pin or answer <code>Unimplemented</code>. An <code>async fn</code> costs flash even when it never awaits, because each call becomes a state of the dispatcher's future.</p>
+<p>A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> generated with <code>use_async = true</code> expects every handler to be an <code>async fn</code>, and with <code>use_async = false</code> every handler to be a plain <code>fn</code>. Most <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> of a device never wait for anything: they read a field, set a pin or answer <code>Unimplemented</code>. An <code>async fn</code> costs flash even when it never awaits, because each call becomes a state of the <a aria-describedby="vz-card-term-dispatcher-660001" class="vz-ref vz-term" data-vz-card="vz-card-term-dispatcher-660001" href="/glossary/#term-dispatcher">dispatcher</a>'s future.</p>
 <p>On the Portwright firmware (Cortex-M0+), about 115 of 130 handlers never await. Making them plain <code>fn</code>s saved 20.2 KiB of flash at <code>opt-level = "z"</code> (282 to 262 KiB) and 12.6 KiB at <code>opt-level = "3"</code>.</p>
 <p>The <code>handler_model</code> argument lists the exceptions, so an async server can have sync handlers (SRV-21):</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">mod</span><span class="w"> </span><span class="nn">api_impl</span><span class="w"> </span><span class="p">{</span>
@@ -14357,38 +14357,42 @@
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="p">);</span>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The <code>handler_model</code> of this server makes <code>add</code> and <code>status</code> plain <code>fn</code>s and every other handler an <code>async fn</code>. A real server lists the other way round: the few handlers that wait for something, flash writes, <abbr title="analog-to-digital converter">ADC</abbr> reads or a VBUS cycle, are <code>async</code> and <code>_=sync</code> takes the rest.</p>
+<p>The <code>handler_model</code> of this server makes <code>add</code> and <code>status</code> plain <code>fn</code>s and every other handler an <code>async fn</code>. A real server lists the other way round. It marks the few handlers that wait for something as <code>async</code>, and <code>_=sync</code> takes the rest. Flash writes, <abbr title="analog-to-digital converter">ADC</abbr> reads and a <abbr title="the USB bus supply voltage">VBUS</abbr> cycle are such waits.</p>
 <ul>
-<li>Each pattern is a regex matched against an item's whole dotted path in the API tree (<code>device.settings.vbus_mode</code>
-  for the <code>vbus_mode</code> property of the <code>settings</code> trait under <code>device</code>); the first one that matches decides. <code>.</code>
-  matches the dot between levels too, so <code>device.settings.*</code> takes everything under <code>device.settings</code>.</li>
+<li>Each pattern is a regex that must match an item's whole dotted path in the API tree. The <code>vbus_mode</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>
+  of the <code>settings</code> trait under <code>device</code> has the path <code>device.settings.vbus_mode</code>. The first pattern that matches
+  decides. <code>.</code> matches the dot between levels too, so <code>device.settings.*</code> takes everything under <code>device.settings</code>.</li>
 <li><code>_</code> is the default for the items no pattern matches. Without <code>_</code>, they follow <code>use_async</code>; without
   <code>handler_model</code>, every handler does, as before.</li>
-<li>Items are separated by <code>,</code> (a trailing one is fine), with any whitespace, newlines too, around each <code>pattern</code>,
-  <code>=</code> and keyword. A pattern can't contain <code>=</code> or whitespace or start with <code>,</code>; a mistake in the string is a
-  compile error naming its <code>line:column</code>. The same syntax holds for <code>method_model</code>, <code>property_model</code>,
-  <code>const_model</code> and <code>receiver_model</code>. A pattern that matches no method, property or stream is a
-  compile error (a typo, or an item that was renamed), and so is <code>async</code> in a server with <code>use_async = false</code>.</li>
+<li>A <code>,</code> separates the items, and a trailing one is fine. Any whitespace, newlines too, may surround each <code>pattern</code>,
+  <code>=</code> and keyword. A pattern can't contain <code>=</code> or whitespace or start with <code>,</code>. A mistake in the string is a compile
+  error that names its <code>line:column</code>.</li>
+<li><code>method_model</code>, <code>property_model</code>, <code>const_model</code> and <code>receiver_model</code> use the same syntax.</li>
+<li>A pattern that matches no <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, property or <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> is a compile error: a typo, or an item that was
+  renamed. So is <code>async</code> in a server with <code>use_async = false</code>.</li>
 </ul>
-<p>The model is per item: every handler of an item is the same kind. For a property that is its getter, setter and
-<code>changed_&lt;name&gt;</code>, for a stream its open handler, <code>close_&lt;name&gt;</code>, <code>sideband_&lt;name&gt;</code> and the <code>stream_&lt;name&gt;()</code> state
-accessor, for a sink <code>write_&lt;name&gt;</code> and <code>sideband_&lt;name&gt;</code>. <code>valid_indices_&lt;..&gt;</code> and <code>observe_state()</code> are always
-plain <code>fn</code>s.</p>
+<p>The model is per item: every handler of an item is the same kind.</p>
+<ul>
+<li>For a property, that is its getter, setter and <code>changed_&lt;name&gt;</code>.</li>
+<li>For a stream, that is its open handler, <code>close_&lt;name&gt;</code>, <code>sideband_&lt;name&gt;</code> and the <code>stream_&lt;name&gt;()</code> state accessor.</li>
+<li>For a <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>, that is <code>write_&lt;name&gt;</code> and <code>sideband_&lt;name&gt;</code>.</li>
+</ul>
+<p><code>valid_indices_&lt;..&gt;</code> and <code>observe_state()</code> are always plain <code>fn</code>s.</p>
 <h2 id="what-the-generated-server-does-with-it">What the generated server does with it<a class="headerlink" href="#what-the-generated-server-does-with-it" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The dispatcher calls a sync handler without <code>.await</code>, and <code>poll_properties</code> reads a sync getter without it.</li>
-<li>A trait level whose items are all sync, down to its leaves, gets a plain <code>fn</code> dispatcher (<code>process_&lt;level&gt;</code>),
-  called without <code>.await</code> from the level above. Some items await on their own whatever their handlers are: a reliable
-  stream (its store is async), a credit sink (it sends credit events), and the root level when it serves
-  introspection.</li>
-<li><code>process_request_bytes</code> and <code>poll_properties</code> stay <code>async fn</code> in an async server.</li>
+<li>The <a aria-describedby="vz-card-term-dispatcher-660001" class="vz-ref vz-term" data-vz-card="vz-card-term-dispatcher-660001" href="/glossary/#term-dispatcher">dispatcher</a> calls a sync <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> without <code>.await</code>, and <code>poll_properties</code> reads a sync getter without it.</li>
+<li>A <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a> whose items are all sync, down to its leaves, gets a plain <code>fn</code> dispatcher (<code>process_&lt;level&gt;</code>).
+  The level above calls it without <code>.await</code>.</li>
+<li>Some items await on their own, whatever their handlers are. A <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> awaits its async store, and a
+  <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a> awaits the credit <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> it sends. The root level awaits when it serves <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>.</li>
+<li><code>process_request_bytes</code> and <code>poll_properties</code> stay <code>async fn</code> in an async <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>.</li>
 </ul>
 <p>A sync handler in an async server still gets <code>cx: &amp;mut Context&lt;'_, impl EventOut, ..&gt;</code>, but can't await a send on
-it: a handler that sends events (a deferred answer right away, a stream item) stays <code>async</code>.</p>
+it. A handler that sends events, such as a deferred answer right away or a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item, stays <code>async</code>.</p>
 <h2 id="a-handler-written-the-other-way">A handler written the other way<a class="headerlink" href="#a-handler-written-the-other-way" title="Permanent link">&para;</a></h2>
-<p>Every call goes through <code>wire_weaver::handler::sync(..)</code> or <code>wire_weaver::handler::r#async(..)</code>, which compile to
-nothing but check the kind: a handler written as <code>async fn</code> where the model says sync is a compile error, not a
-future that is dropped without running, and the other way round.</p>
+<p>Every call goes through <code>wire_weaver::handler::sync(..)</code> or <code>wire_weaver::handler::r#async(..)</code>. They compile to
+nothing but check the kind. A <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> written as <code>async fn</code> where the model says sync is a compile error, not a
+future that is dropped without running. The same holds the other way round.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>error[E0277]: this handler is `async fn`, but `handler_model` (or `use_async = false`) makes it a plain `fn`
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    = note: make the handler a plain `fn`, or list it as `async` in `ww_codegen!(.., handler_model = &quot;..&quot;)`
 </span></code></pre></div>
@@ -14396,10 +14400,11 @@ future that is dropped without running, and the other way round.</p>
 it is.</p>
 <h2 id="scaffolding">Scaffolding<a class="headerlink" href="#scaffolding" title="Permanent link">&para;</a></h2>
 <p><code>ww api scaffold &lt;api_crate&gt; --use-async --handler-model "&lt;model&gt;"</code> writes <code>async fn</code> or <code>fn</code> per item to match, and
-passes the model on to the <code>ww_codegen!</code> call it prints. To change an existing server, set <code>handler_model</code>, then let
-the compiler list the handlers that are now the wrong kind.</p>
+passes the model on to the <code>ww_codegen!</code> call it prints. To change an existing <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>, set <code>handler_model</code>, then let
+the compiler list the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> that are now the wrong kind.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
-<p><a href="../shared_handlers/">Shared and exclusive handlers</a> lets a host server run several requests of a connection side by side.</p>
+<p><a href="../shared_handlers/">Shared and exclusive handlers</a> lets a host <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> run several <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> of a <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> side by side.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-dispatcher-660001" role="tooltip"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div></div>
 
 
 
@@ -14492,7 +14497,7 @@ the compiler list the handlers that are now the wrong kind.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

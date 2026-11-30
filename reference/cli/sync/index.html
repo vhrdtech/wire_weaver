@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12397,7 +12397,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14273,15 +14273,15 @@
 
 <h1 id="ww-sync"><code>ww sync</code><a class="headerlink" href="#ww-sync" title="Permanent link">&para;</a></h1>
 <p><code>ww sync</code> keeps the clocks of several devices on the host's <abbr title="Coordinated Universal Time">UTC</abbr> at once, with <code>wire_weaver_client::clock_sync</code>. It
-reads the <code>ww_timebase::Clock::now()</code> of each device a few times a second, fits the readings against the monotonic clock
-of the host (offset and rate, from the readings with the shortest round trips) and steers the device with
-<code>Clock::steer</code>, ten times a second while the device is acquiring and once a second once it says locked. <a href="../../../std_library/ww_timebase/#host-sync-std-49">Host
+reads the <code>ww_timebase::Clock::now()</code> of each device a few times a second. It fits the readings against the monotonic
+clock of the host, offset and rate, from the readings with the shortest round trips. Then it steers the device with
+<code>Clock::steer</code>: ten times a second while the device is acquiring, and once a second once it says locked. <a href="../../../std_library/ww_timebase/#host-sync-std-49">Host
 sync</a> and its <a href="../../../std_library/ww_timebase/#states">states</a>
-explain the method.</p>
+explain how this works.</p>
 <p>The command works with any device that serves <code>Clock</code> with the <code>host_sync</code> group anywhere in its API. A device locked to
 a sync line only takes note of the host (source <code>line</code>). Devices with a shared clock align their animations to <abbr title="Coordinated Universal Time">UTC</abbr>, so
 they run in phase (<a href="../../../std_library/ww_indication/#animations-in-phase-std-50"><code>ww_indication</code></a>). With the commands
-of the standard library linked into <code>ww</code>, <code>--mode all-off</code>, <code>only-essential</code> or <code>normal</code> also writes the indication
+of the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> linked into <code>ww</code>, <code>--mode all-off</code>, <code>only-essential</code> or <code>normal</code> also writes the indication
 mode of the devices.</p>
 <h2 id="what-it-shows">What it shows<a class="headerlink" href="#what-it-shows" title="Permanent link">&para;</a></h2>
 <p>The output looks like this; the values are for illustration, not a measurement:</p>
@@ -14334,30 +14334,34 @@ mode of the devices.</p>
 </tbody>
 </table>
 <p>A device has converged once it says <code>locked</code> and its residual is within <code>--within-us</code>. All devices have converged once
-every device that serves a clock has. A check whose half round trip is beyond <code>--within-us</code>, such as a hiccup of USB,
-cannot tell either way and changes nothing. The phase is the spread of the residuals: anything that the devices start on
-<abbr title="Coordinated Universal Time">UTC</abbr> multiples of a period (an animation, a sample, a frame) is apart by the difference of their residuals.</p>
-<p>On a terminal, this one view is all there is, from the start, redrawn every second: who steers the devices, the table,
-how far they have converged (<code>2 of 3 within 2.00 ms, waiting for Portwright A1B2C3</code> until all are within, then since
-when) and the spread of the phase. Into a pipe, the command prints lines instead, without colour: who steers, a line
-each time a device converges or falls out and when all of them are within, and the table once at the end:</p>
+every device that serves a clock has. A check whose half round trip is beyond <code>--within-us</code> cannot tell either way and
+changes nothing; a hiccup of USB causes such a check.</p>
+<p>The phase is the spread of the residuals. The devices may start
+something on <abbr title="Coordinated Universal Time">UTC</abbr> multiples of a period: an animation, a sample, a frame. Those starts are apart by the difference of
+their residuals.</p>
+<p>On a terminal, this one view is all there is, from the start, redrawn every second. It shows who steers the devices,
+the table, how far they have converged, and the spread of the phase. The progress line reads <code>2 of 3 within 2.00 ms,
+waiting for Portwright A1B2C3</code> until all are within, and then since when.</p>
+<p>Into a pipe, the command prints lines instead, without colour. It prints who steers and a line each time a device
+converges or falls out. It prints a line when all of them are within, and the table once at the end:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gi">✓</span> B135 USB-FDCAN <span class="m">3445</span> converged after <span class="m">1.2</span> s: locked, residual <span class="m">-31</span> µs (within <span class="m">2.00</span> ms)
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="gi">✓</span> all <span class="m">3</span> within <span class="m">2.00</span> ms after <span class="m">6.3</span> s, phase <span class="m">704</span> µs apart (±<span class="m">700</span> µs)
 </span></code></pre></div>
 <h2 id="stopping-and-the-hub">Stopping, and the hub<a class="headerlink" href="#stopping-and-the-hub" title="Permanent link">&para;</a></h2>
-<p>The command runs until <code>q</code>, Ctrl+C or <code>--duration</code>, and the last view stays on the screen. Without a hub, nothing
-steers the devices after that: they go on in holdover from their last steer point, and <code>ww sync</code> says so when it starts
+<p>The command runs until <code>q</code>, Ctrl+C or <code>--duration</code>, and the last view stays on the screen. Without a <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>, nothing
+steers the devices after that. They go on in holdover from their last steer point, and <code>ww sync</code> says so when it starts
 and when it stops.</p>
 <p>With a <a href="../../../advanced/hub_clock_sync/">ww hub</a> running, the hub is the steerer. <code>ww sync</code> opens each device through
-the hub, which then steers it, shows the steering of the hub from its <code>sync().stats()</code> stream, and never steers itself,
-so a PC never has a second steerer. <code>--poll-ms</code> and <code>--steer-ms</code> are then the pace of the hub. After Ctrl+C, the hub
-keeps steering the devices for its sync linger of 30 minutes. Without a hub, or with <code>WW_HUB=off</code>, <code>ww sync</code> steers
-directly. Either way, it starts from the <a href="../../../std_library/ww_timebase/#the-rate-cache">rate cache</a>, so a device that
-this PC has seen before is steered after its first reading.</p>
-<p>Every other <code>ww</code> command that holds a device directly steers it too while it runs, as the connection of any program does
-(<a href="../../../std_library/ww_timebase/#steering-in-every-direct-connection">steering in every direct connection</a>);
+the hub, which then steers it. <code>ww sync</code> shows the steering of the hub from its <code>sync().stats()</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> and never
+steers by itself, so a PC never has a second steerer. <code>--poll-ms</code> and <code>--steer-ms</code> are then the pace of the hub. After
+Ctrl+C, the hub keeps steering the devices for its sync linger of 30 minutes.</p>
+<p>Without a hub, or with <code>WW_HUB=off</code>, <code>ww sync</code> steers directly. Either way, it starts from the
+<a href="../../../std_library/ww_timebase/#the-rate-cache">rate cache</a>. It steers a device that this PC has seen before right
+after the first reading.</p>
+<p>Every other <code>ww</code> command that holds a device directly also steers it while it runs. The <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> of any program
+does the same (<a href="../../../std_library/ww_timebase/#steering-in-every-direct-connection">steering in every direct connection</a>).
 <code>WW_CLOCK_SYNC=off</code> leaves the clock alone. <code>ww sync</code> is for watching this and for keeping devices steered.</p>
-<p>The device selection flags, such as <code>--product</code> and <code>--api</code>, narrow the devices that the arguments are matched against.</p>
+<p>The <a aria-describedby="vz-card-term-device-selection-657ec0" class="vz-ref vz-term" data-vz-card="vz-card-term-device-selection-657ec0" href="/glossary/#term-device-selection">device selection</a> flags, such as <code>--product</code> and <code>--api</code>, narrow the devices that the arguments name.</p>
 <div class="language-text highlight"><span class="filename">ww sync --help</span><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Keep several devices&#39; clocks on the host&#39;s UTC and show how well they follow (TOOL-16)
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>Works with any device serving ww_timebase::Clock with host sync, anywhere in its API: each device&#39;s clock is
@@ -14410,6 +14414,7 @@ this PC has seen before is steered after its first reading.</p>
 </span><span id="__span-2-50"><a id="__codelineno-2-50" name="__codelineno-2-50" href="#__codelineno-2-50"></a>--config, --no-config
 </span><span id="__span-2-51"><a id="__codelineno-2-51" name="__codelineno-2-51" href="#__codelineno-2-51"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-device-selection-657ec0" role="tooltip"><strong>device selection</strong>: The settings that name the device <code>ww</code> connects to, from its flags, the environment and a project's <code>ww.toml</code>.</div></div>
 
 
 
@@ -14502,7 +14507,7 @@ this PC has seen before is steered after its first reading.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

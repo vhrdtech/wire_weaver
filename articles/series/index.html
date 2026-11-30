@@ -6967,7 +6967,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12316,7 +12316,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14158,7 +14158,7 @@
   <a href="#the-bit-writer-and-reader-a-word-at-a-time" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The bit writer and reader, a word at a time
+        Writing and reading a word at a time
       </span>
     </span>
   </a>
@@ -14391,7 +14391,7 @@
   <a href="#the-bit-writer-and-reader-a-word-at-a-time" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The bit writer and reader, a word at a time
+        Writing and reading a word at a time
       </span>
     </span>
   </a>
@@ -14493,12 +14493,13 @@ fast signals. How to use it, and how it was measured, have pages of their own:</
 from the layout.</p>
 <h2 id="values-over-time">Values over time<a class="headerlink" href="#values-over-time" title="Permanent link">&para;</a></h2>
 <p>Most of what a device sends is a sequence of values over time: currents, voltages, temperatures, counters, encoder
-positions and timestamps. Consecutive values are close to each other, a timestamp grows by the same step every time,
-and the unit or range of a reading almost never changes. A <code>Vec&lt;T&gt;</code> knows none of this and writes every item in full.</p>
-<p><code>Series&lt;'i, T&gt;</code> is a list of <code>T</code> that does know. It writes the list column by column instead of item by item: all the
-timestamps, then all the units, then all the values, each column compressed with the code that fits it best. A
-timestamp that ticks at a fixed rate can cost nothing per item. A unit that does not change costs about 5 bits for the
-whole batch, and a slowly moving reading costs a few bits per item instead of 4 bytes.</p>
+positions and timestamps. Consecutive values are close to each other, and a timestamp grows by the same step every
+time. The unit or range of a reading almost never changes. A <code>Vec&lt;T&gt;</code> knows none of this and writes every item in
+full. <code>Series&lt;'i, T&gt;</code> is a list of <code>T</code> that does know.</p>
+<p>It writes the list column by column instead of item by item: all the
+timestamps, then all the units, then all the values. Each column gets the code that fits it best. A timestamp that
+ticks at a steady rate can cost nothing per item. A unit that does not change costs about 5 bits for the whole
+batch. A slowly moving reading costs a few bits per item instead of 4 bytes.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 822 104" width="822" height="104" role="img" xmlns="http://www.w3.org/2000/svg">
   <title>Five readings as a Series</title>
@@ -14580,15 +14581,15 @@ whole batch, and a slowly moving reading costs a few bits per item instead of 4 
 <figcaption>Five readings as a series: the first value, then steps from the one before.</figcaption>
 </figure>
 
-<p>It is still <code>shrink_wrap</code>. It reads without copying, runs on a device without the standard library or an allocator, and
-evolves the way <code>T</code> does: an older reader skips a field that you append to <code>T</code> later.</p>
+<p>It is still <code>shrink_wrap</code>. It reads without copying and runs on a <code>no_std</code> device without an allocator. It evolves the
+way <code>T</code> does: an older reader skips a field that you append to <code>T</code> later.</p>
 <h2 id="one-line">One line<a class="headerlink" href="#one-line" title="Permanent link">&para;</a></h2>
-<p>You use a <code>Series</code> where you would use a list: as a method argument or return value, a property, a stream item or a
-field of another struct. <code>ww_si</code> quantities and <code>Timed&lt;T&gt;</code> can be items, and your own types can be once their derive
-says <code>series</code>. <a href="../../serdes/series/#a-list-of-numbers"><code>Series&lt;T&gt;</code></a> shows the code.</p>
+<p>You use a <code>Series</code> where you would use a list. It can be a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> argument or return value, a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, a
+<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item or a field of another struct. <code>ww_si</code> quantities and <code>Timed&lt;T&gt;</code> can be items, and your own types can
+be once their derive says <code>series</code>. <a href="../../serdes/series/#a-list-of-numbers"><code>Series&lt;T&gt;</code></a> shows the code.</p>
 <h2 id="what-it-saves">What it saves<a class="headerlink" href="#what-it-saves" title="Permanent link">&para;</a></h2>
-<p>Take the 32 currents from the top of the page: a motor's phase current in milliamps as an <code>I32</code>, around 5 A on a slow
-sine with a few milliamps of noise, one sample every 40 µs.</p>
+<p>Take the 32 currents from the top of the page: a motor's phase current in milliamps as an <code>I32</code>, one sample every
+40 µs. The current is around 5 A on a slow sine with a few milliamps of noise.</p>
 <table>
 <thead>
 <tr>
@@ -14651,22 +14652,23 @@ item costs one byte more than in a list, because the column headers are paid onc
 most of the gain is there by 32 items per batch. That is why 32 is the default batch size.</p>
 <h2 id="integers-with-a-prefix-not-floats">Integers with a prefix, not floats<a class="headerlink" href="#integers-with-a-prefix-not-floats" title="Permanent link">&para;</a></h2>
 <p>One piece of advice comes out of every measurement: store integers with a prefix. A steady <code>f32</code> voltage of 100 values
-takes 136 B, while the same signal in millivolts as a <code>U16</code> takes 45 B; with noise it is 277 B against 82 B. The
+takes 136 B, while the same signal in millivolts as a <code>U16</code> takes 45 B. With noise it is 277 B against 82 B. The
 prefix sets the resolution, and noise below the resolution costs nothing. An <code>f32</code> pays for every mantissa bit that
 the noise of the converter touches.</p>
-<p>That is what a <a href="../../std_library/ww_si/"><code>ww_si</code></a> quantity is: an SI prefix and a number, usually an integer. A
+<p>That is what a <a href="../../std_library/ww_si/"><code>ww_si</code></a> quantity is: an <abbr title="International System of Units">SI</abbr> prefix and a number, usually an integer. A
 firmware typically enables the <code>I32</code>, <code>U32</code> and <code>F32</code> number types.
 <code>Ampere::milli(4980)</code> is 4 980 mA, and the unit itself takes no bits. In a <code>Series</code> the prefix and the number type
-are runs that cost a few bits per batch while they do not change, and the integer column carries only the changes.</p>
+are runs that cost a few bits per batch while they do not change. The integer column carries only the changes.</p>
 <h2 id="batching-a-live-signal">Batching a live signal<a class="headerlink" href="#batching-a-live-signal" title="Permanent link">&para;</a></h2>
-<p>You rarely build a <code>Series</code> by hand for a live signal. A stream marked <code>batched</code> collects items on the device: you
-push them wherever they appear, an interrupt included, and the push takes no lock. The host still receives items one
-by one, each with its own time, or a whole batch when it prefers. The API names no batch size. The device owns it, and
-the host picks only how long a batch may wait. See <a href="../../advanced/batched_streams/">Batching streams</a>.</p>
-<p>Observing a property sends its current value at the rate a host asks for, so a value that changes faster, such as a
-current sampled in a 25 kHz control loop, loses everything in between. A property marked <code>+batched</code> can send every
-sample instead. A host may observe just a part of a level, and only those properties are encoded and sent. See
-<a href="../../advanced/every_sample/">Every sample</a>.</p>
+<p>You rarely build a <code>Series</code> by hand for a live signal. A <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> marked <code>batched</code> collects items on the device:
+you push them wherever they appear, an interrupt included, and the push takes no lock. The host still receives items
+one by one, each with its own time, or a whole batch when it prefers.</p>
+<p>The API names no batch size. The device owns it, and the host picks only how long a batch may wait. See <a href="../../advanced/batched_streams/">Batching
+streams</a>.</p>
+<p><a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">Observing</a> a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> sends its current value at the rate a host asks for. A value that changes
+faster, such as a current sampled in a 25 kHz control loop, loses everything in between. A property marked <code>+batched</code>
+can send every sample instead. A host may observe just a part of a level, and only those properties are encoded and
+sent. See <a href="../../advanced/every_sample/">Every sample</a>.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 740 250" width="740" height="250" role="img" aria-label="Every sample of the speed, taken once a millisecond, in the top lane, and the updates that carried them in the bottom lane. The samples of 20 ms go out together in one update, so the host receives one update for about twenty samples." xmlns="http://www.w3.org/2000/svg">
 <text x="20.0" y="74.0" text-anchor="start" class="strong">Samples taken</text>
@@ -14754,30 +14756,30 @@ sample instead. A host may observe just a part of a level, and only those proper
 <figcaption>Samples of the speed taken once a millisecond, and the three updates that carried them: each update holds the samples of about 20 ms.</figcaption>
 </figure>
 
-<p>On the <a href="../../examples/motor_demo/">motor demo</a>, observing every sample of the field-oriented control level is
-4.6 times smaller batched than one update per sample, 812 kB/s against 3.73 MB/s. The
+<p>Batched, observing every sample of the <a href="../../examples/motor_demo/">motor demo</a>'s <code>foc</code> level takes 812 kB/s
+instead of 3.73 <abbr title="megabyte">MB</abbr>/s, 4.6 times less. The
 <a href="../../advanced/batching_inside/#the-motor-demo-measured">measured table</a> has both rate tiers. The other side of the
 coin: unbatched, a quantity is a little bigger than a bare <code>f32</code>, since it carries its prefix and number type. The
 demo's <code>foc</code> level observed every millisecond went from 96 to 117 kB/s when it moved to quantities. Quantities pay off
 inside a <code>Series</code>, where a value costs its change from the previous one, not its width.</p>
 <h2 id="smallest-or-fixed-codecs">Smallest or fixed codecs<a class="headerlink" href="#smallest-or-fixed-codecs" title="Permanent link">&para;</a></h2>
 <p>Each numeric column is written with a predictor (raw, delta or delta of delta) and a coder. The writer either tries
-every combination and keeps the smallest, which is the default on a PC, or uses one codec that is fixed at compile
-time. The second links only that codec and costs about a third of the CPU, for 1.2 to 1.7 times the bytes. The wire
-format is the same either way, since the column headers say what was used.
+every combination and keeps the smallest, the default on a PC, or uses one codec chosen at compile time. The second
+links only that codec and costs about a third of the CPU, for 1.2 to 1.7 times the bytes. The <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> is the
+same either way, since the column headers say what was used.
 <a href="../../serdes/series_cost/#choosing-the-codecs">What a series costs</a> has the table, and the Nomicon
 <a href="../../nomicon/series_bits_and_cycles/#two-more-codec-measurements">two more measurements</a>.</p>
 <h2 id="quantities-autoranging-and-restarts">Quantities, autoranging and restarts<a class="headerlink" href="#quantities-autoranging-and-restarts" title="Permanent link">&para;</a></h2>
 <p>A quantity has three columns: the prefix, the number type and the number itself. The first two are runs, written once
-and then only where they change. Measured on the motor demo, the prefix and type runs of a quantity and its timestamp
-cost 3 B per series per update, 5 % of the bytes at 32 items. That is not worth a wire form with a fixed prefix,
-which would give up autoranging.</p>
+and then only where they change. On the motor demo, the prefix and type runs of a quantity and its timestamp cost
+3 B per series per update. That is 5 % of the bytes at 32 items. Such a small share does not justify a wire form whose
+prefix is set in the type, which would give up autoranging.</p>
 <p>A device may change a prefix on the fly: microamps while a current is small, milliamps once it grows. A numeric column
-then restarts with a full value, so 480 µA followed by 120 mA is not written as a meaningless delta of -360 across
+then restarts with a full value. So 480 µA followed by 120 mA is not written as a meaningless delta of -360 across
 two units. A switch costs about 6 B, worked out from the layout.</p>
-<p>What that means in practice was measured on the motor demo's simulated <code>foc</code> level of 21 values at 25 kHz, 7 of
-them currents, with the currents stored three ways. The setup was an early prototype of batched observing, with a time
-column per property.</p>
+<p>The motor demo's simulated <code>foc</code> level shows what that means in practice. It has 21 values at 25 kHz, 7 of them
+currents, and the table stores the currents three ways. The setup was an early prototype of batched
+<a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a>, with a time column per <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>.</p>
 <table>
 <thead>
 <tr>
@@ -14804,40 +14806,48 @@ column per property.</p>
 </tr>
 </tbody>
 </table>
-<p>Autoranging switched 528 times a second and still came out 12.3 kB/s below a fixed microamp range, because the
-switches pay for themselves through the coarser range above 1 A. It costs about what fixed microamps cost, because 91
+<p>Autoranging switched 528 times a second and still came out 12.3 kB/s below a fixed microamp range. The switches pay
+for themselves through the coarser range above 1 A. It costs about what fixed microamps cost, because 91
 to 100 % of the current samples were below 1 A and went at microamp resolution. Resolution decides the bytes, not
 switching: pick the prefix for the resolution you need, and let the device range freely where its measurement does.</p>
 <h2 id="compared-with-alp">Compared with <abbr title="Adaptive Lossless floating-Point compression">ALP</abbr><a class="headerlink" href="#compared-with-alp" title="Permanent link">&para;</a></h2>
 <p><abbr title="Adaptive Lossless floating-Point compression">ALP</abbr> (Afroozeh, Kuffó, Boncz: <a href="https://doi.org/10.1145/3626717"><em><abbr title="Adaptive Lossless floating-Point compression">ALP</abbr>: Adaptive Lossless floating-Point Compression</em></a>,
-SIGMOD 2024) is the state of the art for compressing doubles in analytical databases. It turns doubles that started
-out as decimals into integers. For each vector of 1 024 values it finds an exponent <code>e</code> and a factor <code>f</code>, by sampling
-first per row group and then per vector, so that <code>round(n × 10^e × 10^-f)</code> decodes back to exactly <code>n</code>. Values that
-do not round-trip are stored as exceptions of 64 bits with a 16-bit position each. The integers are bit packed with a
-frame of reference, and doubles that are not decimals go to a second scheme, <abbr title="Adaptive Lossless floating-Point compression">ALP</abbr><sub>rd</sub>, which compresses their
-front bits.</p>
+<abbr title="Special Interest Group on Management of Data, a database conference of the ACM">SIGMOD</abbr> 2024) is the state of the art for compressing doubles in analytical databases. It turns doubles that started
+out as decimals into integers.</p>
+<p>For each vector of 1 024 values, <abbr title="Adaptive Lossless floating-Point compression">ALP</abbr> finds an exponent <code>e</code> and a factor <code>f</code> so that <code>round(n × 10^e × 10^-f)</code> decodes
+back to exactly <code>n</code>. It samples first per row group and then per vector to find them. Values that do not round-trip
+are stored as exceptions of 64 bits with a 16-bit position each. The integers are bit packed with a frame of
+reference. Doubles that are not decimals go to a second scheme, <abbr title="Adaptive Lossless floating-Point compression">ALP</abbr><sub>rd</sub>, which compresses their front bits.</p>
 <p>A <code>ww_si</code> quantity does <abbr title="Adaptive Lossless floating-Point compression">ALP</abbr>'s first step at the producer. The device already holds an integer, such as an <abbr title="analog-to-digital converter">ADC</abbr> count
-scaled to milliamps or a time in microseconds, and the SI prefix is the decimal exponent, in steps of 1 000 (with
-deci, centi, deca and hecto around the unit). So there is no search and there are no exceptions, it is lossless by
-construction, and the exponent may change per sample, where <abbr title="Adaptive Lossless floating-Point compression">ALP</abbr> keeps one per vector. <abbr title="Adaptive Lossless floating-Point compression">ALP</abbr> has one thing beyond that: a
-scale chosen from the data per block, at any power of ten. The planned common factor column mode would add it, and the
-predictor code <code>11</code> is kept free for that.</p>
+scaled to milliamps or a time in microseconds. The <abbr title="International System of Units">SI</abbr> prefix is the decimal exponent, in steps of 1 000, with deci,
+centi, deca and hecto around the unit. So there is no search and there are no exceptions, and the result is lossless
+by construction. The exponent may also change per sample, where <abbr title="Adaptive Lossless floating-Point compression">ALP</abbr> keeps one per vector.</p>
+<p><abbr title="Adaptive Lossless floating-Point compression">ALP</abbr> has one thing beyond that: a scale chosen from the data per block, at any power of ten. The planned common factor
+column mode would add it, and the predictor code <code>11</code> is kept free for that.</p>
 <h2 id="collecting-a-batch">Collecting a batch<a class="headerlink" href="#collecting-a-batch" title="Permanent link">&para;</a></h2>
 <p>A device collects items in a store that holds one array per leaf field, without padding. A <code>Timed&lt;Ampere&gt;</code> takes 12
-bytes per item there, against 24 in an array of <code>Timed&lt;Ampere&gt;</code>. A batched stream holds two such stores: the producer
+bytes per item there, against 24 in an array of <code>Timed&lt;Ampere&gt;</code>.</p>
+<p>A batched <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> holds two such stores: the producer
 fills one while the event loop encodes the other, and one atomic word swaps them. If the spare store is still being
 encoded when the next batch seals, that batch is lost and counted. The producer never blocks.
 <a href="../../advanced/batching_inside/#two-stores-and-a-seal">The store</a> has the details.</p>
-<p>A batch is sealed when it is full, when one more item could pass the event's byte budget, when it gets as old as the
-host allows, or when the code flushes it. The worst case of a series, every column at its longest code, is far from
-real data: the 32 currents above take 34 B against a bound of 1 272 B. So the batcher starts from the bound, then
-seals by the measured bytes per item of the last batch, with a margin that aims at 80 % of the budget. A batch that
+<p>A batch is sealed when one of four things happens:</p>
+<ul>
+<li>it is full;</li>
+<li>one more item could pass the <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event's</a> byte budget;</li>
+<li>it gets as old as the host allows;</li>
+<li>the code flushes it.</li>
+</ul>
+<p>The worst case of a series, every column at its longest code, is far from real data. The 32 currents above take
+34 B against a bound of 1 272 B. So the batcher starts from the bound. Then it seals by the measured bytes per item of
+the last batch, with a margin that aims at 80 % of the budget. A batch that
 still turns out too big is split, so nothing is lost or sent twice.</p>
-<p>The batched properties of an observe level are sampled together, so they share their times. A level batch is one
-series per observed property and one series of times. With that, the motor demo's <code>control</code> level went from 238
-updates a second, sealed out of step property by property, to 48. With the smallest codec, which already wrote each
-regular clock almost for free, it still saved 17 % of the <code>foc</code> bytes and 26 % of the <code>control</code> bytes. A property that
-needs sample times of its own belongs in a level of its own; levels are the rate tiers.</p>
+<p>The <a aria-describedby="vz-card-term-batched-property-ee09cf" class="vz-ref vz-term" data-vz-card="vz-card-term-batched-property-ee09cf" href="/glossary/#term-batched-property">batched properties</a> of an observe level are sampled together, so they share their times. A
+level batch is one series per <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> and one series of times. With that, the motor demo's
+<code>control</code> level went from 238 updates a second, sealed out of step property by property, to 48. With the smallest
+codec, which already wrote each regular clock almost for free, it still saved 17 % of the <code>foc</code> bytes and 26 % of the
+<code>control</code> bytes. A property that needs sample times of its own belongs in a level of its own; levels are the rate
+tiers.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 740 360" width="740" height="360" role="img" aria-label="Updates of the motor demo's three observed levels over 40 ms of device time, one lane per level. The foc level sends an update every millisecond, the control level every 10 ms, and the telemetry level every 20 ms. Each bar is one update, as high as its bytes." xmlns="http://www.w3.org/2000/svg">
 <text x="20.0" y="90.0" text-anchor="start" class="strong">foc</text>
@@ -14912,51 +14922,54 @@ needs sample times of its own belongs in a level of its own; levels are the rate
 </figure>
 
 <h2 id="a-few-properties-of-a-level">A few properties of a level<a class="headerlink" href="#a-few-properties-of-a-level" title="Permanent link">&para;</a></h2>
-<p>Observing only some properties of a level is the usual case: a host asks for three currents and leaves the other 18
-values alone. The encoding and the bytes follow what is observed, 4 times fewer cycles and 5 times fewer bytes for 3
-of the 21 values. The capture does not: the interrupt takes a whole row, whether a host watches 3 values or 21. To
-make unobserved values free, put the ones that are rarely watched in a level of their own, or skip computing them when
-nobody samples the level. The <a href="../../nomicon/series_bits_and_cycles/#a-few-properties-of-a-level">table</a> has the
-cycles.</p>
+<p><a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">Observing</a> only some <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> of a level is the usual case. A host asks for three currents
+and leaves the other 18 values alone. The encoding follows what is observed: 3 of the 21 values take 4 times fewer
+cycles and 5 times fewer bytes (<a href="../../nomicon/series_bits_and_cycles/#a-few-properties-of-a-level">table</a>). The
+capture does not: the interrupt takes a whole row, whether a host watches 3 values or 21. To make unobserved values
+free, put the rarely watched ones in a level of their own, or skip them while nobody samples the level.</p>
 <h2 id="without-generated-code">Without generated code<a class="headerlink" href="#without-generated-code" title="Permanent link">&para;</a></h2>
-<p>A <code>Series</code> in an API is part of its introspection data, so tools that only have that read and write it too. <code>ww stream
-PATH --batches</code> prints whole batches and <code>ww observe PATH --samples MS</code> one line per sample. The dynamic client decodes
-items or columns, and it writes a series from a dynamic value with the same bytes as the generated code. Python shows a
-<code>Series&lt;T&gt;</code> as a list and as numpy columns (<a href="../../advanced/python_observing/">Python: observing</a>,
-<a href="../../serdes/series/#reading-it-without-the-type">reading a series without the type</a>).</p>
+<p>A <code>Series</code> in an API is part of its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data, so tools that only have that read and write it too. <code>ww
+stream PATH --batches</code> prints whole batches and <code>ww observe PATH --samples MS</code> one line per sample. The [[dynamic
+client]] decodes items or columns, and it writes a series from a dynamic value with the same bytes as the generated
+code. Python shows a <code>Series&lt;T&gt;</code> as a list and as numpy columns (<a href="../../advanced/python_observing/">Python:
+observing</a>, <a href="../../serdes/series/#reading-it-without-the-type">reading a series without the
+type</a>).</p>
 <h2 id="what-it-costs-a-microcontroller">What it costs a microcontroller<a class="headerlink" href="#what-it-costs-a-microcontroller" title="Permanent link">&para;</a></h2>
-<p>Pushing a value is cheap and flat. Encoding is where the CPU goes, and it grows with samples per second, which is
-properties times rate. With a fixed codec a timed stream item costs about 341 instructions on a Cortex-M3 and about
-790 cycles on an STM32H725 at 540 MHz. A sample of an observed level costs about half, because of the shared clock.
-Encoding the 21 values of the motor demo's <code>foc</code> level at 25 kHz takes 5.3 % of that chip at <code>opt-level = 3</code>, and the
-whole poll that sends them, with the capture of the rows, about 13 %. Build firmware that encodes at that rate at <code>opt-level = 3</code>: at <code>"z"</code> the
-encoder is 1.4 to 2.7 times slower. <a href="../../advanced/batching_inside/#which-rates-fit-an-mcu">Which rates fit</a> has the
-table, and <a href="../../nomicon/series_bits_and_cycles/#straight-from-the-store">the Nomicon</a> shows where the cycles go.</p>
+<p>Pushing a value is cheap and flat. Encoding is where the CPU goes, and it grows with samples per second:
+<a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> times rate. With a fixed codec, a <a aria-describedby="vz-card-term-timed-dc50ae" class="vz-ref vz-term" data-vz-card="vz-card-term-timed-dc50ae" href="/glossary/#term-timed">Timed</a> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item costs about 341
+instructions on a Cortex-M3. On an STM32H725 at 540 MHz it costs about 790 cycles. A sample of an
+<a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> level costs about half, because of the shared clock.</p>
+<p>Encoding the 21 values of the motor demo's <code>foc</code> level at 25 kHz takes 5.3 % of that chip at <code>opt-level = 3</code>. The
+whole poll that sends them, with the capture of the rows, takes about 13 %. Build firmware that encodes at that rate
+at <code>opt-level = 3</code>: at <code>"z"</code> the encoder is 1.4 to 2.7 times slower. <a href="../../advanced/batching_inside/#which-rates-fit-an-mcu">Which rates
+fit</a> has the table, and <a href="../../nomicon/series_bits_and_cycles/#straight-from-the-store">the
+Nomicon</a> shows where the cycles go.</p>
 <p>A power converter that samples a few values once per switching period at 400 kHz to 2 MHz is at the limit. The capture
-fits at every rate, but the encoding of 3 values takes 67 % of the core at 400 kHz and more than the whole core at
-1 MHz. So a device observes a few values at every period up to a few hundred kilohertz. Above that it takes every
+fits at every rate. The encoding of 3 values, however, takes 67 % of the core at 400 kHz and more than the whole core
+at 1 MHz.</p>
+<p>So a device observes a few values at every period up to a few hundred kilohertz. Above that it takes every
 nth sample, or sends raw copies over a fast link.
 <a href="../../nomicon/series_bits_and_cycles/#high-rates-a-few-values-at-400-khz-to-2-mhz">The high-rate measurements</a> have
 the tables.</p>
 <h2 id="when-not-to-batch">When not to batch<a class="headerlink" href="#when-not-to-batch" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>The latest value is enough.</strong> If the host wants to see a value rather than every sample of it, the plain observe
-  modes are smaller and simpler. Batch what you would plot or analyze.</li>
+<li><strong>The latest value is enough.</strong> If the host only wants to see a value, the plain <a aria-describedby="vz-card-term-observe-mode-469a50" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-mode-469a50" href="/glossary/#term-observe-mode">observe modes</a> are
+  smaller and simpler. Batch what you would plot or analyze.</li>
 <li><strong>One value at a time.</strong> A batch of one costs a byte more than the plain value. Batching pays from two items on, and
   most of the gain is there at 16 to 32.</li>
-<li><strong>Latency matters more than bytes.</strong> A batch waits up to its maximum age before it goes. An event that must arrive
-  now is a plain stream item or a method's answer.</li>
-<li><strong>Strings, byte lists and opaque fields.</strong> A <code>Series&lt;T&gt;</code> carries them, as runs, in a method's answer or a property.
-  A batched stream or a <code>+batched</code> property does not take them, because the batcher needs the worst case of an item,
-  and a string has none. Observe cells need a cell of a fixed size per value. A fixed-size array has both, at a column
-  per byte.</li>
-<li><strong>The CPU cannot keep up.</strong> Take every nth sample, or observe fewer properties.</li>
+<li><strong>Latency matters more than bytes.</strong> A batch waits up to its maximum age before it goes. An <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> that must
+  arrive now is a plain <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item or a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method's</a> answer.</li>
+<li><strong>Strings, byte lists and opaque fields.</strong> A <code>Series&lt;T&gt;</code> carries them, as runs, in a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method's</a> answer or
+  a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>. A batched stream or a <code>+batched</code> property does not take them, because the batcher needs the worst
+  case of an item, and a string has none. <a aria-describedby="vz-card-term-observe-cells-df10f6" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-cells-df10f6" href="/glossary/#term-observe-cells">Observe cells</a> need a cell of a fixed size per value. A
+  fixed-size array has both, at a column per byte.</li>
+<li><strong>The CPU cannot keep up.</strong> Take every nth sample, or <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> fewer properties.</li>
 </ul>
 <h2 id="compared-with-raw-globals">Compared with raw globals<a class="headerlink" href="#compared-with-raw-globals" title="Permanent link">&para;</a></h2>
-<p>The usual way to get fast signals out of a controller is to use no protocol at all: copy the variables into a RAM
-buffer and send it as it is, as a VESC-style sample buffer does, or let a debugger read RAM while the core runs. The
-table compares both for one batch of the motor demo's <code>foc</code> level, 21 values and their time over 32 samples, on the
-STM32H725 at <code>opt-level = 3</code>, with 781 batches a second.</p>
+<p>The usual way to get fast signals out of a controller uses no protocol at all. The firmware copies the variables
+into a RAM buffer and sends it as it is, as a <abbr title="Vedder Electronic Speed Controller, an open-source motor controller">VESC</abbr>-style sample buffer does. Or a debugger reads RAM while the core
+runs. The table compares both for one batch of the motor demo's <code>foc</code> level: 21 values and their time over
+32 samples. The measurements ran on the STM32H725 at <code>opt-level = 3</code>, with 781 batches a second.</p>
 <table>
 <thead>
 <tr>
@@ -14973,14 +14986,14 @@ STM32H725 at <code>opt-level = 3</code>, with 781 batches a second.</p>
 <td>2 800</td>
 <td>2 816</td>
 <td>0.4 %</td>
-<td>2.2 MB/s</td>
+<td>2.2 <abbr title="megabyte">MB</abbr>/s</td>
 </tr>
 <tr>
 <td><code>Series</code>, column-wise <code>DeltaPacked</code></td>
 <td>36 800</td>
 <td>1 251</td>
 <td>5.3 %</td>
-<td>0.98 MB/s</td>
+<td>0.98 <abbr title="megabyte">MB</abbr>/s</td>
 </tr>
 <tr>
 <td>the whole <code>poll_properties</code> with cells</td>
@@ -14991,33 +15004,35 @@ STM32H725 at <code>opt-level = 3</code>, with 781 batches a second.</p>
 </tr>
 </tbody>
 </table>
-<p>The link decides first. USB full speed carries about 1 MB/s in practice, so the raw copy at full rate does not fit it
+<p>The link decides first. USB full speed carries about 1 <abbr title="megabyte">MB</abbr>/s in practice, so the raw copy at full rate does not fit it
 and the <code>Series</code> just does. Over USB high speed or Ethernet both fit. There raw wins on CPU, by about 13 times for the
 encode and about 30 times counting the whole poll that sends the batch.</p>
 <p>What that CPU buys:</p>
 <ul>
-<li><strong>Meaning on the wire.</strong> Types, names, units and prefixes come with the device's introspection data, so <code>ww</code>,
-  Python and a dynamic client show <code>4980 mA</code> without a hand-kept list of offsets and scale factors.</li>
+<li><strong>Meaning on the wire.</strong> Types, names, units and prefixes come with the device's <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data. <code>ww</code>,
+  Python and a <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> therefore show <code>4980 mA</code> without a hand-kept list of offsets and scale factors.</li>
 <li><strong>True time and counted losses.</strong> Every sample carries its device time, and a sample that could not be sent is
   counted. A buffer read by a debugger can tear a row or skip samples without telling anyone.</li>
-<li><strong>Mixed rates.</strong> Each trait level is observed at its own rate and budget, a 25 kHz tier next to a 1 kHz one.</li>
+<li><strong>Mixed rates.</strong> Each <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a> is <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> at its own rate and budget, a 25 kHz tier next to a 1
+  kHz one.</li>
 <li><strong>Autoranging.</strong> A value may change its prefix from sample to sample, at almost no cost.</li>
-<li><strong>An API that evolves.</strong> Fields and properties can be added without breaking older hosts or devices.</li>
+<li><strong>An API that evolves.</strong> Fields and <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> can be added without breaking older hosts or devices.</li>
 <li><strong>Tooling.</strong> <code>ww observe --samples</code>, and numpy columns in Python.</li>
 </ul>
-<p>It also costs RAM and flash. The two batches of the <code>foc</code> level, or a ring and one staging batch with
-<a href="../../advanced/observe_cells/">observe cells</a>, take 8.4 to 8.6 KB at 32 samples, and the level's outbox takes 4 KB
-by default. The encoder with <code>DeltaPacked</code> is 15.0 KB of flash on a Cortex-M3 and 9.8 KB on a Cortex-<abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr>, without the observe
-and batcher code around it. The capture gap closes with
-cells: the interrupt writes each value into its cell as it would write a global, then commits the row. What stays is
-the encoding in the event loop.</p>
-<h2 id="the-bit-writer-and-reader-a-word-at-a-time">The bit writer and reader, a word at a time<a class="headerlink" href="#the-bit-writer-and-reader-a-word-at-a-time" title="Permanent link">&para;</a></h2>
+<p>It also costs RAM and flash: at 32 samples, the two batches of the <code>foc</code> level take 8.4 to 8.6 <abbr title="kilobyte">KB</abbr>. A ring and one
+staging batch with <a href="../../advanced/observe_cells/">observe cells</a> take the same. The level's outbox takes 4 <abbr title="kilobyte">KB</abbr> by
+default. The encoder with <code>DeltaPacked</code> takes 15.0 <abbr title="kilobyte">KB</abbr> of flash on a Cortex-M3 and 9.8 <abbr title="kilobyte">KB</abbr> on a Cortex-<abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr>. The observe
+and batcher code around it comes on top.</p>
+<p>The capture gap closes with cells: the interrupt writes each value into its cell as it would write a global, then
+commits the row. What stays is the encoding in the event loop.</p>
+<h2 id="the-bit-writer-and-reader-a-word-at-a-time">Writing and reading a word at a time<a class="headerlink" href="#the-bit-writer-and-reader-a-word-at-a-time" title="Permanent link">&para;</a></h2>
 <p>The writer and reader of <code>shrink_wrap</code> move a word at a time, which is what makes the encoder fast enough for the
 rates above. <a href="../../nomicon/series_bits_and_cycles/#the-bit-writer-and-reader-a-word-at-a-time">The measurements</a>
 are in the Nomicon.</p>
 <h2 id="what-comes-next">What comes next<a class="headerlink" href="#what-comes-next" title="Permanent link">&para;</a></h2>
 <p>The next steps are less framing per column, text and frames in batches, and the common factor column mode.
 <a href="../../nomicon/series_bits_and_cycles/#ahead">Ahead</a> lists them with their feature items.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-batched-property-ee09cf" role="tooltip"><strong>batched property</strong>: A property marked <code>+observe+batched</code>, whose every sample a host may ask for, sent in batches instead of one update per value.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-timed-dc50ae" role="tooltip"><strong>Timed</strong>: A value together with the time it was taken: <code>Timed&lt;V, Tm&gt;</code>, whose time <code>t</code> is a point on a time scale.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-mode-469a50" role="tooltip"><strong>observe mode</strong>: When a device sends an observed property: on every change, periodically, or on a change and at least once per period.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-cells-df10f6" role="tooltip"><strong>observe cells</strong>: A ring of atomics an interrupt writes a level's samples into value by value, read later by <code>poll_properties</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div></div>
 
 
 
@@ -15094,7 +15109,7 @@ are in the Nomicon.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

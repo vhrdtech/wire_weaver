@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12433,7 +12433,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14374,10 +14374,10 @@
 
 
 <h1 id="paths-and-request-kinds">Paths and request kinds<a class="headerlink" href="#paths-and-request-kinds" title="Permanent link">&para;</a></h1>
-<p>A request names a resource with a path and says what to do with it with a request kind. Both are enums with a
-nibble as discriminant, so the common ones are one nibble long.</p>
+<p>A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> names a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> with a path and says what to do with it with a request kind. Both are enums with a
+nibble as <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>, so the common ones are one nibble long.</p>
 <h2 id="three-ways-to-name-a-resource">Three ways to name a resource<a class="headerlink" href="#three-ways-to-name-a-resource" title="Permanent link">&para;</a></h2>
-<p><code>PathKind</code> has three variants. They trade size against how much the client must know about the device:</p>
+<p><code>PathKind</code> has three variants. They trade size against how much the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> must know about the device:</p>
 <table>
 <thead>
 <tr>
@@ -14404,15 +14404,15 @@ nibble as discriminant, so the common ones are one nibble long.</p>
 </tr>
 </tbody>
 </table>
-<p>A resource index is a <code>ResourceIndex</code>, the bytes of a <code>UNib32</code> typed so that it can't be mixed up with another
-number: 4 bits for 0 to 7, more for bigger ones. An index of 8 takes a full byte, <code>81</code>, which is why the request
+<p>A <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> index is a <code>ResourceIndex</code>, the bytes of a <code>UNib32</code> typed so that it can't be mixed up with another
+number. It takes 4 bits for 0 to 7, more for bigger ones. An index of 8 takes a full byte, <code>81</code>, which is why the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>
 above goes to a resource with a low number.</p>
-<p>A server serves a global path wherever the matching trait sits in its API tree, after checking that its own version
-of the trait's crate is protocol compatible. This is what makes a global path work across API versions, for example
+<p>A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> serves a global path wherever the matching trait sits in its API tree. It first checks that its own
+version of the trait's crate is protocol compatible. This is what makes a global path work across API versions, for example
 for a firmware update. <a href="../addressing_paths/">Addressing</a> explains how the trait is found and how the paths are
 chosen.</p>
 <h2 id="what-to-do-with-a-resource">What to do with a resource<a class="headerlink" href="#what-to-do-with-a-resource" title="Permanent link">&para;</a></h2>
-<p><code>RequestKind</code> lists the operations. The discriminants are written out in the source, so every build numbers them the
+<p><code>RequestKind</code> lists the operations. The <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminants</a> are written out in the source, so every build numbers them the
 same, whether it leaves features out or not.</p>
 <table>
 <thead>
@@ -14488,21 +14488,22 @@ same, whether it leaves features out or not.</p>
 <p>Arguments and values travel as <code>TailBytes</code>: bytes already serialized by the generated code on either side, which
 the crate does not look into.</p>
 <h2 id="features-a-firmware-leaves-out">Features a firmware leaves out<a class="headerlink" href="#features-a-firmware-leaves-out" title="Permanent link">&para;</a></h2>
-<p>Two cargo features of the crate add request kinds that a small firmware may not serve. Both are on with <code>std</code>.</p>
+<p>Two cargo features of the crate add <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> kinds that a small firmware may not serve. Both are on with <code>std</code>.</p>
 <ul>
 <li><code>multi</code> adds the four multi requests (<code>MultiCall</code>, <code>MultiRead</code>, <code>MultiWrite</code> with <code>MultiIndex</code> and <code>MultiArgs</code>),
-  for a server with <code>multi_req = true</code>.</li>
-<li><code>streams</code> adds <code>SinkWrite</code>, <code>SinkWriteUnits</code>, <code>StreamItem</code> events, and the <code>Ack</code>, <code>Resend</code> and <code>Query</code> sideband
-  messages of counted and reliable streams and credit sinks.</li>
+  for a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> with <code>multi_req = true</code>.</li>
+<li><code>streams</code> adds <code>SinkWrite</code>, <code>SinkWriteUnits</code>, <code>StreamItem</code> <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a>, and the <code>Ack</code>, <code>Resend</code> and <code>Query</code> <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a>
+  messages of counted and <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable streams</a> and <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sinks</a>.</li>
 </ul>
-<p>Plain streams, observe and introspection are in every build. <code>Cancel</code> exists only with <code>std</code>.</p>
+<p>Plain <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> and <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> are in every build. <code>Cancel</code> exists only with <code>std</code>.</p>
 <p>A build without a feature reads a request of that kind as <code>RequestKind::Unknown</code> and the generated server answers
-<code>OperationNotSupported</code>. A newer client's request kind an older server doesn't know is handled the same way. What
+<code>OperationNotSupported</code>. A newer <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s request kind an older server doesn't know is handled the same way. What
 leaving the features out saves is measured in <a href="../../articles/flash_budget/">What a server costs in flash</a>.</p>
 <h2 id="which-resources-a-multi-request-covers">Which resources a multi request covers<a class="headerlink" href="#which-resources-a-multi-request-covers" title="Permanent link">&para;</a></h2>
-<p><code>MultiIndex</code> selects the resources: a <code>Range</code> of indices, a <code>List</code>, or a <code>Mask32</code> of 32 bits. <code>MultiArgs</code> says
+<p><code>MultiIndex</code> selects the <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a>: a <code>Range</code> of indices, a <code>List</code>, or a <code>Mask32</code> of 32 bits. <code>MultiArgs</code> says
 whether every one gets the same serialized arguments (<code>Same</code>) or each its own (<code>Different</code>). The shape of a multi
-request and its reply is in <a href="../../api/multi_requests/">Multi requests</a>.</p>
+<a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> and its reply is in <a href="../../api/multi_requests/">Multi requests</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-sideband-d35138" role="tooltip"><strong>sideband</strong>: A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div></div>
 
 
 
@@ -14595,7 +14596,7 @@ request and its reply is in <a href="../../api/multi_requests/">Multi requests</
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

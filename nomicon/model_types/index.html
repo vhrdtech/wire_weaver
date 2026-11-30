@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12422,7 +12422,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14355,10 +14355,10 @@
 
 <h1 id="types-and-values-in-the-model">Types and values in the model<a class="headerlink" href="#types-and-values-in-the-model" title="Permanent link">&para;</a></h1>
 <p>Besides the API's structure, the model describes the data types that cross the wire, and it can hold a value of
-such a type. A dynamic client decodes wire bytes into a <code>Value</code> by walking a <code>Type</code>, without any Rust type for the API
+such a type. A <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> decodes wire bytes into a <code>Value</code> by walking a <code>Type</code>, without any Rust type for the API
 at hand.</p>
 <h2 id="type">Type<a class="headerlink" href="#type" title="Permanent link">&para;</a></h2>
-<p><code>Type</code> has every shape a value on the wire can have. It is written with a <code>unib32</code> discriminant.</p>
+<p><code>Type</code> has every shape a value on the wire can have. It is written with a <code>unib32</code> <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>.</p>
 <div class="language-rust highlight"><span class="filename">sketch: Type, docs left out</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">Type</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="nc">Bool</span><span class="p">,</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nc">NumericAny</span><span class="p">(</span><span class="nc">NumericAnyType</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">),</span>
@@ -14450,8 +14450,8 @@ a dynamic decoder needs to read its bytes. A field is:</p>
 <p>The two <code>#[flag]</code> lines are how the model itself uses the technique it describes: the presence bits of <code>since</code>
 and <code>default</code> sit next to each other, as <code>ww_version::Version</code> does.</p>
 <p>An <code>ItemEnum</code> also says what a reader does with a variant it doesn't know, in <code>future_version</code>: a catch-all variant,
-<code>Unknown</code> by default, or <code>Off</code> for <code>no_future_version</code>. The evolution checker lets a variant be appended only to an
-enum with the catch-all, and the dynamic decoder reads a newer variant as <code>&lt;unknown N&gt;</code> where there is one and
+<code>Unknown</code> by default, or <code>Off</code> for <code>no_future_version</code>. The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> lets you append a variant only to an
+enum with the catch-all. The dynamic decoder reads a newer variant as <code>&lt;unknown N&gt;</code> where there is a catch-all, and
 fails where there is not.</p>
 <h2 id="value">Value<a class="headerlink" href="#value" title="Permanent link">&para;</a></h2>
 <p><code>Value</code> is a value matching some <code>Type</code>:</p>
@@ -14471,7 +14471,7 @@ fails where there is not.</p>
 names the definition. The dynamic decoder makes one so that the rest of the value can still be shown. A device
 never sends one, and the dynamic serializer refuses to send one.</p>
 <p>A struct's or enum's fields are <code>FieldsValue</code>: named, unnamed or none.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div></div>
 
 
 
@@ -14564,7 +14564,7 @@ never sends one, and the dynamic serializer refuses to send one.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

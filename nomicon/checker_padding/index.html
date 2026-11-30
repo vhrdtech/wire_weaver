@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12420,7 +12420,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14271,15 +14271,15 @@
 
 
 <h1 id="fields-in-padding-bits">Fields in padding bits<a class="headerlink" href="#fields-in-padding-bits" title="Permanent link">&para;</a></h1>
-<p>Padding inside a type, before a field aligned to a nibble or a byte, is always written as zero bits and skipped when reading. So a new field can take such bits without moving anything, and the checker allows it when three conditions hold.</p>
+<p>A type has padding before a field aligned to a nibble or a byte. The writer always fills it with zero bits, and the reader skips it. So a new field can take such bits without moving anything, and the checker allows it when three conditions hold.</p>
 <h2 id="the-conditions">The conditions<a class="headerlink" href="#the-conditions" title="Permanent link">&para;</a></h2>
 <p>A new field of any type, <code>Unsized</code> or not, can take padding bits anywhere between the old fields if:</p>
 <ol>
 <li>none of the old fields moves and the size doesn't change: the new field only takes bits that were padding,</li>
-<li>all zero bits are a valid value of it, as that is what it reads from old data: <code>bool</code>, numbers, arrays and non-<code>Unsized</code> structs of them, or an enum without data that has a variant with discriminant 0,</li>
+<li>all zero bits are a valid value of it, as that is what it reads from old data. Such types are <code>bool</code>, numbers, arrays and non-<code>Unsized</code> structs of them, and an enum without data that has a variant with <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a> 0,</li>
 <li>it is fixed size (not <code>UNib32</code>, <code>Option</code>, an enum with data, an <code>Unsized</code> type, ...).</li>
 </ol>
-<p>Old fields are matched by name. Where padding is depends on the bit offset the type starts at.</p>
+<p>The checker matches old fields by name. Where padding is depends on the bit offset the type starts at.</p>
 <h2 id="an-unsized-type">An unsized type<a class="headerlink" href="#an-unsized-type" title="Permanent link">&para;</a></h2>
 <p>An <code>Unsized</code> type always starts at a byte boundary, so its padding is always in the same place. This is the type as released, and with a field in the seven bits after <code>enabled</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[derive_shrink_wrap]</span>
@@ -14299,7 +14299,7 @@
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">label</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;&#39;</span><span class="na">i</span><span class="w"> </span><span class="kt">str</span><span class="p">,</span>
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The test <a aria-describedby="vz-card-file-tests-checker-padding-src-lib-rs-8e61c1" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-checker-padding-src-lib-rs-8e61c1" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/checker_padding/src/lib.rs"><code>tests/checker_padding/src/lib.rs</code></a> writes both and reads them back:</p>
+<p>The test <a aria-describedby="vz-card-file-tests-checker-padding-src-lib-rs-8e61c1" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-checker-padding-src-lib-rs-8e61c1" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/checker_padding/src/lib.rs"><code>tests/checker_padding/src/lib.rs</code></a> writes both and reads them back:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>v1:               80 2a 70 68 02
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>v2, spare = 0:    80 2a 70 68 02
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>v2, spare = 0x55: d5 2a 70 68 02
@@ -14309,9 +14309,9 @@
 <li>A new reader reads the old bytes and gets <code>spare</code> as 0.</li>
 <li>An old reader skips <code>spare</code> when it is set. The third line is <code>enabled</code> and <code>0x55</code> in one byte, <code>d5</code>.</li>
 </ul>
-<p>An <code>Unsized</code> type can gain fields with <code>#[default]</code> at the end as well, in the same version. Bits after its last field are not free though: lengths of variable size fields are written there.</p>
+<p>An <code>Unsized</code> type can gain fields with <code>#[default]</code> at the end as well, in the same version. Bits after its last field are not free though: the type writes the lengths of variable-size fields there.</p>
 <h2 id="a-packed-type">A packed type<a class="headerlink" href="#a-packed-type" title="Permanent link">&para;</a></h2>
-<p><code>final_structure</code>, <code>self_describing</code> and <code>sized</code> types are packed tightly into their parent. They can't grow at the end, and they can start at any bit inside the parent, so the checker requires that the new field fits for every start offset:</p>
+<p><code>shrink_wrap</code> packs <code>final_structure</code>, <code>self_describing</code> and <code>sized</code> types tightly into their parent. They can't grow at the end, and they can start at any bit inside the parent. The checker therefore requires that the new field fits for every start offset:</p>
 <div class="language-rust highlight"><span class="filename">sketch: a sized type</span><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#[derive_shrink_wrap(sized)]</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">S</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span>
@@ -14322,13 +14322,13 @@
 </span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span>
 </span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Without <code>a</code>, the padding before <code>b</code> is 7 bits if <code>S</code> starts at a byte boundary, but none if it starts at bit offset 7, so <code>g</code> can't be added.</p>
+<p>Without <code>a</code>, the padding before <code>b</code> is 7 bits if <code>S</code> starts at a byte boundary, but none if it starts at bit offset 7. The checker then refuses <code>g</code>.</p>
 <ul>
 <li>Padding after the last field is never free: whatever follows the type in its parent starts right there.</li>
-<li>Enum variants with data are not padded to the same size, so there are no free bits after a shorter variant either.</li>
+<li><code>shrink_wrap</code> doesn't pad enum variants with data to the same size, so there are no free bits after a shorter variant either.</li>
 </ul>
-<p>The unit tests <code>sized_struct_fields_in_padding</code> and <code>unsized_struct_fields_in_padding</code> in <code>wire_weaver_evolution</code> hold every case, with the messages the checker prints. The client uses the same rules when comparing its API with a device's.</p>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-checker-padding-src-lib-rs-8e61c1" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/checker_padding/src/lib.rs">tests/checker_padding/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The padding example of &quot;Inside the checker&quot;: a struct before and after a field is added into the seven padding bits</span>
+<p>The unit tests <code>sized_struct_fields_in_padding</code> and <code>unsized_struct_fields_in_padding</code> in <code>wire_weaver_evolution</code> hold every case, with the messages the checker prints. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> uses the same rules when comparing its API with a device's.</p>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-checker-padding-src-lib-rs-8e61c1" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/checker_padding/src/lib.rs">tests/checker_padding/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The padding example of &quot;Inside the checker&quot;: a struct before and after a field is added into the seven padding bits</span>
 <span class="sd">//! that follow its `bool`. The checker accepts this as compatible (`unsized_struct_fields_in_padding` in</span>
 <span class="sd">//! `wire_weaver_evolution`); the test here shows that real bytes agree with it.</span>
 
@@ -14344,7 +14344,7 @@
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Probe</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="k">pub</span><span class="w"> </span><span class="n">enabled</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
 <span class="w">        </span><span class="c1">// 7 bits of padding follow `enabled`, before `gain` starts on a byte</span>
-</code></pre></div></div><div class="vz-card-more">74 more lines in the source</div><div class="vz-card-where">tests/checker_padding/src/lib.rs:1-90</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/checker_padding/src/lib.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">74 more lines in the source</div><div class="vz-card-where">tests/checker_padding/src/lib.rs:1-90</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/checker_padding/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div></div>
 
 
 
@@ -14437,7 +14437,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

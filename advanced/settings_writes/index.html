@@ -7107,7 +7107,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12468,7 +12468,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14363,26 +14363,26 @@
 <p>Every write to flash costs something: it wears the flash, it takes time, and sooner or later it makes the store erase
 a page. A device should therefore write a group only when the group changed, and not on every step of a value that
 is still moving. It should also write at once when a host waits for the answer and expects the value to survive a
-power cut. This chapter shows both, and the factory reset, on the settings example of <a href="../settings_store/">The settings
+power cut. This page shows both, and the factory reset, on the settings example of <a href="../settings_store/">The settings
 store</a>.</p>
 <h2 id="a-change-only-touches-ram">A change only touches RAM<a class="headerlink" href="#a-change-only-touches-ram" title="Permanent link">&para;</a></h2>
 <p><code>Settings::set</code> takes the time in milliseconds and a closure that changes the value in RAM. It returns whether
-anything changed, and a change starts the group's debounce. The <code>changed_</code> handlers of the example call it, as
+anything changed, and a change starts the group's <a aria-describedby="vz-card-term-debounce-0e3eb1" class="vz-ref vz-term" data-vz-card="vz-card-term-debounce-0e3eb1" href="/glossary/#term-debounce">debounce</a>. The <code>changed_</code> <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> of the example call it, as
 <a href="../../basic/settings/#keeping-the-values-on-the-device">Settings that survive a reboot</a> shows. The clock may be any
 millisecond clock that only counts up, such as the time since boot.</p>
 <p>Nothing reaches the flash yet. A value set and set back before the next write costs nothing, and so does setting a
 value to what it already is.</p>
 <h2 id="writing-when-the-value-settles">Writing when the value settles<a class="headerlink" href="#writing-when-the-value-settles" title="Permanent link">&para;</a></h2>
-<p>The <a aria-describedby="vz-card-term-debounce-0e3eb1" class="vz-ref vz-term" data-vz-card="vz-card-term-debounce-0e3eb1" href="/glossary/#term-debounce">debounce</a> decides when a changed group is written. A <a aria-describedby="vz-card-item-settings-debounce-ww-settings-ww-settings-s-b60cf6" class="vz-ref vz-code" data-vz-card="vz-card-item-settings-debounce-ww-settings-ww-settings-s-b60cf6" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/settings.rs#L13-L16"><code>ww_settings::Debounce</code></a> has two times:</p>
+<p>The <a aria-describedby="vz-card-term-debounce-0e3eb1" class="vz-ref vz-term" data-vz-card="vz-card-term-debounce-0e3eb1" href="/glossary/#term-debounce">debounce</a> decides when a changed group is written. A <a aria-describedby="vz-card-item-settings-debounce-ww-settings-ww-settings-s-b60cf6" class="vz-ref vz-code" data-vz-card="vz-card-item-settings-debounce-ww-settings-ww-settings-s-b60cf6" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/settings.rs#L13-L16"><code>ww_settings::Debounce</code></a> has two times:</p>
 <ul>
 <li><code>quiet_ms</code>, 1 second by default: the group is written once it was left alone this long.</li>
 <li><code>max_ms</code>, 10 seconds by default: the group is written this long after the first change not written yet, even if
   it keeps changing.</li>
 </ul>
-<p>A slider dragged in a <abbr title="graphical user interface">GUI</abbr> for a minute is therefore written once every 10 seconds while it moves, and a last time a
-second after it stops. <code>Settings::due_at()</code> says when the next write is due, or <code>None</code> when nothing waits.
+<p>Take a slider that someone drags in a <abbr title="graphical user interface">GUI</abbr> for a minute. It is written once every 10 seconds while it moves, and a
+last time a second after it stops. <code>Settings::due_at()</code> says when the next write is due, or <code>None</code> when nothing waits.
 <code>Settings::persist_if_due(store, now)</code> writes if that time has passed.</p>
-<p>The main loop asks for the write, also while no host is connected: a change made just before the host left must
+<p>The main loop asks for the write, also while no host is connected. A change made just before the host left must
 still reach the flash. The Nucleo firmware checks every 50 ms:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">persist_if_due</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="nf">now_ms</span><span class="p">();</span>
@@ -14397,24 +14397,25 @@ still reach the flash. The Nucleo firmware checks every 50 ms:</p>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>persist_if_due</code> returns <code>Ok(None)</code> while nothing is due. When a write was due, it returns what the write did:
-<code>Persisted::Written</code> with counts of what the record holds, or <code>Persisted::Unchanged</code> when the record would be the same
-bytes as the stored one, so that nothing was written. After a write, the firmware also calls <code>Store::maintain()</code>,
+<p><code>persist_if_due</code> returns <code>Ok(None)</code> while nothing is due. When a write was due, it returns what the write did.
+<code>Persisted::Written</code> comes with counts of what the record holds. <code>Persisted::Unchanged</code> means that the record would be
+the same bytes as the stored one, so nothing was written.</p>
+<p>After a write, the firmware also calls <code>Store::maintain()</code>,
 which erases ahead of time the page the store will need next. <a href="../settings_flash/#what-an-erase-stalls">Flash for the store</a>
 explains why.</p>
-<p>A loop without a periodic tick can sleep until <code>due_at()</code> instead, and wake for the next request or the due time,
+<p>A loop without a periodic tick can sleep until <code>due_at()</code> instead, and wake for the next <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> or the due time,
 whichever comes first.</p>
 <h2 id="writing-before-a-reply">Writing before a reply<a class="headerlink" href="#writing-before-a-reply" title="Permanent link">&para;</a></h2>
 <p>Some changes must be in flash before the device answers. A device that confirms a new name to a host promises that
 the name survives a power cut from then on. <code>Settings::persist</code> writes at once, if the record changed: once it
 returns <code>Ok</code>, the value is in flash. On an error the value stays changed in RAM and the stored record is the one
 before.</p>
-<p><code>persist</code> waits for the flash, so it belongs in an <code>async</code> handler, or in a method that answers later (a deferred
-method, as in <a href="../../api/methods/">Methods in depth</a>). The factory reset of the example is such a write.</p>
+<p><code>persist</code> waits for the flash, so it belongs in an <code>async</code> <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>, or in a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> that answers later (a
+<a aria-describedby="vz-card-term-deferred-method-ad424f" class="vz-ref vz-term" data-vz-card="vz-card-term-deferred-method-ad424f" href="/glossary/#term-deferred-method">deferred method</a>, as in <a href="../../api/methods/">Methods in depth</a>). The factory reset of the example is such a write.</p>
 <h2 id="a-factory-reset">A factory reset<a class="headerlink" href="#a-factory-reset" title="Permanent link">&para;</a></h2>
 <p><code>Settings::reset_to_defaults(now)</code> puts every field of the group back to its default. It also forgets what the
-stored record held beyond the running firmware's fields: the slots of a newer firmware, and a record the firmware
-could not read. The next <code>persist</code> writes a record with no field in it. Other keys are not touched, so the factory
+stored record held beyond the running firmware's fields. Those are the slots of a newer firmware, and a record the
+firmware could not read. The next <code>persist</code> writes a record with no field in it. Other keys are not touched, so the factory
 group survives the reset of the user group.</p>
 <p>The example's device resets the user group, writes it before it returns, and serves the defaults from then on:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// Every user setting back to its default, written before this returns: a factory reset. The factory group</span>
@@ -14431,8 +14432,8 @@ group survives the reset of the user group.</p>
 </span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">led_on_at_boot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">value</span><span class="p">.</span><span class="n">led_on_at_boot</span><span class="p">;</span>
 </span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The test writes the factory group as a production station would, sets a user setting, boots the device, resets it,
-and loads both groups on the next boot:</p>
+<p>The test writes the factory group as a production station would, and sets a user setting. It then boots the device,
+resets it, and loads both groups on the next boot:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>production wrote the factory group, the user set meter_window
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>boot: meter_window 250 ms
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>factory reset: meter_window 100 ms
@@ -14453,13 +14454,13 @@ store</a> says how to size the pages so that this never happens.</p>
 <ul>
 <li><a href="../settings_records/">What the store writes</a>: the bytes behind <code>Persisted::Written</code>, and where they go in flash.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-settings-debounce-ww-settings-ww-settings-s-b60cf6" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/settings.rs#L13-L16">struct settings::Debounce</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Debounce</span><span class="w"> </span><span class="p">{</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-debounce-0e3eb1" role="tooltip"><strong>debounce</strong>: How long <code>ww_settings</code> waits before it writes a changed group: until it was left alone for <code>quiet_ms</code>, at most <code>max_ms</code> after the first change.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-code" id="vz-card-item-settings-debounce-ww-settings-ww-settings-s-b60cf6" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/settings.rs#L13-L16">struct settings::Debounce</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Debounce</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">quiet_ms</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">max_ms</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span>
 <span class="p">}</span>
 </code></pre></div></div><div class="vz-card-doc"><p>When a changed value is written: once it was left alone for <code>quiet_ms</code>, or <code>max_ms</code> after the first change
 that isn't stored yet, whichever comes first. A slider dragged for a minute is written every <code>max_ms</code>, not on
-every step.</p></div><div class="vz-card-where">ww_settings/ww_settings/src/settings.rs:13</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/settings.rs#L13-L16">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/settings.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-debounce-0e3eb1" role="tooltip"><strong>debounce</strong>: How long <code>ww_settings</code> waits before it writes a changed group: until it was left alone for <code>quiet_ms</code>, at most <code>max_ms</code> after the first change.</div></div>
+every step.</p></div><div class="vz-card-where">ww_settings/ww_settings/src/settings.rs:13</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/settings.rs#L13-L16">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/settings.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-deferred-method-ad424f" role="tooltip"><strong>deferred method</strong>: A method whose handler returns at once and sends its answer later, so a long action doesn't block the rest of the API.</div></div>
 
 
 
@@ -14552,7 +14553,7 @@ every step.</p></div><div class="vz-card-where">ww_settings/ww_settings/src/sett
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14430,9 +14430,9 @@
 
 
 <h1 id="ww_can_bus">ww_can_bus<a class="headerlink" href="#ww_can_bus" title="Permanent link">&para;</a></h1>
-<p>Part of the <a href="../io_family/">IO trait family</a>. <code>ww_can_bus</code> is the WireWeaver API of <abbr title="Controller Area Network">CAN</abbr> controllers: a USB-<abbr title="Controller Area Network">CAN</abbr>
+<p>Part of the <a href="../io_family/"><abbr title="input and output">IO</abbr> trait family</a>. <code>ww_can_bus</code> is the WireWeaver API of <abbr title="Controller Area Network">CAN</abbr> controllers: a USB-<abbr title="Controller Area Network">CAN</abbr>
 adapter, a gateway, a node with a <abbr title="Controller Area Network">CAN</abbr> port, a bus analyzer or debugger. The host configures the bus, sends and
-receives classic, <abbr title="Controller Area Network">CAN</abbr> FD and <abbr title="Controller Area Network">CAN</abbr> XL frames, and watches the controllers' error state. It is <code>no_std</code> by default and
+receives classic, <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> and <abbr title="Controller Area Network">CAN</abbr> <abbr title="extra long, as in CAN XL">XL</abbr> frames, and watches the controllers' error state. It is <code>no_std</code> by default and
 depends on <code>wire_weaver</code> and <code>ww_si</code> (<code>Baud</code> bit rates, <code>Hertz</code> clocks, <code>Ohm</code> terminators, <code>Second</code> timestamps).</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_can_bus</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span><span class="w">                                    </span><span class="c1"># classic and FD</span>
@@ -14455,18 +14455,18 @@ depends on <code>wire_weaver</code> and <code>ww_si</code> (<code>Baud</code> bi
 </tr>
 <tr>
 <td><code>CanGroup</code></td>
-<td>Controllers that share clock, power and message RAM (all FDCAN instances of an STM32): <code>interface[]</code> of <code>Can</code>, enable / disable, clock source and frequency, group-wide performance</td>
+<td>Controllers that share clock, power and message RAM (all <abbr title="CAN with flexible data rate, the STM32 CAN controller">FDCAN</abbr> instances of an STM32): <code>interface[]</code> of <code>Can</code>, enable / disable, clock source and frequency, group-wide performance</td>
 <td>Devices that mirror such hardware</td>
 </tr>
 <tr>
 <td><code>CanTimeTriggered</code></td>
-<td>Time-triggered <abbr title="Controller Area Network">CAN</abbr> (ISO 11898-4) of one controller</td>
+<td>Time-triggered <abbr title="Controller Area Network">CAN</abbr> (<abbr title="International Organization for Standardization">ISO</abbr> 11898-4) of one controller</td>
 <td>Controllers with TTCAN (FDCAN1 of an STM32H7)</td>
 </tr>
 <tr>
 <td><code>CanXl</code></td>
-<td><abbr title="Controller Area Network">CAN</abbr> XL frames of one controller (<code>xl</code> feature)</td>
-<td>Controllers with <abbr title="Controller Area Network">CAN</abbr> XL</td>
+<td><abbr title="Controller Area Network">CAN</abbr> <abbr title="extra long, as in CAN XL">XL</abbr> frames of one controller (<code>xl</code> feature)</td>
+<td>Controllers with <abbr title="Controller Area Network">CAN</abbr> <abbr title="extra long, as in CAN XL">XL</abbr></td>
 </tr>
 </tbody>
 </table>
@@ -14502,10 +14502,12 @@ depends on <code>wire_weaver</code> and <code>ww_si</code> (<code>Baud</code> bi
 </span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>rx</code> is a counted stream: every event head carries the frame's position, the frames the device lost right before
-it (a full receive <abbr title="first in, first out">FIFO</abbr>, a full link buffer) and the time it was received. <code>tx</code> is a credit sink in bytes of
-serialized frames; a frame the controller can't send as configured (FD with FD off, anything in a mode that doesn't
-send) is dropped and reported as <code>TxOutcome::Rejected</code> on <code>tx_events</code>.</p>
+<p><code>rx</code> is a <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a>. The <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a> of every <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> carries the frame's position and the time it
+was received. It also carries the number of frames the device lost right before it, to a full receive <abbr title="first in, first out">FIFO</abbr> or a full
+link buffer.</p>
+<p><code>tx</code> is a <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a> in bytes of serialized frames. The controller drops a frame it can't send as configured,
+such as an <abbr title="flexible data rate, as in CAN FD">FD</abbr> frame while <abbr title="flexible data rate, as in CAN FD">FD</abbr> is off. In a mode that doesn't send, it drops every frame. <code>tx_events</code> reports it as
+<code>TxOutcome::Rejected</code>.</p>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// Everything a controller is configured with, see `Can::configure`: what is asked for going in, what was set</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="sd">/// coming back.</span>
@@ -14540,15 +14542,19 @@ send) is dropped and reported as <code>TxOutcome::Rejected</code> on <code>tx_ev
 </span><span id="__span-4-31"><a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a><span class="w">    </span><span class="nc">Segments</span><span class="p">(</span><span class="nc">BitTiming</span><span class="p">),</span>
 </span><span id="__span-4-32"><a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A host asks for a bit rate and sample point, or for exact segments; <code>configure</code> always answers with segments, so the
-host sees what the controller runs at. <code>BitTiming</code> counts like SocketCAN and the M_CAN <code>NBTP</code> register: a bit is
-<code>1 + seg1 + seg2</code> quanta of <code>prescaler</code> clock periods, sampled after <code>1 + seg1</code>, so
-<code>BitTiming::bit_rate(clock)</code> and <code>BitTiming::sample_point()</code> follow from the answer and
-<code>Capabilities::clock</code>. The numbers are typed (exact_units through <code>ww_si</code>): segments are
-<code>Fixed&lt;units::TimeQuantum, One, _&gt;</code>, the prescaler a <code>Prescaler</code> (clock cycles per time quantum), TDC offsets and
-the measured delay <code>Fixed&lt;units::Cycle, One, u8&gt;</code> (clock periods), a sample point or bus load a <code>Share</code> (‰, bounded
-to 0-1000), each the same bytes as its number. <code>Capabilities::nominal</code> / <code>data</code> give the segment limits (as SocketCAN's
-<code>can_bittiming_const</code>), for a host that computes timings itself.</p>
+<p>A host asks for a bit rate and sample point, or for exact segments. <code>configure</code> always answers with segments, so the
+host sees what the controller runs at. <code>BitTiming</code> counts like SocketCAN and the M_CAN <code>NBTP</code> register. A bit is
+<code>1 + seg1 + seg2</code> quanta of <code>prescaler</code> clock periods, sampled after <code>1 + seg1</code>. <code>BitTiming::bit_rate(clock)</code> and
+<code>BitTiming::sample_point()</code> therefore follow from the answer and <code>Capabilities::clock</code>.</p>
+<p>The numbers are typed through <code>ww_si</code>, and each takes the same bytes as its plain number:</p>
+<ul>
+<li>segments are <code>Fixed&lt;units::TimeQuantum, One, _&gt;</code>;</li>
+<li>the prescaler is a <code>Prescaler</code>, in clock cycles per time quantum;</li>
+<li><abbr title="transmitter delay compensation">TDC</abbr> offsets and the measured delay are <code>Fixed&lt;units::Cycle, One, u8&gt;</code>, in clock periods;</li>
+<li>a sample point or a bus load is a <code>Share</code>, in ‰ and bounded to 0-1000.</li>
+</ul>
+<p><code>Capabilities::nominal</code> / <code>data</code> give the segment limits, as SocketCAN's <code>can_bittiming_const</code> does, for a host that
+computes timings itself.</p>
 <p><code>Tdc::Auto</code> leaves the transceiver delay compensation to the device (offset at the data sample point), and the answer
 says the offset it set. A setting the controller doesn't have is <code>CommonError::Unsupported</code>, a bit rate it can't reach
 <code>CommonError::InvalidArgument</code>. <code>configure</code> takes the controller off the bus and back as its hardware needs (frames
@@ -14593,24 +14599,28 @@ queued for sending stay queued) and ends in <code>CanConfig::mode</code>.</p>
 </span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>CanId::standard(0x123)</code> and <code>CanId::extended(0x18FF_0001)</code> build an ID (<code>None</code> when out of range).
-<code>FrameKind::DataLongDlc</code> is a classic frame with 8 bytes and a DLC of 9-15 on the wire, for bus debuggers.</p>
+<code>FrameKind::DataLongDlc</code> is a classic frame with 8 bytes and a <abbr title="data length code">DLC</abbr> of 9-15 on the wire, for bus debuggers.</p>
 <p>A received frame is an <code>RxFrame { frame, filter }</code>, <code>filter</code> being the <code>FilterIndex</code> of the filter element that
-accepted it (<code>None</code> without filters or for non-matching frames). A frame to send is a <code>TxFrame { frame, marker }</code>:
-the <code>TxMarker</code>
-comes back in the frame's <code>TxEvent</code>, so a host matches events to what it sent (M_CAN's message marker, MCP2518FD's
-sequence number, gs_usb's echo ID). On the wire a classic standard frame with 8 bytes takes 12 bytes as an
-<code>RxFrame</code> or <code>TxFrame</code>, a 64-byte FD frame with a marker 69.</p>
-<p>A device with <abbr title="Controller Area Network">CAN</abbr> XL carries those frames on a trait of its own, see <a href="../ww_can_bus_reference/#can-xl"><abbr title="Controller Area Network">CAN</abbr> XL</a>.</p>
+accepted it (<code>None</code> without filters or for non-matching frames). A frame to send is a <code>TxFrame { frame, marker }</code>.
+Its <code>TxMarker</code> comes back in the frame's <code>TxEvent</code>, so a host matches <abbr title="transmit">TX</abbr> events to what it sent. The marker maps to
+M_CAN's message marker, MCP2518FD's sequence number and gs_usb's echo ID. On the wire a classic standard frame with 8 bytes takes 12 bytes as an
+<code>RxFrame</code> or <code>TxFrame</code>, a 64-byte <abbr title="flexible data rate, as in CAN FD">FD</abbr> frame with a marker 69.</p>
+<p>A device with <abbr title="Controller Area Network">CAN</abbr> <abbr title="extra long, as in CAN XL">XL</abbr> carries those frames on a trait of its own, see <a href="../ww_can_bus_reference/#can-xl"><abbr title="Controller Area Network">CAN</abbr> <abbr title="extra long, as in CAN XL">XL</abbr></a>.</p>
 <h2 id="time">Time<a class="headerlink" href="#time" title="Permanent link">&para;</a></h2>
-<p>Received frames, <abbr title="transmit">TX</abbr> events and bus errors carry their time in the event head: a <code>Second</code> of the device's one clock
-(<code>ww_timebase::Clock</code>), in the prefix and number type the device picks (usually a <code>u32</code> of µs, which wraps every
-71.6 minutes; the host unwraps it around <code>Clock::now()</code>). <code>Capabilities::timestamps</code> says how fine it is and where in
-the frame it was taken: start of frame (M_CAN, bxCAN in TTCM, MCP2518FD), end of frame (gs_usb), or by software when
-the frame was read out (no hardware timestamps); <code>None</code>, and heads without a time, on devices without a clock.</p>
+<p>Received frames, <abbr title="transmit">TX</abbr> events and bus errors carry their time in the <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a> of their <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>. The time is a
+<code>Second</code> of the device's one clock (<code>ww_timebase::Clock</code>), in the <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> and number type the device picks. That
+is usually a <code>u32</code> of µs, which wraps every 71.6 minutes, and the host unwraps it around <code>Clock::now()</code>.</p>
+<p><code>Capabilities::timestamps</code> says how fine the time is and where in the frame the device took it:</p>
+<ul>
+<li>at the start of frame: M_CAN, bxCAN in <abbr title="time-triggered communication mode">TTCM</abbr>, MCP2518FD;</li>
+<li>at the end of frame: gs_usb;</li>
+<li>by software, when the frame was read out: controllers without hardware timestamps.</li>
+</ul>
+<p>On a device without a clock, <code>Capabilities::timestamps</code> is <code>None</code> and the heads carry no time.</p>
 <h2 id="status-and-errors">Status and errors<a class="headerlink" href="#status-and-errors" title="Permanent link">&para;</a></h2>
 <p><code>status</code> is an observable read-only <a href="../../api/properties/">property</a>: <code>Status { state, tec, rec, last_error,
 last_data_error }</code>, <code>state</code> being <code>Stopped</code>, <code>Active</code>, <code>Warning</code>, <code>Passive</code>, <code>BusOff</code> or <code>Sleeping</code>. The device
-sends it to observers when the state changes:</p>
+sends it to <a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observers</a> when the state changes:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="nf">can</span><span class="p">().</span><span class="nf">observe_status</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">status</span><span class="p">.</span><span class="nf">recv</span><span class="p">().</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">state</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nc">ErrorState</span><span class="p">::</span><span class="nc">BusOff</span><span class="w"> </span><span class="p">{</span>
@@ -14618,22 +14628,34 @@ sends it to observers when the state changes:</p>
 </span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Methods return <code>CanError</code> beside the <a href="../../api/errors/#common-errors">common errors</a> (unsupported, invalid
-argument, in use, wrong state, ...), plus <code>OutOfFilters { max }</code> (fall back to fewer or wider filters),
-<code>OutOfMemory { available }</code> (a smaller layout or schedule) and <code>BusOff</code> (recover first). Each method lists what it
+<p><a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">Methods</a> return <code>CanError</code>: the <a href="../../api/errors/#common-errors">common errors</a> (unsupported, invalid argument,
+in use, wrong state, ...) and three of its own:</p>
+<ul>
+<li><code>OutOfFilters { max }</code>: fall back to fewer or wider filters;</li>
+<li><code>OutOfMemory { available }</code>: use a smaller layout or schedule;</li>
+<li><code>BusOff</code>: recover first.</li>
+</ul>
+<p>Each method lists what it
 returns with <code>#[errors(..)]</code>. Errors on the bus are not errors of a call: they are counted in <code>Status</code> and reported
 one by one on <code>bus_errors</code>.</p>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
-<p><code>tests/io_can</code> runs two mock nodes end to end through the real host event loop: a full node with every optional
-item (internal loopback through the filters, <abbr title="transmit">TX</abbr> events with markers and queue times, bus-off and recovery, explicit
-modes and configuration steps, raw protocol status, timing detection, bus load, sleep and wake-up, transceiver,
-buffers, terminator, test pins) and a minimal node with all of them left out. <code>tests/io_can_group</code> runs a group of
-two controllers (clock selection, enable / disable, independent interfaces), time-triggered operation and <abbr title="Controller Area Network">CAN</abbr> XL
-frames.</p>
+<p><code>tests/io_can</code> runs two mock nodes end to end through the real host event loop. A minimal node leaves every optional
+item out. A full node has every optional item, and the test covers:</p>
+<ul>
+<li>internal loopback through the filters;</li>
+<li><abbr title="transmit">TX</abbr> events with markers and queue times;</li>
+<li>bus-off and recovery;</li>
+<li>explicit modes and configuration steps;</li>
+<li>raw protocol status, timing detection and bus load;</li>
+<li>sleep and wake-up, the transceiver, buffers, the terminator and test pins.</li>
+</ul>
+<p><code>tests/io_can_group</code> runs a group of two controllers: clock selection, enable / disable and independent interfaces.
+It also covers time-triggered operation and <abbr title="Controller Area Network">CAN</abbr> <abbr title="extra long, as in CAN XL">XL</abbr> frames.</p>
 <h2 id="more">More<a class="headerlink" href="#more" title="Permanent link">&para;</a></h2>
-<p>The <a href="../ww_can_bus_reference/">ww_can_bus reference</a> has every item of <code>Can</code> and which controllers have what,
-controller groups (<code>CanGroup</code>), <abbr title="Controller Area Network">CAN</abbr> XL, the debugger items, what the device measures, sleep and the transceiver,
-filters and message memory, and time-triggered <abbr title="Controller Area Network">CAN</abbr>.</p>
+<p>The <a href="../ww_can_bus_reference/">ww_can_bus reference</a> has every item of <code>Can</code> and which controllers have what.
+It also covers controller groups (<code>CanGroup</code>), <abbr title="Controller Area Network">CAN</abbr> <abbr title="extra long, as in CAN XL">XL</abbr>, the debugger items and what the device measures. Sleep and the
+transceiver, filters and message memory, and time-triggered <abbr title="Controller Area Network">CAN</abbr> are there too.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
 
 
 
@@ -14726,7 +14748,7 @@ filters and message memory, and time-triggered <abbr title="Controller Area Netw
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

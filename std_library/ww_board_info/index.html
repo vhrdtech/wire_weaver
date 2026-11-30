@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -13094,6 +13094,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#an-allowance-cant-get-stuck" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        An allowance can't get stuck
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#where-the-record-is-the-image-table" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -13138,10 +13149,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#ww-info-and-ww-board-rework-allowdisallow-in-the-boot-rom" class="md-nav__link">
+  <a href="#reading-and-allowing-reworks-in-the-boot-rom" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>ww info</code> and <code>ww board rework allow|disallow</code> in the boot ROM
+        Reading and allowing reworks in the boot ROM
       </span>
     </span>
   </a>
@@ -14236,6 +14247,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#an-allowance-cant-get-stuck" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        An allowance can't get stuck
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#where-the-record-is-the-image-table" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14280,10 +14302,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#ww-info-and-ww-board-rework-allowdisallow-in-the-boot-rom" class="md-nav__link">
+  <a href="#reading-and-allowing-reworks-in-the-boot-rom" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>ww info</code> and <code>ww board rework allow|disallow</code> in the boot ROM
+        Reading and allowing reworks in the boot ROM
       </span>
     </span>
   </a>
@@ -14508,8 +14530,8 @@ It is <code>no_std</code> by default and uses <a href="../ww_date_time/"><code>w
 </span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">ReworkChange</span><span class="p">,</span><span class="w"> </span><span class="nc">ReworkError</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>BOARD</code> is a <a href="../../api/properties/#const-items"><code>const</code> item</a>, served without a handler and read by a host once per
-connection. A board read from OTP or straps at boot provides it as a <code>fn</code> (<code>const_model = "BOARD=fn"</code>,
+<p><code>BOARD</code> is a <a href="../../api/properties/#const-items"><code>const</code> item</a>, served without a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> and read by a host once per
+<a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>. A board read from <abbr title="one-time programmable memory">OTP</abbr> or straps at boot provides it as a <code>fn</code> (<code>const_model = "BOARD=fn"</code>,
 <code>fn board_board(&amp;self) -&gt; BoardSummary&lt;'_&gt;</code> for <code>board: BoardInfo</code>), a firmware for one fixed board as a Rust const.
 It never fails; what a device does not know is an empty string or <code>None</code>.</p>
 <table>
@@ -14545,14 +14567,14 @@ It never fails; what a device does not know is an empty string or <code>None</co
 <h2 id="where-the-revision-comes-from">Where the revision comes from<a class="headerlink" href="#where-the-revision-comes-from" title="Permanent link">&para;</a></h2>
 <p><code>RevisionSource</code> tells how the firmware knows the revision, which matters for support:</p>
 <ul>
-<li><code>Record</code> - read from a record written in production (OTP, EEPROM, flash).</li>
+<li><code>Record</code> - read from a record written in production (<abbr title="one-time programmable memory">OTP</abbr>, <abbr title="electrically erasable programmable read-only memory">EEPROM</abbr>, flash).</li>
 <li><code>Strap { value }</code> - read from resistor straps or a revision pin at boot; <code>value</code> is the raw reading, so a host can
   show what was measured.</li>
 <li><code>Assumed</code> - neither exists: the firmware assumes the revision it was built for. A unit on an assumed revision is a
   different case from one that read its record.</li>
-<li><code>Provisional</code> - a provisional record a bench or developer wrote in editable storage (flash), standing in for the
-  production record until it is written; not a production record. Added later as an appended variant: older hosts
-  read it as their <code>future_version</code> variant.</li>
+<li><code>Provisional</code> - a provisional record that a bench or a developer wrote in editable storage (flash). It stands in for
+  the production record until that is written, and it is not a production record. It is an appended variant, so older
+  hosts read it as their <code>future_version</code> variant.</li>
 </ul>
 <h2 id="reworks">Reworks<a class="headerlink" href="#reworks" title="Permanent link">&para;</a></h2>
 <p>Bring-up boards of one revision differ: some have a cut trace, a jumper or a swapped part that others lack. A device
@@ -14589,20 +14611,20 @@ that keeps the list serves it as an optional const item:</p>
 </tbody>
 </table>
 <p>The list has every rework the firmware knows, in the order of the board's rework list, then the applied ones it
-doesn't know. Numbers are per board revision. The id is a number, not text or an <code>Interned</code> (STD-48) index: the
-unit's record keeps a bit per number, so any firmware and any support case reads the same fact from any unit, and
-the titles stay in the firmware, out of the record.</p>
+doesn't know. Numbers are per board revision. The id is a number, not text or an <code>Interned</code> (STD-48) index, because
+the unit's record keeps a bit per number. Any firmware and any support case then read the same fact from any unit,
+and the titles stay in the firmware, out of the record.</p>
 <p>A device that keeps no list leaves it out (<code>omit = ["board.REWORKS"]</code> in <code>ww_codegen!</code>, see <a href="../../api/optional_items/">optional
-items</a>): the client answers <code>NotImplementedByDevice</code> without asking. <code>ww info</code> and
+items</a>): the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> answers <code>NotImplementedByDevice</code> without asking. <code>ww info</code> and
 <code>ww report</code> print the list when it is served:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Reworks    rework 1: analog buffer supply (applied)
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>           rework 3: 1.8 V LDO (TLV70218) (not applied)
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>           rework 9 (unknown to this firmware): applied, allowed for this image
 </span></code></pre></div>
-<p>A running firmware lists a rework it doesn't know only when an allowance for its image covers it: without one it
+<p>A running firmware lists a rework it doesn't know only when the user allowed that rework for its image. Otherwise it
 would have refused to boot (<a href="#the-rework-guard">below</a>).</p>
 <h3 id="recording-a-rework">Recording a rework<a class="headerlink" href="#recording-a-rework" title="Permanent link">&para;</a></h3>
-<p>After a rework on the bench, the unit's record is changed through one optional method:</p>
+<p>After a rework on the bench, the unit's record is changed through one optional <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">/// Record reworks done on this unit (or undone): every change or none. A number this firmware doesn&#39;t know is</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="sd">/// refused ([ReworkError::UnknownRework]), never stored. `program` false is a dry run: everything is checked, nothing</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="sd">/// written. The board runs on the record from its next boot: [BoardInfo::REWORKS], read once per connection,</span>
@@ -14620,7 +14642,7 @@ would have refused to boot (<a href="#the-rework-guard">below</a>).</p>
   nothing.</li>
 <li><code>program</code> false is a dry run: everything is checked, nothing written (<code>ReworkChange::WouldWrite</code>).</li>
 <li><code>Unchanged</code> when the record already says this, <code>Written</code> otherwise: the board runs on it from its next boot.
-  <code>REWORKS</code>, read once per connection, shows the board as it booted.</li>
+  <code>REWORKS</code>, read once per <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>, shows the board as it booted.</li>
 <li>A device that serves <code>set_reworks</code> serves <code>REWORKS</code> too, so a host can name what the firmware knows.</li>
 </ul>
 <table>
@@ -14653,26 +14675,28 @@ would have refused to boot (<a href="#the-rework-guard">below</a>).</p>
 the numbers the firmware knows, from <code>REWORKS</code>: <code>unknown rework 7: this firmware knows 1-5, 8; update firmware
 first</code>.</p>
 <h2 id="the-rework-guard">The rework guard<a class="headerlink" href="#the-rework-guard" title="Permanent link">&para;</a></h2>
-<p>A record written by a newer firmware can hold a rework number the running one doesn't know (flashed back to an older
-build, or a rework recorded by a newer <code>ww board rework</code>). The firmware can't know what that rework changed: it can
-remove, reroute or short a path, so even the plain init sequence (the default pin setup, a peripheral clock, a chain's
-reset state) can damage the board. So the rule for every board is: <strong>a firmware never runs a board with a rework it
-doesn't know</strong> (STD-101). It refuses to boot:</p>
+<p>A record written by a newer firmware can hold a rework number the running one doesn't know. This happens when a board
+is flashed back to an older build, or when a newer <code>ww board rework</code> recorded the rework. The firmware can't know what
+that rework changed: it can remove, reroute or short a path. Even the plain init sequence can then damage the board:
+the default pin setup, a peripheral clock, a chain's reset state. The rule for every board is therefore: <strong>a firmware
+never runs a board with a rework it doesn't know</strong> (STD-101).</p>
+<p>An <strong>allowance</strong> is the user's agreement that one image may run the board with named reworks it doesn't know.
+Without one, the firmware refuses to boot:</p>
 <ol>
-<li>First thing in <code>main</code>, before any board init (no HAL, no pin, no peripheral clock), it reads the record and the
+<li>First thing in <code>main</code>, before any board init (no <abbr title="hardware abstraction layer">HAL</abbr>, no pin, no peripheral clock), it reads the record and the
    allowance straight from flash.</li>
-<li>If a rework applied is unknown and no allowance for this very image covers it, it blinks the shared <a href="https://github.com/vhrdtech/embedded_bedrock">blink
-   code</a> 1 on the status LED for about 10 s (<code>bedrock_led::code</code>: one
-   long flash, one short, a pause).</li>
+<li>If no allowance for this very image covers an unknown applied rework, the firmware signals it on the status LED.
+   For about 10 s it blinks the shared <a href="https://github.com/vhrdtech/embedded_bedrock">blink code</a> 1
+   (<code>bedrock_led::code</code>): one long flash, one short, and a pause.</li>
 <li>Then it reboots into the chip's <abbr title="read-only memory">ROM</abbr> bootloader (RP2350 BOOTSEL, STM32 system <abbr title="device firmware update">DFU</abbr>). A reset repeats it.</li>
 </ol>
-<p>There the flasher can act: flash a firmware that knows the rework, or store an <strong>allowance</strong>, the user's agreement that
-one image may run the board with named reworks it doesn't know. The allowance is written only through the <abbr title="read-only memory">ROM</abbr>
-bootloader, by <code>ww</code>; the firmware only reads it.</p>
+<p>There the flasher can act. It flashes a firmware that knows the rework, or it stores an allowance for the image. Only
+<code>ww</code> writes the allowance, through the <abbr title="read-only memory">ROM</abbr> bootloader; the firmware only reads it.</p>
+<h3 id="an-allowance-cant-get-stuck">An allowance can't get stuck<a class="headerlink" href="#an-allowance-cant-get-stuck" title="Permanent link">&para;</a></h3>
 <p>The allowance is built so it can't get stuck:</p>
 <ul>
-<li>It is bound to one image by its <code>ImageId</code>, the first 8 bytes of the GNU build id. Any other image ignores it,
-  whichever tool flashed that image (probe-rs, picotool, a UF2 copy).</li>
+<li>It is bound to one image by its <code>ImageId</code>, the first 8 bytes of the <abbr title="GNU's Not Unix">GNU</abbr> <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a>. Any other image ignores it,
+  whichever tool flashed that image (probe-rs, picotool, a <abbr title="USB Flashing Format">UF2</abbr> copy).</li>
 <li>It names the numbers it covers. A further unknown rework recorded later isn't covered.</li>
 <li><code>ww</code> clears it with the next flashing that needs none.</li>
 </ul>
@@ -14686,8 +14710,9 @@ never runs an unknown rework.</p>
 <p>A board that refuses to boot sits in its <abbr title="read-only memory">ROM</abbr> bootloader, where no firmware answers. So every guarding image carries
 a small table in flash (<code>ww_board_info::image</code>) that says, without a round trip to any firmware:</p>
 <ul>
-<li>where the board's bench record and the allowance are: a <code>Locator</code> naming the <code>ww_settings</code> store's flash range,
-  word and page size, the record's key and the slots of its revision and reworks, and the allowance's key;</li>
+<li>where the board's bench record and the allowance are. A <code>Locator</code> names the <code>ww_settings</code> store's flash range and
+  its word and page size. It also names the record's key, the slots of its revision and reworks, and the allowance's
+  key;</li>
 <li>per board and revision, the reworks the image knows.</li>
 </ul>
 <p>It is built from the same consts the firmware uses:</p>
@@ -14708,22 +14733,24 @@ a small table in flash (<code>ww_board_info::image</code>) that says, without a 
 </span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">    </span><span class="p">(</span><span class="s">&quot;B200&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;B&quot;</span><span class="p">,</span><span class="w"> </span><span class="no">NO_REWORKS</span><span class="p">),</span>
 </span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="p">]);</span>
 </span></code></pre></div>
-<p>The firmware's boot check reads its own table through the same bytes (<code>IMAGE_REWORKS.table()</code>), so the record a
-flasher reads and the one the firmware decides on are the same, and the linker can't drop it. The layout (magic
-<code>WWREWORK</code>, <abbr title="cyclic redundancy check">CRC</abbr>-32, a 48-byte header with the locator, 48-byte entries) is in the <code>image</code> module's docs.</p>
+<p>The firmware's boot check reads its own table through the same bytes (<code>IMAGE_REWORKS.table()</code>). The record a flasher
+reads and the one the firmware decides on are therefore the same, and the linker can't drop the table. The <code>image</code>
+module's docs describe the layout: magic <code>WWREWORK</code>, <abbr title="cyclic redundancy check">CRC</abbr>-32, a 48-byte header with the locator, and 48-byte
+entries.</p>
 <h3 id="flashing-checked-in-the-rom-bootloader">Flashing: checked in the <abbr title="read-only memory">ROM</abbr> bootloader<a class="headerlink" href="#flashing-checked-in-the-rom-bootloader" title="Permanent link">&para;</a></h3>
 <p>A flasher compares before it writes, with the chip in its <abbr title="read-only memory">ROM</abbr> bootloader (a running board is rebooted there first):</p>
 <ol>
-<li>It reads the reworks the new image knows, its locator and its build id from the image file.</li>
-<li>It finds the table of the image in flash (read through the <abbr title="read-only memory">ROM</abbr> from the start of flash until the table or erased
-   flash): the board's name when that image names one board.</li>
-<li>It reads the store's range through the <abbr title="read-only memory">ROM</abbr> (PICOBOOT read on the RP2350, DfuSe upload on an STM32) and decodes the
+<li>It reads the reworks the new image knows, its locator and its <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> from the image file.</li>
+<li>It finds the table of the image in flash, reading through the <abbr title="read-only memory">ROM</abbr> from the start of flash until the table or
+   erased flash. When that image names one board, the table gives the board's name.</li>
+<li>It reads the store's range through the <abbr title="read-only memory">ROM</abbr>: PICOBOOT read on the RP2350, DfuSe upload on an STM32. It decodes the
    bench record and the allowance with the real <code>ww_settings</code> store (<code>ww_board_info::record</code>, feature <code>host</code>).</li>
 <li>If the image lacks an applied rework, the user sees the list and must agree. Only then is the allowance stored for
    the new image's <code>ImageId</code>, else a stored one is cleared; then the image is written.</li>
 </ol>
-<p>Writing the allowance runs the real store over the bytes read, and replays its own flash operations (page erase, word
-program) through the <abbr title="read-only memory">ROM</abbr> in the same order: a cut USB cable leaves what a power cut on the device would.</p>
+<p>Writing the allowance runs the real store over the bytes read. It replays its own flash operations, page erases and
+word programs, through the <abbr title="read-only memory">ROM</abbr> in the same order. A cut USB cable therefore leaves what a power cut on the device
+would.</p>
 <p><code>ww dfu rp flash</code> and <code>ww dfu stm32 flash</code> do this (<a href="../cli_dfu/#checking-the-boards-reworks">checking the board's
 reworks</a>, TOOL-29). <code>ww_report::rework_check</code> is the same check as a
 library for other flashers: they give it a <code>RomFlash</code> (read, and replay erases and writes).</p>
@@ -14777,7 +14804,7 @@ even report its reworks. The flasher's check doesn't need them: it reads the rec
 </span></code></pre></div>
 <ul>
 <li><code>ReworkSet</code> is what the record stores, a bit per number (0-63).</li>
-<li><code>REWORKS.apply(stored, changes)</code> checks a request and returns the new set or the <code>ReworkError</code>.</li>
+<li><code>REWORKS.apply(stored, changes)</code> checks the changes of a <code>set_reworks</code> call and returns the new set or the <code>ReworkError</code>.</li>
 <li><code>REWORKS.list(stored)</code> gives the <code>REWORKS</code> entries, unknown numbers last.</li>
 <li><code>REWORKS.unknown(stored)</code> is non-empty when the board must refuse to boot (without an allowance).</li>
 <li><code>REWORKS.known_ids()</code> prints <code>1, 5, 8</code> for messages.</li>
@@ -14797,34 +14824,36 @@ even report its reworks. The flasher's check doesn't need them: it reads the rec
 <p><code>boot_check</code> reads the record where the table's locator says (<code>guard::read_bench</code>), with the board's revision picks
 the reworks the image knows, and calls <code>guard::decide(known, applied, allowance, own)</code>. The allowance is
 <code>guard::AllowanceGroup</code>, two <code>u64</code> in the board's settings store: <code>ImageId</code> as a little-endian <code>u64</code> (0: none) and a
-<code>ReworkSet</code>. A board that guards links the GNU build-id note (<code>ww_firmware_info</code> docs); without it no allowance can be
-its own, so the board refuses until a firmware that knows the rework is flashed.</p>
-<p><code>tests/board_info</code> has a complete server; <code>ww_board_info</code>'s <code>record</code> tests run the boot check on a store as a device
+<code>ReworkSet</code>. A board that guards links the <abbr title="GNU's Not Unix">GNU</abbr> build-id note (see the <code>ww_firmware_info</code> docs). Without the note no
+allowance can name its image, so the board refuses until a firmware that knows the rework is flashed.</p>
+<p><code>tests/board_info</code> has a complete <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>; <code>ww_board_info</code>'s <code>record</code> tests run the boot check on a store as a device
 left it.</p>
 <p>Device-specific capability flags (a load switch present, a rail powered) stay in the device's own API: they mean
 nothing on other boards.</p>
-<h3 id="ww-info-and-ww-board-rework-allowdisallow-in-the-boot-rom"><code>ww info</code> and <code>ww board rework allow|disallow</code> in the boot <abbr title="read-only memory">ROM</abbr><a class="headerlink" href="#ww-info-and-ww-board-rework-allowdisallow-in-the-boot-rom" title="Permanent link">&para;</a></h3>
-<p>A board that refuses to boot has no running firmware to ask, so <code>ww info</code> and <code>ww board rework allow</code>/<code>disallow</code>
-read and write the bench record and the allowance the same way the flashers do: through the <abbr title="read-only memory">ROM</abbr> bootloader
-(PICOBOOT read on the RP2350, DfuSe upload on an STM32), not through <code>BoardInfo</code> (TOOL-30).</p>
+<h3 id="reading-and-allowing-reworks-in-the-boot-rom">Reading and allowing reworks in the boot <abbr title="read-only memory">ROM</abbr><a class="headerlink" href="#reading-and-allowing-reworks-in-the-boot-rom" title="Permanent link">&para;</a></h3>
+<p>A board that refuses to boot has no running firmware to ask. <code>ww info</code> and <code>ww board rework allow</code>/<code>disallow</code>
+therefore read and write the bench record and the allowance the way the flashers do. They go through the <abbr title="read-only memory">ROM</abbr>
+bootloader (PICOBOOT read on the RP2350, DfuSe upload on an STM32), not through <code>BoardInfo</code> (TOOL-30).</p>
 <ul>
-<li><code>ww info</code> on a board in BOOTSEL / the STM32 bootloader finds the installed image's own table (build id, the
-  boards it lists), reads the bench record through the same <code>Locator</code>, and prints the verdict a reboot would reach
-  right now: <code>guard::decide</code> run on what it read (<code>Guard::Run</code>/<code>RunAllowed</code>/<code>Refuse</code>, the same decision <code>boot_check</code>
-  makes). On a running board nothing changes: <code>REWORKS</code> is as before, an entry with <code>title: None</code> meaning the
-  allowance already covers it.</li>
-<li><code>ww board rework allow N...</code> stores the allowance for the installed image's <code>ImageId</code> (refused without a build-id
-  note); the numbers must cover every rework the verdict calls unknown (covering more is fine, the allowance's own
-  rule). <code>disallow</code> clears it. Both refuse when the installed image names no bench record: nothing to check.</li>
+<li><code>ww info</code> on a board in BOOTSEL or the STM32 bootloader finds the installed image's own table: its <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> and
+  the boards it lists. It reads the bench record through the same <code>Locator</code> and prints the verdict a reboot would
+  reach right now. That verdict is <code>guard::decide</code> run on what it read: <code>Guard::Run</code>, <code>RunAllowed</code> or <code>Refuse</code>, the
+  same decision <code>boot_check</code> makes. On a running board nothing changes: <code>REWORKS</code> is as before, and an entry with
+  <code>title: None</code> means the allowance already covers it.</li>
+<li><code>ww board rework allow N...</code> stores the allowance for the installed image's <code>ImageId</code>, and refuses without a
+  build-id note. The numbers must cover every rework the verdict calls unknown; covering more is fine, as the
+  allowance's own rule says. <code>disallow</code> clears the allowance. Both commands refuse when the installed image names no
+  bench record, since there is nothing to check.</li>
 <li>The guard runs once, at boot: <code>ww info</code> only shows the new verdict after the board reboots into the image.</li>
 </ul>
 <p><code>ww_report::rework_check</code> has this as a library (<code>scan_installed_image</code>, <code>read_board</code>, <code>board_guard</code>,
 <code>rom_info_text</code>, <code>set_allowance</code>), the same one <a href="../cli_dfu/#checking-the-boards-reworks">TOOL-29's flasher
-check</a> uses; <code>ww_std_cli</code>'s <code>rom</code> module holds the <code>RomFlash</code>
-adapters (<code>PicobootRom</code>, <code>DfuseRom</code>) every <abbr title="read-only memory">ROM</abbr> command shares. <code>ww dfu rp flash --follow</code> / <code>ww dfu stm32 flash
---follow</code> tell an image that refused to boot (back in the <abbr title="read-only memory">ROM</abbr> within about 12 s instead of as WireWeaver) from one
-that runs, and point at <code>ww info</code>.</p>
+check</a> uses. <code>ww_std_cli</code>'s <code>rom</code> module holds the <code>RomFlash</code> adapters
+(<code>PicobootRom</code>, <code>DfuseRom</code>) that every <abbr title="read-only memory">ROM</abbr> command shares. <code>ww dfu rp flash --follow</code> / <code>ww dfu stm32 flash --follow</code>
+tell an image that refused to boot from one that runs, and point at <code>ww info</code>. An image that refused is back in the
+<abbr title="read-only memory">ROM</abbr> within about 12 s instead of showing up as WireWeaver.</p>
 <p><code>BoardSummary</code> has no <code>defmt::Format</code> (its <code>DateTime</code> has none).</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div></div>
 
 
 
@@ -14917,7 +14946,7 @@ that runs, and point at <code>ww info</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

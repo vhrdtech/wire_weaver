@@ -7105,7 +7105,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12454,7 +12454,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14329,13 +14329,13 @@
 <h1 id="using-the-standard-library">Using the standard library<a class="headerlink" href="#using-the-standard-library" title="Permanent link">&para;</a></h1>
 <p>Many devices offer the same things: pins to read and drive, a serial port to bridge, a firmware version to report,
 a log to read. The <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> has a ready-made <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a> for each of them. A device puts such a trait
-into its own API with one line, serves it with <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> like any trait of its own, and every host tool that knows
-the trait works with the device at once.</p>
+into its own API with one line, and serves it with <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> like any trait of its own. Every host tool that knows
+the trait then works with the device at once.</p>
 <p>This page shows what the standard library holds and how a device API is built from it. The next pages build three
-devices from it, each simulated on your PC first: a <a href="../gpio_expander/"><abbr title="general-purpose input and output">GPIO</abbr> expander</a>, a
+devices from it, each simulated on your PC first. They are a <a href="../gpio_expander/"><abbr title="general-purpose input and output">GPIO</abbr> expander</a>, a
 <a href="../uart_bridge/"><abbr title="universal asynchronous receiver-transmitter">UART</abbr> bridge</a> and a <a href="../device_info/">device that tells about itself</a>.</p>
 <h2 id="what-it-holds">What it holds<a class="headerlink" href="#what-it-holds" title="Permanent link">&para;</a></h2>
-<p>The standard library is a set of crates, one per subject. Each crate holds traits, their types, and a saved
+<p>The <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> is a set of crates, one per subject. Each crate holds traits, their types, and a saved
 description of both, its <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>. The crates fall into three groups:</p>
 <table>
 <thead>
@@ -14366,19 +14366,19 @@ description of both, its <a aria-describedby="vz-card-term-snapshot-dc071b" clas
 <p>The <a href="../overview/">list of crates</a> names every crate with its traits. This part of the book uses the first trait of
 each of the first two groups; <a href="../ww_si/">Numbers that know their unit</a> covers the data types.</p>
 <h2 id="why-a-standard-trait">Why a standard trait<a class="headerlink" href="#why-a-standard-trait" title="Permanent link">&para;</a></h2>
-<p>You could write your own trait for pins, with a method to set a level and one to read it. It would work, but only
+<p>You could write your own trait for pins, with a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> to set a level and one to read it. It would work, but only
 with the host programs you write for it. A standard trait gives you the other side for free. A trait from the
-standard library brings three things with it:</p>
+<a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> brings three things with it:</p>
 <ul>
 <li><strong>Hosts that already know it.</strong> The <code>ww</code> tool, Python and helper crates such as <code>ww_gpio_hl</code> find a standard
-  trait wherever it sits in a device's API, and call it without any code of yours.</li>
+  trait anywhere in a device's API. They call it without any code of yours.</li>
 <li><strong>Conventions you don't have to invent.</strong> A bus is configured in one call that answers with what was actually set.
   A number carries its unit. An error says whether the device lacks the feature or is busy.</li>
 <li><strong>A smaller device.</strong> A device sends a description of its API to each host that connects, its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>
-  data. The types of a standard crate are left out of it, because hosts already have them from the crate's snapshot.</li>
+  data. The types of a standard crate are left out of it, because hosts already have them from the crate's <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>.</li>
 </ul>
 <h2 id="putting-a-trait-into-your-api">Putting a trait into your API<a class="headerlink" href="#putting-a-trait-into-your-api" title="Permanent link">&para;</a></h2>
-<p>A standard trait goes into an API trait with <code>ww_impl!</code>, as a trait of your own does
+<p>A standard trait goes into an <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a> with <code>ww_impl!</code>, as a trait of your own does
 (<a href="../../api/traits/">Traits</a>). The <abbr title="general-purpose input and output">GPIO</abbr> expander of the next page offers every pin of a board, grouped in banks as on a
 microcontroller. Its whole API is one line:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Every GPIO bank of a board, each a standard `ww_gpio::Bank` of pins.</span>
@@ -14387,22 +14387,22 @@ microcontroller. Its whole API is one line:</p>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">port</span><span class="p">[]:</span><span class="w"> </span><span class="n">ww_gpio</span><span class="p">::</span><span class="nc">Bank</span><span class="p">);</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>ww_gpio::Bank</code> is the standard trait of one bank of pins, and it holds a <code>pin[]</code> array of <code>ww_gpio::Pin</code>.
+<p><code>ww_gpio::Bank</code> is the standard trait of one bank of pins, and it holds a <code>pin[]</code> <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of <code>ww_gpio::Pin</code>.
 <code>port[]</code> makes an array of banks, so a host reaches pin 5 of the first bank as <code>port(0).pin(5)</code>. A device with one
 bank writes <code>ww_impl!(gpio: ww_gpio::Bank)</code> instead.</p>
-<p>The API crate depends on <code>ww_gpio</code> and on <code>ww_api</code>, which brings the macros:</p>
+<p>The <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> depends on <code>ww_gpio</code> and on <code>ww_api</code>, which brings the macros:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">defmt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">workspace</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="n">optional</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">ww_api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">workspace</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">ww_gpio</span><span class="p">.</span><span class="n">workspace</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 </span></code></pre></div>
-<p>Every crate of the standard library builds without <code>std</code> and without a heap, for firmware. Its <code>std</code> feature adds
+<p>Every crate of the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> builds without <code>std</code> and without a heap, for firmware. Its <code>std</code> feature adds
 the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> forms of its types for host programs. The API crate passes the feature on, so the host turns it on in
 one place.</p>
 <p>You can mix standard traits and your own in one API. A sensor board might put <code>ww_gpio::Bank</code> for its spare pins,
 <code>ww_firmware_info::FirmwareInfo</code> for its version, and a trait of its own for its measurements side by side.</p>
 <h2 id="what-a-host-sees">What a host sees<a class="headerlink" href="#what-a-host-sees" title="Permanent link">&para;</a></h2>
-<p>The figure follows <code>ww_gpio</code> from the API crate to the device and the hosts. The device serves the standard trait
+<p>The figure follows <code>ww_gpio</code> from the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> to the device and the hosts. The device serves the standard trait
 like any other. A host recognises it by name and version, its <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait path</a> <code>ww_gpio::Bank</code>, wherever it
 sits in the API.</p>
 <p><img alt="The API crate uses ww_gpio; the device serves Bank and Pin; hosts that know ww_gpio::Bank work with it" src="../assets/std_compose.svg" /></p>
@@ -14430,12 +14430,12 @@ next page:</p>
 </span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>crates: <span class="nn">all_gpio_api</span><span class="p">@</span><span class="m">0.1.0</span>, <span class="nn">ww_gpio</span><span class="p">@</span><span class="m">0.1.0</span>, <span class="nn">exact_units</span><span class="p">@</span><span class="m">0.1.0</span>
 </span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>api hash: <span class="mh">477b11b55d6de8d4</span>
 </span></code></pre></div>
-<p>The first line names the API trait and its crate. <code>impl port[]: ww_gpio::Bank</code> is the line of the API crate, and
+<p>The first line names the <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a> and its crate. <code>impl port[]: ww_gpio::Bank</code> is the line of the API crate, and
 everything below it comes from <code>ww_gpio</code>. The number before each item is its index in its trait. A call carries
-these numbers on the wire instead of the names, which keeps a request small. The <code>crates:</code> line
+these numbers on the wire instead of the names, which keeps a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> small. The <code>crates:</code> line
 lists the crates the API is made of, <code>ww_gpio@0.1.0</code> among them.</p>
 <p>The line before it shows what a standard trait saves. The full description of the API takes 20 372 bytes, and the
-device sends 156. The rest is the traits and types of <code>ww_gpio</code>, which the host takes from the crate's snapshot
+device sends 156. The rest is the traits and types of <code>ww_gpio</code>, which the host takes from the crate's <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>
 instead of from the wire.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
@@ -14444,7 +14444,7 @@ instead of from the wire.</p>
 <li><a href="../overview/">The list of crates</a> and <a href="../io_family/">the I/O family</a> describe every crate and the conventions the
   I/O traits share.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-device-contract-30e7bc" role="tooltip"><strong>device contract</strong>: The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-device-contract-30e7bc" role="tooltip"><strong>device contract</strong>: The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication.</div></div>
 
 
 
@@ -14537,7 +14537,7 @@ instead of from the wire.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

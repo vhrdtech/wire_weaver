@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12457,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14346,13 +14346,13 @@
 
 
 <h1 id="analog-in-and-out">Analog in and out<a class="headerlink" href="#analog-in-and-out" title="Permanent link">&para;</a></h1>
-<p>Most devices have a few analog pins. The standard library gives them three kinds of traits. <code>ww_adc</code> reads voltages through an analog-to-digital converter (<abbr title="analog-to-digital converter">ADC</abbr>). <code>ww_pwm</code> produces a pulse-width modulated (<abbr title="pulse-width modulation">PWM</abbr>) signal, which a filter or a motor driver turns into an average voltage or a power level. <code>ww_signal_generator</code> plays patterns and waveforms. This chapter shows an <abbr title="analog-to-digital converter">ADC</abbr> reading, a capture that is faster than the link, and a <abbr title="pulse-width modulation">PWM</abbr> output, and says where the third trait fits.</p>
-<p>The examples come from the tests of the crates <code>io_adc</code> and <code>io_pwm</code>. A simulated device serves the traits, and a generated client calls them. Run the tests from a checkout of the <code>ww_stdlib</code> repository:</p>
+<p>Most devices have a few analog pins, and the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> gives them three kinds of traits. <code>ww_adc</code> reads voltages through an <abbr title="analog-to-digital converter">ADC</abbr>. <code>ww_pwm</code> produces a <abbr title="pulse-width modulation">PWM</abbr> signal, which a filter or a motor driver turns into an average voltage or a power level. <code>ww_signal_generator</code> plays patterns and waveforms. This chapter shows an <abbr title="analog-to-digital converter">ADC</abbr> reading, a capture that is faster than the link, and a <abbr title="pulse-width modulation">PWM</abbr> output, and says where the third trait fits.</p>
+<p>The examples come from the tests of the crates <code>io_adc</code> and <code>io_pwm</code>. A <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> serves the traits, and a generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> calls them. Run the tests from a checkout of the <code>ww_stdlib</code> repository:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>nextest<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>io_adc<span class="w"> </span>-p<span class="w"> </span>io_pwm
 </span></code></pre></div>
 <h2 id="reading-one-voltage">Reading one voltage<a class="headerlink" href="#reading-one-voltage" title="Permanent link">&para;</a></h2>
 <p>A thermometer or a battery monitor serves the trait <code>Adc</code>. It has two calls: <code>capabilities</code> lists the channels, and <code>read</code> returns one calibrated reading of a channel. The channels are numbered from 0 in the order of the list, and every other call uses the same numbers.</p>
-<p>Each channel of the list has a name, a unit, a range, the number of bits of the converter and a flag that says whether the reading is calibrated. The unit is known only at run time, because it depends on the device. The client gets it back as a <code>ww_si</code> unit, so a tool can print "mV" or "K" without a table of its own.</p>
+<p>Each channel of the list has a name, a unit, a range and the number of bits of the converter. A flag says whether the reading is calibrated. The unit is known only at run time, because it depends on the device. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> gets it back as a <code>ww_si</code> unit. A tool can therefore print "mV" or "K" without a table of its own.</p>
 <p>The test asks for the channels, reads the first one and reads a channel that does not exist:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">caps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">adc</span><span class="p">.</span><span class="nf">capabilities</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">caps</span><span class="p">.</span><span class="n">channels</span><span class="p">.</span><span class="nf">len</span><span class="p">(),</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
@@ -14398,8 +14398,8 @@
 </tr>
 </tbody>
 </table>
-<p><code>AdcStream</code> is a <a href="../../api/streams/#stream-functions">counted stream</a>. A host opens it with the channels, the rate and the sample format, and gets back what the device set. Each block holds whole <strong>sample sets</strong>, which are one sample of every configured channel, interleaved. The event head of the stream says how many sets the device dropped and where.</p>
-<p><code>AdcCapture</code> follows the same steps as a <a href="../logic_capture/#taking-a-capture">logic analyzer capture</a>: arm with a configuration, poll the status until it is <code>Done</code>, read the bytes, and abort or arm again. With <code>Trigger::Now</code> it takes one set of several channels at the same instant, when <code>simultaneous</code> in the capabilities is true. The test takes four samples of one channel and reads them back:</p>
+<p><code>AdcStream</code> is a <a href="../../api/streams/#stream-functions">counted stream</a>. A host opens the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> with the channels, the rate and the sample format, and gets back what the device set. Each block holds whole <strong>sample sets</strong>, which are one sample of every configured channel, interleaved. The <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a> of each block's <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> says how many sets the device dropped and where.</p>
+<p><code>AdcCapture</code> takes the same calls as a <a href="../logic_capture/#taking-a-capture">logic analyzer capture</a>. You arm it with a configuration, poll the status until it is <code>Done</code>, read the bytes, and abort or arm again. With <code>Trigger::Now</code> it takes one set of several channels at the same instant, when <code>simultaneous</code> in the capabilities is true. The test takes four samples of one channel and reads them back:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">caps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">adc_capture</span><span class="p">.</span><span class="nf">capture_capabilities</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="fm">assert!</span><span class="p">(</span><span class="n">caps</span><span class="p">.</span><span class="n">simultaneous</span><span class="p">);</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
@@ -14429,7 +14429,7 @@
 </span></code></pre></div>
 <p>The device returns the bytes in the order of the configured channels, with the samples before the trigger first. A read outside the data is refused with <code>InvalidArgument</code>, and a read after <code>capture_abort</code> with <code>WrongState</code>.</p>
 <h2 id="producing-a-pwm-signal">Producing a <abbr title="pulse-width modulation">PWM</abbr> signal<a class="headerlink" href="#producing-a-pwm-signal" title="Permanent link">&para;</a></h2>
-<p>The trait <code>Pwm</code> has one <code>channel[]</code> <a href="../../nomicon/addressing_paths/">array</a> of outputs. Channel <code>n</code> is the entry <code>n</code> of the capabilities, which also tell the frequency range and the number of duty bits. A channel sets three things: the frequency, the duty cycle and the polarity.</p>
+<p>The trait <code>Pwm</code> has one <code>channel[]</code> <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of outputs. Channel <code>n</code> is the entry <code>n</code> of the capabilities, which also tell the frequency range and the number of duty bits. A channel sets three things: the frequency, the duty cycle and the polarity.</p>
 <p>The duty cycle is a <code>Duty16</code>, a fraction of the period in 16 bits, so <code>32768</code> is 50 %. The device sets the nearest value its timer can do and returns what it set. Channels that share a timer share its frequency. Setting another frequency on a second channel of the group fails with <code>PwmError::SharedTimer</code>.</p>
 <p>The test starts a 10 kHz output at 50 %, changes only the duty, and stops the channel:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">PwmOutput</span><span class="w"> </span><span class="p">{</span>
@@ -14468,12 +14468,13 @@
 <p><code>stop</code> takes the level that the pin keeps afterwards. <code>set_duty</code> on a channel that does not run is refused with <code>WrongState</code>.</p>
 <p>Measuring a pulse is a separate trait, <code>PwmCapture</code>, because it needs a timer in capture mode that a plain <abbr title="pulse-width modulation">PWM</abbr> driver does not have. It reports the frequency, the duty cycle, the pulse width or the number of edges of an input.</p>
 <h2 id="playing-patterns-and-waveforms">Playing patterns and waveforms<a class="headerlink" href="#playing-patterns-and-waveforms" title="Permanent link">&para;</a></h2>
-<p>The trait <code>PatternGenerator</code> of <code>ww_signal_generator</code> plays digital patterns on several pins. It takes the same chunks that a <a href="../logic_capture/">logic analyzer</a> produces, so a host can replay a capture on another device. The trait <code>WaveformGenerator</code> drives a digital-to-analog converter (<abbr title="digital-to-analog converter">DAC</abbr>) with a waveform or a table that you send on a <a href="../../nomicon/sink_credit/">credit sink</a>. The <a href="../ww_signal_generator/">reference page</a> lists both.</p>
+<p>The trait <code>PatternGenerator</code> of <code>ww_signal_generator</code> plays digital patterns on several pins. It takes the same chunks that a <a href="../logic_capture/">logic analyzer</a> produces, so a host can replay a capture on another device. The trait <code>WaveformGenerator</code> drives a <abbr title="digital-to-analog converter">DAC</abbr> with a waveform or a table that you send on a <a href="../../nomicon/sink_credit/">credit sink</a>. The <a href="../ww_signal_generator/">reference page</a> lists both.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../block_and_sd/">Block devices and <abbr title="Secure Digital card">SD</abbr> cards</a> is the next chapter.</li>
 <li><a href="../ww_adc/"><code>ww_adc</code></a>, <a href="../ww_pwm/"><code>ww_pwm</code></a> and <a href="../ww_signal_generator/"><code>ww_signal_generator</code></a> list every type and error.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div></div>
 
 
 
@@ -14566,7 +14567,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

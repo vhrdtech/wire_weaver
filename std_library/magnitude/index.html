@@ -6994,7 +6994,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12424,7 +12424,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14320,11 +14320,11 @@
 
 
 <h1 id="exact-magnitudes-on-the-wire">Exact magnitudes on the wire<a class="headerlink" href="#exact-magnitudes-on-the-wire" title="Permanent link">&para;</a></h1>
-<p>Every scale in <a href="https://exact.vhrd.tech/"><code>exact_units</code></a> is a <a aria-describedby="vz-card-term-magnitude-11dd31" class="vz-ref vz-term" data-vz-card="vz-card-term-magnitude-11dd31" href="/glossary/#term-magnitude">magnitude</a>: one canonical, exact factor, a product of powers of 10, 2, π, ln 2, ln 10 and other primes. Two scales compare equal however they are written. A conversion between them is worked out exactly when the program compiles. The <code>exact_units</code> book covers <a href="https://exact.vhrd.tech/nomicon/magnitude/">Exact magnitudes</a> and <a href="https://exact.vhrd.tech/nomicon/compile_time/">Conversions at compile time</a>.</p>
+<p>Every scale in <a href="https://exact.vhrd.tech/"><code>exact_units</code></a> is a <a aria-describedby="vz-card-term-magnitude-11dd31" class="vz-ref vz-term" data-vz-card="vz-card-term-magnitude-11dd31" href="/glossary/#term-magnitude">magnitude</a>: one canonical, exact factor, a product of powers of 10, 2, π, ln 2, ln 10 and other primes. Two scales compare equal however they are written. The compiler works out a conversion between them exactly. The <code>exact_units</code> book covers <a href="https://exact.vhrd.tech/nomicon/magnitude/">Exact magnitudes</a> and <a href="https://exact.vhrd.tech/nomicon/compile_time/">Conversions at compile time</a>.</p>
 <h2 id="in-memory">In memory<a class="headerlink" href="#in-memory" title="Permanent link">&para;</a></h2>
-<p>A <code>Magnitude</code> is plain <code>const</code> data without lifetimes, 104 bytes, so firmware can hold a <code>&amp;'static Magnitude</code>. A <code>Fixed</code> uses it only when it compiles: a <code>Fixed</code> field costs what the plain number costs. A <code>Quantity</code>'s run-time prefix works out its magnitude when asked, through <code>Prefix::magnitude</code>, and never stores one.</p>
+<p>A <code>Magnitude</code> is plain <code>const</code> data without lifetimes, 104 bytes, so firmware can hold a <code>&amp;'static Magnitude</code>. A <code>Fixed</code> uses it only when it compiles: a <code>Fixed</code> field costs what the plain number costs. A <code>Quantity</code>'s run-time <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> works out its <a aria-describedby="vz-card-term-magnitude-11dd31" class="vz-ref vz-term" data-vz-card="vz-card-term-magnitude-11dd31" href="/glossary/#term-magnitude">magnitude</a> when asked, through <code>Prefix::magnitude</code>, and never stores one.</p>
 <h2 id="on-the-wire">On the wire<a class="headerlink" href="#on-the-wire" title="Permanent link">&para;</a></h2>
-<p>The type is self-describing: its bytes end by themselves, so a magnitude can be a field anywhere, such as the scale of a unit definition. Every exponent is written as twice its value in an <code>i8</code>, and primes in <code>UNib32</code>. First comes the power of 10, then the rest behind an option bit, its π, ln 2 and ln 10 behind one more, and one bit per empty prime slot.</p>
+<p>The type is self-describing: its bytes end by themselves, so a <a aria-describedby="vz-card-term-magnitude-11dd31" class="vz-ref vz-term" data-vz-card="vz-card-term-magnitude-11dd31" href="/glossary/#term-magnitude">magnitude</a> can be a field anywhere, such as the scale of a unit definition. The encoder writes every exponent as twice its value in an <code>i8</code>, and primes in <code>UNib32</code>. First comes the power of 10, then the rest behind an option bit. Inside the rest, π, ln 2 and ln 10 sit behind one more option bit, and each empty prime slot takes one bit.</p>
 <table>
 <thead>
 <tr>
@@ -14361,8 +14361,8 @@
 </tr>
 </tbody>
 </table>
-<p>The pound takes 18 bytes. A magnitude that isn't canonical is refused on decode: a 2 among the primes, a number that isn't prime, or an empty rest written out. The <a href="../../serdes/conformance/">conformance corpus</a> holds the <code>stdlib.si.magnitude.*</code> cases.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-magnitude-11dd31" role="tooltip"><strong>magnitude</strong>: An exact scale factor, a product of powers of 10, 2, π and other primes, kept in one canonical form.</div></div>
+<p>The pound takes 18 bytes. The decoder refuses a magnitude that isn't canonical: a 2 among the primes, a number that isn't prime, or an empty rest written out. The <a href="../../serdes/conformance/">conformance corpus</a> holds the <code>stdlib.si.magnitude.*</code> cases.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-magnitude-11dd31" role="tooltip"><strong>magnitude</strong>: An exact scale factor, a product of powers of 10, 2, π and other primes, kept in one canonical form.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div></div>
 
 
 
@@ -14455,7 +14455,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

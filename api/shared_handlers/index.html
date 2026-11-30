@@ -4486,6 +4486,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7052,7 +7063,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12413,7 +12424,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14113,6 +14124,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14276,7 +14298,7 @@
 
 
 <h1 id="shared-and-exclusive-handlers">Shared and exclusive handlers<a class="headerlink" href="#shared-and-exclusive-handlers" title="Permanent link">&para;</a></h1>
-<p>A host server can serve several requests of a connection at the same time, so that a slow call doesn't hold up a quick read. Two requests can only run side by side if neither changes the server, which means that their handlers take <code>&amp;self</code> instead of <code>&amp;mut self</code>. The <code>receiver_model</code> argument of <code>ww_codegen!</code> says which items are such (SRV-65). The test API has a shared item next to an exclusive one at the root, in a level, in an array of levels and in a keyed array:</p>
+<p>A host <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> can serve several <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> of a <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> at the same time, so that a slow call doesn't hold up a quick read. Two requests can only run side by side if neither changes the server, so their <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> take <code>&amp;self</code> instead of <code>&amp;mut self</code>. The <code>receiver_model</code> argument of <code>ww_codegen!</code> says which items are such (SRV-65). The test API puts a shared item next to an exclusive one in four places. They are the root, a level, an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of levels and a <a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed array</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[effect(edit)]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">trait</span><span class="w"> </span><span class="nc">SharedHandlers</span><span class="w"> </span><span class="p">{</span>
@@ -14319,7 +14341,7 @@
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="p">);</span>
 </span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A shared handler takes <code>&amp;self</code>, so state it changes sits behind its own lock or atomic:</p>
+<p>A shared handler takes <code>&amp;self</code>, so any state it changes sits behind its own lock or atomic:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RpcResult</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="o">*</span><span class="k">crate</span><span class="p">::</span><span class="nf">locked</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">.</span><span class="n">add_call</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="o">*</span><span class="n">cx</span><span class="p">.</span><span class="nf">call</span><span class="p">());</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nc">Ready</span><span class="p">(</span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">)</span>
@@ -14329,11 +14351,11 @@
 <ul>
 <li>Every item is <code>exclusive</code> unless the model says <code>shared</code>; <code>_=shared, motor.*=exclusive</code> turns it around. The
   patterns work as in <code>handler_model</code>, and a pattern that matches no shareable item is a compile error.</li>
-<li>Only calls and reads can be shared: a method, a readable property's getter, a key companion's <code>index_of</code> and
-  <code>key</code>. A property's setter, streams, sinks, observing and <code>const</code> items stay exclusive whatever the model says.</li>
-<li>A shared item's handler takes <code>&amp;self</code>. So does the <code>valid_indices_&lt;..&gt;</code> of every array on its path, and the one of
-  a keyed array whose <code>key</code> is shared. State a shared handler changes sits behind its own lock or atomic.</li>
-<li>A server that sets no <code>receiver_model</code> is generated as before: every handler takes <code>&amp;mut self</code>.</li>
+<li>Only calls and reads can be shared: a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, a readable <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>'s getter, and the <code>index_of</code> and <code>key</code> of
+  a <a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed array</a>. A property's setter, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>, <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a>, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a> and <code>const</code> items stay exclusive whatever the model says.</li>
+<li>A shared item's <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> takes <code>&amp;self</code>. So does the <code>valid_indices_&lt;..&gt;</code> of every <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> on its path, and the
+  one of a keyed array whose <code>key</code> is shared.</li>
+<li>In a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> that sets no <code>receiver_model</code>, every handler takes <code>&amp;mut self</code>.</li>
 </ul>
 <p>With a model, the server gets a second entry beside <code>process_request_bytes</code>:</p>
 <table>
@@ -14362,28 +14384,31 @@
 </tr>
 </tbody>
 </table>
-<p><code>is_shared</code> takes no <code>self</code>: a runtime asks it while an exclusive request holds the server. It says yes to a <code>Call</code>,
-<code>Read</code>, <code>MultiCall</code> or <code>MultiRead</code> of a shared item, on an absolute or a global trait path, and never to a request
-with <code>seq</code> 0. The shared entry answers anything else with <code>OperationNotSupported</code> at the request site
-<code>err_seq::REQUEST_NOT_SHARED</code>. The two entries share the level tree's code generation, so a shared request is
-answered with the same bytes through either. A deferred method can be shared: it keeps its <code>ReplyTo</code> behind a lock
-and answers later with <code>&lt;method&gt;_send_return</code>, as before.</p>
-<p><code>process_request_from</code> and <code>process_shared_from</code> take the connection's <code>origin: &amp;CallContext</code> (its peer and
-connection id) before the bytes; handlers read it from <code>cx.call()</code>, with the request's own <code>seq</code> and <code>priority</code>. The
-plain entries pass a peer the transport doesn't identify. A host runtime calls them through
+<p><code>is_shared</code> takes no <code>self</code>: a runtime asks it while an exclusive <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> holds the server. It says yes to a <code>Call</code>,
+<code>Read</code>, <code>MultiCall</code> or <code>MultiRead</code> of a shared item, on an absolute or a <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait path</a>. It never says yes to a
+request with <code>seq</code> 0. The shared entry answers anything else with <code>OperationNotSupported</code> at the request site
+<code>err_seq::REQUEST_NOT_SHARED</code>.</p>
+<p>The two entries share the code of the level tree, so either one answers a shared request with the same bytes. A
+<a aria-describedby="vz-card-term-deferred-method-ad424f" class="vz-ref vz-term" data-vz-card="vz-card-term-deferred-method-ad424f" href="/glossary/#term-deferred-method">deferred method</a> can be shared: it keeps its <code>ReplyTo</code> behind a lock and answers later with <code>&lt;method&gt;_send_return</code>.</p>
+<p><code>process_request_from</code> and <code>process_shared_from</code> take the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>'s <code>origin: &amp;CallContext</code> before the bytes: its
+<a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> and connection id. Handlers read it from <code>cx.call()</code>, with the request's own <code>seq</code> and <code>priority</code>. The plain
+entries pass a peer that the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> doesn't identify. A host runtime calls them through
 <code>wire_weaver::WireWeaverSharedApiBackend</code> (<a href="../../advanced/pc_service/#the-backends-entries">host server</a>).</p>
-<p>A server without a model has the same entries, so a host runtime serves it the same way: its <code>is_shared</code> says no to
-every request, and its shared entries answer anything with <code>OperationNotSupported</code> at <code>err_seq::REQUEST_NOT_SHARED</code>.
+<p>A server without a model has the same entries, so a host runtime serves it the same way. Its <code>is_shared</code> says no to
+every request. Its shared entries answer anything with <code>OperationNotSupported</code> at <code>err_seq::REQUEST_NOT_SHARED</code>.
 A firmware's image is the same size with them (<code>just flash-budget</code>).</p>
-<p>A firmware doesn't call the new entries. They are generic over the event sink, so one that isn't called is never
-compiled in, and <code>process_request_bytes</code> is the same code as without a model.</p>
+<p>A firmware doesn't call the new entries. They are generic over the <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> sink, so one that isn't called is never
+compiled in. <code>process_request_bytes</code> stays the same code as without a model.</p>
 <p>A shared item whose handler takes <code>&amp;mut self</code> doesn't compile: the error points at the <code>ww_codegen!</code> call.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>error[E0596]: cannot borrow data in a `&amp;` reference as mutable
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>   = `self` is a `&amp;` reference, so it cannot be borrowed as mutable
 </span></code></pre></div>
 <p><code>ww api scaffold &lt;api_crate&gt; --receiver-model "&lt;model&gt;"</code> writes <code>&amp;self</code> where the model needs it and passes the model
-on to the <code>ww_codegen!</code> call. <code>tests/shared_handlers</code> has a blocking <code>no_alloc</code> and an async server with every path
-shape: levels, arrays, a keyed array, multi requests, a deferred method and a global trait path.</p>
+on to the <code>ww_codegen!</code> call. <code>tests/shared_handlers</code> has a blocking <code>no_alloc</code> server and an async one. They cover every path shape: levels,
+arrays, a keyed array, <a aria-describedby="vz-card-term-multi-request-7c3265" class="vz-ref vz-term" data-vz-card="vz-card-term-multi-request-7c3265" href="/glossary/#term-multi-request">multi requests</a>, a deferred method and a global trait path.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<p><a href="../large_messages/">Large messages and result sets</a>, the next page, sends a reply that is bigger than one packet.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-deferred-method-ad424f" role="tooltip"><strong>deferred method</strong>: A method whose handler returns at once and sends its answer later, so a long action doesn't block the rest of the API.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-multi-request-7c3265" role="tooltip"><strong>multi request</strong>: One request that reads, writes or calls several resources of one level, or one resource across an array, with each index answered on its own.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div></div>
 
 
 
@@ -14476,7 +14501,7 @@ shape: levels, arrays, a keyed array, multi requests, a deferred method and a gl
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12398,7 +12398,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14227,7 +14227,7 @@
 
 
 <h1 id="inside-the-checker">Inside the checker<a class="headerlink" href="#inside-the-checker" title="Permanent link">&para;</a></h1>
-<p><a href="../checker_tool/">The evolution checker</a> gives a verdict. This chapter shows how it gets there, where that isn't obvious. It is for changing the checker, for a <code>ww_stdlib</code> crate whose snapshots other crates depend on, and for making sense of a surprising <code>note:</code>.</p>
+<p><a href="../checker_tool/">The evolution checker</a> gives a verdict. This chapter shows how it gets there, where that isn't obvious. It is for changing the checker, for a <code>ww_stdlib</code> crate whose <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a> other crates depend on, and for making sense of a surprising <code>note:</code>.</p>
 <table>
 <thead>
 <tr>
@@ -14255,7 +14255,7 @@
 </tbody>
 </table>
 <h2 id="where-the-checks-live">Where the checks live<a class="headerlink" href="#where-the-checks-live" title="Permanent link">&para;</a></h2>
-<p>The checks live in <code>wire_weaver_evolution</code>. They are the same for <code>ww api check</code>, for <code>Check</code> in an API crate's own test and for <code>wire_weaver_client</code> at connect time.</p>
+<p>The checks live in <code>wire_weaver_evolution</code>. They are the same for <code>ww api check</code>, for <code>Check</code> in an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>'s own test and for <code>wire_weaver_client</code> at connect time.</p>
 <table>
 <thead>
 <tr>
@@ -14287,6 +14287,7 @@
 </tbody>
 </table>
 <p>Its tests are grouped by topic: <code>tests::in_place</code> (EVO-67), <code>tests::superseded</code> (EVO-68), <code>tests::by_meaning</code> (EVO-17), <code>tests::moved_from</code> and <code>tests::root_cause</code> (EVO-21).</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div></div>
 
 
 
@@ -14379,7 +14380,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14420,15 +14420,12 @@
 
 
 <h1 id="ww_sd">ww_sd<a class="headerlink" href="#ww_sd" title="Permanent link">&para;</a></h1>
-<p><code>ww_sd</code> (STD-40) gives a host raw access to an <abbr title="Secure Digital card">SD</abbr> card: its state, its registers as the card sent them, the init
-sequence with what each step answered, and single raw commands with their response, status bits and timing. It is for
-bring-up, card checks and odd cards; on the device it is a passthrough to the SDMMC (or <abbr title="Serial Peripheral Interface">SPI</abbr>) driver. It is <code>no_std</code> by
-default and depends on <code>wire_weaver</code> and <code>ww_error</code>.</p>
+<p><code>ww_sd</code> (STD-40) gives a host raw access to an <abbr title="Secure Digital card">SD</abbr> card. The host sees the card's state, its registers as the card sent them, and the init sequence with what each step answered. It can also send single raw commands and get their response, status bits and timing. The crate is for bring-up, card checks and odd cards. On the device it passes each <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> through to the <abbr title="SD and MMC host controller">SDMMC</abbr> or <abbr title="Serial Peripheral Interface">SPI</abbr> driver.</p>
+<p>It is <code>no_std</code> by default and depends on <code>wire_weaver</code> and <code>ww_error</code>.</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_sd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
 </span></code></pre></div>
-<p>Reading and writing data is <a href="../ww_block/"><code>ww_block</code></a>'s <code>BlockDevice</code>, served for the same card: it holds the write
-lease that <code>ww_sd</code>'s changing commands need.</p>
+<p>Reading and writing data is the <code>BlockDevice</code> of <a href="../ww_block/"><code>ww_block</code></a>, served for the same card. <code>ww_block</code> holds the write lease that the changing commands of <code>ww_sd</code> need.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// Raw access to an SD card: registers, init, single commands.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="sd">///</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="sd">/// # Errors</span>
@@ -14487,69 +14484,60 @@ lease that <code>ww_sd</code>'s changing commands need.</p>
 </span><span id="__span-1-56"><a id="__codelineno-1-56" name="__codelineno-1-56" href="#__codelineno-1-56"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">command</span><span class="p">(</span><span class="n">lease</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">Lease</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">cmd</span><span class="p">:</span><span class="w"> </span><span class="nc">RawCommand</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">RawResponse</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">SdError</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-1-57"><a id="__codelineno-1-57" name="__codelineno-1-57" href="#__codelineno-1-57"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>Lease</code> is <code>ww_block</code>'s (the same lease <code>BlockDevice::claim</code> hands out), and <code>max_clock</code> is a <code>ww_si</code> typed number
-(<code>Fixed&lt;Hertz, Kilo, u32&gt;</code>), the same bytes as the plain <code>u32</code> kHz it replaces.</p>
+<p><code>Lease</code> is the type of <code>ww_block</code>, the same lease that <code>BlockDevice::claim</code> hands out. <code>max_clock</code> is a typed number of <code>ww_si</code>, <code>Fixed&lt;Hertz, Kilo, u32&gt;</code>, with the same bytes as the plain <code>u32</code> of kHz that it replaces.</p>
 <h2 id="state-and-registers">State and registers<a class="headerlink" href="#state-and-registers" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>capabilities()</code>: the host controller's <code>Interface</code> (<code>Sd</code> or <code>Spi</code>), widest bus, highest clock, UHS (1.8 V), and
-  <code>unrestricted</code>, whether this build lets <a href="#raw-commands">restricted commands</a> through.</li>
-<li><code>state()</code>: <code>CardState</code> with <code>present</code>, the capacity class (<code>Sdsc</code>, <code>Sdhc</code>, <code>Sdxc</code>, <code>Sduc</code>), the bus after the
-  last init (<code>BusState</code>: width, clock in kHz, <code>SpeedMode</code>, 1.8 V or not) and <code>leased</code>, whether a <code>ww_block</code> lease
-  holds the card.</li>
+<li><code>capabilities()</code>: the host controller's <code>Interface</code> (<code>Sd</code> or <code>Spi</code>), its widest bus, its highest clock, <abbr title="Ultra High Speed">UHS</abbr> at 1.8 V, and <code>unrestricted</code>. That flag says whether this build lets <a href="#raw-commands">restricted commands</a> through.</li>
+<li><code>state()</code>: a <code>CardState</code> with <code>present</code>, the capacity class, the bus after the last init, and <code>leased</code>. The capacity class is <code>Sdsc</code>, <code>Sdhc</code>, <code>Sdxc</code> or <code>Sduc</code>. The bus is a <code>BusState</code> with the width, the clock in kHz, the <code>SpeedMode</code>, and whether it runs at 1.8 V. The field <code>leased</code> says whether a lease of <code>ww_block</code> holds the card.</li>
 <li><code>detect</code>: card inserted (<code>true</code>) or removed (<code>false</code>).</li>
-<li><code>registers()</code>: <code>SdRegisters</code> with CID, CSD, OCR, RCA, SCR and <abbr title="Secure Digital card">SD</abbr> Status (ACMD13) as raw bytes, <abbr title="most significant bit">MSB</abbr> first, as the
-  card sent them. Decoding is the host's: the device keeps no parser for fields it doesn't use itself. Read at init
-  and cached, so safe at any time; <code>CommonError::WrongState</code> before the card is initialised.</li>
+<li><code>registers()</code>: <code>SdRegisters</code> with <abbr title="card identification register">CID</abbr>, <abbr title="card-specific data register">CSD</abbr>, <abbr title="operation conditions register">OCR</abbr>, <abbr title="relative card address">RCA</abbr>, <abbr title="SD configuration register">SCR</abbr> and <abbr title="Secure Digital card">SD</abbr> Status (<code>ACMD13</code>) as raw bytes, <abbr title="most significant bit">MSB</abbr> first, as the card sent them. The host decodes them, so the device keeps no parser for fields that it doesn't use itself. The device reads them at init and caches them, so the call is safe at any time. It answers <code>CommonError::WrongState</code> before the card is initialized.</li>
 </ul>
 <h2 id="init-with-a-report">Init with a report<a class="headerlink" href="#init-with-a-report" title="Permanent link">&para;</a></h2>
-<p><code>reinit(lease, max_clock, bus_width)</code> runs the init sequence again (CMD0, CMD8, ACMD41, CMD2, CMD3, ..., then bus
-width and speed up to the limits given) and answers an <code>InitReport</code>: each step's command, argument, the first 32 bits
-of its response, its <code>Outcome</code>, how often it was sent (ACMD41 polls while the card is busy) and how long it took, then
-the state it ended in and the total time. A card that doesn't come up is not an error: the report says where it
-stopped. It needs the lease, since the card's user loses the card meanwhile.</p>
+<p><code>reinit(lease, max_clock, bus_width)</code> runs the init sequence again: <code>CMD0</code>, <code>CMD8</code>, <code>ACMD41</code>, <code>CMD2</code>, <code>CMD3</code> and so on, then bus width and speed up to the limits given. It answers an <code>InitReport</code>. For each step the report holds:</p>
+<ul>
+<li>the command and its argument;</li>
+<li>the first 32 bits of its response, and its <code>Outcome</code>;</li>
+<li>how often the device sent it, since <code>ACMD41</code> polls while the card is busy;</li>
+<li>how long it took.</li>
+</ul>
+<p>The report ends with the state the card reached and the total time. A card that doesn't come up is no error: the report says where it stopped. <code>reinit</code> needs the lease, since the card's user loses the card meanwhile.</p>
 <h2 id="raw-commands">Raw commands<a class="headerlink" href="#raw-commands" title="Permanent link">&para;</a></h2>
-<p><code>command(lease, cmd)</code> sends one <code>RawCommand</code>: the index (0..=63), the argument, whether it is an application command
-(CMD55 goes first), the <code>ResponseType</code> the controller should expect (<code>None</code>, <code>R1</code>, <code>R1b</code>, <code>R2</code>, <code>R3</code>, <code>R6</code>, <code>R7</code>), an
-optional <code>DataPhase</code> (<code>Read { block_len, blocks }</code> or <code>Write { block_len, data }</code>, at most <code>MAX_DATA</code> = 4096 bytes) and
-an optional timeout.</p>
+<p><code>command(lease, cmd)</code> sends one <code>RawCommand</code>, which holds:</p>
+<ul>
+<li>the index (0..=63) and the argument;</li>
+<li>whether it is an application command, which sends <code>CMD55</code> first;</li>
+<li>the <code>ResponseType</code> that the controller expects: <code>None</code>, <code>R1</code>, <code>R1b</code>, <code>R2</code>, <code>R3</code>, <code>R6</code> or <code>R7</code>;</li>
+<li>an optional <code>DataPhase</code>: <code>Read { block_len, blocks }</code> or <code>Write { block_len, data }</code>, at most <code>MAX_DATA</code> = 4096 bytes;</li>
+<li>an optional timeout.</li>
+</ul>
 <p>The answer <code>RawResponse</code> has:</p>
 <ul>
-<li><code>outcome</code>: <code>Ok</code>, <code>ResponseTimeout</code>, <code>ResponseCrc</code>, <code>DataTimeout</code>, <code>DataCrc</code>, <code>BusyTimeout</code> or <code>Other { code }</code>.
-  What the card did is data, not an error of the call, so the bytes and the timing come back on a failure too (R3 has
-  no <abbr title="cyclic redundancy check">CRC</abbr>: a controller that checks it anyway reports <code>ResponseCrc</code> with good bytes).</li>
-<li><code>response</code>: the response bytes, <abbr title="most significant bit">MSB</abbr> first, without start bit, index and <abbr title="cyclic redundancy check">CRC</abbr> (4 bytes, 16 for R2; in <abbr title="Serial Peripheral Interface">SPI</abbr> mode
-  see <a href="#in-spi-mode">below</a>).</li>
-<li><code>status</code>: the card status bits of an R1 or R1b response as <code>CardStatus</code>, with the bits as constants
-  (<code>CardStatus::ILLEGAL_COMMAND</code>, ...), <code>current_state()</code> and <code>is_error()</code>.</li>
+<li><code>outcome</code>: <code>Ok</code>, <code>ResponseTimeout</code>, <code>ResponseCrc</code>, <code>DataTimeout</code>, <code>DataCrc</code>, <code>BusyTimeout</code> or <code>Other { code }</code>. What the card did is data, not a failure of the call, so the bytes and the timing come back on a failure too. R3 has no <abbr title="cyclic redundancy check">CRC</abbr>, so a controller that checks it anyway reports <code>ResponseCrc</code> with good bytes.</li>
+<li><code>response</code>: the response bytes, <abbr title="most significant bit">MSB</abbr> first, without start bit, index and <abbr title="cyclic redundancy check">CRC</abbr>. They are 4 bytes, or 16 for R2. <abbr title="Serial Peripheral Interface">SPI</abbr> mode differs; see <a href="#in-spi-mode">below</a>.</li>
+<li><code>status</code>: the card status bits of an R1 or R1b response as <code>CardStatus</code>. It has the bits as constants (<code>CardStatus::ILLEGAL_COMMAND</code>, ...), <code>current_state()</code> and <code>is_error()</code>.</li>
 <li><code>data</code>: what the data phase read.</li>
-<li><code>timing</code>: microseconds from sending the command to the end of the response, of the data phase and of busy. This is
-  what makes raw commands worth having for bring-up and for judging cards.</li>
+<li><code>timing</code>: the microseconds from sending the command to the end of the response, of the data phase, and of busy. The timing is what makes raw commands worth having, for bring-up and for judging cards.</li>
 </ul>
-<p>An error of the call means the command wasn't sent: <code>NoCard</code>, <code>BadLease</code>, <code>Restricted</code>, <code>CommonError::Unsupported</code> for a
-command the interface doesn't have (<abbr title="Serial Peripheral Interface">SPI</abbr> mode), <code>CommonError::InvalidArgument</code>.</p>
+<p>When the call itself fails, the device did not send the command. The errors are <code>NoCard</code>, <code>BadLease</code>, <code>Restricted</code> and <code>CommonError::InvalidArgument</code>. <code>CommonError::Unsupported</code> answers a command that the interface doesn't have, in <abbr title="Serial Peripheral Interface">SPI</abbr> mode.</p>
 <h3 id="in-spi-mode">In <abbr title="Serial Peripheral Interface">SPI</abbr> mode<a class="headerlink" href="#in-spi-mode" title="Permanent link">&para;</a></h3>
-<p>A card in <abbr title="Serial Peripheral Interface">SPI</abbr> mode answers with R1-based responses of its own, and some commands don't exist there. A device whose
-<code>capabilities().interface</code> is <code>Spi</code> fills the answer like this (as rePort's <code>sd_proto</code> engine does):</p>
+<p>A card in <abbr title="Serial Peripheral Interface">SPI</abbr> mode answers with responses of its own, based on R1, and some commands don't exist there. A device whose <code>capabilities().interface</code> is <code>Spi</code> fills the answer as follows, as the <code>sd_proto</code> engine of rePort does:</p>
 <ul>
-<li><code>response</code>: the bytes as the card sent them, R1 first: 1 byte for R1 and R1b, 2 for R2 (CMD13, ACMD13: R1 and the
-  second status byte), 5 for R3 and R7 (R1 and the OCR or the CMD8 echo).</li>
-<li><code>status</code>: R1 (and R2's second byte) mapped onto the <abbr title="Secure Digital card">SD</abbr> bus card status bits, for every response: the error bits
-  where <abbr title="Serial Peripheral Interface">SPI</abbr> mode has them, <code>CURRENT_STATE</code> 0 (idle) while R1 says idle, else 4 (tran).</li>
-<li>The response format comes from the device's command table; the host's <code>ResponseType</code> is used only for an index
-  the table doesn't know.</li>
-<li>CMD9, CMD10, CMD6, CMD30, ACMD13, ACMD22 and ACMD51 read their block (CSD, CID, the switch status, ...) into
-  <code>data</code> also with <code>DataPhase::None</code>, since the card sends it either way.</li>
-<li>Commands only the <abbr title="Secure Digital card">SD</abbr> bus has (CMD2, CMD3, CMD7, CMD11, CMD15, CMD19, ACMD6) answer <code>CommonError::Unsupported</code>, and so
-  does <code>reinit</code> with a 4-bit bus.</li>
-<li><code>Outcome::Other { code }</code>: 0x01-0x0f a read answered with this data error token (bit 0 error, 1 CC error, 2 card
-  <abbr title="error-correcting code">ECC</abbr> failed, 3 out of range), 0x10 written data refused with a write error, 0x11 a byte that is no data response
-  token, 0x12 the bus driver failed.</li>
-<li><code>registers().rca</code> is <code>Rca(0)</code>, and an <code>InitStep</code>'s <code>response</code> holds the OCR (R3) or the CMD8 echo (R7) where the
-  command has one, else R1 in bits 7:0 and R2's second byte in bits 15:8.</li>
+<li><code>response</code>: the bytes as the card sent them, R1 first. That is 1 byte for R1 and R1b, and 2 for R2 (<code>CMD13</code> and <code>ACMD13</code>: R1 and the second status byte). It is 5 for R3 and R7: R1, then the <abbr title="operation conditions register">OCR</abbr> or the echo of <code>CMD8</code>.</li>
+<li><code>status</code>: R1, and the second byte of R2, mapped onto the card status bits of the <abbr title="Secure Digital card">SD</abbr> bus, for every response. The error bits are set where <abbr title="Serial Peripheral Interface">SPI</abbr> mode has them. <code>CURRENT_STATE</code> is 0 (idle) while R1 says idle, and 4 (tran) otherwise.</li>
+<li>The response format comes from the device's command table. The host's <code>ResponseType</code> counts only for an index that the table doesn't know.</li>
+<li><code>CMD9</code>, <code>CMD10</code>, <code>CMD6</code>, <code>CMD30</code>, <code>ACMD13</code>, <code>ACMD22</code> and <code>ACMD51</code> read their block (<abbr title="card-specific data register">CSD</abbr>, <abbr title="card identification register">CID</abbr>, the switch status, ...) into <code>data</code>, also with <code>DataPhase::None</code>, since the card sends it either way.</li>
+<li>Commands that only the <abbr title="Secure Digital card">SD</abbr> bus has (<code>CMD2</code>, <code>CMD3</code>, <code>CMD7</code>, <code>CMD11</code>, <code>CMD15</code>, <code>CMD19</code>, <code>ACMD6</code>) answer <code>CommonError::Unsupported</code>. So does <code>reinit</code> with a 4-bit bus.</li>
+<li><code>Outcome::Other { code }</code> has these codes:<ul>
+<li>0x01-0x0f: a read answered with this data error token. Bit 0 is an error, bit 1 a <abbr title="card controller">CC</abbr> error, bit 2 a failed card <abbr title="error-correcting code">ECC</abbr>, bit 3 out of range.</li>
+<li>0x10: the card refused written data with a write error.</li>
+<li>0x11: a byte that is no data response token.</li>
+<li>0x12: the bus driver failed.</li>
+</ul>
+</li>
+<li><code>registers().rca</code> is <code>Rca(0)</code>. An <code>InitStep</code>'s <code>response</code> holds the <abbr title="operation conditions register">OCR</abbr> (R3) or the echo of <code>CMD8</code> (R7) where the command has one. Otherwise it holds R1 in bits 7:0 and the second byte of R2 in bits 15:8.</li>
 </ul>
 <h3 id="what-a-command-needs">What a command needs<a class="headerlink" href="#what-a-command-needs" title="Permanent link">&para;</a></h3>
-<p><code>ww_sd::access(index, arg, app)</code> (also <code>RawCommand::access()</code> and <code>RawCommandOwned::access()</code>, so a host can tell
-before sending) sorts commands into three <code>Access</code> classes:</p>
+<p><code>ww_sd::access(index, arg, app)</code> sorts commands into three <code>Access</code> classes. <code>RawCommand::access()</code> and <code>RawCommandOwned::access()</code> give the same answer, so a host can tell before it sends:</p>
 <table>
 <thead>
 <tr>
@@ -14561,25 +14549,22 @@ before sending) sorts commands into three <code>Access</code> classes:</p>
 <tbody>
 <tr>
 <td><code>Free</code></td>
-<td>reads and status queries: CMD9, CMD10, CMD13, CMD17, CMD18, CMD19, CMD30, CMD55, CMD6 in check mode, CMD56 read, ACMD13, ACMD22, ACMD51, and CMD58/CMD59 of <abbr title="Serial Peripheral Interface">SPI</abbr> mode</td>
+<td>reads and status queries: <code>CMD9</code>, <code>CMD10</code>, <code>CMD13</code>, <code>CMD17</code>, <code>CMD18</code>, <code>CMD19</code>, <code>CMD30</code>, <code>CMD55</code>, <code>CMD6</code> in check mode, <code>CMD56</code> read, <code>ACMD13</code>, <code>ACMD22</code>, <code>ACMD51</code>, and <code>CMD58</code> and <code>CMD59</code> of <abbr title="Serial Peripheral Interface">SPI</abbr> mode</td>
 <td>nothing</td>
 </tr>
 <tr>
 <td><code>Lease</code></td>
-<td>everything else: writes, CMD38 erase, CMD6 switch (changes the speed under the driver), CMD0, bus width, ...</td>
+<td>everything else: writes, <code>CMD38</code> erase, <code>CMD6</code> switch (changes the speed under the driver), <code>CMD0</code>, bus width, ...</td>
 <td>the current lease of <code>ww_block::BlockDevice::claim</code></td>
 </tr>
 <tr>
 <td><code>Restricted</code></td>
-<td>CMD42 (lock, unlock, passwords, force erase) and CMD27 (program CSD, whose permanent write-protect bit can't be cleared)</td>
+<td><code>CMD42</code> (lock, unlock, passwords, force erase) and <code>CMD27</code> (program <abbr title="card-specific data register">CSD</abbr>, whose permanent write-protect bit can't be cleared)</td>
 <td>refused: they can lock a card or damage it for good</td>
 </tr>
 </tbody>
 </table>
-<p>It is an allow-list: a command not known to only read needs the lease. A firmware built with the feature
-<strong><code>raw-sd-unrestricted</code></strong> of <code>ww_sd</code> lets restricted commands through with the lease, for bring-up builds only, and
-says so in <code>Capabilities::unrestricted</code>. <code>ww_sd::check_access(&amp;cmd, lease_ok)</code> is the whole rule for the device's
-<code>command</code> handler.</p>
+<p>The rule is an allow-list: a command not known to only read needs the lease. A firmware built with the feature <strong><code>raw-sd-unrestricted</code></strong> of <code>ww_sd</code> lets restricted commands through with the lease. That is for bring-up builds only, and <code>Capabilities::unrestricted</code> says so. <code>ww_sd::check_access(&amp;cmd, lease_ok)</code> is the whole rule for the device's <code>command</code> <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">sd_command</span><span class="p">(</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">BlockingEventOut</span><span class="o">&gt;</span><span class="p">,</span>
@@ -14595,15 +14580,12 @@ says so in <code>Capabilities::unrestricted</code>. <code>ww_sd::check_access(&a
 </span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="nc">Ready</span><span class="p">(</span><span class="nb">Ok</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="nf">run_command</span><span class="p">(</span><span class="n">cmd</span><span class="p">)))</span>
 </span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Who may call the lease commands at all is the firmware's choice per link, made where it hands out the lease
-(<code>ww_block</code> answers <code>claim</code> with <code>CommonError::Refused</code>, see <a href="../ww_block/#who-may-write">Who may write</a>); <code>ww_sd</code> has no
-access rules of its own.</p>
+<p>The firmware decides per link who may call the lease commands at all, where it hands out the lease. <code>ww_block</code> then answers <code>claim</code> with <code>CommonError::Refused</code>; see <a href="../ww_block/#who-may-write">Who may write</a>. <code>ww_sd</code> has no access rules of its own.</p>
 <h2 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h2>
-<p><code>SdError</code> nests <code>CommonError</code> first (see <a href="../ww_error/">ww_error</a>), then <code>NoCard</code>, <code>BadLease</code> (the command changes the
-card and the call has no current lease) and <code>Restricted { index }</code>. Each call lists those it returns (<code>#[errors]</code>).</p>
+<p><code>SdError</code> nests <code>CommonError</code> first (see <a href="../ww_error/">ww_error</a>), then <code>NoCard</code>, <code>BadLease</code> and <code>Restricted { index }</code>. <code>BadLease</code> means that the command changes the card and the call has no current lease. Each call lists the errors it returns (<code>#[errors]</code>).</p>
 <h2 id="serving-it">Serving it<a class="headerlink" href="#serving-it" title="Permanent link">&para;</a></h2>
-<p><code>ww api scaffold &lt;crate&gt;</code> prints the server struct and every handler stub. The device needs a raw-command hook in
-its <abbr title="Secure Digital card">SD</abbr> driver. <code>tests/block_sd</code> serves a mock card through <code>SdCard</code> and <code>BlockDevice</code> with one shared lease.</p>
+<p><code>ww api scaffold &lt;crate&gt;</code> prints the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> struct and every <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> stub. The device needs a hook for raw commands in its <abbr title="Secure Digital card">SD</abbr> driver. <code>tests/block_sd</code> serves a mock card through <code>SdCard</code> and <code>BlockDevice</code>, with one shared lease.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div></div>
 
 
 
@@ -14696,7 +14678,7 @@ its <abbr title="Secure Digital card">SD</abbr> driver. <code>tests/block_sd</co
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

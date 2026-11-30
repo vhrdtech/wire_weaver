@@ -7054,7 +7054,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12415,7 +12415,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14286,8 +14286,8 @@
 
 
 <h1 id="use-case-request-and-reply-frames">Use case: request and reply frames<a class="headerlink" href="#use-case-request-and-reply-frames" title="Permanent link">&para;</a></h1>
-<p>A stream has no message boundaries. This use case frames one request and one reply per stream. The payload is JSON that
-the daemon never looks into, so ShrinkWrap only writes the envelope:</p>
+<p>A stream has no message boundaries. This use case frames one <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> and one reply per stream. The payload is JSON that
+the daemon never looks into, so <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> only writes the envelope:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[derive_shrink_wrap(owned, derive(Debug, PartialEq))]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">AskRequestOwned</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">service</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
@@ -14348,7 +14348,7 @@ allocates a byte of the body. The caps here are 16 KiB for a request and 1 MiB f
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>7B 22 72 61 6E 67 65 22 3A 22 32 34 68 22 7D   {&quot;range&quot;:&quot;24h&quot;}
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>07 97                                  reversed lengths of the two fields (7 and 15)
 </span></code></pre></div>
-<p>The reply <code>AskReplyOwned::Err("no")</code> takes 5 bytes: <code>04</code>, <code>01</code>, <code>6E 6F</code>, <code>02</code>. Those are the length, the discriminant
+<p>The reply <code>AskReplyOwned::Err("no")</code> takes 5 bytes: <code>04</code>, <code>01</code>, <code>6E 6F</code>, <code>02</code>. Those are the length, the <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>
 (<code>ww_repr = u8</code>), the text and the length of the text.</p>
 <h2 id="what-the-reader-enforces">What the reader enforces<a class="headerlink" href="#what-the-reader-enforces" title="Permanent link">&para;</a></h2>
 <ul>
@@ -14363,6 +14363,8 @@ allocates a byte of the body. The caps here are 16 KiB for a request and 1 MiB f
 <p>The generated code names <code>BufReader</code> and similar types unqualified. Put such types in a module of their own with
 <code>use shrink_wrap::prelude::*;</code> if the program also imports another <code>BufReader</code>.</p>
 </div>
+<p>The <a href="../use_cases_gossip/">last use case</a> fits small messages under a size cap.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div></div>
 
 
 
@@ -14455,7 +14457,7 @@ allocates a byte of the body. The caps here are 16 KiB for a request and 1 MiB f
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

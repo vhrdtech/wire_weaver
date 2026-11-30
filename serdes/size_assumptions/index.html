@@ -7085,7 +7085,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12446,7 +12446,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14381,7 +14381,7 @@ followed by a <code>u8</code>, 7 bits are unused and readers skip them. A later 
 <code>Option</code> there, and old data reads as <code>false</code> or <code>None</code>.</p>
 </div>
 <h2 id="what-it-saves-on-the-wire">What it saves on the wire<a class="headerlink" href="#what-it-saves-on-the-wire" title="Permanent link">&para;</a></h2>
-<p>Take a two-bit enum, once evolvable and once <code>sized</code>, each followed by a flag in a struct:</p>
+<p>Take a two-bit enum, once <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> and once <code>sized</code>, each followed by a flag in a struct:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, derive(Debug, PartialEq), ww_repr = u2)]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">enum</span><span class="w"> </span><span class="nc">SpeedUnsized</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nc">Slow</span><span class="p">,</span>
@@ -14508,17 +14508,18 @@ type of the discriminant is the <a href="../derive_reference/#ww_repr-repr-enums
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>sized, or pad the variants to one size
 </span></code></pre></div>
 <p><code>sized</code> and <code>self_describing</code> give the same bytes, for the type and for whatever contains it. Switching between the
-two therefore doesn't change the wire format.</p>
+two therefore doesn't change the <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a>.</p>
 <h2 id="how-the-compiler-checks-it">How the compiler checks it<a class="headerlink" href="#how-the-compiler-checks-it" title="Permanent link">&para;</a></h2>
 <p>The derive adds a compile-time assertion that the type's real size class is the one you asked for. When a field makes
-the type evolvable after all, the build fails instead of producing a layout that you didn't ask for.</p>
+the type <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> after all, the build fails instead of producing a layout that you didn't ask for.</p>
 <p>Your own types count wherever they appear in a field: <code>Point</code>, <code>[Point; 3]</code>, <code>(Point, u8)</code>, <code>Option&lt;Point&gt;</code> or
 <code>Range&lt;Point&gt;</code>. The macro can't see their size, so it writes a constant expression over their <code>ELEMENT_SIZE</code>, which
 the compiler evaluates. An array length can be any constant expression.</p>
-<p><code>size_bits</code> is the sum of the bits of the fields themselves. It doesn't count padding, because padding depends on
+<p><code>size_bits</code> is the sum of the bits of the fields themselves. It doesn't count <a aria-describedby="vz-card-term-padding-899bbc" class="vz-ref vz-term" data-vz-card="vz-card-term-padding-899bbc" href="/glossary/#term-padding">padding</a>, because padding depends on
 where the value starts in the buffer. <code>struct { a: bool, b: u8 }</code> is <code>Sized { size_bits: 9 }</code> and takes 2 bytes on
 its own. <a href="../wire_format/#traits-and-elementsize">Traits and <code>ElementSize</code></a> explains how sizes combine.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div></div>
+<p>The next pages turn from the shape of a type to its use in an API. <a href="../../advanced/generic_types/">Generic types and aliases</a> comes first.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div></div>
 
 
 
@@ -14611,7 +14612,7 @@ its own. <a href="../wire_format/#traits-and-elementsize">Traits and <code>Eleme
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

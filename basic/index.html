@@ -7001,7 +7001,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12350,7 +12350,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14129,7 +14129,7 @@ it, so read them in order. Every page in this part has the Basic <a aria-describ
 </tr>
 <tr>
 <td><a href="../python/">Tools</a></td>
-<td>The Python package in full, used on a running device.</td>
+<td>The Python module in full, used on a running device.</td>
 </tr>
 <tr>
 <td><a href="units/">A sensor</a></td>
@@ -14141,7 +14141,7 @@ it, so read them in order. Every page in this part has the Basic <a aria-describ
 </tr>
 <tr>
 <td><a href="transports/">Getting connected</a></td>
-<td>USB, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, WebSocket, UDP and byte streams, and a host that keeps trying when a device goes away.</td>
+<td>USB, UDP, WebSocket, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> and byte streams, and a host that keeps trying when a device goes away.</td>
 </tr>
 <tr>
 <td><a href="../std_library/ww_si/">Numbers and dates</a></td>
@@ -14153,7 +14153,7 @@ it, so read them in order. Every page in this part has the Basic <a aria-describ
 </tr>
 <tr>
 <td><a href="changing_your_api/">Keeping it working</a></td>
-<td>How an API changes so that old hosts and old firmware keep working.</td>
+<td>How an API changes so that old hosts and old firmware keep working, a project of your own, and Python in full.</td>
 </tr>
 </tbody>
 </table>
@@ -14164,7 +14164,8 @@ code and its <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-t
 <code>settings</code> keeps two settings in flash. The
 <a href="../examples/examples/">examples page</a> lists all of them with the firmware for
 each board.</p>
-<p>When you finish this part, the <a href="../advanced/">Advanced part</a> covers every option the defaults hide.</p>
+<p>The first chapter, <a href="types_on_the_wire/">Your types on the wire</a>, puts a struct into bytes. When you finish this
+part, the <a href="../advanced/">Advanced part</a> covers every option the defaults hide.</p>
 <div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-reading-level-223116" role="tooltip"><strong>reading level</strong>: How much a page assumes: Basic, Advanced or Nomicon, shown by the badge above its title.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div></div>
 
 
@@ -14258,7 +14259,7 @@ each board.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6994,7 +6994,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12435,7 +12435,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14342,7 +14342,7 @@
 
 
 <h1 id="rounding-and-overflow-at-run-time">Rounding and overflow at run time<a class="headerlink" href="#rounding-and-overflow-at-run-time" title="Permanent link">&para;</a></h1>
-<p><code>Fixed::to</code> converts only when the result is exact. Where losing part of a step is the intent, the conversion names it.</p>
+<p><code>Fixed::to</code> converts only when the result is exact. Where losing part of a <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">step</a> is the intent, the conversion names it.</p>
 <h2 id="naming-the-loss">Naming the loss<a class="headerlink" href="#naming-the-loss" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -14368,7 +14368,7 @@
 </table>
 <p>The book's <a href="https://exact.vhrd.tech/maths/rounding/">Rounding</a> and <a href="https://exact.vhrd.tech/maths/overflow/">Overflow</a> pages explain each. <a href="https://exact.vhrd.tech/fixed_point/cost/">Cost on Cortex-M</a> has the instruction counts.</p>
 <h2 id="at-run-time">At run time<a class="headerlink" href="#at-run-time" title="Permanent link">&para;</a></h2>
-<p>A dynamic client, <code>ww</code> or a test bench knows the scales and storages from the API model, not as types. <code>requantize</code>, or a <code>Requantizer</code> for a series of values, does the same conversion. The factor is a <a aria-describedby="vz-card-term-magnitude-11dd31" class="vz-ref vz-term" data-vz-card="vz-card-term-magnitude-11dd31" href="/glossary/#term-magnitude">magnitude</a> value and the target a storage kind. It gives the same number as the typed conversion, bit for bit:</p>
+<p>A <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>, <code>ww</code> or a test bench knows the scales and storages from the API model, not as types. <code>requantize</code>, or a <code>Requantizer</code> for a series of values, does the same conversion. The factor is a <a aria-describedby="vz-card-term-magnitude-11dd31" class="vz-ref vz-term" data-vz-card="vz-card-term-magnitude-11dd31" href="/glossary/#term-magnitude">magnitude</a> value and the target a storage kind. It gives the same number as the typed conversion, bit for bit:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// mV to dV in an i8: the factor is 10⁻²</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">to_decivolts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Requantizer</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="o">&amp;</span><span class="nc">Magnitude</span><span class="p">::</span><span class="nf">pow10</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">),</span>
@@ -14384,7 +14384,7 @@
 </span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">to_decivolts</span><span class="p">.</span><span class="nf">apply</span><span class="p">(</span><span class="nc">Repr</span><span class="p">::</span><span class="nc">Int</span><span class="p">(</span><span class="mi">20_000</span><span class="p">)),</span><span class="w"> </span><span class="nb">None</span><span class="p">);</span>
 </span></code></pre></div>
 <h2 id="outside-rust">Outside Rust<a class="headerlink" href="#outside-rust" title="Permanent link">&para;</a></h2>
-<p>Python has <code>ww.requantize</code> and a <code>ww.Requantizer</code>. The factor is a magnitude as the model gives it, its bytes or the <code>dict</code> that <code>decode</code> gives. In that <code>dict</code> every exponent is doubled, so <code>{"pow10": -4, "rest": None}</code> is 1/100:</p>
+<p>Python has <code>ww.requantize</code> and a <code>ww.Requantizer</code>. The factor is a <a aria-describedby="vz-card-term-magnitude-11dd31" class="vz-ref vz-term" data-vz-card="vz-card-term-magnitude-11dd31" href="/glossary/#term-magnitude">magnitude</a> as the model gives it, its bytes or the <code>dict</code> that <code>decode</code> gives. In that <code>dict</code> every exponent is doubled, so <code>{"pow10": -4, "rest": None}</code> is 1/100:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># mV to dV in an i8: the factor is 10⁻²</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">factor</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;pow10&quot;</span><span class="p">:</span> <span class="o">-</span><span class="mi">4</span><span class="p">,</span> <span class="s2">&quot;rest&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span>  <span class="c1"># exponents are written doubled</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">print</span><span class="p">(</span><span class="n">ww</span><span class="o">.</span><span class="n">requantize</span><span class="p">(</span><span class="mi">1250</span><span class="p">,</span> <span class="n">factor</span><span class="p">,</span> <span class="s2">&quot;i8&quot;</span><span class="p">,</span> <span class="s2">&quot;nearest_even&quot;</span><span class="p">))</span>
@@ -14396,9 +14396,9 @@
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>12
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>[12, 14, 127]
 </span></code></pre></div>
-<p>C has <code>sw_requantize</code> in <code>shrink_wrap/c/sw_requantize.h</code> and <code>.c</code> (C99, no <code>malloc</code>). Its factor is worked out on the host: an exact ratio of up to 128 bits, or <code>m * 2^shift</code> for π and other factors that aren't ratios of integers. See <a href="../../c/#requantize">ShrinkWrap in C</a>.</p>
+<p>C has <code>sw_requantize</code> in <code>shrink_wrap/c/sw_requantize.h</code> and <code>.c</code> (C99, no <code>malloc</code>). The host works out its factor. It is an exact ratio of up to 128 bits, or <code>m * 2^shift</code> for π and other factors that aren't ratios of integers. See <a href="../../c/#requantize">ShrinkWrap in C</a>.</p>
 <p>The <a href="../../serdes/conformance/#a-requantize-case">conformance corpus</a> runs decimal, binary, rational and π scales through all four: the typed conversion, the run-time one, Python and C.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-magnitude-11dd31" role="tooltip"><strong>magnitude</strong>: An exact scale factor, a product of powers of 10, 2, π and other primes, kept in one canonical form.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-magnitude-11dd31" role="tooltip"><strong>magnitude</strong>: An exact scale factor, a product of powers of 10, 2, π and other primes, kept in one canonical form.</div></div>
 
 
 
@@ -14491,7 +14491,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

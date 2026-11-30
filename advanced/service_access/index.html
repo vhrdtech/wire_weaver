@@ -7098,7 +7098,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12459,7 +12459,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14395,13 +14395,13 @@
 
 
 <h1 id="who-may-call">Who may call<a class="headerlink" href="#who-may-call" title="Permanent link">&para;</a></h1>
-<p>A service on the PC has clients it trusts and clients it doesn't. The job queue lets programs on the PC submit and
-cancel jobs, lets the network only look, and asks the person at the PC before anyone clears the queue. This page
-shows where the server learns who called, and the two places that decide: the socket, which keeps out who must not
-connect at all, and an authorization hook, which decides each request.</p>
+<p>A service on the PC has <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> it trusts and clients it doesn't. The job queue lets programs on the PC submit and
+cancel jobs, and lets the network only look. It asks the person at the PC before anyone clears the queue. This page
+shows where the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> learns who called, and the two places that decide. The socket keeps out who must not
+connect at all, and an <a aria-describedby="vz-card-term-authorization-hook-8bd839" class="vz-ref vz-term" data-vz-card="vz-card-term-authorization-hook-8bd839" href="/glossary/#term-authorization-hook">authorization hook</a> decides each <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>.</p>
 <h2 id="the-peer-of-each-listener">The peer of each listener<a class="headerlink" href="#the-peer-of-each-listener" title="Permanent link">&para;</a></h2>
-<p>Who called is the transport's word, never the client's own. <code>ClientMeta</code> (program, user, host) is a label for logs.
-The peer each listener gives its connections:</p>
+<p>Who called is the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a>'s word, never the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s own. <code>ClientMeta</code> (program, user, host) is a label for logs.
+The <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> each <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a> gives its <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connections</a>:</p>
 <table>
 <thead>
 <tr>
@@ -14436,16 +14436,16 @@ The peer each listener gives its connections:</p>
 </tr>
 </tbody>
 </table>
-<p>A request that a trusted mount forwarder sent on belongs to the forwarder's client. <code>Server::trust_forwarders</code> names
+<p>A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> that a trusted <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mount</a> <a aria-describedby="vz-card-term-forwarder-593d78" class="vz-ref vz-term" data-vz-card="vz-card-term-forwarder-593d78" href="/glossary/#term-forwarder">forwarder</a> sent on belongs to the forwarder's client. <code>Server::trust_forwarders</code> names
 the peers whose word on that is taken, and <code>cx.call().forwarded</code> is then set (<a href="../mount_access/">Who calls through a slot</a>).</p>
 <p>The socket's own check is its <a href="../service_local_socket/#letting-in-other-users">policy</a>: a client the policy keeps out
 never gets a connection. Everything after that is the hook's.</p>
 <h2 id="authorization">Authorization<a class="headerlink" href="#authorization" title="Permanent link">&para;</a></h2>
-<p><code>Server::authorize</code> puts a hook in front of every handler. The server asks it about every request, shared or alone,
+<p><code>Server::authorize</code> puts a hook in front of every <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>. The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> asks it about every request, shared or alone,
 before the request starts. A request the hook denies is answered <code>ErrorKind::Denied</code>, and its handler never runs. A
 request the server can't place, because it is malformed or of a kind this build doesn't know, is denied without
-asking. Link setup and pings are not requests, and the hook isn't asked about them.</p>
-<p>The job queue's hook reads the peer and the item's <a href="../../basic/effects/">effects</a>. A caller on the network may only
+asking. Link setup and pings are not <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a>, and the hook isn't asked about them.</p>
+<p>The job queue's hook reads the <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> and the item's <a href="../../basic/effects/">effects</a>. A caller on the network may only
 read. A caller on this computer may do anything, but a destructive call waits for the person at the PC:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The queue&#39;s policy: on the network only reads; on this computer anything, but a destructive call waits for the</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">/// person at the PC, who gets a [Question] on `questions`.</span>
@@ -14482,7 +14482,7 @@ read. A caller on this computer may do anything, but a destructive call waits fo
 </span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="w">    </span><span class="p">})</span>
 </span><span id="__span-0-34"><a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The server gets the hook together with the API's model, which gives the hook each item's effects:</p>
+<p>The server gets the hook together with the API's model, which gives the hook each item's <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// Serves `queue` with the [policy](crate::access::policy) in front of every handler.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">serve_authorized</span><span class="p">(</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="n">queue</span><span class="p">:</span><span class="w"> </span><span class="nc">Arc</span><span class="o">&lt;</span><span class="nc">Queue</span><span class="o">&gt;</span><span class="p">,</span>
@@ -14501,11 +14501,11 @@ read. A caller on this computer may do anything, but a destructive call waits fo
 <ul>
 <li><code>access</code>: <code>Call</code>, <code>Write</code>, <code>Read</code>, <code>Stream</code>, <code>Observe</code> or <code>Introspect</code>.</li>
 <li><code>place</code>: the path as the request names it, absolute or a trait wherever it sits (<code>TraitRef</code>).</li>
-<li><code>path</code>: the path from the root, array indices included, also of a global path when the server has the API's model.</li>
-<li><code>multi</code>: whether this is a multi request, which reaches resources under <code>path</code>.</li>
+<li><code>path</code>: the path from the root, <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> indices included, also of a global path when the server has the API's model.</li>
+<li><code>multi</code>: whether this is a <a aria-describedby="vz-card-term-multi-request-7c3265" class="vz-ref vz-term" data-vz-card="vz-card-term-multi-request-7c3265" href="/glossary/#term-multi-request">multi request</a>, which reaches <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> under <code>path</code>.</li>
 <li><code>items</code>: a <code>Step</code> per item on the way, from the root's level down to the item. A step has the item's name, id,
   array index, <a href="../../api/metadata/">effects</a> and <code>ww_self</code> metadata (<code>#[claim]</code>, <code>#[label]</code>, <code>#[shares]</code>). A
-  property's effects describe its write. A keyed array's <code>index_of</code>, <code>key</code> and <code>keys</code> are a step after the array's
+  <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>'s effects describe its write. A <a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed array</a>'s <code>index_of</code>, <code>key</code> and <code>keys</code> are a step after the array's
   <code>keyed!</code> item, all <code>read</code>. <code>items</code> is <code>None</code> without the model; <code>resource.item()</code> is the last step and
   <code>resource.effects()</code> its effects.</li>
 <li><code>api</code>: the model, for what the steps leave out. <code>api.item_chain(path)</code> gives the items' kinds and types.</li>
@@ -14550,26 +14550,26 @@ refuses the first <code>clear</code> and approves the second:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>user 1000 asks to clear -&gt; false
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>user 1000 asks to clear -&gt; true
 </span></code></pre></div>
-<p>The server waits for the answer as part of the request:</p>
+<p>The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> waits for the answer as part of the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>:</p>
 <ul>
 <li>The request counts as running and holds its place in the <a href="../service_requests/#the-order-of-requests">order</a>. A
   pending shared call lets the other shared calls run, and a pending call that runs alone holds the requests after it.
-  The test therefore reads the queue from a second client while the question is open.</li>
-<li>The request's <a href="../service_requests/#deadline-and-cancel">deadline and cancel</a> end the wait as they end a handler.
+  The test therefore reads the queue from a second <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> while the question is open.</li>
+<li>The request's <a href="../service_requests/#deadline-and-cancel">deadline and cancel</a> end the wait as they end a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>.
   Dropping the future withdraws the question: the job queue's <code>Question</code> sees its answer channel go away.</li>
 <li>An approval starts the handler, and a refusal answers <code>Denied</code>.</li>
 <li>A request without a deadline waits as long as the answer takes, and holds one of <code>Limits::requests_max</code> meanwhile.
   A hook that asks a person therefore bounds its own future, with a timeout that answers <code>Err(Denied)</code>, and limits the
-  open questions per peer.</li>
+  open questions per <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a>.</li>
 </ul>
 <p>Nothing changes on the wire. The client sees a slower answer, then the result, <code>Denied</code> or <code>DeadlineExceeded</code>. A
 client that may wait for a person gives that call a longer timeout.</p>
 <p>The answer is a future rather than a "pending" answer on the wire for two reasons. A sync policy costs nothing: no
-allocation and no <code>.await</code> in the connection's loop. An approval also reuses what every request already has: its
+allocation and no <code>.await</code> in the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>'s loop. An approval also reuses what every request already has: its
 deadline, its cancel and the connection's order. An answer "ask again later" would need a new error kind and a ticket
 to retry with in every client.</p>
 <h2 id="the-same-hook-in-the-same-process">The same hook in the same process<a class="headerlink" href="#the-same-hook-in-the-same-process" title="Permanent link">&para;</a></h2>
-<p>A call through a <a aria-describedby="vz-card-term-local-trait-092cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-local-trait-092cd8" href="/glossary/#term-local-trait">local trait</a> reaches the implementation directly, so no server asks a hook.
+<p>A call through a <a aria-describedby="vz-card-term-local-trait-092cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-local-trait-092cd8" href="/glossary/#term-local-trait">local trait</a> reaches the implementation directly, so no <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> asks a hook.
 <code>wire_weaver::authorize::Authorized</code> puts the same hook in front of a local implementation. <code>ww_codegen!(..,
 local_trait = "..")</code> implements every level's trait for it, and each function asks the hook before it forwards. The
 door lock of <a href="../in_process/">The same API in process</a> guarded by a hook that allows only reads:</p>
@@ -14621,13 +14621,13 @@ too. What the hook sees for a call through <code>Authorized</code>:</p>
 </tbody>
 </table>
 <p>The <code>CallContext</code> is the caller's. <code>CallContext::local()</code> gives <code>Peer::Local</code>, and a server forwarding to the wrapper
-passes <code>cx.call()</code> with the remote peer. A server asks the hook about the same call with the same access, path and
+passes <code>cx.call()</code> with the remote <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a>. A server asks the hook about the same call with the same access, path and
 steps, so one policy covers both; <code>tests/serve_trait</code> checks this in <code>authorized_calls_ask_what_a_server_asks</code>.</p>
 <ul>
-<li><strong>Levels.</strong> An accessor asks nothing. It hands out the level wrapped with the same hook, so every function of a
-  nested level and of an array element is checked, with the element's index in the path. A level of another crate
+<li><strong>Levels.</strong> An accessor asks nothing. It hands out the level wrapped with the same hook. Every function of a
+  nested level and of an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> element is then checked, with the element's index in the path. A level of another crate
   gets its implementation from that crate's <code>ww_codegen!</code>.</li>
-<li><strong>Denied.</strong> A denied call returns <code>ErrorKind::Denied</code> (<code>CallError::Denied</code> for a method with its own error), and the
+<li><strong>Denied.</strong> A denied call returns <code>ErrorKind::Denied</code> (<code>CallError::Denied</code> for a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> with its own error), and the
   implementation never runs.</li>
 <li><strong>Pending.</strong> A pending verdict is awaited inside the call's future, before the implementation runs. Dropping the
   call withdraws the question. Nothing else bounds the wait, so a caller that wants a limit puts a timeout around the
@@ -14639,10 +14639,10 @@ steps, so one policy covers both; <code>tests/serve_trait</code> checks this in 
 </ul>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../service_requests/">Requests, limits and shutdown</a>: the order of requests, deadlines and what a server holds.</li>
-<li><a href="../serve_trait/">Serving a trait</a>: the door lock served with every handler generated.</li>
+<li><a href="../service_requests/">Requests, limits and shutdown</a>: the order of <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a>, deadlines and what a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> holds.</li>
+<li><a href="../serve_trait/">Serving a trait</a>: the door lock served with every <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> generated.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-listener-6be23a" role="tooltip"><strong>listener</strong>: The source of a service's connections on the PC: in process, TCP, a local socket, UDP or byte streams the program hands in; it gives each connection its peer.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-72c584" role="tooltip"><strong>mount</strong>: An API served by another process or a loaded module and attached into a device's API at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-forwarder-593d78" role="tooltip"><strong>forwarder</strong>: The part of a server with mount slots that sends each request below a slot on to its backend and the backend's answers back, rewriting only the paths.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-multi-request-7c3265" role="tooltip"><strong>multi request</strong>: One request that reads, writes or calls several resources of one level, or one resource across an array, with each index answered on its own.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
 
 
 
@@ -14735,7 +14735,7 @@ steps, so one policy covers both; <code>tests/serve_trait</code> checks this in 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14442,12 +14442,11 @@
 
 
 <h1 id="ww_gpio">ww_gpio<a class="headerlink" href="#ww_gpio" title="Permanent link">&para;</a></h1>
-<p>Part of the <a href="../io_family/">IO trait family</a>. <code>ww_gpio</code> is a global WireWeaver trait for controlling <abbr title="general-purpose input and output">GPIO</abbr> pins remotely: reading and setting output levels,
-reading input levels, configuring pin mode / pull / drive strength, and
-observing edge events as a stream. It is
-<code>no_std</code> by default and depends only on <code>wire_weaver</code> and <code>ww_si</code> (for <code>IoLevel</code>, the IO level in mV, and the
-counted indices of the <code>Custom</code> variants below).</p>
-<p>Add it to a device API crate with:</p>
+<p>Part of the <a href="../io_family/"><abbr title="input and output">IO</abbr> trait family</a>. <code>ww_gpio</code> is a global WireWeaver trait for controlling <abbr title="general-purpose input and output">GPIO</abbr> pins
+remotely. It reads and sets output levels, reads input levels, and configures a pin's mode, pull and drive strength.
+It also reports edge <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> on a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>. It is <code>no_std</code> by default and depends only on <code>wire_weaver</code> and
+<code>ww_si</code>, which provides <code>IoLevel</code> (the <abbr title="input and output">IO</abbr> level in mV) and the counted indices of the <code>Custom</code> variants below.</p>
+<p>Add it to a device <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> with:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_gpio</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
 </span></code></pre></div>
@@ -14456,7 +14455,7 @@ counted indices of the <code>Custom</code> variants below).</p>
 so they compose with the rest of the API using <a href="../../api/traits/"><code>ww_impl!</code></a> and can be nested as
 <a href="../../api/arrays/">arrays</a>.</p>
 <h3 id="bank"><code>Bank</code><a class="headerlink" href="#bank" title="Permanent link">&para;</a></h3>
-<p>One bank (port) of pins sharing the same IO level:</p>
+<p>One bank (port) of pins sharing the same <abbr title="input and output">IO</abbr> level:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// A bank of related IO pins.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="sd">/// Every pin of a bank uses the same IO level, adjustable on hardware with level translators ([BankConfig]).</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="cp">#[ww_trait]</span>
@@ -14487,19 +14486,19 @@ so they compose with the rest of the API using <a href="../../api/traits/"><code
 </span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><code>pin[]</code> - array of individual pins in the bank, indexed 0-based; see <a href="#pin"><code>Pin</code></a> below. Indexing can either
-  follow the natural range of a bank (e.g. an IO expander) or a list of specific indices (e.g. exposing only <code>PB1</code>
-  and <code>PB5</code> of an <abbr title="microcontroller unit">MCU</abbr> port).</li>
-<li><code>capabilities()</code> - static description of what the bank supports: which IO levels, modes and custom
+<li><code>pin[]</code> - <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of individual pins in the bank, indexed 0-based; see <a href="#pin"><code>Pin</code></a> below. The indices can
+  follow the natural range of a bank, as on an <abbr title="input and output">IO</abbr> expander. They can also be a list of specific indices, such as
+  only <code>PB1</code> and <code>PB5</code> of an <abbr title="microcontroller unit">MCU</abbr> port.</li>
+<li><code>capabilities()</code> - static description of what the bank supports: which <abbr title="input and output">IO</abbr> levels, modes and custom
   mode/pull/speed strings, see <code>BankCapabilities</code> under <a href="#types">Types</a> below.</li>
-<li><code>configure</code> - what the pins of the bank share, in a <code>BankConfig</code>: the IO level, adjustable if the hardware has
+<li><code>configure</code> - what the pins of the bank share, in a <code>BankConfig</code>: the <abbr title="input and output">IO</abbr> level, adjustable if the hardware has
   level translators (<code>io_level: None</code> leaves it as it is). Answers with what was actually set, so <code>configure</code> with
   <code>None</code> reads the level in effect. Same shape as the <code>configure</code> of <code>ww_uart</code>, <code>ww_i2c</code>, <code>ww_spi</code>.</li>
 <li><code>name()</code> - user-friendly bank name (e.g. <code>"PA"</code>).</li>
 </ul>
 <h3 id="pin"><code>Pin</code><a class="headerlink" href="#pin" title="Permanent link">&para;</a></h3>
 <p>One pin of a bank. Commonly used operations (<code>set_output_level</code>, <code>toggle</code>, <code>output_level</code>, <code>input_level</code>) are
-defined first, to get more compact resource paths since low path indices take fewer bits on the wire (see
+defined first, to get more compact <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> paths since low path indices take fewer bits on the wire (see
 <a href="../../api/traits/">traits</a>):</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// One pin from a GPIO bank.</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="sd">///</span>
@@ -14574,10 +14573,11 @@ defined first, to get more compact resource paths since low path indices take fe
   currently an input, these still act on the output register without changing pin mode.</li>
 <li><code>input_level</code> - reads the input register. If the pin is configured as output and its input buffer is disabled,
   the current output level should be returned instead.</li>
-<li><code>event</code> - a counted <a href="../../api/streams/#stream-functions">stream function</a> of <code>IoPinEvent</code>s (rising/falling edge,
-  custom sources): the host opens it with the sources to report (<code>CommonError::Unsupported</code> for one the pin can't
-  generate) and closes it to stop. Its unit is an event: the event head carries the device time of each
-  edge and exactly how many edges the device dropped (<a href="../../nomicon/stream_loss/">stream delivery</a>).</li>
+<li><code>event</code> - a counted <a href="../../api/streams/#stream-functions">stream function</a> of <code>IoPinEvent</code>s: rising and falling
+  edges and custom sources. The host opens it with the sources to report and closes it to stop. A source the pin
+  can't generate answers <code>CommonError::Unsupported</code>. Its <a aria-describedby="vz-card-term-stream-unit-48293e" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-unit-48293e" href="/glossary/#term-stream-unit">stream unit</a> is one edge. The <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a> of each <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> carries
+  the device time of the edge and exactly how many edges the device dropped
+  (<a href="../../nomicon/stream_loss/">stream delivery</a>).</li>
 <li><code>set_mode</code> / <code>mode</code> - switch between push-pull, open-drain, input, high-z, analog or a custom mode, optionally
   setting the initial output level before the switch. Can fail with <code>CommonError::Unsupported</code>, or <code>DifferentModes</code> on a
   bank whose pins share one mode.</li>
@@ -14590,14 +14590,14 @@ defined first, to get more compact resource paths since low path indices take fe
 <p><code>ww_gpio</code> stays simple and low speed: every call acts on one pin. A host that reads or sets many pins in one
 round trip sends the per-pin calls as one <a href="../../api/multi_requests/">multi request</a> (<code>MultiCall</code>, <code>MultiRead</code>, <code>MultiWrite</code>).
 The device still runs them one after another, so pins are not sampled or changed at one instant. A bit-banged
-parallel bus, a strobe with its data lines, or anything else that needs several pins at the same instant or with
-precise timing is a <a href="../ww_signal_generator/">signal generator</a> (driving) or a <a href="../ww_logic_analyzer/">logic analyzer</a>
-(sampling).</p>
+parallel bus or a strobe with its data lines needs several pins at one instant or with precise timing. Such uses
+belong to a <a href="../ww_signal_generator/">signal generator</a> for driving or a
+<a href="../ww_logic_analyzer/">logic analyzer</a> for sampling.</p>
 <h3 id="observing-a-pin-level-planned">Observing a pin level (planned)<a class="headerlink" href="#observing-a-pin-level-planned" title="Permanent link">&para;</a></h3>
 <p>A <code>property!(ro+observe level: Level)</code> on <code>Pin</code>, at one of its reserved indices 4..=6, would let a host watch slow
-inputs without opening the <code>event</code> stream of every pin. <code>Pin</code> sits in the <code>Bank::pin[]</code> array, where
-<a href="../../advanced/observe_arrays/">observed properties</a> are marked changed through the server; a pin's
-change is seen in an interrupt, so it waits for marks of an element from another task (SRV-59, STD-31).</p>
+inputs without opening the <code>event</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> of every pin. <code>Pin</code> sits in the <code>Bank::pin[]</code> <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>, and in an array the
+<a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> marks <a href="../../advanced/observe_arrays/">observed properties</a> as changed. A pin's change is seen in an
+interrupt, so this waits until another task can mark an element as changed (SRV-59, STD-31).</p>
 <h2 id="types">Types<a class="headerlink" href="#types" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>Level</code> - <code>Low</code> / <code>High</code>, <code>sized</code>, 1 bit on the wire.</li>
@@ -14607,37 +14607,37 @@ change is seen in an interrupt, so it waits for marks of an element from another
 <li><code>Speed</code> - <code>Slow</code>, <code>Medium</code>, <code>Fast</code>, <code>VeryFast</code>, <code>Custom(Index&lt;CustomSpeed, u8&gt;)</code>; <code>sized</code>, 1 nibble.</li>
 <li><code>IoPinEvent</code> - <code>RisingEdge</code>, <code>FallingEdge</code>, <code>Custom(Index&lt;CustomEvent, u8&gt;)</code>; <code>sized</code>, 2 bits.</li>
 <li><code>GpioError</code> - the <a href="../../api/errors/#common-errors">common errors</a> beside its own <code>DifferentModes</code>; unsized
-  (<code>unib32</code> discriminant), evolvable, <code>Display</code> from the doc lines. Each method lists the variants it returns
+  (<code>unib32</code> <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>), <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>, <code>Display</code> from the doc lines. Each <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> lists the variants it returns
   (<code>#[errors]</code>).</li>
-<li><code>IoPinEnabledEvents&lt;'i&gt;</code> - which sources the <code>event</code> stream reports, its argument: <code>rising: bool</code>, <code>falling: bool</code>,
+<li><code>IoPinEnabledEvents&lt;'i&gt;</code> - which sources the <code>event</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> reports, its argument: <code>rising: bool</code>, <code>falling: bool</code>,
   and a <code>custom: RefVec&lt;'i, Index&lt;CustomEvent, u8&gt;&gt;</code> list of custom source indices.</li>
 <li><code>PinCapabilities&lt;'i&gt;</code> - what one pin supports: <code>modes: MaxLen&lt;RefVec&lt;'i, Mode&gt;, 8&gt;</code>,
   <code>pulls: MaxLen&lt;RefVec&lt;'i, Pull&gt;, 4&gt;</code>, <code>speeds: MaxLen&lt;RefVec&lt;'i, Speed&gt;, 5&gt;</code>, <code>events: bool</code> (the <code>event</code> stream
   works on this pin), <code>name: MaxLen&lt;&amp;'i str, 16&gt;</code> (e.g. <code>"IO4"</code>, <code>"PB5"</code>).</li>
 <li><code>BankConfig</code> - <code>io_level: Option&lt;IoLevel&gt;</code>; the argument and the answer of <code>Bank::configure</code>. <code>IoLevel</code> is
-  <code>Fixed&lt;Volt, Milli, u16&gt;</code>, the bank's IO level in mV.</li>
+  <code>Fixed&lt;Volt, Milli, u16&gt;</code>, the bank's <abbr title="input and output">IO</abbr> level in mV.</li>
 <li><code>BankCapabilities&lt;'i&gt;</code> - what a bank supports: <code>io_levels: MaxLen&lt;RefVec&lt;'i, IoLevel&gt;, MAX_IO_LEVELS&gt;</code>,
   <code>io_level_min</code> / <code>io_level_max: Option&lt;IoLevel&gt;</code> (an adjustable supply), <code>push_pull</code> / <code>open_drain</code> / <code>input</code> /
   <code>individually_configurable_pins: bool</code>, and <code>custom_mode</code> / <code>custom_pull</code> / <code>custom_speed: RefVec&lt;'i, &amp;'i str&gt;</code>
   describing any <code>Custom</code> variant, indexed by <code>CustomMode</code> / <code>CustomPull</code> / <code>CustomSpeed</code>.</li>
 </ul>
-<p><code>CustomMode</code>, <code>CustomPull</code>, <code>CustomSpeed</code> and <code>CustomEvent</code> are counted markers of this crate (<code>ww_si::unit!</code>),
+<p><code>CustomMode</code>, <code>CustomPull</code>, <code>CustomSpeed</code> and <code>CustomEvent</code> are counted <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit markers</a> of this crate (<code>ww_si::unit!</code>),
 so an <code>Index&lt;CustomMode, u8&gt;</code> and a plain <code>u8</code> are the same byte, only the model says what it counts.</p>
 <p><code>Level</code> and <code>Mode</code> also carry small helpers: <code>Level::is_high()</code> / <code>is_low()</code>, <code>Mode::is_driving()</code> (true for
 <code>PushPullOutput</code> and <code>OpenDrainOutput</code>).</p>
 <p>All enums and structs are behind <code>#[derive_shrink_wrap]</code> with <code>owned(feature = "std")</code> and
-<code>cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))</code>, so owned (<code>*Owned</code>) variants and <code>defmt::Format</code> are
+<code>cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))</code>, so <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> (<code>*Owned</code>) variants and <code>defmt::Format</code> are
 available by enabling the crate's <code>std</code> / <code>defmt</code> features.</p>
 <h2 id="using-it-in-a-device">Using it in a device<a class="headerlink" href="#using-it-in-a-device" title="Permanent link">&para;</a></h2>
-<p><a href="../gpio_expander/">A <abbr title="general-purpose input and output">GPIO</abbr> expander</a> puts <code>Bank</code> into an API as <code>port[]: ww_gpio::Bank</code>, serves it from a simulated
-board and from the Nucleo H743ZI2, and calls it from Rust and Python. Pins are addressed by a <code>[bank, pin]</code> pair, as
-<code>port(0).pin(5)</code>, and each handler gets that pair as its <code>index</code> argument.</p>
-<p>Many calls go faster as concurrent requests: the client packs independent requests into as few USB packets as it
-can. Reading the mode of 16 pins one call after another takes 940 ms on USB Full Speed, and 55 ms with
-<code>futures::future::join_all</code> over the same calls (361 ms and 38 ms on High Speed). The examples <code>mode.rs</code>,
+<p><a href="../gpio_expander/">A <abbr title="general-purpose input and output">GPIO</abbr> expander</a> puts <code>Bank</code> into an API as <code>port[]: ww_gpio::Bank</code>. It serves the bank from a
+<a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> and from the Nucleo H743ZI2, and calls it from Rust and Python. Pins are addressed by a <code>[bank, pin]</code> pair, as
+<code>port(0).pin(5)</code>, and each <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> gets that pair as its <code>index</code> argument.</p>
+<p>Many calls go faster as concurrent <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a>: the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> packs independent requests into as few USB packets as it
+can. Reading the mode of 16 pins one call after another takes 940 ms on USB Full Speed and 361 ms on High Speed.
+With <code>futures::future::join_all</code> over the same calls, it takes 55 ms and 38 ms. The examples <code>mode.rs</code>,
 <code>mode_parallel.rs</code> and <code>mode_mega_parallel.rs</code> of <code>examples/all_gpio</code> show the three ways.</p>
 <h2 id="embedded-hal-ww_gpio_hl">embedded-hal (<code>ww_gpio_hl</code>)<a class="headerlink" href="#embedded-hal-ww_gpio_hl" title="Permanent link">&para;</a></h2>
-<p><code>ww_gpio_hl</code> wraps the generated client in pin types modeled after embassy's: <code>Flex</code> (any mode), <code>PushPullOutput</code>,
+<p><code>ww_gpio_hl</code> wraps the generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> in pin types modeled after embassy's: <code>Flex</code> (any mode), <code>PushPullOutput</code>,
 <code>Input</code>, <code>OpenDrainOutput</code> and <code>Bank</code>, in a blocking (<code>blocking::FlexBlocking</code>, ...), an async
 (<code>asynchronous::Flex</code>, ...) and a promise flavor (immediate-mode GUIs). They carry the embedded-hal 1.0 traits, so
 a stock driver gets its reset, chip-select or interrupt line from a remote device:</p>
@@ -14652,17 +14652,23 @@ a stock driver gets its reset, chip-select or interrupt line from a remote devic
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">fusb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Fusb302</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">i2c</span><span class="p">,</span><span class="w"> </span><span class="n">irq</span><span class="p">);</span>
 </span></code></pre></div>
-<p>A wait doesn't miss an edge that comes after the call, nor count one from before it: it opens the pin's <code>event</code>
-stream with the edges it needs first, then (<code>wait_for_high</code> / <code>wait_for_low</code>) reads the input level, then awaits the
-edge. The stream is closed when the wait returns or is dropped. Setting up is one round trip, two for a level; a pin
-already at the level returns after these. <code>last_edge_time()</code> gives the device time of the edge that ended the last
-wait (when the device sends one), to measure from the moment the line moved rather than from when the host heard of
-it. A gap in the stream (the device dropped events) ends an edge wait, since the edge may be among the lost ones,
-and makes a level wait read the level again. <code>urgent()</code> / <code>set_priority()</code> set the priority of the pin's requests,
-the stream open included.</p>
-<p><code>tests/io_gpio</code> runs them through generic functions, the way a driver uses them: <code>eh_async_wait</code> (a level that is
-already there, a falling edge with its device time, an earlier edge that doesn't count, a dropped wait closing the
-stream) and <code>eh_blocking_digital</code>.</p>
+<p>A wait doesn't miss an edge that comes after the call, and it doesn't count one from before it. It first opens the
+pin's <code>event</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> with the edges it needs. A level wait (<code>wait_for_high</code> / <code>wait_for_low</code>) then reads the input
+level, and every wait then awaits the edge. The stream closes when the wait returns or is dropped. Setting up takes
+one round trip, or two for a level wait, and a pin already at the level returns after these.</p>
+<p><code>last_edge_time()</code> gives the device time of the edge that ended the last wait, when the device sends one. With it
+you measure from the moment the line moved, not from when the host heard of it. A <a aria-describedby="vz-card-term-gap-d5ef7d" class="vz-ref vz-term" data-vz-card="vz-card-term-gap-d5ef7d" href="/glossary/#term-gap">gap</a> in the stream, where the
+device dropped <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a>, ends an edge wait, since the edge may be among the lost ones. A gap makes a level wait read
+the level again. <code>urgent()</code> / <code>set_priority()</code> set the priority of the pin's <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a>, the stream open included.</p>
+<p><code>tests/io_gpio</code> runs the pins through generic functions, the way a driver uses them. <code>eh_blocking_digital</code> checks
+the blocking traits, and <code>eh_async_wait</code> checks four cases:</p>
+<ul>
+<li>a level that is already there;</li>
+<li>a falling edge, with its device time;</li>
+<li>an earlier edge, which doesn't count;</li>
+<li>a dropped wait, which closes the stream.</li>
+</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-gap-d5ef7d" role="tooltip"><strong>gap</strong>: A run of positions of a counted or reliable stream that the host did not receive, with its cause: the device, the link, the store or the host.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-unit-48293e" role="tooltip"><strong>stream unit</strong>: What a counted or reliable stream counts, as its documentation says: a byte, a sample, an edge; an item may hold several.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
 
 
 
@@ -14755,7 +14761,7 @@ stream) and <code>eh_blocking_digital</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

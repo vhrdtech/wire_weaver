@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12433,7 +12433,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14373,17 +14373,17 @@
 
 <h1 id="ram-that-survives-a-soft-reset">RAM that survives a soft reset<a class="headerlink" href="#ram-that-survives-a-soft-reset" title="Permanent link">&para;</a></h1>
 <p><code>PersistentRamRing</code> is a <a href="../stream_stores/#the-ram-ring">RAM ring</a> whose bytes sit in RAM that the startup code leaves
-alone, so they are still there after a soft reset. A fault or panic handler that resets the chip (<code>SCB::sys_reset</code>)
-then does not take the last logs before the crash with it. The next boot takes the events up again, and the host gets
+alone, so they are still there after a soft reset. A fault or panic <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> that resets the chip (<code>SCB::sys_reset</code>)
+then does not take the last logs before the crash with it. The next boot takes the <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> up again, and the host gets
 them when it connects.</p>
 <p>A power cut loses them: RAM after a power-on holds garbage, which is never taken for events.</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">ww_stream</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;0.6&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;persistent-ram&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="placing-the-area">Placing the area<a class="headerlink" href="#placing-the-area" title="Permanent link">&para;</a></h2>
 <p>The area is a <code>RamArea&lt;N&gt;</code>. Where it goes is the firmware's business and differs per chip. It must be RAM that the
-startup code neither zeroes nor copies into, so not <code>.bss</code> or <code>.data</code>, and not a firmware's own RAM initialisation:
-a loop that zeroes a whole SRAM bank at boot takes the area with it. With <code>cortex-m-rt</code>, a <code>.uninit.*</code> section is
-enough. The area must not be used for anything else, and only one store may be attached to it.</p>
+startup code neither zeroes nor copies into, so not <code>.bss</code> or <code>.data</code>. A firmware's own RAM initialisation must skip it
+too: a loop that zeroes a whole <abbr title="static random-access memory">SRAM</abbr> bank at boot takes the area with it.</p>
+<p>With <code>cortex-m-rt</code>, a <code>.uninit.*</code> section is enough. Use the area for nothing else, and attach only one store to it.</p>
 <div class="language-rust highlight"><span class="filename">sketch: an area in .uninit RAM</span><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">use</span><span class="w"> </span><span class="n">core</span><span class="p">::</span><span class="n">mem</span><span class="p">::</span><span class="nc">MaybeUninit</span><span class="p">;</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_stream</span><span class="p">::</span><span class="n">store</span><span class="p">::{</span><span class="nc">FullPolicy</span><span class="p">,</span><span class="w"> </span><span class="nc">PersistentRamRing</span><span class="p">,</span><span class="w"> </span><span class="nc">RamArea</span><span class="p">};</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_stream</span><span class="p">::</span><span class="n">tx</span><span class="p">::</span><span class="nc">Reliable</span><span class="p">;</span>
@@ -14407,7 +14407,7 @@ enough. The area must not be used for anything else, and only one store may be a
 <h2 id="what-it-keeps">What it keeps<a class="headerlink" href="#what-it-keeps" title="Permanent link">&para;</a></h2>
 <p>A persistent ring keeps what a <a href="../stream_log_store/">log on a card</a> keeps across a reboot: the session, the positions,
 the released position and <code>dropped_units</code>. It also starts a new <strong>clock epoch</strong> per boot, <code>clock_epoch()</code>, which is 0
-for a new ring. The first event pushed after the boot carries it in <code>HeadExt::clock_epoch</code>, unless the sender set it
+for a new ring. The first <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> pushed after the boot carries it in <code>HeadExt::clock_epoch</code>, unless the sender set it
 already. <code>state().persistent</code> is true.</p>
 <p>This run pushes four events, resets, and attaches the area's bytes to a new store, then attaches garbage:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>power-on: RamRecovery { formatted: true, truncated_bytes: 0, clock_epoch: 0 }
@@ -14421,21 +14421,22 @@ already. <code>state().persistent</code> is true.</p>
 <p>The area holds two 64-byte header slots and the ring.</p>
 <ol>
 <li>After every change, a push, a release or a reset, the ring's header is written to the slot that was not written last.
-   It holds a magic number, the layout version, <code>N</code>, a sequence number and a <abbr title="cyclic redundancy check">CRC</abbr>-32C.</li>
+   It holds a magic number, the layout version, <code>N</code>, a <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a> and a <abbr title="cyclic redundancy check">CRC</abbr>-32C.</li>
 <li>At boot, the good slot with the higher sequence number wins.</li>
 <li>A record goes into free room first. The old records that a push drops to make room are forgotten by a slot written
    before the new record goes over them. A reset at any byte therefore leaves the state before or after the change,
    never a mix.</li>
 <li>Every record has its own <abbr title="cyclic redundancy check">CRC</abbr>-32C, checked at boot too. If something wrote over the area before the reset, the ring is
-   cut before the first bad record (<code>recovery().truncated_bytes</code>), and the stream continues after it.</li>
+   cut before the first bad record (<code>recovery().truncated_bytes</code>), and the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> continues after it.</li>
 </ol>
 <p>The host tests, <code>ww_stream/src/tests/persistent_ram.rs</code>, carry the area's image over a simulated reset with
 <code>RamArea::image()</code> and <code>load_image()</code>. They fault a push, a release and a reset after every byte written, and attach to
 random garbage, flipped header bits and records written over.</p>
 <h2 id="sizing">Sizing<a class="headerlink" href="#sizing" title="Permanent link">&para;</a></h2>
-<p>Each event takes its item, its encoded head and 25 bytes (<code>PERSISTENT_RECORD_OVERHEAD</code>). The area is <code>N</code> bytes and 128
+<p>Each <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> takes its item, its encoded <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> and 25 bytes (<code>PERSISTENT_RECORD_OVERHEAD</code>). The area is <code>N</code> bytes and 128
 more for the slots (<code>RamArea::&lt;N&gt;::SIZE</code>). Every change also writes a 64-byte slot, and a push computes two CRCs, one
 over the slot and one over the record.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
 
 
 
@@ -14528,7 +14529,7 @@ over the slot and one over the record.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6994,7 +6994,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12424,7 +12424,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14320,8 +14320,8 @@
 
 
 <h1 id="ww_numeric">ww_numeric<a class="headerlink" href="#ww_numeric" title="Permanent link">&para;</a></h1>
-<p><code>ww_numeric</code> holds a number of any type in one value, <code>NumericValue</code>. It is the storage of every <a href="../ww_si/"><code>ww_si</code></a> quantity, so the API fixes the unit and each device picks the number type: a <code>u16</code> of mV, an <code>f32</code> of V.</p>
-<p><code>NumericBaseType</code> and <code>NumericAnyType</code> describe a number type without a value, for capabilities and introspection.</p>
+<p><code>ww_numeric</code> holds a number of any type in one value, <code>NumericValue</code>. It is the storage of every <a href="../ww_si/"><code>ww_si</code></a> quantity. So the API fixes the unit, and each device picks the number type, such as a <code>u16</code> of mV or an <code>f32</code> of V.</p>
+<p><code>NumericBaseType</code> and <code>NumericAnyType</code> describe a number type without a value, for capabilities and <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>.</p>
 <h2 id="number-types-as-features">Number types as features<a class="headerlink" href="#number-types-as-features" title="Permanent link">&para;</a></h2>
 <p><code>NumericValue</code> is as big as its biggest variant: 32 bytes on a 64-bit PC with <code>u128</code> in it, and 24 on a Cortex-M. Each variant except <code>U8</code> is behind a cargo feature of its name, so firmware enables only what it uses:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># host: std enables every number type</span>
@@ -14330,7 +14330,7 @@
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">ww_numeric</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;0.3&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">default-features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;u16&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;f32&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div>
 <p>The features are <code>nibble</code>, <code>u16</code>, <code>u32</code>, <code>unib32</code>, <code>u64</code>, <code>i32</code>, <code>f32</code>, <code>un</code>, <code>in</code>, <code>u128</code>, <code>i8</code>, <code>i16</code>, <code>i64</code>, <code>i128</code>, <code>f64</code>, <code>uvlq32</code>, <code>uvlq64</code>, <code>inib32</code> and <code>all</code>. <code>ww_si</code> has the same ones and passes them on.</p>
-<p>The wire format is the same for every set. A value of a type that is not enabled is read as <code>Error::EnumVariantDisabled</code>. See <a href="../../serdes/derive_reference/#cfg-on-enum-variants"><code>#[cfg(..)]</code> on enum variants</a>.</p>
+<p>The <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> is the same for every set. A value of a type that is not enabled is read as <code>Error::EnumVariantDisabled</code>. See <a href="../../serdes/derive_reference/#cfg-on-enum-variants"><code>#[cfg(..)]</code> on enum variants</a>.</p>
 <h2 id="variable-length-numbers">Variable-length numbers<a class="headerlink" href="#variable-length-numbers" title="Permanent link">&para;</a></h2>
 <p>For values that are usually small but have no useful bound, such as counters, lengths and timestamps in <code>ww_si::Second</code>, some variants grow with the value:</p>
 <table>
@@ -14359,7 +14359,7 @@
 </tr>
 </tbody>
 </table>
-<p>The bytes below include the discriminant. <code>UVlq32</code> and <code>UVlq64</code> have discriminants 16 and 17, which take two nibbles.</p>
+<p>The bytes below include the <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>. <code>UVlq32</code> and <code>UVlq64</code> have discriminants 16 and 17, which take two nibbles.</p>
 <table>
 <thead>
 <tr>
@@ -14413,6 +14413,7 @@
 </table>
 <p>A <code>U16</code> takes 3 bytes for any value. The variable-length forms win while numbers stay small, and lose a byte or two on a large one.</p>
 <p>For exact arithmetic across these types, see <a href="../numeric_integers/">exact integers</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div></div>
 
 
 
@@ -14505,7 +14506,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

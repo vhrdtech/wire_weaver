@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12400,7 +12400,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14308,23 +14308,26 @@
 
 
 <h1 id="counting-what-a-stream-did">Counting what a stream did<a class="headerlink" href="#counting-what-a-stream-did" title="Permanent link">&para;</a></h1>
-<p>Every sending stream keeps a <code>TxStats</code>, read with <code>stats()</code>. It counts what the host cannot see from its side:</p>
+<p>Every sending <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> keeps a <code>TxStats</code>, read with <code>stats()</code>. It counts what the host cannot see from its side:</p>
 <ul>
 <li>the units sent, and the units sent again;</li>
 <li>the units lost, by cause: the producer, a full store, no host;</li>
-<li>the bytes acknowledged, the resend requests, and the overruns.</li>
+<li>the bytes acknowledged, the resend <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a>, and the overruns.</li>
 </ul>
-<p>The host's receiver, <code>ww_stream::rx::Receiver</code>, keeps <code>RxStats</code> with the same causes: units received, lost on the
-device, on the link and in the store, and duplicates, late events and events out of order. Put side by side, the two
-sets show where data went: units the device counted as lost and units the host saw as a gap should add up.</p>
+<p>The host's receiver, <code>ww_stream::rx::Receiver</code>, keeps <code>RxStats</code> with the same causes. It counts the units received and
+the units lost on the device, on the link and in the store. It also counts duplicates, late <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> and events out of
+order.</p>
+<p>Put side by side, the two sets show where data went. The units the device counted as lost and the units the host saw as
+a gap should add up.</p>
 <h2 id="counters-for-a-live-view">Counters for a live view<a class="headerlink" href="#counters-for-a-live-view" title="Permanent link">&para;</a></h2>
-<p>With the <code>cnt</code> feature a stream also counts into typed <a href="https://crates.io/crates/cnt"><code>cnt</code></a> instance counters, one set
+<p>With the <code>cnt</code> feature a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> also counts into typed <a href="https://crates.io/crates/cnt"><code>cnt</code></a> instance counters, one set
 per stream, named by the firmware. <code>cnt tui</code> then shows, per stream, where its data went.</p>
 <div class="language-rust highlight"><span class="filename">sketch: counters of one stream</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_stream</span><span class="p">::</span><span class="n">counters</span><span class="p">::</span><span class="nc">StreamCnt</span><span class="p">;</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">static</span><span class="w"> </span><span class="no">ADC_SAMPLES_CNT</span><span class="p">:</span><span class="w"> </span><span class="n">cnt</span><span class="p">::</span><span class="nc">Counters</span><span class="o">&lt;</span><span class="nc">StreamCnt</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cnt</span><span class="p">::</span><span class="fm">counters!</span><span class="p">(</span><span class="nc">StreamCnt</span><span class="p">,</span><span class="w"> </span><span class="n">adc_samples</span><span class="p">);</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Reliable</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">RamRing</span><span class="p">::</span><span class="o">&lt;</span><span class="p">{</span><span class="w"> </span><span class="mi">256</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024</span><span class="w"> </span><span class="p">}</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">()).</span><span class="nf">counters</span><span class="p">(</span><span class="o">&amp;</span><span class="no">ADC_SAMPLES_CNT</span><span class="p">);</span>
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div></div>
 
 
 
@@ -14417,7 +14420,7 @@ per stream, named by the firmware. <code>cnt tui</code> then shows, per stream, 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

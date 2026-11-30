@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12328,7 +12328,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14298,21 +14298,22 @@
 command that needs more than <code>ww</code> should carry, such as updates of chunky devices (<code>ww-chunky</code>). The commands of the
 repositories built on WireWeaver, <code>ww logring</code> and <code>ww chunky</code>, are part of the <code>ww</code> of ww_tools and need no plugin;
 plugins are for other tools.</p>
-<p>The device selection that you give before <code>NAME</code> reaches the plugin as the <code>WW_*</code> environment variables
+<p>The <a aria-describedby="vz-card-term-device-selection-657ec0" class="vz-ref vz-term" data-vz-card="vz-card-term-device-selection-657ec0" href="/glossary/#term-device-selection">device selection</a> that you give before <code>NAME</code> reaches the plugin as the <code>WW_*</code> environment variables
 (<code>ww --serial 4B33 chunky status</code> runs <code>WW_SERIAL=4B33 ww-chunky status</code>). The plugin finds
 <a href="../files/#ww-config"><code>ww.toml</code></a> by itself, and its exit code is the exit code of <code>ww</code>. A name that is no built-in
 command and not on <code>PATH</code> is an error that names <code>ww-NAME</code>.</p>
 <h2 id="completion">Completion<a class="headerlink" href="#completion" title="Permanent link">&para;</a></h2>
-<p>The shell completion lists the plugins that it finds on <code>PATH</code> and asks them for the words after their name:
-<code>ww foo &lt;TAB&gt;</code> gives what <code>ww-foo</code> completes, with live values, because a plugin completes its device selection as <code>ww</code>
-does. A <code>ww-*</code> program is run with the typed words only after it answered the probe <code>ww-NAME --ww-plugin</code> with the line
-<code>ww-plugin 1</code>, remembered per path and modification time in <code>~/.cache/ww/plugins</code>. Any other program called
-<code>ww-something</code> is listed and never run by the completion. A plugin also completes on its own (<code>ww-chunky --help</code>,
+<p>The shell completion lists the plugins that it finds on <code>PATH</code> and asks them for the words after their name.
+<code>ww foo &lt;TAB&gt;</code> gives what <code>ww-foo</code> completes, with live values, because a plugin completes its <a aria-describedby="vz-card-term-device-selection-657ec0" class="vz-ref vz-term" data-vz-card="vz-card-term-device-selection-657ec0" href="/glossary/#term-device-selection">device selection</a> as
+<code>ww</code> does. The completion runs a <code>ww-*</code> program with the typed words only after it answered the probe
+<code>ww-NAME --ww-plugin</code> with the line <code>ww-plugin 1</code>. It remembers the answer per path and modification time in
+<code>~/.cache/ww/plugins</code>.</p>
+<p>The completion lists any other program called <code>ww-something</code> and never runs it. A plugin also completes on its own (<code>ww-chunky --help</code>,
 <code>COMPLETE=fish ww-chunky</code>).</p>
 <h2 id="forwarding">Forwarding<a class="headerlink" href="#forwarding" title="Permanent link">&para;</a></h2>
 <p>A command can forward a subcommand to another command (<code>registry::Forward</code>): <code>ww dfu flash ARGS..</code> is <code>ww chunky flash
-ARGS..</code>. When the binary links that command, it runs in the same process, with the device flags typed before and after
-it, and the completion uses it. Otherwise the plugin of that name runs, as above.</p>
+ARGS..</code>. When the binary links that command, it runs in the same process with the device flags typed before and after it.
+The completion then uses it too. Otherwise the plugin of that name runs, as above.</p>
 <h2 id="writing-a-plugin">Writing a plugin<a class="headerlink" href="#writing-a-plugin" title="Permanent link">&para;</a></h2>
 <p>A plugin depends on the library crate <code>wire_weaver_cli</code>, whose public plugin API is <code>wire_weaver_cli::plugin</code>. Follow
 these steps:</p>
@@ -14320,14 +14321,15 @@ these steps:</p>
 <li>Flatten <code>DeviceArgs</code> into your command line.</li>
 <li>Resolve the selection with <code>Selection::resolve(&amp;matches, false)</code>, and connect with <code>selection.client_config()</code>, as
    every <code>ww</code> command does, with the same flags, environment variables and <code>ww.toml</code>.</li>
-<li>To use a device for the plugin alone, claim it from the hub with <code>take_exclusive</code>, or call <code>connect</code>, which does
-   both.</li>
+<li>To use a device for the plugin alone, <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> it from the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> with <code>take_exclusive</code>, or call <code>connect</code>, which
+   does both.</li>
 <li>Show every string that a device or the hub hands over through <code>Untrusted</code> or <code>escape</code>.</li>
-<li>Call <code>plugin::complete_if_requested(Cli::command)</code> first in <code>main</code>, which answers the completion requests of <code>ww</code> and
+<li>Call <code>plugin::complete_if_requested(Cli::command)</code> first in <code>main</code>, which answers the completion queries of <code>ww</code> and
    the probe <code>--ww-plugin</code> with <code>ww-plugin 1</code>. The <code>1</code> is the version of this handshake.</li>
 </ol>
 <p><code>ww_chunky</code> in chunky_mcu_updater is an example. A program that links <code>wire_weaver_cli</code> and <code>ww_std_cli</code> and registers
 its own commands (<code>wire_weaver_cli::registry::CommandDef</code>) is a whole <code>ww</code> with more commands, instead of a plugin.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-device-selection-657ec0" role="tooltip"><strong>device selection</strong>: The settings that name the device <code>ww</code> connects to, from its flags, the environment and a project's <code>ww.toml</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div></div>
 
 
 
@@ -14371,7 +14373,7 @@ its own commands (<code>wire_weaver_cli::registry::CommandDef</code>) is a whole
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../files/" class="md-footer__link md-footer__link--prev" aria-label="Previous: ww config, ww elf, ww settings and ww udev">
+          <a href="../files/" class="md-footer__link md-footer__link--prev" aria-label="Previous: ww config, ww elf, ww settings, ww udev">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -14381,7 +14383,7 @@ its own commands (<code>wire_weaver_cli::registry::CommandDef</code>) is a whole
                 Previous
               </span>
               <div class="md-ellipsis">
-                ww config, ww elf, ww settings and ww udev
+                ww config, ww elf, ww settings, ww udev
               </div>
             </div>
           </a>
@@ -14420,7 +14422,7 @@ its own commands (<code>wire_weaver_cli::registry::CommandDef</code>) is a whole
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

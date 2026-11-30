@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -9754,7 +9754,7 @@
   <a href="#request-kinds-a-firmware-leaves-out-multi-and-streams" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Request kinds a firmware leaves out: <code>multi</code> and <code>streams</code>
+        Leaving request kinds out: <code>multi</code> and <code>streams</code>
       </span>
     </span>
   </a>
@@ -12442,7 +12442,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14168,7 +14168,7 @@
   <a href="#request-kinds-a-firmware-leaves-out-multi-and-streams" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Request kinds a firmware leaves out: <code>multi</code> and <code>streams</code>
+        Leaving request kinds out: <code>multi</code> and <code>streams</code>
       </span>
     </span>
   </a>
@@ -14317,41 +14317,40 @@
 
 
 <h1 id="hot-paths-and-build-settings">Hot paths and build settings<a class="headerlink" href="#hot-paths-and-build-settings" title="Permanent link">&para;</a></h1>
-<p>What the build itself is worth, apart from any change to <code>shrink_wrap</code> or the derive: the compiler flags that
-move the numbers of <a href="../code_size_bytes/">Where the bytes went</a>, the bit I/O trade-off between a firmware built
-for size and one built for speed, and the cargo features that let a firmware leave whole request kinds out.</p>
+<p>This page covers what the build itself is worth, apart from any change to <code>shrink_wrap</code> or the derive. It covers
+the compiler flags that move the numbers of <a href="../code_size_bytes/">Where the bytes went</a>. It weighs the bit I/O
+trade-off between a firmware built for size and one built for speed. Last, it shows the cargo features that let a
+firmware leave whole <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> kinds out.</p>
 <h2 id="build-settings">Build settings<a class="headerlink" href="#build-settings" title="Permanent link">&para;</a></h2>
-<p>Not <code>shrink_wrap</code>'s to fix, but worth more than each code change:</p>
+<p>These settings are not <code>shrink_wrap</code>'s to fix, but each is worth more than any single code change:</p>
 <ul>
 <li><strong>Linker relaxation on <abbr title="reduced instruction set computer">RISC</abbr>-V.</strong> <code>riscv32i-unknown-none-elf</code> builds without it, so every call that is not
   inlined is <code>auipc</code> + <code>jalr</code>, 8 bytes. With <code>-C target-feature=+relax</code> the linker turns them into <code>jal</code> (4 bytes)
   or <code>c.jal</code> (2 bytes): <code>busgen</code> 9000 → 8114, <code>busgen_hand</code> 5762 → 5152. Add it to the <code>rustflags</code> of any <abbr title="reduced instruction set computer">RISC</abbr>-V
   firmware that is short of space.</li>
-<li>
-<p><strong>A byte-wise <code>memcpy</code>, for very small targets only</strong> (SW-39): a measurement and advice, nothing in
+<li><strong>A byte-wise <code>memcpy</code>, for very small targets only</strong> (SW-39), is a measurement and advice: nothing in
   <code>shrink_wrap</code> depends on it or asks for it. The <code>memcpy</code> of <code>compiler_builtins</code> is 338 bytes on RV32IC (316 on
-  Cortex-M0), word-wise with alignment handling. It is linked as soon as a value of more than a few words is
-  moved, which a request or reply enum is, and an encoder's value is; <code>-Zbuild-std-features=optimize_for_size</code>
-  does not change it. A firmware can define its own, a byte at a time: 22 bytes on RV32IC and Cortex-M0, 36 on
-  RV32I. Its symbol wins over the weak one of <code>compiler_builtins</code>. Only worth it where 300 bytes decide whether the
-  firmware fits (the 8 KB softcore above), and only with the downsides in mind:</p>
-<ul>
-<li><strong>Speed</strong>: one byte per iteration instead of a word, about four times slower for long copies. Fine for moves
-  of a few dozen bytes, not for a firmware that copies buffers.</li>
-<li><strong>It replaces <code>memcpy</code> for the whole firmware</strong>, every crate in it: HAL, drivers, buffer copies of the
-  transport, not only <code>shrink_wrap</code>'s moves.</li>
-<li><strong>The loop can be turned back into a call of <code>memcpy</code></strong>: LLVM recognizes a byte copy loop and replaces it with
-  <code>memcpy</code>, which is then the function itself, an endless recursion. <code>compiler_builtins</code> is built with
-  <code>#![no_builtins]</code> against this; the code below uses a volatile store. With the nightly of October 2026 LLVM
-  leaves the loop alone without it as well, in <code>memcpy</code> and in <code>__aeabi_memcpy</code>, but nothing promises that.
-  Check the disassembly when changing it.</li>
-<li><strong><code>memmove</code>, <code>memset</code>, <code>memcmp</code> are separate</strong> and stay those of <code>compiler_builtins</code> (none of them is linked
-  in the bench images).</li>
-<li>On Arm, code calls <code>__aeabi_memcpy</code>, whose <code>compiler_builtins</code> version calls its own <code>memcpy</code> directly, so that
-  symbol has to be defined too (and <code>__aeabi_memcpy4</code> / <code>__aeabi_memcpy8</code> if the code uses them).</li>
+  Cortex-M0), word-wise with alignment handling. The linker pulls it in as soon as code moves a value of more than a
+  few words. A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> or reply enum is such a value, and so is an encoder's value.
+  <code>-Zbuild-std-features=optimize_for_size</code> does not change it.</li>
 </ul>
-</li>
-</ul>
+<p>A firmware can define its own, a byte at a time: 22 bytes on RV32IC and Cortex-M0, 36 on RV32I. Its symbol wins
+  over the weak one of <code>compiler_builtins</code>. Define it only where 300 bytes decide whether the firmware fits (the
+  8 <abbr title="kilobyte">KB</abbr> softcore above), and only with the downsides in mind:</p>
+<div class="language-text highlight"><pre><span></span><code>- **Speed**: one byte per iteration instead of a word, about four times slower for long copies. Fine for moves
+  of a few dozen bytes, not for a firmware that copies buffers.
+- **It replaces `memcpy` for the whole firmware**, every crate in it: HAL, drivers,
+  buffer copies of the [[transport]], not only `shrink_wrap`&#39;s moves.
+- **The compiler can turn the loop back into a call of `memcpy`.** LLVM recognizes a byte copy loop and
+  replaces it with `memcpy`. Inside `memcpy`, that call is the function itself: an endless recursion.
+  `compiler_builtins` guards against this with `#![no_builtins]`; the code below uses a volatile store. With the nightly of October 2026 LLVM
+  leaves the loop alone without it as well, in `memcpy` and in `__aeabi_memcpy`, but nothing promises that.
+  Check the disassembly when changing it.
+- **`memmove`, `memset`, `memcmp` are separate** and stay those of `compiler_builtins` (none of them is linked
+  in the bench images).
+- On Arm, code calls `__aeabi_memcpy`, whose `compiler_builtins` version calls its own `memcpy` directly, so that
+  symbol has to be defined too (and `__aeabi_memcpy4` / `__aeabi_memcpy8` if the code uses them).
+</code></pre></div>
 <div class="language-rust highlight"><span class="filename">sketch: a firmware&#x27;s own byte-wise memcpy</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">mod</span><span class="w"> </span><span class="nn">byte_memcpy</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="n">core</span><span class="p">::</span><span class="n">ffi</span><span class="p">::</span><span class="n">c_void</span><span class="p">;</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
@@ -14379,9 +14378,9 @@ for size and one built for speed, and the cargo features that let a firmware lea
 </span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>just size-bench --fw-features byte_memcpy</code> builds the bench with it (<code>size_bench/fw/rt/src/lib.rs</code>,
-  off by default, the tables above are without it); every image that copies a value is 300 to 410 bytes smaller,
-  the others do not change:</p>
+<p><code>just size-bench --fw-features byte_memcpy</code> builds the bench with it (<code>size_bench/fw/rt/src/lib.rs</code>, off by
+  default; the tables above are without it). Every image that copies a value is 300 to 410 bytes smaller, and the
+  others do not change:</p>
 <table>
 <thead>
 <tr>
@@ -14461,12 +14460,12 @@ for size and one built for speed, and the cargo features that let a firmware lea
 </tbody>
 </table>
 <p>The other <code>_ser</code> cases lose the same 412 / 324 / 318 / 304 bytes. With both settings the derived <code>busgen</code> codec
-  is 7848 bytes on RV32IC (evolvable) and 7030 (final), the hand-written one 4834.</p>
+  is 7848 bytes on RV32IC (<a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>) and 7030 (final), the hand-written one 4834.</p>
 <h2 id="hot-paths-at-opt-level-z">Hot paths at opt-level z<a class="headerlink" href="#hot-paths-at-opt-level-z" title="Permanent link">&para;</a></h2>
 <p>A firmware built for size (<code>opt-level = "z"</code>) and one built for speed (<code>3</code>) want different things from the bit
-writer and reader that <code>Series</code> columns, <code>UN</code> fields and the length nibbles go through: inlined into the few
-functions that write and read bits, they are faster; out of line, smaller. <code>shrink_wrap</code> doesn't force either by
-default (SW-70). The small private helpers (<code>push_bits</code>, <code>put_in_word</code>, <code>take_in_word</code>, the big-endian word loads and
+writer and reader. <code>Series</code> columns, <code>UN</code> fields and the length nibbles all go through them. Inlined into the few
+functions that write and read bits, they are faster; out of line, they are smaller.</p>
+<p><code>shrink_wrap</code> doesn't force either by default (SW-70). The small private helpers (<code>push_bits</code>, <code>put_in_word</code>, <code>take_in_word</code>, the big-endian word loads and
 stores, masks) are plain <code>#[inline]</code> hints, which <code>opt-level = 3</code> follows and <code>z</code> mostly doesn't. Two cargo features
 of <code>shrink_wrap</code> change that:</p>
 <table>
@@ -14496,25 +14495,28 @@ of <code>shrink_wrap</code> change that:</p>
 </tbody>
 </table>
 <p><code>std</code> turns <code>fast-io</code> on, so hosts get the fast paths without asking. A firmware has no <code>std</code> and opts in by naming
-the feature on its own <code>shrink_wrap</code> dependency; cargo unifies features, so any crate in the build that turns one on
-turns it on for all of them, which only costs size, never correctness. <code>optimize-speed</code> on a stable compiler older than
-1.101 is ignored with a build warning, so <code>--all-features</code> still builds there.</p>
+the feature on its own <code>shrink_wrap</code> dependency. Cargo unifies features, so any crate in the build that turns one on
+turns it on for all of them. That only costs size, never correctness. A stable compiler older than 1.101 ignores
+<code>optimize-speed</code> with a build warning, so <code>--all-features</code> still builds there.</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Cargo.toml of a firmware built with opt-level = &quot;z&quot; that encodes series in a hot path</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">[dependencies]</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">shrink_wrap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;0.2&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">default-features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;fast-io&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div>
 <p>The constructors are out of line by default because a firmware makes readers and writers in dozens of per-type
-copies (<code>dispatch::des::&lt;T&gt;</code>, <code>to_ww_bytes</code>, ..): inlined, each is about 20 bytes of stores, a call about 8 (SW-74,
-Portwright −968 B). The price is at <code>opt-level = 3</code>, in a function that makes a reader or writer and uses it in a tight
-loop: its address goes to <code>new</code>, so LLVM no longer keeps its fields in registers (64 nibbles read in 983 instructions
-before, 2189 after; <code>fast-io</code> gives 983 back). Readers and writers passed to a decoder or encoder
-by <code>&amp;mut</code> are in memory either way. Numbers in <a href="../../articles/flash_budget/#sw-74-reader-and-writer-plumbing">the flash budget</a>.</p>
-<p>What stays forced in every mode: the one-line wrappers (<code>read_u16</code> and the other integer reads and writes, the
-<code>_latch</code> methods, the trait defaults the derive calls), which cost nothing in size inlined and a call each when not,
-and the per-item paths of <code>Series</code> stores and observe cells, which run in interrupts: as hints at <code>z</code> a row capture
-of the <abbr title="field-oriented control">FOC</abbr> bench went from 266 to 1456 instructions and its stack from 144 to 416 bytes.</p>
-<p>Measured on 3 Nov 2026, thumbv6m (Cortex-M0+) for flash, instructions on a Cortex-M3 under <abbr title="Quick Emulator">QEMU</abbr> (<code>qemu_icount</code>),
-against the same commit before SW-70; flash from builds of the same checkout path (panic locations carry it):</p>
+copies (<code>dispatch::des::&lt;T&gt;</code>, <code>to_ww_bytes</code>, ..). Inlined, each is about 20 bytes of stores; a call is about 8
+(SW-74, Portwright −968 B).</p>
+<p>The price shows at <code>opt-level = 3</code>, in a function that makes a reader or writer and uses it in a tight loop. Its
+address goes to <code>new</code>, so <abbr title="the compiler back end that rustc uses">LLVM</abbr> no longer keeps its fields in registers. Reading 64 nibbles took 983 instructions
+before and 2189 after; <code>fast-io</code> gives the 983 back. Readers and writers passed to a decoder or encoder by <code>&amp;mut</code> are
+in memory either way. <a href="../../articles/flash_budget/#sw-74-reader-and-writer-plumbing">The flash budget</a> has the
+numbers.</p>
+<p>Some paths stay forced in every mode. The one-line wrappers stay forced: <code>read_u16</code> and the other integer reads and
+writes, the <code>_latch</code> methods, and the trait defaults the derive calls. Inlined, they cost nothing in size; out of
+line, they cost a call each. The per-item paths of <code>Series</code> stores and <a aria-describedby="vz-card-term-observe-cells-df10f6" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-cells-df10f6" href="/glossary/#term-observe-cells">observe cells</a> stay forced too, because they
+run in interrupts. As hints at <code>z</code>, a row capture of the <abbr title="field-oriented control">FOC</abbr> bench went from 266 to 1456 instructions, and its stack
+from 144 to 416 bytes.</p>
+<p>The table compares against the same commit before SW-70. Flash comes from thumbv6m (Cortex-M0+) builds of the same
+checkout path, because panic locations carry the path. Instructions come from a Cortex-M3 under <abbr title="Quick Emulator">QEMU</abbr> (<code>qemu_icount</code>):</p>
 <table>
 <thead>
 <tr>
@@ -14563,9 +14565,9 @@ against the same commit before SW-70; flash from builds of the same checkout pat
 </tr>
 </tbody>
 </table>
-<p>At <code>fw-3</code> all three give the same instructions. So: the default saves about 0.75 KB in a firmware built for size and
-makes its task-side encoding of series and bit fields 5-22 % slower; <code>"inline"</code> is the code from before; on nightly,
-<code>"optimize"</code> is faster than before for 0.2 KB.</p>
+<p>At <code>fw-3</code> all three give the same instructions. The default saves about 0.75 <abbr title="kilobyte">KB</abbr> in a firmware built for size, and
+makes its task-side encoding of series and bit fields 5-22 % slower. <code>"inline"</code> is the code from before SW-70. On
+nightly, <code>"optimize"</code> is faster than before for 0.2 <abbr title="kilobyte">KB</abbr>.</p>
 <h2 id="feature-flags">Feature flags<a class="headerlink" href="#feature-flags" title="Permanent link">&para;</a></h2>
 <p>The options that were on the table, and why none became a cargo feature:</p>
 <table>
@@ -14578,18 +14580,18 @@ makes its task-side encoding of series and bit fields 5-22 % slower; <code>"inli
 <tbody>
 <tr>
 <td>decode-only / encode-only</td>
-<td>nothing to do: unused code is not linked (6.0 KB and 3.7 KB of the 9.0 KB)</td>
+<td>nothing to do: unused code is not linked (6.0 <abbr title="kilobyte">KB</abbr> and 3.7 <abbr title="kilobyte">KB</abbr> of the 9.0 <abbr title="kilobyte">KB</abbr>)</td>
 </tr>
 <tr>
 <td>no <code>u4</code> / nibble / varint support</td>
-<td>nothing to do for the types (<code>UNib32</code>, <code>UVlq32</code>, <code>Nibble</code> are linked only when used); the nibble code of the length <abbr title="first in, first out">FIFO</abbr> is linked only for types with lengths (step 4)</td>
+<td>nothing to do for the types (<code>UNib32</code>, <code>UVlq32</code>, <code>Nibble</code> are linked only when used); the nibble code of the <abbr title="first in, first out">FIFO</abbr> of lengths is linked only for types with lengths (step 4)</td>
 </tr>
 <tr>
 <td>no evolution support</td>
-<td>exists per type as <code>sized</code> / <code>final_structure</code> (0.9 to 1.0 KB here). As a cargo feature it would change the wire format of every type at once, and cargo unifies features across a build: one crate in the tree turning it on would silently change the bytes of all the others</td>
+<td>exists per type as <code>sized</code> / <code>final_structure</code> (0.9 to 1.0 <abbr title="kilobyte">KB</abbr> here). As a cargo feature it would change the wire format of every type at once, and cargo unifies features across a build: one crate in the tree turning it on would silently change the bytes of all the others</td>
 </tr>
 <tr>
-<td>fixed-size-only mode, no length <abbr title="first in, first out">FIFO</abbr></td>
+<td>fixed-size-only mode, no <abbr title="first in, first out">FIFO</abbr> of lengths</td>
 <td>done without a flag (step 4): decided per type at compile time</td>
 </tr>
 <tr>
@@ -14607,29 +14609,30 @@ makes its task-side encoding of series and bit fields 5-22 % slower; <code>"inli
 </tbody>
 </table>
 <p>Those are features of <code>shrink_wrap</code>, where a feature would change bytes. One level up, <code>ww_client_server</code> has two,
-because they only remove request kinds and keep every byte: see the next section.</p>
-<h2 id="request-kinds-a-firmware-leaves-out-multi-and-streams">Request kinds a firmware leaves out: <code>multi</code> and <code>streams</code><a class="headerlink" href="#request-kinds-a-firmware-leaves-out-multi-and-streams" title="Permanent link">&para;</a></h2>
+because they only remove <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> kinds and keep every byte: see the next section.</p>
+<h2 id="request-kinds-a-firmware-leaves-out-multi-and-streams">Leaving request kinds out: <code>multi</code> and <code>streams</code><a class="headerlink" href="#request-kinds-a-firmware-leaves-out-multi-and-streams" title="Permanent link">&para;</a></h2>
 <p><code>ww_client_server</code> (SRV-60) has two cargo features, both on with <code>std</code> and off in a firmware that depends on it with
 <code>default-features = false</code>:</p>
 <ul>
-<li><code>multi</code>: <code>RequestKind::MultiCall</code>, <code>MultiRead</code>, <code>MultiWrite</code>, with <code>MultiIndex</code> and <code>MultiArgs</code>. A server generated
+<li><code>multi</code>: <code>RequestKind::MultiCall</code>, <code>MultiRead</code>, <code>MultiWrite</code>, with <code>MultiIndex</code> and <code>MultiArgs</code>. A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> generated
   with <code>multi_req = true</code> needs it (<a href="../../api/multi_requests/">Multi requests</a>).</li>
-<li><code>streams</code>: counted and reliable streams and credit sinks. That is <code>RequestKind::SinkWrite</code>, <code>EventKind::StreamItem</code>
-  and the <code>Ack</code> / <code>Resend</code> / <code>Query</code> sideband, with their cursors, codecs and 64-bit positions; <code>ww_stream</code> has a
-  <code>streams</code> feature for its side (tx, rx, sink, codec). Plain streams, <code>StreamOpen</code>, observe and introspection stay
-  in every build (<a href="../../nomicon/stream_loss/">Stream delivery</a>).</li>
+<li><code>streams</code>: counted and <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable streams</a> and <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sinks</a>. That is
+  <code>RequestKind::SinkWrite</code>, <code>EventKind::StreamItem</code> and the <code>Ack</code> / <code>Resend</code> / <code>Query</code> <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a>, with their
+  cursors, codecs and 64-bit positions. <code>ww_stream</code> has a <code>streams</code> feature for its side (tx, rx, <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>, codec).
+  Plain <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>, <code>StreamOpen</code>, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> and <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> stay in every build (<a href="../../nomicon/stream_loss/">Stream delivery</a>).</li>
 </ul>
 <p>Every server decodes <code>Request</code> with one generated function, so before these features every firmware linked the
-decoders of all request kinds, used or not. The discriminants are written out in the enums, so a build without a
-feature numbers the rest the same, and a left-out kind reads as <code>#[future_version] Unknown(d)</code> (the derive treats a
-<code>#[cfg]</code>'d-out variant as unknown, see
-<a href="../derive_reference/#cfg-on-enum-variants"><code>#[cfg(..)]</code> on enum variants</a>). The generated server answers it with <code>OperationNotSupported</code> at site
-<code>err_seq::REQUEST_KIND_UNKNOWN</code> (61), a sideband message that is <code>Unknown</code> the same at the stream's <code>KIND_NOT_TAKEN</code>.
-A server generated with <code>multi_req = true</code> or with a counted or reliable stream or credit sink stops with a
+decoders of all <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> kinds, used or not. The enums write their <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminants</a> out, so a build without a
+feature numbers the rest the same. A left-out kind reads as <code>#[future_version] Unknown(d)</code>: the derive treats a
+<code>#[cfg]</code>'d-out variant as unknown (see
+<a href="../derive_reference/#cfg-on-enum-variants"><code>#[cfg(..)]</code> on enum variants</a>). The generated server answers it with
+<code>OperationNotSupported</code> at site <code>err_seq::REQUEST_KIND_UNKNOWN</code> (61). A sideband message that is <code>Unknown</code> gets the
+same answer at the stream's <code>KIND_NOT_TAKEN</code>.</p>
+<p>A server generated with <code>multi_req = true</code> or with a counted or reliable stream or credit sink stops with a
 <code>compile_error!</code> that names the feature to turn on. <code>tests/conformance</code> has the bytes of such requests (the
 <code>client_server.request.multi_read</code> case is the same bytes as before) and <code>tests/lean_server</code> checks that a server
 built without the features refuses them.</p>
-<p>Measured 13 Nov 2026, sync servers, master <code>7a525390e</code> (before) against this change.</p>
+<p>The numbers below come from sync servers, with master <code>7a525390e</code> as the before.</p>
 <p>Flash, the whole image (vector table, text, rodata and data), Cortex-M0+ (<code>thumbv6m-none-eabi</code>),
 <code>just flash-budget --modes sync</code>, bytes:</p>
 <table>
@@ -14674,14 +14677,18 @@ built without the features refuses them.</p>
 </tr>
 </tbody>
 </table>
-<p>What each resource adds stays about the same (at <code>fw-z</code> a call 52 → 55 B, a property 112 → 107 B, a stream
+<p>What each <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> adds stays about the same (at <code>fw-z</code> a call 52 → 55 B, a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> 112 → 107 B, a stream
 165 → 148 B). On the Cortex-M7 (<code>thumbv7em-none-eabihf</code>), the <code>stm32h725ig-dispatch-cycles</code> firmware of
 <code>usb_stm32h725ig</code> is 27796 → 26148 B (−1648) in its release profile (fat <abbr title="link-time optimization">LTO</abbr>, <code>opt-level = "z"</code>) and 35920 → 33572 B
 (−2348) at <code>opt-level = 3</code>.</p>
-<p>Where the floor's bytes went, by <code>just flash-attribute</code> at <code>fw-z</code>: the <code>MultiIndex</code> decoder (216 B), the
-<code>MultiArgs</code> decoder (154 B), about 60 B of branches for <code>Result</code> replies inside a multi reply, the <code>StreamSideband</code>
-decoder (244 B, 36 B after) with two <code>UVlq64</code> readers (102 and 88 B, one of 28 B after), <code>StreamCursor</code> (46 B) and
-<code>StreamCodecs</code> (24 B). The code under the dispatcher went from 1932 to 1314 B, all code from 12306 to 10740 B.</p>
+<p><code>just flash-attribute</code> at <code>fw-z</code> shows where the floor's bytes went:</p>
+<ul>
+<li>the <code>MultiIndex</code> decoder (216 B) and the <code>MultiArgs</code> decoder (154 B);</li>
+<li>about 60 B of branches for <code>Result</code> replies inside a multi reply;</li>
+<li>the <code>StreamSideband</code> decoder (244 B, 36 B after) with two <code>UVlq64</code> readers (102 and 88 B, one of 28 B after);</li>
+<li><code>StreamCursor</code> (46 B) and <code>StreamCodecs</code> (24 B).</li>
+</ul>
+<p>The code under the <a aria-describedby="vz-card-term-dispatcher-660001" class="vz-ref vz-term" data-vz-card="vz-card-term-dispatcher-660001" href="/glossary/#term-dispatcher">dispatcher</a> went from 1932 to 1314 B, all code from 12306 to 10740 B.</p>
 <p>Instructions per request, Cortex-M3 under <abbr title="Quick Emulator">QEMU</abbr> (<code>lm3s6965evb</code>, <code>qemu_icount</code>), <code>just dispatch-budget</code>, warm:</p>
 <table>
 <thead>
@@ -14826,15 +14833,16 @@ decoder (244 B, 36 B after) with two <code>UVlq64</code> readers (102 and 88 B, 
 <p>At <code>opt-level = "z"</code> a request costs about 12 % fewer instructions and 8 % fewer cycles. The decoder of <code>Request</code>
 is one function that the size build doesn't split, and it got smaller and simpler. At <code>opt-level = 3</code> it is under
 1 % either way. The replies are the same bytes, with the same hashes, before and after.</p>
-<p>Observe stays in every build. A server that observes nothing already links little of it (<code>Observe { cfg }</code> is a
-<code>RefBox</code>, decoded only by code that reads it, SRV-54). Compiled out for a trial with the same settings, it saved
-96 B at the floor and 100 B with <code>BaseOnly</code> at <code>fw-z</code> (272 and 192 B at <code>fw-3</code>), under 1 %, and most firmware
-observes something.</p>
+<p>Observe stays in every build. A server that observes nothing already links little of it: <code>Observe { cfg }</code> is a
+<code>RefBox</code>, and only code that reads it decodes it (SRV-54). A trial build compiled it out with the same settings. That
+saved 96 B at the floor and 100 B with <code>BaseOnly</code> at <code>fw-z</code> (272 and 192 B at <code>fw-3</code>), under 1 %. Most firmware
+observes something anyway.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../code_size_left/">What is left</a>: the headroom still on the table for the 8 KB softcore, in order of what
+<li><a href="../code_size_left/">What is left</a>: the headroom still on the table for the 8 <abbr title="kilobyte">KB</abbr> softcore, in order of what
   it would bring.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-cells-df10f6" role="tooltip"><strong>observe cells</strong>: A ring of atomics an interrupt writes a level's samples into value by value, read later by <code>poll_properties</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-dispatcher-660001" role="tooltip"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-sideband-d35138" role="tooltip"><strong>sideband</strong>: A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div></div>
 
 
 
@@ -14927,7 +14935,7 @@ observes something.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

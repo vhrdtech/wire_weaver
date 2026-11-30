@@ -4633,6 +4633,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7091,7 +7102,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12452,7 +12463,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14191,6 +14202,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14354,12 +14376,14 @@
 
 
 <h1 id="listing-the-errors-a-method-returns">Listing the errors a method returns<a class="headerlink" href="#listing-the-errors-a-method-returns" title="Permanent link">&para;</a></h1>
+<p>This page shows how the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>'s traits list their errors, with real examples. It builds on
+<a href="../../api/errors/#which-errors-a-method-returns">Errors in depth</a>, which explains the model, the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> check and
+the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a>.</p>
 <h2 id="which-errors-a-method-returns">Which errors a method returns<a class="headerlink" href="#which-errors-a-method-returns" title="Permanent link">&para;</a></h2>
-<p><code>#[errors(..)]</code> on a method lists the errors it actually returns, checked against the error enum when the trait is
-parsed: an unknown or repeated name is a compile error pointing at that name, not the whole attribute (see
-<a href="../../api/errors/#which-errors-a-method-returns">Errors</a> for the full mechanics — the model, the client check, the
-evolution checker). The common errors are one entry, <code>CommonError</code>: name just the cases that apply, or leave them
-out for all of them:</p>
+<p><code>#[errors(..)]</code> on a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> lists the errors it actually returns. The macro checks the list against the error enum
+when it parses the trait. An unknown or repeated name is a compile error that points at that name, not the whole
+attribute. The <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> are one entry, <code>CommonError</code>: name just the cases that apply, or leave them out for
+all of them:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[errors(CommonError(Busy, NoPower, Timeout), NoSuchChannel)]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="n">channel</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">Reading</span><span class="p">,</span><span class="w"> </span><span class="nc">AdcError</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
@@ -14367,37 +14391,37 @@ out for all of them:</p>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="k">fn</span><span class="w"> </span><span class="nf">calibrate</span><span class="p">();</span>
 </span></code></pre></div>
 <ul>
-<li><code>CommonError(Busy, NoPower, Timeout)</code> — only those three common errors, plus the crate's own <code>NoSuchChannel</code>.</li>
-<li><code>CommonError</code> alone — any common error.</li>
+<li><code>CommonError(Busy, NoPower, Timeout)</code>: only those three common errors, plus the crate's own <code>NoSuchChannel</code>.</li>
+<li><code>CommonError</code> alone: any common error.</li>
 <li>A list without a <code>CommonError</code> entry says nothing about common errors: <code>#[errors(WrongAddress, Refused)]</code> lists
-  the crate's own variants, and any common error passes the client's check.</li>
-<li>An item without an error type (<code>fn calibrate();</code>, a plain property) lists only common errors; its own names are
+  the crate's own variants, and any common error passes the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s check.</li>
+<li>An item without an error type (<code>fn calibrate();</code>, a plain <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>) lists only common errors; its own names are
   a compile error.</li>
 </ul>
 <h3 id="what-it-does">What it does<a class="headerlink" href="#what-it-does" title="Permanent link">&para;</a></h3>
 <p>The list changes neither the type nor the wire: it is metadata in the API model, and from there:</p>
 <ul>
-<li>a <code># Errors</code> section, one line per entry with the variant's own doc comment (its first line, without the final
-  period; a common error's from <code>CommonError::DOCS</code>; <code>any common error</code> for <code>CommonError</code> alone) — on the trait's
-  own rustdoc (<code>ww_api::api_doc</code>) and on the generated client's method;</li>
-<li>introspection: <code>ww api tree -t</code>, <code>ww introspect</code> and Python's <code>help()</code> show the same list next to the method;</li>
-<li>the evolution checker: a changed <code>#[errors(..)]</code> list is reported as a <em>compatible</em> change (nothing on the wire
-  moves, and the device never checks it), but worded so the reviewer sees which variants a client of the old list
+<li>a <code># Errors</code> section on the trait's own rustdoc (<code>ww_api::api_doc</code>) and on the generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>.
+  It has one line per entry with the first line of the variant's doc comment, without the final period. A
+  <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a>'s line comes from <code>CommonError::DOCS</code>, and <code>CommonError</code> alone reads <code>any common error</code>;</li>
+<li><a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>: <code>ww api tree -t</code>, <code>ww introspect</code> and Python's <code>help()</code> show the same list next to the method;</li>
+<li>the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a>, which reports a changed <code>#[errors(..)]</code> list as a <em>compatible</em> change. Nothing on the
+  wire moves, and the device never checks the list. The report still names the variants that a client of the old list
   would warn about;</li>
-<li>a check on the client: a device replying with an error outside the method's list logs a <code>tracing</code> warning
-  (<code>'&lt;resource&gt;' returned &lt;value&gt;, which is not in its #[errors(..)]</code>), a common error against the list's
-  <code>CommonError(..)</code> entry (<code>returned CommonError(Timeout)</code>).
-  <code>wire_weaver_client::set_strict_error_lists(true)</code> turns it into a panic instead, for the whole process; the
+<li>a check on the client. A device that replies with an error outside the method's list makes the client log a
+  <code>tracing</code> warning: <code>'&lt;resource&gt;' returned &lt;value&gt;, which is not in its #[errors(..)]</code>. A common error is checked
+  against the list's <code>CommonError(..)</code> entry (<code>returned CommonError(Timeout)</code>).
+  <code>wire_weaver_client::set_strict_error_lists(true)</code> turns the warning into a panic for the whole process. The
   <code>tests_common</code> end-to-end harness turns it on, so a device that breaks its own contract fails in CI, not in the
   field.</li>
 </ul>
-<p>A method without <code>#[errors(..)]</code> may return any variant of its error enum and any common error; nothing checks it,
+<p>A method without <code>#[errors(..)]</code> may return any variant of its error enum and any common error. Nothing checks it,
 and clients get no <code># Errors</code> section for it.</p>
 <p>The same list goes on the two other items that return errors, with the same meaning and outputs:</p>
 <ul>
-<li>a stream function (<code>#[stream(..)] fn</code>, API-31): the list is about the <code>Err</code> of its <code>Result</code> and the common errors
+<li>a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> function (<code>#[stream(..)] fn</code>, API-31). The list covers the <code>Err</code> of its <code>Result</code> and the common errors
   the open can answer with (<code>ww_adc::AdcStream::samples</code>, <code>ww_i2c::I2cMonitor::records</code>);</li>
-<li>a <code>property!</code>: one list above the <code>property!</code>, about its error type if it has one. A property has one error type
+<li>a <code>property!</code>: one list above the <code>property!</code>, about its error type if it has one. A <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> has one error type
   for reading and writing, so one list covers both (<code>ww_gpio::Pin::pull</code>, <code>ww_log::LogText::level</code>,
   <code>ww_user_info::UserInfo::name</code>).</li>
 </ul>
@@ -14408,10 +14432,10 @@ and clients get no <code># Errors</code> section for it.</p>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="cp">#[errors(TooLong, CommonError(Busy, Fault))]</span>
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="nc">MaxLen</span><span class="o">&lt;&amp;&#39;</span><span class="na">i</span><span class="w"> </span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="no">MAX_NAME_LEN</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">UserInfoError</span><span class="p">);</span>
 </span></code></pre></div>
-<p>A plain <code>stream!</code>, a <code>sink!</code>, a <code>const</code> and <code>ww_impl!</code> have no error to list, <code>#[errors(..)]</code> on them is a compile
+<p>A plain <code>stream!</code>, a <code>sink!</code>, a <code>const</code> and <code>ww_impl!</code> have no error to list, so <code>#[errors(..)]</code> on them is a compile
 error.</p>
 <h3 id="real-examples">Real examples<a class="headerlink" href="#real-examples" title="Permanent link">&para;</a></h3>
-<p><code>ww_adc::Adc::read</code> lists three common errors plus the crate's own <code>NoSuchChannel</code>:</p>
+<p><code>ww_adc::Adc::read</code> lists three <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> plus the crate's own <code>NoSuchChannel</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#[errors(CommonError(Busy, NoPower, Timeout), NoSuchChannel)]</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="n">channel</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">Reading</span><span class="p">,</span><span class="w"> </span><span class="nc">AdcError</span><span class="o">&gt;</span><span class="p">;</span>
 </span></code></pre></div>
@@ -14431,15 +14455,19 @@ error.</p>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">level</span><span class="p">:</span><span class="w"> </span><span class="nc">LevelFilter</span><span class="p">);</span>
 </span></code></pre></div>
 <h2 id="tools">Tools<a class="headerlink" href="#tools" title="Permanent link">&para;</a></h2>
-<p>A common error reaches a tool as the protocol's error event, so no tool matches a crate or a type name; its text
-comes from <code>CommonError</code>'s <code>Display</code>, its name and doc line from <code>CommonError::DOCS</code>.</p>
+<p>A <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a> reaches a tool as the protocol's error <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>, so no tool matches a crate or a type name. Its text
+comes from <code>CommonError</code>'s <code>Display</code>, and its name and doc line come from <code>CommonError::DOCS</code>.</p>
 <ul>
 <li><strong>Python</strong>: <code>RemoteError.common</code> holds the common error (<code>{"InUse": {"by": "USART2"}}</code>, <code>"Busy"</code>) with <code>.value</code>
-  <code>None</code>, and the message is its text (<code>In use by USART2</code>); an error of the API's own is in <code>.value</code> with <code>.common</code>
+  <code>None</code>, and the message is its text (<code>In use by USART2</code>). An error of the API's own is in <code>.value</code>, with <code>.common</code>
   <code>None</code>.</li>
 <li><strong>ww CLI</strong>: <code>ww call</code> and the other commands print the common error's text; <code>ww api tree -t</code> shows the
   <code>#[errors(..)]</code> lists with <code>CommonError(..)</code> entries.</li>
 </ul>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<p><a href="../../api/multi_requests/">Multi requests</a>, the next page, sends many calls, reads or writes in one
+<a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
 
 
 
@@ -14532,7 +14560,7 @@ comes from <code>CommonError</code>'s <code>Display</code>, its name and doc lin
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

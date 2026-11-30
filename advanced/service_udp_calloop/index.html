@@ -7087,7 +7087,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12448,7 +12448,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14373,12 +14373,12 @@
 
 
 <h1 id="udp-and-other-event-loops">UDP and other event loops<a class="headerlink" href="#udp-and-other-event-loops" title="Permanent link">&para;</a></h1>
-<p>The listeners of <a href="../service_listeners/">Where clients come from</a> run on tokio. This page adds two cases: hosts that
-reach the service on UDP, and a program whose event loop is calloop rather than tokio, such as a Wayland compositor
-or a <abbr title="graphical user interface">GUI</abbr>. The calloop example comes from <code>tests/calloop_server</code>, which serves a small counter API.</p>
+<p>The <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listeners</a> of <a href="../service_listeners/">Where clients come from</a> run on tokio. This page adds two cases. The first is
+hosts that reach the service on UDP. The second is a program whose <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> loop is calloop rather than tokio, such as a
+Wayland compositor or a <abbr title="graphical user interface">GUI</abbr>. The calloop example comes from <code>tests/calloop_server</code>, which serves a small counter API.</p>
 <h2 id="hosts-on-udp">Hosts on UDP<a class="headerlink" href="#hosts-on-udp" title="Permanent link">&para;</a></h2>
-<p><code>UdpListener</code> (feature <code>udp</code>) serves hosts on one UDP socket, a connection per host address, as a <a href="../../basic/udp/">device on
-UDP</a> does. Clients connect with <code>ClientConfig::udp_addr</code>, the same way they reach a device on the
+<p><code>UdpListener</code> (feature <code>udp</code>) serves hosts on one UDP socket, a <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> per host address, as a <a href="../../basic/udp/">device on
+UDP</a> does. <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">Clients</a> connect with <code>ClientConfig::udp_addr</code>, the same way they reach a device on the
 network:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Serves `queue` to up to 8 hosts at once on the UDP port `addr`.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">serve_udp</span><span class="p">(</span>
@@ -14393,25 +14393,29 @@ network:</p>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>PEERS</code>, 8 here, is how many hosts are served at once. A host gets a connection when it starts link setup and keeps
-it until its link goes down: it leaves, or goes quiet for the link's peer timeout. With every slot taken, a new host
-ends the connection heard from least recently and is served from its next hello. Messages longer than a datagram are
-split across several, up to the listener's longest message.</p>
+<p><code>PEERS</code>, 8 here, is how many hosts are served at once. A host gets a connection when it starts link setup, and keeps
+it until its link goes down. The link goes down when the host leaves, or goes quiet for the link's <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> timeout. With every slot taken, a new host
+ends the connection heard from least recently and is served from its next hello. Messages longer than a <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagram</a> are
+split across several, up to the <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a>'s longest message.</p>
 <p>The peer of a connection is <code>Peer::Addr</code> with the host's address. An address proves nothing about who the host is:
 anyone who can reach the port is served. The job queue's policy therefore lets a peer on the network only read
 (<a href="../service_access/#authorization">Who may call</a>).</p>
 <p><code>UdpListener::stop_handle</code> gives a handle that stops this listener alone. The listener takes no new host, and its
 connections go on until they end (<a href="#moving-to-another-address">Moving to another address</a>). A receive error about one
-host, such as an ICMP error of an earlier send, is skipped; an error of the socket itself ends <code>serve</code>.</p>
+host, such as an <abbr title="Internet Control Message Protocol">ICMP</abbr> error of an earlier send, is skipped; an error of the socket itself ends <code>serve</code>.</p>
 <p>Connections are <code>Send</code> when the socket is <code>Sync</code>, so they can run on any thread of a multi-threaded runtime
-(<a href="../pc_service/#connections-as-tasks">Connections as tasks</a>). On another event loop, <code>UdpListener::new</code> takes a
+(<a href="../pc_service/#connections-as-tasks">Connections as tasks</a>). On another <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> loop, <code>UdpListener::new</code> takes a
 <code>ww_device::udp::StdUdpSocket</code> with that loop's readiness, or any <code>DatagramSocket</code>. On calloop, <code>ww_calloop::bind_udp</code>
 does it.</p>
 <h2 id="on-a-calloop-loop">On a calloop loop<a class="headerlink" href="#on-a-calloop-loop" title="Permanent link">&para;</a></h2>
-<p>A program built on <a href="https://crates.io/crates/calloop">calloop</a> serves through <code>ww_calloop</code>. The crate gives the server
-what comes from the loop: <code>LoopClock</code> (timers on the loop's timers), <code>TcpIncoming</code> (TCP clients for a byte-stream
-listener) and <code>bind_udp</code> (a <code>UdpListener</code> whose socket the loop watches). The test sets up a loop, its executor, a
-WebSocket listener and a UDP listener on the same port number:</p>
+<p>A program built on <a href="https://crates.io/crates/calloop">calloop</a> serves through <code>ww_calloop</code>. The crate gives the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>
+what comes from the loop:</p>
+<ul>
+<li><code>LoopClock</code>: timers on the loop's timers;</li>
+<li><code>TcpIncoming</code>: TCP <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> for a byte-stream <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a>;</li>
+<li><code>bind_udp</code>: a <code>UdpListener</code> whose socket the loop watches.</li>
+</ul>
+<p>The test sets up a loop, its executor, a WebSocket listener and a UDP listener on the same port number:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">event_loop</span><span class="p">:</span><span class="w"> </span><span class="nc">EventLoop</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">EventLoop</span><span class="p">::</span><span class="nf">try_new</span><span class="p">().</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;a loop&quot;</span><span class="p">);</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">handle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">event_loop</span><span class="p">.</span><span class="nf">handle</span><span class="p">();</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">executor</span><span class="p">,</span><span class="w"> </span><span class="n">scheduler</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">calloop</span><span class="p">::</span><span class="n">futures</span><span class="p">::</span><span class="nf">executor</span><span class="p">().</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;an executor&quot;</span><span class="p">);</span>
@@ -14428,8 +14432,8 @@ WebSocket listener and a UDP listener on the same port number:</p>
 </span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="nf">bind_udp</span><span class="p">::</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="no">PEERS</span><span class="o">&gt;</span><span class="p">(</span><span class="o">&amp;</span><span class="n">handle</span><span class="p">,</span><span class="w"> </span><span class="n">tcp_addr</span><span class="p">,</span><span class="w"> </span><span class="n">counter</span><span class="p">::</span><span class="no">MESSAGE_LEN_MAX</span><span class="p">).</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the UDP port&quot;</span><span class="p">);</span>
 </span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="kd">let</span><span class="w"> </span><span class="n">udp_stop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">udp</span><span class="p">.</span><span class="nf">stop_handle</span><span class="p">();</span>
 </span></code></pre></div>
-<p><code>serve</code> runs on the loop's executor. Backends and what they share may hold <code>Rc</code> state of the program, since every
-connection runs on the loop's thread:</p>
+<p><code>serve</code> runs on the loop's executor. <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">Backends</a> and what they share may hold <code>Rc</code> state of the program, since every
+<a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> runs on the loop's thread:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// backends and what they share need not be `Send`: everything runs on this thread</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">peers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Rc</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">RefCell</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nb">Vec</span><span class="p">::</span><span class="nf">new</span><span class="p">()));</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">make</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
@@ -14456,10 +14460,10 @@ connection runs on the loop's thread:</p>
 </span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="w">    </span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the executor takes the server&quot;</span><span class="p">);</span>
 </span></code></pre></div>
 <p>WebSocket clients (<code>ClientConfig::websocket_url</code>) and UDP clients (<code>udp_addr</code>) then reach the same API on one port
-number, each connection with its client's address as the peer. A client whose TCP stream fails its setup on the loop
-(<code>set_nodelay</code>, or the loop can't watch the stream) is dropped, and the listener goes on with the others.</p>
+number, each connection with its client's address as the <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a>. The listener drops a client whose TCP stream fails its setup
+on the loop, in <code>set_nodelay</code> or because the loop can't watch the stream. It goes on with the others.</p>
 <h2 id="moving-to-another-address">Moving to another address<a class="headerlink" href="#moving-to-another-address" title="Permanent link">&para;</a></h2>
-<p>A program whose address changes while it runs, for example a setting the user edits, stops the old listeners and
+<p>A program whose address changes while it runs, for example a setting the user edits, stops the old <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listeners</a> and
 serves new ones beside them. Each listener has a stop handle for this, which you take before the listener goes to
 <code>serve</code>, as the test above does with <code>tcp_stop</code> and <code>udp_stop</code>. A callback of the loop then stops both:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">handle</span>
@@ -14472,17 +14476,18 @@ serves new ones beside them. Each listener has a stop handle for this, which you
 </span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="p">})</span>
 </span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the loop takes the stop channel&quot;</span><span class="p">);</span>
 </span></code></pre></div>
-<p><code>TcpStop::stop</code> closes the TCP socket at once, so the old address is free to bind again and new clients are refused.
-<code>UdpStop::stop</code> makes the UDP listener take no new host. The UDP socket stays open until the last of its connections
-ends, since they all send and receive through it; a new host ends none of them.</p>
+<p><code>TcpStop::stop</code> closes the TCP socket at once, so the old address is free to bind again and new <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> are refused.
+<code>UdpStop::stop</code> makes the UDP listener take no new host. The UDP socket stays open until the last of its <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connections</a>
+ends, since they all send and receive through it. A new host ends none of them.</p>
 <p>In both cases the connections the listener accepted go on, and its <code>serve</code> returns once they ended. The program binds
 the new address and schedules another <code>serve</code> for it. A shutdown future, in contrast, ends every listener and every
-connection of a server.</p>
+connection of a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../service_access/">Who may call</a>: peers, listener policies and an authorization hook.</li>
-<li><a href="../service_requests/">Requests, limits and shutdown</a>: what runs when, and what a server holds at most.</li>
+<li><a href="../service_access/">Who may call</a>: <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peers</a>, <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a> policies and an <a aria-describedby="vz-card-term-authorization-hook-8bd839" class="vz-ref vz-term" data-vz-card="vz-card-term-authorization-hook-8bd839" href="/glossary/#term-authorization-hook">authorization hook</a>.</li>
+<li><a href="../service_requests/">Requests, limits and shutdown</a>: what runs when, and what a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> holds at most.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-listener-6be23a" role="tooltip"><strong>listener</strong>: The source of a service's connections on the PC: in process, TCP, a local socket, UDP or byte streams the program hands in; it gives each connection its peer.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div></div>
 
 
 
@@ -14575,7 +14580,7 @@ connection of a server.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

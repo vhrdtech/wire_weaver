@@ -6994,7 +6994,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12457,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14386,8 +14386,9 @@
 
 
 <h1 id="systems-of-units-serde-and-features">Systems of units, serde and features<a class="headerlink" href="#systems-of-units-serde-and-features" title="Permanent link">&para;</a></h1>
+<p><code>ww_si</code> turns on what a crate needs through cargo features. This page covers the larger ones: other systems of units, serde, the unit groups and building without the <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a>. The next page, <a href="../ww_si_features/">Features of ww_si</a>, lists every feature.</p>
 <h2 id="other-systems-of-units">Other systems of units<a class="headerlink" href="#other-systems-of-units" title="Permanent link">&para;</a></h2>
-<p>Beside SI there are two systems of units behind <code>ww_si</code>'s feature <code>systems</code>, which is on with <code>std</code>:</p>
+<p>Beside <abbr title="International System of Units">SI</abbr> there are two systems of units behind <code>ww_si</code>'s feature <code>systems</code>, which is on with <code>std</code>:</p>
 <table>
 <thead>
 <tr>
@@ -14410,8 +14411,8 @@
 </tbody>
 </table>
 <p>Their units go into an API like any other. <code>Fixed&lt;Gauss, Milli, i16&gt;</code> is a magnetometer in mG.</p>
-<h2 id="crossing-into-si">Crossing into SI<a class="headerlink" href="#crossing-into-si" title="Permanent link">&para;</a></h2>
-<p>Values of two systems never add or convert by accident. A value crosses into SI only by <code>Fixed::to_system::&lt;Si&gt;()</code>, then a conversion into a unit of SI with a factor <code>exact_units</code> knows.</p>
+<h2 id="crossing-into-si">Crossing into <abbr title="International System of Units">SI</abbr><a class="headerlink" href="#crossing-into-si" title="Permanent link">&para;</a></h2>
+<p>Values of two systems never add or convert by accident. A value crosses into <abbr title="International System of Units">SI</abbr> only by <code>Fixed::to_system::&lt;Si&gt;()</code>, then a conversion into a unit of <abbr title="International System of Units">SI</abbr> with a factor <code>exact_units</code> knows.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">exact_units</span><span class="p">::</span><span class="n">constants</span><span class="p">::</span><span class="nc">Codata2022</span><span class="p">;</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">prefix</span><span class="p">::{</span><span class="nc">Micro</span><span class="p">,</span><span class="w"> </span><span class="nc">Milli</span><span class="p">};</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">systems</span><span class="p">::</span><span class="nc">Si</span><span class="p">;</span>
@@ -14429,15 +14430,16 @@
 </span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">microtesla</span><span class="p">.</span><span class="nf">map</span><span class="p">(</span><span class="nc">Fixed</span><span class="p">::</span><span class="n">get</span><span class="p">),</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="mi">50</span><span class="p">));</span>
 </span></code></pre></div>
 <p>The Gaussian factor holds π and the measured constant μ₀. So the conversion names the set of constants, here <code>Codata2022</code>, and a rounding.</p>
-<p>See the book's <a href="https://exact.vhrd.tech/maths/systems/">Systems</a> and, for the model, <a href="../quantities_in_the_model/">Physical quantities and systems of units</a>.</p>
+<p>See the book's <a href="https://exact.vhrd.tech/maths/systems/">Systems</a> and, for how the model tells <a aria-describedby="vz-card-term-physical-quantity-d24f84" class="vz-ref vz-term" data-vz-card="vz-card-term-physical-quantity-d24f84" href="/glossary/#term-physical-quantity">physical quantities</a> apart, <a href="../quantities_in_the_model/">Physical quantities and systems of units</a>.</p>
 <h2 id="serde">serde<a class="headerlink" href="#serde" title="Permanent link">&para;</a></h2>
 <p>With the feature <code>serde</code> the numbers are <code>Serialize</code> and <code>Deserialize</code>, <code>no_std</code> and without alloc (STD-94). The rule is the wire's: each value is the number it stores. A field marked <code>with_unit</code> is text in its unit, such as <code>"1.5 ms"</code>.</p>
 <p>See the book's <a href="https://exact.vhrd.tech/wire/shrink_wrap/#serde-configs-and-other-formats">serde: configs and other formats</a>.</p>
 <h2 id="the-unit-groups">The unit groups<a class="headerlink" href="#the-unit-groups" title="Permanent link">&para;</a></h2>
-<p>The unit markers are grouped by cargo feature. Each has its own dimension, symbol and exact scale, and <code>Per</code>, <code>Times</code> and <code>Sqrt</code> build the rest. See the book's <a href="https://exact.vhrd.tech/start/units/">Units and dimensions</a>, and <a href="../ww_si_features/">the feature table</a>.</p>
+<p>The <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit markers</a> are grouped by cargo feature. Each has its own <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a>, symbol and exact scale, and <code>Per</code>, <code>Times</code> and <code>Sqrt</code> build the rest. See the book's <a href="https://exact.vhrd.tech/start/units/">Units and dimensions</a>, and <a href="../ww_si_features/">the feature table</a>.</p>
 <h2 id="without-the-wire-format">Without the wire format<a class="headerlink" href="#without-the-wire-format" title="Permanent link">&para;</a></h2>
-<p>The wire format is the feature <code>shrink_wrap</code>, on by default through <code>ww_si</code>. Without it <code>exact_units</code> has no dependencies and its types are plain Rust: a <code>Dim</code>'s exponents are halves in an <code>i8</code>.</p>
+<p>The <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> is the feature <code>shrink_wrap</code>, on by default through <code>ww_si</code>. Without it <code>exact_units</code> has no dependencies and its types are plain Rust: a <code>Dim</code>'s exponents are halves in an <code>i8</code>.</p>
 <p>Code that only checks units at compile time builds without the wire format. The bytes are the same whichever crate turns it on.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-physical-quantity-d24f84" role="tooltip"><strong>physical quantity</strong>: What a number measures, such as torque or energy, which may share a dimension with another quantity.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div><div class="vz-card vz-card-term" id="vz-card-term-dimension-36ab23" role="tooltip"><strong>dimension</strong>: What a unit measures, as exponents of the seven SI base units, so volts and watts per ampere are one dimension.</div></div>
 
 
 
@@ -14530,7 +14532,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

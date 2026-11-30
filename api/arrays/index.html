@@ -7063,7 +7063,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12424,7 +12424,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14298,7 +14298,7 @@
 
 
 <h1 id="arrays">Arrays<a class="headerlink" href="#arrays" title="Permanent link">&para;</a></h1>
-<p>A property, stream, sink or trait can be an array of resources, written with <code>[]</code> after its name:</p>
+<p>A <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>, <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> or trait can be an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a>, written with <code>[]</code> after its name:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Board</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="fm">stream!</span><span class="p">(</span><span class="n">adc</span><span class="p">[]:</span><span class="w"> </span><span class="kt">u16</span><span class="p">);</span>
@@ -14309,26 +14309,27 @@
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">port</span><span class="p">[]:</span><span class="w"> </span><span class="n">ww_gpio</span><span class="p">::</span><span class="nc">Bank</span><span class="p">);</span>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Methods can't be arrays, put them in an array of traits instead. The length isn't part of the API: the device says
-which indices exist with a <code>valid_indices_root_&lt;name&gt;()</code> handler returning <code>ValidIndices</code> (a range or a list), and
-a request for another index is answered <code>ErrorKind::BadIndex</code>. Bounds in the API itself (<code>adc[8]</code>,
-<code>motor[1..=4]</code>) are not supported yet. The length of a list or string inside a resource's type is bounded with
-<a href="../../advanced/bounded_values/#bounded-lists-and-strings-maxlent-n"><code>MaxLen</code></a> instead.</p>
+<p><a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">Methods</a> can't be arrays; put them in an array of traits instead. The length isn't part of the API. The device
+says which indices exist with a <code>valid_indices_root_&lt;name&gt;()</code> <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> that returns <code>ValidIndices</code>, a range or a
+list. The device answers a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> for another index with <code>ErrorKind::BadIndex</code>.</p>
+<p>The API itself can't fix a length yet (<code>adc[8]</code>, <code>motor[1..=4]</code>). To bound the length of a list or string inside a resource's type, use
+<a href="../../advanced/bounded_values/#bounded-lists-and-strings-maxlent-n"><code>MaxLen</code></a>.</p>
 <p>On the host, an array item takes its index first: <code>device.port(0).pin(3).read_pull()</code>, <code>device.adc(2).call()</code>. On the
-device, every handler of an item inside arrays, at any depth, gets the indices leading to it as one more argument,
-<code>index_chain: [ww_client_server::ResourceIndex; N]</code>, after <code>cx</code>; <code>ww api scaffold</code> prints the exact signatures. The generated code stays
-flat: the whole API tree becomes plain function calls on the server struct, with no per-index state.</p>
-<p>A whole array can be read, written or called in one request, see <a href="../multi_requests/">Multi requests</a>.</p>
+device, every handler of an item inside arrays, at any depth, gets the indices that lead to it. They come as one more
+argument after <code>cx</code>, <code>index_chain: [ww_client_server::ResourceIndex; N]</code>, and <code>ww api scaffold</code> prints the exact
+signatures. The generated code stays flat: the whole API tree becomes plain function calls on the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> struct,
+with no per-index state.</p>
+<p>One request can read, write or call a whole array, see <a href="../multi_requests/">Multi requests</a>.</p>
 <h2 id="array-of-resources-vs-resource-of-array">Array of resources vs resource of array<a class="headerlink" href="#array-of-resources-vs-resource-of-array" title="Permanent link">&para;</a></h2>
-<p>Here, <code>led</code> is itself an array: each index is a resource of its own, with its own path, read and written
-separately.</p>
+<p>Here, <code>led</code> is itself an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>: each index is a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> of its own, with its own path. A host reads and
+writes each one separately.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">ArrayOfResources</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="cp">#[effect(actuate)]</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">led</span><span class="p">[]:</span><span class="w"> </span><span class="kt">bool</span><span class="p">);</span>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Here <code>led</code> is one resource whose type is an array: all three values are read and written in one go.</p>
+<p>Here <code>led</code> is one resource whose type is an array: a host reads and writes all three values in one go.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">ResourceOfArrays</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="cp">#[effect(actuate)]</span>
@@ -14343,7 +14344,9 @@ separately.</p>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="keyed-arrays">Keyed arrays<a class="headerlink" href="#keyed-arrays" title="Permanent link">&para;</a></h2>
-<p><a href="../keyed_arrays/">Keyed arrays</a> address their elements by a key instead of an index, and have a chapter of their own.</p>
+<p>A <a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed array</a> addresses its elements by a <a aria-describedby="vz-card-term-key-a70504" class="vz-ref vz-term" data-vz-card="vz-card-term-key-a70504" href="/glossary/#term-key">key</a> instead of an index. <a href="../keyed_arrays/">Keyed arrays</a>, the next page,
+covers them.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-key-a70504" role="tooltip"><strong>key</strong>: A value that identifies an element of a keyed array whatever index the device gave it, such as a flow's protocol and endpoints.</div></div>
 
 
 
@@ -14436,7 +14439,7 @@ separately.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

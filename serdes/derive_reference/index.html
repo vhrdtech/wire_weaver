@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12689,7 +12689,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14747,10 +14747,9 @@
 
 
 <h1 id="derive-reference">Derive reference<a class="headerlink" href="#derive-reference" title="Permanent link">&para;</a></h1>
-<p>Every directive <code>#[derive_shrink_wrap(..)]</code> accepts, and the attributes it reads on fields and variants. Start with
-<a href="../derive/">Derive</a> for the basics.</p>
-<p>The order of directives doesn't matter to the parser, but the codebase consistently writes them in this order (and
-so do the examples):</p>
+<p>This page lists every directive that <code>#[derive_shrink_wrap(..)]</code> accepts, and the attributes it reads on fields and
+variants. Start with <a href="../derive/">Derive</a> for the basics.</p>
+<p>The order of directives doesn't matter to the parser. The codebase and the examples write them in this order:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>borrowed, owned, cfg_attr*, derive*, non_exhaustive, final_structure|self_describing|sized|sparse|transparent,
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>elide_defaults, ww_repr,
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>discriminants, display, validate, series|series(no_store)|series(cells), no_future_version|future_version
@@ -14825,8 +14824,10 @@ so do the examples):</p>
 <p>Which types the macro generates follows from the fields: see
 <a href="../../basic/borrowed_and_owned/#which-types-the-derive-makes">borrowed, owned, or both?</a>.</p>
 <h3 id="borrowed-borrowedcfg-predicate"><code>borrowed</code>, <code>borrowed(&lt;cfg predicate&gt;)</code><a class="headerlink" href="#borrowed-borrowedcfg-predicate" title="Permanent link">&para;</a></h3>
-<p>Requests the borrowed type. Only needed for an <a href="../../basic/borrowed_and_owned/#which-types-the-derive-makes">ambiguous</a> type (where it's
-otherwise not generated at all), or to gate an implied-borrowed type behind a <code>cfg</code> predicate:</p>
+<p><code>borrowed</code> asks for the <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> type. An
+<a href="../../basic/borrowed_and_owned/#which-types-the-derive-makes">ambiguous</a> type needs it, since the derive doesn't
+generate a borrowed type for it otherwise. A type that is borrowed anyway uses <code>borrowed(..)</code> to gate it behind a
+<code>cfg</code> predicate:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// Ambiguous type: `borrowed` is what makes generation happen at all.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[derive_shrink_wrap(borrowed)]</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Flags</span><span class="w"> </span><span class="p">{</span>
@@ -14841,9 +14842,9 @@ otherwise not generated at all), or to gate an implied-borrowed type behind a <c
 </span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="p">}</span>
 </span></code></pre></div>
 <h3 id="owned-ownedcfg-predicate"><code>owned</code>, <code>owned(&lt;cfg predicate&gt;)</code><a class="headerlink" href="#owned-ownedcfg-predicate" title="Permanent link">&para;</a></h3>
-<p>Generates the owned type, converting borrowed fields to their owned equivalents (see the
-<a href="../derive/#type-mapping">type mapping</a>). Bare <code>owned</code> generates it unconditionally; <code>owned(&lt;cfg predicate&gt;)</code> gates
-it, most commonly behind a feature:</p>
+<p><code>owned</code> generates the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> type, which turns <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> fields into their owned equivalents (see the
+<a href="../derive/#type-mapping">type mapping</a>). Bare <code>owned</code> generates it always, and <code>owned(&lt;cfg predicate&gt;)</code> gates it,
+usually behind a feature:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#[derive_shrink_wrap(owned(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), derive(Debug))]</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">FullVersion</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">crate_id</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;&#39;</span><span class="na">i</span><span class="w"> </span><span class="kt">str</span><span class="p">,</span>
@@ -14857,14 +14858,15 @@ it, most commonly behind a feature:</p>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>along with <code>SerializeShrinkWrapOwned</code> / <code>DeserializeShrinkWrapOwned</code> impls that produce and consume the exact same
-bytes as the borrowed side. The borrowed type has a <code>MAX_SIZE</code> (worst-case serialized size, <code>Some</code> when every field
-is bounded, see <a href="../../advanced/bounded_values/#worst-case-size-at-compile-time"><code>MaxLen</code></a>); the owned one doesn't have it yet.</p>
+bytes as the borrowed side. The borrowed type has a <code>MAX_SIZE</code>, the worst-case serialized size, which is <code>Some</code> when
+every field is bounded (see <a href="../../advanced/bounded_values/#worst-case-size-at-compile-time"><code>MaxLen</code></a>). The owned
+type doesn't have it yet.</p>
 <h2 id="attributes-on-the-generated-types">Attributes on the generated types<a class="headerlink" href="#attributes-on-the-generated-types" title="Permanent link">&para;</a></h2>
 <h3 id="derive-derive_owned-derive_borrowed"><code>derive(..)</code>, <code>derive_owned(..)</code>, <code>derive_borrowed(..)</code><a class="headerlink" href="#derive-derive_owned-derive_borrowed" title="Permanent link">&para;</a></h3>
-<p>Extra derives (paths, so <code>core::fmt::Debug</code> works too) for the base, owned-only or borrowed-only generated type,
-exactly like Rust's own <code>#[derive(..)]</code>. <code>derive(..)</code> applies to whichever types are generated; use
-<code>derive_owned</code> / <code>derive_borrowed</code> when a trait only makes sense (or only compiles) on one side, e.g. <code>Copy</code>, which
-an owned type with a <code>String</code> could never implement:</p>
+<p>These directives add derives to the generated types, as Rust's own <code>#[derive(..)]</code> does; paths such as
+<code>core::fmt::Debug</code> work too. <code>derive(..)</code> applies to every generated type. <code>derive_owned</code> and <code>derive_borrowed</code> apply
+to the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> or the <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> type only, for a trait that only makes sense or compiles on one side. <code>Copy</code> is
+an example, which an owned type with a <code>String</code> can never implement:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="cp">#[derive_shrink_wrap(</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="cp">    owned(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">),</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="cp">    derive(Debug, PartialEq),</span>
@@ -14891,10 +14893,10 @@ an owned type with a <code>String</code> could never implement:</p>
 </span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="p">}</span>
 </span></code></pre></div>
 <h3 id="outer-attributes">Outer attributes<a class="headerlink" href="#outer-attributes" title="Permanent link">&para;</a></h3>
-<p>Attributes written next to <code>#[derive_shrink_wrap(..)]</code> (<code>#[derive(..)]</code>, <code>#[cfg_attr(..)]</code>, <code>#[allow(..)]</code>) stay on
-the generated type that has the item's own name: the borrowed one for <code>Type&lt;'i&gt;</code>, <code>TypeOwned</code> when that is what is
-written. The owned mirror of a borrowed type gets its derives through <code>derive_owned(..)</code>. So the derive can sit behind
-an optional feature with the plain derives written once:</p>
+<p>Attributes written next to <code>#[derive_shrink_wrap(..)]</code>, such as <code>#[derive(..)]</code>, <code>#[cfg_attr(..)]</code> or
+<code>#[allow(..)]</code>, stay on the generated type with the item's own name. That is the <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> type for <code>Type&lt;'i&gt;</code>, and
+<code>TypeOwned</code> when the item is written as <code>TypeOwned</code>. The <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> mirror of a borrowed type gets its derives through
+<code>derive_owned(..)</code>. So the derive can sit behind an optional feature, with the plain derives written once:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="cp">#[cfg_attr(</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="cp">    feature = </span><span class="s">&quot;shrink_wrap&quot;</span><span class="cp">,</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="cp">    derive_shrink_wrap(</span>
@@ -14913,9 +14915,9 @@ an optional feature with the plain derives written once:</p>
 </span></code></pre></div>
 <p>On an enum, <code>#[repr(..)]</code> is left out: <code>ww_repr</code> sets the enum's representation.</p>
 <h3 id="cfg_attr-cfg_attr_owned-cfg_attr_borrowed"><code>cfg_attr(..)</code>, <code>cfg_attr_owned(..)</code>, <code>cfg_attr_borrowed(..)</code><a class="headerlink" href="#cfg_attr-cfg_attr_owned-cfg_attr_borrowed" title="Permanent link">&para;</a></h3>
-<p>Splice a <code>#[cfg_attr(condition, attr, ..)]</code> verbatim onto the base, owned-only or borrowed-only generated type. Can
-be repeated. The contents are not interpreted by the macro, so any valid <code>cfg_attr</code> body works, e.g. for optional
-trait impls:</p>
+<p>These directives copy a <code>#[cfg_attr(condition, attr, ..)]</code> as written onto every generated type, the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> type
+only or the <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> type only. Each may appear more than once. The macro doesn't interpret the contents, so any
+valid <code>cfg_attr</code> body works, such as one for optional trait impls:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="cp">#[derive_shrink_wrap(</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="cp">    owned(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">),</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="cp">    derive(Debug, PartialEq, Eq),</span>
@@ -14932,14 +14934,15 @@ trait impls:</p>
 </span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">    </span><span class="nc">Custom</span><span class="p">(</span><span class="o">&amp;&#39;</span><span class="na">i</span><span class="w"> </span><span class="kt">str</span><span class="p">),</span>
 </span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>defmt::Format</code> ends up only on <code>Level</code> (and only with the <code>defmt</code> feature), <code>serde</code>'s traits only on <code>LevelOwned</code>
-(and only with <code>feature = "serde"</code>).</p>
+<p><code>defmt::Format</code> ends up only on <code>Level</code>, and only with the <code>defmt</code> feature. <code>serde</code>'s traits end up only on
+<code>LevelOwned</code>, and only with <code>feature = "serde"</code>.</p>
 <h3 id="non_exhaustive"><code>non_exhaustive</code><a class="headerlink" href="#non_exhaustive" title="Permanent link">&para;</a></h3>
 <p>Puts <code>#[non_exhaustive]</code> on the generated types, so a <code>match</code> outside the defining crate needs a <code>_</code> arm. Use it
 together with <a href="#cfg-on-enum-variants"><code>#[cfg]</code> on variants</a>.</p>
 <h2 id="enums">Enums<a class="headerlink" href="#enums" title="Permanent link">&para;</a></h2>
 <h3 id="ww_repr-repr-enums-only"><code>ww_repr = &lt;repr&gt;</code> (enums only)<a class="headerlink" href="#ww_repr-repr-enums-only" title="Permanent link">&para;</a></h3>
-<p>Sets the wire representation of an enum's discriminant. <strong>Required</strong> for every enum; structs must not set it.</p>
+<p><code>ww_repr</code> sets the wire representation of an enum's <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>. Every enum needs it, and a struct must not set
+it.</p>
 <table>
 <thead>
 <tr>
@@ -14966,8 +14969,8 @@ together with <a href="#cfg-on-enum-variants"><code>#[cfg]</code> on variants</a
 </tr>
 </tbody>
 </table>
-<p>Pick the smallest one that fits the number of variants you expect to ever need: it directly determines the
-discriminant's size (and, with <code>sized</code>, the whole enum's size):</p>
+<p>Pick the smallest one that fits the number of variants you will ever need. It sets the discriminant's size and, with
+<code>sized</code>, the size of the whole enum:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1">// Fits in 2 bits (up to 4 variants): a fifth variant would be a breaking change.</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="cp">#[derive_shrink_wrap(borrowed, derive(Debug), ww_repr = u2, sized)]</span>
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="k">enum</span><span class="w"> </span><span class="nc">Pull</span><span class="w"> </span><span class="p">{</span>
@@ -14985,11 +14988,12 @@ discriminant's size (and, with <code>sized</code>, the whole enum's size):</p>
 </span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Every generated enum gets an inherent <code>fn discriminant(&amp;self) -&gt; &lt;repr's native type&gt;</code>, whether or not
-<a href="#discriminants-enums-only"><code>discriminants</code></a> is used. How to pick a width, and when an <code>Option&lt;bool&gt;</code> beats an enum:
-<a href="../showcase_flags/#the-width-of-a-discriminant">showcase</a>.</p>
+<a href="#discriminants-enums-only"><code>discriminants</code></a> is used. The <a href="../showcase_flags/#the-width-of-a-discriminant">showcase</a>
+explains how to pick a width, and when an <code>Option&lt;bool&gt;</code> beats an enum.</p>
 <h3 id="no_future_version-future_version-name-enums-only"><code>no_future_version</code>, <code>future_version = &lt;Name&gt;</code> (enums only)<a class="headerlink" href="#no_future_version-future_version-name-enums-only" title="Permanent link">&para;</a></h3>
-<p>An evolvable enum gets <code>Unknown(u32)</code> for discriminants from a newer version (see
-<a href="../derive/#enum-variants-from-a-newer-version">enum variants from a newer version</a>). Which enums get it:</p>
+<p>An <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> enum gets <code>Unknown(u32)</code> for <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminants</a> from a newer version (see
+<a href="../derive/#enum-variants-from-a-newer-version">enum variants from a newer version</a>). The table shows which enums get
+it:</p>
 <table>
 <thead>
 <tr>
@@ -15024,9 +15028,9 @@ discriminant's size (and, with <code>sized</code>, the whole enum's size):</p>
 </tr>
 </tbody>
 </table>
-<p><code>no_future_version</code> leaves it out, for an enum that is complete by nature or whose readers must fail on a value they
-don't know (a request kind a device can't act on). <code>future_version = &lt;Name&gt;</code> names the variant, when <code>Unknown</code> is
-taken:</p>
+<p><code>no_future_version</code> leaves it out. It suits an enum that is complete by nature. It also suits one whose readers must
+fail on a value they don't know, such as a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> kind that a device can't act on. <code>future_version = &lt;Name&gt;</code>
+names the variant, when <code>Unknown</code> is taken:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, derive(Debug, PartialEq), ww_repr = u2, no_future_version)]</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="k">enum</span><span class="w"> </span><span class="nc">Parity</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="nb">None</span><span class="p">,</span>
@@ -15041,21 +15045,23 @@ taken:</p>
 </span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="w">    </span><span class="c1">// Newer(u32) is added</span>
 </span><span id="__span-8-13"><a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Rules for the variant, written or generated:</p>
+<p>The variant, written or generated, follows these rules:</p>
 <ul>
-<li>it is last, has one <code>u8</code>, <code>u16</code> or <code>u32</code> field (the discriminant), no discriminant of its own and no <code>#[cfg]</code>
-  (DER-25). A smaller field keeps a small enum small: with <code>niche</code>, <code>Prefix</code>'s <code>Unknown(u16)</code> makes it 4 bytes
-  instead of 8. A known discriminant beyond the field's type is a compile error, a read one beyond it fails with
-  <code>Error::EnumFutureVersionOrMalformedData</code>, as without the variant;</li>
-<li>the enum's bytes, <code>ELEMENT_SIZE</code> and <code>MAX_SIZE</code> are the same as without it;</li>
-<li>new variants may carry data only in an <code>Unsized</code> enum: its size slot skips their fields. A <code>sized</code> or
-  <code>self_describing</code> enum has no size slot, there only new unit variants can be read past;</li>
-<li>writing <code>Unknown(d)</code> writes the discriminant <code>d</code> without fields, so a newer reader gets the variant back if it has
-  no fields. A <code>d</code> that doesn't fit <code>ww_repr</code> or is a known variant's gives <code>Error::SubtypeOutOfRange</code>. In a
-  <code>Series</code> it isn't written at all (<code>Error::EnumFutureVersionOrMalformedData</code>): the walk can't know its fields.</li>
+<li>The variant is last. It has one <code>u8</code>, <code>u16</code> or <code>u32</code> field, which holds the discriminant, and has no discriminant
+  of its own and no <code>#[cfg]</code> (DER-25).</li>
+<li>A smaller field keeps a small enum small: with <code>niche</code>, <code>Prefix</code>'s <code>Unknown(u16)</code> makes it 4 bytes instead of 8. A
+  known discriminant beyond the field's type is a compile error. A discriminant read from the data beyond it fails
+  with <code>Error::EnumFutureVersionOrMalformedData</code>, as without the variant.</li>
+<li>The enum's bytes, <code>ELEMENT_SIZE</code> and <code>MAX_SIZE</code> are the same as without the variant.</li>
+<li>New variants may carry data only in an <code>Unsized</code> enum, whose size slot skips their fields. A <code>sized</code> or
+  <code>self_describing</code> enum has no size slot, so a reader can only read past new unit variants.</li>
+<li>Writing <code>Unknown(d)</code> writes the discriminant <code>d</code> without fields, so a newer reader gets the variant back if it has
+  no fields. A <code>d</code> that doesn't fit <code>ww_repr</code>, or that is a known variant's, gives <code>Error::SubtypeOutOfRange</code>. A
+  <code>Series</code> doesn't write it at all (<code>Error::EnumFutureVersionOrMalformedData</code>), because the walk can't know its
+  fields.</li>
 </ul>
-<p>Either directive is an error next to a written <code>#[future_version]</code> variant, and <code>future_version = &lt;Name&gt;</code> is an
-error on an enum that can't get one (not <code>Unsized</code>, or every discriminant taken).</p>
+<p>Either directive is an error next to a written <code>#[future_version]</code> variant. <code>future_version = &lt;Name&gt;</code> is also an
+error on an enum that can't get one: one that isn't <code>Unsized</code>, or whose discriminants are all taken.</p>
 <h3 id="niche-enums-only"><code>niche</code> (enums only)<a class="headerlink" href="#niche-enums-only" title="Permanent link">&para;</a></h3>
 <p>The generated enum gets no <code>#[repr]</code>, so Rust is free to keep the tag in a niche of a variant's field. Without it,
 the derive sets the enum's repr to the native type of its <code>ww_repr</code> (<code>u32</code> for <code>unib32</code>), which makes the tag that
@@ -15080,15 +15086,15 @@ read of the tag):</p>
 </span><span id="__span-9-17"><a id="__codelineno-9-17" name="__codelineno-9-17" href="#__codelineno-9-17"></a><span class="c1">// without `niche`: a u32 tag and the handle, 8 bytes</span>
 </span><span id="__span-9-18"><a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nf">size_of</span><span class="p">::</span><span class="o">&lt;</span><span class="nc">Prefix</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
 </span></code></pre></div>
-<p>Rust fills a niche when one variant carries data and the others don't (or when the data of all of them fits around
-the same niche); otherwise the enum is as large as a tagged one, never larger. Variants don't get explicit
-discriminant values in Rust, so <code>as</code> casts of the enum don't compile; read the wire discriminant through
-<code>discriminant()</code>. <code>exact_units::Prefix</code> uses it: a scale chosen at run time in one byte. Tests <code>tests/niche.rs</code>.</p>
+<p>Rust fills a niche when one variant carries data and the others don't. It also does when the data of all of them fits
+around the same niche. Otherwise the enum is as large as a tagged one, never larger. Variants have no explicit
+<a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a> values in Rust, so <code>as</code> casts don't compile; use <code>discriminant()</code> instead. <code>exact_units::Prefix</code>
+uses <code>niche</code> to hold a scale chosen at run time in one byte, and <code>tests/niche.rs</code> tests it.</p>
 <h3 id="discriminants-enums-only"><code>discriminants</code> (enums only)<a class="headerlink" href="#discriminants-enums-only" title="Permanent link">&para;</a></h3>
-<p>Also generates a fieldless <code>{Name}Discriminants</code> enum, with only the variants (no payloads) and its own
-<code>.discriminant()</code> method. It's for committing to <em>which</em> variant you're writing before building that variant's
-payload, e.g. a streaming or builder API that reserves space for the discriminant, keeps writing, and only decides
-the final variant afterward:</p>
+<p><code>discriminants</code> also generates a fieldless <code>{Name}Discriminants</code> enum. It has only the variants, without payloads,
+and a <code>.discriminant()</code> function of its own. It lets you commit to the variant you are writing before you build its
+payload. A streaming or builder API uses it to reserve space for the <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>, keep writing, and decide the
+final variant afterwards:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, derive(Debug, PartialEq, Eq), ww_repr = nib, discriminants)]</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="k">enum</span><span class="w"> </span><span class="nc">EventKind</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">    </span><span class="nc">Value</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">data</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="kt">u8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">},</span>
@@ -15109,8 +15115,8 @@ the final variant afterward:</p>
 the actual variant is known (see the
 <a href="../showcase_borrow/#choosing-the-variant-after-the-payload">showcase</a>).</p>
 <h3 id="cfg-on-enum-variants"><code>#[cfg(..)]</code> on enum variants<a class="headerlink" href="#cfg-on-enum-variants" title="Permanent link">&para;</a></h3>
-<p>A variant can be compiled out, typically behind a cargo feature, when only some targets need it: firmware enables
-the few it uses, a host enables all of them.</p>
+<p>A variant can be compiled out, usually behind a cargo feature, when only some targets need it. A firmware enables the
+few variants it uses, and a host enables all of them.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, non_exhaustive, self_describing, ww_repr = unib32)]</span>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">Number</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">    </span><span class="nc">U8</span><span class="p">(</span><span class="kt">u8</span><span class="p">),</span>
@@ -15121,38 +15127,40 @@ the few it uses, a host enables all of them.</p>
 </span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><strong>The wire format does not depend on it.</strong> Discriminants are numbered over all variants: <code>U128</code> is 2 with or
-  without <code>f32</code>, so two builds with different features agree on every variant they share.</li>
-<li>The variant, its code and its part of the size exist only where the predicate holds: without <code>u128</code> the enum
-  above is 8 bytes in memory instead of 32, and no 128-bit code is linked.</li>
-<li>Reading a variant that is compiled out gives the <a href="#no_future_version-future_version-name-enums-only"><code>#[future_version]</code></a>
-  variant with its discriminant when the enum has one (<code>Unknown(1)</code>), as a variant from a newer version would, and
-  <code>Error::EnumVariantDisabled</code> otherwise (an unknown number is still <code>EnumFutureVersionOrMalformedData</code>). Writing
-  <code>Unknown(d)</code> of a discriminant compiled out here is allowed and gives the same bytes back. <code>ww_client_server</code>'s
-  <code>RequestKind</code> relies on it: a firmware without the <code>multi</code> feature reads a multi request as <code>Unknown(1)</code> and
-  answers that it doesn't support it.</li>
-<li>Introspection, API snapshots and type signatures list every variant whatever features are on: they are made from
-  the source, not from the compiled type. A firmware built with a few variants and a host built with all of them
-  have the same definition and connect (<code>tests/cfg_variants</code>); a call with a variant the device lacks fails there
-  with <code>ArgsDesFailed</code>.</li>
+<li><strong>The <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> does not depend on it.</strong> <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">Discriminants</a> are numbered over all variants.
+  <code>U128</code> is 2 with or without <code>f32</code>, so two builds with different features agree on every variant they share.</li>
+<li>The variant, its code and its part of the size exist only where the predicate holds. Without <code>u128</code> the enum above
+  is 8 bytes in memory instead of 32, and no 128-bit code is linked.</li>
+<li>Reading a compiled-out variant gives the
+  <a href="#no_future_version-future_version-name-enums-only"><code>#[future_version]</code></a> variant with its discriminant, such as
+  <code>Unknown(1)</code>, as a variant from a newer version would. Without that variant it gives <code>Error::EnumVariantDisabled</code>;
+  an unknown number is still <code>EnumFutureVersionOrMalformedData</code>.</li>
+<li>Writing <code>Unknown(d)</code> of a discriminant compiled out here is allowed and gives the same bytes back.
+  <code>ww_client_server</code>'s <code>RequestKind</code> relies on it. A firmware without the <code>multi</code> feature reads a multi <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>
+  as <code>Unknown(1)</code> and answers that it doesn't support it.</li>
+<li><a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">Introspection</a>, API <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a> and type signatures list every variant whatever
+  features are on. They come from the source, not from the compiled type. A firmware built with a few
+  variants and a host built with all of them have the same definition and connect (<code>tests/cfg_variants</code>). A call
+  with a variant that the device lacks fails there with <code>ArgsDesFailed</code>.</li>
 <li>A <code>sized</code> enum needs at least one variant without <code>#[cfg]</code>, so its size can't change with features.</li>
-<li>Cargo features are unified across a build: a crate that matches such an enum without a <code>_</code> arm stops compiling
-  when another crate enables one more variant. <a href="#non_exhaustive"><code>non_exhaustive</code></a> makes the <code>_</code> arm mandatory
-  outside the defining crate.</li>
+<li>Cargo unifies features across a build. A crate that matches such an enum without a <code>_</code> arm stops compiling when
+  another crate enables one more variant. <a href="#non_exhaustive"><code>non_exhaustive</code></a> makes the <code>_</code> arm mandatory outside the
+  defining crate.</li>
 </ul>
-<p><code>ww_numeric::NumericValue</code> is built this way. <code>#[cfg]</code> on fields is not supported: it would change the bytes.</p>
+<p><code>ww_numeric::NumericValue</code> uses <code>#[cfg]</code> on its variants. The derive doesn't support <code>#[cfg]</code> on fields: it would
+change the bytes.</p>
 <h2 id="messages-and-checks">Messages and checks<a class="headerlink" href="#messages-and-checks" title="Permanent link">&para;</a></h2>
 <h3 id="display"><code>display</code><a class="headerlink" href="#display" title="Permanent link">&para;</a></h3>
-<p>Generates <code>core::fmt::Display</code> and <code>core::error::Error</code> (a bare <code>impl</code>, no <code>source()</code>) for whichever of the
-borrowed and owned types are generated (DER-12). The message is the first doc line: a struct's own, or each
-variant's own for an enum.</p>
+<p><code>display</code> implements <code>core::fmt::Display</code> and <code>core::error::Error</code> for every generated type, <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> or
+<a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> (DER-12). The <code>Error</code> impl is bare, without <code>source()</code>. The message is the first doc line: a struct's own,
+or each variant's own for an enum.</p>
 <ul>
-<li>The trailing period is dropped (Rust's convention for error messages, so it reads well inside a longer one); <code>...</code>
-  is kept.</li>
-<li><code>{field}</code> is filled in from the type's own field of that name; format specs work too (<code>{field:#x}</code>). A tuple
-  struct's or tuple variant's fields are <code>{0}</code>, <code>{1}</code>, ...</li>
-<li><code>#[display("..")]</code> overrides the doc line, used as written: for a tuple variant's fields, or when the doc line
-  should say more than the message (error enums in APIs: <a href="../../api/errors/">Errors</a>).</li>
+<li>The derive drops the trailing period, as Rust's convention for error messages asks, so the message reads well
+  inside a longer one. It keeps a trailing <code>...</code>.</li>
+<li>The derive fills in <code>{field}</code> from the type's own field of that name, and format specs work too (<code>{field:#x}</code>). A
+  tuple struct's or tuple variant's fields are <code>{0}</code>, <code>{1}</code>, and so on.</li>
+<li><code>#[display("..")]</code> replaces the doc line and is used as written. It serves a tuple variant's fields, or a doc line
+  that should say more than the message, as in the error enums of APIs (<a href="../../api/errors/">Errors</a>).</li>
 </ul>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="cp">#[derive_shrink_wrap(</span>
 </span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="cp">    owned(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">),</span>
@@ -15192,18 +15200,19 @@ variant's own for an enum.</p>
 </span><span id="__span-12-36"><a id="__codelineno-12-36" name="__codelineno-12-36" href="#__codelineno-12-36"></a><span class="w">    </span><span class="p">);</span>
 </span><span id="__span-12-37"><a id="__codelineno-12-37" name="__codelineno-12-37" href="#__codelineno-12-37"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A variant with neither a doc comment nor <code>#[display("..")]</code> is a compile error naming it, so a message is never
-silently missing; the <code>#[future_version]</code> variant always has one, written or not. A field the message doesn't
-mention is simply unused. On a device, <code>display</code> costs nothing if nothing calls it: the linker drops it, so there is
-no <code>no_std</code> downside to turning it on for an API's error types.</p>
+<p>A variant with neither a doc comment nor <code>#[display("..")]</code> is a compile error that names it, so a message is never
+silently missing. The <code>#[future_version]</code> variant always has one, written or not. A field that the message doesn't
+mention stays unused. On a device, <code>display</code> costs nothing while nothing calls it, because the linker drops it.
+Turning it on for an API's error types therefore has no <code>no_std</code> downside.</p>
 <h3 id="validate-path"><code>validate = path</code><a class="headerlink" href="#validate-path" title="Permanent link">&para;</a></h3>
-<p>Structs only (not <code>sparse</code>, <code>fixed_layout</code> or <code>head_tail</code>), SW-58. <code>path</code> is a function
-<code>fn(&amp;T) -&gt; Result&lt;(), shrink_wrap::Error&gt;</code> called on every value just read, before it is returned; its error is the
-result of the read. That includes every item read from a <code>Series</code> (with <code>series</code>).</p>
-<p>Use it for a range or invariant that the field types can't express, while keeping the derived type, which is what the
-API model describes to dynamic clients (<code>ww introspect</code>). With both a borrowed and an owned type generated, the
-function is called with each, so it has to accept both (a type that is the same on both sides, like
-<code>ww_date_time::Year</code>, needs one function). The API model parser ignores the directive.</p>
+<p><code>validate</code> applies to structs only, not to <code>sparse</code>, <code>fixed_layout</code> or <code>head_tail</code> ones (SW-58). <code>path</code> names a
+function <code>fn(&amp;T) -&gt; Result&lt;(), shrink_wrap::Error&gt;</code>. The reader calls it on every value it has just read, before
+returning the value, and its error becomes the result of the read. That includes every item read from a <code>Series</code>
+(with <code>series</code>).</p>
+<p>Use it for a range or invariant that the field types can't express. The type stays the derived one, which the API
+model describes to <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic clients</a> (<code>ww introspect</code>). With both a <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> and an <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a>
+type generated, the reader calls the function with each, so it must accept both. A type that is the same on both
+sides, like <code>ww_date_time::Year</code>, needs one function. The API model parser ignores the directive.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, self_describing, validate = Year::validate)]</span>
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Year</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="w">    </span><span class="n">shifted</span><span class="p">:</span><span class="w"> </span><span class="nc">UNib32</span><span class="p">,</span>
@@ -15219,20 +15228,23 @@ function is called with each, so it has to accept both (a type that is the same 
 </span><span id="__span-13-13"><a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-13-14"><a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The function may return <code>Result&lt;(), shrink_wrap::refused::Refused&gt;</code> instead (SW-76): the stored number it refused and
-the rule it broke (<code>Rule::Range { low, high }</code>, <code>NotNan</code>, <code>Finite</code>, <code>NotZero</code>, <code>NoValue</code>). The read fails with
-<code>Error::SubtypeOutOfRange</code> all the same, so <code>Error</code> stays a fieldless <code>u32</code> and a firmware's <code>Result</code>s a register
-wide. With the <code>refused</code> feature (on with <code>std</code>), <code>from_ww_bytes_explained</code> returns a <code>ReadError { error, refused }</code>
-with the numbers, whose <code>Display</code> reads <code>101 is out of 0..=100</code>, also for a value nested at any depth, read latched or
-in a list. The first refusal of a read is the one explained: in a latched struct the fields after an error read 0,
-and a hook that refuses that 0 (an <code>IndexFrom1</code>) keeps nothing, so <code>{ timeout: 6000, channel: 2 }</code> reads <code>6000 is out
-of 1..=5000</code>. The reader holds a pointer to the caller's <code>refused::Slot</code>
-(<code>BufReader::new(buf).with_refusal_slot(&amp;slot)</code>), and every reader split off it shares it. A reader made with
-<code>BufReader::new</code> has no slot, so a decode inside a hook or another read on the same thread never mixes in. The reader
-is one pointer larger (40 to 48 B on a 64-bit host); without the feature (firmware) it doesn't grow and the numbers
-are dropped where they are made. For a borrowed type, <code>from_ww_bytes_explained(buf, &amp;slot)</code> takes the slot, as the
-value may keep a reader of the bytes. The numbers are the value's stored ones, without its type or unit: the caller
-knows which type it read. A <code>Series</code> item refused this way fails with the plain error.</p>
+<p>The function may return <code>Result&lt;(), shrink_wrap::refused::Refused&gt;</code> instead (SW-76). A <code>Refused</code> holds the stored
+number that the function refused and the rule it broke: <code>Rule::Range { low, high }</code>, <code>NotNan</code>, <code>Finite</code>, <code>NotZero</code> or
+<code>NoValue</code>. The read still fails with <code>Error::SubtypeOutOfRange</code>. So <code>Error</code> stays a fieldless <code>u32</code>, and a firmware's
+<code>Result</code>s stay a register wide.</p>
+<p>With the <code>refused</code> feature, which <code>std</code> turns on, <code>from_ww_bytes_explained</code> returns a <code>ReadError { error, refused }</code>
+with the numbers. Its <code>Display</code> reads <code>101 is out of 0..=100</code>, also for a value nested at any depth, read latched or
+in a list. The first refusal of a read is the one explained. In a latched struct the fields after an error read 0,
+and a hook that refuses that 0 (an <code>IndexFrom1</code>) keeps nothing. So <code>{ timeout: 6000, channel: 2 }</code> reads
+<code>6000 is out of 1..=5000</code>.</p>
+<p>The reader holds a pointer to the caller's <code>refused::Slot</code> (<code>BufReader::new(buf).with_refusal_slot(&amp;slot)</code>), and
+every reader split off it shares the slot. A reader made with <code>BufReader::new</code> has no slot, so a decode inside a hook
+or another read on the same thread never mixes in. The slot makes the reader one pointer larger, 40 to 48 B on a
+64-bit host. Without the feature, as on firmware, the reader doesn't grow and the numbers are dropped where they are
+made.</p>
+<p>For a <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> type, <code>from_ww_bytes_explained(buf, &amp;slot)</code> takes the slot, as the value may keep a reader of the
+bytes. The numbers are the value's stored ones, without its type or unit: the caller knows which type it read. A
+<code>Series</code> item refused this way fails with the plain error.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">use</span><span class="w"> </span><span class="n">shrink_wrap</span><span class="p">::</span><span class="n">refused</span><span class="p">::{</span><span class="nc">Refused</span><span class="p">,</span><span class="w"> </span><span class="nc">RefusedNum</span><span class="p">};</span>
 </span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
 </span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="cp">#[derive_shrink_wrap(owned, transparent, validate = Percent::validate)]</span>
@@ -15257,10 +15269,10 @@ knows which type it read. A <code>Series</code> item refused this way fails with
 </span><span id="__span-14-22"><a id="__codelineno-14-22" name="__codelineno-14-22" href="#__codelineno-14-22"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">err</span><span class="p">.</span><span class="nf">to_string</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;101 is out of 0..=100&quot;</span><span class="p">);</span>
 </span></code></pre></div>
 <h2 id="series"><code>series</code><a class="headerlink" href="#series" title="Permanent link">&para;</a></h2>
-<p>SW-60. Also implements <code>shrink_wrap::series::SeriesColumns</code> for the type (borrowed and owned), so that it can be
-the item of a <code>Series&lt;T&gt;</code> (a list written column by column) or a field of one. A struct's fields are columns in
-declaration order, an enum is a run of its tags and then each data variant's fields. Fields of user types need
-<code>series</code> on their type too.</p>
+<p><code>series</code> implements <code>shrink_wrap::series::SeriesColumns</code> for the <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> and the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> type (SW-60). The
+type can then be the item of a <code>Series&lt;T&gt;</code>, a list written column by column, or a field of one. A struct's fields are
+columns in declaration order. An enum is a run of its tags and then each data variant's fields. Fields of user types
+need <code>series</code> on their type too.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, owned, series, final_structure)]</span>
 </span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Volt</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">prefix</span><span class="p">:</span><span class="w"> </span><span class="nc">Prefix</span><span class="p">,</span>
@@ -15269,19 +15281,20 @@ declaration order, an enum is a run of its tags and then each data variant's fie
 </span></code></pre></div>
 <p>What a <code>Series</code> doesn't take in its first version is a compile error naming the field: <code>RefBox</code> (recursive types),
 <code>Result</code>, lists other than of <code>u8</code>, ranges, <code>TailSize</code>; <code>sparse</code> and tuple structs, <code>head_tail</code>. <code>#[series(opaque)]</code>
-on a named field writes it as an opaque run of its own bytes instead, so that any serializable type fits (it then
-needs <code>PartialEq</code>: a value is written again where it changed).</p>
+on a named field writes it as an opaque run of its own bytes instead, so any serializable type fits. Such a field
+needs <code>PartialEq</code>, because a value is written again where it changed.</p>
 <p><code>series</code> also implements <code>shrink_wrap::series::SeriesStore</code> (SW-62), room for <code>N</code> items as an array per leaf field
-(<a href="../series_store/">series_store.md</a>), and the size bounds <code>MAX_ITEM_BITS</code> /
-<code>MAX_FIXED_BITS</code> (<a href="../series_sizes/#the-most-a-batch-can-take">series.md</a>). <code>series(no_store)</code> leaves the store out, for a type with a
-store written by hand or with a field whose type has none; a type with a <code>#[series(opaque)]</code> field gets none anyway.
-<code>series(cells)</code> also implements <code>SeriesCells</code>, the store as atomics for a writer in an interrupt
-(<a href="../series_store/#cells-a-store-shared-with-an-interrupt">series.md</a>); every field type needs it too.</p>
+(<a href="../series_store/">collecting items on a device</a>). It adds the size bounds <code>MAX_ITEM_BITS</code> and <code>MAX_FIXED_BITS</code>
+(<a href="../series_sizes/#the-most-a-batch-can-take">sizes of series</a>). <code>series(no_store)</code> leaves the store out, for a type
+with a store written by hand or with a field whose type has none. A type with a <code>#[series(opaque)]</code> field gets no
+store anyway. <code>series(cells)</code> also implements <code>SeriesCells</code>, the store as atomics for a writer in an interrupt
+(<a href="../series_store/#cells-a-store-shared-with-an-interrupt">cells</a>); every field type needs it too.</p>
 <h2 id="transparent"><code>transparent</code><a class="headerlink" href="#transparent" title="Permanent link">&para;</a></h2>
-<p>DER-18. A struct with one field that isn't zero bits (the others <code>PhantomData&lt;..&gt;</code> or <code>()</code>) is exactly that field on
-the wire: a new type that adds meaning (a unit, an index, a checked range) for free. Its <code>ELEMENT_SIZE</code>, <code>PUSHES_LEN</code>
-and <code>MAX_SIZE</code> are the field's, and serializing and deserializing call the field's own, so the bytes are the plain
-field's wherever the struct is: in an evolvable or <code>sized</code> parent, in a <code>Vec</code>, <code>Option</code>, array or <code>Series</code>, or alone.</p>
+<p><code>transparent</code> makes a struct exactly its one field on the wire (DER-18). The struct has one field that isn't zero
+bits; any others are <code>PhantomData&lt;..&gt;</code> or <code>()</code>. It is a new type that adds meaning, such as a unit, an index or a
+checked range, for free. Its <code>ELEMENT_SIZE</code>, <code>PUSHES_LEN</code> and <code>MAX_SIZE</code> are the field's, and serializing and
+deserializing call the field's own. The bytes are therefore the plain field's wherever the struct is: in an
+<a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> or <code>sized</code> parent, in a <code>Vec</code>, <code>Option</code>, array or <code>Series</code>, or alone.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="cp">#[derive_shrink_wrap(</span>
 </span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="cp">    borrowed,</span>
 </span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="cp">    owned,</span>
@@ -15319,28 +15332,30 @@ parent), and <code>final_structure</code> keeps its size class <code>UnsizedFina
 <a href="../conformance/">conformance corpus</a> has every position (<code>transparent.*</code> cases), each with the bytes of its plain
 twin.</p>
 <ul>
-<li>Borrowed and owned (<code>Label&lt;'i&gt;(&amp;'i str)</code> gets <code>LabelOwned(String)</code>), generics (a parameter used only in
-  <code>PhantomData</code> gets no bounds, as <a href="#generics">above</a>), tuple and named structs, <code>validate</code> (a check of the value
-  just read, a range say) and <code>display</code> go with it. <code>#[repr(transparent)]</code> on the struct is kept.</li>
+<li>It works with <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> and <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> types: <code>Label&lt;'i&gt;(&amp;'i str)</code> gets <code>LabelOwned(String)</code>. Generics work
+  too, and a parameter used only in <code>PhantomData</code> gets no bounds, as <a href="#generics">Generics</a> explains. Tuple and named
+  structs, <code>validate</code> (a check of the value just read, such as a range) and <code>display</code> go with it as well. A
+  <code>#[repr(transparent)]</code> on the struct stays.</li>
 <li>With <code>series</code> / <code>series(cells)</code> the struct forwards <code>SeriesColumns</code>, <code>SeriesStore</code> and <code>SeriesCells</code> to the field:
   the same columns, store and cells, and a wrapped enum keeps its tag. The field's type needs <code>series</code> (or
   <code>series(cells)</code>) too.</li>
-<li>A compile error names the type for no field or two fields that aren't zero bits, for a size assumption
-  (<code>sized</code>, <code>final_structure</code>, <code>self_describing</code>: the size is the field's), <code>sparse</code>, <code>fixed_layout</code>, <code>head_tail</code>,
-  an enum, and for <code>#[default]</code> or <code>#[series(opaque)]</code> on the field.</li>
-<li>As a field of a derived type, a wrapper costs what its plain field costs (DER-20): the derive writes and reads it
-  on the field's own latched path (<code>write_le32_latch</code>, one <code>latched()</code> per type for a <code>u32</code>), so the code is the
-  plain field's, see <a href="../code_size_bytes/#transparent-fields">code size</a>. A wrapper with <code>validate</code> is latched too: a
-  value out of range is kept as the error, and the type returns the first error as before.</li>
-<li><code>transparent</code> is part of the type's wire contract, like a <a href="../size_assumptions/">size assumption</a>: turning it on or
-  off for a released type changes its bytes wherever it isn't already <code>sized</code>.</li>
-<li>In the API model (<code>ww_self::ItemStructExtra::transparent</code>) the dynamic client, Python and the <code>ww</code> CLI read it the same
-  way. A reader built before the flag existed (<code>ww_self</code> without <code>transparent</code>) sees a struct of one field: it reads
-  the same bytes inside a parent, but not a value of a wrapper around an evolvable (<code>Unsized</code>) type on its own, where
-  it expects a length the derive doesn't write.</li>
+<li>A compile error names the type in these cases: no field or two fields that aren't zero bits, or <code>sparse</code>,
+  <code>fixed_layout</code>, <code>head_tail</code> or an enum. A size assumption (<code>sized</code>, <code>final_structure</code>, <code>self_describing</code>) is an
+  error too, since the size is the field's. So is <code>#[default]</code> or <code>#[series(opaque)]</code> on the field.</li>
+<li>As a field of a derived type, a wrapper costs what its plain field costs (DER-20). The derive writes and reads it
+  on the field's own latched path (<code>write_le32_latch</code>, one <code>latched()</code> per type for a <code>u32</code>). The code is therefore
+  the plain field's; see <a href="../code_size_bytes/#transparent-fields">code size</a>. A wrapper with <code>validate</code> is latched
+  too: a value out of range is kept as the error, and the type returns the first error as before.</li>
+<li><code>transparent</code> is part of the type's wire contract, like a <a href="../size_assumptions/">size assumption</a>. Turning it on or
+  off for a released type changes its bytes wherever the type isn't already <code>sized</code>.</li>
+<li>The API model records the flag (<code>ww_self::ItemStructExtra::transparent</code>), and the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>, Python and
+  the <code>ww</code> CLI read it the same way. A reader built before the flag existed sees a struct of one field. It reads the
+  same bytes inside a parent. It can't read a wrapper around an evolvable (<code>Unsized</code>) type on its own, though,
+  because it expects a length that the derive doesn't write.</li>
 </ul>
 <h2 id="elide_defaults"><code>elide_defaults</code><a class="headerlink" href="#elide_defaults" title="Permanent link">&para;</a></h2>
-<p>SW-85. An evolvable struct leaves its trailing <code>#[default = ..]</code> fields off the wire while they hold their default.
+<p>With <code>elide_defaults</code>, an <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> struct leaves its trailing <code>#[default = ..]</code> fields off the wire while they
+hold their default (SW-85).
 The bytes are then those of the struct without these fields, which readers already read as the defaults (see
 <a href="../derive/#evolving-types">evolving types</a>). Adding a new trailing <code>#[default = ..]</code> field then never changes the
 bytes of a value that doesn't use it:</p>
@@ -15386,34 +15401,35 @@ bytes of a value that doesn't use it:</p>
 </tr>
 </tbody>
 </table>
-<p>The rule, on both the borrowed and the owned type:</p>
+<p>These rules hold for both the <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> and the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> type:</p>
 <ul>
-<li>The writer leaves off the longest run of fields at the end of the struct where every field has <code>#[default = ..]</code>,
-  holds its default and reads back as it from the end of the data. Every field before the run is written, a field
-  at its default too: <code>effects: None, track: Some(3)</code> writes <code>effects</code>.</li>
+<li>The writer leaves off the longest run of fields at the end of the struct in which every field qualifies. A field
+  qualifies when it has <code>#[default = ..]</code>, holds its default and reads back as that default from the end of the
+  data. Every field before the run is written, a field at its default too: <code>effects: None, track: Some(3)</code> writes
+  <code>effects</code>.</li>
 <li>A field holds its default when <code>PartialEq</code> says it equals the <code>#[default = ..]</code> expression, evaluated where the
   value is written (no allocation for defaults like <code>None</code>, <code>0</code>, <code>""</code>, <code>String::new()</code> or <code>Vec::new()</code>). The types
   of these fields need <code>PartialEq</code>; type parameters of the struct get <code>PartialEq</code> and the deserialize trait as
   bounds of the writer too.</li>
-<li>A field missing from the data reads as its default when its read runs out of data, but a read can also take the
-  zero bits at the end of the last byte or the free nibble next to the lengths (see the note in
-  <a href="../derive/#evolving-types">evolving types</a>). So the writer also reads the field from a single zero byte: it is
-  left off only when that read gives the default or runs out of data. A <code>bool</code> with <code>#[default = true]</code> after a
-  <code>bool</code>, or <code>#[default = "none"]</code> on a string, is written even at its default; <code>None</code>, <code>false</code>, <code>0</code>, an empty
-  string or list and any default of a byte-aligned number are left off. The value read back is always the one
-  written.</li>
-<li>An old reader skips nothing and a new reader of old data reads the defaults, as with any evolved struct; nested
-  in a parent, the struct's size slot counts only what it wrote. <code>MAX_SIZE</code> is the same as without the directive,
-  a bound for every value.</li>
-<li>A compile error for an enum, for a struct with a size assumption (<code>sized</code>, <code>final_structure</code>,
-  <code>self_describing</code>: their readers expect every field), with <code>sparse</code>, <code>transparent</code>, <code>fixed_layout</code>, <code>head_tail</code> or
-  <code>series</code> (they lay out every field themselves), for a struct without <code>#[default = ..]</code> fields, and for a
-  defaulted <code>Option</code> or <code>Result</code> whose flag is moved with <code>#[flag]</code>.</li>
-<li>Turning <code>elide_defaults</code> on changes the bytes of values that hold the defaults: they become the bytes an older
+<li>A field missing from the data reads as its default when its read runs out of data
+  (<a href="../derive/#evolving-types">evolving types</a>). A read can also take the zero bits at the end of the last byte, or
+  the free nibble next to the lengths. The writer therefore also reads the field from a single zero byte. It
+  leaves the field off only when that read gives the default or runs out of data.</li>
+<li>A <code>bool</code> with <code>#[default = true]</code> after a <code>bool</code>, or <code>#[default = "none"]</code> on a string, is written even at its
+  default. <code>None</code>, <code>false</code>, <code>0</code>, an empty string or list and any default of a byte-aligned number are left off. The
+  value read back is always the one written.</li>
+<li>An old reader skips nothing, and a new reader of old data reads the defaults, as with any evolved struct. Nested in
+  a parent, the struct's size slot counts only what it wrote. <code>MAX_SIZE</code> is the same as without the directive, a
+  bound for every value.</li>
+<li>The directive is a compile error on an enum and on a struct with a size assumption (<code>sized</code>, <code>final_structure</code>,
+  <code>self_describing</code>), whose readers expect every field. It is also an error with <code>sparse</code>, <code>transparent</code>,
+  <code>fixed_layout</code>, <code>head_tail</code> or <code>series</code>, which lay out every field themselves. A struct without <code>#[default = ..]</code>
+  fields can't take it either, nor can a defaulted <code>Option</code> or <code>Result</code> whose flag <code>#[flag]</code> moves.</li>
+<li>Turning <code>elide_defaults</code> on changes the bytes of values that hold the defaults. They become the bytes that an older
   version of the type, without the defaulted fields, wrote. Readers of every version read them.</li>
 </ul>
 <h2 id="generics">Generics<a class="headerlink" href="#generics" title="Permanent link">&para;</a></h2>
-<p>DER-14. Structs and enums can have type and const parameters, defaults and a where clause, next to their lifetime:</p>
+<p>Structs and enums can have type and const parameters, defaults and a where clause, next to their lifetime (DER-14):</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, owned, series, final_structure)]</span>
 </span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Timed</span><span class="o">&lt;</span><span class="nc">V</span><span class="p">,</span><span class="w"> </span><span class="nc">Tm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">DeviceMicros</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">t</span><span class="p">:</span><span class="w"> </span><span class="nc">Tm</span><span class="p">,</span>
@@ -15435,15 +15451,15 @@ bytes of a value that doesn't use it:</p>
 </span><span id="__span-18-19"><a id="__codelineno-18-19" name="__codelineno-18-19" href="#__codelineno-18-19"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li>Each generated impl bounds the type parameters by its own trait (<code>T: SerializeShrinkWrap +
-  DeserializeShrinkWrap&lt;'i&gt;</code> for the borrowed side, the owned traits for the owned one, <code>SeriesColumns&lt;'i&gt;</code> with
-  <code>series</code>). The bounds next to the parameters and the where clause are carried into the definition and every impl
-  as written; what a field needs beyond that is yours to add (an array <code>[T; N]</code> is read into a default one, so
-  <code>T: Default</code>).</li>
+<li>Each generated impl bounds the type parameters by its own trait. The <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> side uses
+  <code>T: SerializeShrinkWrap + DeserializeShrinkWrap&lt;'i&gt;</code>, the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> side the owned traits, and <code>series</code> adds
+  <code>SeriesColumns&lt;'i&gt;</code>. The derive carries the bounds next to the parameters and the where clause into the definition
+  and every impl as written. What a field needs beyond that is yours to add: an array <code>[T; N]</code> is read into a
+  default one, so it needs <code>T: Default</code>.</li>
 <li>
-<p>A type parameter the fields use only inside <code>PhantomData&lt;..&gt;</code> gets none of these bounds (DER-15), so a unit marker
-  needs no impls of its own; <code>PhantomData&lt;T&gt;</code> is zero bits (<code>Sized { size_bits: 0 }</code>, like <code>()</code>) and has no column
-  in a <code>Series</code>. A <code>Quantity&lt;Volt&gt;</code> writes the same bytes as the struct without the field:</p>
+<p>A type parameter that the fields use only inside <code>PhantomData&lt;..&gt;</code> gets none of these bounds (DER-15), so a
+  <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a> needs no impls of its own. <code>PhantomData&lt;T&gt;</code> is zero bits (<code>Sized { size_bits: 0 }</code>, like <code>()</code>)
+  and has no column in a <code>Series</code>. A <code>Quantity&lt;Volt&gt;</code> writes the same bytes as the struct without the field:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="cp">#[derive(Clone, Copy, Debug, PartialEq)]</span>
 </span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Volt</span><span class="p">;</span><span class="w"> </span><span class="c1">// a marker: no serdes, no SeriesColumns</span>
 </span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>
@@ -15459,14 +15475,15 @@ bytes of a value that doesn't use it:</p>
 </span><span id="__span-19-13"><a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">_unit</span><span class="p">:</span><span class="w"> </span><span class="nc">PhantomData</span><span class="o">&lt;</span><span class="nc">U</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-19-14"><a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A parameter that a field also uses outside <code>PhantomData</code> keeps its bounds; a use the derive doesn't look into
-(inside a macro, a qualified path <code>&lt;T as Tr&gt;::X</code>, a function pointer) counts as a real one. The derive's own
-<code>derive(Clone, Copy, ..)</code> is Rust's and still asks <code>U: Clone, Copy</code>, which a marker derives anyway.
-- The size of <code>T</code> and <code>N</code> is part of the type's: <code>Timed&lt;u32&gt;</code> is <code>final_structure</code>, <code>Timed</code> of an evolvable struct
-  holds an <code>Unsized</code> field, a <code>sized</code> <code>Buf&lt;const N: usize&gt; { len: u8, data: [u8; N] }</code> is <code>8 + 8 * N</code> bits. A
-  <code>sized</code> enum's variants must be one size for the arguments it is used with (<code>enum Either&lt;T&gt; { Left(T), Right(T) }</code>
-  always is). The const asserts that check a <code>sized</code> / <code>final_structure</code> type next to its definition can't name a
-  generic type, so they are left out: the check happens where the size is used.
+<p>A parameter that a field also uses outside <code>PhantomData</code> keeps its bounds. A use that the derive doesn't look into
+counts as a real one: inside a macro, a qualified path <code>&lt;T as Tr&gt;::X</code> or a function pointer. The derive's own
+<code>derive(Clone, Copy, ..)</code> is Rust's and still asks <code>U: Clone, Copy</code>, which the unit marker derives anyway.
+- The size of <code>T</code> and <code>N</code> is part of the type's: <code>Timed&lt;u32&gt;</code> is <code>final_structure</code>, <code>Timed</code> of an <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>
+  struct holds an <code>Unsized</code> field, and a <code>sized</code> <code>Buf&lt;const N: usize&gt; { len: u8, data: [u8; N] }</code> is <code>8 + 8 * N</code>
+  bits. A <code>sized</code> enum's variants must be one size for the arguments it is used with
+  (<code>enum Either&lt;T&gt; { Left(T), Right(T) }</code> always is). The const asserts that check a <code>sized</code> or <code>final_structure</code>
+  type next to its definition can't name a generic type. The derive leaves them out, and the check happens where the
+  size is used.
 - Const parameters can be of any type Rust takes (integers, <code>bool</code>, <code>char</code>) and go wherever a const goes: array
   lengths, <code>MaxLen&lt;T, N&gt;</code>, <code>TailSize&lt;N&gt;</code>, arguments of other types (<code>Buf&lt;N&gt;</code>).
 - With a lifetime, <code>Tagged&lt;'i, T&gt;</code> gets the owned <code>TaggedOwned&lt;T&gt;</code>. A bound or where clause that names <code>'i</code> only
@@ -15476,14 +15493,14 @@ bytes of a value that doesn't use it:</p>
   <code>impl&lt;T: PartialOrd&gt; Ordered&lt;T&gt;</code>). The <code>discriminants</code> enum has unit variants only, so no parameters.
 - <code>fixed_layout</code>, <code>head_tail</code> and <code>sparse</code> lay out one concrete type, and reject generics with an error naming the
   type.
-- In an API (API-43) a generic type is used with its arguments, <code>fn sum(window: Window&lt;4&gt;)</code>, and is in the API model
-  once with its parameters; const parameters there are integers or <code>bool</code> (<code>usize</code> is <code>u64</code>), a <code>char</code> one is an
-  error naming the type. See <a href="../../advanced/generic_types/#generic-types-in-an-api">generic types in an API</a>.</p>
+- In an API (API-43), a generic type is used with its arguments, as in <code>fn sum(window: Window&lt;4&gt;)</code>, and the API model
+  holds it once with its parameters. Const parameters there are integers or <code>bool</code> (<code>usize</code> is <code>u64</code>); a <code>char</code> one
+  is an error naming the type. See <a href="../../advanced/generic_types/#generic-types-in-an-api">generic types in an API</a>.</p>
 </li>
 </ul>
 <h2 id="crate_pathpath"><code>crate_path(&lt;path&gt;)</code><a class="headerlink" href="#crate_pathpath" title="Permanent link">&para;</a></h2>
-<p>Generated code refers to <code>shrink_wrap</code> items by path, so no import is needed for the macro, and the names it uses
-(<code>BufReader</code>, <code>Error</code>, <code>ElementSize</code>, ...) never clash with the module's own. The macro finds the crate in
+<p>Generated code refers to <code>shrink_wrap</code> items by path, so the macro needs no import. The names it uses, such as
+<code>BufReader</code>, <code>Error</code> and <code>ElementSize</code>, never clash with the names in your code. The macro finds the crate in
 <code>Cargo.toml</code>: <code>::shrink_wrap</code> (or whatever it is renamed to), or <code>::wire_weaver::shrink_wrap</code> when only
 <code>wire_weaver</code> is a dependency. <code>crate_path(..)</code> overrides that, for a crate that reaches <code>shrink_wrap</code> through some
 other re-export:</p>
@@ -15496,8 +15513,9 @@ other re-export:</p>
 <p>When neither crate is a dependency and nothing is given, the names are left unqualified and
 <code>use shrink_wrap::prelude::*</code> is needed.</p>
 <h2 id="wirew-field-attribute"><code>#[wire(W)]</code> field attribute<a class="headerlink" href="#wirew-field-attribute" title="Permanent link">&para;</a></h2>
-<p>DER-19. A field keeps a plain Rust integer and is written as the wire type <code>W</code>: a narrower bit-sized one or a
-variable-length one. The code that uses the struct sees <code>i8</code> and <code>u64</code>, the bytes are those of <code>I4</code> and <code>UNib32</code>:</p>
+<p>With <code>#[wire(W)]</code>, a field keeps a plain Rust integer and is written as the wire type <code>W</code>, a narrower bit-sized one
+or a variable-length one (DER-19). The code that uses the struct sees <code>i8</code> and <code>u64</code>, the bytes are those of <code>I4</code> and
+<code>UNib32</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, owned)]</span>
 </span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Wired</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">    </span><span class="cp">#[wire(I4)]</span>
@@ -15510,43 +15528,59 @@ variable-length one. The code that uses the struct sees <code>i8</code> and <cod
 </span><span id="__span-21-10"><a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>Wired { small: -7, count: 300, raw: 0xABC, last: true }</code> is the 4 bytes <code>9c d4 ab c8</code> (conformance case
-<code>wire.struct</code>), where plain fields would take 12: the same bytes as a struct with fields of type <code>I4</code>, <code>UNib32</code>,
-<code>U12</code> and <code>bool</code>, so a type can move between the two forms without a wire change.</p>
+<code>wire.struct</code>), where plain fields would take 12. These are the same bytes as a struct with fields of type <code>I4</code>,
+<code>UNib32</code>, <code>U12</code> and <code>bool</code>. A type can therefore move between the two forms without a wire change.</p>
+<p>On write, the derive checks the value against <code>W</code>'s range: <code>small: 9</code> is <code>Err(Error::SubtypeOutOfRange)</code>, never a
+cut or wrapped value, and never a panic. On read, it widens <code>W</code> back to the field's type. A value of <code>W</code> that doesn't
+fit the field, such as an <code>UNib32</code> above <code>u16::MAX</code> read into a <code>#[wire(UNib32)] u16</code>, is <code>Error::SubtypeOutOfRange</code>
+too.</p>
+<p>The conversion is the runtime trait <code>shrink_wrap::WireAs&lt;T&gt;</code>: <code>from_plain</code> when the value is written, <code>into_plain</code>
+when it is read. It comes in three forms:</p>
+<table>
+<thead>
+<tr>
+<th>Form</th>
+<th>The field</th>
+<th><code>W</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An integer as a narrower or variable-length integer</td>
+<td>A plain integer: <code>u8</code>..<code>u128</code>, <code>i8</code>..<code>i128</code>, <code>usize</code>, <code>isize</code>.</td>
+<td>An integer of 64 bits or less with the same signedness: <code>u8</code>..<code>u64</code>, <code>i8</code>..<code>i64</code>, <code>Nibble</code>, <code>U1</code>..<code>U64</code>, <code>I2</code>..<code>I64</code>, <code>UNib32</code>, <code>UVlq32</code>, <code>UVlq64</code>, <code>INib32</code>, <code>IVlq32</code> or <code>IVlq64</code>. <code>shrink_wrap</code> implements <code>WireAs</code> for these pairs.</td>
+</tr>
+<tr>
+<td>A handle as the value it stands for (DER-23)</td>
+<td>Any type <code>T</code>, cloned to be written (free for a <code>Copy</code> handle).</td>
+<td>A user type without a lifetime that implements <code>WireAs&lt;T&gt;</code> for the field's type: a one-byte index in Rust that writes the full value it stands for (example below).</td>
+</tr>
+<tr>
+<td>A checked type as an integer (DER-23)</td>
+<td>A user type <code>T</code> without a lifetime, with <code>impl WireAs&lt;T&gt; for W</code>.</td>
+<td>An integer type of the first form. <code>exact_units::Prefix::Pow10(#[wire(i8)] Pow10Exp)</code> writes a plain <code>i8</code> and turns an exponent that isn't allowed (an <abbr title="International System of Units">SI</abbr> prefix's) into <code>Error::SubtypeOutOfRange</code> when it is read.</td>
+</tr>
+</tbody>
+</table>
+<p>Any other pair is a compile error naming the field. The attribute behaves the same in these places:</p>
 <ul>
-<li><strong>Write</strong> checks the value against <code>W</code>'s range: <code>small: 9</code> is <code>Err(Error::SubtypeOutOfRange)</code>, never a cut or
-  wrapped value, and never a panic. <strong>Read</strong> widens <code>W</code> back to the field's type; a value of <code>W</code> that doesn't fit
-  the field (an <code>UNib32</code> above <code>u16::MAX</code> into a <code>#[wire(UNib32)] u16</code>) is <code>Error::SubtypeOutOfRange</code> too.</li>
-<li>The conversion is the runtime trait <code>shrink_wrap::WireAs&lt;T&gt;</code> (<code>from_plain</code> when the value is written,
-  <code>into_plain</code> when it is read), in three forms:<ul>
-<li><strong>An integer as a narrower or variable-length integer</strong>: the field is a plain integer (<code>u8</code>..<code>u128</code>,
-  <code>i8</code>..<code>i128</code>, <code>usize</code>, <code>isize</code>), <code>W</code> an integer of 64 bits or less (<code>u8</code>..<code>u64</code>, <code>i8</code>..<code>i64</code>, <code>Nibble</code>,
-  <code>U1</code>..<code>U64</code>, <code>I2</code>..<code>I64</code>, <code>UNib32</code>, <code>UVlq32</code>, <code>UVlq64</code>, <code>INib32</code>, <code>IVlq32</code> or <code>IVlq64</code>), both signed or both
-  unsigned; anything else is a compile error naming the field. shrink_wrap implements <code>WireAs</code> for these pairs.</li>
-<li><strong>A handle as the value it stands for</strong> (DER-23): <code>W</code> is a user type without a lifetime that implements
-  <code>WireAs&lt;T&gt;</code> for the field's type: a one-byte index in Rust that writes the full value it stands for (example
-  below). <code>T</code> is cloned to be written (free for a <code>Copy</code> handle).</li>
-<li><strong>A checked type as an integer</strong> (DER-23): <code>W</code> is an integer type from the first form and <code>T</code> a user type
-  without a lifetime, with <code>impl WireAs&lt;T&gt; for W</code>. <code>exact_units::Prefix::Pow10(#[wire(i8)] Pow10Exp)</code> writes a
-  plain <code>i8</code> and turns an exponent that isn't allowed (an SI prefix's) into <code>Error::SubtypeOutOfRange</code> when it
-  is read.</li>
-</ul>
-</li>
-<li>Works on struct fields, tuple struct fields and enum variant fields, with <code>#[default = ..]</code>, and in <code>sized</code> and
-  <code>final_structure</code> types (the size is <code>W</code>'s).</li>
-<li><code>#[cfg_attr(pred, wire(W))]</code> writes the field as <code>W</code> only where <code>pred</code> holds. Since that would change the bytes
-  between builds, the derive adds a <code>compile_error!</code> for builds where <code>pred</code> doesn't hold: use it to keep
-  <code>shrink_wrap</code> an optional dependency of a type crate (<code>cfg_attr(feature = "shrink_wrap", wire(I4))</code>), not to
-  switch formats. The <code>wire(..)</code> must be alone in its <code>cfg_attr</code>.</li>
-<li>In a <code>series</code> type an integer <code>W</code> is a column of <code>W</code> (<code>shrink_wrap::series::Wired&lt;W, T&gt;</code>); a user <code>W</code> is an
-  opaque run of its bytes (<code>series::WiredOpaque&lt;W, T&gt;</code>), the same bytes as a <code>#[series(opaque)]</code> field of type <code>W</code>,
-  each changed value built with <code>from_plain</code> as it is written (the API model marks the field series-opaque, so the
-  dynamic client reads it the same way). Both keep <code>T</code> in a store and in cells (<code>SeriesStore</code>, and <code>SeriesCells</code>
-  for <code>series(cells)</code>; <code>T: Clone + PartialEq</code>, <code>W</code> needs no <code>series</code> of its own), so a one-byte handle stays one
-  byte per row; a value out of <code>W</code>'s range fails when the series is written.</li>
-<li>The API model (<code>ww_self</code>) records <code>W</code> as the field's type, so the dynamic client, <code>wire_weaver_py</code> and the C
-  generator read and write it as <code>W</code> with nothing of their own; the walker also finds <code>wire(W)</code> inside <code>cfg_attr</code>.</li>
-<li>Not yet (DER-21): <code>#[wire(W)]</code> inside <code>Option</code>, arrays and lists, and in <code>fixed_layout</code> and <code>head_tail</code> types,
-  which reject it with a compile error.</li>
+<li>It works on struct fields, tuple struct fields and enum variant fields, with <code>#[default = ..]</code>, and in <code>sized</code> and
+  <code>final_structure</code> types, where the size is <code>W</code>'s.</li>
+<li><code>#[cfg_attr(pred, wire(W))]</code> writes the field as <code>W</code> only where <code>pred</code> holds. That would change the bytes between
+  builds, so the derive adds a <code>compile_error!</code> for builds where <code>pred</code> doesn't hold. Use it to keep <code>shrink_wrap</code> an
+  optional dependency of a type crate (<code>cfg_attr(feature = "shrink_wrap", wire(I4))</code>), not to switch formats. The
+  <code>wire(..)</code> must be alone in its <code>cfg_attr</code>.</li>
+<li>In a <code>series</code> type, an integer <code>W</code> is a column of <code>W</code> (<code>shrink_wrap::series::Wired&lt;W, T&gt;</code>). A user <code>W</code> is an
+  opaque run of its bytes (<code>series::WiredOpaque&lt;W, T&gt;</code>), the same bytes as a <code>#[series(opaque)]</code> field of type <code>W</code>.
+  The writer builds each changed value with <code>from_plain</code>. The API model marks the field series-opaque, so the
+  <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> reads it the same way.</li>
+<li>Both forms keep <code>T</code> in a store and in cells (<code>SeriesStore</code>, and <code>SeriesCells</code> for <code>series(cells)</code>), so a one-byte
+  handle stays one byte per row. <code>T</code> needs <code>Clone + PartialEq</code>, and <code>W</code> needs no <code>series</code> of its own. A value out of
+  <code>W</code>'s range fails when the series is written.</li>
+<li>The API model (<code>ww_self</code>) records <code>W</code> as the field's type. The dynamic client, <code>wire_weaver_py</code> and the C generator
+  therefore read and write it as <code>W</code> with nothing of their own. The walker also finds <code>wire(W)</code> inside <code>cfg_attr</code>.</li>
+<li><code>#[wire(W)]</code> doesn't work yet inside <code>Option</code>, arrays and lists, or in <code>fixed_layout</code> and <code>head_tail</code> types, which
+  reject it with a compile error (DER-21).</li>
 </ul>
 <p>A handle written as the value it stands for (DER-23):</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="k">use</span><span class="w"> </span><span class="n">shrink_wrap</span><span class="p">::{</span><span class="nc">Error</span><span class="p">,</span><span class="w"> </span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">};</span>
@@ -15591,11 +15625,10 @@ variable-length one. The code that uses the struct sees <code>i8</code> and <cod
 </span><span id="__span-22-40"><a id="__codelineno-22-40" name="__codelineno-22-40" href="#__codelineno-22-40"></a><span class="w">    </span><span class="n">scale</span><span class="p">:</span><span class="w"> </span><span class="nc">ScaleId</span><span class="p">,</span>
 </span><span id="__span-22-41"><a id="__codelineno-22-41" name="__codelineno-22-41" href="#__codelineno-22-41"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>When the handles stand for only small <code>W</code> values, the impl says so with <code>const PLAIN_MAX_SIZE: Option&lt;MaxSize&gt;</code>
-(<code>None</code> by default: <code>W::MAX_SIZE</code>): the field's <code>MAX_SIZE</code> and its series bound (<code>Series::max_bytes</code>) are then sized
-by it, not by the largest <code>W</code> (<code>shrink_wrap/tests/wire_as_user.rs</code>: a handle to one of a few scales promises 7 B).
-It is a promise the impl's tests check: a value past it doesn't fit a buffer sized by it
-(<code>Error::OutOfBounds</code>).</p>
+<p>When the handles stand for only small <code>W</code> values, the impl says so with <code>const PLAIN_MAX_SIZE: Option&lt;MaxSize&gt;</code>,
+which defaults to <code>None</code> (<code>W::MAX_SIZE</code>). The field's <code>MAX_SIZE</code> and its series bound (<code>Series::max_bytes</code>) then
+follow it, not the largest <code>W</code>. In <code>shrink_wrap/tests/wire_as_user.rs</code>, a handle to one of a few scales promises 7 B.
+The impl's tests check the promise: a value past it doesn't fit a buffer sized by it (<code>Error::OutOfBounds</code>).</p>
 <h2 id="field-and-variant-attributes">Field and variant attributes<a class="headerlink" href="#field-and-variant-attributes" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -15657,31 +15690,33 @@ It is a promise the impl's tests check: a value past it doesn't fit a buffer siz
 <p>rustc hands the item to the macro before it expands the <code>cfg_attr</code>s on its fields and variants, and a macro can't
 evaluate a <code>cfg</code>. So:</p>
 <ul>
-<li><code>#[cfg_attr(pred, default = expr)]</code> (or <code>flag</code>, <code>slot</code>, <code>since</code>, <code>display</code>, <code>common</code>, <code>future_version</code>,
-  <code>series(..)</code>, <code>wire(W)</code>) is read as if <code>pred</code> holds, and the derive adds a <code>compile_error!</code> for builds where it
-  doesn't: the bytes never change with a <code>cfg</code> the derive couldn't see. This is for a type crate that keeps
-  <code>shrink_wrap</code> optional, with the derive under the same feature:
+<li>The derive reads <code>#[cfg_attr(pred, default = expr)]</code> as if <code>pred</code> holds; the same goes for <code>flag</code>, <code>slot</code>,
+  <code>since</code>, <code>display</code>, <code>common</code>, <code>future_version</code>, <code>series(..)</code> and <code>wire(W)</code>. It adds a <code>compile_error!</code> for builds
+  where <code>pred</code> doesn't hold, so the bytes never change with a <code>cfg</code> the derive couldn't see. This is for a type crate
+  that keeps <code>shrink_wrap</code> optional, with the derive under the same feature:
   <code>#[cfg_attr(feature = "shrink_wrap", derive_shrink_wrap(..))]</code> on the type and
-  <code>#[cfg_attr(feature = "shrink_wrap", default = 1)]</code> on a field. These attributes go in a <code>cfg_attr</code> of their own,
+  <code>#[cfg_attr(feature = "shrink_wrap", default = 1)]</code> on a field. These attributes go in a <code>cfg_attr</code> of their own;
   mixing them with other attributes is an error.</li>
-<li>Any other attribute on a field, a tuple variant's field or a variant (<code>#[serde(rename = "r")]</code>,
-  <code>#[cfg_attr(feature = "defmt", defmt(Debug2Format))]</code>, a <code>cfg_attr</code> of those) stays on the generated field or variant
-  as written, and rustc expands it there. It goes on the type with the item's own name only (the borrowed <code>Type&lt;'i&gt;</code>,
-  or <code>TypeOwned</code> when that is what is written), like the item's own <code>derive</code>s: the owned mirror may not derive what
-  the attribute belongs to. <code>serde</code> attributes and <code>#[attr_owned(..)]</code> / <code>#[attr_borrowed(..)]</code> go elsewhere, see
-  <a href="#attributes-for-one-generated-type">below</a>.</li>
+<li>Any other attribute on a field, a variant or a tuple variant's field stays as written in the generated code, where
+  rustc expands it. Examples are <code>#[serde(rename = "r")]</code>,
+  <code>#[cfg_attr(feature = "defmt", defmt(Debug2Format))]</code> and a <code>cfg_attr</code> of those. Like the item's own <code>derive</code>s, it
+  goes only on the type with the item's own name: the <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> <code>Type&lt;'i&gt;</code>, or <code>TypeOwned</code> when that is what is
+  written. The <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> mirror may not derive what the attribute belongs to. <code>serde</code> attributes and
+  <code>#[attr_owned(..)]</code> / <code>#[attr_borrowed(..)]</code> go elsewhere, see <a href="#attributes-for-one-generated-type">below</a>.</li>
 <li>A name the derive doesn't know is a compile error from rustc ("cannot find attribute"), never silently nothing.</li>
 </ul>
 <h3 id="attributes-for-one-generated-type">Attributes for one generated type<a class="headerlink" href="#attributes-for-one-generated-type" title="Permanent link">&para;</a></h3>
-<p><code>#[attr_owned(attr, ..)]</code> puts the attributes inside on the owned type only, <code>#[attr_borrowed(attr, ..)]</code> on the
-borrowed type only: the field form of <code>cfg_attr_owned(..)</code> / <code>cfg_attr_borrowed(..)</code>. They work on struct fields,
-on variants and on their fields, named or not. An <a href="../../basic/borrowed_and_owned/#which-types-the-derive-makes">ambiguous</a> type with both sides
-is one type and takes both. A condition goes inside, <code>#[attr_owned(cfg_attr(feature = "x", serde(..)))]</code>.</p>
-<p>A <code>#[serde(..)]</code> (or a <code>#[cfg_attr(pred, serde(..))]</code> holding only <code>serde</code> attributes) needs no marking: it goes on
-every generated type that derives <code>Serialize</code> or <code>Deserialize</code>, through <code>derive(..)</code>, <code>derive_owned(..)</code> /
-<code>derive_borrowed(..)</code>, the item's own outer <code>#[derive(..)]</code> (on the type with its name) or a <code>cfg_attr</code> naming
-them, under that <code>cfg_attr</code>'s condition. When no generated type visibly derives them, it stays on the type with
-the item's name. So a type whose owned side alone has serde takes a unit's <code>with</code> attribute as written:</p>
+<p><code>#[attr_owned(attr, ..)]</code> puts the attributes inside on the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> type only, and <code>#[attr_borrowed(attr, ..)]</code> on
+the <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> type only. They are the field form of <code>cfg_attr_owned(..)</code> and <code>cfg_attr_borrowed(..)</code>. They work on
+struct fields, on variants and on their fields, named or not. An
+<a href="../../basic/borrowed_and_owned/#which-types-the-derive-makes">ambiguous</a> type with both sides is one type and takes
+both. A condition goes inside, <code>#[attr_owned(cfg_attr(feature = "x", serde(..)))]</code>.</p>
+<p>A <code>#[serde(..)]</code>, or a <code>#[cfg_attr(pred, serde(..))]</code> holding only <code>serde</code> attributes, needs no marking. It goes on
+every generated type that derives <code>Serialize</code> or <code>Deserialize</code>, under the condition of any <code>cfg_attr</code> that names
+them. The derive may come from <code>derive(..)</code>, <code>derive_owned(..)</code>, <code>derive_borrowed(..)</code> or the item's own outer
+<code>#[derive(..)]</code>, which applies to the type with its name. When no generated type visibly derives them, the attribute
+stays on the type with the item's name. So a type whose owned side alone has serde takes a unit's <code>with</code> attribute
+as written:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="cp">#[derive_shrink_wrap(</span>
 </span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="cp">    borrowed,</span>
 </span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="cp">    owned,</span>
@@ -15697,12 +15732,13 @@ the item's name. So a type whose owned side alone has serde takes a unit's <code
 </span><span id="__span-23-13"><a id="__codelineno-23-13" name="__codelineno-23-13" href="#__codelineno-23-13"></a><span class="w">    </span><span class="n">level</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span>
 </span><span id="__span-23-14"><a id="__codelineno-23-14" name="__codelineno-23-14" href="#__codelineno-23-14"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Both types read and write the same shrink_wrap bytes; the attributes change nothing on the wire
+<p>Both types read and write the same <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> bytes; the attributes change nothing on the wire
 (<code>shrink_wrap/tests/one_side_attrs.rs</code>).</p>
-<p>Special field types the macro handles itself: <a href="../tail_size/"><code>TailSize&lt;N&gt;</code></a>
-(filled in with the size of the rest of the value; only in types without a size assumption, the same on the borrowed
-and owned side) and <code>MaxLen&lt;T, N&gt;</code> (checked on serialize and deserialize, see
+<p>The macro handles two special field types itself. <a href="../tail_size/"><code>TailSize&lt;N&gt;</code></a> is filled in with the size of the
+rest of the value, the same on the borrowed and the owned side. Only types without a size assumption can hold it.
+<code>MaxLen&lt;T, N&gt;</code> is checked on serialize and deserialize (see
 <a href="../../advanced/bounded_values/#bounded-lists-and-strings-maxlent-n">bounded lists and strings</a>).</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-borrowed-981a7b" role="tooltip"><strong>borrowed</strong>: A type whose values point into the buffer they were read from, so reading copies nothing; its owned twin copies the data out.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div></div>
 
 
 
@@ -15795,7 +15831,7 @@ and owned side) and <code>MaxLen&lt;T, N&gt;</code> (checked on serialize and de
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12485,7 +12485,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14403,10 +14403,10 @@
 
 <h1 id="counters">Counters<a class="headerlink" href="#counters" title="Permanent link">&para;</a></h1>
 <p>A counter is the cheapest way to learn how often something happened inside firmware, such as a retry or a checksum
-error. The <a href="https://crates.io/crates/cnt"><code>cnt</code></a> crate declares such counters and reads them through a debug probe.
+error. The <a href="https://crates.io/crates/cnt"><code>cnt</code></a> crate declares such counters and reads them through a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>.
 <code>ww_counters</code> carries the same counters over WireWeaver, so you see them over USB, a network or any other link, in the
 same views.</p>
-<p>The examples come from the tests of the crate <code>counters</code>. A simulated device lays out its counters as a small test
+<p>The examples come from the tests of the crate <code>counters</code>. A <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> lays out its counters as a small test
 firmware does, and the host decodes them with the executable file of that firmware. Run the tests from a checkout of
 the <code>ww_stdlib</code> repository:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>nextest<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>counters
@@ -14417,7 +14417,7 @@ lives in memory that survives a reset. A <code>u64</code> counter takes two word
 <p>The name, group, type, unit, severity and source location of each counter exist only in the symbol names of the linked
 firmware, an <abbr title="Executable and Linkable Format">ELF</abbr> file. The linker also decides the word that each counter uses. Both exist only after the link, so the
 firmware cannot contain them. The device therefore sends raw words, and the host decodes them with the <abbr title="Executable and Linkable Format">ELF</abbr> file, as
-<code>cnt</code> does through a debug probe. The host finds the right file by the <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> of the firmware, a hash that the
+<code>cnt</code> does through a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>. The host finds the right file by the <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> of the firmware, a hash that the
 linker stores in the image.</p>
 <h2 id="the-trait">The trait<a class="headerlink" href="#the-trait" title="Permanent link">&para;</a></h2>
 <p>A device serves one trait, <a href="https://github.com/vhrdtech/ww_stdlib/blob/main/ww_counters/src/lib.rs"><code>Counters</code></a>:</p>
@@ -14486,13 +14486,13 @@ linker stores in the image.</p>
 <p><code>read</code> never returns words past the used ones, so the last page is shorter and a read at the end is empty. A counter at
 zero costs one byte on the link, because the words are variable-length integers. A page of 64 small counters takes about
 80 bytes. <code>read</code> answers <code>Unsupported</code> for the backup buffer of a device without one, and <code>InvalidArgument</code> for an
-offset past the used words. The device copies one page at once, so a page is a snapshot of the counters at one moment.</p>
-<p><code>INFO.backup</code> is <code>None</code> on a device without a backup buffer. The build id is empty when the firmware does not keep its
-note in flash; it is the same value as <a href="../ww_firmware_info/#build-id"><code>FirmwareInfo::BUILD_ID</code></a>.</p>
+offset past the used words. The device copies one page at once, so a page shows the counters at one moment.</p>
+<p><code>INFO.backup</code> is <code>None</code> on a device without a backup buffer. The <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> is empty when the firmware does not keep
+its note in flash; it is the same value as <a href="../ww_firmware_info/#build-id"><code>FirmwareInfo::BUILD_ID</code></a>.</p>
 <h2 id="serving-the-counters">Serving the counters<a class="headerlink" href="#serving-the-counters" title="Permanent link">&para;</a></h2>
-<p>The helpers <code>read_words</code> and <code>reset_words</code> serve the two calls from the buffers of <code>cnt</code>. The server keeps a scratch
-of 64 words, 256 bytes, and <code>read_words</code> copies one page into it. The test server uses plain arrays of atomic words in
-place of the buffers of <code>cnt</code>:</p>
+<p>The helpers <code>read_words</code> and <code>reset_words</code> serve the two calls from the buffers of <code>cnt</code>. The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> keeps a scratch
+of 64 words, 256 bytes, and <code>read_words</code> copies one page into it. The test server keeps atomic words in static memory
+in place of the buffers of <code>cnt</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Server</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">buffers</span><span class="p">:</span><span class="w"> </span><span class="nc">Arc</span><span class="o">&lt;</span><span class="nc">Buffers</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">build_id</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">,</span>
@@ -14539,7 +14539,7 @@ place of the buffers of <code>cnt</code>:</p>
 </span><span id="__span-2-44"><a id="__codelineno-2-44" name="__codelineno-2-44" href="#__codelineno-2-44"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-2-45"><a id="__codelineno-2-45" name="__codelineno-2-45" href="#__codelineno-2-45"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The constant <code>INFO</code> depends on the layout that the linker chose, so the server supplies it from a function:</p>
+<p>The <a aria-describedby="vz-card-term-constant-c1b052" class="vz-ref vz-term" data-vz-card="vz-card-term-constant-c1b052" href="/glossary/#term-constant">constant</a> <code>INFO</code> depends on the layout that the linker chose, so the server supplies it from a function:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">/// Used words and the build id are fixed at link time: a `fn` (`const_model`).</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">impl</span><span class="w"> </span><span class="n">api_impl</span><span class="p">::</span><span class="nc">CountersTestConsts</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Server</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">counters_info</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">CountersInfo</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -14573,9 +14573,9 @@ place of the buffers of <code>cnt</code>:</p>
 </span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="on-the-host">On the host<a class="headerlink" href="#on-the-host" title="Permanent link">&para;</a></h2>
-<p>The command <a href="../cli_counters/"><code>ww counters</code></a> works with any device that serves <code>Counters</code> anywhere in
-its API, through a <a href="../../nomicon/addressing_paths/">global trait path</a>. It reads <code>INFO</code>, finds the <abbr title="Executable and Linkable Format">ELF</abbr> file and shows the
-counters with the views of <code>cnt</code>. The terminal view of the test device looks like this:</p>
+<p>The command <a href="../cli_counters/"><code>ww counters</code></a> works with any device that serves <code>Counters</code> anywhere in its API, through a
+<a href="../../nomicon/addressing_paths/">global trait path</a>. It reads <code>INFO</code>, finds the <abbr title="Executable and Linkable Format">ELF</abbr> file and shows the counters with the
+views of <code>cnt</code>. The terminal view of the test device looks like this:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>                                 Counters · over WireWeaver · <span class="m">2</span> of <span class="m">8</span> non-zero
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>╭ 📍  RAM counters at <span class="mh">0x20000000</span>, <span class="m">28</span> of <span class="m">64</span> B used ────────────────────────────────────────────────────────────╮
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="p">│  </span><span class="nc">Severity</span>  <span class="nc">Name</span>            <span class="nc">Value</span>         <span class="nc">Type</span>  <span class="nc">Location</span>                                                    │
@@ -14598,7 +14598,7 @@ counters with the views of <code>cnt</code>. The terminal view of the test devic
 </span></code></pre></div>
 <p>The host looks for the <abbr title="Executable and Linkable Format">ELF</abbr> file in this order:</p>
 <ol>
-<li>The file that you name with <code>--elf PATH</code>. The command refuses it if its build id differs from the build id of the
+<li>The file that you name with <code>--elf PATH</code>. The command refuses it if its <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> differs from the build id of the
    device, unless you add <code>--force</code>.</li>
 <li>A file named <code>&lt;build id&gt;.elf</code> in the directories of <code>WW_ELF_PATH</code>, then in <code>~/.cache/ww/elf</code>.</li>
 <li>The binaries under <code>target/</code> of the Cargo project, when you run the command inside the project of the firmware.</li>
@@ -14606,12 +14606,12 @@ counters with the views of <code>cnt</code>. The terminal view of the test devic
 <p><code>cnt elf add</code> fills <code>~/.cache/ww/elf</code> from one <abbr title="Executable and Linkable Format">ELF</abbr> file or from the release archive of a firmware, and stores each file
 under its build id. A device without a build id gets the newest file under <code>target/</code>, with a warning that it cannot be
 checked. The host also compares the number of used words with the file, and refuses a file that needs more words than
-the device uses. <code>cnt</code> applies the same build id check when it reads through a debug probe.</p>
+the device uses. <code>cnt</code> applies the same build id check when it reads through a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>.</p>
 <p>A <code>u64</code> counter can tear when it carries between the reads of its two words. The host reads such a counter again when
 its high word changed or its value went down, until the high word reads the same twice.</p>
 <h3 id="reading-counters-from-your-own-program">Reading counters from your own program<a class="headerlink" href="#reading-counters-from-your-own-program" title="Permanent link">&para;</a></h3>
 <p>The <code>host</code> feature of <code>ww_counters</code> provides <code>WwSource</code>, a source of counter words for the <code>cnt_core</code> crate. It needs
-the two calls of a generated client, which you implement once:</p>
+the two calls of a generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, which you implement once:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="sd">/// The calls `WwSource` makes, on the generated client.</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Device</span><span class="p">(</span><span class="nc">StdClient</span><span class="p">);</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
@@ -14639,7 +14639,7 @@ the two calls of a generated client, which you implement once:</p>
 </span><span id="__span-6-25"><a id="__codelineno-6-25" name="__codelineno-6-25" href="#__codelineno-6-25"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-6-26"><a id="__codelineno-6-26" name="__codelineno-6-26" href="#__codelineno-6-26"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The test finds the <abbr title="Executable and Linkable Format">ELF</abbr> file by the build id, checks it against <code>INFO</code> and reads the counters:</p>
+<p>The test finds the <abbr title="Executable and Linkable Format">ELF</abbr> file by the <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a>, checks it against <code>INFO</code> and reads the counters:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1">// The ELF directory has the firmware&#39;s ELF under its build id</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">env</span><span class="p">::</span><span class="nf">temp_dir</span><span class="p">().</span><span class="nf">join</span><span class="p">(</span><span class="fm">format!</span><span class="p">(</span><span class="s">&quot;ww-counters-test-{}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">process</span><span class="p">::</span><span class="nf">id</span><span class="p">()));</span>
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">elf</span><span class="p">::</span><span class="nf">add</span><span class="p">(</span><span class="o">&amp;</span><span class="nf">fixture</span><span class="p">(),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">dir</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
@@ -14652,17 +14652,17 @@ the two calls of a generated client, which you implement once:</p>
 </span></code></pre></div>
 <p><code>cnt_core</code> decodes the words, and the <code>cnt_view</code> crate draws them.</p>
 <h2 id="changing-the-api-later">Changing the API later<a class="headerlink" href="#changing-the-api-later" title="Permanent link">&para;</a></h2>
-<p><code>CounterBuffer</code> can never gain a variant, because <code>cnt</code> has exactly these two buffers. <code>CountersInfo</code>, <code>BufferInfo</code>
-and <code>CounterChanges</code> are evolvable structs, so a later version can append fields. The calls fail only with common
-errors. A new layout of the <code>cnt</code> buffers raises <code>cnt::SIGNATURE_VERSION</code>, which <code>INFO.format</code> carries, and the host
-refuses a format that it cannot read.</p>
+<p><code>CounterBuffer</code> can never gain a variant, because <code>cnt</code> has exactly these two buffers. <code>CountersInfo</code>, <code>BufferInfo</code> and
+<code>CounterChanges</code> are <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> structs, so a later version can append fields. The calls fail only with
+<a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a>. A new layout of the <code>cnt</code> buffers raises <code>cnt::SIGNATURE_VERSION</code>, which <code>INFO.format</code>
+carries, and the host refuses a format that it cannot read.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../ww_timebase/">Device time and clock sync</a> is the next chapter.</li>
+<li><a href="../../advanced/device_time/">Device time and clock sync</a> is the next chapter.</li>
 <li><a href="../cli_counters/"><code>ww counters</code></a> lists every option of the command.</li>
 <li><a href="../ww_counters_reference/">ww_counters reference</a> lists the trait, its types and its errors.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-constant-c1b052" role="tooltip"><strong>constant</strong>: An item declared with <code>const</code> in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div></div>
 
 
 
@@ -14755,7 +14755,7 @@ refuses a format that it cannot read.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

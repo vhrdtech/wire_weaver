@@ -5663,10 +5663,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#what-has-been-checked" class="md-nav__link">
+  <a href="#what-the-hardware-checks-show" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What has been checked
+        What the hardware checks show
       </span>
     </span>
   </a>
@@ -5689,6 +5689,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Making ECC errors on an STM32H7
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
       </span>
     </span>
   </a>
@@ -7074,7 +7085,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12435,7 +12446,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14125,10 +14136,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#what-has-been-checked" class="md-nav__link">
+  <a href="#what-the-hardware-checks-show" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What has been checked
+        What the hardware checks show
       </span>
     </span>
   </a>
@@ -14151,6 +14162,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Making ECC errors on an STM32H7
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
       </span>
     </span>
   </a>
@@ -14294,25 +14316,26 @@
 
 
 <h1 id="ecc-flash-on-real-hardware"><abbr title="error-correcting code">ECC</abbr> flash on real hardware<a class="headerlink" href="#ecc-flash-on-real-hardware" title="Permanent link">&para;</a></h1>
-<p><a href="../ecc_flash/"><abbr title="error-correcting code">ECC</abbr>-safe flash</a> rests on two claims about real chips: that a store on <code>EccSafeFlash</code> survives resets in
-the middle of its writes, and that a torn word reads as zeros in one mode and as an error in the other. A simulated
-flash checks the logic; only a chip checks the claims. This chapter lists what the hardware checks have shown so far,
-and how to run them.</p>
-<h2 id="what-has-been-checked">What has been checked<a class="headerlink" href="#what-has-been-checked" title="Permanent link">&para;</a></h2>
+<p><a href="../ecc_flash/"><abbr title="error-correcting code">ECC</abbr>-safe flash</a> rests on two statements about real chips. A store on <code>EccSafeFlash</code> survives resets in
+the middle of its writes. A <a aria-describedby="vz-card-term-torn-word-cafe43" class="vz-ref vz-term" data-vz-card="vz-card-term-torn-word-cafe43" href="/glossary/#term-torn-word">torn word</a> reads as zeros in one mode and as an error in the other. A simulated flash
+checks the logic; only a chip checks the statements. This page lists what the hardware checks show, and how to run
+them.</p>
+<h2 id="what-the-hardware-checks-show">What the hardware checks show<a class="headerlink" href="#what-the-hardware-checks-show" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>A store survives resets on an STM32G0B1.</strong> <code>examples_mcu/ecc_flash_g0b1</code> runs a <code>sequential-storage</code> map on
-  <code>EccSafeFlash</code> in bank 2. A SysTick interrupt resets the chip at a random time while it stores. Over 3000 boots,
+<li><strong>A store survives resets on an STM32G0B1.</strong> <code>examples_mcu/ecc_flash_g0b1</code> runs a <code>sequential-storage</code> map
+  on <code>EccSafeFlash</code> in the second bank. A SysTick interrupt resets the chip at a random time while it stores. Over 3000 boots,
   every value committed before a reset loaded, and nothing was corrupted.</li>
 <li><strong>A reset doesn't tear a word on the STM32G0.</strong> <code>src/bin/reset_cut.rs</code> in the same crate resets the chip in the
-  middle of programs and erases. A system reset waits for the flash: erases cut 1 to 20 ms into their 22 ms still left
+  middle of programs and erases. A system reset waits for the flash. Erases cut 1 to 20 ms into their 22 ms still left
   the page fully erased, and programs stopped only between double words. A reset therefore never produces an <abbr title="error-correcting code">ECC</abbr> error
   on the STM32G0; only a real power cut does. The zeros path on a real power cut is still to be run
   (TEST-21 in <a href="https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md"><code>FEATURES.md</code></a>).</li>
 <li><strong>The settings store on an STM32G0B1.</strong> The Nucleo G0B1RE settings firmware loads and writes its <code>ww_settings</code>
   store through <code>EccSafeFlash</code>, as <a href="../../basic/settings/#on-a-board">Settings that survive a reboot</a> runs it. That
-  checks the read path of a working chip, not a torn word.</li>
-<li><strong>Both read modes on a simulated flash.</strong> <code>just test-ecc-flash</code> checks reads at any offset and length, a torn word as
-  zeros or as <code>Error::Ecc</code> with its offset, an erase that heals it, words of 8, 16 and 32 bytes, blocking and async.</li>
+  checks the read path of a working chip, not a <a aria-describedby="vz-card-term-torn-word-cafe43" class="vz-ref vz-term" data-vz-card="vz-card-term-torn-word-cafe43" href="/glossary/#term-torn-word">torn word</a>.</li>
+<li><strong>Both read modes on a simulated flash.</strong> <code>just test-ecc-flash</code> checks reads at any offset and length.
+  It reads a torn word as zeros or as <code>Error::Ecc</code> with its offset. It also checks an erase that heals the word, words of 8, 16 and 32
+  bytes, and both blocking and async drivers.</li>
 <li><strong>Real <abbr title="error-correcting code">ECC</abbr> errors on an STM32H7.</strong> <code>examples_mcu/ecc_flash_h7</code> makes them on purpose, as described below. It is
   built in every check of the repository, and has not been run on a board yet.</li>
 </ul>
@@ -14336,6 +14359,10 @@ programs the even words of the last sector once and the odd words twice. It then
 <p>It also reports the words the flash corrected, and whether a second program of all zeros reads clean. Run it with
 <code>just hw-ecc-flash-h7</code>; it ends with <code>ECC-STRICT H7 PASSED</code>. It erases <code>0x080E_0000..0x0810_0000</code> and replaces the
 firmware.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<p>This page ends the settings chapter. <a href="../in_process/">The same API in process</a> starts the next one. It serves an
+<a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a> from another part of the same program, with no device and no link.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-torn-word-cafe43" role="tooltip"><strong>torn word</strong>: A flash word whose programming or erase a power cut interrupted, so its data and ECC check bits no longer match.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div></div>
 
 
 
@@ -14428,7 +14455,7 @@ firmware.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

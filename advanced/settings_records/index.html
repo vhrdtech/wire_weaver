@@ -7096,7 +7096,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12457,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14339,8 +14339,8 @@
 
 <h1 id="what-the-store-writes">What the store writes<a class="headerlink" href="#what-the-store-writes" title="Permanent link">&para;</a></h1>
 <p>A store writes two layers. The inner one is the <a aria-describedby="vz-card-term-settings-record-cbfdb8" class="vz-ref vz-term" data-vz-card="vz-card-term-settings-record-cbfdb8" href="/glossary/#term-settings-record">settings record</a>: the bytes of one group, which only
-<code>Settings</code> reads. The outer one is the item: a record wrapped with a key, a sequence number and a checksum, placed in
-a page of flash by the <code>Store</code>. This chapter shows both on the settings example, then how the store moves through its
+<code>Settings</code> reads. The outer one is the item: a record wrapped with a key, a <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a> and a checksum. The <code>Store</code>
+places items in the pages of its flash. This page shows both on the settings example, then how the store moves through its
 pages as they fill up.</p>
 <h2 id="the-record-of-a-group">The record of a group<a class="headerlink" href="#the-record-of-a-group" title="Permanent link">&para;</a></h2>
 <p>A record starts with a short header and holds only the fields that differ from their default:</p>
@@ -14386,14 +14386,14 @@ pages as they fill up.</p>
 <p>The first four bytes are the header in every row: format 1, then <code>01 00 10</code>, the versions 0.1.0 and 0.1.0 in
 nibbles. With nothing set, the header is the whole record. With <code>meter_window</code> set, the field's value 250 appears as
 the bytes <code>fa 00</code>, a <code>u16</code> in little-endian order. The bytes around it say which slot holds it and how long it is.</p>
-<p>The slots are an <a href="../../serdes/sparse_slots/">OptionAnyVec</a> whose every
-entry is a blob: a length, then the field's bytes. The length is what lets a firmware step over a slot it doesn't
-know, copy it unchanged into its next record, and drop a retired one. A plain
+<p>The slots are an <a href="../../serdes/sparse_slots/">OptionAnyVec</a>. Each of its
+entries is a blob: a length, then the field's bytes. The length lets a firmware step over a slot it doesn't
+know and copy it unchanged into its next record, or drop a retired one. A plain
 <a href="../../serdes/sparse/"><code>sparse</code></a> struct can't do that, because its values carry no
 length. The price is a length of one or two nibbles and a byte boundary per stored field.</p>
 <h2 id="items-in-a-page">Items in a page<a class="headerlink" href="#items-in-a-page" title="Permanent link">&para;</a></h2>
 <p>The store cuts its range of flash into pages, each one erase unit of the flash. A page in use starts with a header of
-12 bytes: a magic number, the page's sequence number and a <abbr title="cyclic redundancy check">CRC</abbr> of the two. Items follow one after another. Each item
+12 bytes: a magic number, the page's <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a> and a <abbr title="cyclic redundancy check">CRC</abbr> of the two. Items follow one after another. Each item
 is a header of 12 bytes and the record, padded with <code>0xff</code> up to the next <a aria-describedby="vz-card-term-flash-word-b45b70" class="vz-ref vz-term" data-vz-card="vz-card-term-flash-word-b45b70" href="/glossary/#term-flash-word">flash word</a>:</p>
 <table>
 <thead>
@@ -14437,9 +14437,9 @@ is a header of 12 bytes and the record, padded with <code>0xff</code> up to the 
 </tbody>
 </table>
 <p>A flash word is the smallest unit the flash programs at once, and differs between parts. That makes the space an
-item takes differ too. The test measures the example's records with <code>record::encode</code> and asks <a aria-describedby="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-a8328b" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-a8328b" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/store.rs#L121-L127"><code>ww_settings::Store</code></a> what an item
-takes and how many fit a page, for four kinds of flash (word size in bytes / page size). Each cell is the item's bytes
-/ the items per page:</p>
+item takes differ too. The test measures the example's records with <code>record::encode</code>. It then asks <a aria-describedby="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-a8328b" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-a8328b" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/store.rs#L121-L127"><code>ww_settings::Store</code></a> what an
+item takes and how many fit a page, for four kinds of flash (word size in bytes / page size). Each cell is the item's
+bytes / the items per page:</p>
 <table>
 <thead>
 <tr>
@@ -14486,15 +14486,16 @@ takes and how many fit a page, for four kinds of flash (word size in bytes / pag
 </tr>
 </tbody>
 </table>
-<p>A small record costs a whole word on the STM32H7, whose words are 32 bytes, and a few bytes on <abbr title="Serial Peripheral Interface">SPI</abbr> <abbr title="NOR flash memory">NOR</abbr> flash, which
-programs single bytes. Even the factory group with a full serial number takes under 50 bytes on the parts with
+<p>A small record costs a whole word on the STM32H7, whose words are 32 bytes. On <abbr title="Serial Peripheral Interface">SPI</abbr> <abbr title="NOR flash memory">NOR</abbr> flash, which programs single
+bytes, it costs a few bytes. Even the factory group with a full serial number takes under 50 bytes on the parts with
 small words.</p>
 <h2 id="going-around-the-pages">Going around the pages<a class="headerlink" href="#going-around-the-pages" title="Permanent link">&para;</a></h2>
 <p>The store appends items to the current page. The current record of a key is its valid item with the highest
-sequence number, wherever that item is. When the next item doesn't fit the current page any more, the store moves on
-to the next page, which it erases first if it must. Before it writes there, it copies into the new page the current
-records that sit on the page after it, so that page holds no current record any more and can be erased later. This
-copying is <a aria-describedby="vz-card-term-compaction-f8a9e2" class="vz-ref vz-term" data-vz-card="vz-card-term-compaction-f8a9e2" href="/glossary/#term-compaction">compaction</a>.</p>
+<a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a>, wherever that item is. When the next item doesn't fit the current page any more, the store moves on
+to the next page. It erases that page first if it must.</p>
+<p>Before it writes there, the store looks at the page after the new one. It copies the current records on that page
+into the new page. That page then holds no current record any more, so it can be erased later. This copying is
+<a aria-describedby="vz-card-term-compaction-f8a9e2" class="vz-ref vz-term" data-vz-card="vz-card-term-compaction-f8a9e2" href="/glossary/#term-compaction">compaction</a>.</p>
 <p>The figure shows a store of three 2 KiB pages after the factory group was written once and the user group many
 times. It is drawn from the flash of a test, as a dump of the chip would show it:</p>
 <figure class="vz-figure" markdown="0">
@@ -14708,28 +14709,28 @@ when the store moved onto page 2, so page 0 can be erased next. The last write w
 record before it is current.</figcaption>
 </figure>
 
-<p>With every field set, the user group of the example fits 84 items into a 2 KiB page of the STM32G0, so the store
-moves to the next page and erases one every 84<sup>th</sup> write or so. Each page is erased once per round, so the pages wear
+<p>With every field set, the user group of the example fits 84 items into a 2 KiB page of the STM32G0. The store
+therefore moves to the next page and erases one every 84<sup>th</sup> write or so. Each page is erased once per round, so the pages wear
 evenly.</p>
 <h2 id="reading-a-store-off-a-chip">Reading a store off a chip<a class="headerlink" href="#reading-a-store-off-a-chip" title="Permanent link">&para;</a></h2>
 <p>A dump of the store's flash range holds everything the figure shows. <code>ww settings dump</code> decodes such a dump on a PC,
-with no device attached: every page and item, valid, cut or neither, and the current record of every key, checked
-against a real <code>Store</code> run over the same bytes. The word and page size are not in the dump, so the command takes
+with no device attached. It shows every page and item, valid, cut or neither, and the current record of every key.
+It checks its result against a real <code>Store</code> run over the same bytes. The word and page size are not in the dump, so the command takes
 them as arguments; <a href="../../reference/cli/files/#ww-settings">the command line reference</a> shows an example.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../settings_flash/">Flash for the store</a>: how many pages to give a store, and what an erase stops on a chip.</li>
 <li><a href="../settings_power_cuts/">Power cuts</a>: why a cut write or erase never loses the current record.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-settings-record-cbfdb8" role="tooltip"><strong>settings record</strong>: The stored bytes of a settings group: a header with versions, and only the fields not at their default, each a blob in its slot.</div><div class="vz-card vz-card-term" id="vz-card-term-flash-word-b45b70" role="tooltip"><strong>flash word</strong>: The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-a8328b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/store.rs#L121-L127">struct ww_settings::Store</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Store</span><span class="o">&lt;</span><span class="n">S</span><span class="p">:</span><span class="w"> </span><span class="nc">NorFlash</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">B</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">512</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">K</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-settings-record-cbfdb8" role="tooltip"><strong>settings record</strong>: The stored bytes of a settings group: a header with versions, and only the fields not at their default, each a blob in its slot.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-flash-word-b45b70" role="tooltip"><strong>flash word</strong>: The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-a8328b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/store.rs#L121-L127">struct ww_settings::Store</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Store</span><span class="o">&lt;</span><span class="n">S</span><span class="p">:</span><span class="w"> </span><span class="nc">NorFlash</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">B</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">512</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">K</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">flash</span><span class="p">:</span><span class="w"> </span><span class="nc">S</span><span class="p">,</span>
 <span class="w">    </span><span class="n">range</span><span class="p">:</span><span class="w"> </span><span class="nc">Range</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="w">    </span><span class="n">buf</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">;</span><span class="w"> </span><span class="n">B</span><span class="p">],</span>
 <span class="w">    </span><span class="n">entries</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">Entry</span><span class="o">&gt;</span><span class="p">;</span><span class="w"> </span><span class="n">K</span><span class="p">],</span>
 <span class="w">    </span><span class="n">state</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">State</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>The records of every settings group in <code>range</code> of <code>flash</code>, one current record per <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/store.rs#L60-L60">Key</a>; see the
-module docs for the layout and how it survives power cuts.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_settings/ww_settings/src/store.rs:121</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/store.rs#L121-L127">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_settings/ww_settings/src/store.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-compaction-f8a9e2" role="tooltip"><strong>compaction</strong>: What a settings store does when it moves to its next page: it copies the current records off the page after that one, so that page can be erased.</div></div>
+</code></pre></div></div><div class="vz-card-doc"><p>The records of every settings group in <code>range</code> of <code>flash</code>, one current record per <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/store.rs#L60-L60">Key</a>; see the
+module docs for the layout and how it survives power cuts.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_settings/ww_settings/src/store.rs:121</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/store.rs#L121-L127">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_settings/ww_settings/src/store.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-compaction-f8a9e2" role="tooltip"><strong>compaction</strong>: What a settings store does when it moves to its next page: it copies the current records off the page after that one, so that page can be erased.</div></div>
 
 
 
@@ -14822,7 +14823,7 @@ module docs for the layout and how it survives power cuts.</p></div><div class="
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

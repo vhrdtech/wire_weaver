@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12475,7 +12475,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14383,34 +14383,34 @@
 <h1 id="how-flash-is-measured">How flash is measured<a class="headerlink" href="#how-flash-is-measured" title="Permanent link">&para;</a></h1>
 <p>The numbers of <a href="../../articles/flash_budget/">What a server costs in flash</a> come from one recipe. This page shows how
 to run it, what it builds, and how it keeps the compiler from removing the code it wants to weigh. Every change to
-server codegen, <code>shrink_wrap</code> or the device crates reports its effect here, before and after.</p>
+<a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> codegen, <code>shrink_wrap</code> or the device crates reports its effect here, before and after.</p>
 <h2 id="running-it">Running it<a class="headerlink" href="#running-it" title="Permanent link">&para;</a></h2>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>just<span class="w"> </span>flash-budget<span class="w">                                   </span><span class="c1"># Cortex-M0+ (thumbv6m-none-eabi)</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>just<span class="w"> </span>flash-budget<span class="w"> </span>--targets<span class="w"> </span>thumbv7em-none-eabihf<span class="w">   </span><span class="c1"># other cores</span>
 </span></code></pre></div>
 <p>It builds the <code>qemu-flash-*</code> programs of <code>examples_mcu/mcu_qemu</code> and reads the flash of each <abbr title="Executable and Linkable Format">ELF</abbr> file: every
-allocated section with contents. Nothing runs, so you need neither <abbr title="Quick Emulator">QEMU</abbr> nor a board. Each server is built at both
+allocated section with contents. Nothing runs, so you need neither <abbr title="Quick Emulator">QEMU</abbr> nor a board. Each <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> is built at both
 levels firmware ships with, <code>fw-z</code> (fat link-time optimization, one codegen unit, <code>opt-level = "z"</code>) and <code>fw-3</code> (the
 same at <code>opt-level = 3</code>). Each is also built in both server modes: <code>use_async = false</code>, and <code>use_async = true</code> with
-blocking handlers (<code>handler_model = "_=sync"</code>), as Portwright's firmware is built.</p>
+blocking <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> (<code>handler_model = "_=sync"</code>), as Portwright's firmware is built.</p>
 <h2 id="the-servers">The servers<a class="headerlink" href="#the-servers" title="Permanent link">&para;</a></h2>
-<p>The servers are the roots of <a aria-describedby="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/flash_budget_api/src/lib.rs"><code>tests/flash_budget_api/src/lib.rs</code></a>:</p>
+<p>The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">servers</a> are the roots of <a aria-describedby="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/flash_budget_api/src/lib.rs"><code>tests/flash_budget_api/src/lib.rs</code></a>:</p>
 <ul>
-<li><code>Floor</code>: one method, what any server costs.</li>
-<li><code>BaseOnly</code>: a level with two resources of each kind (calls with and without arguments, a read-write property, a
-  stream).</li>
+<li><code>Floor</code>: one <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, what any server costs.</li>
+<li><code>BaseOnly</code>: a level with two <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> of each kind (calls with and without arguments, a read-write <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, a
+  <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>).</li>
 <li><code>Calls8</code> / <code>Calls16</code>, <code>CallsArgs8</code> / <code>CallsArgs16</code>, <code>Props8</code> / <code>Props16</code>, <code>Streams8</code> / <code>Streams16</code>: that level plus
-  8 or 16 resources of one kind at the root. <code>(size of 16 - size of 8) / 8</code> is the dispatcher's own cost of one more
+  8 or 16 resources of one kind at the root. <code>(size of 16 - size of 8) / 8</code> is the <a aria-describedby="vz-card-term-dispatcher-660001" class="vz-ref vz-term" data-vz-card="vz-card-term-dispatcher-660001" href="/glossary/#term-dispatcher">dispatcher</a>'s own cost of one more
   resource of that kind.</li>
 <li><code>Typed8</code> / <code>Typed16</code>: calls with an argument and an output of types of their own, as in a real API, so each one's
-  serdes is in its cost.</li>
+  <a aria-describedby="vz-card-term-serdes-be68e7" class="vz-ref vz-term" data-vz-card="vz-card-term-serdes-be68e7" href="/glossary/#term-serdes">serdes</a> is in its cost.</li>
 <li><code>MaxLenBounds8</code> / <code>MaxLenBounds16</code>: read-write properties of <code>MaxLen&lt;&amp;str, N&gt;</code>, a different bound each (4, 8, ..,
   64), as the bounded fields of a real API rarely share one <code>N</code>.</li>
-<li><code>Globals8</code> / <code>Globals16</code>: 8 or 16 traits of one method each, built with introspection off, so the server answers
-  <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait path</a>s to them itself: the cost of one more trait, its level included.</li>
+<li><code>Globals8</code> / <code>Globals16</code>: 8 or 16 traits of one method each, the cost of one more trait with its level. They are
+  built with <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> off, so the server itself answers <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait path</a>s to them.</li>
 <li><code>Arrayed</code> / <code>Keyed</code>: a level with a read-only property array, the second one keyed: the cost of one <code>keyed!</code>.</li>
 <li><code>Observed4</code> / <code>Batched4</code>: the base level plus 4 observed properties, plain or <code>+batched</code>. <code>Batched4</code> is built with
-  samples and with <code>observe_samples = false</code>. These servers also run <code>poll_properties</code>, so what observing needs is
+  samples and with <code>observe_samples = false</code>. These servers also run <code>poll_properties</code>, so what <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a> needs is
   linked.</li>
 </ul>
 <p>The mean in the record is over the four kinds with shared types. <code>Typed*</code>, <code>MaxLenBounds*</code> and <code>Globals*</code> stay out of
@@ -14433,9 +14433,9 @@ it, as they add types or levels with each resource.</p>
 </span></code></pre></div>
 <h2 id="keeping-the-code-in">Keeping the code in<a class="headerlink" href="#keeping-the-code-in" title="Permanent link">&para;</a></h2>
 <p>A compiler removes what it can prove is never used, and merges what is identical. A budget measured on such a program
-would be far too small. The request the server gets and every value a handler returns therefore go through
+would be far too small. The <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> gets and every value a handler returns therefore go through
 <code>core::hint::black_box</code>, so no arm is known to be dead. Each handler is <code>#[inline(never)]</code> and touches a static of
-its own: identical handlers would be merged, and the arms that call them with them.</p>
+its own: identical <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> would be merged, and the arms that call them with them.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// Makes a handler&#39;s body differ from every other&#39;s, by a static of its own: LLVM merges identical functions, and</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="sd">/// then the dispatcher arms that call them.</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="fm">macro_rules!</span><span class="w"> </span><span class="n">distinct</span><span class="w"> </span><span class="p">{</span>
@@ -14472,9 +14472,9 @@ its own: identical handlers would be merged, and the arms that call them with th
 </span><span id="__span-2-34"><a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a><span class="w">    </span><span class="p">)</span><span class="o">*</span><span class="p">};</span>
 </span><span id="__span-2-35"><a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The two servers of a pair also have the same shape. Against <code>BaseOnly</code>, whose root holds only a nested level, adding
-resources changes the code of the root level and the inliner's choices with it: in one early try, the server function
-shrank by 560 B when 16 calls were added. So both servers of a pair have resources at the root.</p>
+<p>The two servers of a pair also have the same shape. The root of <code>BaseOnly</code> holds only a nested level. Adding
+<a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> to it changes the code of the root level, and the inliner's choices with it. In one early try, the
+server function shrank by 560 B when 16 calls were added. So both servers of a pair have resources at the root.</p>
 <h2 id="checks">Checks<a class="headerlink" href="#checks" title="Permanent link">&para;</a></h2>
 <p>The run also looks for code a firmware should not carry unless it asks for it:</p>
 <table>
@@ -14525,10 +14525,10 @@ if any <code>f32</code>, <code>f64</code> or 128-bit routine or a floating-point
 </span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="go">  thumbv7em-none-eabihf  fw-3  u32+u64+f32  opted in  ok   f32  2 (  228 B)  f64  0 (    0 B)  128-bit  0 (   0 B)  slow paths  0 (   0 B)  VFP insns 31</span>
 </span></code></pre></div>
 <h2 id="instructions-per-request">Instructions per request<a class="headerlink" href="#instructions-per-request" title="Permanent link">&para;</a></h2>
-<p>Flash is half of the story, so the same <code>BaseOnly</code> server is also counted in instructions:</p>
+<p>Flash is half of the story, so the same <code>BaseOnly</code> <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> is also counted in instructions:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>just<span class="w"> </span>dispatch-budget
 </span></code></pre></div>
-<p>It runs the server under <abbr title="Quick Emulator">QEMU</abbr> on a Cortex-M3, sends it one request of each kind and counts the instructions from
+<p>It runs the server under <abbr title="Quick Emulator">QEMU</abbr> on a Cortex-M3, sends it one <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> of each kind and counts the instructions from
 <code>process_request_bytes</code> to the reply. It prints the length and a hash of each reply too, so a change that alters the
 bytes on the wire shows up here.</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="go">thumbv7m-none-eabi (Cortex-M3 under QEMU), fw-z, sync: instructions per request, warm run (cold in brackets)</span>
@@ -14576,14 +14576,18 @@ bytes on the wire shows up here.</p>
 </span><span id="__span-6-21"><a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a><span class="go">  error: kind not taken                1780 (  1781)  bytes=4 hash=5c113975</span>
 </span></code></pre></div>
 </details>
-<p>Instructions are not cycles. <code>--cycles</code> runs the same requests to the same server on an STM32H725 board (Cortex-M7 at
-540 MHz, caches on) and prints the cycles of each, for blocking handlers only. It replaces the firmware on that board.
-<code>--qemu-host HOST</code> runs <abbr title="Quick Emulator">QEMU</abbr> on another PC, <code>--probe-host HOST</code> runs probe-rs on the PC the board's probe is on,
-<code>--probe VID:PID</code> names the probe, and <code>--no-qemu</code> skips the instruction count on a PC without <abbr title="Quick Emulator">QEMU</abbr>.</p>
+<p>Instructions are not cycles. <code>--cycles</code> runs the same requests to the same server on an STM32H725 board (Cortex-M7
+at 540 MHz, caches on). It prints the cycles of each request, for blocking <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> only, and replaces the
+firmware on that board. More options say where the tools run:</p>
+<ul>
+<li><code>--qemu-host HOST</code> runs <abbr title="Quick Emulator">QEMU</abbr> on another PC.</li>
+<li><code>--probe-host HOST</code> runs probe-rs on the PC the board's probe is on, and <code>--probe VID:PID</code> names the probe.</li>
+<li><code>--no-qemu</code> skips the instruction count on a PC without <abbr title="Quick Emulator">QEMU</abbr>.</li>
+</ul>
 <h2 id="cycles-per-request">Cycles per request<a class="headerlink" href="#cycles-per-request" title="Permanent link">&para;</a></h2>
-<p>Core clock cycles from the <abbr title="Data Watchpoint and Trace unit">DWT</abbr> cycle counter, measured on 29 November 2026 on an STM32H725IG at 540 MHz with the
-instruction and data caches on, at both profiles. The first number is the warm run, the smallest of the runs after
-the first; the cold run, the first one, is in brackets. The dispatcher and the code it calls are the same as above,
+<p>The cycles come from the <abbr title="Data Watchpoint and Trace unit">DWT</abbr> cycle counter of an STM32H725IG at 540 MHz, with the instruction and data caches on,
+at both profiles. They were measured on 29 November 2026. The first number is the warm run, the smallest of the runs
+after the first. The cold run, the first one, is in brackets. The <a aria-describedby="vz-card-term-dispatcher-660001" class="vz-ref vz-term" data-vz-card="vz-card-term-dispatcher-660001" href="/glossary/#term-dispatcher">dispatcher</a> and the code it calls are the same as above,
 and every reply has the same length and hash as under <abbr title="Quick Emulator">QEMU</abbr>.</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="go">thumbv7em-none-eabihf (STM32H725, Cortex-M7 at 540 MHz, caches on), fw-z, sync: DWT cycles per request, warm run (cold in brackets)</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="go">  call, no arguments or output         2764 (  4208)</span>
@@ -14606,7 +14610,7 @@ and every reply has the same length and hash as under <abbr title="Quick Emulato
 </span><span id="__span-7-19"><a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="go">  error: kind not taken                2341 (  2342)</span>
 </span></code></pre></div>
 <ul>
-<li>A warm request takes 1.33 to 1.43 cycles per instruction at <code>fw-z</code> and 1.30 to 1.40 at <code>fw-3</code>.</li>
+<li>A warm <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> takes 1.33 to 1.43 cycles per instruction at <code>fw-z</code> and 1.30 to 1.40 at <code>fw-3</code>.</li>
 <li>The first request after reset pays for the empty caches: 4208 cycles cold against 2764 warm at <code>fw-z</code>, and 3604
   against 1967 at <code>fw-3</code>. The other requests are 0 to 534 cycles slower cold than warm, because the first one has
   already loaded the dispatcher.</li>
@@ -14614,8 +14618,8 @@ and every reply has the same length and hash as under <abbr title="Quick Emulato
 <li>At 540 MHz a warm request is 4.9 to 7.4 µs at <code>fw-z</code> and 3.6 to 5.0 µs at <code>fw-3</code>.</li>
 </ul>
 <h2 id="finding-the-bytes">Finding the bytes<a class="headerlink" href="#finding-the-bytes" title="Permanent link">&para;</a></h2>
-<p>When a number grows, <code>flash-attribute</code> splits the flash of a firmware <abbr title="Executable and Linkable Format">ELF</abbr> file with debug information by inlined
-function: by crate, by dispatcher function and by serdes implementation.</p>
+<p>When a number grows, <code>flash-attribute</code> finds where the bytes went. It splits the flash of a firmware <abbr title="Executable and Linkable Format">ELF</abbr> file with
+debug information by inlined function: by crate, by <a aria-describedby="vz-card-term-dispatcher-660001" class="vz-ref vz-term" data-vz-card="vz-card-term-dispatcher-660001" href="/glossary/#term-dispatcher">dispatcher</a> function and by <a aria-describedby="vz-card-term-serdes-be68e7" class="vz-ref vz-term" data-vz-card="vz-card-term-serdes-be68e7" href="/glossary/#term-serdes">serdes</a> implementation.</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>just<span class="w"> </span>flash-attribute<span class="w"> </span>path/to/firmware.elf
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>just<span class="w"> </span>flash-attribute<span class="w"> </span>path/to/firmware.elf<span class="w"> </span>--sites<span class="w"> </span><span class="s1">&#39;BufReader::new&#39;</span><span class="w">   </span><span class="c1"># one function&#39;s bytes, by call site</span>
 </span></code></pre></div>
@@ -14624,7 +14628,7 @@ function: by crate, by dispatcher function and by serdes implementation.</p>
 <li><a href="../flash_left_out/">Code a server leaves out</a>: the first measurements, and the code that no longer reaches a
   firmware.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/flash_budget_api/src/lib.rs">tests/flash_budget_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! APIs of the flash budget of a server (TEST-30, `examples_mcu/fw_budget --flash`, `just flash-budget`).</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-flash-budget-api-src-lib-rs-45140f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/flash_budget_api/src/lib.rs">tests/flash_budget_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! APIs of the flash budget of a server (TEST-30, `examples_mcu/fw_budget --flash`, `just flash-budget`).</span>
 <span class="sd">//!</span>
 <span class="sd">//! Each root is built into its own server bin in `examples_mcu/mcu_qemu` (`qemu-flash-*`), and the budget is the</span>
 <span class="sd">//! difference between their sizes:</span>
@@ -14640,7 +14644,7 @@ function: by crate, by dispatcher function and by serdes implementation.</p>
 <span class="sd">//! - `MaxLenBounds8` / `MaxLenBounds16` (SW-72): read-write properties of `MaxLen&lt;&amp;&#39;i str, N&gt;`, each resource a</span>
 <span class="sd">//!   different bound, as a real API&#39;s bounded strings and lists rarely share one `N`.</span>
 <span class="sd">//! - `Globals8` / `Globals16` (SRV-53): [Base] and 8 or 16 traits of one method each (`GlobalTraitN`), served with</span>
-</code></pre></div></div><div class="vz-card-more">690 more lines in the source</div><div class="vz-card-where">tests/flash_budget_api/src/lib.rs:1-706</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/flash_budget_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div></div>
+</code></pre></div></div><div class="vz-card-more">690 more lines in the source</div><div class="vz-card-where">tests/flash_budget_api/src/lib.rs:1-706</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/flash_budget_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-dispatcher-660001" role="tooltip"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler.</div><div class="vz-card vz-card-term" id="vz-card-term-serdes-be68e7" role="tooltip"><strong>serdes</strong>: The code that serializes and deserializes a type: what writes it into bytes and reads it back.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div></div>
 
 
 
@@ -14733,7 +14737,7 @@ function: by crate, by dispatcher function and by serdes implementation.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

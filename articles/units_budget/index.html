@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12475,7 +12475,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14386,8 +14386,8 @@ exactly <code>T</code>. The claim is that a firmware pays nothing for that, apar
 chapter measures the claim with a program you can run again whenever <a aria-describedby="vz-card-term-fixed-e907a5" class="vz-ref vz-term" data-vz-card="vz-card-term-fixed-e907a5" href="/glossary/#term-fixed">Fixed</a> changes.</p>
 <h2 id="two-twins">Two twins<a class="headerlink" href="#two-twins" title="Permanent link">&para;</a></h2>
 <p>The program is <code>examples_mcu/mcu_qemu/src/unit_budget.rs</code>. Every case has a plain twin and a <code>Fixed</code> twin that write
-and read the same bytes. A hash of the written buffer and the values read back must be equal for the pair, so any
-difference comes from the type and not from the wire format. The types of the struct and <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> cases are:</p>
+and read the same bytes. The hash of the written buffer and the values read back must be equal for the pair. Any
+difference therefore comes from the type and not from the <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a>. The types of the struct and <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> cases are:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">type</span><span class="w"> </span><span class="nc">Micros64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Second</span><span class="p">,</span><span class="w"> </span><span class="n">prefix</span><span class="p">::</span><span class="nc">Micro</span><span class="p">,</span><span class="w"> </span><span class="kt">u64</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">type</span><span class="w"> </span><span class="nc">Micros32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Second</span><span class="p">,</span><span class="w"> </span><span class="n">prefix</span><span class="p">::</span><span class="nc">Micro</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">type</span><span class="w"> </span><span class="nc">Hz32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Hertz</span><span class="p">,</span><span class="w"> </span><span class="n">prefix</span><span class="p">::</span><span class="nc">One</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">;</span>
@@ -14553,8 +14553,8 @@ single library crates would not do, because generic code is compiled in the firm
   instructions here. <a href="../../nomicon/fixed_proof/">Proving <code>Fixed</code> free</a> compares the code itself.</li>
 </ul>
 <h2 id="cycles-on-the-board">Cycles on the board<a class="headerlink" href="#cycles-on-the-board" title="Permanent link">&para;</a></h2>
-<p>The same cases ran on an STM32H725IG (Cortex-M7 at 540 MHz, instruction and data caches on) and were counted with the
-cycle counter, on 29 November 2026, at both levels. Warm run first, cold run in brackets. The bytes and hashes match
+<p>The same cases ran on an STM32H725IG (Cortex-M7 at 540 MHz, instruction and data caches on), at both levels. The
+cycle counter counted them on 29 November 2026. Warm run first, cold run in brackets. The bytes and hashes match
 the <abbr title="Quick Emulator">QEMU</abbr> run.</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="go">DWT cycles per operation on the STM32H725 (540 MHz), warm run (cold in brackets)</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="go">case                                  plain                  Fixed Fixed/plain</span>
@@ -14580,8 +14580,8 @@ the <abbr title="Quick Emulator">QEMU</abbr> run.</p>
 <li>These cycles were counted before the struct encoder lost its <code>memcpy</code> call and the <code>Series</code> decoder its second
   walk (see <a href="#since-the-first-baseline">Since the first baseline</a>). They match the 264.8 and 660.8 instructions of
   that build, not the ones above.</li>
-<li>A cycle is not an instruction: at <code>fw-z</code> the struct encoder took 297 to 299 cycles for 265 instructions, the
-  <code>Series</code> decoder 682 to 704 for 661, the range check 8.8 for 10.2. Only the range check, a few register
+<li>A cycle is not an instruction. At <code>fw-z</code> the struct encoder took 297 to 299 cycles for 265 instructions. The
+  <code>Series</code> decoder took 682 to 704 for 661, and the range check 8.8 for 10.2. Only the range check, a few register
   instructions, runs faster than one instruction a cycle.</li>
 <li><code>fw-3</code> takes 0.5 to 0.8 times the cycles of <code>fw-z</code> for the struct and <code>Series</code> cases.</li>
 </ul>
@@ -14635,8 +14635,8 @@ the <abbr title="Quick Emulator">QEMU</abbr> run.</p>
 </tr>
 </tbody>
 </table>
-<p>Flash of the whole image was 13 714 bytes with the plain cases only and 13 714 with the <code>Fixed</code> cases only at <code>fw-z</code>
-(+0), and 20 150 and 20 218 at <code>fw-3</code> (+68). Stack frames were equal in every pair (72, 80, 136 and 256 bytes at
+<p>At <code>fw-z</code> the whole image took 13 714 bytes of flash with the plain cases only, and 13 714 with the <code>Fixed</code> cases
+only (+0). At <code>fw-3</code> it took 20 150 and 20 218 bytes (+68). Stack frames were equal in every pair (72, 80, 136 and 256 bytes at
 <code>fw-z</code>), and the range check's frame was 16 bytes at <code>fw-z</code>. No wide arithmetic was linked for the <code>u64</code> field:
 <code>Fixed</code> has its own storage trait and doesn't turn on <code>ww_numeric</code>'s <code>u64</code>.</p>
 <p>The struct twins then differed by 5 to 7 % and their code was not the same. Today both twins match. Two costs
@@ -14645,18 +14645,20 @@ grew since, for plain integers and <code>Fixed</code> alike:</p>
 <li>Decoding a <code>Series</code> went from 424.0 to 464.2 instructions per item at <code>fw-z</code>, and from 324.0 to 329.2 at <code>fw-3</code>.
   SW-87 in <code>shrink_wrap</code> stopped keeping column cursors in a decoded <code>Series</code>, and <code>iter()</code> then walked every column
   again to find them. On 29 November 2026 that took 660.8 instructions per item at <code>fw-z</code> and 477.6 at <code>fw-3</code>, against
-  450.9 and 323.9 one commit before. Now <code>iter()</code> doesn't check the columns a second time and doesn't walk the last
-  one. The loops per item are the same instructions as before SW-87. The 13.3 and 5.3 instructions per item left are
-  a cost per <code>Series</code>, spread over its 32 items: the column header is read again and the cursors are built. The plain
-  decoder's stack frame is 224 bytes at <code>fw-z</code> (256 before SW-87) and 192 at <code>fw-3</code> (280). The whole image is 272
-  bytes larger at <code>fw-z</code> than before SW-87 and 128 at <code>fw-3</code>.</li>
-<li>Encoding the struct went from 212.8 to 264.8 instructions at <code>fw-z</code> on 18 November 2026, and is 185.8 since
-  29 November. SW-83 in <code>shrink_wrap</code> added calls of <code>copy_from_slice</code> to <code>BufWriter</code>. With more call sites, LLVM
-  stopped inlining it at <code>opt-level = "z"</code>, so the 8 bytes of the <code>u64</code> field went through a call of <code>memcpy</code>: 52
-  more instructions per message. Since <code>shrink_wrap</code> 0f25992 the 8- and 16-byte numbers are a store of their width,
-  whatever the inliner decides. That took the struct encoder below the first baseline, to 185.8 at <code>fw-z</code> and
-  128.1 at <code>fw-3</code>, and the whole image 296 bytes smaller at <code>fw-z</code> and 92 at <code>fw-3</code>. Stack frames didn't change.</li>
+  450.9 and 323.9 one commit before.</li>
 </ul>
+<p>Now <code>iter()</code> doesn't check the columns a second time and doesn't walk the last one. The loops per item are the
+  same instructions as before SW-87. The 13.3 and 5.3 instructions per item left are a cost per <code>Series</code>, spread over
+  its 32 items. The decoder reads the column header again and builds the cursors.</p>
+<p>The plain decoder's stack frame is 224 bytes at <code>fw-z</code> (256 before SW-87) and 192 at <code>fw-3</code> (280). The whole image
+  is 272 bytes larger at <code>fw-z</code> than before SW-87 and 128 at <code>fw-3</code>.
+- Encoding the struct went from 212.8 to 264.8 instructions at <code>fw-z</code> on 18 November 2026, and is 185.8 since
+  29 November. SW-83 in <code>shrink_wrap</code> added calls of <code>copy_from_slice</code> to <code>BufWriter</code>. With more call sites, <abbr title="the compiler back end that rustc uses">LLVM</abbr>
+  stopped inlining it at <code>opt-level = "z"</code>. The 8 bytes of the <code>u64</code> field then went through a call of <code>memcpy</code>: 52
+  more instructions per message.</p>
+<p>Since <code>shrink_wrap</code> 0f25992 the 8- and 16-byte numbers are a store of their width, whatever the inliner decides.
+  That took the struct encoder below the first baseline, to 185.8 at <code>fw-z</code> and 128.1 at <code>fw-3</code>. The whole image got
+  296 bytes smaller at <code>fw-z</code> and 92 at <code>fw-3</code>. Stack frames didn't change.</p>
 <h2 id="not-measured-yet">Not measured yet<a class="headerlink" href="#not-measured-yet" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>The rest of the units.</strong> The program has cases for <code>Fixed</code> alone. Points, rounding conversions and levels have
@@ -14667,7 +14669,7 @@ grew since, for plain integers and <code>Fixed</code> alike:</p>
 <li><a href="../../nomicon/fixed_proof/">Proving <code>Fixed</code> free from the binaries</a>: the same pairs, instruction by instruction, on
   three kinds of cores.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div></div>
 
 
 
@@ -14760,7 +14762,7 @@ grew since, for plain integers and <code>Fixed</code> alike:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12468,7 +12468,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14388,8 +14388,8 @@
 
 
 <h1 id="link-sessions">Link sessions<a class="headerlink" href="#link-sessions" title="Permanent link">&para;</a></h1>
-<p>A <a aria-describedby="vz-card-term-link-session-73b3fb" class="vz-ref vz-term" data-vz-card="vz-card-term-link-session-73b3fb" href="/glossary/#term-link-session">link session</a> is one connection between a host and a device, from link setup to its end. Link setup checks that
-both sides can read each other before any request goes over the link. This chapter walks through link setup, the
+<p>A <a aria-describedby="vz-card-term-link-session-73b3fb" class="vz-ref vz-term" data-vz-card="vz-card-term-link-session-73b3fb" href="/glossary/#term-link-session">link session</a> is one <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> between a host and a device, from link setup to its end. Link setup checks
+that both sides can read each other before any <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> goes over the link. This chapter walks through link setup, the
 hello that opens it, and how the host and the device run a session. It builds on <a href="../link_layer/">The link layer</a>.</p>
 <h2 id="from-setup-to-disconnect">From setup to disconnect<a class="headerlink" href="#from-setup-to-disconnect" title="Permanent link">&para;</a></h2>
 <p>The host opens every session. It sends a hello, the device answers with its own, and three more messages exchange
@@ -14445,38 +14445,39 @@ disconnect.</figcaption>
 
 <p>Setup checks two things, in this order:</p>
 <ol>
-<li>The hello carries one generation number for each layer below your API. A mismatch stops setup and names the
+<li>The hello carries one <a aria-describedby="vz-card-term-generation-980fcb" class="vz-ref vz-term" data-vz-card="vz-card-term-generation-980fcb" href="/glossary/#term-generation">generation</a> number for each layer below your API. A mismatch stops setup and names the
    layer, as <a href="#the-hello">The hello</a> shows.</li>
 <li><code>DeviceInfo</code> carries the device's API: its crate, its version and its <a href="../../evolution/versions/#the-wire-version">wire line</a>.
-   The host refuses a device whose API is on another line than its client, and the device refuses such a host with
+   The host refuses a device whose API is on another line than its <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, and the device refuses such a host with
    <code>Disconnect(IncompatibleVersion)</code>. A dynamic host, such as <code>ww</code>, has no API of its own and is always taken.</li>
 </ol>
 <p>The host sends its hello again every 50 ms, up to 5 times, and then gives up. Once <code>LinkReady</code> arrived, the link is
-up. Each side sends a <code>Disconnect</code> when it stops, if it still can, but neither relies on getting one: no message for
+up. Each side sends a <code>Disconnect</code> when it stops, if it still can. Neither side relies on getting one: no message for
 10 s ends the link as well.</p>
 <h2 id="setup-token">Setup token<a class="headerlink" href="#setup-token" title="Permanent link">&para;</a></h2>
 <p>A new session can start while the previous one still has bytes on the way. The device may hold an answer for a host
 that went away, or the rest of a split message. An old <code>DeviceInfo</code> must not be taken for the new one.</p>
-<p>So the host picks a random, non-zero 64 bit number for each connection, the <a aria-describedby="vz-card-term-setup-token-1f3c46" class="vz-ref vz-term" data-vz-card="vz-card-term-setup-token-1f3c46" href="/glossary/#term-setup-token">setup token</a>, and puts it into its hello
+<p>So the host picks a random, non-zero 64 bit number for each <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>, the <a aria-describedby="vz-card-term-setup-token-1f3c46" class="vz-ref vz-term" data-vz-card="vz-card-term-setup-token-1f3c46" href="/glossary/#term-setup-token">setup token</a>, and puts it into its hello
 and its <code>LinkSetup</code>. The device echoes it in its hello, its <code>DeviceInfo</code> and its <code>LinkReady</code>.</p>
 <ul>
 <li>The host drops everything before the device's hello with its token, and a <code>DeviceInfo</code> or <code>LinkReady</code> with
   another one.</li>
-<li>The device takes <code>LinkSetup</code> only with the token of the last hello, and only when the generations matched.</li>
-<li>On a hello, the device starts a new session in its transmit framer. A half-sent message is dropped, and the
-  answer starts in a fresh frame.</li>
+<li>The device takes <code>LinkSetup</code> only with the token of the last hello, and only when the
+  <a aria-describedby="vz-card-term-generation-980fcb" class="vz-ref vz-term" data-vz-card="vz-card-term-generation-980fcb" href="/glossary/#term-generation">generations</a> matched.</li>
+<li>On a hello, the device starts a new session in its transmit <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a>. It drops a half-sent message, and the
+  answer starts in a fresh <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a>.</li>
 </ul>
 <p>The host never resets the device's USB to get the same effect. A reset is slow, makes the device enumerate again,
 and cuts off other programs that use it.</p>
 <h2 id="the-hello">The hello<a class="headerlink" href="#the-hello" title="Permanent link">&para;</a></h2>
-<p>Everything after the hello can change between versions, since it is written with shrink_wrap and packed by the
-framer. A break in one of those layers would make the version exchange itself unreadable. The hello is therefore
+<p>Everything after the hello can change between versions, since <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">shrink_wrap</a> writes it and the
+<a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a> packs it. A break in one of those layers would make the version exchange itself unreadable. The hello is therefore
 plain bytes at fixed positions that never change, read before anything else.</p>
-<p>The example builds the host's hello with its setup token:</p>
+<p>The example builds the host's hello with its <a aria-describedby="vz-card-term-setup-token-1f3c46" class="vz-ref vz-term" data-vz-card="vz-card-term-setup-token-1f3c46" href="/glossary/#term-setup-token">setup token</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Hello</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">Role</span><span class="p">::</span><span class="nc">Host</span><span class="p">,</span><span class="w"> </span><span class="n">ww_client_server</span><span class="p">::</span><span class="no">GENERATION</span><span class="p">,</span><span class="w"> </span><span class="no">TOKEN</span><span class="p">);</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">payload</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">host</span><span class="p">.</span><span class="nf">to_bytes</span><span class="p">();</span>
 </span></code></pre></div>
-<p>Its 16 bytes, and its frame on each medium:</p>
+<p>Its 16 bytes, and its <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a> on each <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a>:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>host hello, 16 bytes: 57 57 48 04 01 01 01 02 88 77 66 55 44 33 22 11
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>  57 57        magic WW
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>  48           role H, host
@@ -14520,11 +14521,11 @@ plain bytes at fixed positions that never change, read before anything else.</p>
 </tbody>
 </table>
 <p>A <a aria-describedby="vz-card-term-generation-980fcb" class="vz-ref vz-term" data-vz-card="vz-card-term-generation-980fcb" href="/glossary/#term-generation">generation</a> counts the breaks of one layer's bytes. An addition leaves it alone; additions are negotiated in
-<code>DeviceInfo</code> and <code>LinkSetup</code>. Each generation is the line of its crate's wire version, <code>w1.0</code> for generation 1, read
+<code>DeviceInfo</code> and <code>LinkSetup</code>. Each generation is the line of its crate's <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a>, <code>w1.0</code> for generation 1, read
 from the crate's <code>Cargo.toml</code> at compile time. A later layer gets a byte appended, and a reader takes the four it
 knows.</p>
-<p>The frame around the 16 bytes is frozen too. On USB and <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> it is the head <code>30 48 10</code> that the framer writes for a
-16 byte hello; on UDP a <abbr title="cyclic redundancy check">CRC</abbr>-32 follows; on WebSocket the kind byte <code>04</code> comes first. Both sides write and read this
+<p>The frame around the 16 bytes is frozen too. On USB and <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> it is the <a aria-describedby="vz-card-term-message-head-c67ae1" class="vz-ref vz-term" data-vz-card="vz-card-term-message-head-c67ae1" href="/glossary/#term-message-head">message head</a> <code>30 48 10</code> that the framer
+writes for a 16 byte hello. On UDP a <abbr title="cyclic redundancy check">CRC</abbr>-32 follows, and on WebSocket the kind byte <code>04</code> comes first. Both sides write and read this
 frame outside the framer, so a peer with a framer of another generation still reads the hello.</p>
 <p>A host that reads the hello of a device with a newer framer says what differs:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">found</span><span class="w"> </span><span class="o">=</span>
@@ -14540,22 +14541,23 @@ frame outside the framer, so a peer with a framer of another generation still re
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>framer generation differs: ours 1, the device&#39;s 2
 </span></code></pre></div>
-<p>The client returns this as <a aria-describedby="vz-card-item-wire-weaver-client-error-incompatiblegenera-f1fc99" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-incompatiblegenera-f1fc99" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/error.rs#L76-L81"><code>wire_weaver_client::Error::IncompatibleGeneration</code></a>, with advice for the host: a device in the field is
+<p>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> returns this as <a aria-describedby="vz-card-item-wire-weaver-client-error-incompatiblegenera-f1fc99" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-incompatiblegenera-f1fc99" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/error.rs#L76-L81"><code>wire_weaver_client::Error::IncompatibleGeneration</code></a>, with advice for the host: a device in the field is
 stuck with its firmware, a host can be updated. A <code>Hello</code> or <code>DeviceInfo</code> the host can't read at all is
-<a aria-describedby="vz-card-item-wire-weaver-client-error-unknownpeerformat--e6b0be" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-unknownpeerformat--e6b0be" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/error.rs#L89-L89"><code>wire_weaver_client::Error::UnknownPeerFormat</code></a>, with its bytes. A device built before the hello existed gives
-<a aria-describedby="vz-card-item-wire-weaver-client-error-incompatiblelinkve-ae719f" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-incompatiblelinkve-ae719f" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/error.rs#L56-L56"><code>wire_weaver_client::Error::IncompatibleLinkVersion</code></a>.</p>
+<a aria-describedby="vz-card-item-wire-weaver-client-error-unknownpeerformat--e6b0be" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-unknownpeerformat--e6b0be" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/error.rs#L89-L89"><code>wire_weaver_client::Error::UnknownPeerFormat</code></a>, with its bytes. A device built before the hello existed gives
+<a aria-describedby="vz-card-item-wire-weaver-client-error-incompatiblelinkve-ae719f" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-incompatiblelinkve-ae719f" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/error.rs#L56-L56"><code>wire_weaver_client::Error::IncompatibleLinkVersion</code></a>.</p>
 <h2 id="how-the-host-runs-a-session">How the host runs a session<a class="headerlink" href="#how-the-host-runs-a-session" title="Permanent link">&para;</a></h2>
-<p>The host's client runs each session as two tasks, one per direction. The sending task drives link setup, decides when
-to send a frame, and sends pings. The receiving task decodes messages, checks the versions, hands replies and stream
-items to whoever waits for them, and notices a silent device.</p>
-<p>The split avoids a deadlock. A device usually reads a packet, answers it, and only then reads again. A host that waits
-for a write to finish while it doesn't read would block the device, which can't finish its answer, and the device
-would block the host's write. With a task that always reads, the device always gets its answer out, so the host's
+<p>The host's <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> runs each session as two tasks, one per direction. The sending task drives link setup, decides
+when to send a <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a>, and sends pings. The receiving task decodes messages and checks the versions. It hands
+replies and <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> items to whoever waits for them, and notices a silent device.</p>
+<p>The split avoids a deadlock. A device usually reads a packet, answers it, and only then reads again. Suppose a host waits for a
+write to finish while it doesn't read. It blocks the device, which can't finish its answer, and the device in turn
+blocks the host's write.</p>
+<p>With a task that always reads, the device always gets its answer out, so the host's
 writes always finish. A slow device only makes the sending task wait, and with it the program's calls.</p>
-<p>Both halves do no input or output themselves: they take messages and the time, and return what to send. The same
-protocol code therefore runs over USB, UDP and the simulated transports of the tests.</p>
+<p>Both halves do no <abbr title="input and output">IO</abbr> themselves: they take messages and the time, and return what to send. The same protocol code
+therefore runs over USB, UDP and the simulated <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transports</a> of the tests.</p>
 <h2 id="how-the-device-runs-a-session">How the device runs a session<a class="headerlink" href="#how-the-device-runs-a-session" title="Permanent link">&para;</a></h2>
-<p>The device side is <code>ww_device</code>'s <code>Server</code>. It answers the hello, checks the host's <code>LinkSetup</code>, packs replies and
+<p>The device side is <code>ww_device</code>'s <code>Server</code>, the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> loop. It answers the hello, checks the host's <code>LinkSetup</code>, packs replies and
 sends pings. Its loop stays in your code, so the firmware can wait for other things next to the link. The
 thermometer of the Basic chapters serves its API this way:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// Serves `thermometer` on `server` until `stop` resolves: the one event loop of the simulated device, the firmware</span>
@@ -14585,16 +14587,16 @@ thermometer of the Basic chapters serves its API this way:</p>
 </span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>wait_until</code> only waits: for a message, for the server's next deadline, or for the time given. It can be cancelled
-without losing a message. <code>handle</code> then runs to completion: link setup, your handlers, the replies. A hello while the
+without losing a message. <code>handle</code> then runs to completion: link setup, your <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a>, the replies. A hello while the
 link is up means the host program started again without disconnecting: the old session ends and a new one starts.</p>
 <p>A firmware without an async runtime uses <code>ww_device::blocking::Server</code> instead. Received packets go in with
 <code>on_packet</code>, from a USB interrupt for example, and <code>poll(now)</code> moves time on.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../framer/">The framer</a> explains the frames the link messages travel in.</li>
+<li><a href="../framer/">The framer</a> explains the <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frames</a> the link messages travel in.</li>
 <li><a href="../follow_reboot/">Following a reboot</a> keeps a host connected while the device starts again.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-link-session-73b3fb" role="tooltip"><strong>link session</strong>: One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout.</div><div class="vz-card vz-card-term" id="vz-card-term-setup-token-1f3c46" role="tooltip"><strong>setup token</strong>: A random, non-zero 64 bit number a host picks per connection and the device echoes in link setup, so that nothing left of a previous session is taken for the new one.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-incompatiblegenera-f1fc99" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/error.rs#L76-L81">variant wire_weaver_client::Error::IncompatibleGeneration</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">IncompatibleGeneration</span><span class="w"> </span><span class="p">{</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-link-session-73b3fb" role="tooltip"><strong>link session</strong>: One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-setup-token-1f3c46" role="tooltip"><strong>setup token</strong>: A random, non-zero 64 bit number a host picks per connection and the device echoes in link setup, so that nothing left of a previous session is taken for the new one.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-message-head-c67ae1" role="tooltip"><strong>message head</strong>: The bytes the framer writes before each message, or each piece of a split one: whether the piece is whole or split, the user kind and the length.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-incompatiblegenera-f1fc99" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/error.rs#L76-L81">variant wire_weaver_client::Error::IncompatibleGeneration</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">IncompatibleGeneration</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sd">/// `framer`, `link`, `shrink_wrap` or `API model`</span>
 <span class="w">    </span><span class="n">layer</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">&#39;</span><span class="nb">static</span><span class="w"> </span><span class="kt">str</span><span class="p">,</span>
 <span class="w">    </span><span class="n">device</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span>
@@ -14602,10 +14604,10 @@ link is up means the host program started again without disconnecting: the old s
 <span class="p">},</span>
 </code></pre></div></div><div class="vz-card-doc"><p>The device's hello (EVO-23) names another generation of a foundation layer: link setup stops there, neither
 side can read the other's messages after it. The device in the field is stuck and the host is not, so the
-advice is always about the host.</p></div><div class="vz-card-where">wire_weaver_client/src/error.rs:76</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/error.rs#L76-L81">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-unknownpeerformat--e6b0be" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/error.rs#L89-L89">variant wire_weaver_client::Error::UnknownPeerFormat</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">UnknownPeerFormat</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">kind</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">},</span>
+advice is always about the host.</p></div><div class="vz-card-where">wire_weaver_client/src/error.rs:76</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/error.rs#L76-L81">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-unknownpeerformat--e6b0be" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/error.rs#L89-L89">variant wire_weaver_client::Error::UnknownPeerFormat</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">UnknownPeerFormat</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">kind</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">},</span>
 </code></pre></div></div><div class="vz-card-doc"><p>The device answered link setup with bytes this host can't read as a hello or <code>DeviceInfo</code>: firmware of a
-WireWeaver this host doesn't know, or not WireWeaver at all.</p></div><div class="vz-card-where">wire_weaver_client/src/error.rs:89</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/error.rs#L89-L89">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-incompatiblelinkve-ae719f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/error.rs#L56-L56">variant wire_weaver_client::Error::IncompatibleLinkVersion</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">IncompatibleLinkVersion</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">device</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span><span class="w"> </span><span class="n">host</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">},</span>
-</code></pre></div></div><div class="vz-card-where">wire_weaver_client/src/error.rs:56</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/error.rs#L56-L56">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/error.rs">File on GitHub</a></div></div></div>
+WireWeaver this host doesn't know, or not WireWeaver at all.</p></div><div class="vz-card-where">wire_weaver_client/src/error.rs:89</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/error.rs#L89-L89">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-incompatiblelinkve-ae719f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/error.rs#L56-L56">variant wire_weaver_client::Error::IncompatibleLinkVersion</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">IncompatibleLinkVersion</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">device</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span><span class="w"> </span><span class="n">host</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">},</span>
+</code></pre></div></div><div class="vz-card-where">wire_weaver_client/src/error.rs:56</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/error.rs#L56-L56">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
 
 
 
@@ -14698,7 +14700,7 @@ WireWeaver this host doesn't know, or not WireWeaver at all.</p></div><div class
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

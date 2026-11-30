@@ -7127,7 +7127,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12476,7 +12476,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14376,15 +14376,15 @@
 
 <h1 id="watching-a-value">Watching a value<a class="headerlink" href="#watching-a-value" title="Permanent link">&para;</a></h1>
 <p>The thermometer's gain changes in two ways. A host writes it, and the device lowers it by itself when its amplifier
-clips. A host that wants to know the gain at all times could read it again and again, but most reads would return
-the same value, and a change between two reads would show up late. Instead, the host can <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> the gain: it
-asks once, and the device sends an update whenever the gain changes. This chapter observes the gain from Rust, from
+clips. A host that wants to know the gain at all times could read it again and again. Most reads would return
+the same value, though, and a change between two reads would show up late.</p>
+<p>Instead, the host can <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> the gain: it asks once, and the device sends an update whenever the gain changes. This chapter observes the gain from Rust, from
 the command line and from Python, and shows what the device does to send the updates.</p>
-<p>Start the simulated device in a terminal of its own, and leave it running while you read:</p>
+<p>Start the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> in a terminal of its own, and leave it running while you read:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>thermometer<span class="w"> </span>--example<span class="w"> </span>thermometer_sim
 </span></code></pre></div>
 <h2 id="marking-a-property-observable">Marking a property observable<a class="headerlink" href="#marking-a-property-observable" title="Permanent link">&para;</a></h2>
-<p>A host can observe only a property that the API marks with <code>+observe</code> after its access. The thermometer's root
+<p>A host can <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> only a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> that the API marks with <code>+observe</code> after its access. The thermometer's root
 trait, shown in <a href="../properties/#declaring-a-property">Properties</a>, declares the gain this way:
 <code>property!(rw+observe gain: Fixed&lt;Ratio, One, u8, Range&lt;1, 16&gt;&gt;)</code>. <code>mode</code> has no <code>+observe</code>, so a host can read it
 but not observe it.</p>
@@ -14394,7 +14394,7 @@ observed property, and the generated code that sends updates exists only for mar
 <p>A write from a host needs nothing from the device's code. After <code>set_gain</code> returns <code>SetResult::Set</code>, the generated
 code marks the gain as changed, and the update goes out by itself.</p>
 <p>A change the device makes by itself needs one call. The thermometer lowers its gain when a reading clips, and then
-calls <code>mark_changed_gain()</code>, which <code>ww_codegen!</code> generates for every observable property:</p>
+calls <code>mark_changed_gain()</code>, which <code>ww_codegen!</code> generates for every observable <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// Reads `input`, lowers the gain on an overload, and keeps the sample as the input&#39;s last.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">sample</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">input</span><span class="p">:</span><span class="w"> </span><span class="nc">Input</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Sample</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">reading</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">board</span><span class="p">.</span><span class="nf">read</span><span class="p">(</span><span class="n">input</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">gain</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">now</span><span class="p">);</span>
@@ -14405,14 +14405,14 @@ calls <code>mark_changed_gain()</code>, which <code>ww_codegen!</code> generates
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_gain</span><span class="p">();</span>
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="p">}</span>
 </span></code></pre></div>
-<p>The device keeps what hosts observe in an <code>ObserveState</code>: which properties, in which mode, and when each is due. The
-generated code reaches it through one more handler:</p>
+<p>The device keeps what hosts <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> in an <code>ObserveState</code>: which properties, in which mode, and when each is due. The
+generated code reaches it through one more <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">observe_state</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">api_impl</span><span class="p">::</span><span class="nc">ObserveState</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">observe</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Updates go out from the device's event loop. Each time the thermometer wakes up for its own work, it calls
-<code>poll_properties</code>, which reads every property that is due through its read handler and sends the values:</p>
+<p>Updates go out from the device's <a aria-describedby="vz-card-term-event-loop-068271" class="vz-ref vz-term" data-vz-card="vz-card-term-event-loop-068271" href="/glossary/#term-event-loop">event loop</a>. Each time the thermometer wakes up for its own work, it calls
+<code>poll_properties</code>. That function reads every property that is due through its read handler, and sends the values:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">poll_buf</span><span class="p">;</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="p">.</span><span class="nf">poll_properties</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="p">(),</span><span class="w"> </span><span class="n">now</span><span class="p">.</span><span class="nf">as_micros</span><span class="p">(),</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">)</span>
@@ -14420,11 +14420,11 @@ generated code reaches it through one more handler:</p>
 </span></code></pre></div>
 <p><code>now</code> is the device's time, so <code>poll_properties</code> knows which modes are due. The loop also asks the <code>ObserveState</code>
 when the next update is due, and wakes up then. <a href="../../advanced/observe_device/#waking-only-when-something-is-due">The thermometer's loop</a> is one
-function, <code>serve</code>, in <a aria-describedby="vz-card-file-examples-thermometer-device-src-lib-rs-14b74a" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-device-src-lib-rs-14b74a" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer_device/src/lib.rs"><code>examples/thermometer_device/src/lib.rs</code></a>.</p>
+function, <code>serve</code>, in <a aria-describedby="vz-card-file-examples-thermometer-device-src-lib-rs-14b74a" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-device-src-lib-rs-14b74a" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer_device/src/lib.rs"><code>examples/thermometer_device/src/lib.rs</code></a>.</p>
 <h2 id="watching-from-rust">Watching from Rust<a class="headerlink" href="#watching-from-rust" title="Permanent link">&para;</a></h2>
-<p>The generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> has <code>observe_NAME(mode)</code> for every observable property. <code>subscribe()</code> sends the request to
+<p>The generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> has <code>observe_NAME(mode)</code> for every observable <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>. <code>subscribe()</code> sends the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> to
 the device and returns an <a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observer</a>, whose <code>recv()</code> waits for the next update. The program
-<a aria-describedby="vz-card-file-examples-thermometer-examples-observe-rs-dcca39" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-examples-observe-rs-dcca39" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer/examples/observe.rs"><code>examples/thermometer/examples/observe.rs</code></a> observes the gain and then changes it twice:</p>
+<a aria-describedby="vz-card-file-examples-thermometer-examples-observe-rs-dcca39" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-examples-observe-rs-dcca39" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer/examples/observe.rs"><code>examples/thermometer/examples/observe.rs</code></a> <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> the gain and then changes it twice:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// every change, as soon as it happens; the first update is the value now</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;{:.1} s  host observes gain&quot;</span><span class="p">,</span><span class="w"> </span><span class="nf">at</span><span class="p">())</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">gain</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span>
@@ -14450,7 +14450,7 @@ arrives right away with the value the gain has now, so the host has a value to s
 </span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="kd">let</span><span class="w"> </span><span class="n">update</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gain</span><span class="p">.</span><span class="nf">recv</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;{:.1} s  update: gain {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="nf">at</span><span class="p">(),</span><span class="w"> </span><span class="n">update</span><span class="p">.</span><span class="n">value</span><span class="p">.</span><span class="nf">get</span><span class="p">())</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p>Run it in a second terminal, while the simulated device runs in the first:</p>
+<p>Run it in a second terminal, while the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> runs in the first:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>thermometer<span class="w"> </span>--example<span class="w"> </span>thermometer_observe
 </span></code></pre></div>
 <p>It prints a line per step, with the seconds since the program started:</p>
@@ -14508,7 +14508,7 @@ per change, the last one caused by the device itself.</p>
 </figure>
 
 <h2 id="modes">Modes<a class="headerlink" href="#modes" title="Permanent link">&para;</a></h2>
-<p>The mode says when the device sends an update. Each observed property has a mode of its own.</p>
+<p>The mode says when the device sends an update. Each <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> has a mode of its own.</p>
 <table>
 <thead>
 <tr>
@@ -14535,19 +14535,19 @@ per change, the last one caused by the device itself.</p>
 </tr>
 </tbody>
 </table>
-<p><code>min</code> keeps a value that changes often from flooding the link: with <code>on_change(Duration::from_millis(100))</code>, the host
-gets at most ten updates per second, the last one always carrying the newest value. Every mode sends the value once
-right after the request. The device has a budget of bytes per second for all updates, and it can raise a period that
-is too short; <a href="../../advanced/observe_budget/">Observing in depth</a> covers both.</p>
+<p><code>min</code> keeps a value that changes often from flooding the link. With <code>on_change(Duration::from_millis(100))</code>, the
+host gets at most ten updates per second, and the last one always carries the newest value. Every mode sends the
+value once right after the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>. The device has a budget of bytes per second for all updates, and it can raise
+a period that is too short. <a href="../../advanced/observe_budget/">Observing in depth</a> covers both.</p>
 <h2 id="from-the-command-line">From the command line<a class="headerlink" href="#from-the-command-line" title="Permanent link">&para;</a></h2>
-<p><code>ww observe</code> watches every observable property of a level, on every change, until you press Ctrl+C. An empty path
+<p><code>ww observe</code> watches every observable <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> of a level, on every change, until you press Ctrl+C. An empty path
 is the API's root, the level of the gain:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>ww<span class="w"> </span>--websocket<span class="w"> </span>ws://127.0.0.1:8080/ww<span class="w"> </span>observe
 </span></code></pre></div>
-<p>It prints one line per update, with the values the update carries, the updates per second and the bytes per second
-they cost on the link. <code>--rate MS</code> asks for periodic updates instead.</p>
+<p>It prints one line per update with the values that the update carries. The line also shows the updates per second
+and the bytes per second they cost on the link. <code>--rate MS</code> asks for periodic updates instead.</p>
 <h2 id="from-python">From Python<a class="headerlink" href="#from-python" title="Permanent link">&para;</a></h2>
-<p>The Python module observes a level of the API, here its root, <code>dev.api</code>. A dictionary names the properties and their
+<p>The Python module <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> a level of the API, here its root, <code>dev.api</code>. A dictionary names the <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> and their
 modes, and <code>None</code> asks for every change:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># dev.api is the API&#39;s root level, the level gain is on</span>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;observable:&quot;</span><span class="p">,</span> <span class="n">dev</span><span class="o">.</span><span class="n">api</span><span class="o">.</span><span class="n">observable_properties</span><span class="p">())</span>
@@ -14561,7 +14561,7 @@ modes, and <code>None</code> asks for every change:</p>
 </span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;update:&quot;</span><span class="p">,</span> <span class="n">obs</span><span class="o">.</span><span class="n">recv</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)[</span><span class="s2">&quot;values&quot;</span><span class="p">])</span>
 </span></code></pre></div>
 <p><code>recv()</code> returns the next update as a dictionary. Its <code>"values"</code> hold the properties the update carries, by name.
-The whole script is <a aria-describedby="vz-card-file-examples-thermometer-py-observe-py-1663c1" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-py-observe-py-1663c1" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer_py/observe.py"><code>examples/thermometer_py/observe.py</code></a>. With the simulated device running, it prints:</p>
+The whole script is <a aria-describedby="vz-card-file-examples-thermometer-py-observe-py-1663c1" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-py-observe-py-1663c1" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer_py/observe.py"><code>examples/thermometer_py/observe.py</code></a>. With the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> running, it prints:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>$ python observe.py
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>observable: {&#39;gain&#39;: &#39;Fixed&lt;Ratio, One, u8, Range&lt;1, 16&gt;&gt;&#39;}
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>update: {&#39;gain&#39;: Quantity(4 u8)}
@@ -14571,11 +14571,11 @@ The whole script is <a aria-describedby="vz-card-file-examples-thermometer-py-ob
 <p>The gain is a <code>Quantity</code> without a unit, stored as a <code>u8</code>.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../streams/">Streams and sinks</a> sends every reading to the host, not only the latest value of a property.</li>
-<li><a href="../../advanced/observe_levels/">Observing in depth</a> covers budgets, observing a whole level in one request, and every sample
-  of a value that changes faster than the link can carry.</li>
+<li><a href="../streams/">Streams and sinks</a> sends every reading to the host, not only the latest value of a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>.</li>
+<li><a href="../../advanced/observe_levels/">Observing in depth</a> covers budgets and <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a> a whole level in one
+  <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>. It also shows how to get every sample of a value that changes faster than the link carries.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-device-src-lib-rs-14b74a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer_device/src/lib.rs">examples/thermometer_device/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The thermometer example device ([thermometer_api]): the server, its handlers and its event loop, written once.</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-event-loop-068271" role="tooltip"><strong>event loop</strong>: The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: <code>run()</code> of a device's server or the firmware's own loop, or the client's tasks on a host.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-device-src-lib-rs-14b74a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer_device/src/lib.rs">examples/thermometer_device/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The thermometer example device ([thermometer_api]): the server, its handlers and its event loop, written once.</span>
 <span class="sd">//!</span>
 <span class="sd">//! The same code runs in three places. A simulated device on a PC serves it over WebSocket or UDP with</span>
 <span class="sd">//! [SimBoard]; the firmware of each board serves it over USB with the board&#39;s own [Board]; tests serve it in</span>
@@ -14590,7 +14590,7 @@ The whole script is <a aria-describedby="vz-card-file-examples-thermometer-py-ob
 <span class="sd">//!   (examples/thermometer) (examples_mcu/...)</span>
 <span class="sd">//! ```</span>
 <span class="cp">#![cfg_attr(not(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), no_std)]</span>
-</code></pre></div></div><div class="vz-card-more">458 more lines in the source</div><div class="vz-card-where">examples/thermometer_device/src/lib.rs:1-474</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer_device/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-examples-observe-rs-dcca39" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer/examples/observe.rs">examples/thermometer/examples/observe.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Watches the thermometer&#39;s gain: the host observes it once, then the device sends each change, the host&#39;s own</span>
+</code></pre></div></div><div class="vz-card-more">458 more lines in the source</div><div class="vz-card-where">examples/thermometer_device/src/lib.rs:1-474</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer_device/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-examples-observe-rs-dcca39" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer/examples/observe.rs">examples/thermometer/examples/observe.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Watches the thermometer&#39;s gain: the host observes it once, then the device sends each change, the host&#39;s own</span>
 <span class="sd">//! write and the device lowering the gain after its amplifier clipped.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p thermometer --example thermometer_observe` against `thermometer_sim` on this PC, or</span>
@@ -14606,7 +14606,7 @@ The whole script is <a aria-describedby="vz-card-file-examples-thermometer-py-ob
 <span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::</span><span class="n">observe</span><span class="p">::</span><span class="n">on_change</span><span class="p">;</span>
 
 <span class="cp">#[tokio::main]</span>
-</code></pre></div></div><div class="vz-card-more">44 more lines in the source</div><div class="vz-card-where">examples/thermometer/examples/observe.rs:1-60</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer/examples/observe.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-mode-469a50" role="tooltip"><strong>observe mode</strong>: When a device sends an observed property: on every change, periodically, or on a change and at least once per period.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-py-observe-py-1663c1" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer_py/observe.py">examples/thermometer_py/observe.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Watches the thermometer&#39;s gain from Python: one update for each change, the script&#39;s own write and the</span>
+</code></pre></div></div><div class="vz-card-more">44 more lines in the source</div><div class="vz-card-where">examples/thermometer/examples/observe.rs:1-60</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer/examples/observe.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-mode-469a50" role="tooltip"><strong>observe mode</strong>: When a device sends an observed property: on every change, periodically, or on a change and at least once per period.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-py-observe-py-1663c1" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer_py/observe.py">examples/thermometer_py/observe.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;Watches the thermometer&#39;s gain from Python: one update for each change, the script&#39;s own write and the</span>
 <span class="sd">device lowering the gain after its amplifier clipped.</span>
 
 <span class="sd">Run the simulated device first (`cargo run -p thermometer --example thermometer_sim`), then</span>
@@ -14622,7 +14622,7 @@ The whole script is <a aria-describedby="vz-card-file-examples-thermometer-py-ob
     <span class="n">dev</span> <span class="o">=</span> <span class="n">ww</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">websocket_url</span><span class="o">=</span><span class="n">url</span><span class="p">)</span>
 
     <span class="c1"># --8&lt;-- [start:observe]</span>
-</code></pre></div></div><div class="vz-card-more">17 more lines in the source</div><div class="vz-card-where">examples/thermometer_py/observe.py:1-33</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer_py/observe.py">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">17 more lines in the source</div><div class="vz-card-where">examples/thermometer_py/observe.py:1-33</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer_py/observe.py">File on GitHub</a></div></div></div>
 
 
 
@@ -14715,7 +14715,7 @@ The whole script is <a aria-describedby="vz-card-file-examples-thermometer-py-ob
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

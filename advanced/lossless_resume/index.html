@@ -7109,7 +7109,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12470,7 +12470,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14408,13 +14408,13 @@
 
 
 <h1 id="resuming-a-stream">Resuming a stream<a class="headerlink" href="#resuming-a-stream" title="Permanent link">&para;</a></h1>
-<p>A host stops listening for many reasons: the program restarts, the laptop sleeps, the cable is pulled. A reliable
-stream's device keeps recording into its store meanwhile. Resuming opens the stream again from a saved <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a>,
+<p>A host stops listening for many reasons: the program restarts, the laptop sleeps, the cable is pulled. A
+<a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a>'s device keeps recording into its store meanwhile. Resuming opens the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> again from a saved <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a>,
 and the device sends what it kept since. This page closes the recording after its first block, records more, and
 resumes.</p>
 <h2 id="saving-the-cursor-and-closing">Saving the cursor and closing<a class="headerlink" href="#saving-the-cursor-and-closing" title="Permanent link">&para;</a></h2>
-<p><a aria-describedby="vz-card-file-examples-capture-examples-resume-rs-438b8d" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-examples-resume-rs-438b8d" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/examples/resume.rs"><code>examples/capture/examples/resume.rs</code></a> opens the recording with explicit acknowledgements, receives the first block
-of a burst and saves the cursor:</p>
+<p><a aria-describedby="vz-card-file-examples-capture-examples-resume-rs-438b8d" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-examples-resume-rs-438b8d" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture/examples/resume.rs"><code>examples/capture/examples/resume.rs</code></a> opens the recording with explicit acknowledgements, receives the first block
+of a burst and saves the <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">samples</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">samples</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="p">.</span><span class="nf">ack_mode</span><span class="p">(</span><span class="nc">AckMode</span><span class="p">::</span><span class="nc">Explicit</span><span class="p">)</span>
@@ -14436,8 +14436,8 @@ of a burst and saves the cursor:</p>
 <p>After <code>close()</code> nobody listens. The analyzer goes on recording into the same session, and its store keeps every
 block the host hasn't acknowledged.</p>
 <h2 id="resuming">Resuming<a class="headerlink" href="#resuming" title="Permanent link">&para;</a></h2>
-<p>Each counted or reliable stream gets a <code>&lt;name&gt;_resume(cursor)</code> call besides its open call. It continues the session
-with the arguments the stream was opened with on the device, so it takes no arguments and returns no answer:</p>
+<p>Each counted or <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> gets a <code>&lt;name&gt;_resume(cursor)</code> call besides its open call. It continues the session
+with the arguments the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> was opened with on the device, so it takes no arguments and returns no answer:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// nobody listens now: the device keeps these blocks in its store</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">device</span><span class="p">.</span><span class="nf">record</span><span class="p">(</span><span class="nc">Fixed</span><span class="p">::</span><span class="nf">try_new</span><span class="p">(</span><span class="mi">192</span><span class="p">)</span><span class="o">?</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">samples_resume</span><span class="p">(</span><span class="n">saved</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
@@ -14474,39 +14474,41 @@ with the arguments the stream was opened with on the device, so it takes no argu
 </span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>block at 128: 64 samples, Backfill
 </span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>backfill done
 </span></code></pre></div>
-<p><code>StreamEvent::Resumed</code> comes first and says where the stream goes on. Its <code>ended</code> field is <code>None</code> here. When the
-device has started another session since, because the stream was opened again or the store was lost, <code>ended</code> names
-the cursor's old session and positions start over in the new one.</p>
+<p><code>StreamEvent::Resumed</code> comes first and says where the stream goes on. Its <code>ended</code> field is <code>None</code> here. The device
+may have started another session since, because the stream was opened again or the store was lost. Then <code>ended</code> names
+the <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a>'s old session, and positions start over in the new one.</p>
 <h2 id="the-newest-data-first">The newest data first<a class="headerlink" href="#the-newest-data-first" title="Permanent link">&para;</a></h2>
-<p>The blocks don't arrive in order of position. A resumed reliable stream has two runs, each delivered in order:</p>
+<p>The blocks don't arrive in order of position. A resumed <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> has two runs, each delivered in order:</p>
 <ul>
-<li>the <strong>live run</strong> starts at the newest item the device has, and goes on with everything new;</li>
-<li>the <a aria-describedby="vz-card-term-backfill-424122" class="vz-ref vz-term" data-vz-card="vz-card-term-backfill-424122" href="/glossary/#term-backfill">backfill</a> run goes from the cursor up to where the live run started.</li>
+<li>the <a aria-describedby="vz-card-term-live-run-5867ed" class="vz-ref vz-term" data-vz-card="vz-card-term-live-run-5867ed" href="/glossary/#term-live-run">live run</a> starts at the newest item the device has, and goes on with everything new;</li>
+<li>the <a aria-describedby="vz-card-term-backfill-424122" class="vz-ref vz-term" data-vz-card="vz-card-term-backfill-424122" href="/glossary/#term-backfill">backfill</a> run goes from the <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a> up to where the live run started.</li>
 </ul>
-<p>The device sends live items first, and backfill items with what the link has left. A data logger with six hours on
-its <abbr title="Secure Digital card">SD</abbr> card shows its current readings on a dashboard as soon as the laptop connects, while the backlog arrives
-beside them. In the output, the block at 192 is the live run's first; the blocks at 64 and 128 are the backfill.
+<p>The device sends live items first, and backfill items with what the link has left. Take a data logger with six
+hours on its <abbr title="Secure Digital card">SD</abbr> card. It shows its current readings on a dashboard as soon as the laptop connects, while the backlog
+arrives beside them. In the output, the block at 192 is the live run's first; the blocks at 64 and 128 are the backfill.
 When the backfill reaches the live run, <code>StreamEvent::BackfillDone</code> says so, and the two runs are one again.</p>
-<p>Each item's <code>run</code> says which run it is in. A dashboard reads only <code>Run::Live</code>; a recorder takes both and writes each
+<p>Each item's <code>run</code> says which run it is in. A dashboard reads only <code>Run::Live</code>; a <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> takes both and writes each
 block at its position. <code>split()</code> gives a handle per run, when the two are read by different tasks.</p>
-<p>A counted stream resumes too. It keeps nothing, so a resume brings no backfill: its first item reports what the host
-missed as a gap, as in the run on <a href="../lossless_positions/#a-run-with-two-gaps">Positions, gaps and cursors</a>.</p>
+<p>A <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> resumes too. It keeps nothing, so a resume brings no backfill. Its first item reports what the host
+missed as a <a aria-describedby="vz-card-term-gap-d5ef7d" class="vz-ref vz-term" data-vz-card="vz-card-term-gap-d5ef7d" href="/glossary/#term-gap">gap</a>, as in the run on <a href="../lossless_positions/#a-run-with-two-gaps">Positions, gaps and cursors</a>.</p>
 <h2 id="when-the-cursor-is-too-old">When the cursor is too old<a class="headerlink" href="#when-the-cursor-is-too-old" title="Permanent link">&para;</a></h2>
-<p>A store holds only so much. When the cursor points before the oldest item the store still has, the backfill starts
-at the oldest one, and the units before it come as a gap of cause <code>Store</code>. A recorder that saw such a gap knows
-exactly which part of its recording the device could no longer give.</p>
+<p>A store holds only so much. The <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a> may point before the oldest item the store still has. Then the
+<a aria-describedby="vz-card-term-backfill-424122" class="vz-ref vz-term" data-vz-card="vz-card-term-backfill-424122" href="/glossary/#term-backfill">backfill</a> starts at the oldest one, and the units before it come as a <a aria-describedby="vz-card-term-gap-d5ef7d" class="vz-ref vz-term" data-vz-card="vz-card-term-gap-d5ef7d" href="/glossary/#term-gap">gap</a> of cause <code>Store</code>. A <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> that
+saw such a gap knows exactly which part of its recording the device could no longer give.</p>
 <h2 id="across-a-reconnect">Across a reconnect<a class="headerlink" href="#across-a-reconnect" title="Permanent link">&para;</a></h2>
-<p>A program that keeps running while its connection drops doesn't need to save the cursor itself.
-<code>disconnect().keep_streams()</code> keeps the stream handles open: they see <code>StreamEvent::Disconnected</code>, not the end.
+<p>A program that keeps running while its <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> drops doesn't need to save the <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a> itself.
+<code>disconnect().keep_streams()</code> keeps the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> handles open: they see <code>StreamEvent::Disconnected</code>, not the end.
 <code>Commander::resume_streams()</code> on the next connection resumes each from its cursor, and the same handle goes on with
 <code>Resumed</code> and whatever the device kept meanwhile.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
+<li><a href="../../examples/motor_demo/">The motor controller</a>, the next page, shows the whole demo that this part's <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a>
+  chapters measured.</li>
 <li><a href="../python_streams/">Python: streams that lose nothing</a> records and resumes the same analyzer from Python.</li>
-<li><a href="../../nomicon/stream_stores/">Stream stores</a> explains what a device keeps for a resume, and
-  <a href="../../nomicon/stream_loss/">where stream data gets lost</a> why a resend is per stream.</li>
+<li><a href="../../nomicon/stream_stores/">Stream stores</a> explains what a device keeps for a resume in its <a aria-describedby="vz-card-term-stream-store-ddaa35" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-store-ddaa35" href="/glossary/#term-stream-store">stream stores</a>.
+  <a href="../../nomicon/stream_loss/">Where stream data gets lost</a> explains why a resend is per <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-examples-resume-rs-438b8d" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/examples/resume.rs">examples/capture/examples/resume.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Closes a recording after its first block and resumes it from the saved cursor: the blocks the device kept in</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-examples-resume-rs-438b8d" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture/examples/resume.rs">examples/capture/examples/resume.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Closes a recording after its first block and resumes it from the saved cursor: the blocks the device kept in</span>
 <span class="sd">//! its store meanwhile arrive, the newest first.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p capture --example capture_resume` against `capture_sim` on this PC, or `-- ws://ADDRESS:8082/ww`</span>
@@ -14522,7 +14524,7 @@ exactly which part of its recording the device could no longer give.</p>
 
 <span class="cp">#[tokio::main]</span>
 <span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">67 more lines in the source</div><div class="vz-card-where">examples/capture/examples/resume.rs:1-83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/examples/resume.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-backfill-424122" role="tooltip"><strong>backfill</strong>: The items a resumed reliable stream sends from its store, from the host's cursor up to where its newest items started; they arrive beside the live ones.</div></div>
+</code></pre></div></div><div class="vz-card-more">67 more lines in the source</div><div class="vz-card-where">examples/capture/examples/resume.rs:1-83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture/examples/resume.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-gap-d5ef7d" role="tooltip"><strong>gap</strong>: A run of positions of a counted or reliable stream that the host did not receive, with its cause: the device, the link, the store or the host.</div><div class="vz-card vz-card-term" id="vz-card-term-backfill-424122" role="tooltip"><strong>backfill</strong>: The items a resumed reliable stream sends from its store, from the host's cursor up to where its newest items started; they arrive beside the live ones.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-live-run-5867ed" role="tooltip"><strong>live run</strong>: The items of a resumed reliable stream from the newest one the device has on; they arrive beside the backfill.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-store-ddaa35" role="tooltip"><strong>stream store</strong>: The storage in which a reliable stream keeps each event until the host acknowledges it: RAM, RAM that survives a soft reset, or a log on an SD card or flash.</div></div>
 
 
 
@@ -14615,7 +14617,7 @@ exactly which part of its recording the device could no longer give.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

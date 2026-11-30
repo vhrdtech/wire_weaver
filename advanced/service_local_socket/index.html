@@ -7098,7 +7098,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12459,7 +12459,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14395,12 +14395,12 @@
 
 
 <h1 id="programs-on-the-same-computer">Programs on the same computer<a class="headerlink" href="#programs-on-the-same-computer" title="Permanent link">&para;</a></h1>
-<p>Most clients of a service on the PC are other programs on the same computer. They reach it on a local socket: a Unix
-domain socket on Linux and macOS, a named pipe on Windows. A local socket tells the server which user runs the
+<p>Most <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> of a service on the PC are other programs on the same computer. They reach it on a <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a>: a Unix
+domain socket on Linux and macOS, a named pipe on Windows. A local socket tells the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> which user runs the
 client, so the service can decide by it (<a href="../service_access/">Who may call</a>). This page shows how the job queue
 listens on one, how it lets in other users, and how it runs on stdio or under systemd.</p>
 <h2 id="a-local-socket">A local socket<a class="headerlink" href="#a-local-socket" title="Permanent link">&para;</a></h2>
-<p><code>LocalSocketIncoming</code> (feature <code>local_socket</code>) accepts programs of the same user. A client connects with
+<p><code>LocalSocketIncoming</code> (feature <code>local_socket</code>) accepts programs of the same user. A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> connects with
 <code>ClientConfig::ipc_path</code>, the same way it reaches a device that another process serves; <a href="../hub_sharing/">the
 hub</a> uses these sockets too.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Serves `queue` to programs of this user on the local socket at `path`.</span>
@@ -14419,14 +14419,14 @@ hub</a> uses these sockets too.</p>
 </span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span>
 </span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>ww_local_socket::listen</code> makes a socket that only its owner can reach, and the listener checks the user of every
-client again when it accepts it. On Unix the peer of a connection is <code>Peer::Unix</code> with the client's user, group and
+<p><code>ww_local_socket::listen</code> makes a socket that only its owner can reach, and the <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a> checks the user of every
+client again when it accepts it. On Unix the <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> of a <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> is <code>Peer::Unix</code> with the client's user, group and
 process id. On Windows the pipe's client is checked the same way, but <code>Peer</code> has no variant for a Windows user yet
-(SRV-71), so handlers see <code>Peer::Unknown</code> there. Any device name reaches the API of this server, and a client that
-asks for the hub's own API is refused.</p>
+(SRV-71), so <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> see <code>Peer::Unknown</code> there. Any device name reaches the API of this <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>, and a client that
+asks for the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>'s own API is refused.</p>
 <h2 id="letting-in-other-users">Letting in other users<a class="headerlink" href="#letting-in-other-users" title="Permanent link">&para;</a></h2>
 <p><code>ww_local_socket::listen_with</code> takes a <code>PeerPolicy</code>. The policy sets the modes of the socket file and of its
-directory (<code>dir_with</code>), and the listener checks it again for every connection it accepts:</p>
+directory (<code>dir_with</code>), and the <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a> checks it again for every <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> it accepts:</p>
 <table>
 <thead>
 <tr>
@@ -14480,14 +14480,14 @@ directory (<code>dir_with</code>), and the listener checks it again for every co
 </span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span>
 </span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The kernel checks group membership, supplementary groups included, when a client opens the socket file. The peer
+<p>The kernel checks group membership, supplementary groups included, when a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> opens the socket file. The <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a>
 credentials carry only the effective group, so the listener can't check it. The socket is bound at 0600 and gets its
 group before its mode is widened, so it is never open to the wrong group. Nothing is world-writable unless the policy
 is <code>Any</code>.</p>
 <p>A client of another user's service checks that service's user: <code>ww_local_socket::connect_to(path, server_uid)</code>, in a
 <code>ClientConfig::stream</code> opener. Windows takes <code>SameUser</code> only (SRV-71).</p>
 <h2 id="a-server-on-stdio">A server on stdio<a class="headerlink" href="#a-server-on-stdio" title="Permanent link">&para;</a></h2>
-<p>A server run as an ssh forced command, or started by its client, serves its stdin and stdout. Its logs then go to
+<p>A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> run as an ssh forced command, or started by its <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, serves its stdin and stdout. Its logs then go to
 stderr:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// Serves `queue` to one client on this process&#39;s stdin and stdout, until the client leaves.</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">serve_stdio</span><span class="p">(</span><span class="n">queue</span><span class="p">:</span><span class="w"> </span><span class="nc">Arc</span><span class="o">&lt;</span><span class="nc">Queue</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -14500,11 +14500,11 @@ stderr:</p>
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span>
 </span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The client starts it with <code>ClientConfig::command("ssh", ["host", "job-queue", "--stdio"])</code>. The peer is <code>Peer::Unix</code>
+<p>The client starts it with <code>ClientConfig::command("ssh", ["host", "job-queue", "--stdio"])</code>. The <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> is <code>Peer::Unix</code>
 with the server's own user, since whoever could start the program is that user. The server ends when its client
 leaves.</p>
 <h2 id="socket-activation">Socket activation<a class="headerlink" href="#socket-activation" title="Permanent link">&para;</a></h2>
-<p>Under systemd, a <code>.socket</code> unit can own the socket and start the service when the first client connects. The service
+<p>Under systemd, a <code>.socket</code> unit can own the socket and start the service when the first <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> connects. The service
 then takes the socket it was passed instead of creating its own. <code>ww_local_socket::inherited</code> returns it. It fails
 with <code>ActivationError::NotActivated</code> when the program was started without one, so the same program also runs by hand:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">/// Serves `queue` on the socket systemd passed as `api`, or on one at `path` when started by hand.</span>
@@ -14548,9 +14548,10 @@ which has no permissions at all) is refused with <code>ActivationError::Loose</c
 and the programs that the service starts don't inherit it.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../service_access/">Who may call</a>: the peer of each listener, and a hook that decides each request.</li>
-<li><a href="../service_udp_calloop/">UDP and other event loops</a>: hosts on the network, and a server on a calloop loop.</li>
+<li><a href="../service_udp_calloop/">UDP and other event loops</a>: hosts on the network, and a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on a calloop loop.</li>
+<li><a href="../service_access/">Who may call</a>: the <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> of each <a aria-describedby="vz-card-term-listener-6be23a" class="vz-ref vz-term" data-vz-card="vz-card-term-listener-6be23a" href="/glossary/#term-listener">listener</a>, and a hook that decides each <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-listener-6be23a" role="tooltip"><strong>listener</strong>: The source of a service's connections on the PC: in process, TCP, a local socket, UDP or byte streams the program hands in; it gives each connection its peer.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div></div>
 
 
 
@@ -14643,7 +14644,7 @@ and the programs that the service starts don't inherit it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

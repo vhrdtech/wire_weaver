@@ -7098,7 +7098,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12459,7 +12459,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14374,7 +14374,7 @@
 
 
 <h1 id="showcase-flags-and-lengths">Showcase: flags and lengths<a class="headerlink" href="#showcase-flags-and-lengths" title="Permanent link">&para;</a></h1>
-<p>This page shows how presence flags, discriminants and lengths take few bits. Read <a href="../showcase/">bits and numbers</a>
+<p>This page shows how presence flags, <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminants</a> and lengths take few bits. Read <a href="../showcase/">bits and numbers</a>
 first.</p>
 <h2 id="a-flag-instead-of-a-tag">A flag instead of a tag<a class="headerlink" href="#a-flag-instead-of-a-tag" title="Permanent link">&para;</a></h2>
 <p><code>Option&lt;T&gt;</code> and <code>Result&lt;T, E&gt;</code> are self-describing. They write one <code>bool</code> and then the payload. For a <code>Result</code>, <code>true</code>
@@ -14388,7 +14388,7 @@ and all of them are packed together:</p>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">wr</span><span class="p">.</span><span class="nf">finish</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="p">[</span><span class="mh">0xC5</span><span class="p">,</span><span class="w"> </span><span class="mh">0xAA</span><span class="p">]);</span>
 </span></code></pre></div>
 <h2 id="the-width-of-a-discriminant">The width of a discriminant<a class="headerlink" href="#the-width-of-a-discriminant" title="Permanent link">&para;</a></h2>
-<p><code>ww_repr = &lt;width&gt;</code> sets how many bits an enum's discriminant takes, see
+<p><code>ww_repr = &lt;width&gt;</code> sets how many bits an enum's <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a> takes, see
 <a href="../derive_reference/#ww_repr-repr-enums-only">the derive reference</a>. Pick the width for the number of variants that
 you will ever need. An enum with three or four variants needs <code>u2</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, derive(Debug, PartialEq), ww_repr = u2, sized)]</span>
@@ -14411,7 +14411,7 @@ information. Then <code>Option&lt;bool&gt;</code> is smaller on average, because
 </span></code></pre></div>
 <p>The worst case is the same 2 bits, but the common case, <code>None</code>, takes 1 bit instead of 2.</p>
 <h2 id="a-default-that-costs-one-bit">A default that costs one bit<a class="headerlink" href="#a-default-that-costs-one-bit" title="Permanent link">&para;</a></h2>
-<p>A time zone is usually <abbr title="Coordinated Universal Time">UTC</abbr>. An enum with a one-bit discriminant gives <abbr title="Coordinated Universal Time">UTC</abbr> one bit and any other zone one bit plus the
+<p>A time zone is usually <abbr title="Coordinated Universal Time">UTC</abbr>. An enum with a one-bit <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a> gives <abbr title="Coordinated Universal Time">UTC</abbr> one bit and any other zone one bit plus the
 bits of its offset:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, derive(Copy, Clone, Debug, PartialEq), ww_repr = u3, self_describing)]</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">Offset</span><span class="w"> </span><span class="p">{</span>
@@ -14479,6 +14479,8 @@ reverse order, like a queue that you read from the back:</p>
 <p>The last byte, <code>23</code>, holds two reversed nibbles: the length of <code>"de"</code>, written second, and then the length of <code>"abc"</code>.
 A reader walks the same queue from the back, so it knows where each string ends. See also
 <a href="../wire_format/#the-fifo-of-lengths">the wire format</a>.</p>
+<p>The next page, <a href="../showcase_borrow/">borrowing, recursion and patching</a>, ends the showcase.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div></div>
 
 
 
@@ -14571,7 +14573,7 @@ A reader walks the same queue from the back, so it knows where each string ends.
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

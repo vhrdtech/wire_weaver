@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -8973,10 +8973,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#starting-on-an-event" class="md-nav__link">
+  <a href="#starting-on-a-trigger" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Starting on an event
+        Starting on a trigger
       </span>
     </span>
   </a>
@@ -12490,7 +12490,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14235,10 +14235,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#starting-on-an-event" class="md-nav__link">
+  <a href="#starting-on-a-trigger" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Starting on an event
+        Starting on a trigger
       </span>
     </span>
   </a>
@@ -14412,12 +14412,12 @@
 
 
 <h1 id="a-logic-analyzer-capture">A logic analyzer capture<a class="headerlink" href="#a-logic-analyzer-capture" title="Permanent link">&para;</a></h1>
-<p>A logic analyzer records the levels of several digital signals against one clock, so that you can see which signal changed first and how long each level lasted. The trait <code>LogicAnalyzer</code> of the crate <code>ww_logic_analyzer</code> puts such a capture behind a WireWeaver API. The device samples into its own memory, and the host reads the result when the capture is done. This chapter takes one capture from configuration to waveform.</p>
+<p>A logic analyzer records the levels of several digital signals against one clock. You then see which signal changed first and how long each level lasted. The trait <code>LogicAnalyzer</code> of the crate <code>ww_logic_analyzer</code> puts such a capture behind a WireWeaver API. The device samples into its own memory, and the host reads the result when the capture is done. This chapter takes one capture from configuration to waveform.</p>
 <p>The examples come from the tests of the crate <code>logic_analyzer</code>. A simulated analyzer samples a made-up signal on three pins, so every capture has known contents. Run the tests from a checkout of the <code>ww_stdlib</code> repository:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>nextest<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>logic_analyzer
 </span></code></pre></div>
 <h2 id="why-the-device-keeps-the-samples">Why the device keeps the samples<a class="headerlink" href="#why-the-device-keeps-the-samples" title="Permanent link">&para;</a></h2>
-<p>Sampling several channels at megahertz rates produces more data than most links carry. A capture into device memory loses nothing at any rate, because the device samples at its own speed and the host reads the data afterwards at the speed of the link. A device that can also send samples while it records offers the trait <code>LogicStream</code>, which the <a href="../ww_logic_analyzer/#logicstream">reference page</a> describes.</p>
+<p>Sampling several channels at megahertz rates produces more data than most links carry. A capture into device memory loses nothing at any rate. The device samples at its own speed, and the host reads the data afterwards at the speed of the link. A device that can also send samples while it records offers the trait <code>LogicStream</code>, which the <a href="../ww_logic_analyzer/#logicstream">reference page</a> describes.</p>
 <p>A device puts the trait into its API like any other trait:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">LogicAnalyzerTest</span><span class="w"> </span><span class="p">{</span>
@@ -14425,9 +14425,17 @@
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="asking-what-the-analyzer-can-do">Asking what the analyzer can do<a class="headerlink" href="#asking-what-the-analyzer-can-do" title="Permanent link">&para;</a></h2>
-<p>The call <code>capabilities</code> lists the channels, the highest sample rate for a number of channels, the size of the capture memory, which encodings a read can return and which triggers work. Ask first, so that your configuration only uses what the device has. The simulated analyzer has three channels called <code>CLK</code>, <code>DATA</code> and <code>BUSY</code>. Each channel names the <abbr title="general-purpose input and output">GPIO</abbr> pin that it samples, so a tool can show which analyzer channel is which pin of the device.</p>
+<p>The call <code>capabilities</code> lists what the device has:</p>
+<ul>
+<li>the channels;</li>
+<li>the highest sample rate for a number of channels;</li>
+<li>the size of the capture memory;</li>
+<li>which encodings a read can return;</li>
+<li>which triggers work.</li>
+</ul>
+<p>Ask first, so that your configuration only uses what the device has. The simulated analyzer has three channels called <code>CLK</code>, <code>DATA</code> and <code>BUSY</code>. Each channel names the <abbr title="general-purpose input and output">GPIO</abbr> pin that it samples, so a tool can show which analyzer channel is which pin of the device.</p>
 <h2 id="taking-a-capture">Taking a capture<a class="headerlink" href="#taking-a-capture" title="Permanent link">&para;</a></h2>
-<p>A capture follows four steps:</p>
+<p>A capture takes four calls:</p>
 <ol>
 <li>Call <code>capture</code> with a <code>CaptureConfig</code>: the channels to sample, the rate, the number of samples, how many of them come before the trigger, and the trigger itself. The device returns a <code>CaptureActual</code> with the rate and the number of samples that it set. The memory may hold fewer samples than you asked for.</li>
 <li>Poll <code>status</code> until it says <code>Done</code>. The states are <code>Idle</code>, <code>Armed</code>, <code>Triggered</code> and <code>Done</code>.</li>
@@ -14464,7 +14472,7 @@
 </span><span id="__span-2-27"><a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="w">    </span><span class="n">chunk</span><span class="p">.</span><span class="n">data</span><span class="p">.</span><span class="nf">iter</span><span class="p">().</span><span class="nf">copied</span><span class="p">().</span><span class="nf">collect</span><span class="p">()</span>
 </span><span id="__span-2-28"><a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>On the device, the handler of <code>capture</code> checks the configuration, takes the samples and sets the status:</p>
+<p>On the device, the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> of <code>capture</code> checks the configuration, takes the samples and sets the status:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">la_capture</span><span class="p">(</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">BlockingEventOut</span><span class="o">&gt;</span><span class="p">,</span>
@@ -14635,8 +14643,8 @@
 </span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>CLK starts Low, toggles at samples [4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60], scanned to 64
 </span></code></pre></div>
 <p>The clock toggles every 4 samples. <code>DATA</code> rises at sample 20 and stays high.</p>
-<h2 id="starting-on-an-event">Starting on an event<a class="headerlink" href="#starting-on-an-event" title="Permanent link">&para;</a></h2>
-<p>A capture of interest usually starts at an event, such as a rising edge on a chip-select line, and you want to see what happened just before it. A <code>Trigger::Stages</code> list names the event, and <code>pre_trigger</code> says how many samples before it the device keeps. The device samples continuously, discards the oldest samples while it waits, and keeps the last <code>pre_trigger</code> ones when the event comes.</p>
+<h2 id="starting-on-a-trigger">Starting on a trigger<a class="headerlink" href="#starting-on-a-trigger" title="Permanent link">&para;</a></h2>
+<p>A capture of interest usually starts at a trigger condition, such as a rising edge on a chip-select line. You also want to see what happened just before it. A <code>Trigger::Stages</code> list names the condition, and <code>pre_trigger</code> says how many samples before it the device keeps. The device samples continuously, discards the oldest samples while it waits, and keeps the last <code>pre_trigger</code> ones when the condition is met.</p>
 <p>The test triggers on a rising edge of <code>DATA</code> and keeps 8 samples before it. The status then says where the trigger fell:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="cp">#[tokio::test(flavor = </span><span class="s">&quot;multi_thread&quot;</span><span class="cp">, worker_threads = 2)]</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">a_pattern_trigger_keeps_the_samples_before_it</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
@@ -14668,9 +14676,9 @@
 </span><span id="__span-8-28"><a id="__codelineno-8-28" name="__codelineno-8-28" href="#__codelineno-8-28"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">samples</span><span class="p">.</span><span class="nf">get</span><span class="p">(),</span><span class="w"> </span><span class="mi">32</span><span class="p">);</span>
 </span><span id="__span-8-29"><a id="__codelineno-8-29" name="__codelineno-8-29" href="#__codelineno-8-29"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A stage can combine level and edge conditions on several channels, and some devices also match a decoded <abbr title="universal asynchronous receiver-transmitter">UART</abbr> byte, an <abbr title="Inter-Integrated Circuit bus">I2C</abbr> address or the first byte of an <abbr title="Serial Peripheral Interface">SPI</abbr> transfer. <code>TriggerCapabilities</code> lists what the device supports. A condition it does not support is refused with <code>Unsupported</code>.</p>
+<p>A stage can combine level and edge conditions on several channels. Some devices also match a decoded <abbr title="universal asynchronous receiver-transmitter">UART</abbr> byte, an <abbr title="Inter-Integrated Circuit bus">I2C</abbr> address or the first byte of an <abbr title="Serial Peripheral Interface">SPI</abbr> transfer. <code>TriggerCapabilities</code> lists what the device supports. A condition it does not support is refused with <code>Unsupported</code>.</p>
 <h2 id="what-goes-wrong">What goes wrong<a class="headerlink" href="#what-goes-wrong" title="Permanent link">&para;</a></h2>
-<p>The simulated analyzer refuses a read before any capture with <code>WrongState</code>, and a channel it does not have with <code>NoSuchChannel</code>. The first is a common error and the second belongs to the trait:</p>
+<p>The simulated analyzer refuses a read before any capture with <code>WrongState</code>, and a channel it does not have with <code>NoSuchChannel</code>. The first is a <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a> and the second belongs to the trait:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="cp">#[tokio::test(flavor = </span><span class="s">&quot;multi_thread&quot;</span><span class="cp">, worker_threads = 2)]</span>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">mistakes_are_refused_with_their_error</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="s">&quot;logic_analyzer/errors&quot;</span><span class="p">);</span>
@@ -14701,6 +14709,7 @@
 <li><a href="../ww_logic_analyzer/"><code>ww_logic_analyzer</code></a> lists every type, the encodings and the triggers.</li>
 <li><a href="../ww_signal_generator/"><code>ww_signal_generator</code></a> replays a capture on another device.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div></div>
 
 
 
@@ -14793,7 +14802,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

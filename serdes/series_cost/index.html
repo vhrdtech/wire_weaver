@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12464,7 +12464,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14402,29 +14402,29 @@ the <code>.text</code> of the binary minus that of the same binary without a <co
 <td><code>SMALLEST</code></td>
 <td>1096 / 965 / 946</td>
 <td>20 / 49 / 87</td>
-<td>21.5 KB</td>
+<td>21.5 <abbr title="kilobyte">KB</abbr></td>
 </tr>
 <tr>
 <td><code>fixed(delta, packed)</code></td>
 <td>355 / 300 / 290</td>
 <td>25 / 78 / 151</td>
-<td>21.5 KB</td>
+<td>21.5 <abbr title="kilobyte">KB</abbr></td>
 </tr>
 <tr>
 <td><code>fixed(delta-of-delta, packed)</code></td>
 <td>359 / 290 / 278</td>
 <td>26 / 60 / 99</td>
-<td>21.5 KB</td>
+<td>21.5 <abbr title="kilobyte">KB</abbr></td>
 </tr>
 <tr>
 <td><code>DeltaPacked</code></td>
 <td>354 / 302 / 294</td>
 <td>25 / 78 / 151</td>
-<td>15.9 KB</td>
+<td>15.9 <abbr title="kilobyte">KB</abbr></td>
 </tr>
 </tbody>
 </table>
-<p>A Cortex-<abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> takes about the same instructions. Its flash is 18.9 KB with a <code>CodecPolicy</code> and 13.6 KB with
+<p>A Cortex-<abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> takes about the same instructions. Its flash is 18.9 <abbr title="kilobyte">KB</abbr> with a <code>CodecPolicy</code> and 13.6 <abbr title="kilobyte">KB</abbr> with
 <code>DeltaPacked</code>.</p>
 <p>An STM32H725 (Cortex-M7 at 540 MHz, caches on, same profile) ran a batch of 32 with
 <code>examples_mcu/usb_stm32h725ig</code>'s <code>series_encode_cycles</code>. <code>DeltaPacked</code> takes 22 700 cycles (42 µs, 710 cycles per
@@ -14445,7 +14445,7 @@ holds for strings, byte lists and <code>UN</code> / <code>IN</code> leaves.</p>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="c1">// a prefix changed in the batch: rebuild the items and write `Series::with_policy(&amp;items, DeltaPacked)`</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The next batch is one level of the field-oriented control (<abbr title="field-oriented control">FOC</abbr>) loop in the motor demo. It has 21 quantities and the
+<p>The next batch is one level of the <abbr title="field-oriented control">FOC</abbr> loop in the motor demo. It has 21 quantities and the
 clock at n = 32, written as 21 times <code>Series&lt;T&gt;</code> and one <code>Series&lt;Second&gt;</code>. The code is <code>examples_mcu/mcu_qemu</code>'s
 <code>qemu-store-columns</code> and <code>usb_stm32h725ig</code>'s <code>shared_clock_cycles</code>.</p>
 <table>
@@ -14486,7 +14486,7 @@ hot path gains more from <code>opt-level = 3</code> than from any codec. The ser
 firmware's own crate, so a <code>[profile.release.package.shrink_wrap]</code> override doesn't reach it.</p>
 <p>A firmware that stays at <code>z</code> gets the speed of the bit writer back with the <code>fast-io</code> feature of <code>shrink_wrap</code>. From
 Rust 1.101 or on nightly, <code>optimize-speed</code> does it too. By default the bit writer is out of line at <code>z</code>, which is
-0.75 KB smaller and up to 22 % slower. See
+0.75 <abbr title="kilobyte">KB</abbr> smaller and up to 22 % slower. See
 <a href="../code_size_hot_paths/#hot-paths-at-opt-level-z">Hot paths at opt-level z</a>.</p>
 <h2 id="a-prefix-per-item">A prefix per item<a class="headerlink" href="#a-prefix-per-item" title="Permanent link">&para;</a></h2>
 <p>A <code>ww_si</code> <code>Quantity</code> (<code>Ampere</code>, <code>Volt</code>, <code>Second</code>) carries its prefix and number type in every item. A
@@ -14496,7 +14496,7 @@ stays the same over a batch therefore costs about one byte per column on the wir
 checks that every row has the same prefix and number type.</p>
 <p>A prefix that changes mid-batch, as on an autoranging device, restarts the numeric column there. The wire handles
 this, but the store writer doesn't: it rebuilds the whole column item by item and walks it.</p>
-<p>The table compares the same numbers both ways on the <abbr title="field-oriented control">FOC</abbr> batch: 21 properties in mA, µ and nV as <code>i32</code>, n = 32, two
+<p>The table compares the same numbers both ways on the <abbr title="field-oriented control">FOC</abbr> batch: 21 <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> in mA, µ and nV as <code>i32</code>, n = 32, two
 batches, <code>DeltaPacked</code>. The code is <code>examples_mcu/mcu_qemu</code>'s <code>qemu-dyn-prefix-quantity</code>, <code>-fixed</code> and <code>-auto</code>, and
 <code>usb_stm32h725ig</code>'s <code>dyn_prefix_cycles</code>, with the H725 warm.</p>
 <table>
@@ -14547,13 +14547,13 @@ batches, <code>DeltaPacked</code>. The code is <code>examples_mcu/mcu_qemu</code
 </tr>
 </tbody>
 </table>
-<p>The batchers and observe cells of <code>ww_stream</code> write a level from the store. There a prefix per item costs about 21
+<p>The batchers and <a aria-describedby="vz-card-term-observe-cells-df10f6" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-cells-df10f6" href="/glossary/#term-observe-cells">observe cells</a> of <code>ww_stream</code> write a level from the store. There a prefix per item costs about 21
 instructions per item on the M3 at <code>z</code> (14 at <code>3</code>). On the H725 it costs 18 cycles per item at <code>z</code> (21 at <code>3</code>), which
 is 19 % more cycles at <code>z</code> and 57 % more at <code>3</code>.</p>
 <p>On the M3 at <code>z</code> about 60 % of that cost is the check for one prefix and one number type. The rest is reading the
 number out of the <code>NumericValue</code> store.</p>
 <p>By the item walk a <code>Quantity</code> takes 2x to 3.5x the CPU of a <code>Fixed</code>. The bytes differ by 23 to 26 per batch, 2 %. The
-<code>.text</code> of the <code>Fixed</code> binary is 15.6 KB against 22.3 KB at <code>z</code> (20.2 KB against 52.1 KB at <code>3</code>).</p>
+<code>.text</code> of the <code>Fixed</code> binary is 15.6 <abbr title="kilobyte">KB</abbr> against 22.3 <abbr title="kilobyte">KB</abbr> at <code>z</code> (20.2 <abbr title="kilobyte">KB</abbr> against 52.1 <abbr title="kilobyte">KB</abbr> at <code>3</code>).</p>
 <h2 id="autoranging">Autoranging<a class="headerlink" href="#autoranging" title="Permanent link">&para;</a></h2>
 <p>An autoranged signal puts each value at the finest prefix whose number fits an <code>i16</code>. A phase that wraps, or a flux
 through zero, then changes prefix mid-batch. The first batch has 8 changes in 4 of the 21 columns, the second 2 in 1.</p>
@@ -14563,6 +14563,7 @@ through zero, then changes prefix mid-batch. The first batch has 8 changes in 4 
 <p>A device usually knows its prefixes at build time: the step of an <abbr title="analog-to-digital converter">ADC</abbr>, the resolution of a <abbr title="pulse-width modulation">PWM</abbr>. It gets the cheaper
 column with <code>Fixed</code>, at the same bytes. A <code>Quantity</code> is for a unit chosen at run time. An autoranging one is cheap on
 the wire, but not in CPU.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-cells-df10f6" role="tooltip"><strong>observe cells</strong>: A ring of atomics an interrupt writes a level's samples into value by value, read later by <code>poll_properties</code>.</div></div>
 
 
 
@@ -14655,7 +14656,7 @@ the wire, but not in CPU.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

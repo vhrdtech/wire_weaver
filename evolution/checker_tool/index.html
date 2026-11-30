@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12512,7 +12512,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14454,10 +14454,10 @@
 
 
 <h1 id="the-checker">The checker<a class="headerlink" href="#the-checker" title="Permanent link">&para;</a></h1>
-<p>Remembering every rule of <a href="../rules/">Rules for data types</a> and <a href="../rules_api/">Rules for APIs</a> is not a job for
-people. The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> does it. It compares an API crate with the <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> of its last release, says
-what changed and whether that is compatible, and names the wire and crate versions the change needs. It reads the
-crate from source, so nothing has to be built.</p>
+<p>Remembering every rule of <a href="../rules/">Rules for data types</a> and <a href="../rules_api/">Rules for APIs</a> is not a job for people.
+The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> does it. It compares an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> with the <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> of its last release. It says what
+changed and whether that is compatible, and it names the wire and <a aria-describedby="vz-card-term-crate-version-21cac2" class="vz-ref vz-term" data-vz-card="vz-card-term-crate-version-21cac2" href="/glossary/#term-crate-version">crate versions</a> the change needs. It reads the crate
+from source, so nothing has to be built.</p>
 <p>The checker runs in three ways, all with the same rules:</p>
 <ul>
 <li><code>ww api check</code> on the command line, which this chapter uses;</li>
@@ -14466,10 +14466,10 @@ crate from source, so nothing has to be built.</p>
 <li>the <code>wire_weaver_evolution</code> library, from other tools.</li>
 </ul>
 <h2 id="a-first-check">A first check<a class="headerlink" href="#a-first-check" title="Permanent link">&para;</a></h2>
-<p><code>ww api check</code> takes a crate's directory or a snapshot file. Given a crate, it compares the source with the newest
+<p><code>ww api check</code> takes a crate's directory or a <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> file. Given a crate, it compares the source with the newest
 snapshot in the crate's <code>api_snapshots/</code> whose version is not newer than the one in <code>Cargo.toml</code>. Given a snapshot
 file, it compares that snapshot with the previous one of the same API in the same directory.</p>
-<p>The temperature logger's crate version 2.1.0 added <code>calibrate</code> to line 1. Its snapshot, checked against the one
+<p>The temperature logger's <a aria-describedby="vz-card-term-crate-version-21cac2" class="vz-ref vz-term" data-vz-card="vz-card-term-crate-version-21cac2" href="/glossary/#term-crate-version">crate version</a> 2.1.0 added <code>calibrate</code> to line 1. Its snapshot, checked against the one
 before it, reads:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">api</span> <span class="nt">check</span> tests/thermo_api/api_snapshots/thermo_api_2_1_0.wire_v1.Thermo@w1.1.ron
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>thermo_api <span class="m">2.0.0</span> (tests/thermo_api/api_snapshots/thermo_api_2_0_0.wire_v1.Thermo@<span class="m">w1.0</span>.ron) <span class="o">-&gt;</span> <span class="m">2.1.0</span> (tests/thermo_api/api_snapshots/thermo_api_2_1_0.wire_v1.Thermo@<span class="m">w1.1</span>.ron): compatible changes
@@ -14515,48 +14515,48 @@ temperature logger gave way to line 2, the checker found seven breaks:</p>
 </span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a>  resources matched by path and #[moved_from] across the wire break, not by position
 </span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a>version is bumped enough
 </span></code></pre></div>
-<p>Every <code>breaking:</code> line names the item, then the path into its type down to what changed: here the scale of
+<p>Every <code>breaking:</code> line names the item, then the path into its type down to what changed. Here it is the scale of
 <code>Sample::temp</code>, from hundredths to thousandths of a kelvin. A <code>breaking (Rust only, the wire is compatible):</code> line is
 a break of Rust code alone, such as the removed variant <code>Mode::Triggered</code>. It needs a breaking crate bump but no new
 line.</p>
-<p>The <code>warning:</code> lines point at additions without <code>#[since]</code>, and the <code>proposal:</code> lines, when there are any, name
-resources of the same name at another place. Across a line break, the last line before the verdict says that
-resources were matched by path and <code>#[moved_from]</code>, as <a href="../rules_api/#moving-a-resource-across-a-line-break">Rules for APIs</a>
-explains.</p>
+<p>The <code>warning:</code> lines name additions without <code>#[since]</code>, and the <code>proposal:</code> lines, when there are any, name
+<a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> of the same name at another place. Across a line break, the last line before the verdict says
+that resources were matched by path and <code>#[moved_from]</code>, as
+<a href="../rules_api/#moving-a-resource-across-a-line-break">Rules for APIs</a> explains.</p>
 <h2 id="when-the-check-fails">When the check fails<a class="headerlink" href="#when-the-check-fails" title="Permanent link">&para;</a></h2>
-<p>A check fails when the crate version or the wire version is not bumped enough. Its error names the version to put
-into <code>Cargo.toml</code> and the page that explains the bump. For a snapshot that exists already, it adds that the version is
-released and never changes, so the change needs a new version.</p>
-<p>The two versions are checked apart. A trailing argument with a default, for example, needs only a new wire revision,
-yet a breaking crate bump, because the handler and the client call get other parameters. When both are short, the
-error names both: first the crate version to set, then the wire version to set in
-<code>[package.metadata.wire_weaver] wire</code>. A wire version that goes back, or that is no longer declared, fails as well,
-and so does a <code>#[since]</code> newer than the crate's own wire version.</p>
+<p>A check fails when the <a aria-describedby="vz-card-term-crate-version-21cac2" class="vz-ref vz-term" data-vz-card="vz-card-term-crate-version-21cac2" href="/glossary/#term-crate-version">crate version</a> or the <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> is not bumped enough. Its error names the version to put
+into <code>Cargo.toml</code> and the page that explains the bump. For a <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> that exists already, it adds that the version
+is released and never changes, so the change needs a new version.</p>
+<p>The checker checks the two versions apart. A trailing argument with a default, for example, needs only a new wire
+revision. Yet it needs a breaking crate bump, because the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> and the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> call get other parameters.</p>
+<p>When both are short, the error names both: first the crate version to set, then the wire version to set in
+<code>[package.metadata.wire_weaver] wire</code>. A wire version that goes back, or that is no longer declared, fails as well.
+So does a <code>#[since]</code> newer than the crate's own wire version.</p>
 <p>A bigger bump than needed always passes. So you can start a new line by hand for a change of meaning that the checker
 can't see.</p>
 <h2 id="several-breaks-one-cause">Several breaks, one cause<a class="headerlink" href="#several-breaks-one-cause" title="Permanent link">&para;</a></h2>
-<p>A dependency, such as a standard library crate, can break several items of your crate at once: every item that
+<p>A dependency, such as a <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> crate, can break several items of your crate at once. Every item that
 reaches the one type it changed breaks with it. The checker then groups those items under the change that broke
 them, with a header such as <code>6 broken because type ww_board_info::Rework changed:</code>. Each grouped item keeps its own
 rule and counts toward the same bump as it would alone.</p>
-<p>A group forms only when a cause reaches two or more items, and only when the cause is a dependency's own trait, type
-or marker. A field type changed in your own crate names its items one by one.</p>
+<p>A group forms only when a cause reaches two or more items. The cause must also be a dependency's own trait or type,
+such as a unit. A field type changed in your own crate names its items one by one.</p>
 <h2 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
 <p>Some lines of a report are <code>note:</code> lines, which never change the verdict. One says that a dependency's doc comments
-changed while its definition stayed the same. Others say what a snapshot saved by an older WireWeaver doesn't record,
-which the checker then leaves out on both sides. <a href="../../nomicon/checker_signatures/">Inside the checker</a>
-explains how it tells these cases apart.</p>
+changed while its definition stayed the same. Others say what a <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> saved by an older WireWeaver doesn't
+record, which the checker then leaves out on both sides. <a href="../../nomicon/checker_signatures/">Inside the checker</a> explains
+how it tells these cases apart.</p>
 <h2 id="listing-every-change">Listing every change<a class="headerlink" href="#listing-every-change" title="Permanent link">&para;</a></h2>
 <p><code>ww api diff</code> compares the same two versions as <code>ww api check</code> and takes the same arguments. Instead of rules and
 verdicts, it lists every difference, doc comments included, and it never fails. Line 1's revision w1.2 added one
-property:</p>
+<a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">api</span> <span class="nt">diff</span> tests/thermo_api/api_snapshots/thermo_api_2_2_0.wire_v1.Thermo@w1.2.ron
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>thermo_api <span class="m">2.1.0</span> (tests/thermo_api/api_snapshots/thermo_api_2_1_0.wire_v1.Thermo@<span class="m">w1.1</span>.ron) <span class="o">-&gt;</span> <span class="m">2.2.0</span> (tests/thermo_api/api_snapshots/thermo_api_2_2_0.wire_v1.Thermo@<span class="m">w1.2</span>.ron)
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>  ~ trait thermo_api: wire version <span class="m">w1.1</span> <span class="o">-&gt;</span> <span class="m">w1.2</span>
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>  + <span class="nc">Thermo::uptime</span>: ro property uptime: Fixed&lt;<span class="nc">units::Second</span>, <span class="nc">prefix::One</span>, u32, Unbounded&gt;
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>compatible changes, version is bumped enough
 </span></code></pre></div>
-<p>Each line is an added (<code>+</code>), removed (<code>-</code>) or changed (<code>~</code>) trait, resource, type, field, variant or dependency
+<p>Each line is an added (<code>+</code>), removed (<code>-</code>) or changed (<code>~</code>) trait, <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a>, type, field, variant or dependency
 version. A changed doc comment is shown as a line diff. Use the diff to review a release, and the check to decide
 its versions.</p>
 <h2 id="what-is-checked">What is checked<a class="headerlink" href="#what-is-checked" title="Permanent link">&para;</a></h2>
@@ -14592,37 +14592,37 @@ its versions.</p>
 </tr>
 </tbody>
 </table>
-<p>Traits and types are matched by name. Resources are matched by their position in their trait while both versions are
-on one wire line, and by their path across a line break. Enum variants are matched by discriminant, fields by
-position.</p>
-<p>The checker also compares a resource the way a client compares its API with a device's when it connects: kind,
-arguments, return type, property access, stream direction. The client and the checker share that code, so what the
-checker accepts, a client accepts too.</p>
+<p>The checker matches traits and types by name. It matches <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> by their position in their trait while
+both versions are on one <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a>. Across a line break, it matches them by their path. It matches enum variants by
+<a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>, fields by position.</p>
+<p>The checker also compares a resource the way a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> compares its API with a device's when it connects. It compares
+the kind, the arguments, the return type, the <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> access and the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> direction. The client and the
+checker share that code, so what the checker accepts, a client accepts too.</p>
 <h2 id="unit-suffix-hints">Unit-suffix hints<a class="headerlink" href="#unit-suffix-hints" title="Permanent link">&para;</a></h2>
-<p>A number whose unit lives only in its name is a change of meaning waiting to happen: nothing stops the next version
+<p>A number whose unit lives only in its name is a change of meaning waiting to happen. Nothing stops the next version
 from sending milliseconds in <code>timeout_us</code>. So the checker adds a note for a plain integer whose name ends in a unit
 suffix, such as <code>_us</code>, <code>_ms</code>, <code>_hz</code> or <code>_bytes</code>. The note names the <a aria-describedby="vz-card-term-fixed-e907a5" class="vz-ref vz-term" data-vz-card="vz-card-term-fixed-e907a5" href="/glossary/#term-fixed">Fixed</a> type the number could become, such as
 <code>Fixed&lt;Second, Micro, u64&gt;</code> for <code>shared_us: u64</code>. It never affects the verdict, and it appears even when there is no
-snapshot yet.</p>
-<p>A number that really is plain silences the note with <code>#[no_unit_hint]</code> on its field or resource. On a method, the
-bare attribute silences every argument, and <code>#[no_unit_hint(poll_hz)]</code> only the ones it names. The reasoned forms are
-<code>#[no_unit_hint = "reason"]</code> and <code>#[no_unit_hint(poll_hz = "reason")]</code>. Under <code>--strict</code>, a bare attribute fails the
+<a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> yet.</p>
+<p>A number that really is plain silences the note with <code>#[no_unit_hint]</code> on its field or <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a>. On a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>,
+the bare attribute silences every argument, and <code>#[no_unit_hint(poll_hz)]</code> only the ones it names. The reasoned forms
+are <code>#[no_unit_hint = "reason"]</code> and <code>#[no_unit_hint(poll_hz = "reason")]</code>. Under <code>--strict</code>, a bare attribute fails the
 check: writing the reason is a second look at whether a unit fits after all.</p>
 <h2 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The checker sees only what is saved. Keep a snapshot of every released version in <code>api_snapshots/</code>.</li>
+<li>The checker sees only what is saved. Keep a <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> of every released version in <code>api_snapshots/</code>.</li>
 <li>It can't know whether a version was released. A hook or a review keeps released snapshots unchanged, as
   <a href="../checking_every_commit/#a-released-snapshot-never-changes">Checking every commit</a> shows.</li>
 <li>A change of meaning that keeps the bytes and the types, such as a value that now counts something else, can't be
-  detected. A change of unit, scale, origin or bound is detected, as <a href="../units_by_meaning/">Units by meaning</a> shows.</li>
-<li>A new field fills padding bits only when that works for every bit offset the type can start at.</li>
+  detected. A change of unit, scale, <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a> or bound is detected, as <a href="../units_by_meaning/">Units by meaning</a> shows.</li>
+<li>A new field fills <a aria-describedby="vz-card-term-padding-899bbc" class="vz-ref vz-term" data-vz-card="vz-card-term-padding-899bbc" href="/glossary/#term-padding">padding</a> bits only when that works for every bit offset the type can start at.</li>
 </ul>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../checking_every_commit/">Checking every commit</a> runs the checker from the API crate's own test.</li>
-<li><a href="../snapshots/">Snapshots</a> explains what a snapshot holds and where the checker finds one.</li>
+<li><a href="../checking_every_commit/">Checking every commit</a> runs the checker from the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>'s own test.</li>
+<li><a href="../snapshots/">Snapshots</a> explains what a <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> holds and where the checker finds one.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-crate-version-21cac2" role="tooltip"><strong>crate version</strong>: Cargo's version of an API crate, which follows SemVer for the Rust code built against it; link setup never decides on it.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-origin-e7010c" role="tooltip"><strong>origin</strong>: The place on a scale where a point counts zero, such as <code>Celsius</code> at 273.15 K; it exists only in the type.</div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div></div>
 
 
 
@@ -14715,7 +14715,7 @@ check: writing the reason is a second look at whether a unit fits after all.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

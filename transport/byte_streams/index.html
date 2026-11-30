@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12435,7 +12435,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14322,13 +14322,17 @@
 
 
 <h1 id="byte-streams-in-depth">Byte streams in depth<a class="headerlink" href="#byte-streams-in-depth" title="Permanent link">&para;</a></h1>
-<p><a href="../../basic/byte_streams/">Serial lines and other byte streams</a> reaches a host server over TCP or a command. This page
-adds the listener's framing and what a handler learns about its peer.</p>
-<p>Connects a client to a server over any reliable byte stream (TR-19): a TCP connection, the stdin and stdout of a
-command (<code>ssh host my-service --stdio</code>), or a stream the program opens itself, such as an iroh bi-stream. The bytes
-are the same as on a <a href="../../advanced/hub_tunnels/#the-bytes-of-a-connection">local socket</a>: a preamble that names what the client asks for, an answer,
-then length-prefixed <a href="../../advanced/link_layer/">ww_link</a> messages. One listener can serve several APIs, each a named service.</p>
-<p>The server side is <code>wire_weaver_server</code>'s byte-stream listeners, described in <a href="../../advanced/service_listeners/#byte-streams">Where clients come from</a>.</p>
+<p><a href="../../basic/byte_streams/">Serial lines and other byte streams</a> reaches a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on a host over TCP or a
+command. This page adds the listener's framing and what a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> learns about its peer.</p>
+<p>A <a aria-describedby="vz-card-term-byte-stream-06275f" class="vz-ref vz-term" data-vz-card="vz-card-term-byte-stream-06275f" href="/glossary/#term-byte-stream">byte stream</a> connects a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> to a server over any reliable byte stream (TR-19). It may be a TCP
+<a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> or the stdin and stdout of a command (<code>ssh host my-service --stdio</code>). It may also be a byte stream the
+program opens itself, such as an iroh bi-stream.</p>
+<p>The bytes are the same as on a <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a>
+(<a href="../../advanced/hub_tunnels/#the-bytes-of-a-connection">the bytes of a connection</a>). A preamble names what the client
+asks for, an answer follows, then <a href="../../advanced/link_layer/">ww_link</a> messages, each after its length. One listener
+can serve several APIs, each a named service.</p>
+<p>The server side is <code>wire_weaver_server</code>'s byte-stream listeners, described in
+<a href="../../advanced/service_listeners/#byte-streams">Where clients come from</a>.</p>
 <h2 id="client-side">Client side<a class="headerlink" href="#client-side" title="Permanent link">&para;</a></h2>
 <p>The <code>byte_stream</code> feature of <code>wire_weaver_client</code> (the <code>local_socket</code> feature turns it on) adds these targets to
 <code>ClientConfig</code>:</p>
@@ -14362,28 +14366,30 @@ then length-prefixed <a href="../../advanced/link_layer/">ww_link</a> messages. 
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">over_ssh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">MyClient</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">command</span><span class="p">(</span><span class="s">&quot;ssh&quot;</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;nas&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;my-service&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;--stdio&quot;</span><span class="p">])).</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
 <ul>
-<li>A command is started for every connection and killed when the connection ends. Its stderr goes to the client's
-  stderr, so a server's logs and ssh's prompts stay visible.</li>
-<li><code>StreamOpener::new(shown, open)</code> takes a closure that opens a new stream for every connection; <code>shown</code> names it in
-  errors and in the device info. Tokio streams are wrapped with <code>tokio_util::compat</code>. Two configs are equal when they
-  hold the same opener.</li>
-<li>The connection is opened when the client connects, so a refusal is an error at once: <code>Error::HubRefused</code> with the
-  server's status, such as <code>UnknownService</code> for a service the server doesn't have, instead of a timeout.</li>
+<li>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> starts a command for every <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> and kills it when the connection ends. The command's
+  stderr goes to the client's stderr, so a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>'s logs and ssh's prompts stay visible.</li>
+<li><code>StreamOpener::new(shown, open)</code> takes a closure that opens a new <a aria-describedby="vz-card-term-byte-stream-06275f" class="vz-ref vz-term" data-vz-card="vz-card-term-byte-stream-06275f" href="/glossary/#term-byte-stream">byte stream</a> for every connection; <code>shown</code>
+  names it in errors and in the device info. Wrap tokio's byte streams with <code>tokio_util::compat</code>. Two configs are
+  equal when they hold the same opener.</li>
+<li>The client opens the connection when it connects, so a refusal is an error at once, not a timeout. The error is
+  <code>Error::HubRefused</code> with the server's status, such as <code>UnknownService</code> for a service the server doesn't have.</li>
 </ul>
 <h2 id="framing">Framing<a class="headerlink" href="#framing" title="Permanent link">&para;</a></h2>
-<p>The messages are framed by a length prefix and trust the stream: one lost or flipped byte puts the reader out of
-step, which ends the connection. That is right for TCP, pipes and <abbr title="a connection protocol on top of UDP">QUIC</abbr> streams. A lossy stream, such as a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> or a
-radio link, needs a framing with resynchronization and a checksum: <code>ww_framer</code> over the stream, a medium beside this
-one, not built yet.</p>
-<p>On the server, the framing is a parameter of the listener (<code>Framing</code>): <code>PreambleFraming</code> for the clients above,
-<code>WsFraming</code> for <a href="../websocket/">WebSocket</a> clients on the same kind of source. Under WebSocket framing the URL's path
+<p>Each message starts with its length, and the framing trusts the <a aria-describedby="vz-card-term-byte-stream-06275f" class="vz-ref vz-term" data-vz-card="vz-card-term-byte-stream-06275f" href="/glossary/#term-byte-stream">byte stream</a>. One lost or flipped byte leaves
+the reader out of sync, which ends the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>. That is right for TCP, pipes and <abbr title="a connection protocol on top of UDP">QUIC</abbr>. A lossy byte stream,
+such as a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> or a radio link, needs a framing with resynchronization and a checksum. That would be <code>ww_framer</code> over
+the byte stream, a <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> beside this one, not built yet.</p>
+<p>On the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>, the framing is a parameter of the listener (<code>Framing</code>). <code>PreambleFraming</code> serves the
+<a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> above, and <code>WsFraming</code> serves <a href="../websocket/">WebSocket</a> clients on the same kind of source. Under WebSocket framing the URL's path
 names the API: <code>/</code> the default one, <code>/journal</code> the service <code>journal</code>.</p>
 <h2 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h2>
-<p>A byte-stream server takes anyone who can reach the stream. On a local socket only the same user can; TCP has no
-authentication or encryption yet (TLS is TR-20), so bind a TCP listener to a trusted network only, or reach the
-server through ssh with <code>command</code>. Handlers see who connected in <code>cx.call().peer</code>: the TCP address, the local
-socket's process, or the peer the program passed with a stream it accepted itself. A host server decides who may
+<p>A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on a <a aria-describedby="vz-card-term-byte-stream-06275f" class="vz-ref vz-term" data-vz-card="vz-card-term-byte-stream-06275f" href="/glossary/#term-byte-stream">byte stream</a> takes anyone who can reach the byte stream. On a <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a>, only the same
+user can. TCP has no authentication or encryption yet (TLS is TR-20). Bind a TCP listener to a trusted network only,
+or reach the server through ssh with <code>command</code>.</p>
+<p><a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">Handlers</a> see who connected in <code>cx.call().peer</code>. It holds the TCP address, the local socket's process, or
+the peer the program passed with a byte stream it accepted itself. A host server decides who may
 do what with <a href="../../advanced/service_access/">listener policies and an authorization hook</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-byte-stream-06275f" role="tooltip"><strong>byte stream</strong>: A medium that delivers bytes in order but keeps no message boundaries, such as a serial line, a pipe or RTT; the framer cuts messages out of it by their lengths.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div></div>
 
 
 
@@ -14476,7 +14482,7 @@ do what with <a href="../../advanced/service_access/">listener policies and an a
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

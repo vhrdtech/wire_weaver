@@ -7098,7 +7098,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12459,7 +12459,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14395,13 +14395,13 @@
 
 
 <h1 id="sending-without-being-asked">Sending without being asked<a class="headerlink" href="#sending-without-being-asked" title="Permanent link">&para;</a></h1>
-<p>A service also sends on its own: stream items when something happens, and the values of observed properties when
-they change. A device does this in its main loop, between requests. A service on the PC sends stream items through
-pumps, which run whatever else runs, and everything else in the methods of the <code>Backend</code> trait. This page shows both
+<p>A service also sends on its own: <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> items when something happens, and the values of <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> when
+they change. A device does this in its main loop, between <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a>. A service on the PC sends stream items through
+<a aria-describedby="vz-card-term-pump-f51839" class="vz-ref vz-term" data-vz-card="vz-card-term-pump-f51839" href="/glossary/#term-pump">pumps</a>, which run whatever else runs, and everything else in the functions of the <code>Backend</code> trait. This page shows both
 with the job queue's <code>printed</code> stream and <code>paused</code> property.</p>
 <h2 id="streams-are-pumps">Streams are pumps<a class="headerlink" href="#streams-are-pumps" title="Permanent link">&para;</a></h2>
-<p>A pump is a stream of items that the connection serializes and sends as they come, also while calls run. A stream's
-open handler adds one to the connection's <code>Pumps</code>, and its close handler removes it. The job queue's <code>printed</code> stream
+<p>A <a aria-describedby="vz-card-term-pump-f51839" class="vz-ref vz-term" data-vz-card="vz-card-term-pump-f51839" href="/glossary/#term-pump">pump</a> is a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> of items that the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> serializes and sends as they come, also while calls run. A stream's
+open <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> adds one to the connection's <code>Pumps</code>, and its close handler removes it. The job queue's <code>printed</code> stream
 follows the queue's <code>printed</code> fanout:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">printed</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">RpcResult</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="c1">// a slow client misses the oldest items rather than holding up the queue</span>
@@ -14422,14 +14422,14 @@ follows the queue's <code>printed</code> fanout:</p>
 </span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">pumps</span><span class="p">.</span><span class="nf">remove</span><span class="p">(</span><span class="no">PRINTED</span><span class="p">);</span>
 </span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The backend keeps the handle that comes with <code>Connection::pumps</code>. A pump starts once the answer of the request that
-added it went out, so the client knows the stream before its first item. It waits while the connection's event queue
+<p>The <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a> keeps the handle that comes with <code>Connection::pumps</code>. A pump starts once the answer of the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> that
+added it went out, so the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> knows the stream before its first item. It waits while the connection's <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> queue
 is full, and it ends with its stream or with the connection, whichever ends first. An item longer than the link's
 message limit is skipped.</p>
-<p><code>add_ending</code> adds a pump that sends one more event when its stream ends, such as the stream's <code>Close</code> sideband
+<p><code>add_ending</code> adds a pump that sends one more event when its stream ends, such as the stream's <code>Close</code> <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a>
 (<code>stream_data_ser().printed_sideband(StreamSideband::Close, buf)</code>). The client's stream then ends with it.</p>
 <h2 id="the-backends-own-turn">The backend's own turn<a class="headerlink" href="#the-backends-own-turn" title="Permanent link">&para;</a></h2>
-<p>The <code>Backend</code> trait has four methods for the rest, such as observed properties and what a client leaves behind:</p>
+<p>The <code>Backend</code> trait has four functions for the rest, such as <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> and what a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> leaves behind:</p>
 <table>
 <thead>
 <tr>
@@ -14456,15 +14456,15 @@ message limit is skipped.</p>
 </tr>
 </tbody>
 </table>
-<p>All four have defaults that do nothing, so a backend that only answers requests needs one line: <code>impl
+<p>All four have defaults that do nothing, so a <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a> that only answers <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> needs one line: <code>impl
 wire_weaver_server::Backend for MyBackend {}</code>.</p>
 <p><code>wait</code> is dropped whenever a request arrives, so it must be cancel-safe: anything it took in before it was dropped
 stays in the backend. <code>poll</code> always runs to its end before the next request starts. All four take <code>&amp;mut self</code>, so
 they run only while no request runs, shared ones included.</p>
 <h2 id="one-value-for-all-clients">One value for all clients<a class="headerlink" href="#one-value-for-all-clients" title="Permanent link">&para;</a></h2>
-<p>An observed property of a service usually belongs to the service, and any client may change it. Each connection has
+<p>An <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> of a service usually belongs to the service, and any <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> may change it. Each connection has
 its own <code>ObserveState</code>, because each client chooses what it observes and how often. A write therefore has to reach
-the backends of the other connections.</p>
+the <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backends</a> of the other <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connections</a>.</p>
 <p><code>Fanout&lt;T&gt;</code> carries such news. It gives every subscriber a queue of its own. A subscriber that reads slowly loses its
 oldest items and learns how many, and it never delays the sender or the other subscribers. The job queue's write of
 <code>paused</code> sends on the queue's <code>paused_changed</code>:</p>
@@ -14479,7 +14479,7 @@ oldest items and learns how many, and it never delays the sender or the other su
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Every backend subscribes to it when it is made, and the backend's turn marks the property changed and sends what its
-observers are due:</p>
+<a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observers</a> are due:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">wire_weaver_server</span><span class="p">::</span><span class="nc">Backend</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">QueueBackend</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="sd">/// Completes when another client wrote `paused`; cancel-safe, the news stays in `paused_changed`.</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">wait</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
@@ -14517,25 +14517,25 @@ observers are due:</p>
 </span><span id="__span-2-35"><a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><a href="../../basic/observing/">Observing values</a> explains <code>ObserveState</code>, <code>mark_changed_&lt;name&gt;</code> and <code>poll_properties</code>. A
-<code>Subscription</code> is also a <code>Stream</code>, so a stream that every listening client follows is a pump over one, as <code>printed</code>
+<code>Subscription</code> is also a <code>Stream</code>, so a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> that every listening client follows is a <a aria-describedby="vz-card-term-pump-f51839" class="vz-ref vz-term" data-vz-card="vz-card-term-pump-f51839" href="/glossary/#term-pump">pump</a> over one, as <code>printed</code>
 is.</p>
 <h2 id="when-a-connection-ends">When a connection ends<a class="headerlink" href="#when-a-connection-ends" title="Permanent link">&para;</a></h2>
-<p>A client may hold something in the service while it is connected: a lock it took, keys it pressed, a region of the
-screen it covered. A job queue client holds the queue with <code>hold</code>. When the connection ends, the backend's <code>end</code>
-method lets go of it, as the <code>end</code> above releases the hold.</p>
-<p><code>end</code> runs once, after the last request of the connection ended and before the backend is dropped. It runs whatever
-ended the connection: the client left, its link timed out, or the server shut down. The client hears nothing from
+<p>A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> may hold something in the service while it is connected. It may be a lock it took, keys it pressed, or a
+region of the screen it covered. A job queue client holds the queue with <code>hold</code>. When the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> ends, the <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a>'s <code>end</code>
+function lets go of it, as the <code>end</code> above releases the hold.</p>
+<p><code>end</code> runs once, after the last <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> of the connection ended and before the backend is dropped. It runs whatever
+ended the connection: the client left, its link timed out, or the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> shut down. The client hears nothing from
 <code>end</code>, since its link is gone already.</p>
-<p>The server gives <code>end</code> at most <code>shutdown_grace</code> and then drops it, so a backend that waits on something that never
-comes can't hold up the server. <code>end</code> doesn't run when the connection's future itself is dropped before it finished:
+<p>The server gives <code>end</code> at most <code>shutdown_grace</code> and then drops it. A backend that waits on something that never
+comes therefore can't hold up the server. <code>end</code> doesn't run when the connection's future itself is dropped before it finished. That happens
 when the program drops the future of <code>serve</code>, or aborts a task that <a href="../pc_service/#connections-as-tasks"><code>accepting</code></a>
 handed out.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../serve_trait/">Serving a trait</a>: a service whose handlers are generated from a <a aria-describedby="vz-card-term-local-trait-092cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-local-trait-092cd8" href="/glossary/#term-local-trait">local trait</a>.</li>
+<li><a href="../serve_trait/">Serving a trait</a>: a service whose <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> are generated from a <a aria-describedby="vz-card-term-local-trait-092cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-local-trait-092cd8" href="/glossary/#term-local-trait">local trait</a>.</li>
 <li><a href="../serve_not_send/">A service without <code>Send</code></a>: a service on one thread, with its state in <code>Rc</code>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-pump-f51839" role="tooltip"><strong>pump</strong>: A stream of items that a service's connection serializes and sends as they come, also while calls run; a stream's open handler adds one.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-sideband-d35138" role="tooltip"><strong>sideband</strong>: A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div></div>
 
 
 
@@ -14628,7 +14628,7 @@ handed out.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

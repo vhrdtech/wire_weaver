@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12442,7 +12442,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14306,9 +14306,9 @@
 
 <h1 id="the-crates-of-this-repository">The crates of this repository<a class="headerlink" href="#the-crates-of-this-repository" title="Permanent link">&para;</a></h1>
 <p>This repository holds layers 4 and 5 of <a href="../layers/">the stack</a>. The generated table of every crate, with its layer
-and description, is <a aria-describedby="vz-card-file-crates-md-de574e" class="vz-ref vz-file" data-vz-card="vz-card-file-crates-md-de574e" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/CRATES.md"><code>CRATES.md</code></a>; the groups below say what each crate is for.</p>
+and description, is <a aria-describedby="vz-card-file-crates-md-de574e" class="vz-ref vz-file" data-vz-card="vz-card-file-crates-md-de574e" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/CRATES.md"><code>CRATES.md</code></a>; the groups below say what each crate is for.</p>
 <h2 id="layer-4-api-description">Layer 4: API description<a class="headerlink" href="#layer-4-api-description" title="Permanent link">&para;</a></h2>
-<p>These crates describe an API without running it. An API crate depends on <code>ww_api</code> only, so it builds for any target
+<p>These crates describe an API without running it. An <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> depends on <code>ww_api</code> only, so it builds for any target
 and pulls in no runtime.</p>
 <table>
 <thead>
@@ -14328,7 +14328,7 @@ and pulls in no runtime.</p>
 </tr>
 <tr>
 <td><code>wire_weaver_core</code></td>
-<td>The code generator behind the macros: it parses an API's source and its dependencies into an AST, then emits server, client and type code.</td>
+<td>The code generator behind the macros: it parses an API's source and its dependencies into an <abbr title="abstract syntax tree: the parsed form of source code">AST</abbr>, then emits server, client and type code.</td>
 </tr>
 <tr>
 <td><code>ww_self</code></td>
@@ -14368,7 +14368,7 @@ and pulls in no runtime.</p>
 </tr>
 <tr>
 <td><code>ww_device</code></td>
-<td>The device side of a link: a sans-IO state machine and async and blocking servers, with <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, WebSocket, UDP and <code>embassy-net</code> behind features.</td>
+<td>The device side of a link: a sans-<abbr title="input and output">IO</abbr> state machine and async and blocking servers, with <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, WebSocket, UDP and <code>embassy-net</code> behind features.</td>
 </tr>
 <tr>
 <td><code>ww_stream</code></td>
@@ -14384,7 +14384,7 @@ and pulls in no runtime.</p>
 </tr>
 <tr>
 <td><code>ww_trace_context</code></td>
-<td>W3C trace context, as requests carry it.</td>
+<td><abbr title="World Wide Web Consortium">W3C</abbr> trace context, as requests carry it.</td>
 </tr>
 <tr>
 <td><code>mcu/wire_weaver_usb_embassy</code></td>
@@ -14397,7 +14397,7 @@ and pulls in no runtime.</p>
 </tbody>
 </table>
 <h2 id="layer-5-links-and-transports">Layer 5: links and transports<a class="headerlink" href="#layer-5-links-and-transports" title="Permanent link">&para;</a></h2>
-<p>These crates carry messages between a client and a server. Generated code does no IO, so the same API runs over any
+<p>These crates carry messages between a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> and a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>. Generated code does no <abbr title="input and output">IO</abbr>, so the same API runs over any
 of them.</p>
 <table>
 <thead>
@@ -14434,7 +14434,7 @@ of them.</p>
 </tbody>
 </table>
 <h2 id="layer-5-the-host-side">Layer 5: the host side<a class="headerlink" href="#layer-5-the-host-side" title="Permanent link">&para;</a></h2>
-<p>These crates run on a computer. A host can be a client of a device, a server with an API of its own, or both.</p>
+<p>These crates run on a computer. A host can be a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> of a device, a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> with an API of its own, or both.</p>
 <table>
 <thead>
 <tr>
@@ -14532,7 +14532,8 @@ of them.</p>
 </tr>
 </tbody>
 </table>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-crates-md-de574e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/CRATES.md">CRATES.md</a></div><div class="vz-card-src"><div class="language-markdown highlight"><pre><span></span><code><span class="gh"># Crates</span>
+<p>The next chapter, <a href="../../serdes/wire_format/">Inside shrink_wrap</a>, starts at layer 0: how values are laid out in bytes.</p>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-crates-md-de574e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/CRATES.md">CRATES.md</a></div><div class="vz-card-src"><div class="language-markdown highlight"><pre><span></span><code><span class="gh"># Crates</span>
 
 [<span class="nt">![CI</span>](<span class="na">https://github.com/vhrdtech/wire_weaver/actions/workflows/ci.yml/badge.svg</span>)](https://github.com/vhrdtech/wire_weaver/actions/workflows/ci.yml) [<span class="nt">![Book</span>](<span class="na">https://img.shields.io/badge/book-ww.vhrd.tech-blue</span>)](https://ww.vhrd.tech/)
 [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_quantity</span>)](https://crates.io/crates/ww_quantity)
@@ -14548,7 +14549,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | <span class="sb">`wire_weaver`</span> | [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/wire_weaver</span>)](https://crates.io/crates/wire_weaver) | [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/wire_weaver</span>)](https://docs.rs/wire_weaver) |
 | <span class="sb">`wire_weaver_cli`</span> | [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/wire_weaver_cli</span>)](https://crates.io/crates/wire_weaver_cli) | [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/wire_weaver_cli</span>)](https://docs.rs/wire_weaver_cli) |
 | <span class="sb">`wire_weaver_client`</span> | [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/wire_weaver_client</span>)](https://crates.io/crates/wire_weaver_client) | [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/wire_weaver_client</span>)](https://docs.rs/wire_weaver_client) |
-</code></pre></div></div><div class="vz-card-more">249 more lines in the source</div><div class="vz-card-where">CRATES.md:1-265</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/CRATES.md">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">249 more lines in the source</div><div class="vz-card-where">CRATES.md:1-265</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/CRATES.md">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div></div>
 
 
 
@@ -14641,7 +14642,7 @@ This page lists the crates of the root workspace. The first table links each pub
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12352,7 +12352,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14236,10 +14236,10 @@
 
 
 <h1 id="what-counted-and-reliable-streams-cost">What counted and reliable streams cost<a class="headerlink" href="#what-counted-and-reliable-streams-cost" title="Permanent link">&para;</a></h1>
-<p>Counted and reliable streams are behind the <code>streams</code> feature of <code>ww_client_server</code> and <code>ww_stream</code>. The feature is on
+<p>Counted and <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable streams</a> are behind the <code>streams</code> feature of <code>ww_client_server</code> and <code>ww_stream</code>. The feature is on
 for hosts and off in a firmware built with <code>default-features = false</code>. How to turn it on is on
 <a href="../../advanced/lossless_device/#the-streams-feature">the device side</a>.</p>
-<p>A firmware with only plain streams then does not link the <code>Ack</code>, <code>Resend</code> and <code>Query</code> sideband, the resume cursors, the
+<p>A firmware with only plain <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> then does not link the <code>Ack</code>, <code>Resend</code> and <code>Query</code> <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a>, the resume cursors, the
 codecs or their 64-bit position readers. The saving, together with the <code>multi</code> feature, on a Cortex-M0+ at
 <code>opt-level = "z"</code>:</p>
 <table>
@@ -14265,7 +14265,7 @@ codecs or their 64-bit position readers. The saving, together with the <code>mul
 </tbody>
 </table>
 <p>The full tables are in <a href="../../serdes/code_size_hot_paths/#request-kinds-a-firmware-leaves-out-multi-and-streams">Code size</a>.</p>
-<p>Such a firmware answers the requests it does not know with <code>OperationNotSupported</code>:</p>
+<p>Such a firmware answers the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> it does not know with <code>OperationNotSupported</code>:</p>
 <table>
 <thead>
 <tr>
@@ -14285,6 +14285,7 @@ codecs or their 64-bit position readers. The saving, together with the <code>mul
 </tbody>
 </table>
 <p>The bytes of these messages are the same in every build, so a firmware without the feature still talks to any host.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sideband-d35138" role="tooltip"><strong>sideband</strong>: A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div></div>
 
 
 
@@ -14377,7 +14378,7 @@ codecs or their 64-bit position readers. The saving, together with the <code>mul
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

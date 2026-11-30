@@ -6615,6 +6615,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7098,7 +7109,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12459,7 +12470,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14203,6 +14214,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14387,22 +14409,22 @@
 
 
 <h1 id="what-the-slot-checks">What the slot checks<a class="headerlink" href="#what-the-slot-checks" title="Permanent link">&para;</a></h1>
-<p>A loaded module is untrusted code. It may come from another vendor, or be built from another version of its API than the firmware expects. The slot therefore checks everything the module says before it reaches the parent's <code>EventOut</code>, and a module that misbehaves never makes the parent panic. The parent goes on answering its own items, and the slot counts what it refused.</p>
+<p>A loaded <a aria-describedby="vz-card-term-mount-module-28a40e" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-module-28a40e" href="/glossary/#term-mount-module">mount module</a> is untrusted code. It may come from another vendor, or be built from another version of its API than the firmware expects. The slot therefore checks everything the module says before it reaches the parent's <code>EventOut</code>. A module that misbehaves never makes the parent panic. The parent goes on answering its own items, and the slot counts what it refused.</p>
 <h2 id="at-load">At load<a class="headerlink" href="#at-load" title="Permanent link">&para;</a></h2>
-<p>The model must decode as a <code>ww_self::ApiBundle</code> that names a crate for its root. Its crate name, pre-release and build metadata must fit 64 bytes (<code>IDENTITY_TEXT_MAX</code>). Otherwise <code>load</code> refuses the module, and the slot stays as it was. The module's own word on its hash is never taken: the slot hashes the model itself.</p>
+<p>The model must decode as a <code>ww_self::ApiBundle</code> that names a crate for its root. Its crate name, pre-release and build metadata must fit 64 bytes (<code>IDENTITY_TEXT_MAX</code>). Otherwise <code>load</code> refuses the module, and the slot stays as it was. The slot never takes the module's own word on its hash: it hashes the model itself.</p>
 <h2 id="on-every-message">On every message<a class="headerlink" href="#on-every-message" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Each event must decode as an <code>Event</code>.</li>
-<li>A reply, or stream data of a request, passes only under a seq that the slot sent the module and the module hasn't answered yet.</li>
+<li>Each <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> must decode as an <code>Event</code>.</li>
+<li>A reply, or <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> data of a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>, passes only under a seq that the slot sent the module and the module hasn't answered yet.</li>
 <li>An event with a path gets the slot's path in front, so it can't reach the parent's own tree.</li>
-<li>A joined path past 16 ids (<code>PATH_IDS_MAX</code>), or a message that doesn't fit the slot's buffers, is dropped.</li>
-<li>A reply that doesn't decode is answered <code>ResponseSerFailed</code> under its request's seq.</li>
-<li>More than 8 requests in flight (<code>IN_FLIGHT_MAX</code>) are refused with <code>Overloaded</code>, and a request longer than <code>MSG</code> with <code>ResponseSerFailed</code>.</li>
+<li>The slot drops a joined path past 16 ids (<code>PATH_IDS_MAX</code>), and a message that doesn't fit the slot's buffers.</li>
+<li>The slot answers a reply that doesn't decode with <code>ResponseSerFailed</code>, under its request's seq.</li>
+<li>The slot refuses more than 8 requests in flight (<code>IN_FLIGHT_MAX</code>) with <code>Overloaded</code>, and a request longer than <code>MSG</code> with <code>ResponseSerFailed</code>.</li>
 </ul>
-<p>The module never sees a request's context. The slot clears it, so a client can't tell a module who it is.</p>
+<p>The module never sees a request's context. The slot clears it, so a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> can't tell a module who it is.</p>
 <h2 id="faults">Faults<a class="headerlink" href="#faults" title="Permanent link">&para;</a></h2>
-<p>A reply that the module writes outside of the buffer it was given unloads the module. So does a <code>ModuleError::Fault</code>: a wasm trap, or a module out of fuel. The slot then answers the module's requests <code>Unavailable</code>, as for an unload, and <code>presence</code> turns <code>Absent</code>.</p>
-<p>The host test of the wasm slot example shows it on the board. The module's <code>trap</code> traps, the call fails, the fault is counted, and the slot empties while the firmware answers on:</p>
+<p>A reply that the module writes outside of the buffer it was given unloads the module. So does a <code>ModuleError::Fault</code>: a wasm trap, or a module out of fuel. The slot then answers the module's <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> <code>Unavailable</code>, as for an unload, and <code>presence</code> turns <code>Absent</code>.</p>
+<p>The host test of the wasm slot example shows it on the board. The module's <code>trap</code> traps and the call fails. The slot counts the fault and empties, while the firmware answers on:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// a trap unloads the module, the firmware answers on</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">faults</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">slot</span><span class="p">.</span><span class="nf">counters</span><span class="p">(</span><span class="n">interpreter</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">().</span><span class="n">faults</span><span class="p">;</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="fm">assert!</span><span class="p">(</span>
@@ -14421,7 +14443,7 @@
 </span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span></code></pre></div>
 <h2 id="counters">Counters<a class="headerlink" href="#counters" title="Permanent link">&para;</a></h2>
-<p><code>ModuleSlot::counters</code> counts what was dropped or refused, as <code>ModuleCounters</code>:</p>
+<p><code>ModuleSlot::counters</code> counts what the slot dropped or refused, as <code>ModuleCounters</code>:</p>
 <table>
 <thead>
 <tr>
@@ -14456,13 +14478,17 @@
 </tr>
 <tr>
 <td><code>faults</code></td>
-<td>times the module failed and was unloaded</td>
+<td>times the module failed and the slot unloaded it</td>
 </tr>
 </tbody>
 </table>
 <h2 id="effects">Effects<a class="headerlink" href="#effects" title="Permanent link">&para;</a></h2>
-<p>A module's <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a> all pass for now: the slot doesn't check what a module may do. Per-module effect caps are planned with peer authentication (<code>TR-24</code> in <code>FEATURES.md</code>), and will be checked in <code>ModuleSlot::forward</code>, before the module sees the request.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div></div>
+<p>All <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a> of a module pass: the slot doesn't check what a module may do. Per-module effect caps come with <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> authentication (<code>TR-24</code> in <code>FEATURES.md</code>). <code>ModuleSlot::forward</code> will check them, before the module sees the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../wasm_slot/">Wasm in a slot</a>: the module <abbr title="application binary interface">ABI</abbr>, the two interpreters, and the example on B135B.</li>
+</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-mount-module-28a40e" role="tooltip"><strong>mount module</strong>: A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
 
 
 
@@ -14555,7 +14581,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

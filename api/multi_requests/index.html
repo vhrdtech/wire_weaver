@@ -4743,6 +4743,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7174,7 +7185,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12535,7 +12546,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14357,6 +14368,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14520,9 +14542,9 @@
 
 
 <h1 id="multi-requests">Multi requests<a class="headerlink" href="#multi-requests" title="Permanent link">&para;</a></h1>
-<p>A multi request (CLT-15) answers several resources in one request and one reply, instead of one round trip per resource. It reads or writes several different properties or methods at the same level, or the same property or method across a whole array. Each index is answered on its own, so one bad index never fails the others.</p>
-<p>Use a multi request to cut round trips on a slow or high-latency link: reading a dashboard's worth of properties, setting every channel of an instrument, or backing up and restoring a whole array. For a single resource a plain read, write or call is simpler and is already one round trip.</p>
-<p>The example is the <a href="../../basic/errors/#the-bench-supply">bench supply</a>. The program <code>bench_supply_multi</code> sets the voltage limit of both channels in one request, reads both back in another, and then reads two different properties in a third. Start the simulated device with <code>cargo run -p bench_supply --example bench_supply_sim</code> first, then run the program:</p>
+<p>A multi <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> (CLT-15) answers several <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> in one request and one reply, instead of one round trip per resource. It reads or writes several different <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> or <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a> at the same level, or the same property or method across a whole <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>. The device answers each index on its own, so one bad index never fails the others.</p>
+<p>Use a <a aria-describedby="vz-card-term-multi-request-7c3265" class="vz-ref vz-term" data-vz-card="vz-card-term-multi-request-7c3265" href="/glossary/#term-multi-request">multi request</a> to cut round trips on a slow link or one with a high latency. It reads a dashboard's worth of properties, sets every channel of an instrument, or backs up and restores a whole array. For a single resource, a plain read, write or call is simpler and is already one round trip.</p>
+<p>The example is the <a href="../../basic/errors/#the-bench-supply">bench supply</a>. The program <code>bench_supply_multi</code> sends three requests. It sets the voltage limit of both channels in one, reads both back in another, and reads two different properties in a third. Start the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> with <code>cargo run -p bench_supply --example bench_supply_sim</code> first, then run the program:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span><span class="nf">cargo</span><span class="w"> </span><span class="nt">run</span><span class="w"> </span><span class="na">-p</span><span class="w"> </span>bench_supply<span class="w"> </span><span class="na">--example</span><span class="w"> </span>bench_supply_multi
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="go">written: [Ok(()), Ok(())]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="go">channel 0: limit 5000 mV</span>
@@ -14530,7 +14552,7 @@
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="go">channel 0: 5000 mV 0 mA output on: false</span>
 </span></code></pre></div>
 <h2 id="server-side-multi_req-true">Server side: <code>multi_req = true</code><a class="headerlink" href="#server-side-multi_req-true" title="Permanent link">&para;</a></h2>
-<p>A server only answers <code>MultiRead</code>, <code>MultiCall</code> and <code>MultiWrite</code> when it opts in with <code>multi_req = true</code>, as the bench supply does:</p>
+<p>A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> only answers <code>MultiRead</code>, <code>MultiCall</code> and <code>MultiWrite</code> when it opts in with <code>multi_req = true</code>, as the bench supply does:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">mod</span><span class="w"> </span><span class="nn">api_impl</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">wire_weaver</span><span class="p">::</span><span class="fm">ww_codegen!</span><span class="p">(</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">        </span><span class="n">bench_supply_api</span><span class="w"> </span><span class="p">::</span><span class="w"> </span><span class="nc">BenchSupply</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="nc">Server</span><span class="p">,</span>
@@ -14543,28 +14565,32 @@
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="p">);</span>
 </span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The request kinds themselves are behind the <code>multi</code> feature of <code>ww_client_server</code>. Hosts have it through <code>std</code>; a
+<p>The <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> kinds themselves are behind the <code>multi</code> feature of <code>ww_client_server</code>. Hosts have it through <code>std</code>; a
 firmware that depends on <code>ww_client_server</code> with <code>default-features = false</code> turns it on:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">ww_client_server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;..&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">default-features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;multi&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div>
 <p>A server generated with <code>multi_req = true</code> in a firmware without the feature stops with a compile error that says
-so. A firmware built without it doesn't link the decoders of <code>MultiIndex</code> and <code>MultiArgs</code> (about 1.6 KB at
-<code>opt-level = "z"</code> on a Cortex-M0+, together with <code>streams</code>, and about 12 % fewer instructions per plain request:
-<a href="../../serdes/code_size_hot_paths/#request-kinds-a-firmware-leaves-out-multi-and-streams">the tables</a>). Such a firmware reads
-a multi request as <code>RequestKind::Unknown</code> (the discriminants are fixed, so nothing past them is misread) and answers
-it with <code>OperationNotSupported</code>, at the error site <code>err_seq::REQUEST_KIND_UNKNOWN</code> (61).</p>
-<p>Without <code>multi_req = true</code>, a server refuses the request. With it, the dispatcher gets one more arm that treats every index of
-<code>MultiCall</code>/<code>MultiRead</code>/<code>MultiWrite</code> as a <code>Call</code>/<code>Read</code>/<code>Write</code> of its own: an index that fails is answered with an
-error in its own slot and the rest go on, the request never panics on malformed input (an unknown path, a mode the
-server doesn't support, a path at the depth limit), and it is answered with <code>EventKind::Value</code> holding an
-<a href="#the-reply-an-eitheranyvec-of-results"><code>EitherAnyVec</code></a> of <code>Either&lt;Error, value&gt;</code>, one per index, in index order.</p>
-<p><strong>Cost.</strong> This is not free: every handler whose reply can end up inside a multi response gets an extra branch in
-its serialization path (write the value directly, or into the shared <code>EitherAnyVec</code>, decided at runtime by one
-<code>bool</code>), on top of the multi dispatcher itself. Flash use grows with the number of resources the server has, not
-just once for the feature - <code>multi_req = true</code> is an opt-in for this reason, not the default.</p>
+so. A firmware built without it doesn't link the decoders of <code>MultiIndex</code> and <code>MultiArgs</code>. Together with <code>streams</code>,
+that saves about 1600 bytes at <code>opt-level = "z"</code> on a Cortex-M0+, and about 12 % of the instructions per plain request
+(<a href="../../serdes/code_size_hot_paths/#request-kinds-a-firmware-leaves-out-multi-and-streams">the tables</a>).</p>
+<p>Such a firmware reads a <a aria-describedby="vz-card-term-multi-request-7c3265" class="vz-ref vz-term" data-vz-card="vz-card-term-multi-request-7c3265" href="/glossary/#term-multi-request">multi request</a> as <code>RequestKind::Unknown</code>. The <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminants</a> are fixed, so it misreads nothing past
+them. It answers with <code>OperationNotSupported</code>, at the error site <code>err_seq::REQUEST_KIND_UNKNOWN</code> (61).</p>
+<p>Without <code>multi_req = true</code>, a server refuses the request. With it, the <a aria-describedby="vz-card-term-dispatcher-660001" class="vz-ref vz-term" data-vz-card="vz-card-term-dispatcher-660001" href="/glossary/#term-dispatcher">dispatcher</a> gets one more arm. That arm
+treats every index of <code>MultiCall</code>/<code>MultiRead</code>/<code>MultiWrite</code> as a <code>Call</code>/<code>Read</code>/<code>Write</code> of its own:</p>
+<ul>
+<li>An index that fails gets an error in its own slot, and the rest go on.</li>
+<li>The request never panics on malformed input: an unknown path, a mode the server doesn't support, a path at the
+  depth limit.</li>
+<li>The answer is an <code>EventKind::Value</code> holding an <a href="#the-reply-an-eitheranyvec-of-results"><code>EitherAnyVec</code></a> of
+  <code>Either&lt;Error, value&gt;</code>, one per index, in index order.</li>
+</ul>
+<p>Multi requests cost flash, which is why <code>multi_req = true</code> is an opt-in and not the default. Every <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> whose
+reply can end up inside a multi response gets an extra branch in its serialization path. One <code>bool</code> decides at run time whether it writes the value directly or into the shared
+<code>EitherAnyVec</code>. That comes on top of the multi dispatcher itself. Flash use grows with the number of <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> the
+server has, not once for the feature.</p>
 <h2 id="multiindex-which-resources"><code>MultiIndex</code>: which resources<a class="headerlink" href="#multiindex-which-resources" title="Permanent link">&para;</a></h2>
-<p><code>multi_idx: MultiIndex&lt;'i&gt;</code> names the indices at the one path element where they diverge (see
-<a href="#the-generated-client-api"><code>split_common</code></a> on the client side for how that element is found):</p>
+<p><code>multi_idx: MultiIndex&lt;'i&gt;</code> names the indices at the one path element where they diverge. On the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> side,
+<a href="#the-generated-client-api"><code>split_common</code></a> finds that element:</p>
 <table>
 <thead>
 <tr>
@@ -14587,21 +14613,22 @@ just once for the feature - <code>multi_req = true</code> is an opt-in for this 
 </tr>
 </tbody>
 </table>
-<p><code>in_each_array_id: Option&lt;ResourceIndex&gt;</code> (<code>Index&lt;Resource, UNib32&gt;</code>, the bytes of a <code>UNib32</code>) is one more path element, the same for every index, right after the varying one
-- e.g. <code>pin[]</code> selected by <code>multi_idx</code>, then <code>set_level</code> inside each selected pin. The request's own path is the
-common prefix shared by every index (everything before the varying element).</p>
+<p><code>in_each_array_id: Option&lt;ResourceIndex&gt;</code> (<code>Index&lt;Resource, UNib32&gt;</code>, the bytes of a <code>UNib32</code>) is one more path
+element. It is the same for every index and comes right after the varying one. For example, <code>multi_idx</code> selects
+elements of <code>pin[]</code>, and <code>in_each_array_id</code> names <code>set_level</code> inside each selected pin. The <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>'s own path is
+the common prefix that every index shares: everything before the varying element.</p>
 <h2 id="the-reply-an-eitheranyvec-of-results">The reply: an <code>EitherAnyVec</code> of results<a class="headerlink" href="#the-reply-an-eitheranyvec-of-results" title="Permanent link">&para;</a></h2>
-<p>The answer is <code>shrink_wrap::either_any_vec::EitherAnyVec</code> (<a href="../../serdes/sparse_slots/">SW-10</a>),
-read with <code>EitherAnyVecIter</code>: the type of each slot (the error type, and the index's own value type) is known to
-both sides from the API model, not stored, and the element count is implied by <code>multi_idx.len()</code> rather than
-written - <code>EitherAnyVec</code> only stores one bit per element (whether it is <code>Left</code>/error or <code>Right</code>/value) plus the
-bytes of whatever each element actually is, packed with no padding between elements. It is the same low-level
-machinery <code>OptionAnyVec</code> is built on (<a href="../../serdes/sparse/"><code>sparse</code> structs</a>
-use that one), but for a vec where every slot is present and holds one of two types instead of an optional value
-of one type.</p>
+<p>The answer is a <code>shrink_wrap::either_any_vec::EitherAnyVec</code> (<a href="../../serdes/sparse_slots/">SW-10</a>), read with
+<code>EitherAnyVecIter</code>. Both sides know the type of each slot from the API model: the error type, and the index's own
+value type. The bytes don't store it. They don't store the element count either, which <code>multi_idx.len()</code> gives.</p>
+<p><code>EitherAnyVec</code> stores one bit per element, <code>Left</code> for an error or <code>Right</code> for a value. It then stores the bytes of
+each element, packed with no <a aria-describedby="vz-card-term-padding-899bbc" class="vz-ref vz-term" data-vz-card="vz-card-term-padding-899bbc" href="/glossary/#term-padding">padding</a> between elements.</p>
+<p><code>OptionAnyVec</code>, which <a href="../../serdes/sparse/"><code>sparse</code> structs</a> use, is built on the same machinery. <code>EitherAnyVec</code> is
+for a vec where every slot is present and holds one of two types, instead of an optional value of one type.</p>
 <h3 id="a-byte-level-example">A byte-level example<a class="headerlink" href="#a-byte-level-example" title="Permanent link">&para;</a></h3>
-<p>Three indices answered as <code>Either&lt;SimpleError, _&gt;</code>: the first fails (<code>SimpleError::BadIndex</code>), the second is a
-<code>u8</code> (<code>7</code>), the third a <code>u16</code> (<code>0x1234</code>) - the shape of a <code>MultiRead</code> reply where one index is out of range:</p>
+<p>The example answers three indices as <code>Either&lt;SimpleError, _&gt;</code>. The first fails (<code>SimpleError::BadIndex</code>), the second
+is a <code>u8</code> (<code>7</code>) and the third a <code>u16</code> (<code>0x1234</code>). That is the shape of a <code>MultiRead</code> reply where one index is out of
+range:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">use</span><span class="w"> </span><span class="n">either</span><span class="p">::</span><span class="nc">Either</span><span class="p">;</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">use</span><span class="w"> </span><span class="n">shrink_wrap</span><span class="p">::</span><span class="n">either_any_vec</span><span class="p">::</span><span class="nc">EitherAnyVecWriter</span><span class="p">;</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">use</span><span class="w"> </span><span class="n">shrink_wrap</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
@@ -14619,16 +14646,20 @@ of one type.</p>
 </span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="kd">let</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">wr</span><span class="p">.</span><span class="nf">finish_and_take</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">bytes</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="mh">0x60</span><span class="p">,</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="mh">0x07</span><span class="p">,</span><span class="w"> </span><span class="mh">0x34</span><span class="p">,</span><span class="w"> </span><span class="mh">0x12</span><span class="p">,</span><span class="w"> </span><span class="mh">0x01</span><span class="p">]);</span>
 </span></code></pre></div>
-<p><code>60</code>: the L/R flag byte, one bit per element <abbr title="most significant bit">MSB</abbr>-first (<code>011</code> then padding - <code>Left</code>, <code>Right</code>, <code>Right</code>); <code>00</code> the
-<code>BadIndex</code> discriminant; <code>07</code> the <code>u8</code>; <code>34 12</code> the <code>u16</code> (little-endian); the trailing <code>01</code> is the length (in
-bytes) of the one value that is <code>Unsized</code> (<code>SimpleError</code>, since it wasn't marked <code>sized</code>) - <code>EitherAnyVec</code> stores
-unsized elements' lengths in reverse order at the back, as <code>OptionAnyVec</code> does.</p>
+<p>The bytes read as follows:</p>
+<ul>
+<li><code>60</code> is the flag byte, one bit per element, <abbr title="most significant bit">MSB</abbr> first: <code>011</code> then padding, for <code>Left</code>, <code>Right</code>, <code>Right</code>.</li>
+<li><code>00</code> is the <code>BadIndex</code> <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>.</li>
+<li><code>07</code> is the <code>u8</code>, and <code>34 12</code> the <code>u16</code>, little-endian.</li>
+<li>The trailing <code>01</code> is the length in bytes of the one <code>Unsized</code> value, <code>SimpleError</code>, which isn't marked <code>sized</code>.
+  <code>EitherAnyVec</code> stores the lengths of unsized elements in reverse order at the back, as <code>OptionAnyVec</code> does.</li>
+</ul>
 <h2 id="the-generated-client-api">The generated client API<a class="headerlink" href="#the-generated-client-api" title="Permanent link">&para;</a></h2>
 <h3 id="several-resources-at-the-same-level">Several resources at the same level<a class="headerlink" href="#several-resources-at-the-same-level" title="Permanent link">&para;</a></h3>
 <p><code>MultiRead&lt;Out&gt;</code>, <code>MultiCall&lt;Out&gt;</code> and <code>MultiWrite&lt;Out&gt;</code> (<code>wire_weaver_client::MultiRead</code>/<code>MultiCall</code>/<code>MultiWrite</code>)
-are implemented for tuples of 2 to 8 of the generated <code>PreparedRead</code>/<code>PreparedCall</code>/<code>PreparedWrite</code> builders, at
-any depth - any resources that share a common path prefix and diverge at exactly one element, optionally followed
-by one more shared element (e.g. the same property across two array elements):</p>
+take tuples of 2 to 8 of the generated <code>PreparedRead</code>/<code>PreparedCall</code>/<code>PreparedWrite</code> builders, at any depth. The
+<a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> must share a common path prefix and diverge at exactly one element. One more shared element may follow,
+such as the same <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> across two <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> elements:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">channel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">channel</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">voltage</span><span class="p">,</span><span class="w"> </span><span class="n">current</span><span class="p">,</span><span class="w"> </span><span class="n">on</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="n">channel</span><span class="p">.</span><span class="nf">read_voltage_limit</span><span class="p">(),</span>
@@ -14645,17 +14676,16 @@ by one more shared element (e.g. the same property across two array elements):</
 </span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">    </span><span class="n">on</span><span class="p">.</span><span class="nf">map_err</span><span class="p">(</span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="fm">anyhow!</span><span class="p">(</span><span class="s">&quot;{e:?}&quot;</span><span class="p">))</span><span class="o">?</span>
 </span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="p">)</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p>Each item comes back as <code>Result&lt;T, ErrorOwned&gt;</code> in the same order the tuple was given. <code>MultiArgs::Same</code>/
-<code>Different</code> - whether every index gets the same serialized argument/value or its own - is chosen automatically by
-comparing the serialized bytes of each item.</p>
-<p>The same resource can be in a tuple more than once (CLT-49), e.g. two writes over the same <abbr title="Inter-Integrated Circuit bus">I2C</abbr> bus,
-<code>(i2c.i2c_write(a, x, None), i2c.i2c_write(a, y, None)).multi_call()</code>: its id repeats in the request's index list
-(<code>List([id, id])</code>), the device handles the indices one after another in that order, and the answers come back in
+<p>Each item comes back as <code>Result&lt;T, ErrorOwned&gt;</code>, in the order of the tuple. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> compares the serialized bytes
+of the items and picks <code>MultiArgs::Same</code> or <code>MultiArgs::Different</code>: one argument or value for every index, or one
+each.</p>
+<p>The same resource can be in a tuple more than once (CLT-49), such as two writes over the same <abbr title="Inter-Integrated Circuit bus">I2C</abbr> bus:
+<code>(i2c.i2c_write(a, x, None), i2c.i2c_write(a, y, None)).multi_call()</code>. Its id repeats in the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>'s index list
+(<code>List([id, id])</code>). The device handles the indices one after another in that order, and the answers come back in
 tuple order.</p>
 <h3 id="the-same-resource-across-a-whole-array">The same resource across a whole array<a class="headerlink" href="#the-same-resource-across-a-whole-array" title="Permanent link">&para;</a></h3>
-<p><code>read_array</code>/<code>call_array</code>/<code>write_array</code> (+ <code>_blocking</code>, <code>wire_weaver_client::multi</code>) take a <code>MultiIndexOwned</code>
-selector and the existing generated per-index accessor as a closure, called once per index locally (no network
-traffic) just to find the common path:</p>
+<p><code>read_array</code>, <code>call_array</code> and <code>write_array</code> (with <code>_blocking</code> twins, in <code>wire_weaver_client::multi</code>) take a
+<code>MultiIndexOwned</code> selector. They also take the generated per-index accessor as a closure:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">channels</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">MultiIndexOwned</span><span class="p">::</span><span class="nc">List</span><span class="p">(</span><span class="nf">resource_path</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">]).</span><span class="nf">to_vec</span><span class="p">());</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">written</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">write_array</span><span class="p">(</span><span class="n">channels</span><span class="p">.</span><span class="nf">clone</span><span class="p">(),</span><span class="w"> </span><span class="o">|</span><span class="n">i</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">millivolts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5_000</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u16</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
@@ -14677,14 +14707,15 @@ traffic) just to find the common path:</p>
 </span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="p">}</span>
 </span></code></pre></div>
 <h3 id="methods-returning-result">Methods returning <code>Result</code><a class="headerlink" href="#methods-returning-result" title="Permanent link">&para;</a></h3>
-<p>A method returning <code>Result&lt;T, E&gt;</code> (with or without <code>#[errors(..)]</code>, CLT-48) goes into a tuple <code>multi_call</code> and into
-<code>call_array</code> like any other, mixed freely with methods without <code>Result</code>. Its position answers exactly what its own
-<code>call()</code> would, <code>Result&lt;T, CallError&lt;E&gt;&gt;</code>, so moving a call into a batch doesn't change how its result is handled:</p>
+<p>A method returning <code>Result&lt;T, E&gt;</code> goes into a tuple <code>multi_call</code> and into <code>call_array</code> like any other (CLT-48), with
+or without <code>#[errors(..)]</code>. It mixes freely with <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a> without <code>Result</code>. Its position answers exactly what its
+own <code>call()</code> would, <code>Result&lt;T, CallError&lt;E&gt;&gt;</code>. Moving a call into a batch therefore doesn't change how you handle its
+result:</p>
 <ul>
 <li><code>Ok(value)</code>: the method returned <code>Ok</code>;</li>
 <li><code>Err(CallError::Device(e))</code>: the method returned <code>Err(e)</code>, checked against its <code>#[errors(..)]</code> list as in a
   single call (see <a href="../errors/#which-errors-a-method-returns">Errors</a>);</li>
-<li><code>Err(CallError::Unimplemented { .. })</code>: the device's handler returned <code>Unimplemented</code>;</li>
+<li><code>Err(CallError::Unimplemented { .. })</code>: the device's <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> returned <code>Unimplemented</code>;</li>
 <li><code>Err(CallError::Client(Error::RemoteError(e)))</code>: the index itself failed (<code>BadIndex</code>, <code>ArgsDesFailed</code>, ..).</li>
 </ul>
 <p>A method without <code>Result</code> keeps answering <code>Result&lt;T, ErrorOwned&gt;</code>.</p>
@@ -14705,13 +14736,16 @@ traffic) just to find the common path:</p>
 </span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="p">.</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="fm">assert!</span><span class="p">(</span><span class="fm">matches!</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="nc">CallError</span><span class="p">::</span><span class="nc">Device</span><span class="p">(</span><span class="nc">MethodError</span><span class="p">::</span><span class="nc">Odd</span><span class="p">))));</span>
 </span></code></pre></div>
-<p>Nothing changes on the device: the server already puts the method's own <code>Result&lt;T, E&gt;</code> into the index's slot, the
-same bytes a single call answers with.</p>
+<p>Nothing changes on the device. The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> already puts the method's own <code>Result&lt;T, E&gt;</code> into the index's slot,
+the same bytes as a single call's answer.</p>
 <h2 id="the-dynamic-client">The dynamic client<a class="headerlink" href="#the-dynamic-client" title="Permanent link">&para;</a></h2>
-<p><code>DynResource::multi_read</code>/<code>multi_write</code>/<code>multi_call</code> are the same three operations without generated code: <code>child</code>
-names the resource inside the array's trait (<code>None</code> for an array of a flat property/method, e.g.
-<code>property!(led[]: bool)</code>), and <code>DynMultiArgs</code>/<code>DynMultiValue</code> give <code>Same</code> (one value/argument list for every index)
-or <code>Different</code> (one per index, in <code>multi_idx</code> order):</p>
+<p><code>DynResource::multi_read</code>, <code>multi_write</code> and <code>multi_call</code> are the same three operations without generated code:</p>
+<ul>
+<li><code>child</code> names the <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> inside the <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>'s trait. It is <code>None</code> for an array of a flat <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> or
+  <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, such as <code>property!(led[]: bool)</code>.</li>
+<li><code>DynMultiArgs</code> and <code>DynMultiValue</code> give <code>Same</code>, one value or argument list for every index, or <code>Different</code>, one per
+  index in <code>multi_idx</code> order.</li>
+</ul>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">channel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">root</span><span class="p">.</span><span class="nf">child</span><span class="p">(</span><span class="s">&quot;channel&quot;</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">channel</span>
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="p">.</span><span class="nf">multi_write</span><span class="p">(</span>
@@ -14724,27 +14758,39 @@ or <code>Different</code> (one per index, in <code>multi_idx</code> order):</p>
 </span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="w">    </span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span></code></pre></div>
 <h2 id="errors-per-index-and-for-the-whole-request">Errors per index, and for the whole request<a class="headerlink" href="#errors-per-index-and-for-the-whole-request" title="Permanent link">&para;</a></h2>
-<p>Most problems land on the one index they belong to and leave the rest answered: an unknown path or index
-(<code>BadIndex</code>, <code>BadPath</code>), a property or method the device left out (<code>Unimplemented</code>), one entry of <code>MultiArgs::Different</code>
-that doesn't deserialize (<code>ArgsDesFailed</code>), a write whose value doesn't fit its property (<code>PropertyDesFailed</code>). A
-deferred method called inside a multi request answers <code>OperationNotSupported</code> in its slot instead of running (see
-<a href="#limits">Limits</a>) - the rest of the request still goes through.</p>
-<p>The whole request fails instead (no <code>EitherAnyVec</code> at all) only for something that isn't about one index: the path
-is deeper than the depth limit (<code>BadPath</code>), <code>MultiArgs::Different</code> itself doesn't deserialize
-as a list (<code>ArgsDesFailed</code>), or the answer doesn't fit the reply buffer (<code>ResponseSerFailed</code>) - which is also why a
-huge <code>Range</code> (e.g. <code>0..u32::MAX</code>) fails outright rather than running for billions of indices.</p>
+<p>Most problems land on the one index they belong to and leave the rest answered:</p>
+<ul>
+<li>an unknown path or index (<code>BadIndex</code>, <code>BadPath</code>);</li>
+<li>a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> or <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> the device left out (<code>Unimplemented</code>);</li>
+<li>one entry of <code>MultiArgs::Different</code> that doesn't deserialize (<code>ArgsDesFailed</code>);</li>
+<li>a write whose value doesn't fit its property (<code>PropertyDesFailed</code>).</li>
+</ul>
+<p>A <a aria-describedby="vz-card-term-deferred-method-ad424f" class="vz-ref vz-term" data-vz-card="vz-card-term-deferred-method-ad424f" href="/glossary/#term-deferred-method">deferred method</a> called inside a multi <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> answers <code>OperationNotSupported</code> in its slot instead of running (see
+<a href="#limits">Limits</a>). The rest of the request still goes through.</p>
+<p>The whole request fails, with no <code>EitherAnyVec</code> at all, only for something that isn't about one index:</p>
+<ul>
+<li>the path is deeper than the depth limit (<code>BadPath</code>);</li>
+<li><code>MultiArgs::Different</code> itself doesn't deserialize as a list (<code>ArgsDesFailed</code>);</li>
+<li>the answer doesn't fit the reply buffer (<code>ResponseSerFailed</code>).</li>
+</ul>
+<p>The last one is also why a huge <code>Range</code>, such as <code>0..u32::MAX</code>, fails outright rather than running for billions of
+indices.</p>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Depth</strong>: the request's own path plus the varying element plus an optional <code>in_each_array_id</code> must stay within
-  <code>MAX_DEPTH</code> (16, hardcoded - <a href="https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md">API-12</a> would calculate it per API instead); a path one level over
-  fails the whole request with <code>BadPath</code>.</li>
-<li><strong>Deferred methods</strong> are refused with <code>OperationNotSupported</code> inside a multi request, even one that defers
-  although its <code>method_model</code> says <code>immediate</code> (<a href="../methods/#deferred">deferred methods</a> need a reply tied to one
-  request's <code>seq</code>, which a shared multi-request slot can't carry).</li>
-<li><strong>A trait level itself</strong> (not a leaf resource) inside a multi request answers <code>OperationNotSupported</code>, as does a
-  server without <code>multi_req = true</code> for any multi request at all, or a firmware whose <code>ww_client_server</code> is built
+<li>Depth: the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>'s own path, the varying element and an optional <code>in_each_array_id</code> must stay within
+  <code>MAX_DEPTH</code>. It is 16 for every API; <a href="https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md">API-12</a>
+  would compute it per API. A path one level over fails the whole request with <code>BadPath</code>.</li>
+<li>A <a aria-describedby="vz-card-term-deferred-method-ad424f" class="vz-ref vz-term" data-vz-card="vz-card-term-deferred-method-ad424f" href="/glossary/#term-deferred-method">deferred method</a> inside a <a aria-describedby="vz-card-term-multi-request-7c3265" class="vz-ref vz-term" data-vz-card="vz-card-term-multi-request-7c3265" href="/glossary/#term-multi-request">multi request</a> gets <code>OperationNotSupported</code>, even one that defers although its
+  <code>method_model</code> says <code>immediate</code>. A <a href="../methods/#deferred">deferred</a> reply is tied to one request's <code>seq</code>, which a
+  shared slot can't carry.</li>
+<li>A <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a> itself, not a leaf <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a>, answers <code>OperationNotSupported</code> inside a multi request. So does a
+  <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> without <code>multi_req = true</code>, for any multi request, and a firmware whose <code>ww_client_server</code> is built
   without <code>multi</code> (site 61).</li>
 </ul>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<p><a href="../metadata/">Effects and the API model</a>, the next page, says what calling a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> or writing a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> does to the
+device.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-multi-request-7c3265" role="tooltip"><strong>multi request</strong>: One request that reads, writes or calls several resources of one level, or one resource across an array, with each index answered on its own.</div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-dispatcher-660001" role="tooltip"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div><div class="vz-card vz-card-term" id="vz-card-term-deferred-method-ad424f" role="tooltip"><strong>deferred method</strong>: A method whose handler returns at once and sends its answer later, so a long action doesn't block the rest of the API.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div></div>
 
 
 
@@ -14837,7 +14883,7 @@ huge <code>Range</code> (e.g. <code>0..u32::MAX</code>) fails outright rather th
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

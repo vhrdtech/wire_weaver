@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14454,17 +14454,18 @@
 
 
 <h1 id="ww_block">ww_block<a class="headerlink" href="#ww_block" title="Permanent link">&para;</a></h1>
-<p><code>ww_block</code> (STD-39) serves a <strong>block device</strong> over WireWeaver: an <abbr title="Secure Digital card">SD</abbr> card, eMMC, or a <abbr title="NOR flash memory">NOR</abbr> or NAND flash, read,
-checked, written and erased in whole blocks by their address (LBA). It is a thin layer over the driver a firmware has
-anyway, and it lets a host do almost everything else: read a live card with a PC tool as if it were in a card reader,
-lay out a filesystem on the PC and write it out, image a card over the link, or test a card with writes, CRCs and
-timings. It is <code>no_std</code> by default and depends on <code>wire_weaver</code> and <code>ww_error</code>.</p>
+<p><code>ww_block</code> (STD-39) serves a <strong>block device</strong> over WireWeaver: a storage medium that a host reads, checks, writes and erases in whole blocks by their <abbr title="logical block address">LBA</abbr>. An <abbr title="Secure Digital card">SD</abbr> card, eMMC, and <abbr title="NOR flash memory">NOR</abbr> or <abbr title="NAND flash memory">NAND</abbr> flash are block devices. The crate is a thin layer over the driver that a firmware has anyway, and it lets a host do almost everything else:</p>
+<ul>
+<li>read a live card with a PC tool, as if the card were in a card reader;</li>
+<li>lay out a filesystem on the PC and write it out;</li>
+<li>image a card over the link;</li>
+<li>test a card with writes, CRCs and timings.</li>
+</ul>
+<p>It is <code>no_std</code> by default and depends on <code>wire_weaver</code> and <code>ww_error</code>.</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_block</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
 </span></code></pre></div>
-<p>Raw <abbr title="Secure Digital card">SD</abbr> commands and the card's registers are <a href="../ww_sd/"><code>ww_sd</code></a>, served next to it for the same card.
-Word-addressed register access, with side-effect flags and watches, is <a href="../ww_memory/"><code>ww_memory</code></a>: a block device has
-a different contract (geometry and erase units, a write lease, CRCs, bulk transfers), so the two are separate crates.</p>
+<p>Raw <abbr title="Secure Digital card">SD</abbr> commands and the card's registers are <a href="../ww_sd/"><code>ww_sd</code></a>, served next to <code>ww_block</code> for the same card. Register access by word, with flags for side effects and with watches, is <a href="../ww_memory/"><code>ww_memory</code></a>. A block device has a different contract: geometry and erase units, permission to write, CRCs and bulk transfers. So the two are separate crates.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// Most bytes one [BlockDevice::read], [BlockDevice::write] or bulk run carries: 8 blocks of 512 bytes, or one</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="sd">/// 4 KiB flash sector. A device with smaller messages or buffers takes less, see [Geometry::max_blocks].</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="no">MAX_TRANSFER</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4096</span><span class="p">;</span>
@@ -14570,11 +14571,9 @@ a different contract (geometry and erase units, a write lease, CRCs, bulk transf
 </span><span id="__span-1-103"><a id="__codelineno-1-103" name="__codelineno-1-103" href="#__codelineno-1-103"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">read_runs</span><span class="p">(</span><span class="n">lba</span><span class="p">:</span><span class="w"> </span><span class="nc">Index</span><span class="o">&lt;</span><span class="nc">Block</span><span class="p">,</span><span class="w"> </span><span class="kt">u64</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">count</span><span class="p">:</span><span class="w"> </span><span class="nc">Count</span><span class="o">&lt;</span><span class="nc">Block</span><span class="p">,</span><span class="w"> </span><span class="kt">u64</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">BlockError</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 </span><span id="__span-1-104"><a id="__codelineno-1-104" name="__codelineno-1-104" href="#__codelineno-1-104"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>lba</code>, block counts and sizes are <code>ww_si</code> typed numbers (<code>Index&lt;Block, u64&gt;</code>, <code>Count&lt;Block, T&gt;</code>, <code>Bytes&lt;T&gt;</code>): the unit is
-in the type, not the field name, and the same bytes as the plain integers they replace. <code>Lease</code> (a newtype of <code>u32</code>)
-is <code>ww_sd</code>'s dependency too, for its commands that need the same lease.</p>
+<p>The <abbr title="logical block address">LBA</abbr>, block counts and sizes are typed numbers of <code>ww_si</code>: <code>Index&lt;Block, u64&gt;</code>, <code>Count&lt;Block, T&gt;</code> and <code>Bytes&lt;T&gt;</code>. The unit is in the type, not in the field name, and the bytes are those of the plain integers they replace. A <strong>lease</strong> is the host's permission to write, described <a href="#writes-need-a-lease">below</a>. Its type <code>Lease</code>, a newtype of <code>u32</code>, is also a dependency of <code>ww_sd</code>, for the commands of <code>ww_sd</code> that need the same lease.</p>
 <h2 id="geometry">Geometry<a class="headerlink" href="#geometry" title="Permanent link">&para;</a></h2>
-<p><code>geometry()</code> answers the medium's <code>Geometry</code>, <code>NoMedium</code> without a card:</p>
+<p><code>geometry()</code> answers the <code>Geometry</code> of the storage medium, or <code>NoMedium</code> without a card:</p>
 <table>
 <thead>
 <tr>
@@ -14621,22 +14620,16 @@ is <code>ww_sd</code>'s dependency too, for its commands that need the same leas
 </tr>
 <tr>
 <td><code>name</code></td>
-<td>product name (the card's CID, a flash's part), may be empty</td>
+<td>product name (the card's <abbr title="card identification register">CID</abbr>, a flash's part), may be empty</td>
 </tr>
 </tbody>
 </table>
-<p><code>max_blocks</code> is what a host sizes its calls by. A device with 1 KiB messages takes one 512-byte block per call, one
-with 4 KiB messages and buffers eight.</p>
+<p>A host sizes its calls by <code>max_blocks</code>. A device with messages of 1 KiB takes one block of 512 bytes per call. A device with messages and buffers of 4 KiB takes eight.</p>
 <h2 id="reads-are-free">Reads are free<a class="headerlink" href="#reads-are-free" title="Permanent link">&para;</a></h2>
-<p><code>read</code>, <code>crc</code> and the bulk <code>read_runs</code> work at any time, also while the device writes the card itself (it serialises
-the bus). <code>crc(lba, count)</code> is the <abbr title="cyclic redundancy check">CRC</abbr>-32 of a range computed on the device, so a host checks what it wrote without
-reading it back over a slow link. The <abbr title="cyclic redundancy check">CRC</abbr> is <abbr title="cyclic redundancy check">CRC</abbr>-32/ISO-HDLC, the one of zip and Ethernet; <code>ww_block::crc32</code> and
-<code>crc32_update</code> compute it on either side, and an STM32 <abbr title="cyclic redundancy check">CRC</abbr> unit gives the same with reflected input and output.</p>
+<p><code>read</code>, <code>crc</code> and the bulk <code>read_runs</code> work at any time, also while the device writes the card itself, since the device serializes the bus. <code>crc(lba, count)</code> is the <abbr title="cyclic redundancy check">CRC</abbr>-32 of a range, computed on the device. A host thus checks what it wrote without reading it back over a slow link.</p>
+<p>The <abbr title="cyclic redundancy check">CRC</abbr> is <abbr title="cyclic redundancy check">CRC</abbr>-32/<abbr title="International Organization for Standardization">ISO</abbr>-HDLC, the one of zip and Ethernet. <code>ww_block::crc32</code> and <code>crc32_update</code> compute it on either side. An STM32 <abbr title="cyclic redundancy check">CRC</abbr> unit gives the same result with reflected input and output.</p>
 <h3 id="crc-32-table-size"><abbr title="cyclic redundancy check">CRC</abbr>-32 table size<a class="headerlink" href="#crc-32-table-size" title="Permanent link">&para;</a></h3>
-<p><code>crc32</code> and <code>crc32_update</code> compute with <code>ww_crc</code>'s <code>CRC32_ISO_HDLC</code>, the <abbr title="cyclic redundancy check">CRC</abbr> shared with <code>ww_link</code>'s UDP framing, so
-a firmware with both links one table. Its size is picked by a <code>ww_crc</code> cargo feature; all three give bit-identical
-<abbr title="cyclic redundancy check">CRC</abbr>-32/ISO-HDLC results, checked against a fixed reference table in <code>ww_crc</code>'s and <code>ww_block</code>'s tests at every length
-and split:</p>
+<p><code>crc32</code> and <code>crc32_update</code> compute with <code>CRC32_ISO_HDLC</code> of <code>ww_crc</code>, the <abbr title="cyclic redundancy check">CRC</abbr> that the UDP framing of <code>ww_link</code> uses too. A firmware with both crates therefore links one table. A cargo feature of <code>ww_crc</code> picks the size of that table. All three choices give identical <abbr title="cyclic redundancy check">CRC</abbr>-32/<abbr title="International Organization for Standardization">ISO</abbr>-HDLC results. The tests of <code>ww_crc</code> and <code>ww_block</code> check them against a reference table at every length and split.</p>
 <table>
 <thead>
 <tr>
@@ -14657,60 +14650,39 @@ and split:</p>
 <td><code>table-256</code></td>
 <td>256 entries</td>
 <td>1 024 B</td>
-<td>measured on an RP2350 (rePort 027): bitwise <code>crc32_update</code> runs about 2.9 ms per 8 KiB; enabling this table raised the device's end-to-end <code>crc</code> throughput from 1.36 MB/s to 2.6-3.0 MB/s</td>
+<td>measured on an RP2350 (rePort 027): bitwise <code>crc32_update</code> runs about 2.9 ms per 8 KiB; enabling this table raised the device's end-to-end <code>crc</code> throughput from 1.36 <abbr title="megabyte">MB</abbr>/s to 2.6-3.0 <abbr title="megabyte">MB</abbr>/s</td>
 </tr>
 <tr>
 <td><code>table-slice16</code></td>
 <td>16 lanes of 256 entries</td>
 <td>16 384 B</td>
-<td>fastest, not yet measured on real hardware: cycles need <code>DWT CYCCNT</code> on silicon, per this repo's own measuring rule</td>
+<td>fastest, not yet measured on real hardware: its cycles need <code>DWT CYCCNT</code> on silicon</td>
 </tr>
 </tbody>
 </table>
-<p>Enabling both features picks <code>table-slice16</code> (the faster one) instead of a build error, so
-<code>cargo clippy --all-features</code> / <code>cargo doc --all-features</code> (this repo's lint step) still build. <code>ww_block</code>'s <code>std</code>
-feature turns on <code>table-slice16</code> for hosts. A firmware picks one in its own <code>Cargo.toml</code>, e.g.:</p>
+<p>With both features on, the faster <code>table-slice16</code> wins instead of a build error. <code>cargo clippy --all-features</code> and <code>cargo doc --all-features</code> therefore still build. The <code>std</code> feature of <code>ww_block</code> turns on <code>table-slice16</code> for hosts. A firmware picks one in its own <code>Cargo.toml</code>, for example:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">ww_crc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;0.5&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;table-256&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="writes-need-a-lease">Writes need a lease<a class="headerlink" href="#writes-need-a-lease" title="Permanent link">&para;</a></h2>
-<p>A write can destroy what the card's own user (a recorder logging to it) keeps there, so writes are only done under a
-<strong>lease</strong>:</p>
+<p>A write can destroy what the card's own user keeps there, such as a <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> that logs to the card. A host therefore writes only under a lease:</p>
 <ol>
-<li><code>claim(lease)</code> stops the card's user first (a recorder syncs and unmounts its log) and returns the lease, a
-   <code>Lease</code>. It may take a while to answer. One lease at a time: <code>CommonError::Busy</code> while another is held.</li>
-<li><code>write(lease, lba, data, crc)</code> writes whole blocks, <code>erase(lease, lba, count)</code> erases a range (CMD38 on an <abbr title="Secure Digital card">SD</abbr>
-   card, a sector erase on flash, a discard on eMMC). <code>write</code> checks <code>crc</code> (the <abbr title="cyclic redundancy check">CRC</abbr>-32 of <code>data</code>) before anything is
-   written and answers <code>BadCrc</code> otherwise; it answers once the blocks are on the medium.</li>
-<li><code>release(lease)</code> gives the card back, and its user mounts it again and finds what the host wrote.</li>
+<li><code>claim(lease)</code> first stops the card's user, so that a recorder syncs and closes its log. Then it returns the lease, a <code>Lease</code>, which may take a while. Only one lease exists at a time, and <code>claim</code> answers <code>CommonError::Busy</code> while another is held.</li>
+<li><code>write(lease, lba, data, crc)</code> writes whole blocks, and <code>erase(lease, lba, count)</code> erases a range. The erase is <code>CMD38</code> on an <abbr title="Secure Digital card">SD</abbr> card, a sector erase on flash, or a discard on eMMC. <code>write</code> checks <code>crc</code>, the <abbr title="cyclic redundancy check">CRC</abbr>-32 of <code>data</code>, before it writes anything, and answers <code>BadCrc</code> on a mismatch. It answers once the blocks are on the storage medium.</li>
+<li><code>release(lease)</code> gives the card back. Its user opens the card again and finds what the host wrote.</li>
 </ol>
-<p>Every call carrying the lease renews it. After the seconds given to <code>claim</code> without one, or when the medium is
-removed, the lease lapses and the card goes back to its user; a call with it then answers <code>BadLease</code>. A host that
-crashed mid-job leaves the device working again after that time.</p>
-<p>There is no writing beside a running user (e.g. outside the extent a recorder uses): a PC that wants to change
-files on a live card does it through the card's USB mass storage view, if the device has one.</p>
+<p>Every call that carries the lease renews it. The lease lapses after the seconds given to <code>claim</code> pass without such a call, or when the card is removed. The card then goes back to its user, and a call with the old lease answers <code>BadLease</code>. A host that crashed in the middle of a job thus leaves a working device after that time.</p>
+<p>The host cannot write beside a running user, for example outside the area that a recorder uses. A PC that wants to change files on a live card uses the card's USB mass storage view instead, when the device has one.</p>
 <h3 id="who-may-write">Who may write<a class="headerlink" href="#who-may-write" title="Permanent link">&para;</a></h3>
-<p>Who may claim the card is the <strong>firmware's choice per link</strong>: for example USB and <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> yes, a remote UDP link no. A
-link that may not answers <code>claim</code> with <code>CommonError::Refused</code>, and without a lease nothing else writes. <code>ww_block</code> has no
-access rules of its own; the firmware's handler of <code>claim</code> knows which link a request came on from <code>cx.medium()</code>
-(see <a href="../../api/methods/#handler-context">Methods</a>).</p>
+<p>The firmware decides per link who may take the lease. For example, USB and <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> may, and a remote UDP link may not. A link without that right gets <code>CommonError::Refused</code> from <code>claim</code>, and without a lease it writes nothing. <code>ww_block</code> has no access rules of its own. The firmware's <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> of <code>claim</code> learns which link a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> came on from <code>cx.medium()</code>; see <a href="../../api/methods/#handler-context">Methods</a>.</p>
 <h2 id="bulk">Bulk<a class="headerlink" href="#bulk" title="Permanent link">&para;</a></h2>
-<p>The <code>bulk</code> group is for long jobs and slow links: writing a prepared filesystem, imaging a card. A device without it
-leaves it out with <code>omit = ["card.bulk"]</code> (the path from your API root, see
-<a href="../../api/optional_items/">Optional items</a>), and a host calling it gets <code>Unimplemented</code>.</p>
+<p>The optional group <code>bulk</code> is for long jobs and slow links, such as writing a prepared filesystem or imaging a card. A device without it leaves it out with <code>omit = ["card.bulk"]</code>, the path from your API root (see <a href="../../api/optional_items/">Optional items</a>). A host that calls it then gets <code>Unimplemented</code>.</p>
 <ul>
-<li><code>write_runs</code> is a <a href="../../nomicon/sink_credit/">credit sink</a> of <code>WriteRun { lease, lba, crc, data }</code>: the host never
-  sends more than the device has room for. Each run is written as <code>write</code> would, and its outcome comes on <code>written</code>
-  as <code>RunAck { lba, count, status }</code>, in the order the runs came. <code>RunStatus</code> is <code>Written</code> or the reason it was not
-  (<code>BadLength</code>, <code>OutOfRange</code>, <code>BadLease</code>, <code>BadCrc</code>, <code>WriteFailed</code>, <code>NoMedium</code>). <code>written</code> is a counted stream, unit:
-  run, so a host learns about lost acknowledgements and checks those ranges with <code>crc</code>.</li>
-<li><code>read_runs(lba, count)</code> opens a counted stream of <code>ReadRun { lba, data }</code>, unit: block: the whole range at the
-  link's full speed instead of one call per run. Opening it again starts another range.</li>
+<li><code>write_runs</code> is a <a href="../../nomicon/sink_credit/">credit sink</a> of <code>WriteRun { lease, lba, crc, data }</code>, so the host never sends more than the device has room for. The device writes each run as <code>write</code> would. The outcome comes on <code>written</code> as <code>RunAck { lba, count, status }</code>, in the order of the runs. <code>RunStatus</code> is <code>Written</code>, or the reason the run was not written: <code>BadLength</code>, <code>OutOfRange</code>, <code>BadLease</code>, <code>BadCrc</code>, <code>WriteFailed</code> or <code>NoMedium</code>. <code>written</code> is a <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> whose unit is a run, so a host learns about lost acknowledgements and checks those ranges with <code>crc</code>.</li>
+<li><code>read_runs(lba, count)</code> opens a counted stream of <code>ReadRun { lba, data }</code>, whose unit is a block. It carries the whole range at the full speed of the link, instead of one call per run. Opening it again starts another range.</li>
 </ul>
-<p>A host preparing a card on the PC does, for example: <code>geometry()</code>, lay out the filesystem, <code>claim</code>, the sectors over
-<code>write_runs</code>, a <code>crc</code> per region, <code>release</code>. The device needs no format code for that.</p>
+<p>To prepare a card on the PC, a host for example calls <code>geometry()</code> and lays out the filesystem. Then it calls <code>claim</code>, sends the sectors over <code>write_runs</code>, checks a <code>crc</code> per region, and calls <code>release</code>. The device needs no formatting code for that.</p>
 <h2 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h2>
-<p><code>BlockError</code> nests <code>CommonError</code> first (see <a href="../ww_error/">ww_error</a>), then its own variants; each call lists those it
-returns (<code>#[errors]</code>):</p>
+<p><code>BlockError</code> nests <code>CommonError</code> first (see <a href="../ww_error/">ww_error</a>), then its own variants. Each call lists those it returns (<code>#[errors]</code>):</p>
 <table>
 <thead>
 <tr>
@@ -14758,9 +14730,8 @@ returns (<code>#[errors]</code>):</p>
 </tbody>
 </table>
 <h2 id="serving-it">Serving it<a class="headerlink" href="#serving-it" title="Permanent link">&para;</a></h2>
-<p><code>ww api scaffold &lt;crate&gt;</code> prints the server struct (the <code>SinkCredit</code> of <code>write_runs</code> and the <code>Counted</code> states of the
-streams included) and every handler stub. <code>tests/block_sd</code> serves a mock card as a block device and an <abbr title="Secure Digital card">SD</abbr> card, and a
-small read-only flash that leaves <code>bulk</code> out.</p>
+<p><code>ww api scaffold &lt;crate&gt;</code> prints the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> struct and every <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> stub. The struct includes the <code>SinkCredit</code> of <code>write_runs</code> and the <code>Counted</code> states of the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>. <code>tests/block_sd</code> serves a mock card as a block device and as an <abbr title="Secure Digital card">SD</abbr> card. It also serves a small read-only flash that leaves <code>bulk</code> out.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div></div>
 
 
 
@@ -14853,7 +14824,7 @@ small read-only flash that leaves <code>bulk</code> out.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

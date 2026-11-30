@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12463,7 +12463,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14404,11 +14404,11 @@
 
 
 <h1 id="ww-api"><code>ww api</code><a class="headerlink" href="#ww-api" title="Permanent link">&para;</a></h1>
-<p><code>ww api</code> works on the source code of an API crate instead of a device. The crate is parsed the same way that
-<code>ww_codegen!</code> does it, so no device and no build are needed. Traits are only found in <code>src/lib.rs</code>, and a dependency
-reached through the re-export of another crate is only resolved for the ones that <code>wire_weaver</code> re-exports
-(<code>ww_version</code>, <code>shrink_wrap</code>). A crate with a version inherited from the workspace cannot be loaded.</p>
-<div class="language-text highlight"><span class="filename">ww api --help</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>API-related tools
+<p><code>ww api</code> works on the source code of an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> instead of a device. It parses the crate the same way that
+<code>ww_codegen!</code> does, so it needs no device and no build. It finds traits only in <code>src/lib.rs</code>. It resolves a dependency
+reached through the re-export of another crate only for the ones that <code>wire_weaver</code> re-exports (<code>ww_version</code>,
+<code>shrink_wrap</code>). It cannot load a crate whose version comes from the workspace.</p>
+<div class="language-text highlight"><span class="filename">ww api --help</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Work on the source of an API crate: tree, scaffold, snapshots, checks
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>Usage: ww api &lt;COMMAND&gt;
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
@@ -14434,15 +14434,15 @@ reached through the re-export of another crate is only resolved for the ones tha
 </span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>  -V, --version  Print version
 </span></code></pre></div>
 <h2 id="ww-api-tree"><code>ww api tree</code> and <code>ww api ast</code><a class="headerlink" href="#ww-api-tree" title="Permanent link">&para;</a></h2>
-<p><code>ww api tree &lt;path&gt;</code> prints the same tree of resources as <a href="../devices/#ww-introspect"><code>ww introspect</code></a>, for the
+<p><code>ww api tree &lt;path&gt;</code> prints the same tree of <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> as <a href="../devices/#ww-introspect"><code>ww introspect</code></a>, for the
 <code>#[ww_trait]</code> defined in the crate at <code>&lt;path&gt;</code>:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">api</span> <span class="nt">tree</span> examples/blinky_api
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">trait</span> <span class="nc">BlinkyApi</span> <span class="nn">blinky_api</span><span class="p">@</span><span class="m">0.1.0</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="p">├─ </span><span class="mi">0</span> <span class="k">fn</span> <span class="nf">led_on</span><span class="p">()</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="p">└─ </span><span class="mi">1</span> <span class="k">fn</span> <span class="nf">led_off</span><span class="p">()</span>
 </span></code></pre></div>
-<p><code>ww api ast &lt;path&gt;</code> prints the parsed API bundle in <a href="https://github.com/ron-rs/ron">RON</a> format, which helps when you
-debug code generation or introspection. Both take <code>--name &lt;Trait&gt;</code> to pick the trait when the crate defines more than
+<p><code>ww api ast &lt;path&gt;</code> prints the parsed API bundle in <a href="https://github.com/ron-rs/ron"><abbr title="Rusty Object Notation">RON</abbr></a> format, which helps when you
+debug the code generator or <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>. Both take <code>--name &lt;Trait&gt;</code> to pick the trait when the crate defines more than
 one.</p>
 <div class="language-text highlight"><span class="filename">ww api tree --help</span><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Print API tree
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
@@ -14471,20 +14471,20 @@ one.</p>
 </span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>  -V, --version      Print version
 </span></code></pre></div>
 <h2 id="ww-api-scaffold"><code>ww api scaffold</code><a class="headerlink" href="#ww-api-scaffold" title="Permanent link">&para;</a></h2>
-<p><code>ww api scaffold &lt;path&gt;</code> prints the server side of an API: a server struct, a stub for every handler with its exact
-signature, and the matching <code>ww_codegen!</code> call. Methods and property getters and setters answer <code>Unimplemented</code>, stream
-and on-changed handlers do nothing, and no array index is valid. The output compiles as it is, so a new firmware
-answers every request right away, and you fill the stubs in one by one.</p>
+<p><code>ww api scaffold &lt;path&gt;</code> prints the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> side of an API: a server struct, a stub for every <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> with its
+exact signature, and the matching <code>ww_codegen!</code> call. <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">Methods</a> and <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> getters and setters answer
+<code>Unimplemented</code>. <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">Stream</a> and on-changed handlers do nothing, and no array index is valid. The output compiles as it
+is, so a new firmware answers every <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> right away, and you fill the stubs in one by one.</p>
 <p>The signatures of the handlers depend on the options of the code generator, so pass the same ones that the
 <code>ww_codegen!</code> call uses. <a href="../../../api/handlers/">Sync and async handlers</a> explains <code>--handler-model</code>,
 <a href="../../../api/shared_handlers/">shared and exclusive handlers</a> <code>--receiver-model</code>, <a href="../../../api/methods/">methods</a>
 <code>--method-model</code>, <a href="../../../api/properties/">properties</a> <code>--property-model</code>, <a href="../../../api/constants/">constants</a>
 <code>--const-model</code>, and <a href="../../../api/optional_items/">optional items</a> <code>--omit</code>. With <code>--alloc</code>, handlers take and return
-owned types, such as <code>String</code> instead of <code>&amp;str</code> (<a href="../../../advanced/hub_sharing/#servers-on-a-pc">servers on a PC</a>).</p>
+<a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> types, such as <code>String</code> instead of <code>&amp;str</code> (<a href="../../../advanced/hub_sharing/#servers-on-a-pc">servers on a PC</a>).</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>ww<span class="w"> </span>api<span class="w"> </span>scaffold<span class="w"> </span>examples/blinky_api<span class="w"> </span>--use-async<span class="w"> </span>-o<span class="w"> </span>firmware/src/server.rs
 </span></code></pre></div>
 <p>In a crate with <a href="../../../evolution/multi_line_host/#several-lines-in-one-crate">several roots</a>, <code>--root</code> takes the path
-of the module, and the printed <code>ww_codegen!</code> call and the comments of the scaffold name the root by it, so the output
+of the module. The printed <code>ww_codegen!</code> call and the comments of the scaffold name the root by that path, so the output
 compiles as it is:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>ww<span class="w"> </span>api<span class="w"> </span>scaffold<span class="w"> </span>tests/multi_root_api<span class="w"> </span>--root<span class="w"> </span>wire_v2::Thermo
 </span></code></pre></div>
@@ -14584,16 +14584,17 @@ compiles as it is:</p>
 </span><span id="__span-6-94"><a id="__codelineno-6-94" name="__codelineno-6-94" href="#__codelineno-6-94"></a>          Print version
 </span></code></pre></div>
 <h2 id="ww-api-line"><code>ww api line</code><a class="headerlink" href="#ww-api-line" title="Permanent link">&para;</a></h2>
-<p>A crate with several API roots has one root for each wire line. <code>ww api line new &lt;path&gt;</code> starts the next one: it copies
-the module of the root on the highest line (or of the one that <code>--from wire_v2</code> names) to <code>src/wire_v3.rs</code>, declares it
-in <code>src/lib.rs</code> and lists <code>"wire_v3::Thermo" = "w3.0"</code> in <code>[package.metadata.wire_weaver.roots]</code>, keeping the comments
-of the manifest. Make the breaking change of the line in the new module after that.</p>
+<p>A crate with several API roots has one root for each <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a>. <code>ww api line new &lt;path&gt;</code> starts the next one. It
+copies the module of the root on the highest line (or of the one that <code>--from wire_v2</code> names) to <code>src/wire_v3.rs</code> and
+declares it in <code>src/lib.rs</code>. It lists <code>"wire_v3::Thermo" = "w3.0"</code> in <code>[package.metadata.wire_weaver.roots]</code> and keeps
+the comments of <code>Cargo.toml</code>. Make the breaking change of the line in the new module after that.</p>
 <p><code>ww api line retire &lt;path&gt; wire_v1</code> removes a line that no device runs any more. It removes the entry from <code>roots</code> and
 puts the module behind <code>#[cfg(feature = "retired_wire_v1")]</code>, with a new feature that nothing enables, so the module
-file stays in the source. Its wire version moves to <code>[package.metadata.wire_weaver.retired_roots]</code>, which only lets the
-module compile with the feature on; the checker does not read it. A breaking bump of the crate version comes with it
-(<code>--no-bump</code> leaves the version alone, and a root that was never saved needs none). Run <code>ww api save</code> afterwards to
-record the removal. Only roots in modules of a single top-level file are handled.</p>
+file stays in the source. Its <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> moves to <code>[package.metadata.wire_weaver.retired_roots]</code>, which only lets
+the module compile with the feature on; the checker does not read it.</p>
+<p>The command also makes a breaking bump of the crate version. <code>--no-bump</code> leaves the version alone, and a root that you
+never saved needs none. Run <code>ww api save</code> afterwards to record the removal. The command handles only roots in modules
+of a single top-level file.</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>ww<span class="w"> </span>api<span class="w"> </span>line<span class="w"> </span>new<span class="w"> </span>tests/multi_root_api
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>ww<span class="w"> </span>api<span class="w"> </span>line<span class="w"> </span>retire<span class="w"> </span>tests/multi_root_api<span class="w"> </span>wire_v1
 </span></code></pre></div>
@@ -14670,29 +14671,30 @@ record the removal. Only roots in modules of a single top-level file are handled
 </span></code></pre></div>
 <h2 id="ww-api-save"><code>ww api save</code><a class="headerlink" href="#ww-api-save" title="Permanent link">&para;</a></h2>
 <p><code>ww api save &lt;path&gt;</code> saves every <code>#[ww_trait]</code> and <code>#[ww_api_root]</code> trait in the <code>src/lib.rs</code> of the crate, and every
-<code>#[derive_shrink_wrap]</code> type and unit marker struct (<code>pub struct Volt;</code>) defined there. Types in a <code>pub mod</code> at any
+<code>#[derive_shrink_wrap]</code> type and <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a> struct (<code>pub struct Volt;</code>) defined there. Types in a <code>pub mod</code> at any
 depth count, as do types re-exported from a module with <code>pub use</code>, each known by its path and name (<code>units::Volt</code>). The
 result is a <a href="../../../evolution/snapshots/">snapshot</a> in
 <code>&lt;path&gt;/api_snapshots/&lt;crate&gt;_&lt;major&gt;_&lt;minor&gt;_&lt;patch&gt;.ron</code>, such as <code>ww_gpio/api_snapshots/ww_gpio_0_1_0.ron</code> in
-ww_stdlib. Commit the snapshot and never change it afterwards.</p>
+ww_stdlib. Commit the <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> and never change it afterwards.</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">api</span> <span class="nt">save</span> ww_uart
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>saved ww_uart/api_snapshots/ww_uart_0_1_0.ron, <span class="m">12</span> resources, <span class="m">1</span> traits, <span class="m">11</span> types (<span class="m">0</span> traits and <span class="m">2</span> types not included)
 </span></code></pre></div>
 <p>A crate with several API roots gets a snapshot for each root instead,
 <code>&lt;path&gt;/api_snapshots/&lt;crate&gt;_&lt;major&gt;_&lt;minor&gt;_&lt;patch&gt;.&lt;module path&gt;.&lt;Trait&gt;@w&lt;line&gt;.&lt;revision&gt;.ron</code>
-(<code>multi_root_api_0_1_0.wire_v2.Thermo@w2.1.ron</code>). It holds the root and what the root reaches, and it is saved only
-when the root changed
+(<code>multi_root_api_0_1_0.wire_v2.Thermo@w2.1.ron</code>). It holds the root and what the root reaches, and the command saves it
+only when the root changed
 (<a href="../../../evolution/checking_every_commit/#a-crate-with-several-roots">several API roots in one crate</a>).</p>
-<p>A snapshot is a regular API bundle in RON. The root is named after the crate and has one nested trait resource for each
-trait. Definitions from this crate are included, and traits and types from other crates are only referred to by crate
-version, path, name and signature, so save a snapshot of each of those crates too.</p>
-<p>Running the command again does nothing if nothing changed. Only the snapshot of the version in <code>Cargo.toml</code> is written.
-When the source changed since it was saved, the command refreshes it, which is only right for a version that was never
-published. The snapshot of a released version never changes, not even for doc comments: bump the version of the crate
-instead (<a href="../../../evolution/versions/#doc-comments">evolution rules</a>; a change to documentation alone bumps the
-compatible position, so that tools can tell that better documentation is available) and save the snapshot of the new
-version. A snapshot is only saved when the version is bumped enough since the snapshot of the previous version;
-<code>--force</code> saves it anyway.</p>
+<p>A snapshot is a regular API bundle in <abbr title="Rusty Object Notation">RON</abbr>. Its root carries the name of the crate and has one nested trait
+<a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> for each trait. The snapshot includes the definitions from this crate. It names traits and types from
+other crates only by crate version, path, name and signature. Save a snapshot of each of those crates too.</p>
+<p>Running the command again does nothing if nothing changed. It writes only the snapshot of the version in <code>Cargo.toml</code>.
+When the source changed since the last save, the command refreshes that snapshot, which is right only for a version
+that you never published.</p>
+<p>The snapshot of a released version never changes, not even for doc comments. Bump the version of the crate instead,
+and save the snapshot of the new version (<a href="../../../evolution/versions/#doc-comments">evolution rules</a>). A change to
+documentation alone bumps the compatible position, so that tools can tell that better documentation is available. The
+command saves a snapshot only when the version moved far enough since the snapshot of the previous version; <code>--force</code>
+saves it anyway.</p>
 <div class="language-text highlight"><span class="filename">ww api save --help</span><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>Save all traits and types defined in a crate into `&lt;path&gt;/api_snapshots/&lt;crate&gt;_&lt;major&gt;_&lt;minor&gt;_&lt;patch&gt;.ron`
 </span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
 </span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>A crate with several API roots (`[package.metadata.wire_weaver.roots]`) gets one snapshot per root and wire version
@@ -14733,12 +14735,13 @@ version. A snapshot is only saved when the version is bumped enough since the sn
 </span></code></pre></div>
 <h2 id="ww-api-check"><code>ww api check</code> and <code>ww api diff</code><a class="headerlink" href="#ww-api-check" title="Permanent link">&para;</a></h2>
 <p><code>ww api check &lt;path&gt;</code> is the <a href="../../../evolution/checker_tool/">evolution checker</a>. It compares the crate with its latest
-snapshot and fails when the version is not bumped enough for what changed: the breaking position for a breaking change,
-the compatible position for anything else, doc comments included. It names the rule that each breaking change breaks.
-With <code>--strict</code>, a crate without a snapshot fails too. A crate with several API roots is checked root by root, each
-against its own latest snapshot, and <code>ww api save</code> records a root that was removed from the <code>roots</code> table
-(<a href="../../../evolution/checking_every_commit/#a-crate-with-several-roots">checking each root</a>). An API crate runs the same
-check from a test of its own (<a href="../../../evolution/checking_every_commit/">checking at every commit</a>).</p>
+<a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> and fails when the version did not move far enough for what changed. A breaking change needs the breaking
+position, and anything else the compatible position, doc comments included. The checker names the rule that each
+breaking change breaks. With <code>--strict</code>, a crate without a snapshot fails too.</p>
+<p>The checker takes a crate with several API roots root by root, each against its own latest snapshot. <code>ww api save</code>
+records a root that you removed from the <code>roots</code> table
+(<a href="../../../evolution/checking_every_commit/#a-crate-with-several-roots">checking each root</a>). An <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> runs the
+same check from a test of its own (<a href="../../../evolution/checking_every_commit/">checking at every commit</a>).</p>
 <p><code>ww api diff &lt;path&gt;</code> compares the same versions and lists every change, doc comments included
 (<a href="../../../evolution/checker_tool/#listing-every-change">listing every change</a>).</p>
 <div class="language-text highlight"><span class="filename">ww api check --help</span><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>Check that the crate version is bumped enough for the changes made since the latest saved snapshot
@@ -14796,34 +14799,35 @@ check from a test of its own (<a href="../../../evolution/checking_every_commit/
 </span><span id="__span-14-22"><a id="__codelineno-14-22" name="__codelineno-14-22" href="#__codelineno-14-22"></a>          Print version
 </span></code></pre></div>
 <h2 id="signatures-and-types-known-from-snapshots">Signatures and types known from snapshots<a class="headerlink" href="#signatures-and-types-known-from-snapshots" title="Permanent link">&para;</a></h2>
-<p>A signature is a hash of the full definition with its documentation, including everything that it refers to, calculated
-as if nothing was skipped (<code>ww_self::signature</code>). A definition that is restored from the snapshot of another crate can
-then be checked to be exactly the one that was left out, which catches a crate that changed without a version bump. The
-client does the same when it compares its API with the API of a device: a skipped trait or type with the same crate
-version but another signature makes the resources that use it incompatible.</p>
-<p>A device leaves the traits and types that are known from the snapshots of the crates it uses out of its introspection
-data, and refers to them by crate version, name and signature, which makes the data much smaller. The data of
-<code>examples/all_gpio_api</code> in ww_stdlib shrinks from 4363 to 72 bytes. The code generator leaves a definition out only when
-the snapshots of the dependency, in its own source directory found through <code>Cargo.lock</code>, hold exactly the same one: a
-version of a crate that was never published and changed after its snapshot was saved stays in line. The hash of the API
-covers the data as sent. Generated clients embed their own API in the same form.</p>
-<p>A host puts the left-out definitions back after the download or after loading from its cache, and checks the signatures,
-through <code>ww_snapshots</code> (<a href="../../../evolution/snapshots/">finding snapshots</a>). It looks in the snapshots embedded in <code>ww</code>
-and the Python wheel, in the cache <code>~/.wire_weaver/snapshots/</code>, in the sources that Cargo holds on the machine, and then
-on crates.io or in the repository of the crate. A definition that is found nowhere stays skipped: its resources are
-checked by crate version and signature only, and a value of it is opaque.</p>
+<p>A signature is a hash of the full definition with its documentation, including everything that it refers to as if
+nothing was left out (<code>ww_self::signature</code>). A host that restores a definition from the
+<a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> of another crate checks that it is exactly the one left out. This catches a crate that changed without a
+version bump. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> does the same when it compares its API with the API of a device. A skipped trait or type
+with the same crate version but another signature makes the <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> that use it incompatible.</p>
+<p>A device leaves out of its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data the traits and types that the snapshots of its crates hold. It
+refers to them by crate version, name and signature, which makes the data much smaller. The data of
+<code>examples/all_gpio_api</code> in ww_stdlib shrinks from 4363 to 72 bytes.</p>
+<p>The code generator leaves a definition out only when the snapshots of the dependency hold exactly the same one. It
+finds them in the source directory of the dependency, through <code>Cargo.lock</code>. An unpublished version of a crate that
+changed after its last snapshot therefore stays in line. The hash of the API covers the data as sent. Generated clients
+embed their own API in the same form.</p>
+<p>A host puts the left-out definitions back after the download or after loading from its cache, and checks the
+signatures. It does so through <code>ww_snapshots</code> (<a href="../../../evolution/snapshots/">finding snapshots</a>). It looks in the
+snapshots embedded in <code>ww</code> and the Python wheel, in the cache <code>~/.wire_weaver/snapshots/</code> and in the sources that Cargo
+holds on the machine. Then it looks on crates.io or in the repository of the crate. A definition found nowhere stays
+skipped: the host checks its resources by crate version and signature only, and a value of it is opaque.</p>
 <p>In the wire_weaver repository, <code>just save-snapshots</code> saves the snapshots of <code>ww_tap</code>, <code>ww_timebase</code>, <code>ww_link</code>,
 <code>ww_client_server</code> and the fixtures of the tests; ww_base and ww_stdlib save theirs in their own repositories. A test
-(<code>wire_weaver_core</code>, <code>stdlib_evolution</code>) fails when any is out of date. A snapshot is RON for people to read, and its
-header holds the <abbr title="Secure Hash Algorithm">SHA</abbr>-256 of the shrink_wrap bytes that it stands for (<code>// shrink_wrap sha256: ..</code>). Every reader
-encodes the RON and refuses a mismatch, and <code>ww</code> embeds only the bytes.</p>
+(<code>wire_weaver_core</code>, <code>stdlib_evolution</code>) fails when any is out of date. A snapshot is <abbr title="Rusty Object Notation">RON</abbr> for people to read, and its
+header holds the <abbr title="Secure Hash Algorithm">SHA</abbr>-256 of the <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> bytes that it stands for (<code>// shrink_wrap sha256: ..</code>). Every reader
+encodes the <abbr title="Rusty Object Notation">RON</abbr> and refuses a mismatch, and <code>ww</code> embeds only the bytes.</p>
 <h2 id="ww-api-cache"><code>ww api cache</code> and <code>ww api fetch</code><a class="headerlink" href="#ww-api-cache" title="Permanent link">&para;</a></h2>
-<p><code>ww api cache PATH...</code> copies the snapshots of every crate under a path (a checkout of <code>ww_stdlib</code>, the API crates of a
-product, or an <code>api_snapshots/</code> directory itself) into the cache of the user, <code>~/.wire_weaver/snapshots/</code>, after
-checking each one.</p>
-<p><code>ww api fetch CRATE VERSION</code> finds the snapshot of one version of a crate through everything that the host has (the
-snapshots embedded in <code>ww</code>, the cache, the sources that Cargo holds), then on crates.io and in the GitHub repository
-that <code>~/.wire_weaver/sources.toml</code> names for the crate, and says where it found it. <code>WW_OFFLINE=1</code> turns the fetch off.</p>
+<p><code>ww api cache PATH...</code> copies the <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a> of every crate under a path into the cache of the user,
+<code>~/.wire_weaver/snapshots/</code>, after checking each one. The path is a checkout of <code>ww_stdlib</code>, the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crates</a> of a
+product, or an <code>api_snapshots/</code> directory itself.</p>
+<p><code>ww api fetch CRATE VERSION</code> finds the snapshot of one version of a crate and says where it found it. It looks through
+everything that the host has: the snapshots embedded in <code>ww</code>, the cache and the sources that Cargo holds. Then it looks
+on crates.io and in the GitHub repository that <code>~/.wire_weaver/sources.toml</code> names for the crate. <code>WW_OFFLINE=1</code> turns the fetch off.</p>
 <div class="language-text highlight"><span class="filename">ww api cache --help</span><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>Copy the API snapshots of every crate under the given paths into this user&#39;s cache
 </span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
 </span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>Each crate&#39;s `api_snapshots/*.ron` and `api_snapshots/superseded/*.ww` are checked and copied into
@@ -14866,15 +14870,16 @@ that <code>~/.wire_weaver/sources.toml</code> names for the crate, and says wher
 </span><span id="__span-16-21"><a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a>          Print version
 </span></code></pre></div>
 <h2 id="ww-api-keep-superseded"><code>ww api keep-superseded</code> and <code>ww api refresh-pins</code><a class="headerlink" href="#ww-api-keep-superseded" title="Permanent link">&para;</a></h2>
-<p><code>ww api keep-superseded OLD.ron --current CUR.ron --into DIR</code> keeps, in <code>DIR</code> (the <code>api_snapshots/superseded/</code> of the
-crate), the definitions that an earlier snapshot of a crate version had and that its current snapshot of the same
-version no longer has. <code>ww api save</code> does the same by itself when it refreshes a snapshot in place; use this command for
-a refresh that happened before, with the earlier snapshot taken from the history of git
+<p><code>ww api keep-superseded OLD.ron --current CUR.ron --into DIR</code> keeps the definitions that an earlier <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> of a
+crate version had and that its current snapshot no longer has. It keeps them in <code>DIR</code>, the
+<code>api_snapshots/superseded/</code> of the crate. <code>ww api save</code> does the same by itself when it refreshes a snapshot in place.
+Use this command for a refresh that happened before, with the earlier snapshot taken from the git log
 (<a href="../../../nomicon/checker_dependency_changes/#superseded-definitions-evo-68">superseded definitions</a>).</p>
-<p><code>ww api refresh-pins CRATE [--snapshot FILE] [--accept-breaking] [--dry-run]</code> rewrites the pinned references of the
-snapshot of the current version of a crate (the signatures of other crates' definitions that it leaves out, and the
-versions of those crates) to what the source gives, and keeps every other byte. It is for a frozen fixture that follows
-its dependencies by path. It is refused on a break of the wire unless you add <code>--accept-breaking</code>
+<p><code>ww api refresh-pins CRATE [--snapshot FILE] [--accept-breaking] [--dry-run]</code> rewrites the pinned references in the
+snapshot of the current version of a crate to what the source gives, and keeps every other byte. The pinned references
+are the signatures of the definitions from other crates that the snapshot leaves out, and the versions of those crates.
+The command serves a frozen fixture that follows its dependencies by path. It refuses a break of the wire unless you
+add <code>--accept-breaking</code>
 (<a href="../../../nomicon/checker_older_snapshots/#a-snapshot-saved-by-an-older-wire_weaver-evo-70">a snapshot saved by an older wire_weaver</a>).</p>
 <div class="language-text highlight"><span class="filename">ww api keep-superseded --help</span><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>Keep the definitions an earlier snapshot of a crate version had and its current snapshot no longer has
 </span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
@@ -14930,6 +14935,7 @@ its dependencies by path. It is refused on a break of the wire unless you add <c
 </span><span id="__span-18-27"><a id="__codelineno-18-27" name="__codelineno-18-27" href="#__codelineno-18-27"></a>  -V, --version
 </span><span id="__span-18-28"><a id="__codelineno-18-28" name="__codelineno-18-28" href="#__codelineno-18-28"></a>          Print version
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div></div>
 
 
 
@@ -15022,7 +15028,7 @@ its dependencies by path. It is refused on a break of the wire unless you add <c
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

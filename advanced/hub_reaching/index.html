@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12496,7 +12496,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14448,8 +14448,8 @@
 connects as usual and lets <code>connect()</code> decide. This chapter covers both, how a program starts the hub when none
 runs, and the <code>ww hub</code> command. It builds on <a href="../hub_sharing/">Sharing a device</a>.</p>
 <h2 id="by-key">By key<a class="headerlink" href="#by-key" title="Permanent link">&para;</a></h2>
-<p><code>ClientConfig::hub_device(key)</code> connects through the hub to the device with that key. The sweep of the shared bench
-connects this way, with the key that <code>shared_bench_sim</code> printed:</p>
+<p><code>ClientConfig::hub_device(key)</code> connects through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> to the device with that <a aria-describedby="vz-card-term-device-key-8fb874" class="vz-ref vz-term" data-vz-card="vz-card-term-device-key-8fb874" href="/glossary/#term-device-key">device key</a>. The sweep of the
+shared bench connects this way, with the device key that <code>shared_bench_sim</code> printed:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">ww_hub</span><span class="p">::</span><span class="nf">main_if_hub</span><span class="p">();</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">match</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">env</span><span class="p">::</span><span class="nf">args</span><span class="p">().</span><span class="nf">nth</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nb">Some</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">key</span><span class="p">,</span>
@@ -14464,10 +14464,10 @@ connects this way, with the key that <code>shared_bench_sim</code> printed:</p>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="p">.</span><span class="nf">connect</span><span class="p">()</span>
 </span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p>The hub opens the device when the first program asks for it. Everything after that is the same as talking to the
-device directly: link setup, the version check, calls, streams and properties. <code>hub_device_at(socket, key)</code> names a
-hub on another socket, which tests use.</p>
-<p>The hub knows four kinds of key:</p>
+<p>The hub opens the device when the first program asks for it. Everything after that is the same as talking to the device
+directly: link setup, the version check, calls, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>. <code>hub_device_at(socket,
+key)</code> names a hub on another socket, which tests use.</p>
+<p>The hub knows four kinds of device key:</p>
 <table>
 <thead>
 <tr>
@@ -14494,12 +14494,13 @@ hub on another socket, which tests use.</p>
 </tr>
 </tbody>
 </table>
-<p><code>wire_weaver_client::hub::key_of(&amp;DeviceInfo)</code> gives the key of a device found by enumeration.</p>
+<p><code>wire_weaver_client::hub::key_of(&amp;DeviceInfo)</code> gives the device key of a device found by enumeration.</p>
 <h2 id="when-connect-goes-through-the-hub">When <code>connect()</code> goes through the hub<a class="headerlink" href="#when-connect-goes-through-the-hub" title="Permanent link">&para;</a></h2>
-<p>A program holds its device directly unless the hub pays off. A long-lived <abbr title="graphical user interface">GUI</abbr>, a service or a notebook gains nothing
-from a hub in between. A loop of short <code>ww</code> calls in a terminal gains a lot, since each call would otherwise
-enumerate, open, set up the link and fetch the API again. So <code>connect()</code> decides per device, after it picked one with
-the usual filters. Nothing changes in user code. It needs <code>wire_weaver_client</code>'s feature <code>hub</code>, which <code>ww</code> has on.</p>
+<p>A program holds its device directly unless the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> pays off. A long-lived <abbr title="graphical user interface">GUI</abbr>, a service or a notebook gains
+nothing from a hub in between. A loop of short <code>ww</code> calls in a terminal gains a lot. Without the hub, each call would
+enumerate, open, set up the link and fetch the API again.</p>
+<p>So <code>connect()</code> decides per device, after it picked one with the usual filters. Nothing changes in user code. It needs
+<code>wire_weaver_client</code>'s feature <code>hub</code>, which <code>ww</code> has on.</p>
 <table>
 <thead>
 <tr>
@@ -14532,26 +14533,27 @@ the usual filters. Nothing changes in user code. It needs <code>wire_weaver_clie
 </tbody>
 </table>
 <p><code>ClientConfig::hub(mode)</code> wins over the environment. A config that doesn't set it takes <code>WW_HUB</code>, else <code>Auto</code>. So
-<code>WW_HUB=off</code> turns the hub off for every program that leaves the choice to its user, and a program that must never
-share its device, such as a test bench, sets <code>Direct</code> in code.</p>
+<code>WW_HUB=off</code> turns the hub off for every program that leaves the choice to its user. A program that must never share
+its device, such as a test bench, sets <code>Direct</code> in code.</p>
 <h3 id="repeated-opens">Repeated opens<a class="headerlink" href="#repeated-opens" title="Permanent link">&para;</a></h3>
 <p>In <code>Auto</code> mode, every open leaves a line in <code>&lt;runtime dir&gt;/ww/opens/&lt;key&gt;</code>. When the opens within a window reach a
-limit, the open goes through the hub, started if none runs, and the hub keeps the device open for a while after the
-last program left. The rest of the loop then costs a socket round trip per call.</p>
+limit, the open goes through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>, which is started if none runs. The hub then keeps the device open for a while
+after the last program left. The rest of the loop then costs a socket round trip per call.</p>
 <p>The default limit is 3 opens within 60 s. <code>ClientConfig::hub_opens(OpenCounter { opens, window })</code> or
-<code>WW_HUB_OPENS=3/60</code> changes it. A command line client counts 1 per open, every other kind of client &frac14;. A loop in a
+<code>WW_HUB_OPENS=3/60</code> changes it. A command line <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> counts 1 per open, every other kind of client &frac14;. A loop in a
 terminal goes through the hub from its third call, while a <abbr title="graphical user interface">GUI</abbr> restarted twice doesn't. The kind comes from the
-program's <a href="../hub_captures/#who-connects-client-meta">client meta</a>.</p>
+program's <a aria-describedby="vz-card-term-client-meta-0b6b3f" class="vz-ref vz-term" data-vz-card="vz-card-term-client-meta-0b6b3f" href="/glossary/#term-client-meta">client meta</a>, which <a href="../hub_captures/#who-connects-client-meta">Captures and who holds a device</a> describes.</p>
 <h3 id="what-is-routed">What is routed<a class="headerlink" href="#what-is-routed" title="Permanent link">&para;</a></h3>
-<p>The open counter counts USB devices only. A debug probe and a device on a local socket that takes one host at a time
-(<code>ClientConfig::ipc_exclusive()</code>) go through the hub when the hub holds them, when their holder hands them over (see
-<a href="../hub_handover/">Handover</a>), and in <code>Prefer</code> or <code>Required</code>. Other transports connect directly, unless the program
-names the device with <code>hub_device</code>. <code>connect_blocking()</code> routes on a multi-thread tokio runtime and connects
-directly on a current-thread one.</p>
+<p>The open counter counts USB devices only. A <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a> has rules of its own, and so has a device on a
+<a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a> that takes one host at a time (<code>ClientConfig::ipc_exclusive()</code>). Both go through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> when the
+hub holds them, when their holder hands them over, and in <code>Prefer</code> or <code>Required</code>. A holder hands a device over in a
+<a aria-describedby="vz-card-term-handover-ebaa26" class="vz-ref vz-term" data-vz-card="vz-card-term-handover-ebaa26" href="/glossary/#term-handover">handover</a>, which <a href="../hub_handover/">Handover</a> describes.</p>
+<p>Other <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transports</a> connect directly, unless the program names the device with <code>hub_device</code>.
+<code>connect_blocking()</code> routes on a multi-thread tokio runtime and connects directly on a current-thread one.</p>
 <h2 id="starting-the-hub">Starting the hub<a class="headerlink" href="#starting-the-hub" title="Permanent link">&para;</a></h2>
 <p><code>wire_weaver_client::hub::ensure_running(start)</code> is what <code>connect()</code> uses, and any program can call it:</p>
 <ol>
-<li>When someone holds <code>hub.lock</code>, a hub runs: wait until it answers on its socket.</li>
+<li>When someone holds <code>hub.lock</code>, a <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> runs: wait until it answers on its socket.</li>
 <li>Otherwise take <code>hub.start.lock</code>, waiting up to 5 s for another starter, and check <code>hub.lock</code> again. Two programs
    starting a hub at once get one hub.</li>
 <li>Remove a socket file that a hub that is gone left behind.</li>
@@ -14559,7 +14561,7 @@ directly on a current-thread one.</p>
 <li>Connect to the socket every 20 ms until the hub answers, for 2 s at most. A hub that exits before it answers fails
    the start with its exit status.</li>
 </ol>
-<p>In <code>Auto</code> and <code>Prefer</code>, a hub that can't be had means a direct connection, with a log line saying why. In <code>Required</code>
+<p>In <code>Auto</code> and <code>Prefer</code>, a hub that can't be had means a direct <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>, with a log line saying why. In <code>Required</code>
 it is the connect error.</p>
 <p>The executable is <code>WW_HUB_EXE</code> when that is set. Otherwise it is the newest of these that answers <code>--hub-version</code>:</p>
 <ul>
@@ -14570,11 +14572,11 @@ it is the connect error.</p>
 <p>When none is found, the error says how to get one: <code>cargo install wire_weaver_cli</code>, <code>WW_HUB_EXE</code>, or
 <code>main_if_hub()</code>.</p>
 <h2 id="keeping-a-device-in-the-hub">Keeping a device in the hub<a class="headerlink" href="#keeping-a-device-in-the-hub" title="Permanent link">&para;</a></h2>
-<p><code>ww hub take DEVICE</code> starts the hub if needed and has it open the device now and keep it. Every program then reaches
-the device through the hub from its first call. <code>DEVICE</code> is a key or a USB serial number, and
+<p><code>ww hub take DEVICE</code> starts the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> if needed and has it open the device now and keep it. Every program then
+reaches the device through the hub from its first call. <code>DEVICE</code> is a <a aria-describedby="vz-card-term-device-key-8fb874" class="vz-ref vz-term" data-vz-card="vz-card-term-device-key-8fb874" href="/glossary/#term-device-key">device key</a> or a USB serial number, and
 <code>wire_weaver_client::hub::take(key)</code> does the same from a program.</p>
 <h2 id="the-ww-hub-command">The <code>ww hub</code> command<a class="headerlink" href="#the-ww-hub-command" title="Permanent link">&para;</a></h2>
-<p><code>ww hub</code> is a client of the hub's API, with five subcommands (<a href="../../reference/cli/hub/">reference</a>):</p>
+<p><code>ww hub</code> is a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> of the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>'s API, with five subcommands (<a href="../../reference/cli/hub/">reference</a>):</p>
 <table>
 <thead>
 <tr>
@@ -14605,13 +14607,13 @@ the device through the hub from its first call. <code>DEVICE</code> is a key or 
 </tr>
 </tbody>
 </table>
-<p><code>ww list</code> answers from the hub when one runs, since the hub's device list carries the location, label and API hash.</p>
+<p><code>ww list</code> answers from the hub when one runs. The hub's device list carries the location, label and API hash.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../hub_tunnels/">Device tunnels</a>: what the hub does with a connection to a device, and what it costs.</li>
 <li><a href="../hub_python/">Python and notebooks</a>: the same routing from Python.</li>
+<li><a href="../hub_tunnels/">Device tunnels</a>: what the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> does with a <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> to a device, and what it costs.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-client-meta-0b6b3f" role="tooltip"><strong>client meta</strong>: What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div><div class="vz-card vz-card-term" id="vz-card-term-handover-ebaa26" role="tooltip"><strong>handover</strong>: A device or the hub itself passing from one process to another while the programs that use it carry on.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div></div>
 
 
 
@@ -14704,7 +14706,7 @@ the device through the hub from its first call. <code>DEVICE</code> is a key or 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

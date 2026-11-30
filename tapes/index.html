@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14271,12 +14271,12 @@ program computed from either.</p>
 <p>The <code>ww_tape</code> crate writes and reads tapes, and the <a href="https://tape.vhrd.tech/">ww_tape book</a> explains the format. This
 page says what a tape is for and where it meets the rest of WireWeaver.</p>
 <h2 id="what-a-tape-holds">What a tape holds<a class="headerlink" href="#what-a-tape-holds" title="Permanent link">&para;</a></h2>
-<p>A <strong>track</strong> is a stream of items of one WireWeaver type, timed on one clock. A tape is a sequence of self-checking
+<p>A <strong>track</strong> holds items of one WireWeaver type, timed on one clock. A tape is a sequence of self-checking
 blocks that carry the items of many tracks.</p>
 <p>A tape also carries the API bundles of the devices it records. A reader on another computer, years later, can
 therefore name every track and decode every item without the device.</p>
 <p>For example, a capture of a link's tap is a tape. Later, the tap's decoder reads that file on any computer and
-explains its requests and replies.</p>
+explains its <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> and replies.</p>
 <p>The format is built for four goals:</p>
 <ul>
 <li>typed data;</li>
@@ -14291,13 +14291,14 @@ explains its requests and replies.</p>
   them back.</li>
 <li>A tape's items are <a href="../serdes/shrink_wrap/">shrink_wrap</a> values. A series track stores the sample batches of a
   <a href="../serdes/series/"><code>Series&lt;T&gt;</code></a> as columns.</li>
-<li>A track's identity comes from the resource names of the API. Two runs that number resources differently therefore
+<li>A track's identity comes from the <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> names of the API. Two runs that number resources differently therefore
   still give the same track ids.</li>
 </ul>
 <h2 id="where-to-read-more">Where to read more<a class="headerlink" href="#where-to-read-more" title="Permanent link">&para;</a></h2>
 <p>The <a href="https://tape.vhrd.tech/">ww_tape book</a> explains the concepts, writing and reading tapes, events and series,
 recovery after damage, and the format block by block. What of it works today is in its
 <a href="https://github.com/vhrdtech/ww_tape/blob/main/FEATURES.md">feature tracker</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div></div>
 
 
 
@@ -14390,7 +14391,7 @@ recovery after damage, and the format block by block. What of it works today is 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

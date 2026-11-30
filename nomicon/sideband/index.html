@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12420,7 +12420,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14318,7 +14318,7 @@
 
 
 <h1 id="sideband">Sideband<a class="headerlink" href="#sideband" title="Permanent link">&para;</a></h1>
-<p>Next to its data, every stream and sink has a sideband channel in both directions. Its <code>StreamSideband</code> values are sent
+<p>Next to its data, every <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> and <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> has a <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a> channel in both directions. Its <code>StreamSideband</code> values travel
 in order with the data. Generated code uses it for the protocol, and user code may use the rest.</p>
 <h2 id="what-it-carries">What it carries<a class="headerlink" href="#what-it-carries" title="Permanent link">&para;</a></h2>
 <table>
@@ -14348,10 +14348,10 @@ in order with the data. Generated code uses it for the protocol, and user code m
 </tbody>
 </table>
 <h2 id="from-the-host">From the host<a class="headerlink" href="#from-the-host" title="Permanent link">&para;</a></h2>
-<p>Plain streams and sinks pass a sideband to the device's <code>sideband_&lt;name&gt;(cx, sideband)</code>. Returning <code>Some(sideband)</code>
-sends it back as a sideband event on the same stream, and <code>None</code> only acknowledges the request. Either way the host's
-request gets its answer. Counted and reliable streams take only <code>Close</code> and the protocol messages; other sideband is
-refused.</p>
+<p>Plain <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a> pass a <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a> to the device's <code>sideband_&lt;name&gt;(cx, sideband)</code>. Returning <code>Some(sideband)</code>
+sends it back as a sideband <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> on the same stream, and <code>None</code> only acknowledges the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>. Either way the host's
+request gets its answer. Counted and <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable streams</a> take only <code>Close</code> and the protocol messages, and refuse any other
+sideband.</p>
 <div class="language-rust highlight"><span class="filename">sketch: a user sideband, echoed</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// host</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">stream</span><span class="p">.</span><span class="nf">sideband</span><span class="p">(</span><span class="nc">StreamSideband</span><span class="p">::</span><span class="nc">User</span><span class="p">(</span><span class="nc">UNib32</span><span class="p">(</span><span class="mi">5</span><span class="p">))).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">match</span><span class="w"> </span><span class="n">stream</span><span class="p">.</span><span class="nf">recv_any</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="w"> </span><span class="p">{</span>
@@ -14368,13 +14368,14 @@ refused.</p>
 </span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="from-the-device">From the device<a class="headerlink" href="#from-the-device" title="Permanent link">&para;</a></h2>
-<p>The device sends sideband events on its own with <code>stream_data_ser().&lt;name&gt;_sideband_send(sideband, out)</code>, with
-<code>_sideband_send_blocking</code> and <code>&lt;name&gt;_sideband(sideband, scratch)</code> as the other forms, for streams and sinks alike. A
+<p>The device sends <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a> <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> on its own with <code>stream_data_ser().&lt;name&gt;_sideband_send(sideband, out)</code>, with
+<code>_sideband_send_blocking</code> and <code>&lt;name&gt;_sideband(sideband, scratch)</code> as the other forms, for <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a> alike. A
 <code>Close</code> sent this way ends a stream on the host: <code>recv_all_bytes()</code> returns, and a <code>PositionedStream</code> sees <code>Closed</code>.</p>
 <div class="language-rust highlight"><span class="filename">sketch: tell the host a sink&#x27;s buffer is full</span><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">server_impl</span><span class="p">::</span><span class="nf">stream_data_ser</span><span class="p">().</span><span class="nf">uart_tx_sideband_send</span><span class="p">(</span><span class="nc">StreamSideband</span><span class="p">::</span><span class="nc">User</span><span class="p">(</span><span class="nc">UNib32</span><span class="p">(</span><span class="mi">1</span><span class="p">)),</span><span class="w"> </span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
 <p>On the host, a <code>Stream</code> returns sideband events from <code>recv_any()</code>, and a <code>Sink</code> from <code>recv_sideband()</code>, with
-<code>_blocking</code> and <code>try_recv_sideband()</code>. The credit events of a credit sink are used up internally.</p>
+<code>_blocking</code> and <code>try_recv_sideband()</code>. Generated code uses up the credit events of a <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a> itself.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-sideband-d35138" role="tooltip"><strong>sideband</strong>: A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div></div>
 
 
 
@@ -14467,7 +14468,7 @@ refused.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

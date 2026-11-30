@@ -7144,7 +7144,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12493,7 +12493,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14399,21 +14399,21 @@
 
 
 <h1 id="python">Python<a class="headerlink" href="#python" title="Permanent link">&para;</a></h1>
-<p>The <code>wire_weaver</code> Python module talks to any WireWeaver device without generated code. The API tree (traits, methods,
-properties, streams) is built at runtime from the introspection data the device sends, or from the API crate source.
-Values are converted to and from plain Python objects and serialized exactly as the generated Rust clients do it,
-the module is a thin wrapper around the dynamic client in <code>wire_weaver_client</code>.</p>
+<p>The <code>wire_weaver</code> Python module talks to any WireWeaver device without generated code. It builds the API tree, with
+its traits, <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> and <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>, at run time. It takes the tree from the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>
+data that the device sends, or from the source of the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>. The module converts values to and from plain
+Python objects and encodes them exactly as the generated Rust <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> do. It is a thin wrapper around the
+<a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> in <code>wire_weaver_client</code>.</p>
 <p><a href="../basic/python/">From Python</a> installs the module and calls a first device with it. This page covers the module
-in full. It is meant for debugging, quick tests and scripts: connect, look at what the device offers, call it. For a
-typed Python package wrapping one specific API, see the <code>blinky_py</code> example instead (<a href="../examples/examples/">Examples</a>),
-it wraps the generated Rust client.</p>
-<p>Three transports are built in: <a href="../basic/usb/">USB</a>, <a href="../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> over a debug probe (probe-rs) and
-<a href="../basic/websocket/">WebSocket</a>.
-Everything is pure Rust, the wheel needs no system libraries.</p>
+in full. The module is for debugging, quick tests and scripts: connect, look at what the device offers, call it. A
+typed Python package for one specific API wraps the generated Rust client instead, as the <code>blinky_py</code> example does
+(<a href="../examples/examples/">Examples</a>).</p>
+<p>Three <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transports</a> are built in: <a href="../basic/usb/">USB</a>, <a href="../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> over a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a> (probe-rs) and
+<a href="../basic/websocket/">WebSocket</a>. Everything is pure Rust, so the wheel needs no system libraries.</p>
 <h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h2>
-<p>The wheel is built with <a href="https://www.maturin.rs">maturin</a>, from a checkout of
-<a href="https://github.com/vhrdtech/ww_tools">vhrdtech/ww_tools</a>, which holds the wheel crate <code>wire_weaver_wheel</code> (a Rust
-toolchain is needed). This repository holds the library <code>wire_weaver_py</code> it wraps:</p>
+<p><a href="https://www.maturin.rs">maturin</a> builds the wheel from a checkout of
+<a href="https://github.com/vhrdtech/ww_tools">vhrdtech/ww_tools</a>, which holds the wheel crate <code>wire_weaver_wheel</code>. The build
+needs a Rust toolchain. This repository holds the library <code>wire_weaver_py</code> that the wheel wraps:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">cd</span><span class="w"> </span>wire_weaver_wheel
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>uvx<span class="w"> </span>maturin<span class="w"> </span>build<span class="w"> </span>--release<span class="w">        </span><span class="c1"># wheel in target/wheels/, `uv pip install` it anywhere</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>uvx<span class="w"> </span>maturin<span class="w"> </span>develop<span class="w"> </span>--release<span class="w">      </span><span class="c1"># or install into the active virtual environment</span>
@@ -14421,20 +14421,20 @@ toolchain is needed). This repository holds the library <code>wire_weaver_py</co
 <p><code>--no-default-features</code> leaves <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> out for a smaller wheel.</p>
 <div class="admonition note">
 <p class="admonition-title">Linux permissions</p>
-<p>Listing devices works without any setup, but opening one needs read/write access to <code>/dev/bus/usb/...</code>,
-usually granted to your user with a udev rule. See <a href="../basic/usb/#limits">USB</a>.</p>
+<p>Listing devices works without any setup. Opening one needs read and write access to <code>/dev/bus/usb/...</code>, which a
+udev rule usually grants to your user. See <a href="../basic/usb/#limits">USB</a>.</p>
 </div>
 <h2 id="interactive-console">Interactive console<a class="headerlink" href="#interactive-console" title="Permanent link">&para;</a></h2>
-<p>From the root of the vhrdtech/ww_tools checkout, <code>just py</code> builds the module into <code>wire_weaver_wheel/.venv</code> (only when Rust sources changed)
-and opens a Python prompt with <code>ww</code> imported and the device connected as <code>dev</code>, if exactly one is found or a filter
-is given:</p>
+<p>From the root of the vhrdtech/ww_tools checkout, <code>just py</code> builds the module into <code>wire_weaver_wheel/.venv</code> when its
+Rust sources changed. It then opens a Python prompt with <code>ww</code> imported. When it finds exactly one device, or a filter
+picks one, the prompt has it connected as <code>dev</code>:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>just<span class="w"> </span>py<span class="w">                                        </span><span class="c1"># the only connected USB device</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>just<span class="w"> </span>py<span class="w"> </span>--serial<span class="w"> </span><span class="m">0123</span><span class="w"> </span>--timeout<span class="w"> </span><span class="m">5</span><span class="w">              </span><span class="c1"># pick one: --serial, --label, --vid-pid c0de:cafe</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>just<span class="w"> </span>py<span class="w"> </span>--rtt<span class="w"> </span>STM32G0B1RETx<span class="w"> </span>--elf<span class="w"> </span>fw.elf<span class="w">       </span><span class="c1"># over RTT, the ELF makes attaching fast</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>just<span class="w"> </span>py<span class="w"> </span>--api<span class="w"> </span>examples/blinky_api<span class="w">              </span><span class="c1"># API from source: device without introspection, or offline</span>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>just<span class="w"> </span>py<span class="w"> </span>--help
 </span></code></pre></div>
-<p>Relative paths are resolved from the directory <code>just</code> was run in.</p>
+<p><code>just py</code> resolves relative paths from the directory that you ran <code>just</code> in.</p>
 <h2 id="connecting">Connecting<a class="headerlink" href="#connecting" title="Permanent link">&para;</a></h2>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">wire_weaver</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ww</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
@@ -14445,7 +14445,8 @@ is given:</p>
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">dev</span>                                            <span class="c1"># resource tree with signatures and docs</span>
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="n">dev</span><span class="o">.</span><span class="n">disconnect</span><span class="p">()</span>                               <span class="c1"># or `with ww.connect(...) as dev:`</span>
 </span></code></pre></div>
-<p><code>connect()</code> takes keyword arguments only. A USB device is used unless <code>rtt</code>, <code>websocket_url</code> or <code>hub_device</code> is given; all given filters must match:</p>
+<p><code>connect()</code> takes keyword arguments only. It connects to a USB device unless you give <code>rtt</code>, <code>websocket_url</code> or
+<code>hub_device</code>. Every filter that you give must match:</p>
 <table>
 <thead>
 <tr>
@@ -14500,18 +14501,18 @@ is given:</p>
 </tr>
 </tbody>
 </table>
-<p>The introspection data is cached in <code>~/.wire_weaver/</code>, so reconnecting to a device with the same API is quick.
-Definitions the device leaves out are put back from the snapshots, or from the
-<a href="../nomicon/model_cache/">definition cache</a> for a device built from another revision of an
-unpublished crate, so its values decode without <code>load_api</code>.
-Without <code>rtt_elf</code>, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> attaching scans the target RAM for the control block, see <a href="../basic/rtt/#connecting"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a>.</p>
-<p><code>connect()</code> goes through the ww hub when it already holds the device or <code>WW_HUB</code>/the open counter say so, the
-wheel's <code>python -m wire_weaver.hub</code> serving it when no other one is found; <code>wire_weaver.hub()</code> is a client of the
-hub itself. A notebook kernel restart then reconnects in no time with the device still open — see
-<a href="../advanced/hub_python/">Python and notebooks</a>.</p>
+<p>The module caches the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data in <code>~/.wire_weaver/</code>, so reconnecting to a device with the same API is
+quick. It puts the definitions that the device leaves out back from the <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a>. For a device built from
+another revision of an unpublished crate, it takes them from the <a href="../nomicon/model_cache/">definition cache</a>. Either
+way, the device's values decode without <code>load_api</code>. Without <code>rtt_elf</code>, attaching over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> scans the target's RAM for
+the control block, as <a href="../basic/rtt/#connecting"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> explains.</p>
+<p><code>connect()</code> goes through the ww <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> when the hub already holds the device, or when <code>WW_HUB</code> or the open counter
+say so. When no hub runs, the wheel's <code>python -m wire_weaver.hub</code> serves the device. <code>wire_weaver.hub()</code> is a
+<a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> of the hub itself. A notebook kernel restart then reconnects at once, with the device still open, as
+<a href="../advanced/hub_python/">Python and notebooks</a> explains.</p>
 <h2 id="using-the-api">Using the API<a class="headerlink" href="#using-the-api" title="Permanent link">&para;</a></h2>
-<p>Resources are attributes, their <code>repr()</code> shows the tree with signatures and the first doc line, and <code>dir()</code> lists
-them for tab completion. For the <code>Dynamic</code> trait from <code>tests/dynamic_api</code>:</p>
+<p>Each <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> is an attribute. Its <code>repr()</code> shows the tree with signatures and the first doc line, and <code>dir()</code>
+lists the resources for tab completion. For the <code>Dynamic</code> trait from <code>tests/dynamic_api</code>:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="o">&gt;&gt;&gt;</span> <span class="n">dev</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">Dynamic</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>  <span class="n">no_args</span><span class="p">()</span>
@@ -14543,14 +14544,15 @@ them for tab completion. For the <code>Dynamic</code> trait from <code>tests/dyn
 </span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="k">with</span> <span class="n">dev</span><span class="o">.</span><span class="n">commands</span> <span class="k">as</span> <span class="n">sink</span><span class="p">:</span>             <span class="c1"># stream to the device (sink): open(), send(), close()</span>
 </span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>    <span class="n">sink</span><span class="o">.</span><span class="n">send</span><span class="p">({</span><span class="s2">&quot;Move&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">&quot;y&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">}})</span>
 </span></code></pre></div>
-<p>Every resource also has <code>doc</code> (its doc comment), <code>path</code> (e.g. <code>channel[2].gain</code>) and, except traits, <code>signature</code>.
-Use <code>dev["name"]</code> for a resource named like one of the <code>Device</code> attributes (<code>api</code>, <code>info</code>, <code>disconnect</code>).</p>
-<p>Blocking calls release the GIL, and waiting on a stream can be interrupted with Ctrl+C.</p>
+<p>Every resource also has <code>doc</code>, its doc comment, and <code>path</code>, such as <code>channel[2].gain</code>. Every resource but a trait
+has <code>signature</code> too. Use <code>dev["name"]</code> for a resource named like one of the <code>Device</code> attributes (<code>api</code>, <code>info</code>,
+<code>disconnect</code>).</p>
+<p>Blocking calls release the <abbr title="Python's global interpreter lock">GIL</abbr>, and Ctrl+C interrupts a wait on a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>.</p>
 <h3 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h3>
 <ul>
-<li>A method returning <code>Result&lt;T, E&gt;</code> returns <code>T</code>, or raises <code>ww.RemoteError</code> with <code>E</code> in its <code>value</code> attribute.</li>
-<li>A request without a reply raises <code>TimeoutError</code>.</li>
-<li>Connection, protocol and device errors raise <code>ww.WireWeaverError</code> (<code>RemoteError</code> is a subclass of it).</li>
+<li>A <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> returning <code>Result&lt;T, E&gt;</code> returns <code>T</code>, or raises <code>ww.RemoteError</code> with <code>E</code> in its <code>value</code> attribute.</li>
+<li>A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> without a reply raises <code>TimeoutError</code>.</li>
+<li><a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">Connection</a>, protocol and device errors raise <code>ww.WireWeaverError</code> (<code>RemoteError</code> is a subclass of it).</li>
 <li>Values that don't fit the API types raise <code>TypeError</code> or <code>ValueError</code> before anything is sent, e.g.
   <code>add() argument 'a': -1 is out of range for u32</code>.</li>
 </ul>
@@ -14625,17 +14627,25 @@ Use <code>dev["name"]</code> for a resource named like one of the <code>Device</
 </tr>
 </tbody>
 </table>
-<p>A <code>Series&lt;T&gt;</code> (a method's return value, a property, a stream item) can also be read column by column: the
-<code>decode_columns(data)</code> of the method, property or stream gives a <code>dict</code> of field path to numpy array over all items
-(numpy is imported then, install it next to <code>wire_weaver</code>). Paths join field names with <code>.</code>, a variant's fields are
-under its name (<code>status.Fault.code</code>), tuple and array elements under their position (<code>pair.0</code>), a <code>Series</code> of plain
-numbers is under <code>""</code>. An enum also gives the variant of each item under its own path, an <code>Option</code> is transparent.
-Numbers and bools get their dtype, other leaves (strings, lists, <code>#[series(opaque)]</code> fields) are object arrays. A
-leaf some items don't have (in another variant, or <code>None</code>) is a masked array (<code>numpy.ma</code>). See
-<a href="../serdes/series/#reading-it-without-the-type"><code>Series&lt;T&gt;</code></a>.</p>
+<p>A <code>Series&lt;T&gt;</code> can also be read column by column, whether it is a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>'s return value, a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> or a
+<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item. The <code>decode_columns(data)</code> of the method, property or stream gives a <code>dict</code> that maps each field
+path to a numpy array over all items. It imports numpy then, so install numpy next to <code>wire_weaver</code>. The paths
+follow these rules:</p>
+<ul>
+<li>A path joins field names with <code>.</code>.</li>
+<li>A variant's fields are under its name (<code>status.Fault.code</code>). An enum also gives the variant of each item under its
+  own path.</li>
+<li>Tuple and array elements are under their position (<code>pair.0</code>).</li>
+<li>A <code>Series</code> of plain numbers is under <code>""</code>.</li>
+<li>An <code>Option</code> adds no level to the path.</li>
+</ul>
+<p>Numbers and bools get their dtype. Other leaves, such as strings, lists and <code>#[series(opaque)]</code> fields, are object
+arrays. A leaf that some items don't have, in another variant or as <code>None</code>, is a masked array (<code>numpy.ma</code>).
+<a href="../serdes/series/#reading-it-without-the-type"><code>Series&lt;T&gt;</code></a> describes the format.</p>
 <h2 id="log-files-wire_weaverlogring">Log files: <code>wire_weaver.logring</code><a class="headerlink" href="#log-files-wire_weaverlogring" title="Permanent link">&para;</a></h2>
-<p><a href="https://github.com/vhrdtech/logring">logring</a>'s Python API is part of the wheel: open a card, ring file, image or
-split file written by a device's ring log and read its tracks, the same API as the <code>logring</code> wheel and <code>ww logring</code>.</p>
+<p>The Python API of <a href="https://github.com/vhrdtech/logring">logring</a> is part of the wheel. It opens a card, a ring file,
+an image or a split file that a device's ring log wrote, and reads its <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">tracks</a>. It is the same API as the
+<code>logring</code> wheel and <code>ww logring</code>.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">wire_weaver</span><span class="w"> </span><span class="kn">import</span> <span class="n">logring</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">log</span> <span class="o">=</span> <span class="n">logring</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">&quot;recording.wlr&quot;</span><span class="p">)</span>
@@ -14644,12 +14654,15 @@ split file written by a device's ring log and read its tracks, the same API as t
 </span></code></pre></div>
 <h2 id="more">More<a class="headerlink" href="#more" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../advanced/python_streams/">Counted and reliable streams</a>: positions, gaps, resuming from a cursor</li>
-<li><a href="../advanced/python_observing/">Observing</a> a trait level's properties as a group</li>
-<li><a href="../advanced/python_offline/#loading-an-api-from-its-source">API from source, offline use</a>: a device without introspection,
+<li><a href="../advanced/python_streams/">Counted and reliable streams</a>: positions, <a aria-describedby="vz-card-term-gap-d5ef7d" class="vz-ref vz-term" data-vz-card="vz-card-term-gap-d5ef7d" href="/glossary/#term-gap">gaps</a>, resuming from a <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a></li>
+<li><a href="../advanced/python_observing/">Observing</a> a <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a>'s <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> as a group</li>
+<li><a href="../advanced/python_offline/#loading-an-api-from-its-source">API from source, offline use</a>: a device without <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>,
   encoding and decoding without a device</li>
 <li><a href="../advanced/python_offline/#not-supported-yet">Not supported yet</a></li>
 </ul>
+<p>The Basic part goes on with <a href="../basic/units/">Numbers that know their unit</a>, which gives the numbers of an API their
+units.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-gap-d5ef7d" role="tooltip"><strong>gap</strong>: A run of positions of a counted or reliable stream that the host did not receive, with its cause: the device, the link, the store or the host.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div></div>
 
 
 
@@ -14742,7 +14755,7 @@ split file written by a device's ring log and read its tracks, the same API as t
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

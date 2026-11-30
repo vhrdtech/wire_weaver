@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -9745,6 +9745,39 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#savings-left-on-the-value-path" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Savings left on the value path
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-codec-fits-an-8-kb-softcore" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Which codec fits an 8 KB softcore
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-views-last-kilobyte-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where the views' last kilobyte goes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#a-small-uart-transport" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -12398,7 +12431,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14088,6 +14121,39 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#savings-left-on-the-value-path" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Savings left on the value path
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-codec-fits-an-8-kb-softcore" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Which codec fits an 8 KB softcore
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-views-last-kilobyte-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where the views' last kilobyte goes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#a-small-uart-transport" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14229,57 +14295,67 @@
 
 
 <h1 id="what-is-left">What is left<a class="headerlink" href="#what-is-left" title="Permanent link">&para;</a></h1>
-<p>With views and writers (SW-52, <a href="../code_size_bytes/#head-and-tail">Head and tail</a>) the derived codec fits the 8 KB softcore: busgen's
-firmware is 5608 bytes (<abbr title="universal asynchronous receiver-transmitter">UART</abbr>) and 5090 (<abbr title="Inter-Integrated Circuit bus">I2C</abbr>) on RV32IC, against 4552 / 4716 hand-written, with a ceiling of about
-6.3 KB. What is left below is for the value path (<code>BufReader</code>, <code>from_ww_bytes</code>) and evolvable types, which the views
-do not use; the sizes quoted in the list are of <code>busgen</code> through that path, still 3.0 to 3.3 KB above the
-hand-written codec on RV32IC. In order of what they would bring:</p>
+<p>With views and writers (SW-52, <a href="../code_size_bytes/#head-and-tail">Head and tail</a>) the derived codec fits the 8 <abbr title="kilobyte">KB</abbr>
+softcore. busgen's firmware is 5608 bytes (<abbr title="universal asynchronous receiver-transmitter">UART</abbr>) and 5090 (<abbr title="Inter-Integrated Circuit bus">I2C</abbr>) on RV32IC, against 4552 / 4716 hand-written, with a
+ceiling of about 6.3 <abbr title="kilobyte">KB</abbr>.</p>
+<h2 id="savings-left-on-the-value-path">Savings left on the value path<a class="headerlink" href="#savings-left-on-the-value-path" title="Permanent link">&para;</a></h2>
+<p>The list below is for the value path (<code>BufReader</code>, <code>from_ww_bytes</code>) and <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> types, which the views do not
+use. The sizes it quotes are of <code>busgen</code> through that path, still 3.0 to 3.3 <abbr title="kilobyte">KB</abbr> above the hand-written codec on
+RV32IC. It runs in order of what each item would bring:</p>
 <ol>
-<li><strong><code>RefVec&lt;T&gt;</code> of <code>Sized</code> structs and enums without a decode pass</strong>: not planned. It was done for plain
-   numbers only (SW-37, <a href="../code_size_bytes/#lists-of-plain-numbers-time-for-bytes">above</a>), where it is provably the same as the
-   pass, and there it costs code instead of saving it. For other <code>Sized</code> types it would also change behaviour:
-   the stride of an element is not its <code>size_bits</code> (alignment padding: <code>struct { a: bool, b: u8 }</code> is 9 bits,
-   2 bytes per element), and an invalid element (an enum discriminant) would be reported when the list is walked
-   instead of when it is decoded.</li>
-<li><strong>Latched reads for the rest</strong>: done for <code>U1</code>..<code>U64</code> / <code>I2</code>..<code>I64</code> (SW-38, <a href="../code_size_bytes/#latched-bit-fields">above</a>):
-   40 bytes less for a bit-packed struct on RV32IC, nothing for the busgen types. Not done: <code>Nibble</code>, <code>u64</code> and
-   the varints pay only from about two fields of a kind. Fixed on the way: mixed types report the first error
-   again (SW-41, 20 bytes on <code>busgen</code>).</li>
-<li><strong>A firmware-side <code>memcpy</code></strong>: measured and documented as advice for very small targets, not a code change
-   (SW-39, <a href="../code_size_hot_paths/#build-settings">Build settings</a>): 324 bytes less on RV32IC for a firmware that moves a value, at the
-   price of speed and of replacing <code>memcpy</code> for the whole firmware.</li>
-<li><strong><code>finish_for</code> in generated server and client code</strong>: measured, not done (<a href="../code_size_bytes/#replies-of-generated-servers">Replies of generated
-   servers</a>): every server message is a <code>ww_client_server::Event</code>, which always
-   pushes lengths, so the <abbr title="first in, first out">FIFO</abbr> stays; <code>finish_for</code> for a return value costs 14 bytes on RV32IC instead of saving
-   any. The client side runs on <code>std</code> only. What would remove it is a size-assumed <code>Event</code>, a wire change.</li>
-<li><strong>The rest of the length <abbr title="first in, first out">FIFO</abbr></strong> for types with lengths: <code>encode_len_fifo</code> 214, <code>write_nib</code> 130,
-   <code>write_rev_len</code> 126 bytes on RV32IC. Most of what is left is byte loads and stores, which have no compressed
-   form there, and two checks against the end of the buffer.</li>
+<li><strong><code>RefVec&lt;T&gt;</code> of <code>Sized</code> structs and enums without a decode pass</strong>: not planned. SW-37 skips the pass for plain
+   numbers only (<a href="../code_size_bytes/#lists-of-plain-numbers-time-for-bytes">above</a>), where it is provably the same
+   as the pass. There it costs code instead of saving it. For other <code>Sized</code> types it would also change behaviour:<ul>
+<li>The stride of an element is not its <code>size_bits</code> because of alignment padding: <code>struct { a: bool, b: u8 }</code> is
+  9 bits, 2 bytes per element.</li>
+<li>The decoder would report an invalid element, such as a bad enum <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>, when the code walks the
+  list, not when it decodes it.</li>
+</ul>
+</li>
+<li><strong>Latched reads for the rest</strong>: done for <code>U1</code> to <code>U64</code> and <code>I2</code> to <code>I64</code> (SW-38,
+   <a href="../code_size_bytes/#latched-bit-fields">above</a>). That saves 40 bytes for a bit-packed struct on RV32IC and nothing
+   for the busgen types. <code>Nibble</code>, <code>u64</code> and the varints stay unlatched: they pay only from about two fields of a
+   kind. On the way, SW-41 fixed mixed types to report the first error again, at 20 bytes on <code>busgen</code>.</li>
+<li><strong>A firmware-side <code>memcpy</code></strong>: measured and documented as advice for very small targets, not a code change (SW-39,
+   <a href="../code_size_hot_paths/#build-settings">Build settings</a>). It saves 324 bytes on RV32IC for a firmware that moves a
+   value. The price is speed, and replacing <code>memcpy</code> for the whole firmware.</li>
+<li><strong><code>finish_for</code> in generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> and <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> code</strong>: measured, not done
+   (<a href="../code_size_bytes/#replies-of-generated-servers">Replies of generated servers</a>). Every server message is a
+   <code>ww_client_server::Event</code>, which always pushes lengths, so the <abbr title="first in, first out">FIFO</abbr> stays. <code>finish_for</code> for a return value costs
+   14 bytes on RV32IC instead of saving any. The client side runs on <code>std</code> only. What would remove the <abbr title="first in, first out">FIFO</abbr> is a
+   size-assumed <code>Event</code>, a wire change.</li>
+<li><strong>The rest of the <a aria-describedby="vz-card-term-fifo-of-lengths-5309ad" class="vz-ref vz-term" data-vz-card="vz-card-term-fifo-of-lengths-5309ad" href="/glossary/#term-fifo-of-lengths"><abbr title="first in, first out">FIFO</abbr> of lengths</a></strong> for types with lengths: <code>encode_len_fifo</code> 214, <code>write_nib</code> 130 and <code>write_rev_len</code>
+   126 bytes on RV32IC. Most of that is byte loads and stores, which have no compressed form there, and two checks
+   against the end of the buffer.</li>
 </ol>
-<p>For a softcore with 8 KB in all the derived codec is the right choice now, through views: the firmware it was
-measured for is 4.55 KB (<abbr title="universal asynchronous receiver-transmitter">UART</abbr> image) with the hand-written codec and 5.6 KB with views. The value path alone (derived
-<code>BufReader</code> codec, 7.3 KB at best) would not fit, and nothing in the list above changes that. With 16 KB, or on a
-Cortex-M0 with 32 KB of flash, either fits with room to spare.</p>
-<p><strong>Where the views' last kilobyte goes.</strong> In the real <abbr title="universal asynchronous receiver-transmitter">UART</abbr> image the views are about 1 KB above the hand-written
-codec (symbol diff of fpga_tools v0.8.0 and v0.9.0, 14 October 2026, RV32IC):</p>
+<h2 id="which-codec-fits-an-8-kb-softcore">Which codec fits an 8 <abbr title="kilobyte">KB</abbr> softcore<a class="headerlink" href="#which-codec-fits-an-8-kb-softcore" title="Permanent link">&para;</a></h2>
+<p>For a softcore with 8 <abbr title="kilobyte">KB</abbr> in all, the derived codec through views is the right choice now. The firmware of these
+measurements is 4.55 <abbr title="kilobyte">KB</abbr> (<abbr title="universal asynchronous receiver-transmitter">UART</abbr> image) with the hand-written codec and 5.6 <abbr title="kilobyte">KB</abbr> with views. The value path alone (derived
+<code>BufReader</code> codec, 7.3 <abbr title="kilobyte">KB</abbr> at best) would not fit, and nothing in the list above changes that. With 16 <abbr title="kilobyte">KB</abbr>, or on a
+Cortex-M0 with 32 <abbr title="kilobyte">KB</abbr> of flash, either fits with room to spare.</p>
+<h2 id="where-the-views-last-kilobyte-goes">Where the views' last kilobyte goes<a class="headerlink" href="#where-the-views-last-kilobyte-goes" title="Permanent link">&para;</a></h2>
+<p>In the real <abbr title="universal asynchronous receiver-transmitter">UART</abbr> image the views are about 1 <abbr title="kilobyte">KB</abbr> above the hand-written codec. The numbers come from a symbol diff of
+fpga_tools v0.8.0 and v0.9.0 on RV32IC:</p>
 <ul>
-<li><code>main</code> is 802 bytes larger: the handler reads each field inline, so the byte loads and stores of <code>u8</code> fields, tags
-  and headers (<code>lbu</code> 33 → 50, <code>sb</code> 47 → 58) are in the dispatch itself, where the hand-written one calls a small
-  function. The reply buffers are built with a few <code>memcpy</code> and <code>memset</code> calls (4 and 2).</li>
-<li>A few <code>__mulsi3</code> calls: this <abbr title="reduced instruction set computer">RISC</abbr>-V has no multiplier, so every multiplication by a non-constant is a call. They
-  do not come from walking a list (<code>ListIter</code> advances a cursor and divides nothing). The remaining places are
-  <code>List::get(i)</code>, which multiplies the index by the item length, and <code>take_items</code>, a count times an item length
-  (a constant per list type, so mostly shifts). Which of them produced the four calls was not looked at.</li>
-<li><code>ListIter&lt;Wave&gt;</code> and <code>ListIter&lt;u16&gt;</code> together are 244 bytes; <code>Wave::from_fixed</code> is 150 against 92 for the
+<li><code>main</code> is 802 bytes larger. The <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> reads each field inline. So the byte loads and stores of <code>u8</code> fields,
+  tags and headers sit in the dispatch itself (<code>lbu</code> 33 → 50, <code>sb</code> 47 → 58). The hand-written one calls a small
+  function there instead. The code builds the reply buffers with a few <code>memcpy</code> and <code>memset</code> calls (4 and 2).</li>
+<li>A few <code>__mulsi3</code> calls remain, because this <abbr title="reduced instruction set computer">RISC</abbr>-V has no multiplier: every multiplication by a non-constant is a
+  call.
+  They do not come from walking a list: <code>ListIter</code> advances a cursor and divides nothing. The remaining places are
+  <code>List::get(i)</code>, which multiplies the index by the item length, and <code>take_items</code>. <code>take_items</code> multiplies a count by
+  an item length, a constant per list type, so mostly shifts. The measurement did not trace which of them produced the
+  four calls.</li>
+<li><code>ListIter&lt;Wave&gt;</code> and <code>ListIter&lt;u16&gt;</code> together are 244 bytes. <code>Wave::from_fixed</code> is 150 against 92 for the
   <code>BufReader</code> read of the same struct, since every multi-byte field goes through <code>Le</code> (SW-53).</li>
 </ul>
-<p>Ideas to win some of it back (fewer inline byte accesses, an index without the multiplication, replies written
-straight into the output buffer) are tracked in the project's task list, estimated at 300 to 500 bytes; the firmware
-fits without them.</p>
+<p>Ideas to win some of it back are fewer inline byte accesses, an index without the multiplication, and replies written
+straight into the output buffer. The project's task list holds them, estimated at 300 to 500 bytes. The firmware fits
+without them.</p>
 <h2 id="a-small-uart-transport">A small <abbr title="universal asynchronous receiver-transmitter">UART</abbr> transport<a class="headerlink" href="#a-small-uart-transport" title="Permanent link">&para;</a></h2>
-<p>The softcore talks over a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> with its own framing: <code>COBS(seq, message, crc16) 0x00</code>, <abbr title="cyclic redundancy check">CRC</abbr>-16/XMODEM a nibble at a
-time from a 16-entry table, streaming on both sides (no second buffer), a reply carries the <code>seq</code> of its request.
-That module of <code>busgen_proto</code>, built alone with the same profile:</p>
+<p>The softcore talks over a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> with its own framing: <code>COBS(seq, message, crc16) 0x00</code>. <abbr title="cyclic redundancy check">CRC</abbr>-16/<abbr title="a serial file-transfer protocol, whose CRC-16 variant is widely used">XMODEM</abbr> runs a nibble at
+a time from a 16-entry table. Both sides encode and decode on the fly, with no second buffer, and a reply carries the
+<code>seq</code> of its <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>. The table shows that module of <code>busgen_proto</code>, built alone with the same profile:</p>
 <table>
 <thead>
 <tr>
@@ -14310,11 +14386,12 @@ That module of <code>busgen_proto</code>, built alone with the same profile:</p>
 </tr>
 </tbody>
 </table>
-<p>plus 32 bytes of <abbr title="cyclic redundancy check">CRC</abbr> table in <code>.rodata</code>, 8 bytes of decoder state and the receive buffer.</p>
-<p>As a crate of its own (<code>ww_uart_lite</code> or similar: a framing layer below <code>ww_link</code>, with the host side as a
-<code>Transport</code> in <code>wire_weaver_client</code>) it would cost about that, 0.5 KB on RV32IC. Not built, and not measured: what
-<code>ww_link</code>'s link setup and <code>ww_client_server</code>'s request/response types add on top on such a CPU. The bench has a
-place for that case when the transport is built.</p>
+<p>Add 32 bytes of <abbr title="cyclic redundancy check">CRC</abbr> table in <code>.rodata</code>, 8 bytes of decoder state and the receive buffer.</p>
+<p>As a crate of its own it would cost about that, 0.5 <abbr title="kilobyte">KB</abbr> on RV32IC. Such a crate (<code>ww_uart_lite</code> or similar) would be a
+framing layer below <code>ww_link</code>, with the host side as a <code>Transport</code> in <code>wire_weaver_client</code>. Nobody has built it yet,
+nor measured what <code>ww_link</code>'s link setup and <code>ww_client_server</code>'s request/response types add on top on such a CPU.
+The bench has a place for that case once someone builds the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-fifo-of-lengths-5309ad" role="tooltip"><strong>FIFO of lengths</strong>: The lengths of a ShrinkWrap message's lists, strings and evolvable values, written as nibble numbers at the back of the buffer in reverse, so the writer needs one pass.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div></div>
 
 
 
@@ -14407,7 +14484,7 @@ place for that case when the transport is built.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

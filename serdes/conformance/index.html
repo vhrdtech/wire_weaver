@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -9710,6 +9710,67 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Frozen golden bytes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-commit-is-the-baseline" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Which commit is the baseline
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-an-older-corpus-is-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How an older corpus is read
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-guard-cant-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the guard can't run
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changing-sealed-bytes-on-purpose" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Changing sealed bytes on purpose
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#withdrawing-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Withdrawing a case
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -12486,7 +12547,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14250,6 +14311,67 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Frozen golden bytes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-commit-is-the-baseline" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Which commit is the baseline
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-an-older-corpus-is-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How an older corpus is read
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-guard-cant-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the guard can't run
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changing-sealed-bytes-on-purpose" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Changing sealed bytes on purpose
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#withdrawing-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Withdrawing a case
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -14405,14 +14527,14 @@
 
 
 <h1 id="conformance-corpus">Conformance corpus<a class="headerlink" href="#conformance-corpus" title="Permanent link">&para;</a></h1>
-<p>The ShrinkWrap wire format is computed in more than one place, on purpose. <code>#[derive_shrink_wrap]</code> lays out a
-type from its own AST: the introspection model (<code>ww_self</code>) is itself encoded with the derive, so the derive can't
-depend on it. Everything outside the derive works from the model instead: the dynamic client, Python, the <code>ww</code> CLI
-and the <abbr title="graphical user interface">GUI</abbr> compute the layout again from introspection data, and generated C (and other languages later) is made
-from it too. Instead of a shared intermediate form, one corpus of cases is the contract that keeps them byte for
-byte the same.</p>
-<p>Each case is a type, a value and the bytes that value has on the wire (golden bytes). Every consumer has to encode
-the value to exactly those bytes and decode them back to the value:</p>
+<p>The <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> is computed in more than one place, on purpose. <code>#[derive_shrink_wrap]</code> lays out
+a type from the type's own Rust definition. It can't depend on the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> model (<code>ww_self</code>), because that
+model is itself encoded with the derive.</p>
+<p>Everything outside the derive works from the model instead. The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>, Python, the <code>ww</code> CLI and the <abbr title="graphical user interface">GUI</abbr>
+compute the layout again from introspection data. Generated C (and other languages later) comes from it too. Instead
+of a shared intermediate form, one corpus of cases is the contract that keeps them byte for byte the same.</p>
+<p>Each case is a type, a value and the bytes that value has on the wire, its <a aria-describedby="vz-card-term-golden-bytes-3f97cc" class="vz-ref vz-term" data-vz-card="vz-card-term-golden-bytes-3f97cc" href="/glossary/#term-golden-bytes">golden bytes</a>. Every consumer has to
+encode the value to exactly those bytes and decode them back to the value:</p>
 <table>
 <thead>
 <tr>
@@ -14451,14 +14573,18 @@ the value to exactly those bytes and decode them back to the value:</p>
 <h2 id="where-it-lives">Where it lives<a class="headerlink" href="#where-it-lives" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>tests/conformance/corpus.json</code>: the cases, the only copy. JSON, so every consumer reads it as it is.</li>
-<li><code>tests/conformance_api</code>: the types. Each type of a case is a property of the <code>Conformance</code> trait
+<li><code>tests/conformance_api</code>: the types. Each type of a case is a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> of the <code>Conformance</code> trait
   (<code>property!(rw shape: Shape&lt;'i&gt;)</code>), which is how the dynamic consumers find it in the API model. Types that
   aren't in the model (a <code>head_tail</code> type, <code>TailBytes</code>) are defined there but not listed in the trait.</li>
-<li><code>tests/conformance</code>: the runner. <code>src/derive.rs</code> has the derive's value of every case, <code>src/borrowed.rs</code> the
-  borrowed type of every case type, <code>src/json.rs</code> turns a corpus value into a <code>ValueOwned</code>, <code>src/c.rs</code> writes and runs the C, <code>src/explain.rs</code> checks the bit map. One test per consumer in
-  <code>tests/matrix.rs</code>, plus <code>corpus</code> (the file is well formed and <code>derive.rs</code> has every case), <code>report</code> (the
-  matrix page is up to date), <code>frozen_bytes</code> (<a href="#frozen-golden-bytes">frozen golden bytes</a>, TEST-24,
-  <code>src/frozen.rs</code>) and <code>coverage</code> (<a href="#coverage-guard">coverage guard</a>, TEST-25, <code>src/coverage.rs</code>).</li>
+<li><code>tests/conformance</code>: the runner. <code>src/derive.rs</code> has the derive's value of every case, and <code>src/borrowed.rs</code> the
+  <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> type of every case type. <code>src/json.rs</code> turns a corpus value into a <code>ValueOwned</code>, <code>src/c.rs</code> writes
+  and runs the C, and <code>src/explain.rs</code> checks the bit map. <code>tests/matrix.rs</code> has one test per consumer and four more:<ul>
+<li><code>corpus</code>: the file is well formed and <code>derive.rs</code> has every case.</li>
+<li><code>report</code>: the matrix page is up to date.</li>
+<li><code>frozen_bytes</code>: <a href="#frozen-golden-bytes">frozen golden bytes</a> (TEST-24, <code>src/frozen.rs</code>).</li>
+<li><code>coverage</code>: the <a href="#coverage-guard">coverage guard</a> (TEST-25, <code>src/coverage.rs</code>).</li>
+</ul>
+</li>
 <li><code>tests/conformance_py</code>: the Python consumer, the same rules: <code>wire_weaver_py</code> of this checkout built as the
   <code>wire_weaver</code> module by maturin, and <code>tests/test_conformance.py</code> run by pytest (<code>just test-conformance-py</code>).</li>
 </ul>
@@ -14478,30 +14604,79 @@ an encode:</p>
 </span></code></pre></div>
 <ul>
 <li><code>name</code>: unique, <code>area.what</code>.</li>
-<li><code>type</code>: the property of <code>Conformance</code> with the case's type, or the Rust type name of one outside the model.</li>
-<li><code>value</code>: in the form Python uses (<code>wire_weaver_py/src/convert.rs</code>): numbers, <code>true</code> / <code>false</code>, strings, lists
-  for lists, arrays, tuples, ranges and bytes, an object of fields for a struct, a list of fields for a tuple
-  struct (the value itself for one field), <code>null</code> for a unit struct and <code>None</code>, <code>"Variant"</code> or
-  <code>{"Variant": fields}</code> for an enum, <code>{"Ok": ..}</code> / <code>{"Err": ..}</code> for a <code>Result</code>, <code>"&lt;unknown N&gt;"</code> for a variant
-  of a newer version. Every field is given. A number beyond 64 bits is a string, JSON parsers lose it.</li>
-<li><code>bytes</code>: the golden bytes in hex, spaces allowed.</li>
-<li><code>direction</code> (default <code>both</code>): <code>decode</code> when the bytes decode to the value but the value encodes to something
-  else (old data read by a newer type, a newer variant read by an older one), <code>reject</code> when the bytes must not
-  decode (<code>value</code> is <code>null</code>), <code>reject_value</code> when the value must not encode (no <code>bytes</code>).</li>
+<li><code>type</code>: the <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> of <code>Conformance</code> with the case's type, or the Rust type name of one outside the model.</li>
+<li><code>value</code>: the value in the form Python uses (<code>wire_weaver_py/src/convert.rs</code>), listed in the table below. Every
+  field is given.</li>
+<li><code>bytes</code>: the <a aria-describedby="vz-card-term-golden-bytes-3f97cc" class="vz-ref vz-term" data-vz-card="vz-card-term-golden-bytes-3f97cc" href="/glossary/#term-golden-bytes">golden bytes</a> in hex, spaces allowed.</li>
+<li><code>direction</code> (default <code>both</code>):<ul>
+<li><code>decode</code>: the bytes decode to the value, but the value encodes to something else. Old data read by a newer
+  type and a newer variant read by an older one are such cases.</li>
+<li><code>reject</code>: the bytes must not decode (<code>value</code> is <code>null</code>).</li>
+<li><code>reject_value</code>: the value must not encode (no <code>bytes</code>).</li>
+</ul>
+</li>
 <li><code>bytes_from</code>: the bytes are another case's (old data for an evolved type), copied when they are filled in.</li>
-<li><code>gaps</code>: consumer → why it can't run the case yet, ending with the <code>FEATURES.md</code> id that fixes it (or saying
-  <em>by design</em>, or <em>reader only</em> for a C reader without a writer). A consumer that can't run an unmarked case, or
-  passes a marked one, fails the test: a gap is never skipped silently, and a fixed one is noticed.</li>
+<li><code>gaps</code>: a map from consumer to why it can't run the case yet. Each reason ends with the <code>FEATURES.md</code> id that
+  fixes it, or says <em>by design</em>, or <em>reader only</em> for a C reader without a writer. A consumer that can't run an
+  unmarked case fails the test, and so does one that passes a marked case. A gap is never skipped silently, and a
+  fixed one is noticed.</li>
 <li><code>note</code>: what the case checks, when the name doesn't say it all.</li>
 <li><code>wire_change</code> (default none): <code>"EVO-n / reason"</code>, the escape the <a href="#frozen-golden-bytes">frozen golden bytes guard</a>
   accepts for a deliberate change to this case's <code>bytes</code>, <code>direction</code> or <code>bytes_from</code>.</li>
 </ul>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Form in <code>value</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>number, <code>bool</code>, string</td>
+<td>the number, <code>true</code> / <code>false</code>, the string</td>
+</tr>
+<tr>
+<td>number beyond 64 bits</td>
+<td>a string, because JSON parsers lose it</td>
+</tr>
+<tr>
+<td>list, array, tuple, range, bytes</td>
+<td>a list</td>
+</tr>
+<tr>
+<td>struct</td>
+<td>an object of fields</td>
+</tr>
+<tr>
+<td>tuple struct</td>
+<td>a list of fields (the value itself for one field)</td>
+</tr>
+<tr>
+<td>unit struct, <code>None</code></td>
+<td><code>null</code></td>
+</tr>
+<tr>
+<td>enum</td>
+<td><code>"Variant"</code> or <code>{"Variant": fields}</code></td>
+</tr>
+<tr>
+<td><code>Result</code></td>
+<td><code>{"Ok": ..}</code> or <code>{"Err": ..}</code></td>
+</tr>
+<tr>
+<td>variant of a newer version</td>
+<td><code>"&lt;unknown N&gt;"</code></td>
+</tr>
+</tbody>
+</table>
 <h2 id="a-codec-case">A codec case<a class="headerlink" href="#a-codec-case" title="Permanent link">&para;</a></h2>
-<p>A case of a codec's <code>Coded</code> type (LVL-6, STD-109) also says what its code means: <code>decoded</code> is the stored number of
-the <code>Fixed</code> the code decodes to, and <code>encodes_to</code> the code that number encodes back to (nearest-even) where it isn't
-the case's own. The derive checks both with the typed <code>Codec</code>, the dynamic client with the codec's definition in the
-model (<code>ww_self::units::codec_decode</code> / <code>codec_encode</code>), Python by the <code>ww.Quantity</code> it reads. Both fields are sealed
-like the golden bytes: a change to a codec that moves what a code means fails here.</p>
+<p>A case of a codec's <code>Coded</code> type (LVL-6, STD-109) also says what its code means. <code>decoded</code> is the stored number of
+the <code>Fixed</code> the code decodes to. <code>encodes_to</code> is the code that number encodes back to (nearest-even), where it isn't
+the case's own.</p>
+<p>The derive checks both fields with the typed <code>Codec</code>. The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> checks them with the codec's definition
+in the model (<code>ww_self::units::codec_decode</code> / <code>codec_encode</code>), and Python by the <code>ww.Quantity</code> it reads. Both fields
+are sealed like the <a aria-describedby="vz-card-term-golden-bytes-3f97cc" class="vz-ref vz-term" data-vz-card="vz-card-term-golden-bytes-3f97cc" href="/glossary/#term-golden-bytes">golden bytes</a>: a change to a codec that moves what a code means fails here.</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;stdlib.si.coded.mu_law.negative_zero&quot;</span><span class="p">,</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;coded_mu_law&quot;</span><span class="p">,</span>
@@ -14512,9 +14687,9 @@ like the golden bytes: a change to a codec that moves what a code means fails he
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="a-requantize-case">A requantize case<a class="headerlink" href="#a-requantize-case" title="Permanent link">&para;</a></h2>
-<p>The <code>requantize</code> list holds conversions instead of bytes (STD-63, <a href="../../std_library/rounding/">Rounding and overflow</a>): a
-stored number of one scale and storage converted to another with a named rounding and overflow policy, which every
-consumer has to give bit for bit.</p>
+<p>The <code>requantize</code> list holds conversions instead of bytes (STD-63, <a href="../../std_library/rounding/">Rounding and overflow</a>).
+Each one converts a stored number of one scale and storage to another, with a named rounding and overflow policy.
+Every consumer has to give the result bit for bit.</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;requantize.bam16_to_bam8.full_turn.wrap&quot;</span><span class="p">,</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">&quot;conversion&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;BAM16 -&gt; BAM8&quot;</span><span class="p">,</span>
@@ -14529,22 +14704,23 @@ consumer has to give bit for bit.</p>
 <ul>
 <li><code>conversion</code>: the typed conversion the derive runs, by its id in <code>tests/conformance/src/requantize.rs</code>
   (<code>Fixed::requantize::&lt;P2, T2&gt;</code>); the derive also checks that <code>factor</code> is the quotient of its scales.</li>
-<li><code>factor</code>: the quotient of the scales, a <code>magnitude</code> value, which is all a dynamic client has: it reads the factor
+<li><code>factor</code>: the quotient of the scales, a <code>magnitude</code> value. A <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> has only this factor: it reads it
   through the model and runs <code>exact_units::Requantizer</code> with the target storage <code>to</code>.</li>
 <li><code>rounding</code> (<code>truncate</code>, <code>floor</code>, <code>ceil</code>, <code>nearest_even</code>, <code>nearest_away</code>), <code>overflow</code> (<code>checked</code>, <code>saturate</code>,
   <code>wrap</code>) and <code>result</code>, <code>null</code> for no value.</li>
-<li><code>gaps</code>, <code>note</code> and <code>wire_change</code> as for a case: a <code>result</code> is as frozen as golden bytes.</li>
+<li><code>gaps</code>, <code>note</code> and <code>wire_change</code> as for a case: a <code>result</code> is as frozen as <a aria-describedby="vz-card-term-golden-bytes-3f97cc" class="vz-ref vz-term" data-vz-card="vz-card-term-golden-bytes-3f97cc" href="/glossary/#term-golden-bytes">golden bytes</a>.</li>
 </ul>
 <p>Results are worked out independently of the Rust code (exact fractions, and 60 digits of π for scales with π).
 Python runs every case through <code>ww.requantize</code> (the factor as the model gives it, its bytes). C runs them through
-<code>sw_requantize()</code> (<code>shrink_wrap_c/sw_requantize.h</code>): <code>tests/conformance/src/c.rs</code> works out each factor's constants
-on the host from the same <code>Magnitude</code>, as a code generator would, emits them into one C program for all cases, and
-compiles and runs it.</p>
+<code>sw_requantize()</code> (<code>shrink_wrap_c/sw_requantize.h</code>). <code>tests/conformance/src/c.rs</code> works out each factor's constants
+on the host from the same <code>Magnitude</code>, as a code generator would. It emits them into one C program for all cases,
+then compiles and runs it.</p>
 <h2 id="a-signature-case">A signature case<a class="headerlink" href="#a-signature-case" title="Permanent link">&para;</a></h2>
 <p>The <code>signatures</code> list seals the two signatures of a definition (EVO-69, <a href="../../nomicon/model_signatures/"><code>ww_self</code></a>):
-the shape signature, without docs, and the signature with docs. A device leaves a definition its host already knows
-out of its introspection data and names it by them, and snapshots name their dependencies the same way, so they are
-as much a part of the wire as golden bytes. Only <code>ww_self::signature</code> calculates them; every consumer goes through it.</p>
+the <a aria-describedby="vz-card-term-shape-signature-d1bbbe" class="vz-ref vz-term" data-vz-card="vz-card-term-shape-signature-d1bbbe" href="/glossary/#term-shape-signature">shape signature</a>, without docs, and the signature with docs. A device leaves a definition its host already
+knows out of its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data and names it by these signatures. <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> name their
+dependencies the same way, so the signatures are as much a part of the wire as <a aria-describedby="vz-card-term-golden-bytes-3f97cc" class="vz-ref vz-term" data-vz-card="vz-card-term-golden-bytes-3f97cc" href="/glossary/#term-golden-bytes">golden bytes</a>. Only
+<code>ww_self::signature</code> calculates them, and every consumer goes through it.</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;signature.struct.docs&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;definition&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;type Signed&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;shape&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;7f0a980582914d0b&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;with_docs&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;9dbe71ee06aa30b1&quot;</span><span class="p">}</span>
 </span></code></pre></div>
 <ul>
@@ -14553,13 +14729,14 @@ as much a part of the wire as golden bytes. Only <code>ww_self::signature</code>
 <li><code>shape</code>, <code>with_docs</code>: hex. A new case has <code>"?"</code>; the <code>signatures</code> test prints both values to fill in.</li>
 <li><code>note</code> and <code>wire_change</code> as for a case.</li>
 </ul>
-<p>Besides the sealed values, each case checks how the two signatures relate: the definition with its docs cleared
-has the same shape signature, and then its signature with docs is that shape signature; a reference is the shape
-signature followed by the signature with docs; an 8-byte reference matches by either.</p>
+<p>Besides the sealed values, each case checks how the two signatures relate. The definition with its docs cleared has
+the same shape signature, and its signature with docs then equals that shape signature. A reference is the shape
+signature followed by the signature with docs. An 8-byte reference matches by either.</p>
 <h2 id="shape-cases">Shape cases<a class="headerlink" href="#shape-cases" title="Permanent link">&para;</a></h2>
-<p>Writers have disagreed most where a list or a string sits: empty or not, starting on a byte or mid-byte, last in its
-struct or followed by a bit (SW-81: the borrowed derive padded an empty byte list that started mid-byte). So every
-list-like and string-like field kind has generated shape cases, <code>shape.&lt;kind&gt;.&lt;layout&gt;.&lt;count&gt;</code>:</p>
+<p>Writers have disagreed most about where a list or a string sits. It may be empty or not, start on a byte or
+mid-byte, and come last in its struct or be followed by a bit. In one such bug (SW-81), the <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> derive
+padded an empty byte list that started mid-byte. So every list-like and string-like field kind has generated shape
+cases, named <code>shape.&lt;kind&gt;.&lt;layout&gt;.&lt;count&gt;</code>:</p>
 <table>
 <thead>
 <tr>
@@ -14582,98 +14759,104 @@ list-like and string-like field kind has generated shape cases, <code>shape.&lt;
 </tr>
 </tbody>
 </table>
-<p>They run through every consumer like any case; the <code>borrowed</code> consumer also builds each value from slices, as
-firmware does, and checks it writes the golden bytes and that they read as it. One table,
-<code>tests/conformance/src/shapes.rs</code>, gives the types and properties in <code>tests/conformance_api</code> (between the <code>shape</code>
-markers), the Rust values (<code>src/shape_values.rs</code>) and the corpus cases; the <code>shapes</code> test fails when one of them is
-not what the table gives, and <code>just conformance-update</code> writes them. A new kind is a line in that table.</p>
+<p>They run through every consumer like any case. The <code>borrowed</code> consumer also builds each value from slices, as
+firmware does. It checks that this value writes the <a aria-describedby="vz-card-term-golden-bytes-3f97cc" class="vz-ref vz-term" data-vz-card="vz-card-term-golden-bytes-3f97cc" href="/glossary/#term-golden-bytes">golden bytes</a>, and that they read back as the value.</p>
+<p>One table, <code>tests/conformance/src/shapes.rs</code>, gives three things: the types and <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> in
+<code>tests/conformance_api</code> (between the <code>shape</code> markers), the Rust values (<code>src/shape_values.rs</code>) and the corpus cases.
+The <code>shapes</code> test fails when one of them is not what the table gives, and <code>just conformance-update</code> writes them. A
+new kind is a line in that table.</p>
 <h2 id="frozen-golden-bytes">Frozen golden bytes<a class="headerlink" href="#frozen-golden-bytes" title="Permanent link">&para;</a></h2>
-<p>Once a case's <code>bytes</code> are in, they are the contract: nothing should change them, remove the case, or change its
-<code>direction</code> or <code>bytes_from</code> without everyone noticing. <code>CONFORMANCE=update</code> on its own only refuses to <em>overwrite</em>
-bytes already filled in (<code>corpus::fill_in_bytes</code> skips a case unless <code>to_fill()</code>); a plain text edit, or resetting
-<code>bytes</code> back to <code>"?"</code> and running the update again, bypasses that and re-seals silently.</p>
-<p>The <code>frozen_bytes</code> test (<code>tests/matrix.rs</code>, <code>conformance::frozen</code>, TEST-24) catches this independently: it reads
-<code>tests/conformance/corpus.json</code> as it was at a baseline commit with <code>git show &lt;sha&gt;:tests/conformance/corpus.json</code>,
-and compares every case that existed there against the corpus on disk now. A case whose <code>bytes</code>, <code>direction</code> or
-<code>bytes_from</code> changed, or that disappeared, fails the test by name with the old and new values — so a session
-branch that touches sealed bytes fails <code>just test</code> and the landing gate, which runs on the branch rebased onto
-main.</p>
-<p>The baseline is <code>CONFORMANCE_BASE=&lt;sha&gt;</code> when it names a real commit, otherwise <code>git merge-base HEAD
-origin/master</code>, falling back to local <code>master</code>. The default is right for a pull request or a local run (where
-<code>origin/master</code> still differs from <code>HEAD</code>), but not for CI running on a push to master: there, <code>origin/master</code> is
-already <code>HEAD</code> right after the push, so the merge base would be <code>HEAD</code> itself and the guard would compare the
-corpus with itself, never actually checking the pushed commits. CI's <code>test</code> and <code>coverage</code> jobs set
-<code>CONFORMANCE_BASE</code> to the pushed range's prior commit (<code>github.event.before</code>) on a push, empty otherwise (which
-falls through to the default lookup); <code>github.event.before</code> is an all-zero sentinel when a branch has no prior
-commit (its first push), which the guard treats as nothing to compare against, same as not finding a merge base.</p>
-<p>The baseline corpus is parsed with its own minimal, forward-compatible schema (<code>frozen::LenientCase</code>: <code>name</code>,
-<code>bytes</code>, <code>direction</code>, <code>bytes_from</code>, <code>wire_change</code>, everything else ignored), not the current <code>Case</code> struct used
-for the corpus on disk: a field added, renamed or made required since the baseline commit would otherwise make
-the whole file fail to parse against today's stricter schema, turning this guard off silently right when the
-corpus is being reshaped — exactly when a bytes change could hide in the same commit. A baseline JSON that still
-fails this lenient parse (not JSON at all, or no <code>cases</code> array) isn't a schema difference, it's not a corpus at
-all, so that fails the test loudly instead of being treated as nothing to check.</p>
-<p>It depends only on the repository's own git history, never the network or anything outside the repo: without git,
-without a baseline commit to resolve (a shallow clone with only the branch under test, say, or a <code>CONFORMANCE_BASE</code>
-that doesn't resolve), or without the corpus existing yet at that commit (introducing TEST-24 itself, or the corpus
-as a whole), the test prints why and passes rather than failing a check it can't actually run. CI's <code>test</code> and
-<code>coverage</code> jobs fetch full history (<code>fetch-depth: 0</code>) so the check means something there; a shallower checkout
-elsewhere only loses the check, not correctness.</p>
-<p>The guard seals a requantize case's <code>result</code> and a signature case's <code>shape</code> and <code>with_docs</code> the same way.</p>
-<p>A deliberate wire break is still possible: mark the changed case with <code>"wire_change": "EVO-n / reason"</code>, which the
-guard accepts once — only when the mark is new or its text changed since the baseline. A case whose mark is
-unchanged from the baseline is sealed again at its current bytes: reusing the same mark across unrelated later
-edits would otherwise exempt that case from this guard forever instead of for one change, so a second deliberate
-change needs its own new or reworded mark (a fresh <code>EVO-n</code>, or at least different wording). The mark must come
-with the matching <code>EVO-n</code> item in <code>FEATURES.md</code> and a <code>### ⚠️ Breaking</code> entry in the affected crate's
-<code>CHANGELOG.md</code> saying what changed and why — the mark on its own is not a justification, just an acknowledgment
-that the matrix report also shows (a "Wire changes" section, <code>just conformance-update</code> writes it). Once the branch
-carrying the change lands on main, the mark has done its job and the next guard run treats the new bytes as sealed
-again; remove it once that is true (it is harmless to leave, but do not reuse it for a later, unrelated change).</p>
-<p>A case can't simply be deleted either. When the wire feature it covers is removed before it reached a release (no
-device or host out there speaks it), the case goes into the corpus's top-level <code>withdrawn</code> list as <code>{"name": ...,
-"reason": "ID / reason"}</code>, naming the <code>FEATURES.md</code> item that went (it moves to <em>Dropped and superseded</em>). The guard
-then lets the sealed case disappear; the name stays taken, so a case of that name fails while it is withdrawn. A
-feature that did reach a release is not withdrawn: its bytes stay, and a removal is a breaking <code>EVO-n</code> change.</p>
-<h2 id="coverage-guard">Coverage guard<a class="headerlink" href="#coverage-guard" title="Permanent link">&para;</a></h2>
-<p>A corpus can go stale the other way too: a wire feature lands without ever being exercised by a case, or a case
-that used to be the only cover for a feature is deleted. The <code>coverage</code> test (<code>tests/matrix.rs</code>,
-<code>conformance::coverage</code>, TEST-25) checks two things every case collectively must cover:</p>
+<p>Once a case's <code>bytes</code> are in, they are the contract. Nothing may change them, remove the case, or change its
+<code>direction</code> or <code>bytes_from</code> unnoticed. <code>CONFORMANCE=update</code> on its own only refuses to <em>overwrite</em> bytes already
+filled in (<code>corpus::fill_in_bytes</code> skips a case unless <code>to_fill()</code>). A plain text edit, or a reset of <code>bytes</code> to
+<code>"?"</code> followed by another update, would re-seal them silently.</p>
+<p>The <code>frozen_bytes</code> test (<code>tests/matrix.rs</code>, <code>conformance::frozen</code>, TEST-24) catches such edits. It reads the corpus
+at a baseline commit with <code>git show &lt;sha&gt;:tests/conformance/corpus.json</code> and compares every case found there with the
+corpus on disk. A case whose <code>bytes</code>, <code>direction</code> or <code>bytes_from</code> changed, or that disappeared, fails the test by
+name with its old and new values. So a session branch that touches sealed bytes fails <code>just test</code> and the landing
+gate, which runs on the branch rebased onto main. The guard seals a requantize case's <code>result</code> and a signature
+case's <code>shape</code> and <code>with_docs</code> the same way.</p>
+<h3 id="which-commit-is-the-baseline">Which commit is the baseline<a class="headerlink" href="#which-commit-is-the-baseline" title="Permanent link">&para;</a></h3>
+<p>The baseline is <code>CONFORMANCE_BASE=&lt;sha&gt;</code> when it names a real commit. Otherwise it is <code>git merge-base HEAD
+origin/master</code>, falling back to the local <code>master</code>. This default suits a pull request or a local run, where
+<code>origin/master</code> still differs from <code>HEAD</code>. It fails on CI after a push to master: <code>origin/master</code> is then already
+<code>HEAD</code>, so the guard would compare the corpus with itself.</p>
+<p>So CI's <code>test</code> and <code>coverage</code> jobs set <code>CONFORMANCE_BASE</code> to the commit before the pushed range
+(<code>github.event.before</code>) on a push. Otherwise they leave it empty, which falls through to the default lookup.
+A branch's first push has no prior commit, and <code>github.event.before</code> is then all zeros. The guard treats that as
+nothing to compare against, the same as a missing merge base.</p>
+<h3 id="how-an-older-corpus-is-read">How an older corpus is read<a class="headerlink" href="#how-an-older-corpus-is-read" title="Permanent link">&para;</a></h3>
+<p>The guard reads the baseline corpus with its own minimal, forward-compatible schema, <code>frozen::LenientCase</code>. It
+takes <code>name</code>, <code>bytes</code>, <code>direction</code>, <code>bytes_from</code> and <code>wire_change</code> and ignores everything else. The current <code>Case</code>
+struct would fail on a field added, renamed or made required since the baseline commit. That failure would turn the
+guard off silently while the corpus changes shape, just when a bytes change could hide in the same
+commit. A baseline that fails even the lenient parse (not JSON at all, or no <code>cases</code> array) is not a corpus, so the
+test fails loudly.</p>
+<h3 id="when-the-guard-cant-run">When the guard can't run<a class="headerlink" href="#when-the-guard-cant-run" title="Permanent link">&para;</a></h3>
+<p>The guard depends only on the repository's own git history, never on the network. When it cannot run the check, it
+prints why and passes:</p>
 <ul>
-<li>Every variant of <code>ww_self::Type</code> (what a case's type resolves to in the API model: <code>Bool</code>, <code>Struct</code>, <code>Option</code>,
-  ...) reachable from some case's type, walking <code>Vec</code>/<code>Array</code>/<code>Option</code>/<code>Result</code>/<code>Box</code>/<code>MaxLen</code>/<code>Series</code>/<code>Tuple</code>
-  and following <code>OutOfLine</code>/<code>Instance</code> into the bundle's own <code>types</code> array (self-referential types are visited
-  once). The walk is an exhaustive match: a new <code>Type</code> variant fails to compile there instead of being silently
-  uncovered.</li>
-<li>
-<p>Every wire-relevant <code>shrink_wrap_derive</code> directive (<code>final_structure</code>, <code>self_describing</code>, <code>sized</code>, <code>fixed_layout</code>,
-  <code>head_tail</code>, <code>sparse</code>, <code>validate = ..</code>, <code>ww_repr = ..</code>, <code>series</code>, <code>#[series(opaque)]</code>, <code>no_future_version</code>,
-  <code>#[flag]</code>, <code>#[default = ..]</code>) used by some type in <code>tests/conformance_api</code>. Directives that don't change
-  serialized bytes (which Rust type is generated, derives, doc/display, naming) are left out rather than tracked.</p>
-</li>
-<li>
-<p>Every list-like or string-like field kind (<code>ww_self::Type</code> classified by <code>field_kind</code>, an exhaustive match, and
-  <code>TailBytes</code>) of some case's type has all of its <a href="#shape-cases">shape cases</a>, or a gap in <code>FIELD_KIND_GAPS</code>.</p>
-</li>
+<li>without git;</li>
+<li>without a baseline commit to resolve: a shallow clone with only the branch under test, or a <code>CONFORMANCE_BASE</code>
+  that doesn't resolve;</li>
+<li>without the corpus at that commit, as when TEST-24 itself or the whole corpus first lands.</li>
 </ul>
-<p>A kind not exercised by any case, and not listed, fails the test by name. A kind that <em>is</em> listed (<code>TYPE_GAPS</code> /
-<code>DIRECTIVE_GAPS</code> in <code>conformance::coverage</code>) needs a reason ending in a <code>FEATURES.md</code> id, same rules as a case's own
-<code>gaps</code>; a listed kind that a new case now exercises also fails, so the mark gets removed once it no longer applies.
-Add the missing case (<code>just conformance-update</code>, checked against <a href="../wire_format/">the wire format</a>) to close a
-gap, or add the kind with its reason if a case isn't possible yet.</p>
+<p>CI's <code>test</code> and <code>coverage</code> jobs fetch the full history (<code>fetch-depth: 0</code>), so the check runs there. A shallower
+checkout elsewhere only loses the check, not correctness.</p>
+<h3 id="changing-sealed-bytes-on-purpose">Changing sealed bytes on purpose<a class="headerlink" href="#changing-sealed-bytes-on-purpose" title="Permanent link">&para;</a></h3>
+<p>A deliberate wire break marks the changed case with <code>"wire_change": "EVO-n / reason"</code>. The guard accepts the change
+only when the mark is new or its text changed since the baseline. A case whose mark matches the baseline's is sealed
+again at its current bytes. Otherwise one mark would exempt the case forever instead of for one change. A second
+deliberate change therefore needs its own mark: a fresh <code>EVO-n</code>, or at least different wording.</p>
+<p>The mark alone is an acknowledgment, not a justification. It comes with the matching <code>EVO-n</code> item in <code>FEATURES.md</code>
+and a <code>### ⚠️ Breaking</code> entry in the affected crate's <code>CHANGELOG.md</code>, saying what changed and why. The matrix report
+also lists the mark in its "Wire changes" section, which <code>just conformance-update</code> writes.</p>
+<p>Once the branch with the change lands on main, the next guard run treats the new bytes as sealed again. Remove the
+mark then. Leaving it is harmless, but never reuse it for a later, unrelated change.</p>
+<h3 id="withdrawing-a-case">Withdrawing a case<a class="headerlink" href="#withdrawing-a-case" title="Permanent link">&para;</a></h3>
+<p>A case can't simply be deleted either. When a wire feature goes before any release, no device or host speaks it,
+and its case moves to the corpus's top-level <code>withdrawn</code> list as <code>{"name": ..., "reason": "ID / reason"}</code>. The
+reason names the <code>FEATURES.md</code> item that went, which moves to <em>Dropped and superseded</em>. The guard then lets the
+sealed case disappear, but the name stays taken: a case of that name fails while it is withdrawn. A feature that
+reached a release is never withdrawn: its bytes stay, and its removal is a breaking <code>EVO-n</code> change.</p>
+<h2 id="coverage-guard">Coverage guard<a class="headerlink" href="#coverage-guard" title="Permanent link">&para;</a></h2>
+<p>A corpus can also go stale the other way. A wire feature may land without any case exercising it, or someone may
+delete the only case that covered a feature. The <code>coverage</code> test (<code>tests/matrix.rs</code>, <code>conformance::coverage</code>,
+TEST-25) checks that the cases together cover three things:</p>
+<ul>
+<li>Every variant of <code>ww_self::Type</code> must be reachable from some case's type. A <code>Type</code> is what a case's type resolves
+  to in the API model (<code>Bool</code>, <code>Struct</code>, <code>Option</code>, ...). The walk goes through
+  <code>Vec</code>/<code>Array</code>/<code>Option</code>/<code>Result</code>/<code>Box</code>/<code>MaxLen</code>/<code>Series</code>/<code>Tuple</code> and follows <code>OutOfLine</code>/<code>Instance</code> into the
+  bundle's own <code>types</code> array, visiting self-referential types once. It is an exhaustive match, so a new <code>Type</code>
+  variant fails to compile there instead of going silently uncovered.</li>
+<li>Every wire-relevant <code>shrink_wrap_derive</code> directive must be used by some type in <code>tests/conformance_api</code>. These
+  directives are <code>final_structure</code>, <code>self_describing</code>, <code>sized</code>, <code>fixed_layout</code>, <code>head_tail</code>, <code>sparse</code>,
+  <code>validate = ..</code>, <code>ww_repr = ..</code>, <code>series</code>, <code>#[series(opaque)]</code>, <code>no_future_version</code>, <code>#[flag]</code> and
+  <code>#[default = ..]</code>. The check leaves out directives that don't change serialized bytes (which Rust type is
+  generated, derives, doc/display, naming) rather than tracking them.</li>
+<li>Every list-like or string-like field kind of some case's type must have all of its
+  <a href="#shape-cases">shape cases</a>, or a gap in <code>FIELD_KIND_GAPS</code>. The field kinds are <code>ww_self::Type</code> classified by
+  <code>field_kind</code>, an exhaustive match, plus <code>TailBytes</code>.</li>
+</ul>
+<p>A kind that no case exercises and no list names fails the test by name. A listed kind (<code>TYPE_GAPS</code> /
+<code>DIRECTIVE_GAPS</code> in <code>conformance::coverage</code>) needs a reason ending in a <code>FEATURES.md</code> id, under the same rules as a
+case's own <code>gaps</code>. A listed kind that a new case now exercises also fails, so the mark goes once it no longer
+applies. To close a gap, add the missing case (<code>just conformance-update</code>, checked against
+<a href="../wire_format/">the wire format</a>). If a case isn't possible yet, list the kind with its reason instead.</p>
 <h2 id="adding-a-case">Adding a case<a class="headerlink" href="#adding-a-case" title="Permanent link">&para;</a></h2>
 <ol>
-<li>If the type is new, add it to <code>tests/conformance_api/src/lib.rs</code> and a property of that type to <code>Conformance</code>.</li>
+<li>If the type is new, add it to <code>tests/conformance_api/src/lib.rs</code> and a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> of that type to <code>Conformance</code>.</li>
 <li>Add the case to <code>corpus.json</code> with <code>"bytes": "?"</code>, and its value as the Rust type to the table in
    <code>tests/conformance/src/derive.rs</code>, under the same name.</li>
-<li><code>just conformance-update</code>: fills in the golden bytes from the derive and writes the matrix page. Check the bytes
+<li><code>just conformance-update</code>: fills in the <a aria-describedby="vz-card-term-golden-bytes-3f97cc" class="vz-ref vz-term" data-vz-card="vz-card-term-golden-bytes-3f97cc" href="/glossary/#term-golden-bytes">golden bytes</a> from the derive and writes the matrix page. Check the bytes
    against what the format docs (<a href="../wire_format/">wire format</a>) say: once in, they are the contract.</li>
 <li><code>just test</code>. A consumer that fails gets fixed, or, when the fix is bigger, the case gets a gap mark naming a new
    <code>FEATURES.md</code> item for it.</li>
 </ol>
-<p>A new wire feature lands with its cases and green across the consumers; a consumer that can't express it yet
-has a gap mark and an item, as above. Golden bytes don't change once in: a case whose bytes change is a wire
-format change (see <a href="../../evolution/rules/">evolution rules</a>).</p>
+<p>A new wire feature lands with its cases, green across the consumers. A consumer that can't express it yet has a gap
+mark and an item, as above. Golden bytes don't change once in: a case whose bytes change is a <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> change
+(see <a href="../../evolution/rules/">evolution rules</a>).</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-golden-bytes-3f97cc" role="tooltip"><strong>golden bytes</strong>: The bytes a conformance case's value has on the wire; once in the corpus they never change without a marked wire change.</div><div class="vz-card vz-card-term" id="vz-card-term-shape-signature-d1bbbe" role="tooltip"><strong>shape signature</strong>: A truncated SHA-256 of a definition without its doc comments: the identity by which snapshots, devices and the checker match a type or trait of another crate.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-borrowed-981a7b" role="tooltip"><strong>borrowed</strong>: A type whose values point into the buffer they were read from, so reading copies nothing; its owned twin copies the data out.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div></div>
 
 
 
@@ -14766,7 +14949,7 @@ format change (see <a href="../../evolution/rules/">evolution rules</a>).</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12328,7 +12328,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14317,7 +14317,7 @@
 
 <h1 id="ww-pins"><code>ww pins</code><a class="headerlink" href="#ww-pins" title="Permanent link">&para;</a></h1>
 <p><code>ww pins</code> runs pin tests on any device that serves <a href="../ww_pin_diag/"><code>ww_pin_diag::PinDiag</code></a>, wherever it is in its API.
-The command finds it through the introspection data of the device, and <code>--at diag.pins</code> picks one when there are
+The command finds it through the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data of the device, and <code>--at diag.pins</code> picks one when there are
 several. <code>ww pins list</code> shows the points and what each can do, and <code>ww pins test</code> tests them:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">pins</span> <span class="nt">test</span> GPIO0..=GPIO2,DET,LED <span class="na">--plan</span> b200a.toml
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>ID  NAME   GROUP  PULLS                    GND          SUPPLY       SHORTED TO  NOTES
@@ -14331,19 +14331,20 @@ several. <code>ww pins list</code> shows the points and what each can do, and <c
 <h2 id="what-the-tests-do">What the tests do<a class="headerlink" href="#what-the-tests-do" title="Permanent link">&para;</a></h2>
 <p>Each point gets only the tests that its capabilities allow:</p>
 <ol>
-<li><strong>Pulls:</strong> the point is an input with the pull-up, then with the pull-down, each after driving the opposite level. The
-   result is an external pull-up, a pull-down, floating, or held high or low when the point is also shorted to that
-   rail.</li>
-<li><strong>GND:</strong> the point is driven high weakly and read back; a low level is a short.</li>
-<li><strong>Supply:</strong> the point is driven low weakly and read back; a high level is a short.</li>
-<li><strong>Shorted to:</strong> each point is driven low alone while the others are on pull-up, then high alone while the others are
-   on pull-down. A point that follows is connected to it.</li>
+<li><strong>Pulls:</strong> the device makes the point an input with the pull-up, then with the pull-down, each after driving the
+   opposite level. The result is an external pull-up, a pull-down, floating, or held high or low when the point also
+   has a short to that rail.</li>
+<li><strong><abbr title="ground">GND</abbr>:</strong> the device drives the point high weakly and reads it back; a low level is a short.</li>
+<li><strong>Supply:</strong> the device drives the point low weakly and reads it back; a high level is a short.</li>
+<li><strong>Shorted to:</strong> the device drives each point low alone while the others are on pull-up, then high alone while the
+   others are on pull-down. A point that follows is on the same net.</li>
 </ol>
-<p>Outputs that cannot be read, such as those of a shift register, are sources only, so <code>ww pins test 'chain.*,mcu.*'</code> shows
-which pins of the microcontroller each output reaches. A test that a point cannot do says <code>not checked</code>, and a refusal of
-the firmware (<code>not capable</code>, <code>in use by ...</code>, <code>refused: &lt;rule&gt;</code>) says <code>refused</code>, with the reason under <code>NOTES</code>; neither
-stops the test. Every point is given back with <code>release_all</code> at the end, also on Ctrl+C and on errors. The exit code is
-0 when nothing is shorted and, with a plan, every expectation is met, and 1 otherwise.</p>
+<p>Outputs that the device cannot read back, such as those of a shift register, are sources only. So
+<code>ww pins test 'chain.*,mcu.*'</code> shows which pins of the microcontroller each output reaches. A test that a point cannot
+do says <code>not checked</code>. A refusal of the firmware (<code>not capable</code>, <code>in use by ...</code>, <code>refused: &lt;rule&gt;</code>) says <code>refused</code>,
+with the reason under <code>NOTES</code>; neither stops the test.</p>
+<p>The command gives every point back with <code>release_all</code> at the end, also on Ctrl+C and on errors. The exit code is 0 when
+nothing has a short and, with a plan, the board meets every expectation. It is 1 otherwise.</p>
 <h2 id="plan-files">Plan files<a class="headerlink" href="#plan-files" title="Permanent link">&para;</a></h2>
 <p>A plan file lives in the repository of the firmware, one for each board revision:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;diag.pins&quot;</span>
@@ -14363,13 +14364,13 @@ stops the test. Every point is given back with <code>release_all</code> at the e
 </span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="n">same_net</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[[</span><span class="s2">&quot;GPIO26&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;GPIO34&quot;</span><span class="p">]]</span><span class="w">  </span><span class="c1"># one net: connected is right, not connected is a fault</span>
 </span></code></pre></div>
 <p>An entry that names a point exactly wins over a range or a glob for <code>expect</code>, and a later entry wins over an earlier one.
-The <code>allow</code> lists of all matching entries apply. <code>--save</code> on a board that is known to be good fills <code>expect</code> (an existing
-file keeps its comments and order, and a point whose <code>expect</code> differs is taken out of a <code>names</code> list into an entry of
-its own), after which <code>ww pins test --plan FILE</code> is the pass or fail test. Connections between points are not saved, so
-put real nets into <code>same_net</code> by hand.</p>
-<p>Point names complete live from the device, which the environment variables and <code>ww.toml</code> select. Names that a firmware
-sends as string ids (<a href="../ww_pin_diag/#ww_interned"><code>ww_interned</code></a>) show as <code>#17</code> and are selected that way; looking them
-up in the <abbr title="Executable and Linkable Format">ELF</abbr> file of the firmware is not done yet (STD-48).</p>
+The <code>allow</code> lists of all matching entries apply.</p>
+<p><code>--save</code> on a board that you know is good fills <code>expect</code>. An existing file keeps its comments and order. A point whose
+<code>expect</code> differs moves out of a <code>names</code> list into an entry of its own. After that, <code>ww pins test --plan FILE</code> is the
+pass or fail test. <code>--save</code> does not record which points share a net, so put real nets into <code>same_net</code> by hand.</p>
+<p>Point names complete live from the device, which the environment variables and <code>ww.toml</code> select. A firmware may send
+names as string ids (<a href="../ww_pin_diag/#ww_interned"><code>ww_interned</code></a>). They show as <code>#17</code>, and you select them that way.
+<code>ww</code> does not look them up in the <abbr title="Executable and Linkable Format">ELF</abbr> file of the firmware yet (STD-48).</p>
 <div class="language-text highlight"><span class="filename">ww pins --help</span><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Pin tests on any device serving ww_pin_diag::PinDiag: shorts to GND, the supply and each other, pulls (TOOL-15)
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>Works wherever the device&#39;s API has PinDiag, found through its introspection data. `ww pins list` shows the points, `ww
@@ -14472,11 +14473,11 @@ up in the <abbr title="Executable and Linkable Format">ELF</abbr> file of the fi
 </span><span id="__span-4-46"><a id="__codelineno-4-46" name="__codelineno-4-46" href="#__codelineno-4-46"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
 <h2 id="ww-pins-tui"><code>ww pins tui</code><a class="headerlink" href="#ww-pins-tui" title="Permanent link">&para;</a></h2>
-<p><code>ww pins tui</code> shows every point of the device live, laid out for each connector of a board preset. Each pad shows the
-level that was read (<code>●</code> high, <code>○</code> low, <code>×</code> refused) and what was set on it (<code>▲</code> or <code>▼</code> driving high or low, <code>↑</code> or <code>↓</code>
-pull-up or pull-down, <code>→</code> input). All points are read every <code>--interval-ms</code>, 250 by default. The line at the bottom
-gives the pad, its alias and board role, the point, its level, state and capabilities, and what the last key did, or why
-the firmware refused.</p>
+<p><code>ww pins tui</code> shows every point of the device live, laid out for each connector of a board preset.</p>
+<p>Each pad shows the level read last (<code>●</code> high, <code>○</code> low, <code>×</code> refused). It also shows what the command set on it: <code>▲</code> or
+<code>▼</code> driving high or low, <code>↑</code> or <code>↓</code> pull-up or pull-down, <code>→</code> input. The command reads all points every <code>--interval-ms</code>, 250 by default.
+The line at the bottom gives the pad, its alias and board role, and the point with its level, state and capabilities.
+It ends with what the last key did, or why the firmware refused.</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>PinDiag at (root) · NUCLEO-G0B1RE · <span class="m">6</span> points · read every <span class="m">250</span> ms · <span class="m">1</span> set, x releases
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>┌─ CN7 ST morpho ──────────────────────┐ ┌─ CN11 SWD out ─┐ ┌─ CN6 power ─┐ ...
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="p">│        </span><span class="nc">PC10</span>  <span class="m">1</span>  ○  ●▲  <span class="m">2</span> <span class="nc">PC11</span>        │ │   <span class="m">1</span> <span class="nc">VDD_TARGET</span> │ │   <span class="m">1</span> <span class="nc">NC</span>      │
@@ -14529,27 +14530,33 @@ the firmware refused.</p>
 </tr>
 <tr>
 <td><code>q</code>, <code>Esc</code>, <code>Ctrl+C</code></td>
-<td>Quit; every point is released, also on a signal or an error.</td>
+<td>Quit; the command releases every point, also on a signal or an error.</td>
 </tr>
 </tbody>
 </table>
-<p>A device without <code>PinDiag</code> but with <a href="../ww_gpio/"><code>ww_gpio</code></a> banks is shown through them: every pin of every bank (arrays
-by their valid indices) is a point, named as its capabilities name it or by bank and index (<code>PA3</code>), with the bank as its
-group. The mode and pull of a pin are saved when it is first set and put back on release. The <abbr title="general-purpose input and output">GPIO</abbr> of a device has no
-board rules, so nothing stops a drive that the board cannot take; that is what <code>PinDiag</code> is for. Both work over any link
-that <code>ww</code> connects through: USB, UDP, WebSocket, or <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> through a debug probe
-(<a href="../../advanced/other_connections/#through-a-debug-probe"><code>--rtt CHIP</code></a>), as on the Nucleo-64 boards whose only USB is
-the ST-LINK.</p>
+<p>The command shows a device without <code>PinDiag</code> but with <a href="../ww_gpio/"><code>ww_gpio</code></a> banks through those banks. Every pin of
+every bank is a point, with arrays by their valid indices. Its name comes from its capabilities, or from bank and index
+(<code>PA3</code>), and the bank is its group. The command saves the mode and pull of a pin when it first sets it, and puts them
+back on release.</p>
+<p>The <abbr title="general-purpose input and output">GPIO</abbr> of a device has no board rules, so nothing stops a drive that the board cannot take; that is what <code>PinDiag</code> is
+for. Both work over any link that <code>ww</code> connects through: USB, UDP, WebSocket, or <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> through a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>
+(<a href="../../advanced/other_connections/#through-a-debug-probe"><code>--rtt CHIP</code></a>). <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> serves the Nucleo-64 boards, whose only
+USB is the <abbr title="STMicroelectronics">ST</abbr>-LINK.</p>
 <h2 id="board-presets">Board presets<a class="headerlink" href="#board-presets" title="Permanent link">&para;</a></h2>
-<p>A preset is a board description of boardmap (the <code>bedrock_board</code> of embedded_bedrock), read as it is. From it <code>ww</code> takes
-the <code>[board]</code> name and geometry, the connectors of <code>[[view.connector]]</code> (<code>ref</code>, <code>label</code>), <code>[aliases]</code> and <code>[pins]</code>
-(<code>role</code> free, shared, taken or function; <code>short</code>; <code>note</code>), and leaves the rest to boardmap. The pads, their numbers,
-positions and nets come from the geometry JSON next to it, so each connector is drawn as it sits on the board, with the
-connectors one above the other in a column. A fitted solder bridge (an <code>SB*</code> footprint whose value says <code>ON</code>) joins two
-nets, so a header pin on <code>NetCN7_38</code> is <code>PB12</code> with SB3 on. A pad shows the point of the device named like its net (or a
-joined net), else like the alias of the net or its first word (<code>D13</code> for <code>PA5 = "D13 SCK"</code>); points on no pad are listed
-in a panel of their own. Pins that the preset marks as taken or function are drawn red, shared yellow, and pads without a
-point dim.</p>
+<p>A preset is a board description of boardmap (the <code>bedrock_board</code> of embedded_bedrock), which <code>ww</code> reads as it is. <code>ww</code>
+takes from it these parts and leaves the rest to boardmap:</p>
+<ul>
+<li>the <code>[board]</code> name and geometry;</li>
+<li>the connectors of <code>[[view.connector]]</code> (<code>ref</code>, <code>label</code>);</li>
+<li><code>[aliases]</code>;</li>
+<li><code>[pins]</code>: <code>role</code> (free, shared, taken or function), <code>short</code> and <code>note</code>.</li>
+</ul>
+<p>The pads, their numbers, positions and nets come from the geometry JSON next to the preset. <code>ww</code> draws each connector as
+it sits on the board, with the connectors one above the other in a column. A fitted solder bridge (an <code>SB*</code> footprint
+whose value says <code>ON</code>) joins two nets. So a header pin on <code>NetCN7_38</code> is <code>PB12</code> when <code>SB3</code> is on.</p>
+<p>A pad shows the point of the device named like its net or a joined net. Failing that, it shows the point named like the
+alias of the net or its first word (<code>D13</code> for <code>PA5 = "D13 SCK"</code>). A panel of its own lists the points on no pad. Pins
+that the preset marks as taken or function show red, shared ones yellow, and pads without a point dim.</p>
 <p>A preset for <code>ww</code> alone may leave the geometry out and list the nets of each connector by pin number:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">[board]</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my board&quot;</span>
@@ -14609,6 +14616,7 @@ point dim.</p>
 </span><span id="__span-7-41"><a id="__codelineno-7-41" name="__codelineno-7-41" href="#__codelineno-7-41"></a>--config, --no-config
 </span><span id="__span-7-42"><a id="__codelineno-7-42" name="__codelineno-7-42" href="#__codelineno-7-42"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
 
 
 
@@ -14701,7 +14709,7 @@ point dim.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

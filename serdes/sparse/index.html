@@ -7087,7 +7087,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12448,7 +12448,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14358,7 +14358,7 @@
 default encoding. The <code>sparse</code> directive writes the struct as an <a href="../sparse_slots/"><code>OptionAnyVec</code></a>: a header that says
 which fields are present, then only those values.</p>
 <p>It suits updates that carry any subset of many values. In WireWeaver, the update of an
-<a href="../../advanced/observe_levels/#on-the-wire">observe request</a> is one, with a slot per resource of a trait level.</p>
+<a href="../../advanced/observe_levels/#on-the-wire">observe request</a> is one, with a slot per <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> of a <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a>.</p>
 <h2 id="declaring-the-fields">Declaring the fields<a class="headerlink" href="#declaring-the-fields" title="Permanent link">&para;</a></h2>
 <p>Every field has to be an <code>Option</code>. Each takes one slot, in the order of declaration. <code>#[slot = N]</code> places a field at
 slot <code>N</code> instead; slot numbers increase, and gaps are allowed.</p>
@@ -14469,19 +14469,21 @@ next byte holds those bits, then come the speed and the bit of <code>on</code>:<
 <p>The writer picks the header form with the fewest bits for the set of present fields, as the
 <a href="../wire_format_encodings/#optionanyvec">wire format page</a> describes. A value with nothing present takes no bytes.</p>
 <p>A field can have any type, including another <code>sparse</code> struct. A tree of levels is then one message, with one slot for
-each child level. The borrowed and the owned types write the same bytes.</p>
+each child level. The <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> and the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> types write the same bytes.</p>
 <h2 id="rules-checked-at-compile-time">Rules, checked at compile time<a class="headerlink" href="#rules-checked-at-compile-time" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Every field is an <code>Option</code>. <code>#[flag]</code> and <code>#[default = ..]</code> don't apply, because any field can be absent, and a
   field added later reads as <code>None</code> from older data.</li>
 <li><code>sparse</code> is an encoding of its own. It excludes <code>final_structure</code>, <code>self_describing</code>, <code>sized</code>, <code>fixed_layout</code> and
-  <code>head_tail</code>, and it doesn't apply to enums. A <code>sparse</code> struct is evolvable.</li>
+  <code>head_tail</code>, and it doesn't apply to enums. A <code>sparse</code> struct is <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>.</li>
 <li><code>#[slot = N]</code> is an integer past the slot of the previous field, below <code>u32::MAX</code>.</li>
 </ul>
 <h2 id="adding-fields-later">Adding fields later<a class="headerlink" href="#adding-fields-later" title="Permanent link">&para;</a></h2>
 <p>Add fields only after the last slot, as <a href="../../evolution/rules/#sparse-structs">the evolution rules</a> say. An older
 reader reads the fields that it knows and ignores the others, and a newer reader reads the new ones as <code>None</code>. A
 reader with a gap where the data has a value fails with <code>Error::OptionAnyVecUnknownSlot</code>, so never fill a gap later.</p>
+<p>The next page, <a href="../series/"><code>Series&lt;T&gt;</code></a>, compresses long sequences of values.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-borrowed-981a7b" role="tooltip"><strong>borrowed</strong>: A type whose values point into the buffer they were read from, so reading copies nothing; its owned twin copies the data out.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div></div>
 
 
 
@@ -14574,7 +14576,7 @@ reader with a gap where the data has a value fails with <code>Error::OptionAnyVe
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

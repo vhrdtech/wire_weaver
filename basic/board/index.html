@@ -7127,7 +7127,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12476,7 +12476,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14380,21 +14380,23 @@
 
 <h1 id="on-a-real-board">On a real board<a class="headerlink" href="#on-a-real-board" title="Permanent link">&para;</a></h1>
 <p>This chapter runs blinky on a microcontroller. The board is a Nucleo G0B1RE, a development board with an STM32G0B1RE
-from ST: an Arm Cortex-M0+ with 512 KiB of flash and 144 KiB of RAM. The firmware serves the same API as the
-simulated device over USB, with the same handlers. Only the LED and the transport change. If you have a Raspberry Pi
-Pico 2 instead, read <a href="../pico2/">On a Pico 2</a>.</p>
+from <abbr title="STMicroelectronics">ST</abbr>. The chip is an Arm Cortex-M0+ with 512 KiB of flash and 144 KiB of RAM. If you have a Raspberry Pi Pico 2
+instead, read <a href="../pico2/">On a Pico 2</a>.</p>
+<p>The firmware serves the same API as the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> over USB, with the same <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a>. Only the LED and
+the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> change.</p>
 <h2 id="what-you-need">What you need<a class="headerlink" href="#what-you-need" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A Nucleo G0B1RE and a USB cable for its ST-LINK connector, which flashes the firmware and powers the board.</li>
+<li>A Nucleo G0B1RE and a USB cable for its <abbr title="STMicroelectronics">ST</abbr>-LINK connector, which flashes the firmware and powers the board.</li>
 <li>A USB breakout board with a second cable. The Nucleo-64 has no USB connector for the microcontroller itself, so the
   breakout wires its USB pins to the PC.</li>
-<li><a href="https://probe.rs">probe-rs</a>, the tool that flashes the firmware through the ST-LINK.</li>
+<li><a href="https://probe.rs">probe-rs</a>, the tool that flashes the firmware through the <abbr title="STMicroelectronics">ST</abbr>-LINK.</li>
 <li>The Rust target of the Cortex-M0+: <code>rustup target add thumbv6m-none-eabi</code>.</li>
 </ul>
 <h2 id="wiring">Wiring<a class="headerlink" href="#wiring" title="Permanent link">&para;</a></h2>
-<p>The STM32G0B1's USB pins are PA11 (D-) and PA12 (D+). The Nucleo brings every pin of the chip out to its two ST
-morpho headers, CN7 and CN10; the pinout figure of the board's user manual, UM2324, shows where PA11 and PA12 are.
-Connect the breakout's D-, D+ and GND to them, and leave its 5 V unconnected: the ST-LINK cable powers the board.</p>
+<p>The STM32G0B1's USB pins are <code>PA11</code> (D-) and <code>PA12</code> (D+). The Nucleo brings every pin of the chip out to its two <abbr title="STMicroelectronics">ST</abbr>
+morpho headers, <code>CN7</code> and <code>CN10</code>. The pinout figure of the board's user manual, UM2324, shows where <code>PA11</code> and
+<code>PA12</code> are.
+Connect the breakout's D-, D+ and <code>GND</code> to them, and leave its 5 V unconnected: the <abbr title="STMicroelectronics">ST</abbr>-LINK cable powers the board.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 680 244" width="680" height="244" role="img" xmlns="http://www.w3.org/2000/svg">
   <title>Wiring the Nucleo G0B1RE for USB</title>
@@ -14441,14 +14443,14 @@ Connect the breakout's D-, D+ and GND to them, and leave its 5 V unconnected: th
   <text x="355" y="216" text-anchor="middle" class="soft small">not wired</text>
 </svg>
 
-<figcaption>Two cables to the PC. The ST-LINK flashes and powers the board; the USB breakout on PA11 and PA12 carries
+<figcaption>Two cables to the PC. The ST-LINK flashes and powers the board; the USB breakout on <code>PA11</code> and <code>PA12</code> carries
 WireWeaver.</figcaption>
 </figure>
 
-<p>The green user LED LD4 is on PA5. The firmware drives it, so you see each call.</p>
+<p>The green user LED <code>LD4</code> is on <code>PA5</code>. The firmware drives it, so you see each call.</p>
 <h2 id="the-firmware">The firmware<a class="headerlink" href="#the-firmware" title="Permanent link">&para;</a></h2>
-<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</code></a>. It gives <code>blinky_device</code> the
-board's LED, starts USB, and runs the same <code>serve</code> loop as the simulated device. First, the LED:</p>
+<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</code></a>. It gives <code>blinky_device</code> the
+board's LED, starts USB, and runs the same <code>serve</code> loop as the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a>. First, the LED:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The board&#39;s user LED as the blinky device sees it.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">BoardLed</span><span class="p">(</span><span class="nc">Output</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="p">);</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
@@ -14462,13 +14464,13 @@ board's LED, starts USB, and runs the same <code>serve</code> loop as the simula
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>BoardLed</code> implements the <code>Led</code> trait of <code>blinky_device</code> on the pin PA5. The simulated device printed a line here;
+<p><code>BoardLed</code> implements the <code>Led</code> trait of <code>blinky_device</code> on the pin <code>PA5</code>. The simulated device printed a line here;
 the firmware sets the pin.</p>
 <p>A microcontroller has no heap to put the device in, and its stack is small. So the firmware keeps the LED and the
 device in <code>static</code> cells, set up in place once at start:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">BLINKY</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="no">LED</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">BoardLed</span><span class="p">(</span><span class="n">led</span><span class="p">))));</span>
 </span></code></pre></div>
-<p>Then USB. <code>usb_init</code> from <code>wire_weaver_usb_embassy</code> sets up the USB device and the WireWeaver server on it, each
+<p>Then USB. <code>usb_init</code> from <code>wire_weaver_usb_embassy</code> sets up the USB device and the WireWeaver <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on it, each
 run by a task of its own:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">driver</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Driver</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">p</span><span class="p">.</span><span class="no">USB</span><span class="p">,</span><span class="w"> </span><span class="nc">Irqs</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="no">PA12</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="no">PA11</span><span class="p">);</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">buffers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">USB_BUFFERS</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">UsbBuffers</span><span class="p">::</span><span class="nf">default</span><span class="p">());</span>
@@ -14494,7 +14496,7 @@ run by a task of its own:</p>
 </span></code></pre></div>
 <p>The USB device names itself with descriptors that a host reads without opening it. The product is
 <code>Nucleo G0B1RE blinky</code>, and the serial number is the chip's unique ID. The API ID tells the host which API the
-firmware serves, here with a label, <code>Nucleo on the desk</code>, that a user would normally keep in flash.</p>
+firmware serves, here with a <a aria-describedby="vz-card-term-label-bbd71d" class="vz-ref vz-term" data-vz-card="vz-card-term-label-bbd71d" href="/glossary/#term-label">label</a>, <code>Nucleo on the desk</code>, that a user would normally keep in flash.</p>
 <p>The server's task is the simulated device's loop. It never stops, so it gets a future that never resolves:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#[embassy_executor::task]</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">ww_server_task</span><span class="p">(</span>
@@ -14504,10 +14506,10 @@ firmware serves, here with a label, <code>Nucleo on the desk</code>, that a user
 </span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="n">blinky_device</span><span class="p">::</span><span class="nf">serve</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="p">,</span><span class="w"> </span><span class="n">blinky</span><span class="p">,</span><span class="w"> </span><span class="n">core</span><span class="p">::</span><span class="n">future</span><span class="p">::</span><span class="nf">pending</span><span class="p">()).</span><span class="k">await</span><span class="p">;</span>
 </span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The handlers are not in this file at all. They are the ones <code>blinky_device</code> holds, which the previous chapters ran
+<p>The <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> are not in this file at all. They are the ones <code>blinky_device</code> holds, which the previous chapters ran
 on the PC.</p>
 <h2 id="flashing">Flashing<a class="headerlink" href="#flashing" title="Permanent link">&para;</a></h2>
-<p>Plug in the ST-LINK cable, then build the firmware in <code>examples_mcu/nucleo_g0b1re</code> and flash it with probe-rs:</p>
+<p>Plug in the <abbr title="STMicroelectronics">ST</abbr>-LINK cable, then build the firmware in <code>examples_mcu/nucleo_g0b1re</code> and flash it with probe-rs:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nb">cd</span><span class="w"> </span>examples_mcu/nucleo_g0b1re
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>nucleo-g0b1re-usb-blinky<span class="w"> </span>--features<span class="w"> </span>usb
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>probe-rs<span class="w"> </span>run<span class="w"> </span>--chip<span class="w"> </span>STM32G0B1RETx<span class="w"> </span>target/thumbv6m-none-eabi/release/nucleo-g0b1re-usb-blinky
@@ -14518,11 +14520,11 @@ vendor ID <code>c0de</code> and the product ID <code>cafe</code>.</p>
 <p>On Linux, opening a USB device needs permission to its file in <code>/dev/bus/usb</code>. <code>ww udev</code> prints a udev rule that
 gives it; save the rule in <code>/etc/udev/rules.d/</code> and plug the board in again.</p>
 <h2 id="calling-the-board">Calling the board<a class="headerlink" href="#calling-the-board" title="Permanent link">&para;</a></h2>
-<p>The host program of the previous chapters connects over USB with <code>--usb</code>. It uses the client's default
+<p>The host program of the previous chapters connects over USB with <code>--usb</code>. It uses the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s default
 configuration, which looks for the vendor and product IDs of blinky's firmware:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>blinky<span class="w"> </span>--example<span class="w"> </span>blinky_host<span class="w"> </span>--<span class="w"> </span>--usb
 </span></code></pre></div>
-<p>LD4 flashes on, off and on again, and the program prints the same lines as against the simulated device. Only
+<p><code>LD4</code> flashes on, off and on again, and the program prints the same lines as against the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a>. Only
 the count differs: the board counts its own blinks since it started.</p>
 <p>The command line tool reaches the board too, with no address at all: with one WireWeaver device on USB, it uses
 that one. This transcript is from a Nucleo G0B1RE running this firmware:</p>
@@ -14550,11 +14552,11 @@ that one. This transcript is from a Nucleo G0B1RE running this firmware:</p>
 </span><span id="__span-6-22"><a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a><span class="m">7</span> item
 </span></code></pre></div>
 <p><code>ww list</code> reads the USB descriptors without opening the device: the product, the serial number, the API with its
-version and hash, and the label. <code>ww introspect</code> opens the device and prints its API. The tree is the same as the
-simulated device's, since both run <code>blinky_device</code>. <code>ww call</code> calls the methods on the board, whose count includes
+version and hash, and the <a aria-describedby="vz-card-term-label-bbd71d" class="vz-ref vz-term" data-vz-card="vz-card-term-label-bbd71d" href="/glossary/#term-label">label</a>. <code>ww introspect</code> opens the device and prints its API. The tree is the same as the
+simulated device's, since both run <code>blinky_device</code>. <code>ww call</code> calls the <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a> on the board, whose count includes
 the blinks of earlier runs. <a href="../command_line/">From the command line</a> explains each command.</p>
 <h2 id="when-it-crashes">When it crashes<a class="headerlink" href="#when-it-crashes" title="Permanent link">&para;</a></h2>
-<p>A fault in the firmware does not leave the board hanging. The <code>HardFault</code> handler saves what it knows in RAM and
+<p>A fault in the firmware does not leave the board hanging. The <code>HardFault</code> <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> saves what it knows in RAM and
 resets the chip, so the device comes back on USB:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="sd">/// A fault saves a crash record and resets instead of spinning, so the device comes back; the next boot logs it.</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="cp">#[exception]</span>
@@ -14565,8 +14567,8 @@ resets the chip, so the device comes back on USB:</p>
 </span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The record sits in RAM that the startup code leaves alone, so it survives the reset but not a power cut. At the next
-start, the first lines of the log say why the chip reset, how many times it booted since power-on, and what the
-crash left: its uptime, its text and the registers. This log is from a build with a deliberate fault 3 s after boot:</p>
+start, the first lines of the log say why the chip reset and how many times it booted since power-on. They also show
+what the crash left: its uptime, its text and the registers. This log is from a build with a deliberate fault 3 s after boot:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>0.000000 [INFO ] last reset: Fault, boot 3 (nucleo_board nucleo_g0b1re/src/lib.rs:30)
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>0.000000 [ERROR] crash 0 boot(s) ago, 3005 ms after its boot: HardFault (nucleo_board nucleo_g0b1re/src/lib.rs:32)
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>0.000000 [ERROR] pc=0x08003b6a lr=0x0800969d sp=0x20023718 xpsr=0x61000000 (nucleo_board nucleo_g0b1re/src/lib.rs:39)
@@ -14578,11 +14580,11 @@ shows the backtrace instead; <code>--no-catch-hardfault --no-catch-reset</code> 
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../command_line/">From the command line</a> finds, reads and calls a device with <code>ww</code>.</li>
-<li><a href="../../transport/usb/">USB</a> covers the USB transport on both sides: the host's filters, the device's descriptors
+<li><a href="../../transport/usb/">USB</a> covers the USB <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> on both sides: the host's filters, the device's descriptors
   and its timings.</li>
 <li><a href="../pico2/">On a Pico 2</a> runs the same firmware on a Raspberry Pi Pico 2.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the Nucleo G0B1RE, over USB: the user LED (PA5) is its</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-usb-blin-181e4b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the Nucleo G0B1RE, over USB: the user LED (PA5) is its</span>
 <span class="sd">//! LED. The server and its handlers are the simulated device&#39;s; only the LED differs.</span>
 <span class="sd">//!</span>
 <span class="sd">//! The Nucleo-64 has no USB connector for the STM32: wire a USB breakout to PA11 (D-), PA12 (D+) and GND. Run with</span>
@@ -14598,7 +14600,7 @@ shows the backtrace instead; <code>--no-catch-hardfault --no-catch-reset</code> 
 <span class="k">use</span><span class="w"> </span><span class="n">defmt_rtt</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">_</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_stm32</span><span class="p">::{</span>
 <span class="w">    </span><span class="n">Config</span><span class="p">,</span><span class="w"> </span><span class="n">bind_interrupts</span><span class="p">,</span>
-</code></pre></div></div><div class="vz-card-more">115 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs:1-131</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">115 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs:1-131</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
 
 
 
@@ -14691,7 +14693,7 @@ shows the backtrace instead; <code>--no-catch-hardfault --no-catch-reset</code> 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

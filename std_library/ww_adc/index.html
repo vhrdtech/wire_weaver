@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14420,19 +14420,21 @@
 
 
 <h1 id="ww_adc">ww_adc<a class="headerlink" href="#ww_adc" title="Permanent link">&para;</a></h1>
-<p>Part of the <a href="../io_family/">IO trait family</a>. <code>ww_adc</code> is a global WireWeaver trait family for analog inputs: a single calibrated reading, continuous sampling
-streamed to the host, and lossless triggered block capture into device RAM. It is <code>no_std</code> by default and depends
-only on <code>wire_weaver</code>, <code>ww_numeric</code> and <code>ww_si</code> (for <code>Volt</code>/<code>Hertz</code>/<code>Second</code> and <code>NumericValue</code>).</p>
-<p>Add it to a device API crate with:</p>
+<p><code>ww_adc</code> is the analog input of the <a href="../io_family/"><abbr title="input and output">IO</abbr> trait family</a>. It offers three ways to read an <abbr title="analog-to-digital converter">ADC</abbr>:</p>
+<ul>
+<li>a single calibrated reading;</li>
+<li>continuous sampling, streamed to the host;</li>
+<li>a lossless block capture into device RAM after a trigger.</li>
+</ul>
+<p>The crate is <code>no_std</code> by default. It depends only on <code>wire_weaver</code>, <code>ww_numeric</code> and <code>ww_si</code> (for <code>Volt</code>, <code>Hertz</code>, <code>Second</code> and <code>NumericValue</code>).</p>
+<p>Add it to the dependencies of an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_adc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
 </span></code></pre></div>
 <h2 id="traits">Traits<a class="headerlink" href="#traits" title="Permanent link">&para;</a></h2>
-<p>A thermometer or a battery monitor implements <code>Adc</code> only; a data logger adds <code>AdcStream</code>; a device that samples
-faster than its link (e.g. 500 kS/s over USB full speed) adds <code>AdcCapture</code>. A trait a device doesn't put into its
-API tree costs it nothing.</p>
+<p>A thermometer or a battery monitor implements <code>Adc</code> only, and a data logger adds <code>AdcStream</code>. A device that samples faster than its link carries adds <code>AdcCapture</code>, for example 500 kS/s over USB full speed. A trait that a device leaves out of its API tree costs it nothing.</p>
 <h3 id="adc"><code>Adc</code><a class="headerlink" href="#adc" title="Permanent link">&para;</a></h3>
-<p>The channels, their units and ranges, and one calibrated reading on demand:</p>
+<p><code>Adc</code> lists the channels with their units and ranges, and takes one calibrated reading on demand:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// The channels and single readings.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Adc</span><span class="w"> </span><span class="p">{</span>
@@ -14449,17 +14451,12 @@ API tree costs it nothing.</p>
 </span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><code>read</code> - one calibrated reading of <code>channel</code>, in the channel's unit (<code>NoSuchChannel</code>,
-  <code>CommonError::Busy</code> if a stream or capture can't be interrupted, <code>CommonError::NoPower</code>, <code>CommonError::Timeout</code>).</li>
-<li><code>capabilities</code> - the channels, their units, ranges and calibration, see <code>AdcCapabilities</code> under
-  <a href="#types">Types</a> below.</li>
+<li><code>read</code> - one calibrated reading of <code>channel</code>, in the channel's unit. It answers <code>NoSuchChannel</code>, <code>CommonError::Busy</code> when a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> or a capture can't be interrupted, <code>CommonError::NoPower</code> or <code>CommonError::Timeout</code>.</li>
+<li><code>capabilities</code> - the channels, their units, ranges and calibration; see <code>AdcCapabilities</code> under <a href="#types">Types</a> below.</li>
 </ul>
-<p>Channels are numbered <code>0..n</code> in the order <code>AdcCapabilities::channels</code> lists them; every other method addresses a
-channel by that same index. Several <code>Adc::read</code>s, even in one multi-call, are taken one after the other — a
-capture of one sample set (<code>AdcCapture::capture</code> with <code>sets: 1</code>, <code>Trigger::Now</code>) is how several channels are read
-at the same instant, if <code>CaptureCapabilities::simultaneous</code> says the hardware supports it.</p>
+<p>Channels are numbered <code>0..n</code> in the order that <code>AdcCapabilities::channels</code> lists them, and every other <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> addresses a channel by that index. The device takes several <code>Adc::read</code> calls one after the other, even in one multi-call. To read several channels at the same instant, capture one <strong>sample set</strong>: one sample of every configured channel. That is <code>AdcCapture::capture</code> with <code>sets: 1</code> and <code>Trigger::Now</code>, and it needs <code>CaptureCapabilities::simultaneous</code> to say that the hardware supports it.</p>
 <h3 id="adcstream"><code>AdcStream</code><a class="headerlink" href="#adcstream" title="Permanent link">&para;</a></h3>
-<p>Continuous sampling of chosen channels, streamed while the link keeps up:</p>
+<p><code>AdcStream</code> samples the chosen channels continuously, and sends the samples while the link keeps up:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// Continuous sampling, sent on the `samples` stream.</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="sd">///</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="sd">/// Only one stream runs at a time: opening `samples` again restarts it with the new configuration.</span>
@@ -14482,16 +14479,11 @@ at the same instant, if <code>CaptureCapabilities::simultaneous</code> says the 
 </span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><code>samples</code> - a counted <a href="../../api/streams/#stream-functions">stream function</a>: the host opens it with the channels,
-  rate and format to sample and gets back what was actually set (the nearest rate the hardware can do), or an
-  <code>AdcError</code>. Each <code>SampleBlock</code> holds whole sample sets interleaved in the order of <code>StreamConfig::channels</code>,
-  packed as <code>StreamConfig::format</code>. Closing the stream stops sampling (blocks already sampled are still sent);
-  opening it again restarts it with the new configuration. Only one stream runs at a time.</li>
-<li><code>stream_capabilities</code> - rates, channel counts and formats the stream supports.</li>
+<li><code>samples</code> - a counted <a href="../../api/streams/#stream-functions">stream function</a>. The host opens it with the channels, rate and format to sample. It gets back what the device set, the nearest rate the hardware can do, or an <code>AdcError</code>. Each <code>SampleBlock</code> holds whole sample sets, interleaved in the order of <code>StreamConfig::channels</code> and packed as <code>StreamConfig::format</code>.</li>
+<li><code>stream_capabilities</code> - the rates, channel counts and formats that the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> supports.</li>
 </ul>
-<p>The stream's unit is a <strong>sample set</strong> (one sample of every configured channel). Positions, sets the device dropped
-and the device time of a block's first set travel in the event head the framework adds
-(<a href="../../nomicon/stream_loss/">stream delivery</a>), so a block is pure sample data:</p>
+<p>Closing the stream stops sampling, and the device still sends the blocks it already sampled. Opening the stream again restarts it with the new configuration. Only one stream runs at a time.</p>
+<p>The <a aria-describedby="vz-card-term-stream-unit-48293e" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-unit-48293e" href="/glossary/#term-stream-unit">stream unit</a> is a sample set. The framework adds a <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a> to each <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> (<a href="../../nomicon/stream_loss/">stream delivery</a>). The head holds the position, the sets the device dropped, and the device time of a block's first set. A block therefore holds only sample data:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// host</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">actual</span><span class="p">,</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">samples</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">adc</span><span class="p">.</span><span class="nf">adc_stream</span><span class="p">().</span><span class="nf">samples</span><span class="p">(</span><span class="n">config</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">??</span><span class="p">;</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="n">ev</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">samples</span><span class="p">.</span><span class="nf">recv_event</span><span class="p">().</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
@@ -14530,7 +14522,7 @@ and the device time of a block's first set travel in the event head the framewor
 </span><span id="__span-3-36"><a id="__codelineno-3-36" name="__codelineno-3-36" href="#__codelineno-3-36"></a><span class="w">    </span><span class="p">);</span>
 </span></code></pre></div>
 <h3 id="adccapture"><code>AdcCapture</code><a class="headerlink" href="#adccapture" title="Permanent link">&para;</a></h3>
-<p>Lossless capture: samples go into device RAM at any rate the hardware can do, the host reads them out after:</p>
+<p><code>AdcCapture</code> is the lossless capture. Samples go into device RAM at any rate that the hardware can do, and the host reads them out afterwards:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// Lossless capture: samples go into device RAM at any rate the hardware can do, the host reads them out after.</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">AdcCapture</span><span class="w"> </span><span class="p">{</span>
@@ -14569,56 +14561,33 @@ and the device time of a block's first set travel in the event head the framewor
 </span><span id="__span-4-36"><a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><code>capture_capabilities</code> - rates, memory depth, which triggers work, and formats.</li>
-<li><code>capture</code> - arms a capture. With <code>Trigger::Now</code> it starts at once; otherwise it samples <code>pre_trigger</code> sets
-  continuously and keeps them, waits for the trigger, then takes the rest. Replaces a previous capture and its
-  data.</li>
-<li><code>capture_status</code> - where the capture stands: <code>Idle</code>, <code>Armed</code>, <code>Triggered { t }</code>, or <code>Done { t_first, t_trigger,
-  sets }</code> once the data is ready — a host polls this until <code>Done</code>.</li>
-<li><code>capture_read</code> - reads <code>len</code> bytes of the captured data from <code>offset</code>; raw samples, interleaved in the order of
-  <code>CaptureConfig::channels</code>, <code>CaptureActual::bytes</code> long, with the first <code>pre_trigger</code> sets before the trigger
-  (<code>CommonError::WrongState</code> before a capture is done, <code>CommonError::InvalidArgument</code> outside the data).</li>
+<li><code>capture_capabilities</code> - the rates, the memory depth, which triggers work, and the formats.</li>
+<li><code>capture</code> - arms a capture, replacing a previous capture and its data. With <code>Trigger::Now</code> it starts at once. Otherwise it samples <code>pre_trigger</code> sets continuously, waits for the trigger, then takes the rest.</li>
+<li><code>capture_status</code> - where the capture stands: <code>Idle</code>, <code>Armed</code>, <code>Triggered { t }</code>, or <code>Done { t_first, t_trigger, sets }</code> once the data is ready. A host polls it until <code>Done</code>.</li>
+<li><code>capture_read</code> - reads <code>len</code> bytes of the captured data from <code>offset</code>. The data is raw samples, interleaved in the order of <code>CaptureConfig::channels</code> and <code>CaptureActual::bytes</code> long. The first <code>pre_trigger</code> sets come before the trigger. It answers <code>CommonError::WrongState</code> before a capture is done, and <code>CommonError::InvalidArgument</code> outside the data.</li>
 <li><code>capture_abort</code> - stops an armed or running capture and drops its data.</li>
 </ul>
 <h2 id="types">Types<a class="headerlink" href="#types" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>Reading</code> - <code>value: NumericValue</code> (in the channel's unit/prefix), <code>raw: u32</code> (the converter's raw code, for
-  checking calibration), <code>t: Second</code>.</li>
+<li><code>Reading</code> - <code>value: NumericValue</code> (in the channel's unit and prefix), <code>raw: u32</code> (the converter's raw code, for checking the calibration), <code>t: Second</code>.</li>
 <li><code>AdcCapabilities&lt;'i&gt;</code> - <code>channels: MaxLen&lt;RefVec&lt;'i, ChannelInfo&lt;'i&gt;&gt;, MAX_CHANNELS&gt;</code>.</li>
-<li><code>ChannelInfo&lt;'i&gt;</code> - <code>name</code>, <code>unit: SIExpr&lt;'i&gt;</code> (a unit of ww_si or the device's own, in full or by reference to one the API lists, see <a href="../runtime_units/">run-time units</a>), <code>prefix: Prefix</code>, <code>min</code> / <code>max: NumericValue</code>, <code>bits</code>
-  (converter resolution), <code>calibrated: bool</code>, <code>raw_to_value: Option&lt;Linear&gt;</code> (how raw stream/capture samples turn
-  into values; <code>None</code> if they don't linearly).</li>
+<li><code>ChannelInfo&lt;'i&gt;</code> - <code>name</code>, <code>unit: SIExpr&lt;'i&gt;</code>, <code>prefix: Prefix</code>, <code>min</code> / <code>max: NumericValue</code>, <code>bits</code> (the converter's resolution), <code>calibrated: bool</code>, <code>raw_to_value: Option&lt;Linear&gt;</code>. The unit is one of <code>ww_si</code> or the device's own, in full or by reference to one that the API lists; see <a href="../runtime_units/">run-time units</a>. <code>raw_to_value</code> says how raw samples of a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> or a capture turn into values, and is <code>None</code> when they don't do so linearly.</li>
 <li><code>Linear</code> - <code>scale: f32</code>, <code>offset: f32</code>; <code>value = raw * scale + offset</code>.</li>
-<li><code>SampleFormat</code> - <code>U8</code>, <code>U16</code>, <code>Packed12</code> (two 12-bit samples in three bytes), <code>I16</code>, <code>I24</code>; <code>sized</code>
-  (<code>unib32</code> discriminant).</li>
-<li><code>StreamCapabilities&lt;'i&gt;</code> - <code>max_total_rate: Hertz</code> (all channels together), <code>max_channels: u8</code>,
-  <code>formats: MaxLen&lt;RefVec&lt;'i, SampleFormat&gt;, MAX_FORMATS&gt;</code>.</li>
-<li><code>StreamConfig&lt;'i&gt;</code> - <code>channels: MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_CHANNELS&gt;</code> (interleave order), <code>rate: Hertz</code>,
-  <code>format: SampleFormat</code>, <code>flush_interval: Option&lt;Second&gt;</code> (send a partial block at least this often; <code>None</code> lets
-  the device choose, around 10 ms).</li>
+<li><code>SampleFormat</code> - <code>U8</code>, <code>U16</code>, <code>Packed12</code> (two 12-bit samples in three bytes), <code>I16</code>, <code>I24</code>; <code>sized</code>, with a <code>unib32</code> <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>.</li>
+<li><code>StreamCapabilities&lt;'i&gt;</code> - <code>max_total_rate: Hertz</code> (all channels together), <code>max_channels: u8</code>, <code>formats: MaxLen&lt;RefVec&lt;'i, SampleFormat&gt;, MAX_FORMATS&gt;</code>.</li>
+<li><code>StreamConfig&lt;'i&gt;</code> - <code>channels: MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_CHANNELS&gt;</code> (the interleave order), <code>rate: Hertz</code>, <code>format: SampleFormat</code>, <code>flush_interval: Option&lt;Second&gt;</code>. The device sends a partial block at least once per <code>flush_interval</code>. <code>None</code> lets the device choose, around 10 ms.</li>
 <li><code>StreamActual</code> - <code>rate: Hertz</code>, what opening <code>samples</code> actually set.</li>
-<li><code>SampleBlock&lt;'i&gt;</code> - <code>data: MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_BLOCK_LEN&gt;</code>, the stream's raw bytes.</li>
-<li><code>CaptureCapabilities&lt;'i&gt;</code> - <code>max_total_rate: Hertz</code>, <code>max_bytes: u32</code>, <code>simultaneous: bool</code> (channels of one
-  sample set taken at the same instant), <code>level_trigger</code> / <code>external_trigger: bool</code>,
-  <code>formats: MaxLen&lt;RefVec&lt;'i, SampleFormat&gt;, MAX_FORMATS&gt;</code>.</li>
-<li><code>CaptureConfig&lt;'i&gt;</code> - <code>channels</code>, <code>rate: Hertz</code>, <code>sets: u32</code> (total, <code>pre_trigger</code> included), <code>pre_trigger: u32</code>,
-  <code>trigger: Trigger</code>, <code>format: SampleFormat</code>.</li>
-<li><code>Trigger</code> - <code>Now</code>, <code>Rising { channel, level: NumericValue }</code>, <code>Falling { channel, level }</code>, <code>External</code>; <code>sized</code>
-  (<code>unib32</code> discriminant).</li>
-<li><code>CaptureActual</code> - <code>rate: Hertz</code>, <code>bytes: u32</code> (size of the data once done).</li>
-<li><code>CaptureStatus</code> - <code>Idle</code>, <code>Armed</code>, <code>Triggered { t: Second }</code>, <code>Done { t_first: Second, t_trigger:
-  Option&lt;Second&gt;, sets: u32 }</code>; <code>sized</code> (<code>unib32</code> discriminant).</li>
-<li><code>AdcError</code> - the <a href="../../api/errors/#common-errors">common errors</a> beside its own <code>NoSuchChannel</code>; unsized
-  (<code>unib32</code> discriminant), evolvable, shared by every trait in the crate.</li>
+<li><code>SampleBlock&lt;'i&gt;</code> - <code>data: MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_BLOCK_LEN&gt;</code>, the raw bytes of the stream.</li>
+<li><code>CaptureCapabilities&lt;'i&gt;</code> - <code>max_total_rate: Hertz</code>, <code>max_bytes: u32</code>, <code>simultaneous: bool</code> (the channels of one sample set are taken at the same instant), <code>level_trigger</code> / <code>external_trigger: bool</code>, <code>formats: MaxLen&lt;RefVec&lt;'i, SampleFormat&gt;, MAX_FORMATS&gt;</code>.</li>
+<li><code>CaptureConfig&lt;'i&gt;</code> - <code>channels</code>, <code>rate: Hertz</code>, <code>sets: u32</code> (the total, <code>pre_trigger</code> included), <code>pre_trigger: u32</code>, <code>trigger: Trigger</code>, <code>format: SampleFormat</code>.</li>
+<li><code>Trigger</code> - <code>Now</code>, <code>Rising { channel, level: NumericValue }</code>, <code>Falling { channel, level }</code>, <code>External</code>; <code>sized</code>, with a <code>unib32</code> discriminant.</li>
+<li><code>CaptureActual</code> - <code>rate: Hertz</code>, <code>bytes: u32</code> (the size of the data once done).</li>
+<li><code>CaptureStatus</code> - <code>Idle</code>, <code>Armed</code>, <code>Triggered { t: Second }</code>, <code>Done { t_first: Second, t_trigger: Option&lt;Second&gt;, sets: u32 }</code>; <code>sized</code>, with a <code>unib32</code> discriminant.</li>
+<li><code>AdcError</code> - its own <code>NoSuchChannel</code>, beside the <a href="../../api/errors/#common-errors">common errors</a>. It is unsized and <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>, with a <code>unib32</code> discriminant, and every trait in the crate shares it.</li>
 </ul>
-<p>All enums and structs are behind <code>#[derive_shrink_wrap]</code> with <code>owned(feature = "std")</code> and
-<code>cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))</code>, so owned (<code>*Owned</code>) variants (<code>ChannelInfoOwned</code>,
-<code>AdcCapabilitiesOwned</code>, <code>StreamConfigOwned</code>, <code>CaptureConfigOwned</code>, ...) and <code>defmt::Format</code> are
-available by enabling the crate's <code>std</code> / <code>defmt</code> features. Types without a lifetime (<code>Reading</code>, <code>Hertz</code>, <code>Second</code>,
-<code>StreamActual</code>, <code>CaptureActual</code>, <code>CaptureStatus</code>, <code>AdcError</code>, ...) are used as is on both sides.</p>
+<p>Every enum and struct derives <code>#[derive_shrink_wrap]</code> with <code>owned(feature = "std")</code> and <code>cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))</code>. The crate's <code>std</code> feature therefore turns on the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> <code>*Owned</code> variants (<code>ChannelInfoOwned</code>, <code>AdcCapabilitiesOwned</code>, <code>StreamConfigOwned</code>, <code>CaptureConfigOwned</code>, ...), and its <code>defmt</code> feature turns on <code>defmt::Format</code>. Both sides use the types without a lifetime as they are: <code>Reading</code>, <code>Hertz</code>, <code>Second</code>, <code>StreamActual</code>, <code>CaptureActual</code>, <code>CaptureStatus</code>, <code>AdcError</code> and so on.</p>
 <h2 id="composing-into-a-device-api">Composing into a device API<a class="headerlink" href="#composing-into-a-device-api" title="Permanent link">&para;</a></h2>
-<p>A device exposes whichever traits it supports directly on its API root (or nested under a group), see
-<code>tests/io_adc_api</code>:</p>
+<p>A device puts the traits it supports on its API root, or nests them under a group, as <code>tests/io_adc_api</code> does:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">IoAdcTest</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">adc</span><span class="p">:</span><span class="w"> </span><span class="n">ww_adc</span><span class="p">::</span><span class="nc">Adc</span><span class="p">);</span>
@@ -14627,23 +14596,14 @@ available by enabling the crate's <code>std</code> / <code>defmt</code> features
 </span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="worked-example-testsio_adc">Worked example (<code>tests/io_adc</code>)<a class="headerlink" href="#worked-example-testsio_adc" title="Permanent link">&para;</a></h2>
-<p><code>tests/io_adc</code> runs a mock server implementing all three traits against the real host event loop, through
-<code>tests_common::start_device</code> (an in-process <code>ww_device::Server</code> and a generated client, see <code>tests/credit_sink</code> for
-another worked example of the pattern). It is a convenient reference for wiring the traits up on the server side:</p>
+<p><code>tests/io_adc</code> runs a mock <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> that implements all three traits. <code>tests_common::start_device</code> runs it on an in-process <code>ww_device::Server</code>, against a generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> and the real host <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> loop. <code>tests/credit_sink</code> is another worked example of the pattern. The tests are a convenient reference for wiring the traits up on the server side:</p>
 <ul>
-<li><code>capabilities_and_read</code> - queries <code>Adc::capabilities</code>, reads a calibrated and an uncalibrated channel, and
-  checks <code>AdcError::NoSuchChannel</code> for an out-of-range index.</li>
-<li><code>stream_open_receive_close</code> - opens <code>AdcStream::samples</code> with an unsupported format (<code>AdcError::Unsupported</code>,
-  nothing opened), then with a good configuration (the mock caps the requested rate at 500 kHz, like real hardware
-  would), receives a block with its position, set count and time, and closes it; <code>Adc::read</code> answers
-  <code>AdcError::Busy</code> while the stream runs.</li>
-<li><code>capture_now_trigger_and_read</code> - <code>AdcCapture::capture</code> with <code>Trigger::Now</code> completes immediately
-  (<code>CaptureStatus::Done</code>), <code>capture_read</code> returns the data with bounds checking
-  (<code>CommonError::InvalidArgument</code> past the end), and <code>capture_abort</code> drops it (<code>CommonError::WrongState</code> after).</li>
-<li><code>capture_polled_trigger_progresses_to_done</code> - a non-<code>Now</code> trigger (<code>Trigger::Rising</code>) arms the capture; the mock
-  advances <code>Armed</code> -&gt; <code>Triggered</code> -&gt; <code>Done</code> one step per <code>capture_status</code> poll, standing in for the real wait on
-  the trigger, the same way a host would poll a real device.</li>
+<li><code>capabilities_and_read</code> - queries <code>Adc::capabilities</code> and reads a calibrated and an uncalibrated channel. It checks <code>AdcError::NoSuchChannel</code> for an index out of range.</li>
+<li><code>stream_open_receive_close</code> - opens <code>AdcStream::samples</code> with an unsupported format, which answers <code>AdcError::Unsupported</code> and opens nothing. Then it opens the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> with a good configuration, where the mock caps the rate at 500 kHz as real hardware would. It receives a block with its position, set count and time, and closes the stream. <code>Adc::read</code> answers <code>AdcError::Busy</code> while the stream runs.</li>
+<li><code>capture_now_trigger_and_read</code> - <code>AdcCapture::capture</code> with <code>Trigger::Now</code> completes at once (<code>CaptureStatus::Done</code>). <code>capture_read</code> returns the data and checks the range it reads, with <code>CommonError::InvalidArgument</code> past the end. <code>capture_abort</code> drops the data, and <code>CommonError::WrongState</code> follows.</li>
+<li><code>capture_polled_trigger_progresses_to_done</code> - a trigger other than <code>Now</code> (<code>Trigger::Rising</code>) arms the capture. The mock advances <code>Armed</code> -&gt; <code>Triggered</code> -&gt; <code>Done</code> by one state per <code>capture_status</code> poll. This stands in for the real wait on the trigger, and the host polls as it would poll a real device.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-unit-48293e" role="tooltip"><strong>stream unit</strong>: What a counted or reliable stream counts, as its documentation says: a byte, a sample, an edge; an item may hold several.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div></div>
 
 
 
@@ -14736,7 +14696,7 @@ another worked example of the pattern). It is a convenient reference for wiring 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

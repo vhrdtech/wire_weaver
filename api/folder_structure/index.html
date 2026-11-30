@@ -7061,7 +7061,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12410,7 +12410,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14289,26 +14289,27 @@
 </figure>
 
 <ul>
-<li><strong><code>my_device_api</code></strong>: the API trait and its data types, nothing else. Used by the firmware and the host, so it must
-  build for <code>no_std</code>, with an optional <code>std</code> feature for owned types (see <code>examples/blinky_api</code>). Its one WireWeaver
+<li><strong><code>my_device_api</code></strong>: the <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a> and its data types, nothing else. Used by the firmware and the host, so it must
+  build for <code>no_std</code>, with an optional <code>std</code> feature for <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> types (see <code>examples/blinky_api</code>). Its one WireWeaver
   dependency is <code>ww_api</code> (the prelude: derive macros, <code>shrink_wrap</code>, <code>ww_error</code>, <code>ww_version</code>), never the
   <code>wire_weaver</code> runtime.</li>
-<li><strong>Firmware</strong>: depends on the API crate and <code>wire_weaver</code>, and implements the server. WireWeaver generates the
-  serdes and dispatch code, the firmware writes the handlers (see <code>examples_mcu/</code>).</li>
+<li><strong>Firmware</strong>: depends on the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> and <code>wire_weaver</code>, and implements the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>. WireWeaver generates the
+  <a aria-describedby="vz-card-term-serdes-be68e7" class="vz-ref vz-term" data-vz-card="vz-card-term-serdes-be68e7" href="/glossary/#term-serdes">serdes</a> and dispatch code, the firmware writes the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> (see <code>examples_mcu/</code>).</li>
 <li><strong>Rust driver</strong> (<code>my_device</code>): depends on the API crate with <code>std</code> and on <code>wire_weaver_client</code>. WireWeaver
-  generates the client; a hand-written, higher-level driver can sit on top of it (see <code>examples/blinky</code>).</li>
+  generates the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>; a hand-written, higher-level driver can sit on top of it (see <code>examples/blinky</code>).</li>
 <li><strong>Applications</strong>: CLIs, GUIs, test benches and scripts depend on the Rust driver. A typed Python package wraps the
-  Rust driver with PyO3 (see <code>examples/blinky_py</code>); for quick scripts without generated code, the
-  <a href="../../python/">Python</a> module and the <a href="../../basic/command_line/"><code>ww</code> CLI</a> build the API at runtime from what the device sends.</li>
+  Rust driver with PyO3 (see <code>examples/blinky_py</code>). Quick scripts need no generated code: the
+  <a href="../../python/">Python</a> module and the <a href="../../basic/command_line/"><code>ww</code> CLI</a> build the API at run time from what the
+  device sends.</li>
 </ul>
 <p>The <a href="https://github.com/vhrdtech/wire_weaver_template">wire_weaver_template</a> repository has this shape ready to copy.</p>
 <h2 id="the-api-crates-name-and-version">The API crate's name and version<a class="headerlink" href="#the-api-crates-name-and-version" title="Permanent link">&para;</a></h2>
-<p>The name of the API crate (from <code>Cargo.toml</code>) identifies the API worldwide (it goes into <code>ww_version::FullVersion</code>,
-the generated <code>&lt;ROOT_TRAIT&gt;_FULL_GID</code> constant), so publish it to crates.io for an open-source project, or pick a
-name unique enough for internal use.</p>
+<p>The name of the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> in <code>Cargo.toml</code> identifies the API worldwide: it goes into <code>ww_version::FullVersion</code>
+and the generated <code>&lt;ROOT_TRAIT&gt;_FULL_GID</code>. Publish it to crates.io for an open-source project, or pick a name unique
+enough for internal use.</p>
 <p>Its <code>Cargo.toml</code> holds two versions. The crate version is Cargo's: normal <a href="https://semver.org">SemVer rules</a> for
 the Rust API. The <a href="../../evolution/versions/#the-wire-version">wire version</a> is what a host and a device decide on when
-they connect: the same line talks, another line is told apart before the first call.</p>
+they connect. Two ends on the same line talk, and another line is told apart before the first call.</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[package]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_device_api&quot;</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1.0&quot;</span>
@@ -14316,10 +14317,13 @@ they connect: the same line talks, another line is told apart before the first c
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="k">[package.metadata.wire_weaver]</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">wire</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;w0.0&quot;</span>
 </span></code></pre></div>
-<p>A new API starts on <code>w0.0</code>, the <a href="../../evolution/versions/#w0-the-design-line">design line</a>, where breaks are accepted
-and <code>ww api save</code> keeps a preliminary snapshot that saving again replaces; its first release moves to <code>w1.0</code>.</p>
+<p>A new API starts on <code>w0.0</code>, the <a href="../../evolution/versions/#w0-the-design-line">design line</a>, where breaks are
+accepted. On that line <code>ww api save</code> keeps a preliminary <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> that saving again replaces. The API's first
+release moves it to <code>w1.0</code>.</p>
 <p>What counts as a breaking change for each is in the <a href="../../evolution/rules/">evolution rules</a>; <code>ww api check</code> says
 which bumps a change needs. More in <a href="../../evolution/versions/">Versions and <code>#[since]</code></a>.</p>
+<p>The next chapter, <a href="../../python/">Python</a>, covers the Python module in full.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-serdes-be68e7" role="tooltip"><strong>serdes</strong>: The code that serializes and deserializes a type: what writes it into bytes and reads it back.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div></div>
 
 
 
@@ -14412,7 +14416,7 @@ which bumps a change needs. More in <a href="../../evolution/versions/">Versions
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

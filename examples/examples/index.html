@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14252,7 +14252,7 @@
 
 
 <h1 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h1>
-<p>The repository comes with working examples, and the standard library's repository holds a few more. Each one is a
+<p>The repository comes with working examples, and the repository of the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> holds a few more. Each one is a
 small project that you can build and run, and most chapters of the book quote their code from one of them. This page
 lists them all. The three pages behind it say what each one shows, how to run it and which chapters use it:</p>
 <ul>
@@ -14391,9 +14391,10 @@ lists them all. The three pages behind it say what each one shows, how to run it
 </tbody>
 </table>
 <h2 id="how-an-example-is-laid-out">How an example is laid out<a class="headerlink" href="#how-an-example-is-laid-out" title="Permanent link">&para;</a></h2>
-<p>Most examples are a set of crates with a common name. <code>&lt;name&gt;_api</code> holds the trait and its types and builds without
-the standard library. <code>&lt;name&gt;</code> holds the host side, with a simulated device where there is one. Some examples add
-<code>&lt;name&gt;_device</code>, the server that the simulated device and the firmware share, or <code>&lt;name&gt;_py</code>, scripts in Python.
+<p>Most examples are a set of crates with a common name. <code>&lt;name&gt;_api</code> holds the trait and its types and builds as
+<code>no_std</code>, without Rust's <code>std</code> crate. <code>&lt;name&gt;</code> holds the host side, with a <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> where there is one.
+Some examples add <code>&lt;name&gt;_device</code>, the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> that the simulated device and the firmware share, or <code>&lt;name&gt;_py</code>,
+scripts in Python.
 The <a href="../../api/folder_structure/">folder structure</a> page explains this shape.</p>
 <p>To start a project of your own, use the
 <a href="https://github.com/vhrdtech/wire_weaver_template">wire_weaver_template</a> repository, which follows it.</p>
@@ -14410,6 +14411,7 @@ The <a href="../../api/folder_structure/">folder structure</a> page explains thi
 <p>The <code>bool</code> takes the first bit of the first byte, and the <code>u8</code> starts on the next byte:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>80 aa
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div></div>
 
 
 
@@ -14502,7 +14504,7 @@ The <a href="../../api/folder_structure/">folder structure</a> page explains thi
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

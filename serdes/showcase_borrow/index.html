@@ -7087,7 +7087,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12448,7 +12448,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14352,7 +14352,7 @@
 
 
 <h1 id="showcase-borrowing-recursion-and-patching">Showcase: borrowing, recursion and patching<a class="headerlink" href="#showcase-borrowing-recursion-and-patching" title="Permanent link">&para;</a></h1>
-<p>This page shows types that point into a buffer, types that contain themselves, and writing a discriminant after its
+<p>This page shows types that point into a buffer, types that contain themselves, and writing a <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a> after its
 payload. Read <a href="../showcase/">bits and numbers</a> first.</p>
 <h2 id="lists-without-copying">Lists without copying<a class="headerlink" href="#lists-without-copying" title="Permanent link">&para;</a></h2>
 <p><code>RefVec&lt;'i, T&gt;</code> is the zero-copy list that needs no allocator. It keeps a reference into the buffer, or a native
@@ -14369,10 +14369,10 @@ slice, and decodes items only as you iterate:</p>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="p">[</span><span class="mh">0xAA</span><span class="p">,</span><span class="w"> </span><span class="mh">0xBB</span><span class="p">,</span><span class="w"> </span><span class="mh">0xCC</span><span class="p">]</span>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="p">);</span>
 </span></code></pre></div>
-<p>On the owned side, the same field becomes a <code>Vec&lt;T&gt;</code>. The <a href="../derive/#type-mapping">type mapping</a> lists all such pairs.</p>
+<p>On the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> side, the same field becomes a <code>Vec&lt;T&gt;</code>. The <a href="../derive/#type-mapping">type mapping</a> lists all such pairs.</p>
 <h2 id="a-tail-without-a-length">A tail without a length<a class="headerlink" href="#a-tail-without-a-length" title="Permanent link">&para;</a></h2>
 <p><code>TailBytes&lt;'i&gt;</code> is a byte slice with no length in front of it. It must be the last thing in a message that is
-evolvable already, because then the transport knows the length of the whole message:</p>
+<a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> already, because then the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> knows the length of the whole message:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, derive(Debug))]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Request</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">seq</span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span>
@@ -14389,7 +14389,7 @@ evolvable already, because then the transport knows the length of the whole mess
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="fm">hex!</span><span class="p">(</span><span class="s">&quot;07 00 01 02 03&quot;</span><span class="p">)</span>
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="p">);</span>
 </span></code></pre></div>
-<p>WireWeaver uses this for method arguments. They are serialized once into their own buffer and handed to the request as
+<p>WireWeaver uses this for <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> arguments. They are serialized once into their own buffer and handed to the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> as
 <code>TailBytes</code>. There is no copy and no extra length.</p>
 <p>The derive rejects <code>TailBytes</code> anywhere but the last field of a struct or an enum variant. Before another field it
 would swallow that field, and nested in an <code>Option</code>, a list, a tuple or an array it has no end. A <code>sized</code> or
@@ -14416,7 +14416,7 @@ wire:</p>
 </span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="fm">hex!</span><span class="p">(</span><span class="s">&quot;01 80 02 00 02&quot;</span><span class="p">)</span>
 </span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="p">);</span>
 </span></code></pre></div>
-<p><code>RefBox</code> combines with <code>Option</code>, <code>Result</code> and enum variants like any field. The introspection crate describes types
+<p><code>RefBox</code> combines with <code>Option</code>, <code>Result</code> and enum variants like any field. The <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> crate describes types
 this way. A reduced version of the same idea:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, derive(Debug, PartialEq, Clone), ww_repr = nib)]</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">Ty</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -14447,7 +14447,7 @@ this way. A reduced version of the same idea:</p>
 reference to where they are. A <code>RefBox</code> is for a single recursive field, never for a collection.</p>
 <h2 id="choosing-the-variant-after-the-payload">Choosing the variant after the payload<a class="headerlink" href="#choosing-the-variant-after-the-payload" title="Permanent link">&para;</a></h2>
 <p>Sometimes you don't know which variant you build until you have started writing it. A response builder may reserve
-the kind of an event before it knows whether a call succeeds. The <code>discriminants</code> argument generates a fieldless enum
+the kind of an <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> before it knows whether a call succeeds. The <code>discriminants</code> argument generates a fieldless enum
 of the variants, and <code>save_state</code> and <code>restore_state</code> of the writer let you patch bits that you reserved earlier:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, derive(Debug, PartialEq), ww_repr = nib, discriminants)]</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">Event</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -14493,6 +14493,8 @@ the whole value first:</p>
 </span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="kd">let</span><span class="w"> </span><span class="n">expected</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Event</span><span class="p">::</span><span class="nc">Failed</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">code</span><span class="p">:</span><span class="w"> </span><span class="mi">42</span><span class="w"> </span><span class="p">}.</span><span class="nf">to_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">whole</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">patched</span><span class="p">,</span><span class="w"> </span><span class="n">expected</span><span class="p">);</span>
 </span></code></pre></div>
+<p>The next pages use <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> outside an API, starting with <a href="../use_cases/">ring files</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div></div>
 
 
 
@@ -14585,7 +14587,7 @@ the whole value first:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

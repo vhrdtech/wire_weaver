@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14298,8 +14298,8 @@
 
 
 <h1 id="ww_uid">ww_uid<a class="headerlink" href="#ww_uid" title="Permanent link">&para;</a></h1>
-<p><code>ww_uid</code> lists the unique ids of a unit: a chip's factory id, a MAC address, an EUI-64. One trait implemented once
-can carry several, which one-trait-per-id could not (a trait cannot be implemented twice on one server).</p>
+<p><code>ww_uid</code> lists the unique ids of a unit: a chip's factory id, a <abbr title="media access control">MAC</abbr> address, an EUI-64. One trait implemented once
+can carry several, which one-trait-per-id could not (a trait cannot be implemented twice on one <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>).</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The unique ids of this unit.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">///</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="sd">/// The list is never empty on a device that has any id at all; the first entry is the primary id, see the</span>
@@ -14310,20 +14310,21 @@ can carry several, which one-trait-per-id could not (a trait cannot be implement
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="no">IDS</span><span class="p">:</span><span class="w"> </span><span class="nc">MaxLen</span><span class="o">&lt;</span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">UniqueId</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>IDS</code> is a <a href="../../api/properties/#const-items"><code>const</code> item</a>, served without a handler and read by a host once per
-connection. Ids are read from the chip at boot, so a server provides them as a <code>fn</code> (<code>const_model = "IDS=fn"</code>,
+<p><code>IDS</code> is a <a href="../../api/properties/#const-items"><code>const</code> item</a>, served without a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> and read by a host once per
+<a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>. Ids are read from the chip at boot, so a server provides them as a <code>fn</code> (<code>const_model = "IDS=fn"</code>,
 <code>fn uid_ids(&amp;self) -&gt; MaxLen&lt;RefVec&lt;'_, UniqueId&lt;'_&gt;&gt;, 4&gt;</code> for <code>uid: Uid</code>). At most 4 ids.</p>
 <h2 id="the-primary-id">The primary id<a class="headerlink" href="#the-primary-id" title="Permanent link">&para;</a></h2>
 <p>The <strong>first id is the primary id</strong>. A device puts its hex (lower case, no separators) into the USB serial number
-string and a host shows it in <code>ww list</code>. When the unit reboots into a <abbr title="read-only memory">ROM</abbr> bootloader that reports the same id
-(RP2350 BOOTSEL, STM32 <abbr title="device firmware update">DFU</abbr>) the host finds it again by it; see <a href="../../advanced/follow_reboot/">follow reboot</a>.</p>
+string and a host shows it in <code>ww list</code>. A unit may reboot into a <abbr title="read-only memory">ROM</abbr> bootloader that reports the same id,
+such as RP2350 BOOTSEL or STM32 <abbr title="device firmware update">DFU</abbr>. The host then finds it again by that id; see <a href="../../advanced/follow_reboot/">follow reboot</a>.</p>
 <h2 id="uniqueid"><code>UniqueId</code><a class="headerlink" href="#uniqueid" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>kind: UidKind</code> - <code>ChipUnique</code>, <code>Mac48</code>, <code>Eui64</code>, <code>Uuid</code>, <code>Other(name)</code>.</li>
 <li><code>source: UidSource</code> - <code>InternalIc</code>, <code>ExternalIc</code>, <code>Firmware</code>, <code>HardwareStraps</code>, <code>Other(name)</code>.</li>
 <li><code>value</code> - up to 16 bytes.</li>
 </ul>
-<p>Both enums are public and evolvable: a variant from a newer version reads as <code>Unknown(u32)</code>.</p>
+<p>Both enums are public and <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>: a variant from a newer version reads as <code>Unknown(u32)</code>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div></div>
 
 
 
@@ -14416,7 +14417,7 @@ string and a host shows it in <code>ww list</code>. When the unit reboots into a
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

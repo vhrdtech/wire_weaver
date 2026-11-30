@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12468,7 +12468,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14388,61 +14388,65 @@
 
 
 <h1 id="device-tunnels">Device tunnels<a class="headerlink" href="#device-tunnels" title="Permanent link">&para;</a></h1>
-<p>A <a aria-describedby="vz-card-term-device-tunnel-7ebda1" class="vz-ref vz-term" data-vz-card="vz-card-term-device-tunnel-7ebda1" href="/glossary/#term-device-tunnel">device tunnel</a> is a program's connection to a device through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>. To the program it is the device itself:
-link setup, calls, streams and properties work as over a direct link. This chapter shows what the hub does to make
-several tunnels share one device link, where that has limits, and what it costs. It builds on
+<p>A <a aria-describedby="vz-card-term-device-tunnel-7ebda1" class="vz-ref vz-term" data-vz-card="vz-card-term-device-tunnel-7ebda1" href="/glossary/#term-device-tunnel">device tunnel</a> is a program's <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> to a device through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>. To the program it is the device
+itself: link setup, calls, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> work as over a direct link. This chapter shows
+what the hub does to make several tunnels share one device link, where that has limits, and what it costs. It builds on
 <a href="../hub_reaching/">Reaching devices through the hub</a>.</p>
 <h2 id="what-the-hub-does">What the hub does<a class="headerlink" href="#what-the-hub-does" title="Permanent link">&para;</a></h2>
-<p>The hub runs one client event loop per open device and gives each program a link endpoint of its own, as a device
-has. It never links the device's API crate: it reads only a request's seq, path and kind.</p>
+<p>The <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> runs one <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> <a aria-describedby="vz-card-term-event-loop-068271" class="vz-ref vz-term" data-vz-card="vz-card-term-event-loop-068271" href="/glossary/#term-event-loop">event loop</a> per open device. It gives each program a link endpoint of its own, as
+a device has. It never links the device's <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>: it reads only a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>'s seq, path and kind.</p>
 <ul>
-<li><strong>Link setup.</strong> The hub answers a tunnel's link setup with the device's own info: its API version and hash, its API
-  model version and its accumulation window. It checks the program's link setup against them, as the device would.</li>
+<li><strong>Link setup.</strong> The hub answers a tunnel's link setup with the device's own info. That is its API version and hash,
+  its API model version and its accumulation window. It checks the program's link setup against them, as the device
+  would.</li>
 <li><strong>Seq remap.</strong> Every request goes to the device with a seq of the hub's own. Each answer gets the program's seq back
   and goes to that program only.</li>
-<li><strong>Priority.</strong> The remap keeps a request's priority bits. A batch a program flushed goes on to the device as it came,
-  and an urgent request goes out at once. The hub serves its queue to the device in arrival order, not sorted by
-  priority across programs.</li>
-<li><strong>Streams.</strong> The first program that opens a stream opens it on the device. Later programs get the device's answer
-  to that open, and the stream's data goes to every program that opened it. The last close closes it on the device.</li>
-<li><strong>Observed properties.</strong> The hub merges every program's observe settings per trait level: the latest setting of a
-  property wins, and the budget is the largest asked for. Updates go to every program that observes the level.</li>
-<li><strong>Introspection</strong> is fetched from the device once and answered from the hub's copy afterwards.</li>
+<li><strong>Priority.</strong> The remap keeps a request's priority bits. Requests a program flushed together go on to the device as
+  they came, and an urgent request goes out at once. The hub serves its queue to the device in arrival order, not sorted
+  by priority across programs.</li>
+<li><strong><a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">Streams</a>.</strong> The first program that opens a stream opens it on the device. Later programs get the device's
+  answer to that open, and the stream's data goes to every program that opened it. The last close closes it on the
+  device.</li>
+<li><strong><a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">Observed</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>.</strong> The hub merges every program's observe settings per <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a>.
+  The latest setting of a property wins, and the budget is the largest asked for. Updates go to every program that
+  observes the level.</li>
+<li><strong><a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">Introspection</a></strong> is fetched from the device once and answered from the hub's copy afterwards.</li>
 <li><strong>Queues.</strong> What goes to a program waits in its queue. Stream data and property updates beyond 1 MiB are dropped
-  and counted, so a program that doesn't read can't hold up the device or the others. Answers and stream sidebands
+  and counted. A program that doesn't read thus can't hold up the device or the others. Answers and stream sidebands
   are never dropped.</li>
 <li><strong>Newer programs.</strong> A request whose envelope the hub can't decode goes to the device as it is, with only its seq
   changed.</li>
 </ul>
 <h2 id="open-and-close">Open and close<a class="headerlink" href="#open-and-close" title="Permanent link">&para;</a></h2>
-<p>The hub opens a device when the first program asks for it. It closes the device 30 s after the last one left, the
+<p>The <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> opens a device when the first program asks for it. It closes the device 30 s after the last one left, the
 <em>linger</em>, which <code>WW_HUB_LINGER</code> (seconds) or <code>HubConfig::linger</code> changes. A device whose clock the hub steers stays
 open longer, as <a href="../hub_clock_sync/">Clock sync in the hub</a> explains, and <code>ww hub take</code> keeps one open without
 programs.</p>
 <p>While the hub holds a device, it writes the device's lock file with mode <code>hub</code>. A program that opens the device
-directly instead gets a busy error naming the hub, as
-<a href="../hub_captures/#who-holds-a-device">Who holds a device</a> shows. A program killed in the middle of a stream is a
-closed socket to the hub: its streams and observe settings are dropped as if it had closed them.</p>
+directly gets a busy error naming the hub (<a href="../hub_captures/#who-holds-a-device">Who holds a device</a>). To the hub,
+a program killed in the middle of a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> is a closed socket. Its streams and <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> settings are dropped as
+if it had closed them.</p>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Stream sinks and the sideband of a shared stream belong to the first program that opened the stream. So do the
-  acknowledgements, resend requests and credit of a counted or reliable stream.</li>
-<li>Streams opened on a trait path are not counted per program: each open and close goes to the device, and events of
-  a path the hub didn't see opened go to every program.</li>
+<li><a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">Stream</a> <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a> and the <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a> of a shared stream belong to the first program that opened
+  the stream. So do the acknowledgements, resend <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> and credit of a <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> or a
+  <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a>.</li>
+<li>Streams opened on a trait path are not counted per program. Each open and close goes to the device.
+  <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">Events</a> of a path the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> didn't see opened go to every program.</li>
 <li>Loopback test messages are echoed to the program that sent the last ones, so <code>ww usb-loopback</code> through the hub runs
   one at a time.</li>
 </ul>
 <h2 id="what-it-costs">What it costs<a class="headerlink" href="#what-it-costs" title="Permanent link">&para;</a></h2>
-<p>Every message crosses a local socket twice more, program to hub and hub to program, and each crossing wakes another
-process. The hub serves on one thread (<code>ww_hub::run_blocking</code>), so inside it a message moves from task to task without
-waking another thread. What a tunnel costs depends more on how deeply the CPU sleeps between messages than on the
-hub's own work:</p>
+<p>Every message crosses a <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a> twice more, program to <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> and hub to program, and each crossing wakes
+another process. The hub serves on one thread (<code>ww_hub::run_blocking</code>), so inside it a message moves from task to task
+without waking another thread. What a tunnel costs depends more on how deeply the CPU sleeps between messages than on
+the hub's own work:</p>
 <ul>
 <li>With a device in the hub's own process, the hub adds about 35 µs per round trip on an idle PC.</li>
-<li>Over USB, the hub's round trip to the device is as fast as a direct client's. The two extra wakes make 16-byte round
-  trips 10 % to 25 % fewer on an idle PC, and 3 % to 13 % fewer while other programs keep the cores busy.</li>
-<li>Messages that don't wait for each other, such as stream data or a batch of requests, are not slowed down: their
-  throughput is the same as direct within the run-to-run spread.</li>
+<li>Over USB, the hub's round trip to the device is as fast as a direct <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s. The two extra wakes cut 16-byte
+  round trips by 10 % to 25 % on an idle PC. While other programs keep the cores busy, the cut is 3 % to 13 %.</li>
+<li>Messages that don't wait for each other, such as <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> data or several <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> sent together, are
+  not slowed down. Their throughput is the same as direct within the run-to-run spread.</li>
 </ul>
 <p><code>tests/hub/examples/hub_loopback.rs</code> runs the test of <code>ww usb-loopback</code> directly and through a hub of its own in
 alternating rounds, and compares the medians:</p>
@@ -14499,8 +14503,8 @@ alternating rounds, and compares the medians:</p>
 <td>B135 (USB HS)</td>
 <td>max</td>
 <td>1060 → 1088 (+3 %)</td>
-<td>11.0 → 12.7 MB/s</td>
-<td>18.9 → 20.4 MB/s</td>
+<td>11.0 → 12.7 <abbr title="megabyte">MB</abbr>/s</td>
+<td>18.9 → 20.4 <abbr title="megabyte">MB</abbr>/s</td>
 </tr>
 <tr>
 <td>in the hub's process</td>
@@ -14513,9 +14517,9 @@ alternating rounds, and compares the medians:</p>
 </table>
 <p>Single runs swing by ±15 % on a PC that does other work, so compare medians of several rounds.</p>
 <h2 id="the-bytes-of-a-connection">The bytes of a connection<a class="headerlink" href="#the-bytes-of-a-connection" title="Permanent link">&para;</a></h2>
-<p>Every connection to the hub, or to any process serving on a local socket, starts with a preamble from the client and
-an answer from the server. Then it carries <a href="../link_layer/">link layer</a> messages. A local socket is a reliable stream,
-so the <a href="../framer/">framer</a> isn't used.</p>
+<p>Every <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> to the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>, or to any process serving on a <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a>, starts with a preamble from
+the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>. The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> answers it, and then the connection carries <a href="../link_layer/">link layer</a> messages. A
+local socket delivers every byte in order, so the <a href="../framer/">framer</a> isn't used.</p>
 <table>
 <thead>
 <tr>
@@ -14526,7 +14530,7 @@ so the <a href="../framer/">framer</a> isn't used.</p>
 <tbody>
 <tr>
 <td>client → server</td>
-<td><code>"WWHB"</code>, version (u8, 2), target (u8), key length (u16 LE), key (UTF-8), trailer length (u16 LE), entries</td>
+<td><code>"WWHB"</code>, version (u8, 2), target (u8), key length (u16 <abbr title="little-endian">LE</abbr>), key (UTF-8), trailer length (u16 <abbr title="little-endian">LE</abbr>), entries</td>
 </tr>
 <tr>
 <td>each entry</td>
@@ -14538,31 +14542,76 @@ so the <a href="../framer/">framer</a> isn't used.</p>
 </tr>
 <tr>
 <td>then, both ways</td>
-<td>length (u32 LE, counting kind and payload), kind (u8), payload</td>
+<td>length (u32 <abbr title="little-endian">LE</abbr>, counting kind and payload), kind (u8), payload</td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li><strong>Target.</strong> 0 is the hub's own API, without a key. 1 is a device by its key; a process serving a single device
-  accepts any key, and the client sends an empty one. 2 is a service by its name, one of several APIs a server serves
-  on one listener (<a href="../../transport/byte_streams/">byte streams</a>).</li>
-<li><strong>Trailer.</strong> Tags 1 and 2 carry the client's <code>ww_link</code> and <code>ww_client_server</code> versions, each as three u32 LE. Tag 3
-  names an adopted link (<a href="../hub_handover/#live-handover">Handover</a>). Tag 4 carries the client's generations, the bytes
-  of its <a href="../link_sessions/#the-hello">link hello</a>. A reader skips the tags it doesn't know.</li>
-<li><strong>Status.</strong> 0 ok, 1 no such device, 2 held by another program, 3 preamble version not served, 4 the client's
-  versions not served (<a href="../hub_handover/#version-skew">Version skew</a>), 5 the device is lent for a while
-  (<a href="../hub_claims/#lending-to-another-program">Claims</a>), 6 target not served, 7 no service of that name, 8 the server
-  is busy. The server closes the connection after any status but 0, and the client's connect error says which.</li>
+<li><strong>Target.</strong> 0 is the hub's own API, without a <a aria-describedby="vz-card-term-device-key-8fb874" class="vz-ref vz-term" data-vz-card="vz-card-term-device-key-8fb874" href="/glossary/#term-device-key">device key</a>. 1 is a device by its device key; a process serving a
+  single device accepts any device key, and the client sends an empty one. 2 is a service by its name, one of several
+  APIs a server serves on one listener (<a href="../../transport/byte_streams/">byte streams</a>).</li>
+<li><strong>Trailer.</strong> Tags 1 and 2 carry the client's <code>ww_link</code> and <code>ww_client_server</code> versions, each as three u32 <abbr title="little-endian">LE</abbr>. Tag 3
+  names an adopted link (<a href="../hub_handover/#live-handover">Handover</a>). Tag 4 carries the client's
+  <a aria-describedby="vz-card-term-generation-980fcb" class="vz-ref vz-term" data-vz-card="vz-card-term-generation-980fcb" href="/glossary/#term-generation">generations</a>, the bytes of its <a href="../link_sessions/#the-hello">link hello</a>. A reader skips the tags it
+  doesn't know.</li>
+<li><strong>Status.</strong> One of the codes in the table below. The server closes the connection after any status but 0, and
+  the client's connect error says which.</li>
 <li><strong>Frozen.</strong> What is in the preamble never changes. Later fields come only as new trailer entries, so two programs
   built years apart can at least tell each other what they are. A server reads version 1 too, which has no trailer.</li>
 </ul>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>ok</td>
+</tr>
+<tr>
+<td>1</td>
+<td>no such device</td>
+</tr>
+<tr>
+<td>2</td>
+<td>held by another program</td>
+</tr>
+<tr>
+<td>3</td>
+<td>preamble version not served</td>
+</tr>
+<tr>
+<td>4</td>
+<td>the client's versions not served (<a href="../hub_handover/#version-skew">Version skew</a>)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>the device is lent for a while (<a href="../hub_claims/#lending-to-another-program">Claims</a>)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>target not served</td>
+</tr>
+<tr>
+<td>7</td>
+<td>no service of that name</td>
+</tr>
+<tr>
+<td>8</td>
+<td>the server is busy</td>
+</tr>
+</tbody>
+</table>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../hub_handover/">Handover</a>: what happens to the tunnels when the hub restarts, and how a direct holder hands its
+<li><a href="../hub_handover/">Handover</a>: what happens to the tunnels when the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> restarts, and how a direct holder hands its
   device to the hub.</li>
-<li><a href="../hub_claims/">Claims</a>: resources one program has to itself while others share the device.</li>
+<li><a href="../hub_claims/">Claims</a>: <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> one program has to itself while others share the device.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-device-tunnel-7ebda1" role="tooltip"><strong>device tunnel</strong>: A program's connection to a device through the hub, which to the program is the device itself.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-device-tunnel-7ebda1" role="tooltip"><strong>device tunnel</strong>: A program's connection to a device through the hub, which to the program is the device itself.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-event-loop-068271" role="tooltip"><strong>event loop</strong>: The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: <code>run()</code> of a device's server or the firmware's own loop, or the client's tasks on a host.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-sideband-d35138" role="tooltip"><strong>sideband</strong>: A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div></div>
 
 
 
@@ -14655,7 +14704,7 @@ so the <a href="../framer/">framer</a> isn't used.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

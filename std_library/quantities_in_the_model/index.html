@@ -7074,7 +7074,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12435,7 +12435,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14342,10 +14342,10 @@
 
 
 <h1 id="physical-quantities-and-systems-of-units">Physical quantities and systems of units<a class="headerlink" href="#physical-quantities-and-systems-of-units" title="Permanent link">&para;</a></h1>
-<p>Some units share a <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a> and still are not the same: a height and a width are both lengths, and Hz and Bq are both s⁻¹. This page shows how the <a href="../units_in_the_model/">model</a> keeps them apart.</p>
+<p>Some units share a <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a> and still are not the same. A height and a width are both lengths, and Hz and Bq are both s⁻¹. This page shows how the <a href="../units_in_the_model/">model</a> keeps them apart.</p>
 <h2 id="quantities-of-the-tree">Quantities of the tree<a class="headerlink" href="#quantities-of-the-tree" title="Permanent link">&para;</a></h2>
-<p><code>exact_units</code> tells them apart with ISO 80000's tree of quantities. A marker is declared with <code>quantity!</code>, and a unit line names the <a aria-describedby="vz-card-term-physical-quantity-d24f84" class="vz-ref vz-term" data-vz-card="vz-card-term-physical-quantity-d24f84" href="/glossary/#term-physical-quantity">physical quantity</a> it measures. <code>units::Of&lt;Q, U&gt;</code> is the unit <code>U</code> measuring <code>Q</code>, as in <code>Fixed&lt;Of&lt;Height, Meter&gt;, Milli, u16&gt;</code>. The book's <a href="https://exact.vhrd.tech/maths/quantities/">Quantities</a> page has the tree.</p>
-<p>A quantity marker's definition holds:</p>
+<p><code>exact_units</code> tells them apart with <abbr title="International Organization for Standardization">ISO</abbr> 80000's tree of quantities. A quantity's <a aria-describedby="vz-card-term-marker-type-78c4ab" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-type-78c4ab" href="/glossary/#term-marker-type">marker type</a> is declared with <code>quantity!</code>, and a unit line names the <a aria-describedby="vz-card-term-physical-quantity-d24f84" class="vz-ref vz-term" data-vz-card="vz-card-term-physical-quantity-d24f84" href="/glossary/#term-physical-quantity">physical quantity</a> it measures. <code>units::Of&lt;Q, U&gt;</code> is the unit <code>U</code> measuring <code>Q</code>, as in <code>Fixed&lt;Of&lt;Height, Meter&gt;, Milli, u16&gt;</code>. The book's <a href="https://exact.vhrd.tech/maths/quantities/">Quantities</a> page has the tree.</p>
+<p>The definition of a quantity's marker type holds:</p>
 <table>
 <thead>
 <tr>
@@ -14382,10 +14382,10 @@
 </tr>
 </tbody>
 </table>
-<p><code>Phase&lt;A&gt;</code> is an alias of <code>Of&lt;PhaseAngle, A&gt;</code>, so it is no marker of its own. A definition names other markers only by identity, so a model lists every quantity it names. The walker refuses a second open root of one dimension: each would be the quantity a plain unit of that dimension measures.</p>
-<p><code>unit_of</code> reports the quantity in <code>CanonicalUnit::quantity</code>, a <code>QuantityExprOwned</code>: <code>Spec</code> of a quantity by identity, <code>RatioOf</code> a dimension (V/V), or <code>Derived</code>, its dimension's quantity (which <code>Of&lt;Length, Meter&gt;</code> is). Two canonical units are the same only with the same quantity. <code>factor_to</code> follows <code>exact_units</code>' conversion rule: a height converts to a length or a plain metre, not to a width, and <code>Ohm</code> doesn't convert to <code>Per&lt;Volt, Ampere&gt;</code>. <code>ww</code>, Python and the dynamic client show a value of <code>Of&lt;Q, U&gt;</code> as one of <code>U</code>.</p>
+<p><code>Phase&lt;A&gt;</code> is an alias of <code>Of&lt;PhaseAngle, A&gt;</code>, so it is no marker type of its own. A definition names other marker types only by identity, so a model lists every quantity it names. The walker refuses a second open root of one <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a>: each would be the quantity a plain unit of that dimension measures.</p>
+<p><code>unit_of</code> reports the quantity in <code>CanonicalUnit::quantity</code>, a <code>QuantityExprOwned</code>: <code>Spec</code> of a quantity by identity, <code>RatioOf</code> a dimension (V/V), or <code>Derived</code>, its dimension's quantity (which <code>Of&lt;Length, Meter&gt;</code> is). Two canonical units are the same only with the same quantity. <code>factor_to</code> follows <code>exact_units</code>' conversion rule: a height converts to a length or a plain metre, not to a width, and <code>Ohm</code> doesn't convert to <code>Per&lt;Volt, Ampere&gt;</code>. <code>ww</code>, Python and the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> show a value of <code>Of&lt;Q, U&gt;</code> as one of <code>U</code>.</p>
 <h2 id="systems-of-units">Systems of units<a class="headerlink" href="#systems-of-units" title="Permanent link">&para;</a></h2>
-<p>A dimension counts in a system of units:</p>
+<p>A <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a> counts in a system of units:</p>
 <table>
 <thead>
 <tr>
@@ -14395,7 +14395,7 @@
 </thead>
 <tbody>
 <tr>
-<td>SI</td>
+<td><abbr title="International System of Units">SI</abbr></td>
 <td>s, m, kg, A, K, mol, cd</td>
 </tr>
 <tr>
@@ -14408,7 +14408,7 @@
 </tr>
 </tbody>
 </table>
-<p>A <code>unit!</code> or <code>quantity!</code> line names a system other than SI before a colon, and its bases by their symbols. The <code>Gamma</code> unit <a href="../units_in_the_model/#declaring-markers">above</a> is one. The walker knows these three systems by name. It refuses a crate's own system until a line can declare one.</p>
+<p>A <code>unit!</code> or <code>quantity!</code> line names a system other than <abbr title="International System of Units">SI</abbr> before a colon, and its bases by their symbols. The <code>Gamma</code> unit on <a href="../units_in_the_model/#declaring-marker-types">Units in the API model</a> is one. The walker knows these three systems by name. It refuses a crate's own system until a line can declare one.</p>
 <p>A system's definition, <code>MarkerDef::System</code>, holds:</p>
 <table>
 <thead>
@@ -14431,12 +14431,12 @@
 </tr>
 <tr>
 <td><code>set_to_one</code></td>
-<td>the constants it sets to 1, with their exact SI value, for display</td>
+<td>the constants it sets to 1, with their exact <abbr title="International System of Units">SI</abbr> value, for display</td>
 <td>none (Natural: ħ, c)</td>
 </tr>
 <tr>
 <td><code>by_dim</code></td>
-<td>per SI base, its exact image in this system, or none</td>
+<td>per <abbr title="International System of Units">SI</abbr> base, its exact image in this system, or none</td>
 <td>1 m = 100 cm, A: none</td>
 </tr>
 <tr>
@@ -14446,16 +14446,16 @@
 </tr>
 <tr>
 <td><code>no_rule</code></td>
-<td>SI quantities the rule doesn't bridge</td>
+<td><abbr title="International System of Units">SI</abbr> quantities the rule doesn't bridge</td>
 <td>none (Natural: Hz, Bq)</td>
 </tr>
 </tbody>
 </table>
-<p>A unit's dimension names its system, so a model lists each system other than SI that it uses, and SI is never listed. <code>MarkerDefOwned::system_ref</code> names a marker's system, and <code>units::system_of</code> finds its definition.</p>
+<p>A unit's dimension names its system, so a model lists each system other than <abbr title="International System of Units">SI</abbr> that it uses, and <abbr title="International System of Units">SI</abbr> is never listed. <code>MarkerDefOwned::system_ref</code> names the system of a <a aria-describedby="vz-card-term-marker-type-78c4ab" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-type-78c4ab" href="/glossary/#term-marker-type">marker type</a>, and <code>units::system_of</code> finds its definition.</p>
 <h2 id="crossing-systems">Crossing systems<a class="headerlink" href="#crossing-systems" title="Permanent link">&para;</a></h2>
-<p>Two units of different systems never have the same dimension. So <code>factor_to</code> gives none between the gauss and the tesla, and the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> calls a unit that moved to another system breaking. A value crosses systems only in Rust, through <code>Fixed::to_system</code>. A dimension without true exponents, such as a ratio, belongs to every system. Python's <code>Quantity.system</code> names the system, and <code>Quantity.dim</code> counts in its bases.</p>
+<p>Two units of different systems never have the same <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a>. So <code>factor_to</code> gives none between the gauss and the tesla, and the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> calls a unit that moved to another system breaking. A value crosses systems only in Rust, through <code>Fixed::to_system</code>. A dimension without true exponents, such as a ratio, belongs to every system. Python's <code>Quantity.system</code> names the system, and <code>Quantity.dim</code> counts in its bases.</p>
 <p>See the book's <a href="https://exact.vhrd.tech/maths/systems/">Systems</a> page, and <a href="../unit_systems/">Serde, units and systems</a> for the cargo feature.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-dimension-36ab23" role="tooltip"><strong>dimension</strong>: What a unit measures, as exponents of the seven SI base units, so volts and watts per ampere are one dimension.</div><div class="vz-card vz-card-term" id="vz-card-term-physical-quantity-d24f84" role="tooltip"><strong>physical quantity</strong>: What a number measures, such as torque or energy, which may share a dimension with another quantity.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-dimension-36ab23" role="tooltip"><strong>dimension</strong>: What a unit measures, as exponents of the seven SI base units, so volts and watts per ampere are one dimension.</div><div class="vz-card vz-card-term" id="vz-card-term-marker-type-78c4ab" role="tooltip"><strong>marker type</strong>: A zero-size Rust type that only names something for the compiler and the API model: a unit, a scale, an origin, a quantity or a codec.</div><div class="vz-card vz-card-term" id="vz-card-term-physical-quantity-d24f84" role="tooltip"><strong>physical quantity</strong>: What a number measures, such as torque or energy, which may share a dimension with another quantity.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div></div>
 
 
 
@@ -14516,13 +14516,13 @@
         
         
           
-          <a href="../points_and_origins/" class="md-footer__link md-footer__link--next" aria-label="Next: Points and origins in the model and in tools">
+          <a href="../points_and_origins/" class="md-footer__link md-footer__link--next" aria-label="Next: Points and origins in the model">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Points and origins in the model and in tools
+                Points and origins in the model
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -14548,7 +14548,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

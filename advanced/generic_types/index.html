@@ -7076,7 +7076,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12437,7 +12437,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14332,8 +14332,8 @@
 
 
 <h1 id="generic-types-and-aliases">Generic types and aliases<a class="headerlink" href="#generic-types-and-aliases" title="Permanent link">&para;</a></h1>
-<p>A <a href="../../serdes/derive/#generic-types">generic struct or enum</a> works in an API with its arguments, in every position:
-arguments, return values, properties, stream items and fields of other types.</p>
+<p>A <a href="../../serdes/derive/#generic-types">generic struct or enum</a> works in an API with its arguments, in every
+position. It can be an argument, a return value, a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item or a field of another type.</p>
 <h2 id="generic-types-in-an-api">Generic types in an API<a class="headerlink" href="#generic-types-in-an-api" title="Permanent link">&para;</a></h2>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[derive_shrink_wrap(</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">    borrowed,</span>
@@ -14384,14 +14384,15 @@ arguments, return values, properties, stream items and fields of other types.</p
 </span><span id="__span-0-47"><a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>A trait can then use them with concrete arguments, such as <code>Pair&lt;u8, u16&gt;</code>, <code>Window&lt;4&gt;</code> and <code>Reading&lt;i16&gt;</code>.</p>
-<p>Generated server and client code uses the types as written: <code>Window&lt;4&gt;</code>, <code>ww_si::Timed&lt;ww_si::Ampere&gt;</code>, or
-<code>TaggedOwned&lt;String&gt;</code> for a <code>Tagged&lt;'i, T&gt;</code> on the owned side. The API model has each generic definition once, with its
+<p>Generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> and <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> code uses the types as written: <code>Window&lt;4&gt;</code>, <code>ww_si::Timed&lt;ww_si::Ampere&gt;</code>, or
+<code>TaggedOwned&lt;String&gt;</code> for a <code>Tagged&lt;'i, T&gt;</code> on the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> side. The API model has each generic definition once, with its
 parameters, and each use as an instance with its arguments.</p>
-<p><code>ww_si::Timed&lt;T&gt;</code> is known from the <code>ww_si</code> snapshot, so a device leaves its definition out of its introspection
-data, as for any known type. The dynamic client, <code>ww</code> and Python see the concrete types, with the default time point
+<p>The <code>ww_si</code> <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> holds <code>ww_si::Timed&lt;T&gt;</code>, so a device leaves its definition out of its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>
+data, as for any known type. The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>, <code>ww</code> and Python see the concrete types, with the default time point
 filled in. They read and write the same bytes as the derived code.</p>
-<p>An argument can be a type, an integer or <code>bool</code> literal, a <code>const</code> item of the crate, a const parameter that is passed
-on, or left to the default of the parameter. <code>Outer&lt;const N: usize&gt;</code> above passes <code>N</code> on to <code>Window&lt;N&gt;</code>. The
+<p>An argument can be a type, an integer or <code>bool</code> literal, or a <code>const</code> item of the crate. It can also be a const
+parameter that the type passes on, or it can be left to the default of the parameter. <code>Outer&lt;const N: usize&gt;</code> above
+passes <code>N</code> on to <code>Window&lt;N&gt;</code>. The
 <a href="../../evolution/rules/#generic-types">evolution rules</a> say how a generic type may change.</p>
 <p>A default can name an associated type of another parameter. In this example, the storage of <code>Niched</code> is left out and
 filled in from the value:</p>
@@ -14402,10 +14403,11 @@ filled in from the value:</p>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="nc">Niched</span><span class="o">&lt;</span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Ratio</span><span class="p">,</span><span class="w"> </span><span class="nc">One</span><span class="p">,</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="nc">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">100</span><span class="o">&gt;&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">Null</span><span class="o">&lt;</span><span class="mh">0xFF</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Niched</span><span class="o">&lt;</span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Ratio</span><span class="p">,</span><span class="w"> </span><span class="nc">One</span><span class="p">,</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="nc">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">100</span><span class="o">&gt;&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">Null</span><span class="o">&lt;</span><span class="mh">0xFF</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 </span></code></pre></div>
-<p>The walker finds the <code>impl RawValue for Fixed&lt;U, P, T, B&gt;</code> in the crate of the trait or of the type, and takes its
+<p>The code generator finds the <code>impl RawValue for Fixed&lt;U, P, T, B&gt;</code> in the crate of the trait or of the type, and takes its
 <code>type Raw = T</code> with the arguments of the use. The model then has the same <code>Niched&lt;.., u8&gt;</code> as when <code>u8</code> is written
-out. Such a default needs a concrete argument. In a generic definition of your own, <code>struct Wrap&lt;V&gt; { n: Niched&lt;V,
-Null&lt;0&gt;&gt; }</code> is refused, because the <code>impl</code> isn't known before <code>Wrap</code> is used. Write <code>T</code> out there.</p>
+out. Such a default needs a concrete argument. In a generic definition of your own, the code generator refuses
+<code>struct Wrap&lt;V&gt; { n: Niched&lt;V, Null&lt;0&gt;&gt; }</code>, because it can't know the <code>impl</code> before <code>Wrap</code> is used. Write <code>T</code> out
+there.</p>
 <h2 id="type-aliases">Type aliases<a class="headerlink" href="#type-aliases" title="Permanent link">&para;</a></h2>
 <p>A <code>type</code> alias stands for what it names, in every position of an API:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// Unit markers, as `ww_si::units` has them: a marker and the alias of its quantity share a name</span>
@@ -14421,16 +14423,20 @@ Null&lt;0&gt;&gt; }</code> is refused, because the <code>impl</code> isn't known
 </span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="sd">/// A generic alias: its parameter goes into the types it names</span>
 </span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Sample</span><span class="o">&lt;</span><span class="nc">T</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Pair</span><span class="o">&lt;</span><span class="nc">Window</span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">Reading</span><span class="o">&lt;</span><span class="nc">T</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 </span></code></pre></div>
-<p>Aliases are found like structs and enums: in <code>lib.rs</code>, in modules, through <code>use</code> imports, renamed ones too, and through
-globs, also in other crates. A generic alias puts its arguments where its parameters are, and a const parameter works
-too, as in <code>type Buf&lt;const N: usize&gt; = Window&lt;N&gt;</code>.</p>
-<p>The API model has no entry for the alias itself. The <code>voltage</code> property is a <code>Quantity&lt;Volt&gt;</code> there, with the marker
-<code>units::Volt</code>, and <code>ww</code>, the dynamic client and Python show it that way. A <code>PhantomData&lt;U&gt;</code> field takes no bits on the
-wire, so it is left out of the definition of a struct, and <code>U</code> is a parameter that no field uses.</p>
+<p>The code generator finds aliases as it finds structs and enums. It looks in <code>lib.rs</code> and in modules, and follows <code>use</code>
+imports, renamed ones too, and globs, also into other crates. A generic alias puts its arguments where its parameters
+are. A const parameter works too, as in <code>type Buf&lt;const N: usize&gt; = Window&lt;N&gt;</code>.</p>
+<p>The API model has no entry for the alias itself. The <code>voltage</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> is a <code>Quantity&lt;Volt&gt;</code> there, with the
+<a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a> <code>units::Volt</code>, and <code>ww</code>, the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> and Python show it that way. A <code>PhantomData&lt;U&gt;</code> field
+takes no bits on the wire. The model leaves it out of the definition of a struct, and <code>U</code> becomes a parameter that no
+field uses.</p>
 <h2 id="not-supported-yet">Not supported yet<a class="headerlink" href="#not-supported-yet" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>char</code> and maps such as <code>HashMap</code> and <code>BTreeMap</code>. Use a list of key and value tuples for now.</li>
 </ul>
+<p>The next page, <a href="../bounded_values/">Bounded values</a>, caps the length of a list or a string and the range of a
+number.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div></div>
 
 
 
@@ -14523,7 +14529,7 @@ wire, so it is left out of the definition of a struct, and <code>U</code> is a p
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

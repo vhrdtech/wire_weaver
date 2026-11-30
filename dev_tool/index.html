@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -9267,10 +9267,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#what-it-did" class="md-nav__link">
+  <a href="#what-it-shows" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What it did
+        What it shows
       </span>
     </span>
   </a>
@@ -12424,7 +12424,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14114,10 +14114,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#what-it-did" class="md-nav__link">
+  <a href="#what-it-shows" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What it did
+        What it shows
       </span>
     </span>
   </a>
@@ -14272,38 +14272,40 @@
 
 
 <h1 id="dev-gui-tool">Dev <abbr title="graphical user interface">GUI</abbr> tool<a class="headerlink" href="#dev-gui-tool" title="Permanent link">&para;</a></h1>
-<p><code>wire_weaver_tool</code> is an <a href="https://github.com/emilk/egui">egui</a> app (native, or in the browser through Trunk) for
-looking at what WireWeaver makes of an API definition: the parsed AST and the generated code side by side.</p>
+<p><code>wire_weaver_tool</code> is an <a href="https://github.com/emilk/egui">egui</a> app that shows what WireWeaver makes of an API
+definition. It shows the parsed <abbr title="abstract syntax tree: the parsed form of source code">AST</abbr> and the generated code side by side, natively or in the browser through Trunk.</p>
 <div class="admonition warning">
 <p class="admonition-title">Out of date</p>
-<p>The tool was last updated in June 2025 and does not build against the current <code>wire_weaver_core</code> (it uses
-modules that have since been reorganized, such as <code>wire_weaver_core::ast</code>). It lives outside the repository's
-Cargo workspace, so CI doesn't build it either. Status and plans: TOOL-6 in the
+<p>The tool does not build against the current <code>wire_weaver_core</code>, because it uses paths that have moved, such as
+<code>wire_weaver_core::ast</code>. It lives outside the repository's Cargo workspace, so CI does not build it either. Its
+status and plans are TOOL-6 in the
 <a href="https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md">feature tracker</a>.</p>
 </div>
-<p>For the same jobs today:</p>
+<p>Other tools do the same jobs today:</p>
 <ul>
-<li><code>ww api tree &lt;path&gt;</code> and <code>ww api ast &lt;path&gt;</code> print an API crate's resource tree and parsed bundle, see
-  <a href="../reference/cli/api/"><code>ww api</code></a>.</li>
-<li><code>debug_to_file = "../../target/some_name.rs"</code> in a <code>ww_codegen!</code> / <code>ww_impl!</code> call writes the generated code to a
+<li><code>ww api tree &lt;path&gt;</code> and <code>ww api ast &lt;path&gt;</code> print the <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> tree and the parsed bundle of an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>,
+  as <a href="../reference/cli/api/"><code>ww api</code></a> describes.</li>
+<li><code>debug_to_file = "../../target/some_name.rs"</code> in a <code>ww_codegen!</code> or <code>ww_impl!</code> call writes the generated code to a
   file.</li>
-<li><code>ww introspect</code> and the <a href="../python/">Python module</a> show and call a connected device's API.</li>
+<li><code>ww introspect</code> and the <a href="../python/">Python module</a> show the API of a connected device and call it.</li>
 </ul>
-<h2 id="what-it-did">What it did<a class="headerlink" href="#what-it-did" title="Permanent link">&para;</a></h2>
+<h2 id="what-it-shows">What it shows<a class="headerlink" href="#what-it-shows" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Load and parse a source file with type and API definitions, reload or reparse it</li>
-<li>Show the internal AST and parser warnings and errors</li>
-<li>Show the generated serdes code of each struct, enum and const</li>
-<li>Show the generated server dispatcher and client code</li>
-<li>A <code>no_alloc</code> switch to compare embedded and host code</li>
+<li>It loads and parses a source file with type and API definitions, and reloads or parses it again when asked.</li>
+<li>It shows the internal <abbr title="abstract syntax tree: the parsed form of source code">AST</abbr>, and the parser's warnings and errors.</li>
+<li>It shows the generated <a aria-describedby="vz-card-term-serdes-be68e7" class="vz-ref vz-term" data-vz-card="vz-card-term-serdes-be68e7" href="/glossary/#term-serdes">serdes</a> code of each struct, enum and <code>const</code>.</li>
+<li>It shows the generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> <a aria-describedby="vz-card-term-dispatcher-660001" class="vz-ref vz-term" data-vz-card="vz-card-term-dispatcher-660001" href="/glossary/#term-dispatcher">dispatcher</a> and the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> code.</li>
+<li>A <code>no_alloc</code> switch compares the code for embedded targets with the code for hosts.</li>
 </ul>
 <h2 id="planned">Planned<a class="headerlink" href="#planned" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Input and output widgets for the types (numbers with SI units as spinner, dial or slider, strings, colors, ...)</li>
-<li>Documentation-like UI that can call a live server</li>
-<li>Server mockup UI answering with user input, recorded answers or examples</li>
-<li>Loading types and API from bytecode, and compiling sources to bytecode (through Rust FFI or a backend service)</li>
+<li>Input and output widgets for the types, such as numbers with <abbr title="International System of Units">SI</abbr> units as a spinner, a dial or a slider, and strings
+  and colors.</li>
+<li>A UI like the documentation of an API, which calls a live <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>.</li>
+<li>A mock server UI, which answers with user input, recorded answers or examples.</li>
+<li>Types and APIs loaded from bytecode, and sources compiled to bytecode, through a Rust <abbr title="foreign function interface">FFI</abbr> or a service on the PC.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-serdes-be68e7" role="tooltip"><strong>serdes</strong>: The code that serializes and deserializes a type: what writes it into bytes and reads it back.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-dispatcher-660001" role="tooltip"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div></div>
 
 
 
@@ -14396,7 +14398,7 @@ Cargo workspace, so CI doesn't build it either. Status and plans: TOOL-6 in the
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

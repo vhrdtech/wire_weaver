@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12338,7 +12338,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14179,7 +14179,7 @@
 
 <h1 id="ww-info"><code>ww info</code><a class="headerlink" href="#ww-info" title="Permanent link">&para;</a></h1>
 <p><code>ww info</code> says what a device is: its firmware, board, ids, user label and last reset, through the
-<a href="../../../std_library/device_contract/">device contract</a> traits. The command uses global trait paths, so it works
+<a href="../../../std_library/device_contract/">device contract</a> traits. The command uses <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait paths</a>, so it works
 whatever the API and version of the device, and needs no <abbr title="Executable and Linkable Format">ELF</abbr> file.</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">info</span> <span class="na">--serial</span> 4B333720
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>API        <span class="nn">usb_io_api</span><span class="p">@</span><span class="m">0.5.0</span> (wire <span class="m">w2.3</span>)
@@ -14192,11 +14192,11 @@ whatever the API and version of the device, and needs no <abbr title="Executable
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>Last reset Panic, crash data <span class="m">2</span> boots old, boot <span class="m">3</span> since cleared, ran <span class="m">2.5</span> s
 </span></code></pre></div>
 <p>The crate version in <code>API</code> is for display. The <a href="../../../std_library/ww_version/"><code>WireVersion</code></a>, <code>wire w2.3</code>, is what
-link setup and <code>#[since]</code> decide on, and a device without a wire version omits the <code>(wire ..)</code> part. <code>Hello</code> is the
-per-layer generations (framer, link, shrink_wrap, API model) that this connection agreed on
-(<a href="../../../advanced/link_sessions/#the-hello">the hello</a>). A part that the device does not implement says so, and the
-rest is still shown. With <code>--format json</code>, each part is a <code>value</code>, <code>not_implemented</code> or <code>error</code>.</p>
-<p>With the commands of the standard library linked into <code>ww</code>, <code>ww info</code> also reads a board that sits in its boot <abbr title="read-only memory">ROM</abbr>, as
+link setup and <code>#[since]</code> decide on, and a device without a <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> omits the <code>(wire ..)</code> part. <code>Hello</code> lists
+the per-layer <a aria-describedby="vz-card-term-generation-980fcb" class="vz-ref vz-term" data-vz-card="vz-card-term-generation-980fcb" href="/glossary/#term-generation">generations</a> (<a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a>, link, <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a>, API model) that this <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> agreed
+on (<a href="../../../advanced/link_sessions/#the-hello">the hello</a>). A part that the device does not implement says so, and the
+command still shows the rest. With <code>--format json</code>, each part is a <code>value</code>, <code>not_implemented</code> or <code>error</code>.</p>
+<p>With the commands of the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> linked into <code>ww</code>, <code>ww info</code> also reads a board that sits in its boot <abbr title="read-only memory">ROM</abbr>, as
 <a href="../../../std_library/cli_board/#ww-info-in-the-boot-rom"><code>ww board</code></a> describes.</p>
 <div class="language-text highlight"><span class="filename">ww info --help</span><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>What the device is: firmware, board, ids, label and last reset, whatever its API and version
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
@@ -14231,6 +14231,7 @@ rest is still shown. With <code>--format json</code>, each part is a <code>value
 </span><span id="__span-1-31"><a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a>--config, --no-config
 </span><span id="__span-1-32"><a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div></div>
 
 
 
@@ -14323,7 +14324,7 @@ rest is still shown. With <code>--format json</code>, each part is a <code>value
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

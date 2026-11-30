@@ -6776,10 +6776,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#declaring-markers" class="md-nav__link">
+  <a href="#declaring-marker-types" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Declaring markers
+        Declaring marker types
       </span>
     </span>
   </a>
@@ -7118,7 +7118,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12479,7 +12479,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14169,10 +14169,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#declaring-markers" class="md-nav__link">
+  <a href="#declaring-marker-types" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Declaring markers
+        Declaring marker types
       </span>
     </span>
   </a>
@@ -14430,9 +14430,10 @@
 
 
 <h1 id="units-in-the-api-model">Units in the API model<a class="headerlink" href="#units-in-the-api-model" title="Permanent link">&para;</a></h1>
-<p>A <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a> or scale marker that an API uses carries its definition in the API model a device sends. It holds identity, names, <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a> and exact factor. So a client learns the units of any crate without a table of its own. It compares two units by what they are, not by how they are written.</p>
-<h2 id="declaring-markers">Declaring markers<a class="headerlink" href="#declaring-markers" title="Permanent link">&para;</a></h2>
-<p>A crate declares its own markers with <code>unit!</code>, <code>scale!</code>, <a href="../origins_in_the_model/"><code>origin!</code></a> and <code>quantity!</code>. They come from <code>exact_units</code>, re-exported by <code>ww_si</code>:</p>
+<p>The Basic part used units in an API: <a href="../exact_units/"><code>Fixed</code></a>, <a href="../quantity/"><code>Quantity</code></a> and <a href="../points/"><code>Point</code></a>. This chapter shows what lies under them, starting with what a device tells a host about its units.</p>
+<p>Every <a aria-describedby="vz-card-term-marker-type-78c4ab" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-type-78c4ab" href="/glossary/#term-marker-type">marker type</a> an API uses, such as a <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a> or a scale's, carries its definition in the API model a device sends. It holds identity, names, <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a> and exact factor. So a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> learns the units of any crate without a table of its own. It compares two units by what they are, not by how they are written.</p>
+<h2 id="declaring-marker-types">Declaring marker types<a class="headerlink" href="#declaring-marker-types" title="Permanent link">&para;</a></h2>
+<p>A crate declares its own <a aria-describedby="vz-card-term-marker-type-78c4ab" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-type-78c4ab" href="/glossary/#term-marker-type">markers</a> with <code>unit!</code>, <code>scale!</code>, <a href="../origins_in_the_model/"><code>origin!</code></a> and <code>quantity!</code>. They come from <code>exact_units</code>, re-exported by <code>ww_si</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">ww_si</span><span class="p">::</span><span class="fm">unit!</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="sd">/// Revolutions per minute: π/30 rad/s</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Rpm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;rpm&quot;</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="n">rad</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="nc">Exact</span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="n">pi</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
@@ -14440,9 +14441,9 @@
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Gamma</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;γ&quot;</span><span class="w"> </span><span class="p">(</span><span class="n">ascii</span><span class="w"> </span><span class="s">&quot;gamma&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">long</span><span class="w"> </span><span class="s">&quot;gamma&quot;</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="nc">Gaussian</span><span class="p">:</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="mi">1</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">cm</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="n">quantity</span><span class="w"> </span><span class="nc">GaussianFluxDensity</span><span class="p">,</span><span class="w"> </span><span class="nc">Pow10</span><span class="p">(</span><span class="o">-</span><span class="mi">5</span><span class="p">);</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>WireWeaver's walker reads the same lines from source, so the compiler and the model agree. A marker with a hand-written <code>impl Unit</code> still compiles. The walker refuses an API that uses it, since a client wouldn't know the unit. The grammar of the macros is in the book's <a href="https://exact.vhrd.tech/units/declare/">Your own units</a>.</p>
+<p>WireWeaver's walker reads the same lines from source, so the compiler and the model agree. A marker type with a hand-written <code>impl Unit</code> still compiles. The walker refuses an API that uses it, since a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> wouldn't know the unit. The grammar of the macros is in the book's <a href="https://exact.vhrd.tech/units/declare/">Your own units</a>.</p>
 <h2 id="what-the-model-holds">What the model holds<a class="headerlink" href="#what-the-model-holds" title="Permanent link">&para;</a></h2>
-<p>A marker struct's definition is a <code>ww_self::MarkerDef</code>, one variant per kind of marker:</p>
+<p>The definition of a <a aria-describedby="vz-card-term-marker-type-78c4ab" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-type-78c4ab" href="/glossary/#term-marker-type">marker type</a> is a <code>ww_self::MarkerDef</code>, one variant per kind of marker type:</p>
 <table>
 <thead>
 <tr>
@@ -14493,7 +14494,7 @@
 </tr>
 </tbody>
 </table>
-<p>A <code>unit!</code> line ending in <code>base</code> declares a unit and the base it is, so its marker is a <code>Base</code>. A scaled unit of another marker's base is a plain <code>Unit</code> whose dimension names that base. The walker's test checks this for every marker of <code>exact_units</code>.</p>
+<p>A <code>unit!</code> line ending in <code>base</code> declares a unit and the base it is, so its marker type is a <code>Base</code>. A scaled unit of another unit's base is a plain <code>Unit</code> whose <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a> names that base. The walker's test checks this for every marker type of <code>exact_units</code>.</p>
 <h2 id="a-units-definition">A unit's definition<a class="headerlink" href="#a-units-definition" title="Permanent link">&para;</a></h2>
 <p>It is the record <code>unit!</code> compiles, <code>exact_units</code>' <code>UnitDef</code>:</p>
 <table>
@@ -14507,12 +14508,12 @@
 <tbody>
 <tr>
 <td><code>id</code></td>
-<td>the declaring crate and the marker's name</td>
+<td>the declaring crate and the name of the marker type</td>
 <td><code>my_api::Rpm</code></td>
 </tr>
 <tr>
 <td><code>names</code></td>
-<td>symbol, ASCII form, long names, aliases, UCUM code, prefixes</td>
+<td>symbol, ASCII form, long names, aliases, <abbr title="Unified Code for Units of Measure">UCUM</abbr> code, prefixes</td>
 <td><code>"rpm"</code></td>
 </tr>
 <tr>
@@ -14537,16 +14538,16 @@
 </tr>
 </tbody>
 </table>
-<p>A unit has no offset. Degrees Celsius is the origin <code>origins::Celsius</code> of kelvins, and a <code>unit!</code> line with an <code>Affine</code> scale is an error. Scales and origins carry an identity too.</p>
+<p>A unit has no offset. Degrees Celsius is the <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a> <code>origins::Celsius</code> of kelvins, and a <code>unit!</code> line with an <code>Affine</code> scale is an error. Scales and origins carry an identity too.</p>
 <h2 id="identity">Identity<a class="headerlink" href="#identity" title="Permanent link">&para;</a></h2>
-<p>A marker is known by its crate and its name, not by its module path. It stays the same unit when it moves between modules. Two crates' <code>Rpm</code> are two units that print the same. So a crate has one marker of a name. The walker refuses a crate with two markers named <code>Rpm</code>, and a model with two definitions under one identity.</p>
+<p>A <a aria-describedby="vz-card-term-marker-type-78c4ab" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-type-78c4ab" href="/glossary/#term-marker-type">marker type</a> is known by its crate and its name, not by its module path. It stays the same unit when it moves between modules. Two crates' <code>Rpm</code> are two units that print the same. So a crate has one marker type of a name. The walker refuses a crate with two marker types named <code>Rpm</code>, and a model with two definitions under one identity.</p>
 <h2 id="the-canonical-unit">The canonical unit<a class="headerlink" href="#the-canonical-unit" title="Permanent link">&para;</a></h2>
-<p><code>ww_self::units::unit_of</code> resolves a unit type through these definitions to a <code>CanonicalUnit</code>: the named units it is a product of, each with its power, plus its dimension and factor. Two units are equal when they name the same markers to the same powers. <code>factor_to</code> gives the exact factor between two units of one dimension (π/30 from <code>rpm</code> to <code>rad/s</code>), and <code>None</code> across dimensions.</p>
-<p><code>ww_self::units::scale_of</code> gives the exact factor of a <code>Fixed</code>'s scale. A product of scales has a factor too: <code>Fixed&lt;Watt, Product&lt;Milli, Milli&gt;, i32&gt;</code> steps 10⁻⁶ W. A model from a device is untrusted: both functions walk at most <code>MAX_UNIT_NESTING</code> (16) levels, and an overflow is an error, not a panic.</p>
+<p><code>ww_self::units::unit_of</code> resolves a unit type through these definitions to a <code>CanonicalUnit</code>. It holds the named units the unit is a product of, each with its power, plus its <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a> and factor. Two units are equal when they name the same <a aria-describedby="vz-card-term-marker-type-78c4ab" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-type-78c4ab" href="/glossary/#term-marker-type">marker types</a> to the same powers. <code>factor_to</code> gives the exact factor between two units of one dimension (π/30 from <code>rpm</code> to <code>rad/s</code>), and <code>None</code> across dimensions.</p>
+<p><code>ww_self::units::scale_of</code> gives the exact factor of a <code>Fixed</code>'s scale. A product of scales has a factor too: a <code>Fixed&lt;Watt, Product&lt;Milli, Milli&gt;, i32&gt;</code> has a <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">step</a> of 10⁻⁶ W. A model from a device is untrusted. Both functions walk at most <code>MAX_UNIT_NESTING</code> (16) levels, and an overflow is an error, not a panic.</p>
 <h2 id="on-the-wire-and-on-the-device">On the wire and on the device<a class="headerlink" href="#on-the-wire-and-on-the-device" title="Permanent link">&para;</a></h2>
-<p><code>ItemStruct::extra</code> is an optional field appended with a default of <code>None</code>. A plain struct writes the single 0 bit it wrote before, so its bytes and <a href="../../nomicon/model_signatures/">signature</a> stay as they were. An older client skips the field. Signatures leave the definition out, so an API using <code>ww_si::units::Second</code> keeps its signature. <code>MarkerDef</code> keeps a catch-all for unknown kinds, so a reader treats a newer marker as one it can't convert.</p>
-<p>Definitions of <code>exact_units</code>' and <code>ww_si</code>'s markers come from the embedded <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>. A device leaves them out of its introspection data and the client puts them back. The <a href="../../serdes/conformance/">conformance corpus</a> holds their bytes in the cases <code>model.marker_def.*</code> and <code>model.item_struct_extra.*</code> (TEST-23), through the derive, the dynamic client and Python.</p>
-<p>On a device, markers cost no code: they are zero-size types. Introspection data grows only by the definitions of the crate's own markers:</p>
+<p><code>ItemStruct::extra</code> is an optional field appended with a default of <code>None</code>. A plain struct writes the single 0 bit it wrote before, so its bytes and <a href="../../nomicon/model_signatures/">signature</a> stay as they were. An older <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> skips the field. Signatures leave the definition out, so an API using <code>ww_si::units::Second</code> keeps its signature. <code>MarkerDef</code> keeps a catch-all for unknown kinds, so a reader treats a newer kind of <a aria-describedby="vz-card-term-marker-type-78c4ab" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-type-78c4ab" href="/glossary/#term-marker-type">marker type</a> as one it can't convert.</p>
+<p>Definitions of the marker types of <code>exact_units</code> and <code>ww_si</code> come from the embedded <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a>. A device leaves them out of its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data and the client puts them back. The <a href="../../serdes/conformance/">conformance corpus</a> holds their bytes in the cases <code>model.marker_def.*</code> and <code>model.item_struct_extra.*</code> (TEST-23), through the derive, the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> and Python.</p>
+<p>On a device, <a aria-describedby="vz-card-term-marker-type-78c4ab" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-type-78c4ab" href="/glossary/#term-marker-type">marker types</a> cost no code: they are zero-size types. Introspection data grows only by the definitions of the crate's own marker types:</p>
 <table>
 <thead>
 <tr>
@@ -14567,7 +14568,7 @@
 <td><code>model.marker_def.origin</code></td>
 </tr>
 <tr>
-<td>a <code>Dim</code> of SI, its system named</td>
+<td>a <code>Dim</code> of <abbr title="International System of Units">SI</abbr>, its system named</td>
 <td>14 bytes more</td>
 <td><code>stdlib.si.dim.volt</code> (6 to 20)</td>
 </tr>
@@ -14575,11 +14576,11 @@
 </table>
 <h2 id="not-there-yet">Not there yet<a class="headerlink" href="#not-there-yet" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A temperature in °C is a <a href="../points/"><code>Point</code></a> against <code>origins::Celsius</code>; <code>Quantity</code> and <code>AnyQuantity</code> don't take points yet (STD-74).</li>
-<li>Levels (STD-67) and sentinels (STD-66) get their own variants of <code>MarkerDef</code> when their markers exist.</li>
-<li><code>ww</code> and Python show a <code>Quantity</code> of any crate's unit, and a <code>Fixed</code> with its unit and scale (<a href="../units_in_tools/#a-fixed-in-ww">in clients</a>).</li>
+<li>A temperature in °C is a <a href="../points/"><code>Point</code></a> against <code>origins::Celsius</code>; <code>Quantity</code> and <code>AnyQuantity</code> don't take <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">points</a> yet (STD-74).</li>
+<li>Levels (STD-67) and sentinels (STD-66) get their own variants of <code>MarkerDef</code> when their <a aria-describedby="vz-card-term-marker-type-78c4ab" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-type-78c4ab" href="/glossary/#term-marker-type">marker types</a> exist.</li>
+<li>The <code>ww</code> and Python <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> show a <code>Quantity</code> of any crate's unit, and a <code>Fixed</code> with its unit and scale (<a href="../units_in_tools/#a-fixed-in-ww">in clients</a>).</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div><div class="vz-card vz-card-term" id="vz-card-term-dimension-36ab23" role="tooltip"><strong>dimension</strong>: What a unit measures, as exponents of the seven SI base units, so volts and watts per ampere are one dimension.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-physical-quantity-d24f84" role="tooltip"><strong>physical quantity</strong>: What a number measures, such as torque or energy, which may share a dimension with another quantity.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-marker-type-78c4ab" role="tooltip"><strong>marker type</strong>: A zero-size Rust type that only names something for the compiler and the API model: a unit, a scale, an origin, a quantity or a codec.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div><div class="vz-card vz-card-term" id="vz-card-term-dimension-36ab23" role="tooltip"><strong>dimension</strong>: What a unit measures, as exponents of the seven SI base units, so volts and watts per ampere are one dimension.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-origin-e7010c" role="tooltip"><strong>origin</strong>: The place on a scale where a point counts zero, such as <code>Celsius</code> at 273.15 K; it exists only in the type.</div><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-point-7a3a56" role="tooltip"><strong>point</strong>: A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-physical-quantity-d24f84" role="tooltip"><strong>physical quantity</strong>: What a number measures, such as torque or energy, which may share a dimension with another quantity.</div></div>
 
 
 
@@ -14672,7 +14673,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

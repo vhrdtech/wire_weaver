@@ -7074,7 +7074,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12435,7 +12435,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14400,8 +14400,8 @@
 </tr>
 </tbody>
 </table>
-<p><code>ww_si</code> checks every line against the SI exponents when it compiles, so the table can't be wrong. A unit with an offset scale, such as °C, can't be in it. <code>Newton * Meter</code> is a <code>Joule</code> (work); a torque comes from <code>Torque</code> values.</p>
-<p>The numbers are computed in <code>f32</code> through each unit's scale, in <code>f64</code> where an operand is stored as <code>F64</code>. The result is stored as <code>F32</code> or <code>F64</code> without a prefix. So operators suit hosts and chips with a floating-point unit, and the wire form stays the device's choice through <code>quantize</code>. The operators need the <code>f32</code> feature.</p>
+<p><code>ww_si</code> checks every line against the <abbr title="International System of Units">SI</abbr> exponents when it compiles, so the table can't be wrong. A unit with an offset scale, such as °C, can't be in it. <code>Newton * Meter</code> is a <code>Joule</code> (work); a torque comes from <code>Torque</code> values.</p>
+<p>The numbers are computed in <code>f32</code> through each unit's scale, in <code>f64</code> where an operand is stored as <code>F64</code>. The result is stored as <code>F32</code> or <code>F64</code> without a <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a>. So operators suit hosts and chips with a floating-point unit, and the wire form stays the device's choice through <code>quantize</code>. The operators need the <code>f32</code> feature.</p>
 <h2 id="exact-integer-arithmetic">Exact integer arithmetic<a class="headerlink" href="#exact-integer-arithmetic" title="Permanent link">&para;</a></h2>
 <p>Timestamps and durations need integers that never round. These methods keep integer storage:</p>
 <table>
@@ -14438,7 +14438,7 @@
 </tr>
 </tbody>
 </table>
-<p>The <code>checked_</code> methods give <code>None</code> when the result doesn't fit. All of them give <code>None</code> for floats, which use the operators. The <code>wrapping_</code> methods and <code>steps</code> also give <code>None</code> when <code>b</code> is not a whole number of <code>a</code>'s prefix: 40 µs added to a time in ms.</p>
+<p>The <code>checked_</code> methods give <code>None</code> when the result doesn't fit. All of them give <code>None</code> for floats, which use the operators. The <code>wrapping_</code> methods and <code>steps</code> also give <code>None</code> when <code>b</code> is not a whole number of <code>a</code>'s <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a>: 40 µs added to a time in ms.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// the result has the finer prefix of the two and the first value&#39;s number type</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="fm">assert_eq!</span><span class="p">(</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nc">Second</span><span class="p">::</span><span class="nf">milli</span><span class="p">(</span><span class="mi">5</span><span class="k">u32</span><span class="p">).</span><span class="nf">checked_add</span><span class="p">(</span><span class="o">&amp;</span><span class="nc">Second</span><span class="p">::</span><span class="nf">micro</span><span class="p">(</span><span class="mi">40</span><span class="k">u16</span><span class="p">)),</span>
@@ -14458,10 +14458,10 @@
 </span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="kd">let</span><span class="w"> </span><span class="n">times</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="nc">Second</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t0</span><span class="p">.</span><span class="nf">steps</span><span class="p">(</span><span class="o">&amp;</span><span class="nc">Second</span><span class="p">::</span><span class="nf">micro</span><span class="p">(</span><span class="mi">40</span><span class="k">u8</span><span class="p">)).</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">take</span><span class="p">(</span><span class="mi">32</span><span class="p">).</span><span class="nf">collect</span><span class="p">();</span>
 </span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">times</span><span class="p">.</span><span class="nf">len</span><span class="p">(),</span><span class="w"> </span><span class="mi">32</span><span class="p">);</span>
 </span></code></pre></div>
-<p>A batched stream's generated <code>&lt;name&gt;_push_many</code> stamps a block of samples the same way, on the <a href="../time_points/#which-time-point">time point</a> of its <a aria-describedby="vz-card-term-timed-dc50ae" class="vz-ref vz-term" data-vz-card="vz-card-term-timed-dc50ae" href="/glossary/#term-timed">Timed</a> items.</p>
+<p>A batched <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>'s generated <code>&lt;name&gt;_push_many</code> stamps a block of samples the same way, on the <a href="../time_points/#which-time-point">time point</a> of its <a aria-describedby="vz-card-term-timed-dc50ae" class="vz-ref vz-term" data-vz-card="vz-card-term-timed-dc50ae" href="/glossary/#term-timed">Timed</a> items.</p>
 <h2 id="gains-resistances-and-other-quantities">Gains, resistances and other quantities<a class="headerlink" href="#gains-resistances-and-other-quantities" title="Permanent link">&para;</a></h2>
 <p>The unit's <a aria-describedby="vz-card-term-physical-quantity-d24f84" class="vz-ref vz-term" data-vz-card="vz-card-term-physical-quantity-d24f84" href="/glossary/#term-physical-quantity">physical quantity</a> keeps a voltage gain from converting into a duty cycle, and a width from converting into a height. The compiler and the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> both enforce it. The <code>exact_units</code> book explains <a href="https://exact.vhrd.tech/maths/quantities/">Quantities</a>, and <a href="../quantities_in_the_model/">Quantities in the model</a> the model side. A ratio's quantity picks the dB formula of a gain, 20·lg or 10·lg: <a href="https://exact.vhrd.tech/levels/decibels/">Decibels</a>. Multiplying or dividing two <code>Fixed</code> values gives the exact result as a type, with checked, saturating and wrapping forms: <a href="https://exact.vhrd.tech/fixed_point/products/">Products and requantization</a>.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-timed-dc50ae" role="tooltip"><strong>Timed</strong>: A value together with the time it was taken: <code>Timed&lt;V, Tm&gt;</code>, whose time <code>t</code> is a point on a time scale.</div><div class="vz-card vz-card-term" id="vz-card-term-physical-quantity-d24f84" role="tooltip"><strong>physical quantity</strong>: What a number measures, such as torque or energy, which may share a dimension with another quantity.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-timed-dc50ae" role="tooltip"><strong>Timed</strong>: A value together with the time it was taken: <code>Timed&lt;V, Tm&gt;</code>, whose time <code>t</code> is a point on a time scale.</div><div class="vz-card vz-card-term" id="vz-card-term-physical-quantity-d24f84" role="tooltip"><strong>physical quantity</strong>: What a number measures, such as torque or energy, which may share a dimension with another quantity.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div></div>
 
 
 
@@ -14554,7 +14554,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

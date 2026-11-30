@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12419,7 +12419,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14317,8 +14317,8 @@
 
 <h1 id="ww-explain"><code>ww explain</code><a class="headerlink" href="#ww-explain" title="Permanent link">&para;</a></h1>
 <p><code>ww explain</code> shows which bits of a buffer hold which value. It prints every field with its place in the buffer, its raw
-bits, its type and its decoded value, with the lengths, enum discriminants, <code>Option</code> flags and padding in between, and a
-hexadecimal map coloured by field. It helps you check what a device really sends, read a captured frame, or learn the
+bits, its type and its decoded value. The lengths, enum <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminants</a>, <code>Option</code> flags and padding in between show
+too, and a hexadecimal map coloured by field comes first. It helps you check what a device really sends, read a captured frame, or learn the
 <a href="../../../serdes/derive/">wire format</a> on your own types.</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">explain</span> <span class="na">--crate</span> api <span class="s">&#39;sub_byte(I2cAddress::Ten(0x2A5), 100, -300)&#39;</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>sub_byte arguments · <span class="m">4</span> bytes
@@ -14335,30 +14335,31 @@ hexadecimal map coloured by field. It helps you check what a device really sends
 </span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="m">28</span> bits in values, <span class="m">4</span> padding or unread
 </span></code></pre></div>
 <h2 id="what-to-explain">What to explain<a class="headerlink" href="#what-to-explain" title="Permanent link">&para;</a></h2>
-<p>The argument <code>&lt;what&gt;</code> is a type of the API (<code>Config</code>) or the path of a resource: the arguments of a method
-(<code>motor.set_speed</code>, or <code>--return</code> for its return value), the value of a property, or the item of a stream. The bytes
-come in hexadecimal (<code>0a1b2c</code>, <code>0a 1b 2c</code> or <code>0x0a,0x1b</code>), from <code>--file</code>, or as a value written as a Rust expression,
-which is encoded first:</p>
+<p>The argument <code>&lt;what&gt;</code> is a type of the API (<code>Config</code>) or the path of a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a>. A path names the arguments of a
+<a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> (<code>motor.set_speed</code>, or <code>--return</code> for its return value), the value of a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, or the item of a
+<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>. The bytes come in hexadecimal (<code>0a1b2c</code>, <code>0a 1b 2c</code> or <code>0x0a,0x1b</code>) or from <code>--file</code>. You can also give a
+value as a Rust expression, which <code>ww</code> encodes first:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>ww<span class="w"> </span>explain<span class="w"> </span>Config<span class="w"> </span>--value<span class="w"> </span><span class="s1">&#39;Config { mode: Mode::Fast, gains: [1.0, 2.5], name: &quot;x&quot;, limit: None }&#39;</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>ww<span class="w"> </span>explain<span class="w"> </span><span class="s1">&#39;motor.set_speed(1.5, Dir::Cw)&#39;</span><span class="w">     </span><span class="c1"># a call: its arguments</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>ww<span class="w"> </span>explain<span class="w"> </span><span class="s1">&#39;motor.limit = 3&#39;</span><span class="w">                   </span><span class="c1"># a property write</span>
 </span></code></pre></div>
 <h2 id="writing-values">Writing values<a class="headerlink" href="#writing-values" title="Permanent link">&para;</a></h2>
-<p>A literal takes the type of its field: <code>5</code> is a <code>u16</code>, a <code>ub3</code> or an <code>f32</code> as the field says, and a value out of range
-is an error that names the field (<code>argument a: 200 is out of range for ub7</code>). Struct literals (<code>Name { a: 1 }</code>, with
+<p>A literal takes the type of its field: <code>5</code> is a <code>u16</code>, a <code>ub3</code> or an <code>f32</code> as the field says. A value out of range is
+an error that names the field (<code>argument a: 200 is out of range for ub7</code>). Struct literals (<code>Name { a: 1 }</code>, with
 <code>..Default::default()</code> for the rest), enum variants (<code>Mode::Fast</code> or <code>Fast</code>), <code>Some</code>, <code>None</code>, <code>Ok</code>, <code>Err</code>, tuples,
 arrays (<code>[0; 4]</code>, <code>vec![..]</code>, <code>b"bytes"</code>, <code>0xa102</code> for bytes), ranges and negative numbers work. The values that
-<code>ww introspect</code> and <code>ww observe</code> print are written the same way and can be pasted back.</p>
+<code>ww introspect</code> and <code>ww observe</code> print use the same syntax, so you can paste them back.</p>
 <p>Quantities go in <code>q!(..)</code>: <code>q!(3300 mV)</code>, or <code>q!(1.2e-4 N*m/(rad/s))</code>, with <code>*</code> for <code>·</code> and <code>u</code> for <code>µ</code>, and a string
-for other symbols, such as <code>q!("20 °C")</code>. A plain number is in the unit itself. Into an
-<a href="../../../std_library/units_in_tools/#a-fixed-in-ww"><code>exact_units::Fixed</code></a>, a quantity converts exactly into its scale and
-number type (<code>q!(5 ms)</code> into <code>Fixed&lt;Second, Micro, u64&gt;</code> is 5000), or is an error that names the type (<code>not a whole
-number of µs</code>, <code>70000 is out of range for u16</code>, <code>6000 is out of 1..=5000</code>). A plain number there is the stored number,
-as are the number of an index and of a sequence number; an <code>IndexFrom1</code> refuses 0.</p>
+for other symbols, such as <code>q!("20 °C")</code>. A plain number is in the unit itself.</p>
+<p>Into an <a href="../../../std_library/units_in_tools/#a-fixed-in-ww"><code>exact_units::Fixed</code></a>, a quantity converts exactly into its
+scale and number type: <code>q!(5 ms)</code> into <code>Fixed&lt;Second, Micro, u64&gt;</code> is 5000. A quantity that does not convert is an error
+that names the type (<code>not a whole number of µs</code>, <code>70000 is out of range for u16</code>, <code>6000 is out of 1..=5000</code>). A plain
+number there is the stored number. The same holds for the number of an index and of a <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a>, and an
+<code>IndexFrom1</code> refuses 0.</p>
 <h2 id="whole-messages">Whole messages<a class="headerlink" href="#whole-messages" title="Permanent link">&para;</a></h2>
-<p><code>ww explain request HEX</code> explains a request as it goes over the link, envelope and payload. <code>ww explain event HEX</code>
-explains an event; <code>--for PATH</code> names the method or property that it answers, while the data of a stream names its
-stream. <code>--request</code> shows the request that a call, a property write or a read is on the wire:</p>
+<p><code>ww explain request HEX</code> explains a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> as it goes over the link, envelope and payload. <code>ww explain event HEX</code>
+explains an <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>. <code>--for PATH</code> names the <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> or <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> that it answers, while the data of a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>
+names its stream. <code>--request</code> shows the request that a call, a property write or a read is on the wire:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">explain</span> <span class="na">--crate</span> api <span class="s">&#39;add(7, -2)&#39;</span> <span class="na">--request</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>Request Call add · <span class="m">10</span> bytes
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
@@ -14376,15 +14377,15 @@ stream. <code>--request</code> shows the request that a call, a property write o
 </span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>
 </span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="m">72</span> bits in values, <span class="m">8</span> padding or unread
 </span></code></pre></div>
-<p>The envelope (sequence number, path, and request or event kind) is read with the <code>ww_client_server</code> types, and the
-payload inside it by the resource that the path names. A path through a global trait id is shown, but its payload is
-not explained yet. Neither are multi requests and the property updates of a level.</p>
+<p><code>ww</code> reads the envelope (the <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a>, the path, and the request or event kind) with the <code>ww_client_server</code>
+types. It reads the payload inside it by the <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> that the path names. A path through a global trait id shows,
+but <code>ww</code> does not explain its payload yet. The same holds for multi requests and the property updates of a level.</p>
 <h2 id="reading-the-output">Reading the output<a class="headerlink" href="#reading-the-output" title="Permanent link">&para;</a></h2>
-<p>Front bits are counted from bit 7 of byte 0. Lengths and sizes are nibbles that are read from the back of the buffer,
-or of the unsized value that they are in. They show as <code>↩</code> with the byte and its half: <code>↩97h</code> is bits 7:4 of byte 97,
+<p>Front bits count from bit 7 of byte 0. Lengths and sizes are nibbles that <code>ww</code> reads from the back of the buffer, or of
+the unsized value that they are in. They show as <code>↩</code> with the byte and its half: <code>↩97h</code> is bits 7:4 of byte 97,
 and <code>↩97l</code> bits 3:0. When the bytes do not decode, the tree shows how far it got and where it stopped.</p>
-<p>The API comes from the device, or without a device from the crate that defines it (<code>--crate PATH</code>, with
-<code>--trait NAME</code> when it has more than one) or from a saved bundle (<code>--bundle FILE</code>, see
+<p>The API comes from the device. Without a device, it comes from the crate that defines it (<code>--crate PATH</code>, with
+<code>--trait NAME</code> when it has more than one), or from a saved bundle (<code>--bundle FILE</code>, see
 <a href="../api/#ww-api-save"><code>ww api save</code></a>).</p>
 <div class="language-text highlight"><span class="filename">ww explain --help</span><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Which bits of a buffer hold which value: every field with its bits, raw and decoded (TOOL-9)
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
@@ -14442,6 +14443,7 @@ and <code>↩97l</code> bits 3:0. When the bytes do not decode, the tree shows h
 </span><span id="__span-3-54"><a id="__codelineno-3-54" name="__codelineno-3-54" href="#__codelineno-3-54"></a>--config, --no-config
 </span><span id="__span-3-55"><a id="__codelineno-3-55" name="__codelineno-3-55" href="#__codelineno-3-55"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div></div>
 
 
 
@@ -14534,7 +14536,7 @@ and <code>↩97l</code> bits 3:0. When the bytes do not decode, the tree shows h
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12409,7 +12409,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14296,8 +14296,8 @@
 
 
 <h1 id="global-paths-by-crate-and-version">Global paths by crate and version<a class="headerlink" href="#global-paths-by-crate-and-version" title="Permanent link">&para;</a></h1>
-<p>A request can call a reusable trait without knowing where it sits in the device's API: put a device to sleep through
-its power management trait, or read the firmware version of any device. Instead of an absolute path, it carries the
+<p>A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> can call a reusable trait without knowing where it sits in the device's API. It can put a device to sleep
+through its power management trait, or read the firmware version of any device. Instead of an absolute path, it carries the
 trait's identity. This page shows the long form, <code>GlobalFull</code>.</p>
 <h2 id="what-a-request-carries">What a request carries<a class="headerlink" href="#what-a-request-carries" title="Permanent link">&para;</a></h2>
 <p>A <code>GlobalFull</code> path has three parts:</p>
@@ -14309,22 +14309,22 @@ trait's identity. This page shows the long form, <code>GlobalFull</code>.</p>
 <p>The device finds the trait wherever it sits in its tree and continues from there. Its crate must be the requested
 one at a protocol compatible version: the major number must match, and before 1.0 the minor number too. The trait's
 name must be the requested one. When a trait is implemented several times, the first one in the tree answers, depth
-first, in resource index order.</p>
+first, in <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> index order.</p>
 <p>The crate name is a string, so this is the largest form. In the table of <a href="../addressing_paths/#what-a-path-costs">Paths</a>,
 <code>Clock::now</code> takes 23 bytes this way and 5 on an absolute path.</p>
 <h2 id="a-device-whose-api-the-host-doesnt-know">A device whose API the host doesn't know<a class="headerlink" href="#a-device-whose-api-the-host-doesnt-know" title="Permanent link">&para;</a></h2>
 <p>A global path does not depend on the device's own API or its version. A host built against a new API can still reboot
 a device that runs an old one into its updater, or read its info traits. The host connects with <code>traits_only</code> and
-calls through a trait client:</p>
+calls through a trait <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">boot</span><span class="w"> </span><span class="o">=</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="nc">BootControl</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">client</span><span class="p">.</span><span class="nf">global_attachment</span><span class="p">(</span><span class="n">global_boot_api</span><span class="p">::</span><span class="no">BOOT_FULL_GID</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Boot&quot;</span><span class="p">));</span>
 </span></code></pre></div>
-<p>A <code>traits_only</code> connection refuses absolute paths with <code>Error::AbsolutePathInTraitsOnly</code>: without the device's API
+<p>A <code>traits_only</code> <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> refuses absolute paths with <code>Error::AbsolutePathInTraitsOnly</code>: without the device's API
 they could mean anything. <code>ww dfu reboot</code> does exactly this. <a href="../attachments/">Trait attachments</a> explains the handle
 the call goes through.</p>
 <p>A global path can't reach a trait under an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>: it has no index to select one. <a href="../addressing_resolving/">Resolving</a>
 says how a client works around it.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div></div>
 
 
 
@@ -14417,7 +14417,7 @@ says how a client works around it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

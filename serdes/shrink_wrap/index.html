@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12417,7 +12417,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14205,43 +14205,43 @@
 <h1 id="shrinkwrap">ShrinkWrap<a class="headerlink" href="#shrinkwrap" title="Permanent link">&para;</a></h1>
 <p style="text-align:center"><img alt="ShrinkWrap logo" src="../../assets/shrink_wrap_logo.svg#only-light" width="420" />
 <img alt="ShrinkWrap logo" src="../../assets/shrink_wrap_logo-dark.svg#only-dark" width="420" /></p>
-<p>ShrinkWrap is the wire format of WireWeaver: every method argument, return value, property and stream item goes
-through it. It is dense (values are packed down to single bits), it works on a microcontroller without an allocator,
-and it lets newer and older versions of a type read each other's data.</p>
+<p><a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> is the <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> of WireWeaver: every <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> argument, return value, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> and
+<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item goes through it. It is dense, with values packed down to single bits, and it works on a
+microcontroller without an allocator. Newer and older versions of a type read each other's data.</p>
 <p>It lives in its own crate, <code>shrink_wrap</code>, with no dependency on the rest of WireWeaver. If all you need is a compact
 format for files, messages or flash records, you can use it on its own.</p>
 <h2 id="where-to-start">Where to start<a class="headerlink" href="#where-to-start" title="Permanent link">&para;</a></h2>
-<p>The Basic part of the book teaches ShrinkWrap on one example, a sensor node that sends its readings over a radio
+<p>The Basic part of the book teaches <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> on one example, a sensor node that sends its readings over a radio
 link. <a href="../../basic/types_on_the_wire/">Your types on the wire</a> puts a first struct on the wire and explains its bytes
-bit by bit, and the chapters after it cover borrowed and owned types, the built-in types, structs and enums, and
+bit by bit. The chapters after it cover <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> and <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> types, the built-in types, structs and enums, and
 types that change. This page sums up what the format gives you and how it stays small.</p>
 <h2 id="what-you-get">What you get<a class="headerlink" href="#what-you-get" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Small.</strong> Values are packed at 1-bit, 4-bit or 1-byte alignment, lengths take a nibble when they are small, and
-  nothing is stored that the reader already knows (no field names, no type tags).</li>
+<li><strong>Small.</strong> Values are packed at 1-bit, 4-bit or 1-byte alignment, and lengths take a nibble when they are small.
+  Nothing is stored that the reader already knows: no field names, no type tags.</li>
 <li><strong><code>no_std</code> and no allocator,</strong> also for strings, lists and nested types, for reading and writing. On the host,
-  the same type gets an owned twin (<code>Sample</code> → <code>SampleOwned</code>) with <code>String</code> and <code>Vec</code>, writing the same bytes.</li>
+  the same type gets an <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> twin (<code>Sample</code> → <code>SampleOwned</code>) with <code>String</code> and <code>Vec</code>, writing the same bytes.</li>
 <li><strong>Zero-copy reading.</strong> A <code>&amp;str</code> or a list read from the buffer points into it.</li>
-<li><strong>Safe on untrusted data.</strong> A malformed buffer is an error, never a panic, and a recursive type nested too deep
-  is <code>Error::NestingTooDeep</code> instead of a stack overflow (<a href="../wire_format/#nesting-depth">nesting depth</a>).</li>
-<li><strong>Evolvable.</strong> By default a type can get new fields later; old and new code keep reading each other's data
+<li><strong>Safe on untrusted data.</strong> A malformed buffer is an error, never a panic. A recursive type nested too deep is
+  <code>Error::NestingTooDeep</code> instead of a stack overflow (<a href="../wire_format/#nesting-depth">nesting depth</a>).</li>
+<li><strong><a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">Evolvable</a>.</strong> By default a type can get new fields later; old and new code keep reading each other's data
   (<a href="../../basic/types_that_change/">Types that change</a>).</li>
-<li><strong>Many types out of the box:</strong> integers of any bit width, variable-length numbers, strings and lists with an
-  optional maximum length, <code>Option</code>, <code>Result</code>, tuples, arrays, compressed time series and more
+<li><strong>Many types out of the box.</strong> Integers of any bit width and variable-length numbers are built in. So are strings
+  and lists with an optional maximum length, <code>Option</code>, <code>Result</code>, tuples, arrays and compressed time series
   (<a href="../../basic/built_in_types/">Built-in types</a>).</li>
 </ul>
 <h2 id="how-it-stays-small">How it stays small<a class="headerlink" href="#how-it-stays-small" title="Permanent link">&para;</a></h2>
 <p><strong>Bits are packed.</strong> A <code>bool</code> takes one bit, a <code>U3</code> three bits, an enum with four variants can take two. Byte-sized
-values (<code>u8</code>, <code>u32</code>, <code>f32</code>, strings) start on a fresh byte, the unused bits before them stay zero. Those zero bits
-are not wasted forever: a later version of a type can put a new <code>bool</code> or <code>Option</code> flag there, and old data reads
-as <code>false</code> or <code>None</code>.</p>
+values (<code>u8</code>, <code>u32</code>, <code>f32</code>, strings) start on a fresh byte, and the unused bits before them stay zero. Those zero
+bits are not wasted forever. A later version of a type can put a new <code>bool</code> or <code>Option</code> flag there, and old data
+reads as <code>false</code> or <code>None</code>.</p>
 <p><strong>Lengths go to the back.</strong> A string, a list or a nested type whose size isn't known in advance needs its length
 stored somewhere. Most formats write it in front of the value, which means knowing the size before writing it.
-ShrinkWrap writes the value first and puts its length at the end of the buffer, as a variable-length number of
+<a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> writes the value first and puts its length at the end of the buffer, as a variable-length number of
 nibbles. That keeps serialization a single pass with no copying, and small lengths cost half a byte. The reader
 picks the lengths up from the back while it walks the data from the front.</p>
-<p><strong>Nothing extra by default, less if you ask.</strong> A struct is evolvable by default, which costs a length nibble or
-two when it is nested in another type. A type that will never change can say so (<code>sized</code>, <code>final_structure</code>,
+<p><strong>Nothing extra by default, less if you ask.</strong> A struct is <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> by default, which costs a nested struct a
+length nibble or two. A type that will never change can say so (<code>sized</code>, <code>final_structure</code>,
 <code>self_describing</code>) and then costs exactly its fields (<a href="../size_assumptions/">size assumptions</a>).</p>
 <p>For the exact bytes, bit by bit, see <a href="../wire_format/">wire format internals</a>.</p>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
@@ -14351,6 +14351,7 @@ two when it is nested in another type. A type that will never change can say so 
 </tr>
 </tbody>
 </table>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-borrowed-981a7b" role="tooltip"><strong>borrowed</strong>: A type whose values point into the buffer they were read from, so reading copies nothing; its owned twin copies the data out.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div></div>
 
 
 
@@ -14443,7 +14444,7 @@ two when it is nested in another type. A type that will never change can say so 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

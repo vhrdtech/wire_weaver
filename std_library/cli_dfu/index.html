@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12328,7 +12328,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14316,19 +14316,20 @@
 
 
 <h1 id="ww-dfu"><code>ww dfu</code><a class="headerlink" href="#ww-dfu" title="Permanent link">&para;</a></h1>
-<p><code>ww dfu</code> updates firmware. Its steps work with any device that implements the <a href="../ww_dfu/"><code>ww_dfu</code></a> traits somewhere in
-its API, whatever the API and its version: <code>ww dfu</code> connects without checking the user API, and calls the trait through
-a <a href="../../nomicon/addressing_paths/">global trait path</a>, which the device resolves itself. A <code>ww</code> built today can still
+<p><code>ww dfu</code> updates firmware. Its subcommands work with any device that implements the <a href="../ww_dfu/"><code>ww_dfu</code></a> traits
+somewhere in its API, whatever the API and its version. <code>ww dfu</code> connects without checking the user API. It calls the
+trait through a <a href="../../nomicon/addressing_paths/">global trait path</a>, which the device resolves itself.</p>
+<p>A <code>ww</code> built today can still
 reboot a device whose firmware is years older. <a href="#ww-dfu-rp"><code>ww dfu rp</code></a> and <a href="#ww-dfu-stm32"><code>ww dfu stm32</code></a> flash a
 chip through its boot <abbr title="read-only memory">ROM</abbr>, with no WireWeaver on it.</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">dfu</span> <span class="nt">reboot</span> <span class="na">--serial</span> 4B333720
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nn">blinky_api</span><span class="p">@</span><span class="m">0.1.0</span> reboots into the updater
 </span></code></pre></div>
 <p>A device without <code>ww_dfu::BootControl</code>, or with an incompatible version of <code>ww_dfu</code>, answers that it does not implement
-the trait. When a <a href="../../advanced/hub_sharing/">ww hub</a> serves the device to other programs too, <code>reboot</code>, <code>flash</code>,
-<code>confirm</code> and <code>revert</code> take it whole while they run
-(<a href="../../advanced/hub_claims/#the-whole-device">exclusive access</a>): the calls and writes of other programs are refused
-with a message that names <code>ww dfu</code>, and the hub does not steer the clock of the device. <code>flash</code> keeps it across the
+the trait. A <a href="../../advanced/hub_sharing/">ww hub</a> may serve the device to other programs too. Then <code>reboot</code>, <code>flash</code>, <code>confirm</code>
+and <code>revert</code> take it whole while they run (<a href="../../advanced/hub_claims/#the-whole-device">exclusive access</a>). The
+<a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> refuses the calls and writes of other programs with a message that names <code>ww dfu</code>, and does not steer the
+clock of the device. <code>flash</code> keeps it across the
 reset of the device into the trial.</p>
 <p>An A/B device whose application takes updates itself has no updater of its own. <code>reboot --into updater</code> there goes to
 the boot <abbr title="read-only memory">ROM</abbr> of the chip (the <abbr title="read-only memory">ROM</abbr> <abbr title="device firmware update">DFU</abbr> of an STM32), and <code>ww dfu reboot</code> says so. On an RP2350 whose updater is the
@@ -14441,14 +14442,19 @@ come back. A single command that follows any device through its updater does not
 <h2 id="ww-dfu-flash"><code>ww dfu flash</code><a class="headerlink" href="#ww-dfu-flash" title="Permanent link">&para;</a></h2>
 <p><code>ww dfu flash</code> runs a whole update of a <a href="https://github.com/romixlab/chunky_mcu_updater">chunky</a> device: delta, trial
 and confirm. It runs <code>ww chunky flash</code> (the <code>chunky_ww_cli</code> of chunky_mcu_updater, part of <code>ww</code>) with the arguments
-after <code>flash</code> and your device selection, with the flags typed before <code>dfu</code> or after <code>flash</code> alike, so
-<code>ww dfu flash --help</code> prints the help of chunky. A <code>ww</code> built without it runs the <code>ww-chunky</code>
+after <code>flash</code> and your <a aria-describedby="vz-card-term-device-selection-657ec0" class="vz-ref vz-term" data-vz-card="vz-card-term-device-selection-657ec0" href="/glossary/#term-device-selection">device selection</a>. The flags may come before <code>dfu</code> or after <code>flash</code> alike.
+<code>ww dfu flash --help</code> therefore prints the help of chunky. A <code>ww</code> built without it runs the <code>ww-chunky</code>
 <a href="../../reference/cli/plugins/">plugin</a> from <code>PATH</code> instead, and says so when there is none.</p>
 <p>It updates a device whose application serves <code>ww_dfu</code> with the <code>chunky_ww</code> of chunky (scenario <code>2C-APP-STEP</code>), with the
-host library <code>chunky_ww_host</code>. It reads what the device holds (<code>Inventory::chunks</code>), plans a delta against it (chunks
-that the device has are copied on the device, and only the rest travels), sends the steps with as many in flight as the
-device takes and a progress bar, has the device verify and stage the image, reboots it into a trial, follows it by
-serial number and waits until the new firmware confirms itself, or the device reverts to the old image.</p>
+host library <code>chunky_ww_host</code>. The update goes in these steps:</p>
+<ol>
+<li>Read what the device holds (<code>Inventory::chunks</code>).</li>
+<li>Plan a delta against it: the device copies the <a aria-describedby="vz-card-term-image-chunk-721916" class="vz-ref vz-term" data-vz-card="vz-card-term-image-chunk-721916" href="/glossary/#term-image-chunk">image chunks</a> that it already has, and only the rest travels.</li>
+<li>Send the steps of the plan with as many in flight as the device takes, under a progress bar.</li>
+<li>Have the device verify and stage the image, and reboot it into a trial.</li>
+<li>Follow the device by serial number and wait until the new firmware confirms itself, or the device reverts to the
+   old image.</li>
+</ol>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">dfu</span> <span class="nt">flash</span> target/thumbv7em-none-eabihf/release/b135_fw <span class="na">-s</span> 0B135A01   <span class="c1"># abridged</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="ge">note</span> no --fw-version: sealed as <span class="m">66052</span> (<span class="m">1.2.4</span>), the running version + <span class="m">1</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>plan <span class="m">61</span> steps: <span class="m">124</span> chunks copied on the device, <span class="m">3</span> sent, <span class="m">1</span> kept, <span class="m">2</span> blocks erased
@@ -14456,10 +14462,14 @@ serial number and waits until the new firmware confirms itself, or the device re
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>back running <span class="m">66052</span> (<span class="m">1.2.4</span>), Trial
 </span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="gi">✔</span> <span class="m">66052</span> (<span class="m">1.2.4</span>) runs and confirmed itself, <span class="m">14.2</span>s in all
 </span></code></pre></div>
-<p>The file is an <abbr title="Executable and Linkable Format">ELF</abbr> (detected by its magic bytes; its load segments must lie in the <code>ACTIVE</code> slot of the device), an
-image that is already sealed for the device (as long as <code>ACTIVE</code>, with its descriptor), or a raw binary payload. An <abbr title="Executable and Linkable Format">ELF</abbr>
-or a binary is sealed for the device first, with its product id and seal scheme from <code>UpdateNode::node</code>. An image for
-another product or scheme is refused before anything is sent.</p>
+<p>The file is one of three kinds:</p>
+<ul>
+<li>an <abbr title="Executable and Linkable Format">ELF</abbr>, detected by its magic bytes, whose load segments lie in the <code>ACTIVE</code> slot of the device;</li>
+<li>an image already sealed for the device, as long as <code>ACTIVE</code>, with its descriptor;</li>
+<li>a raw binary payload.</li>
+</ul>
+<p>The command first seals an <abbr title="Executable and Linkable Format">ELF</abbr> or a binary for the device, with its product id and seal scheme from
+<code>UpdateNode::node</code>. It refuses an image for another product or scheme before it sends anything.</p>
 <table>
 <thead>
 <tr>
@@ -14511,10 +14521,10 @@ another product or scheme is refused before anything is sent.</p>
 </tr>
 </tbody>
 </table>
-<p>Each <code>ERASE</code> step waits for the slowest erase of one block of the part (an STM32H7 sector of 128 KB takes up to 4 s,
-during which a single-bank part does not answer), and the reboot waits for the swap of the bootloader. When the device
-finds that the <code>DFU</code> slot changed under the plan (<code>Error::Custom(1)</code>, chunky's <code>CUSTOM_NOT_BLANK</code>), the host reads it
-again and plans again. A lost reply is resumed from <code>Stage::progress</code>.</p>
+<p>Each <code>ERASE</code> step waits for the slowest erase of one block of the part. An STM32H7 sector of 128 KiB takes up to 4 s,
+and a single-bank part does not answer meanwhile. The reboot waits for the swap of the bootloader. When the device finds
+that the <code>DFU</code> slot changed under the plan (<code>Error::Custom(1)</code>, chunky's <code>CUSTOM_NOT_BLANK</code>), the host reads it again
+and plans again. After a lost reply, the host resumes from <code>Stage::progress</code>.</p>
 <h2 id="ww-dfu-rp"><code>ww dfu rp</code><a class="headerlink" href="#ww-dfu-rp" title="Permanent link">&para;</a></h2>
 <p>The <code>rp</code> commands talk to the boot ROMs of the RP2040 and RP2350 in BOOTSEL mode over PICOBOOT. The device needs no
 WireWeaver, and the host needs neither picotool nor libusb. Use them to flash an RP2350 whose application rebooted
@@ -14528,10 +14538,11 @@ the new firmware.</p>
 </span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>ww<span class="w"> </span>dfu<span class="w"> </span>rp<span class="w"> </span>flash<span class="w"> </span>app.elf<span class="w"> </span>-s<span class="w"> </span>E661<span class="w"> </span>--follow<span class="w">          </span><span class="c1"># a running device: rebooted into BOOTSEL, reworks checked, written</span>
 </span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>ww<span class="w"> </span>dfu<span class="w"> </span>rp<span class="w"> </span>reboot<span class="w"> </span>-s<span class="w"> </span>E661<span class="w"> </span><span class="o">[</span>--bootsel<span class="o">]</span><span class="w">             </span><span class="c1"># reboot (RP2350), into BOOTSEL again with --bootsel</span>
 </span></code></pre></div>
-<p>The file of <code>flash</code> is a UF2 (by its extension), an <abbr title="Executable and Linkable Format">ELF</abbr> (by its magic bytes, whatever the extension, so
-<code>target/.../release/app</code> works straight from <code>cargo build</code> without <code>objcopy</code> or <code>elf2uf2</code>), or otherwise a raw binary
-written at <code>--addr</code>. An <abbr title="Executable and Linkable Format">ELF</abbr> is taken by the physical (flash) address of its <code>PT_LOAD</code> segments. A segment that is not in
-flash, as in an image for RAM only, is an error. <code>--serial</code> selects the device as for other commands; part of it is
+<p>The file of <code>flash</code> is a <abbr title="USB Flashing Format">UF2</abbr> (by its extension), an <abbr title="Executable and Linkable Format">ELF</abbr> (by its magic bytes, whatever the extension), or otherwise a
+raw binary written at <code>--addr</code>. So <code>target/.../release/app</code> works straight from <code>cargo build</code>, without <code>objcopy</code> or
+<code>elf2uf2</code>. The command writes an <abbr title="Executable and Linkable Format">ELF</abbr> at the physical (flash) address of its <code>PT_LOAD</code> segments. A segment that is not in
+flash, as in an image for RAM only, is an error.</p>
+<p><code>--serial</code> selects the device as for other commands. Part of it is
 enough when only one device matches, while <code>--wait</code> and <code>--follow</code> need the full one.
 <a href="../../advanced/follow_reboot/">Following a reboot</a> explains the steps.</p>
 <div class="language-text highlight"><span class="filename">ww dfu rp --help</span><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>RP2040 / RP2350 boot ROM in BOOTSEL mode: list, flash over PICOBOOT, reboot
@@ -14678,25 +14689,24 @@ enough when only one device matches, while <code>--wait</code> and <code>--follo
 </span><span id="__span-12-18"><a id="__codelineno-12-18" name="__codelineno-12-18" href="#__codelineno-12-18"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
 <h2 id="checking-the-boards-reworks">Checking the board's reworks<a class="headerlink" href="#checking-the-boards-reworks" title="Permanent link">&para;</a></h2>
-<p>A firmware never runs a board with a rework that it does not know: it refuses to boot, blinks an error code and goes
+<p>A firmware never runs a board with a rework that it does not know. It refuses to boot, blinks an error code and goes
 back to the <abbr title="read-only memory">ROM</abbr> bootloader (<a href="../ww_board_info/#the-rework-guard">the rework guard</a>, STD-101). <code>ww dfu rp flash</code> and
 <code>ww dfu stm32 flash</code> therefore check before they write, with the chip in its <abbr title="read-only memory">ROM</abbr> bootloader:</p>
 <ol>
 <li>Given the serial of a running WireWeaver device (part of it is enough), they reboot it into the boot <abbr title="read-only memory">ROM</abbr>
-   (<code>ww_dfu::BootControl::reboot(Updater)</code>) and wait for it (<code>--wait</code>, 10 s by default). A device that is already there
-   is checked as it is.</li>
-<li>They read the reworks that the new image knows from the image itself (its rework table), where its board record is,
-   and its build id.</li>
-<li>They read the board through the <abbr title="read-only memory">ROM</abbr>: the table of the image in flash (the name of the board), then the bench record
-   and the allowance from the settings store (a PICOBOOT read on the RP2350, a <abbr title="device firmware update">DFU</abbr> upload on an STM32).</li>
-<li>They compare. When the image lacks an applied rework, they show the list and ask. Only if you agree (or
-   <code>--allow-unknown-reworks</code> names exactly those numbers) is the allowance stored for the build id of the new image,
-   through the <abbr title="read-only memory">ROM</abbr>. Otherwise a stored allowance is cleared.</li>
+   (<code>ww_dfu::BootControl::reboot(Updater)</code>). They wait for it (<code>--wait</code>, 10 s by default). They check a device that is
+   already there as it is.</li>
+<li>From the new image, they read its rework table, the place of its board record and its <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a>.</li>
+<li>They read the board through the <abbr title="read-only memory">ROM</abbr>. First comes the table of the image in flash, with the name of the board. Then
+   come the bench record and the allowance from the settings store. That is a PICOBOOT read on the RP2350 and a <abbr title="device firmware update">DFU</abbr> upload on an STM32.</li>
+<li>They compare. When the image lacks an applied rework, they show the list and ask. They store an allowance
+   for the build id of the new image only if you agree, or if <code>--allow-unknown-reworks</code> names exactly those numbers.
+   They write it through the <abbr title="read-only memory">ROM</abbr>. Otherwise they clear a stored allowance.</li>
 <li>They write the image.</li>
 </ol>
-<p>The device checks the guard again at its own next boot. If the new image still lacks a rework that the board has
-applied, for example because an allowance did not cover it, <code>--follow</code> sees the device blink the error code and land
-back in the <abbr title="read-only memory">ROM</abbr> within about 12 s instead of coming up as WireWeaver, and says so. <a href="../../reference/cli/info/"><code>ww info</code></a>
+<p>The device checks the guard again at its own next boot. The new image may still lack a rework that the board has
+applied, for example because an allowance did not cover it. Then <code>--follow</code> sees the device blink the error code and
+land back in the <abbr title="read-only memory">ROM</abbr> within about 12 s, and says so. <a href="../../reference/cli/info/"><code>ww info</code></a>
 and <a href="../cli_board/#ww-board-rework-allow-disallow"><code>ww board rework allow</code></a> fix it from there.</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">dfu</span> <span class="nt">rp</span> <span class="nt">flash</span> target/thumbv8m.main-none-eabihf/release/app <span class="na">-s</span> E661 <span class="na">--follow</span>
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>image <span class="m">182304</span> bytes in <span class="m">1</span> segment(s) from <span class="mh">0x10000000</span>
@@ -14708,14 +14718,15 @@ and <a href="../cli_board/#ww-board-rework-allow-disallow"><code>ww board rework
 </span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>allow rework(s) <span class="m">9</span> for this image and write it? [y/N] y
 </span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a><span class="gi">✔</span> rework(s) <span class="m">9</span> allowed for image <span class="mh">5e5e5e5e5e5e5e5e</span>
 </span></code></pre></div>
-<p>The titles of the reworks come from the running firmware when the flash starts from one; a board that is already in the
-<abbr title="read-only memory">ROM</abbr> shows the numbers. The check also warns about an image for another board, an image without a rework table (built
-before the guard: it would run the board as built, ignoring its reworks) and a table that it cannot read; <code>--yes</code> writes
-those without asking. Without a terminal, every question is refused, so a script passes <code>--allow-unknown-reworks</code> or
-<code>--yes</code>. When neither image names exactly one board, <code>--board</code> names it.</p>
-<p>An STM32 with readout protection does not let the bootloader read its flash, so the board cannot be checked, and the
-image is written only with <code>--yes</code>. It still refuses to boot on a rework that it does not know. A device whose updater
-is its own (not A/B) is refused: it updates with <a href="#ww-dfu-flash"><code>ww dfu flash</code></a>.</p>
+<p>The titles of the reworks come from the running firmware when the flash starts from one. A board that is already in the
+<abbr title="read-only memory">ROM</abbr> shows the numbers.</p>
+<p>The check also warns about an image for another board and about a table that it cannot read. It
+warns about an image without a rework table too: built before the guard, it would run the board as built and ignore its
+reworks. <code>--yes</code> writes those without asking. Without a terminal, the command answers no to every question, so a script
+passes <code>--allow-unknown-reworks</code> or <code>--yes</code>. When neither image names exactly one board, <code>--board</code> names it.</p>
+<p>An STM32 with readout protection does not let the bootloader read its flash. The command cannot check the board then,
+and writes the image only with <code>--yes</code>. The image still refuses to boot on a rework that it does not know. The command
+refuses a device whose updater is its own (not A/B): it updates with <a href="#ww-dfu-flash"><code>ww dfu flash</code></a>.</p>
 <h2 id="ww-dfu-stm32"><code>ww dfu stm32</code><a class="headerlink" href="#ww-dfu-stm32" title="Permanent link">&para;</a></h2>
 <p>The <code>stm32</code> commands talk to the STM32 system bootloader in <abbr title="device firmware update">DFU</abbr> mode (the <abbr title="read-only memory">ROM</abbr> <abbr title="device firmware update">DFU</abbr> with the DfuSe extension,
 <code>0483:df11</code>) through <code>stm32_dfu_host</code>. The device needs no WireWeaver, and the host needs no dfu-util. Use them to flash
@@ -14908,6 +14919,7 @@ the reboot.</p>
 </span><span id="__span-20-24"><a id="__codelineno-20-24" name="__codelineno-20-24" href="#__codelineno-20-24"></a>--config, --no-config
 </span><span id="__span-20-25"><a id="__codelineno-20-25" name="__codelineno-20-25" href="#__codelineno-20-25"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-device-selection-657ec0" role="tooltip"><strong>device selection</strong>: The settings that name the device <code>ww</code> connects to, from its flags, the environment and a project's <code>ww.toml</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-image-chunk-721916" role="tooltip"><strong>image chunk</strong>: The fixed-size unit of a firmware image that one plan step of an update plan reads or writes.</div><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div></div>
 
 
 
@@ -15000,7 +15012,7 @@ the reboot.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

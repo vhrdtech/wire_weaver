@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12433,7 +12433,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14379,13 +14379,13 @@
 <p>A device may leave a definition out of its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data when the host can be expected to have it. The host
 must still know it is the same definition. A signature is what tells it.</p>
 <h2 id="two-signatures">Two signatures<a class="headerlink" href="#two-signatures" title="Permanent link">&para;</a></h2>
-<p><code>ww_self::signature</code> computes two signatures for a trait or a type. Each is a truncated <abbr title="Secure Hash Algorithm">SHA</abbr>-256 of 8 bytes,
-<code>SIGNATURE_LEN</code>, of a canonical bundle that holds just that definition and everything it refers to, in line, with
-indices renumbered in the order of first use. Neither depends on where the definition sat in the original bundle
+<p><code>ww_self::signature</code> computes two signatures for a trait or a type. Each is a <abbr title="Secure Hash Algorithm">SHA</abbr>-256 truncated to 8 bytes,
+<code>SIGNATURE_LEN</code>, of a canonical bundle. That bundle holds just the definition and everything it refers to, in line,
+with indices renumbered in the order of first use. Neither depends on where the definition sat in the original bundle
 or what was beside it.</p>
 <ul>
-<li>The <strong>shape signature</strong> leaves every doc comment out. It is the definition's identity: its names, fields and wire
-  shape. Devices, hosts, snapshots and the evolution checker match definitions by it, so fixing a doc comment changes
+<li>The <strong><a aria-describedby="vz-card-term-shape-signature-d1bbbe" class="vz-ref vz-term" data-vz-card="vz-card-term-shape-signature-d1bbbe" href="/glossary/#term-shape-signature">shape signature</a></strong> leaves every doc comment out. It is the definition's identity: its names, fields and wire
+  shape. Devices, hosts, snapshots and the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> match definitions by it, so fixing a doc comment changes
   no identity.</li>
 <li>The <strong>signature with docs</strong> covers the same bundle with its docs. Under one shape, it differs exactly when some doc
   comment differs.</li>
@@ -14393,8 +14393,8 @@ or what was beside it.</p>
 <p><code>trait_signatures</code> and <code>type_signatures</code> return both, as <code>Signatures { shape, with_docs }</code>. They take a <code>Resolve</code>
 callback to look up skipped definitions on the way, for example from a crate's published <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>.</p>
 <h2 id="what-a-skipped-definition-stores">What a skipped definition stores<a class="headerlink" href="#what-a-skipped-definition-stores" title="Permanent link">&para;</a></h2>
-<p>A skipped location stores a reference, <code>Signatures::reference</code>: the shape signature followed by the signature with
-docs, 16 bytes, in snapshots and in introspection data with docs. In introspection data without docs it is the shape
+<p>A skipped location stores a reference, <code>Signatures::reference</code>: the <a aria-describedby="vz-card-term-shape-signature-d1bbbe" class="vz-ref vz-term" data-vz-card="vz-card-term-shape-signature-d1bbbe" href="/glossary/#term-shape-signature">shape signature</a> followed by the signature with
+docs, 16 bytes, in <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a> and in <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data with docs. In introspection data without docs it is the shape
 signature alone, 8 bytes, since <code>drop_docs</code> removes the docs.</p>
 <p><code>Signatures::matches</code> says how a reference relates to a definition:</p>
 <table>
@@ -14424,21 +14424,21 @@ signature alone, 8 bytes, since <code>drop_docs</code> removes the docs.</p>
 </tbody>
 </table>
 <p>An 8-byte reference that equals the signature with docs is <code>Exact</code>: it was saved before the shape signature existed.
-The conformance corpus seals the signatures of a few definitions, as <a href="../../serdes/conformance/#a-signature-case">a signature case</a>
+The <a aria-describedby="vz-card-term-conformance-corpus-318cc8" class="vz-ref vz-term" data-vz-card="vz-card-term-conformance-corpus-318cc8" href="/glossary/#term-conformance-corpus">conformance corpus</a> seals the signatures of a few definitions, as <a href="../../serdes/conformance/#a-signature-case">a signature case</a>
 shows.</p>
 <h2 id="putting-definitions-back">Putting definitions back<a class="headerlink" href="#putting-definitions-back" title="Permanent link">&para;</a></h2>
-<p><code>ww_self::inline::inline_skipped</code> resolves each skipped location, checks that the definition it found has the shape
-the reference names, and replaces the location in place, appending whatever the restored definition itself refers
-to. Anything not found, or found with another shape, comes back as a <code>NotInlined</code>, with its kind, crate, name and
-the reason, and is never substituted silently.</p>
-<p>A definition found with the same shape and other docs is put back and listed in <code>Inlined::docs_differ</code>. A client
+<p><code>ww_self::inline::inline_skipped</code> resolves each skipped location and checks that the definition it found has the
+shape the reference names. It then replaces the location in place and appends whatever the restored definition
+refers to. Anything not found, or found with another shape, comes back as a <code>NotInlined</code> with its kind, crate, name
+and the reason. The function never substitutes it silently.</p>
+<p>A definition found with the same shape and other docs is put back and listed in <code>Inlined::docs_differ</code>. A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>
 may say that the device's documentation differs from the host's. It is never an error.</p>
 <h2 id="when-a-signature-has-no-match">When a signature has no match<a class="headerlink" href="#when-a-signature-has-no-match" title="Permanent link">&para;</a></h2>
-<p>A shape signature describes the definition a device was built with. A crate version that is not published yet
+<p>A <a aria-describedby="vz-card-term-shape-signature-d1bbbe" class="vz-ref vz-term" data-vz-card="vz-card-term-shape-signature-d1bbbe" href="/glossary/#term-shape-signature">shape signature</a> describes the definition a device was built with. A crate version that is not published yet
 changes under the same version number, and so does a signature when the <code>ww_self</code> model gains a field. A device
-built from another revision than the host then sends a signature the host's snapshot doesn't have. The next page
+built from another revision than the host then sends a signature the host's <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> doesn't have. The next page
 shows how that case is handled: <a href="../model_cache/">the definition cache</a>.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-shape-signature-d1bbbe" role="tooltip"><strong>shape signature</strong>: A truncated SHA-256 of a definition without its doc comments: the identity by which snapshots, devices and the checker match a type or trait of another crate.</div><div class="vz-card vz-card-term" id="vz-card-term-conformance-corpus-318cc8" role="tooltip"><strong>conformance corpus</strong>: The set of wire-format cases with their exact bytes that every implementation (the derive, the dynamic client, Python and C) must reproduce.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div></div>
 
 
 
@@ -14531,7 +14531,7 @@ shows how that case is handled: <a href="../model_cache/">the definition cache</
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

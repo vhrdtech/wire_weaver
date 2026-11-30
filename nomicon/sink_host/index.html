@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12420,7 +12420,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14318,7 +14318,7 @@
 
 
 <h1 id="a-credit-sink-on-the-host">A credit sink on the host<a class="headerlink" href="#a-credit-sink-on-the-host" title="Permanent link">&para;</a></h1>
-<p><code>Sink&lt;T&gt;</code> of a credit sink works like any other: <code>send()</code> opens a session if needed and waits for credit.</p>
+<p><code>Sink&lt;T&gt;</code> of a <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a> works like any other: <code>send()</code> opens a session if needed and waits for credit.</p>
 <h2 id="sending">Sending<a class="headerlink" href="#sending" title="Permanent link">&para;</a></h2>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">for</span><span class="w"> </span><span class="n">chunk</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">bytes</span><span class="p">.</span><span class="nf">chunks</span><span class="p">(</span><span class="mi">100</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">plan</span><span class="p">.</span><span class="nf">send_bytes</span><span class="p">(</span><span class="n">chunk</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span><span class="w"> </span><span class="c1">// waits for credit when the device&#39;s buffer is full</span>
@@ -14364,7 +14364,7 @@
 </tbody>
 </table>
 <h2 id="tuning">Tuning<a class="headerlink" href="#tuning" title="Permanent link">&para;</a></h2>
-<p><code>set_credit_config(CreditConfig { query_interval, stall_timeout })</code> tunes the sink to the link:</p>
+<p><code>set_credit_config(CreditConfig { query_interval, stall_timeout })</code> tunes the <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> to the link:</p>
 <ul>
 <li><code>query_interval</code>, 1 s by default, longer than the link's round trip.</li>
 <li><code>stall_timeout</code>, 30 s by default, longer than the device's worst stall: a flash sector erase takes 1 to 2 s. With no
@@ -14376,6 +14376,7 @@ with <code>StreamError::SinkSessionLost { device_at, acked }</code>: what was se
 what to do, a <abbr title="device firmware update">DFU</abbr> plan starts over, and the next value opens a new session.</p>
 <p>A link that went down without <code>keep_streams</code> fails the call with <code>UnexpectedEvent(Disconnected)</code> and ends the session
 on the host. To go on after a reconnect or a restart, see <a href="../sink_resume/">Resuming a transfer</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div></div>
 
 
 
@@ -14468,7 +14469,7 @@ on the host. To go on after a reconnect or a restart, see <a href="../sink_resum
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -4422,6 +4422,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7096,7 +7107,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12457,7 +12468,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14201,6 +14212,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14364,22 +14386,22 @@
 
 
 <h1 id="traits-in-depth">Traits in depth<a class="headerlink" href="#traits-in-depth" title="Permanent link">&para;</a></h1>
-<p><a href="../../basic/channels/">Channels</a> groups the thermometer's inputs into a sub-trait served as an array. This page
-covers the rest: traits from other crates, traits a firmware leaves out, attributes for evolution, and the trait
-rustdoc shows.</p>
-<p>A trait is a block of an API: a set of methods, properties, streams and nested traits. The API root itself is one
-(<code>#[ww_api_root]</code>), and <code>ww_impl!(name: Trait)</code> puts another trait into it, once or as an array. A trait can come
-from the same file, to group related items, or from another crate, to reuse an API many devices share, such as a
-<abbr title="general-purpose input and output">GPIO</abbr> bank or a firmware updater from the <a href="../../std_library/overview/">standard library</a>.</p>
+<p><a href="../../basic/channels/">Channels</a> groups the thermometer's inputs into a <a aria-describedby="vz-card-term-sub-trait-25862b" class="vz-ref vz-term" data-vz-card="vz-card-term-sub-trait-25862b" href="/glossary/#term-sub-trait">sub-trait</a> served as an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>. This page
+covers the rest. It shows traits from other crates, traits a firmware leaves out, attributes for evolution, and the
+trait that rustdoc shows.</p>
+<p>A trait is a block of an API: a set of <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and nested traits. The API root itself is one
+(<code>#[ww_api_root]</code>), and <code>ww_impl!(name: Trait)</code> puts another trait into it, once or as an array. A trait from the
+same file groups related items. A trait from another crate reuses an API that many devices share. Examples are a <abbr title="general-purpose input and output">GPIO</abbr>
+bank and a firmware updater from the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> (<a href="../../std_library/overview/">overview</a>).</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">MyDevice</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">motor</span><span class="p">:</span><span class="w"> </span><span class="nc">MotorControl</span><span class="p">);</span><span class="w">   </span><span class="c1">// a trait from this crate</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">gpio</span><span class="p">[]:</span><span class="w"> </span><span class="n">ww_gpio</span><span class="p">::</span><span class="nc">Bank</span><span class="p">);</span><span class="w"> </span><span class="c1">// an array of a trait from another crate</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>WireWeaver traits are written in Rust syntax but not implemented like Rust traits: <code>ww_codegen!</code> reads the trait
-from its source file and generates the server's dispatch and the client's functions. What <code>#[ww_trait]</code> leaves in
-place is a Rust trait of the same name that only describes the API, so that <code>cargo doc</code> and docs.rs show it, see
+<p>You write WireWeaver traits in Rust syntax, but you don't implement them like Rust traits. <code>ww_codegen!</code> reads the
+trait from its source file and generates the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>'s dispatch and the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s functions. <code>#[ww_trait]</code> leaves
+a Rust trait of the same name in place. It only describes the API, so that <code>cargo doc</code> and docs.rs show it, see
 <a href="#in-rustdoc">In rustdoc</a> below.</p>
 <h2 id="grouping-items">Grouping items<a class="headerlink" href="#grouping-items" title="Permanent link">&para;</a></h2>
 <p>A trait defined in the same file as the API root groups related items:</p>
@@ -14405,9 +14427,10 @@ place is a Rust trait of the same name that only describes the API, so that <cod
 </span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_brightness</span><span class="p">(</span><span class="n">value</span><span class="p">:</span><span class="w"> </span><span class="kt">f32</span><span class="p">);</span>
 </span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>On the server, handlers of nested items carry the trait item's name as a prefix (<code>motor_control_turn_on</code>), and the
-generated client reaches them through it (<code>device.motor_control().turn_on()</code>). On the wire, each level adds one
-index to an item's path (<a href="../../nomicon/addressing_paths/">Resources addressing</a>), so there are 4 paths here:</p>
+<p>On the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>, <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> of nested items carry the trait item's name as a prefix (<code>motor_control_turn_on</code>). The
+generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> reaches them through it (<code>device.motor_control().turn_on()</code>). On the wire, each level adds one
+index to an item's <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> path (<a href="../../nomicon/addressing_paths/">Resources addressing</a>), so there are 4 paths
+here:</p>
 <ol>
 <li>[0, 0] - <code>turn_on</code></li>
 <li>[0, 1] - <code>turn_off</code></li>
@@ -14417,10 +14440,10 @@ index to an item's path (<a href="../../nomicon/addressing_paths/">Resources add
 <p>When every byte counts, keep the tree shallow and put the most used items first: indices <code>0..=7</code> take 4 bits on the
 wire.</p>
 <h2 id="optional-trait-attachments">Optional trait attachments<a class="headerlink" href="#optional-trait-attachments" title="Permanent link">&para;</a></h2>
-<p>A <code>ww_impl!</code> marked <code>#[optional]</code> (or <code>#[optional(group)]</code>) is a block some builds of a firmware leave out, e.g. one
-behind a Cargo feature. A server leaves it out with <code>ww_codegen!(.., omit = ["diag"])</code> or
-<code>omit_if(not(feature = "pin-diag")) = ["diag"]</code>: no handlers to write for it, and clients see in the device's
-introspection data that it is left out instead of getting <code>Unimplemented</code> from every item. See
+<p>A <code>ww_impl!</code> marked <code>#[optional]</code> (or <code>#[optional(group)]</code>) is a block that some builds of a firmware leave out, such
+as one behind a Cargo feature. A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> leaves it out with <code>ww_codegen!(.., omit = ["diag"])</code> or
+<code>omit_if(not(feature = "pin-diag")) = ["diag"]</code>. You then write no <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> for it. <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">Clients</a> see in the
+device's <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data that it is left out, instead of getting <code>Unimplemented</code> from every item. See
 <a href="../optional_items/#optional-traits">Optional items</a>.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Board</span><span class="w"> </span><span class="p">{</span>
@@ -14428,12 +14451,11 @@ introspection data that it is left out instead of getting <code>Unimplemented</c
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">diag</span><span class="p">:</span><span class="w"> </span><span class="n">ww_pin_diag</span><span class="p">::</span><span class="nc">PinDiag</span><span class="p">);</span>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>TODO: splitting into multiple files</p>
 <h2 id="reusing-traits-from-other-crates">Reusing traits from other crates<a class="headerlink" href="#reusing-traits-from-other-crates" title="Permanent link">&para;</a></h2>
-<p>A trait published in a crate is defined once and implemented by many devices: <abbr title="general-purpose input and output">GPIO</abbr> banks, <abbr title="Inter-Integrated Circuit bus">I2C</abbr>, <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, firmware
-updates, logs, counters, board and firmware info, memory access, <abbr title="Controller Area Network">CAN</abbr> bus and more are in the
-<a href="../../std_library/overview/">standard library</a>. A device API puts such a trait in with <code>ww_impl!</code> and the trait's
-path; the crate providing it (<code>ww_gpio</code> here) is a normal Cargo dependency of the API crate, see ww_stdlib's
+<p>A trait published in a crate is defined once, and many devices implement it. The <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> holds such
+traits: <abbr title="general-purpose input and output">GPIO</abbr> banks, <abbr title="Inter-Integrated Circuit bus">I2C</abbr>, <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, firmware updates, logs, counters, board info, memory access, <abbr title="Controller Area Network">CAN</abbr> and more
+(<a href="../../std_library/overview/">overview</a>). A device API puts such a trait in with <code>ww_impl!</code> and the trait's
+path. The crate that provides it (<code>ww_gpio</code> here) is a normal Cargo dependency of the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>, as in ww_stdlib's
 <code>examples/all_gpio_api</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">AllGpioApi</span><span class="w"> </span><span class="p">{</span>
@@ -14442,27 +14464,32 @@ path; the crate providing it (<code>ww_gpio</code> here) is a normal Cargo depen
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The dependency can be a path, git or crates.io one (<code>ww_gpio = { git = ".." }</code>, <code>ww_gpio = "0.2"</code>). The macros
-read the trait's source where Cargo put it: a path dependency in place, a git or crates.io one at the exact version
-the <code>Cargo.lock</code> of the crate being built pins, in Cargo's own copy under <code>CARGO_HOME</code> (<code>git/checkouts/</code>,
-<code>registry/src/</code>). Cargo fetches them before it compiles anything, so this just works in a build; a tool reading an
-API crate that was never built (<code>ww api ...</code>) asks for <code>cargo fetch</code> first. Inside an API crate that Cargo fetched
-itself (one your project depends on, or a docs.rs build) only its publisher's <code>Cargo.lock</code> is at hand, so its
-crates.io dependencies are read at the newest matching version Cargo has. A tool or test run in a workspace (<code>ww api
-check</code>, the evolution checker) that reads a crate where Cargo put it for that workspace follows the workspace's
-<code>Cargo.lock</code>, not the one in the crate's checkout.</p>
-<p>Host code written for <code>ww_gpio::Bank</code> then works with any device that has a bank somewhere in its API, whatever the
-device, the path or the transport: see <a href="../../nomicon/attachments/">Trait attachments</a>. A host can also call a trait by
-its crate's name and version instead of its path, on a device whose API it doesn't know, for example to reboot any
-device into its updater: see <a href="../../nomicon/addressing_global_full/">global trait addressing</a>.</p>
+read the trait's source where Cargo put it:</p>
+<ul>
+<li>A path dependency is read in place.</li>
+<li>A git or crates.io dependency is read in Cargo's own copy under <code>CARGO_HOME</code> (<code>git/checkouts/</code>, <code>registry/src/</code>).
+  The macros take the exact version that the built crate's <code>Cargo.lock</code> pins.</li>
+</ul>
+<p>Cargo fetches the dependencies before it compiles anything, so a build needs no extra step. A tool that reads an API
+crate that was never built (<code>ww api ...</code>) asks for <code>cargo fetch</code> first.</p>
+<p>An API crate that Cargo fetched itself has only its publisher's <code>Cargo.lock</code> at hand. One your project depends on is
+such a crate, and so is a docs.rs build. Its crates.io
+dependencies are then read at the newest matching version Cargo has. A tool or test run in a workspace follows the
+workspace's <code>Cargo.lock</code>, not the one in the crate's checkout. <code>ww api check</code> and the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> are such
+tools.</p>
+<p>Host code written for <code>ww_gpio::Bank</code> then works with any device that has a bank somewhere in its API. The device,
+the path and the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> don't matter: see <a href="../../nomicon/attachments/">Trait attachments</a>. A host can also call a trait
+by its crate's name and version instead of its path, on a device whose API it doesn't know. It can, for example,
+reboot any device into its updater: see <a href="../../nomicon/addressing_global_full/">global trait addressing</a>.</p>
 <h2 id="resource-attributes-for-evolution">Resource attributes for evolution<a class="headerlink" href="#resource-attributes-for-evolution" title="Permanent link">&para;</a></h2>
-<p>Two attributes on a resource tell the evolution checker and clients where it comes from:</p>
+<p>Two attributes on a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> tell the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> and <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> where it comes from:</p>
 <ul>
 <li><code>#[since = "w2.4"]</code> names the wire revision that added it. A host refuses to call it on a device of an older
   revision, before sending anything (<a href="../../evolution/versions/#since-what-an-older-device-has"><code>#[since]</code></a>).</li>
-<li><code>#[moved_from(w2.1, Thermo::self_test)]</code> names the place it had on an earlier line, as <code>Trait::resource</code>, when it
-  moved across a line break: into a sub-level, another trait, or under another name. The checker verifies that it is
-  the same resource and reports a move instead of a removal and an addition. A resource that moved over several
-  breaks keeps one attribute per earlier line.</li>
+<li><code>#[moved_from(w2.1, Thermo::self_test)]</code> names the place it had on an earlier line, as <code>Trait::resource</code>. It marks
+  a resource that moved across a line break: into a sub-level, another trait, or under another name. The checker
+  verifies that it is the same resource, and reports a move instead of a removal and an addition. A resource that
+  moved over several breaks keeps one attribute per earlier line.</li>
 </ul>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Health</span><span class="w"> </span><span class="p">{</span>
@@ -14479,9 +14506,10 @@ device into its updater: see <a href="../../nomicon/addressing_global_full/">glo
 <p>Within a line a resource can't move, as its position is its id. <a href="../../evolution/rules_api/#moving-a-resource-across-a-line-break">Moving a resource to another
 place</a> has the rules.</p>
 <h2 id="in-rustdoc">In rustdoc<a class="headerlink" href="#in-rustdoc" title="Permanent link">&para;</a></h2>
-<p><code>#[ww_trait]</code> and <code>#[ww_api_root]</code> turn the trait into a Rust trait of the same name and visibility, with every
-resource and its doc comment, so an API crate's documentation on docs.rs or from <code>cargo doc</code> shows the whole API.
-Methods keep their signature, the other resources become functions returning a marker from <code>ww_api::api_doc</code>:</p>
+<p><code>#[ww_trait]</code> and <code>#[ww_api_root]</code> turn the trait into a Rust trait of the same name and visibility. It holds every
+resource and its doc comment, so an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>'s documentation on docs.rs or from <code>cargo doc</code> shows the whole API.
+<a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">Methods</a> keep their signature. The other <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> become functions that return a marker type from
+<code>ww_api::api_doc</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Uart</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">rx</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Stream</span><span class="o">&lt;</span><span class="nc">RxChunk</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span><span class="w">               </span><span class="c1">// stream!(rx: RxChunk&lt;&#39;i&gt;);</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">tx</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Sink</span><span class="o">&lt;</span><span class="p">[</span><span class="kt">u8</span><span class="p">]</span><span class="o">&gt;</span><span class="p">;</span><span class="w">                            </span><span class="c1">// sink!(tx: [u8]);</span>
@@ -14494,14 +14522,18 @@ Methods keep their signature, the other resources become functions returning a m
 </span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">pull</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Property</span><span class="o">&lt;</span><span class="nc">Pull</span><span class="p">,</span><span class="w"> </span><span class="nc">Error</span><span class="o">&gt;</span><span class="p">;</span><span class="w">               </span><span class="c1">// property!(rw pull: Pull, Error);</span>
 </span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Access mode, array index, flow control, <code>#[since]</code> and <code>#[moved_from]</code> are added as the last paragraph of each
-resource's docs.
-<code>reserved!</code> doesn't show up. The trait is never implemented, handlers are generated by <code>ww_codegen!</code>
-(see <a href="../methods/#server-side">server side</a>), but it can be linked from docs (<code>[Uart]</code>, <code>[Uart::rx]</code>).</p>
-<p>Because it is a real trait, the compiler checks it in the API crate: every type must be valid Rust (<code>RefVec&lt;'i,
-&amp;'i str&gt;</code>, not <code>RefVec&lt;'i, str&gt;</code>, lifetimes written out), and a trait used from another crate through <code>ww_impl!</code> must
+<p>The macro adds the access mode, <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> index, flow control, <code>#[since]</code> and <code>#[moved_from]</code> as the last paragraph of
+each resource's docs. <code>reserved!</code> doesn't show up. Nothing implements the trait, since <code>ww_codegen!</code> generates the
+<a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> (see <a href="../methods/#server-side">server side</a>). Docs can still link to it (<code>[Uart]</code>, <code>[Uart::rx]</code>).</p>
+<p>Because it is a real trait, the compiler checks it in the API crate. Every type must be valid Rust, with lifetimes
+written out: <code>RefVec&lt;'i, &amp;'i str&gt;</code>, not <code>RefVec&lt;'i, str&gt;</code>. A trait used from another crate through <code>ww_impl!</code> must
 be <code>pub</code>.</p>
-<p>More: <a href="../../nomicon/attachments/">Trait attachments</a>, host code for a reusable trait on any device.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../arrays/">Arrays</a>, the next page, serves a trait or a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> once per index.</li>
+<li><a href="../../nomicon/attachments/">Trait attachments</a> shows host code for a reusable trait on any device.</li>
+</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-sub-trait-25862b" role="tooltip"><strong>sub-trait</strong>: An API trait put inside another with <code>ww_impl!</code>, once or as an array, to group the items of one part of a device.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div></div>
 
 
 
@@ -14594,7 +14626,7 @@ be <code>pub</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

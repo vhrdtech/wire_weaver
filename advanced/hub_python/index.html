@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12479,7 +12479,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14410,17 +14410,17 @@
 
 
 <h1 id="python-and-notebooks">Python and notebooks<a class="headerlink" href="#python-and-notebooks" title="Permanent link">&para;</a></h1>
-<p>The <code>wire_weaver</code> Python package carries the hub client and the hub itself, so a Python script shares a device the
-same way a Rust program does, with no separate <code>ww</code> install. This chapter connects to the shared bench from Python,
-reads a bus another program holds, and lists the claims through the hub's own API. It builds on
+<p>The <code>wire_weaver</code> Python package carries the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> and the hub itself. A Python script thus shares a
+device the same way a Rust program does, with no separate <code>ww</code> install. This chapter connects to the shared bench from
+Python, reads a bus another program holds, and lists the <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claims</a> through the hub's own API. It builds on
 <a href="../hub_reaching/">Reaching devices through the hub</a>.</p>
 <h2 id="connecting-by-key">Connecting by key<a class="headerlink" href="#connecting-by-key" title="Permanent link">&para;</a></h2>
-<p><code>connect()</code> takes <code>hub_device</code>, a <a aria-describedby="vz-card-term-device-key-8fb874" class="vz-ref vz-term" data-vz-card="vz-card-term-device-key-8fb874" href="/glossary/#term-device-key">device key</a> straight through the hub, in addition to the usual filters. The
-monitor in <a aria-describedby="vz-card-file-examples-shared-bench-py-monitor-py-7e1e05" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-shared-bench-py-monitor-py-7e1e05" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/shared_bench_py/monitor.py"><code>examples/shared_bench_py/monitor.py</code></a> connects to the bench with the key that <code>shared_bench_sim</code>
+<p><code>connect()</code> takes <code>hub_device</code>, a <a aria-describedby="vz-card-term-device-key-8fb874" class="vz-ref vz-term" data-vz-card="vz-card-term-device-key-8fb874" href="/glossary/#term-device-key">device key</a> straight through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>, in addition to the usual filters. The
+monitor in <a aria-describedby="vz-card-file-examples-shared-bench-py-monitor-py-7e1e05" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-shared-bench-py-monitor-py-7e1e05" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/shared_bench_py/monitor.py"><code>examples/shared_bench_py/monitor.py</code></a> connects to the bench with the device key that <code>shared_bench_sim</code>
 printed:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">dev</span> <span class="o">=</span> <span class="n">ww</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">hub_device</span><span class="o">=</span><span class="n">key</span><span class="p">)</span>
 </span></code></pre></div>
-<p>A plain <code>connect(vid_pid=...)</code> follows <code>WW_HUB</code> and <code>WW_HUB_OPENS</code> as a Rust client does
+<p>A plain <code>connect(vid_pid=...)</code> follows <code>WW_HUB</code> and <code>WW_HUB_OPENS</code> as a Rust <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> does
 (<a href="../hub_reaching/#when-connect-goes-through-the-hub">When <code>connect()</code> goes through the hub</a>). Reads work as on a
 device connected directly. A quantity's <code>.value</code> is its bare number:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">bus</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">bus</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -14428,9 +14428,9 @@ device connected directly. A quantity's <code>.value</code> is its bare number:<
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;bus 0 frames sent:&quot;</span><span class="p">,</span> <span class="n">bus</span><span class="o">.</span><span class="n">sent</span><span class="p">()</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
 </span></code></pre></div>
 <h2 id="a-refused-call">A refused call<a class="headerlink" href="#a-refused-call" title="Permanent link">&para;</a></h2>
-<p>While the sweep holds its <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> on bus 0, the hub refuses the monitor's send there. Python raises a <code>RemoteError</code>
-whose <code>.common</code> holds the common error, here <code>InUse</code> with the holder's name. Bus 1 is not claimed, so a send there
-goes through:</p>
+<p>While the sweep holds its <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> on bus 0, the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> refuses the monitor's send there. Python raises a
+<code>RemoteError</code> whose <code>.common</code> holds the <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a>, here <code>InUse</code> with the holder's name. Bus 1 is not claimed, so
+a send there goes through:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">try</span><span class="p">:</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="n">bus</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="mh">0x100</span><span class="p">)</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">except</span> <span class="n">ww</span><span class="o">.</span><span class="n">RemoteError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
@@ -14438,15 +14438,16 @@ goes through:</p>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;bus 1 frames sent:&quot;</span><span class="p">,</span> <span class="n">dev</span><span class="o">.</span><span class="n">bus</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="mh">0x100</span><span class="p">)</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
 </span></code></pre></div>
 <h2 id="the-hubs-own-api">The hub's own API<a class="headerlink" href="#the-hubs-own-api" title="Permanent link">&para;</a></h2>
-<p><code>wire_weaver.hub()</code> is a client of the hub's API, <code>ww_hub_api</code>, through the dynamic client. It starts a hub when none
-runs. It needs no API crate on disk, since the hub answers an introspection request as any device does:</p>
+<p><code>wire_weaver.hub()</code> is a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> of the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>'s API, <code>ww_hub_api</code>, through the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>. It starts a
+hub when none runs. It needs no <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> on disk, since the hub answers an <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> as any
+device does:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">hub</span> <span class="o">=</span> <span class="n">ww</span><span class="o">.</span><span class="n">hub</span><span class="p">()</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">for</span> <span class="n">claim</span> <span class="ow">in</span> <span class="n">hub</span><span class="o">.</span><span class="n">claims</span><span class="o">.</span><span class="n">claims</span><span class="p">(</span><span class="n">key</span><span class="p">):</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;claim on </span><span class="si">{</span><span class="n">claim</span><span class="p">[</span><span class="s1">&#39;label&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">claim</span><span class="p">[</span><span class="s1">&#39;purpose&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2"> by </span><span class="si">{</span><span class="n">claim</span><span class="p">[</span><span class="s1">&#39;holder&#39;</span><span class="p">][</span><span class="s1">&#39;program&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 </span></code></pre></div>
 <p><code>hub().info</code>, <code>hub().registry.devices()</code> and <code>hub().registry.clients()</code> read the rest of the API, and
-<code>for e in hub().registry.events: ...</code> follows its events, since a stream of the hub's API is a stream like any
-device's. With the sweep holding bus 0, the monitor prints:</p>
+<code>for e in hub().registry.events: ...</code> follows the registry's changes, since a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> of the hub's API is a
+stream like any device's. With the sweep holding bus 0, the monitor prints:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="gp">$ </span><span class="nf">python</span><span class="w"> </span>monitor.py<span class="w"> </span>KEY
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="go">bus 0 bitrate: 500 kbit/s</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="go">bus 0 frames sent: 0</span>
@@ -14456,31 +14457,32 @@ device's. With the sweep holding bus 0, the monitor prints:</p>
 </span></code></pre></div>
 <p>The holder is <code>sweep</code> here: the test that writes this output runs the sweep as a thread of a program of that name.</p>
 <h2 id="who-starts-the-hub">Who starts the hub<a class="headerlink" href="#who-starts-the-hub" title="Permanent link">&para;</a></h2>
-<p><code>python -m wire_weaver.hub</code> serves the hub. The package registers it as a hub a client may start when it is imported,
-so <code>ensure_running</code> finds it as it finds a Rust program that calls <code>ww_hub::main_if_hub()</code>. Among all the hubs it
-finds, <code>ww</code> on <code>PATH</code> included, it starts the newest. Run by hand without <code>WW_HUB_SERVE</code>, <code>python -m wire_weaver.hub</code>
-refuses and says so: it is meant to be started by the client library. <code>ww hub serve</code> is the command for a hub in the
-foreground.</p>
+<p><code>python -m wire_weaver.hub</code> serves the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>. When imported, the package registers it as a hub a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> may
+start. <code>ensure_running</code> then finds it as it finds a Rust program that calls <code>ww_hub::main_if_hub()</code>. Among all the
+hubs it finds, <code>ww</code> on <code>PATH</code> included, it starts the newest.</p>
+<p>Run by hand without <code>WW_HUB_SERVE</code>, <code>python -m wire_weaver.hub</code> refuses and says so: it is meant to be started by the
+client library. <code>ww hub serve</code> is the command for a hub in the foreground.</p>
 <h2 id="notebooks">Notebooks<a class="headerlink" href="#notebooks" title="Permanent link">&para;</a></h2>
-<p>Notebooks gain the most from the hub. Two things make that so:</p>
+<p>Notebooks gain the most from the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>. Two things make that so:</p>
 <ul>
-<li><code>connect()</code> sets the client meta's kind to <code>Notebook</code>, which lets a program that holds the device directly
-  <a href="../hub_handover/#polite-handover">hand it to the hub</a> when the notebook asks for it.</li>
+<li><code>connect()</code> sets the kind in the <a aria-describedby="vz-card-term-client-meta-0b6b3f" class="vz-ref vz-term" data-vz-card="vz-card-term-client-meta-0b6b3f" href="/glossary/#term-client-meta">client meta</a> to <code>Notebook</code>. A program that holds the device directly then
+  <a href="../hub_handover/#polite-handover">hands it to the hub</a> when the notebook asks for it.</li>
 <li>A kernel restart is one Python process exiting and another taking its place. The new process reconnects through the
-  hub in the time of a local socket round trip, not a USB enumeration, and the device keeps its state.</li>
+  hub in the time of a <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a> round trip, not a USB enumeration. The device keeps its state.</li>
 </ul>
 <p>Two notebooks, or a notebook and the <code>ww</code> command line tool, share a board the same way.</p>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
-<p>A claim belongs to one client instance, the instance id of a <a href="../hub_captures/#who-connects-client-meta">client meta</a>.
-In Python, <code>hub()</code> and <code>connect()</code> each make a client meta of their own, so a claim taken through <code>hub()</code> doesn't
-cover the same script's device connection. Until they can share one, a Python script can read and list claims, but a
-claim it takes refuses its own calls too.</p>
+<p>A <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> belongs to one <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> instance: the instance id of a <a aria-describedby="vz-card-term-client-meta-0b6b3f" class="vz-ref vz-term" data-vz-card="vz-card-term-client-meta-0b6b3f" href="/glossary/#term-client-meta">client meta</a>
+(<a href="../hub_captures/#who-connects-client-meta">Who connects</a>). In Python, <code>hub()</code> and <code>connect()</code> each make a client meta
+of their own. A claim taken through <code>hub()</code> thus doesn't cover the same script's device <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>. Until they
+can share one, a Python script can read and list claims, but a claim it takes refuses its own calls too.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../hub_claims/">Claims</a>: what the sweep's claim refuses and what it leaves open.</li>
+<li><a href="../hub_tunnels/">Device tunnels</a>: what the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> does with a notebook's <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> to a device.</li>
+<li><a href="../hub_claims/">Claims</a>: what the sweep's <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> refuses and what it leaves open.</li>
 <li><a href="../hub_handover/">Handover</a>: what happens to a notebook's connection when the hub restarts.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-shared-bench-py-monitor-py-7e1e05" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/shared_bench_py/monitor.py">examples/shared_bench_py/monitor.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;A monitor of the shared bench from Python, through the ww hub: reads bus 0 while another program holds it, sends</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-shared-bench-py-monitor-py-7e1e05" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/shared_bench_py/monitor.py">examples/shared_bench_py/monitor.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;A monitor of the shared bench from Python, through the ww hub: reads bus 0 while another program holds it, sends</span>
 <span class="sd">on bus 1, and lists the claims on the device.</span>
 
 <span class="sd">Run the simulated fixture first (`cargo run -p shared_bench --example shared_bench_sim`), then</span>
@@ -14496,7 +14498,7 @@ claim it takes refuses its own calls too.</p>
     <span class="c1"># --8&lt;-- [start:connect]</span>
     <span class="n">dev</span> <span class="o">=</span> <span class="n">ww</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">hub_device</span><span class="o">=</span><span class="n">key</span><span class="p">)</span>
     <span class="c1"># --8&lt;-- [end:connect]</span>
-</code></pre></div></div><div class="vz-card-more">24 more lines in the source</div><div class="vz-card-where">examples/shared_bench_py/monitor.py:1-40</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/shared_bench_py/monitor.py">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div></div>
+</code></pre></div></div><div class="vz-card-more">24 more lines in the source</div><div class="vz-card-where">examples/shared_bench_py/monitor.py:1-40</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/shared_bench_py/monitor.py">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-client-meta-0b6b3f" role="tooltip"><strong>client meta</strong>: What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div></div>
 
 
 
@@ -14589,7 +14591,7 @@ claim it takes refuses its own calls too.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

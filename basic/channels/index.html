@@ -7116,7 +7116,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12465,7 +12465,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14353,16 +14353,17 @@
 
 
 <h1 id="channels">Channels<a class="headerlink" href="#channels" title="Permanent link">&para;</a></h1>
-<p>The thermometer has up to four temperature inputs, and each has the same two things: a switch that says whether the
-sampler reads it, and the last sample taken on it. Writing <code>enabled_1</code> to <code>enabled_4</code> into the root trait would work
-for one board, but a board with two inputs or eight would need another API. WireWeaver instead groups the items of
-one input into a trait of their own, and serves that trait as an array whose length the device decides. This
-chapter shows the thermometer's channels and its status LED, both such groups, from the API to Rust and Python.</p>
-<p>Start the simulated device in a terminal of its own, and leave it running while you read:</p>
+<p>The thermometer has up to four temperature inputs, and each has the same two things. One is a switch that says
+whether the sampler reads it, and the other is the last sample taken on it. Writing <code>enabled_1</code> to <code>enabled_4</code> into
+the root trait would work for one board, but a board with two inputs or eight would need another API. WireWeaver
+instead groups the items of one input into a trait of their own. It serves that trait as an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> whose length
+the device decides.</p>
+<p>This chapter shows the thermometer's channels and its status LED, both such groups, from the API to Rust and Python.</p>
+<p>Start the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> in a terminal of its own, and leave it running while you read:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>thermometer<span class="w"> </span>--example<span class="w"> </span>thermometer_sim
 </span></code></pre></div>
 <h2 id="a-trait-for-one-input">A trait for one input<a class="headerlink" href="#a-trait-for-one-input" title="Permanent link">&para;</a></h2>
-<p>A <a aria-describedby="vz-card-term-sub-trait-25862b" class="vz-ref vz-term" data-vz-card="vz-card-term-sub-trait-25862b" href="/glossary/#term-sub-trait">sub-trait</a> is an API trait that another trait puts inside itself. The thermometer's <code>Channel</code> holds what one
+<p>A <a aria-describedby="vz-card-term-sub-trait-25862b" class="vz-ref vz-term" data-vz-card="vz-card-term-sub-trait-25862b" href="/glossary/#term-sub-trait">sub-trait</a> is an <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a> that another trait puts inside itself. The thermometer's <code>Channel</code> holds what one
 input has:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// One temperature input.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[ww_trait]</span>
@@ -14381,9 +14382,9 @@ once with <code>ww_impl!(indication: Indication)</code>, without <code>[]</code>
 <p>The API doesn't say how long the array is. The device answers that at run time, so the same API serves a board with
 four inputs and one with two.</p>
 <h2 id="the-api-as-a-tree">The API as a tree<a class="headerlink" href="#the-api-as-a-tree" title="Permanent link">&para;</a></h2>
-<p>Sub-traits make the API a tree. The figure draws the thermometer's tree from the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data the simulated
-device sends. Next to each item is its index chain: the numbers a request carries to reach the item. An item's number
-is its place in its trait, counted from 0. An element of an array adds its index.</p>
+<p><a aria-describedby="vz-card-term-sub-trait-25862b" class="vz-ref vz-term" data-vz-card="vz-card-term-sub-trait-25862b" href="/glossary/#term-sub-trait">Sub-traits</a> make the API a tree. The figure draws the thermometer's tree from the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data the
+<a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> sends. Next to each item is its index chain: the numbers a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> carries to reach the item. An item's number
+is its place in its trait, counted from 0. An element of an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> adds its index.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 640 414" width="640" height="414" role="img" aria-label="The thermometer's API as a tree: every item with the index chain a request to it carries. The array channel holds one Channel per input; the first is shown in full." xmlns="http://www.w3.org/2000/svg">
 <text x="20.0" y="24.0" text-anchor="start" class="strong">Item</text>
@@ -14439,7 +14440,7 @@ item 0 of <code>Channel</code>, <code>enabled</code>. Array indices on the wire 
 printed 3 on the board, and its samples say <code>input 3</code>.</p>
 <p><code>ww introspect</code> shows the same tree as text, as in <a href="../units/#from-the-command-line">Numbers that know their unit</a>.</p>
 <h2 id="serving-the-channels">Serving the channels<a class="headerlink" href="#serving-the-channels" title="Permanent link">&para;</a></h2>
-<p>The device says which indices exist with one <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> per array, <code>valid_indices_root_channel</code>. The thermometer has
+<p>The device says which indices exist with one <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> per <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>, <code>valid_indices_root_channel</code>. The thermometer has
 as many channels as its board has inputs:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">valid_indices_root_channel</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">ValidIndices</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="nc">ValidIndices</span><span class="p">::</span><span class="nf">range_u32</span><span class="p">(</span><span class="mi">0</span><span class="o">..</span><span class="kt">u32</span><span class="p">::</span><span class="nf">from</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">board</span><span class="p">.</span><span class="nf">inputs</span><span class="p">().</span><span class="nf">get</span><span class="p">()))</span>
@@ -14451,9 +14452,9 @@ as many channels as its board has inputs:</p>
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="nc">Input</span><span class="p">::</span><span class="nf">try_new</span><span class="p">(</span><span class="n">index</span><span class="p">.</span><span class="nf">checked_add</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">?</span><span class="p">).</span><span class="nf">ok</span><span class="p">()</span>
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A request for another index never reaches a handler: the generated code answers it with the error <code>BadIndex</code>. <code>input</code>
+<p>A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> for another index never reaches a handler: the generated code answers it with the error <code>BadIndex</code>. <code>input</code>
 turns a valid index into the board's input number, which counts from 1.</p>
-<p>The handlers of a sub-trait's items are named after the path to them: <code>set_channel_enabled</code>, <code>get_channel_enabled</code>
+<p>The handlers of a <a aria-describedby="vz-card-term-sub-trait-25862b" class="vz-ref vz-term" data-vz-card="vz-card-term-sub-trait-25862b" href="/glossary/#term-sub-trait">sub-trait</a>'s items are named after the path to them: <code>set_channel_enabled</code>, <code>get_channel_enabled</code>
 and <code>channel_last</code>. An item inside an array gets one more argument, <code>index_chain</code>, with the indices on the way to
 it:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_channel_enabled</span><span class="p">(</span>
@@ -14497,9 +14498,9 @@ index outside the board's inputs gets the error <code>NO_SUCH_INPUT</code>, a <c
 LED's handlers, <code>set_indication_mode</code> and <code>get_indication_mode</code>, have no <code>index_chain</code>, because <code>indication</code> is not an
 array.</p>
 <h2 id="from-rust">From Rust<a class="headerlink" href="#from-rust" title="Permanent link">&para;</a></h2>
-<p>The generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> reaches a sub-trait through a function named after it. <code>channel(index)</code> returns the client
+<p>The generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> reaches a <a aria-describedby="vz-card-term-sub-trait-25862b" class="vz-ref vz-term" data-vz-card="vz-card-term-sub-trait-25862b" href="/glossary/#term-sub-trait">sub-trait</a> through a function named after it. <code>channel(index)</code> returns the client
 of one channel, with <code>read_enabled()</code>, <code>write_enabled(value)</code> and <code>last()</code>. <code>channel_valid_indices()</code> asks the device
-which indices exist. The program <a aria-describedby="vz-card-file-examples-thermometer-examples-channels-rs-7cac0b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-examples-channels-rs-7cac0b" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer/examples/channels.rs"><code>examples/thermometer/examples/channels.rs</code></a> lists every channel:</p>
+which indices exist. The program <a aria-describedby="vz-card-file-examples-thermometer-examples-channels-rs-7cac0b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-examples-channels-rs-7cac0b" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer/examples/channels.rs"><code>examples/thermometer/examples/channels.rs</code></a> lists every channel:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// the device says which indices exist</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">valid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">channel_valid_indices</span><span class="p">().</span><span class="nf">read</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">for</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">valid</span><span class="p">.</span><span class="nf">iter</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
@@ -14523,7 +14524,7 @@ which indices exist. The program <a aria-describedby="vz-card-file-examples-ther
 </span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;channel[4]: {e}&quot;</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
 </span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A sub-trait that is not an array is reached the same way, without an index:</p>
+<p>A sub-trait that is not an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> is reached the same way, without an index:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">indication</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">indication</span><span class="p">();</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">indication</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="p">.</span><span class="nf">write_mode</span><span class="p">(</span><span class="nc">IndicationMode</span><span class="p">::</span><span class="nc">OnlyEssential</span><span class="p">)</span>
@@ -14535,7 +14536,7 @@ which indices exist. The program <a aria-describedby="vz-card-file-examples-ther
 </span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">    </span><span class="n">indication</span><span class="p">.</span><span class="nf">read_mode</span><span class="p">().</span><span class="nf">read</span><span class="p">().</span><span class="k">await</span><span class="o">?</span>
 </span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="p">)</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p>Run it in a second terminal, while the simulated device runs in the first:</p>
+<p>Run it in a second terminal, while the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> runs in the first:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>thermometer<span class="w"> </span>--example<span class="w"> </span>thermometer_channels
 </span></code></pre></div>
 <p>It prints:</p>
@@ -14549,10 +14550,10 @@ which indices exist. The program <a aria-describedby="vz-card-file-examples-ther
 </span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>indication: OnlyEssential
 </span></code></pre></div>
 <p>The four inputs read 0.25 °C apart, as the simulated board places them. <code>channel[4]</code> fails with <code>BadIndex</code>, and its
-handler never runs. A disabled channel still answers <code>last()</code>, but the sampler skips its input: the continuous samples
+<a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> never runs. A disabled channel still answers <code>last()</code>, but the sampler skips its input: the continuous samples
 in <a href="../streams/">Streams and sinks</a> come from the enabled inputs only.</p>
 <h2 id="from-python">From Python<a class="headerlink" href="#from-python" title="Permanent link">&para;</a></h2>
-<p>The Python module builds the same tree at run time. An array is indexed with <code>[]</code>, and <code>valid_indices()</code> lists its
+<p>The Python module builds the same tree at run time. An <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> is indexed with <code>[]</code>, and <code>valid_indices()</code> lists its
 indices:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;valid indices:&quot;</span><span class="p">,</span> <span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="o">.</span><span class="n">valid_indices</span><span class="p">())</span>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="o">.</span><span class="n">valid_indices</span><span class="p">():</span>
@@ -14561,11 +14562,11 @@ indices:</p>
 </span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">enabled</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
 </span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;channel[1]: enabled&quot;</span><span class="p">,</span> <span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">enabled</span><span class="o">.</span><span class="n">read</span><span class="p">())</span>
 </span></code></pre></div>
-<p>A sub-trait without <code>[]</code> is an attribute like any other item:</p>
+<p>A <a aria-describedby="vz-card-term-sub-trait-25862b" class="vz-ref vz-term" data-vz-card="vz-card-term-sub-trait-25862b" href="/glossary/#term-sub-trait">sub-trait</a> without <code>[]</code> is an attribute like any other item:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">dev</span><span class="o">.</span><span class="n">indication</span><span class="o">.</span><span class="n">mode</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="s2">&quot;OnlyEssential&quot;</span><span class="p">)</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;indication:&quot;</span><span class="p">,</span> <span class="n">dev</span><span class="o">.</span><span class="n">indication</span><span class="o">.</span><span class="n">mode</span><span class="o">.</span><span class="n">read</span><span class="p">())</span>
 </span></code></pre></div>
-<p>The whole script is <a aria-describedby="vz-card-file-examples-thermometer-py-channels-py-48f675" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-py-channels-py-48f675" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer_py/channels.py"><code>examples/thermometer_py/channels.py</code></a>. With the simulated device running, it prints:</p>
+<p>The whole script is <a aria-describedby="vz-card-file-examples-thermometer-py-channels-py-48f675" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-py-channels-py-48f675" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer_py/channels.py"><code>examples/thermometer_py/channels.py</code></a>. With the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> running, it prints:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>$ python channels.py
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>valid indices: [0, 1, 2, 3]
 </span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>channel[0]: input 1 enabled True
@@ -14579,12 +14580,12 @@ indices:</p>
 <ul>
 <li><a href="../errors/">Errors</a> starts the next device, a bench supply, and returns errors of the API's own and the common
   ones.</li>
-<li><a href="../../api/traits/">Traits in depth</a> covers sub-traits from other crates, sub-traits a firmware leaves out, and how
+<li><a href="../../api/traits/">Traits in depth</a> covers <a aria-describedby="vz-card-term-sub-trait-25862b" class="vz-ref vz-term" data-vz-card="vz-card-term-sub-trait-25862b" href="/glossary/#term-sub-trait">sub-traits</a> from other crates, sub-traits a firmware leaves out, and how
   a trait shows up in rustdoc.</li>
-<li><a href="../../api/arrays/">Arrays</a> covers arrays of properties and streams, and arrays addressed by a key instead of an
+<li><a href="../../api/arrays/">Arrays</a> covers <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">arrays</a> of <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> and <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>, and arrays addressed by a <a aria-describedby="vz-card-term-key-a70504" class="vz-ref vz-term" data-vz-card="vz-card-term-key-a70504" href="/glossary/#term-key">key</a> instead of an
   index.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-sub-trait-25862b" role="tooltip"><strong>sub-trait</strong>: An API trait put inside another with <code>ww_impl!</code>, once or as an array, to group the items of one part of a device.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-examples-channels-rs-7cac0b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer/examples/channels.rs">examples/thermometer/examples/channels.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The thermometer&#39;s inputs as an array of channels: which exist, each one&#39;s last sample, turning one off, and a</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-sub-trait-25862b" role="tooltip"><strong>sub-trait</strong>: An API trait put inside another with <code>ww_impl!</code>, once or as an array, to group the items of one part of a device.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-examples-channels-rs-7cac0b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer/examples/channels.rs">examples/thermometer/examples/channels.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The thermometer&#39;s inputs as an array of channels: which exist, each one&#39;s last sample, turning one off, and a</span>
 <span class="sd">//! channel the board doesn&#39;t have; then the status LED, a single sub-trait.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p thermometer --example thermometer_channels` against `thermometer_sim` on this PC, or</span>
@@ -14600,7 +14601,7 @@ indices:</p>
 <span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">env</span><span class="p">::</span><span class="n">args</span><span class="p">()</span>
 <span class="w">        </span><span class="p">.</span><span class="n">nth</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-</code></pre></div></div><div class="vz-card-more">51 more lines in the source</div><div class="vz-card-where">examples/thermometer/examples/channels.rs:1-67</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer/examples/channels.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-py-channels-py-48f675" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer_py/channels.py">examples/thermometer_py/channels.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;The thermometer&#39;s inputs as an array of channels from Python, and its status LED.</span>
+</code></pre></div></div><div class="vz-card-more">51 more lines in the source</div><div class="vz-card-where">examples/thermometer/examples/channels.rs:1-67</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer/examples/channels.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-py-channels-py-48f675" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer_py/channels.py">examples/thermometer_py/channels.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;The thermometer&#39;s inputs as an array of channels from Python, and its status LED.</span>
 
 <span class="sd">Run the simulated device first (`cargo run -p thermometer --example thermometer_sim`), then</span>
 <span class="sd">`python channels.py`, or `python channels.py ws://ADDRESS:PORT/ww` for another address.</span>
@@ -14616,7 +14617,7 @@ indices:</p>
 
     <span class="c1"># --8&lt;-- [start:channels]</span>
     <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;valid indices:&quot;</span><span class="p">,</span> <span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="o">.</span><span class="n">valid_indices</span><span class="p">())</span>
-</code></pre></div></div><div class="vz-card-more">17 more lines in the source</div><div class="vz-card-where">examples/thermometer_py/channels.py:1-33</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/thermometer_py/channels.py">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">17 more lines in the source</div><div class="vz-card-where">examples/thermometer_py/channels.py:1-33</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/thermometer_py/channels.py">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-key-a70504" role="tooltip"><strong>key</strong>: A value that identifies an element of a keyed array whatever index the device gave it, such as a flow's protocol and endpoints.</div></div>
 
 
 
@@ -14709,7 +14710,7 @@ indices:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

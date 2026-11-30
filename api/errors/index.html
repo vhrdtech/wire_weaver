@@ -4661,6 +4661,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -7146,7 +7157,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12507,7 +12518,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14301,6 +14312,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14464,13 +14486,18 @@
 
 
 <h1 id="errors-in-depth">Errors in depth<a class="headerlink" href="#errors-in-depth" title="Permanent link">&para;</a></h1>
-<p><a href="../../basic/errors/">Errors</a> declares an API's own error enum, returns it and a common error from a handler, and
+<p><a href="../../basic/errors/">Errors</a> declares an API's own error enum, returns it and a <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a> from a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>, and
 handles both on the host. <a href="../../std_library/ww_error/">Common errors</a> lists the errors every device shares. This page
-covers the rest: the list of errors each item returns, error crates and retries on the host, <code>Unsupported</code> against
-<code>Unimplemented</code>, where on the device a framework error came from, errors from devices of other versions, and items a
-device leaves out.</p>
+covers the rest:</p>
+<ul>
+<li>the list of errors each item returns;</li>
+<li>error crates and retries on the host;</li>
+<li><code>Unsupported</code> against <code>Unimplemented</code>;</li>
+<li>where on the device a framework error came from;</li>
+<li>errors from devices of other versions, and items a device leaves out.</li>
+</ul>
 <h2 id="declaring-errors-in-an-api">Declaring errors in an API<a class="headerlink" href="#declaring-errors-in-an-api" title="Permanent link">&para;</a></h2>
-<p>A method that can fail returns <code>Result&lt;T, E&gt;</code>, where <code>E</code> is the error enum of its crate. The bench supply's <code>set_output</code> returns an <code>OutputError</code>:</p>
+<p>A <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> that can fail returns <code>Result&lt;T, E&gt;</code>, where <code>E</code> is the error enum of its crate. The bench supply's <code>set_output</code> returns an <code>OutputError</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Why [Channel::set_output] refused to turn the output on.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[derive_shrink_wrap(</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">    borrowed,</span>
@@ -14487,34 +14514,37 @@ device leaves out.</p>
 </span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The <code>display</code> directive writes the messages from each variant's doc line, and <code>{would_draw}</code> inserts the field. A trait lists the variants a method can return with <code>#[errors(NoVoltageSet, OverCurrent)]</code> above it, see <a href="#which-errors-a-method-returns">Which errors a method returns</a>.</p>
-<p>Use <strong>one error enum per crate</strong> (or per group of traits, when a crate's traits really fail for unrelated reasons).
-The same type is used on the wire, in the device's handlers and in the client, so device code can share helpers and
-<code>?</code> them anywhere, and a driver crate converts it into its own error with a single <code>#[from]</code>. <code>api_error!</code> lets a
-handler <code>?</code> the enum into <code>wire_weaver::Error&lt;'_, E&gt;</code>, the type every handler of a <code>Result</code> method returns (see
-<a href="#common-errors">Common errors</a>). A method that can only fail with common errors needs no <code>Result</code> at all.</p>
+<p>Use <strong>one error enum per crate</strong>, or one per group of traits when a crate's traits fail for unrelated reasons. The
+wire, the device's <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> and the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> all use the same type. Device code can then share helpers and <code>?</code>
+them anywhere, and a driver crate converts it into its own error with a single <code>#[from]</code>. <code>api_error!</code> lets a handler
+<code>?</code> the enum into <code>wire_weaver::Error&lt;'_, E&gt;</code>, the type every handler of a <code>Result</code> method returns (see
+<a href="#common-errors">Common errors</a>). A method that can only fail with <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> needs no <code>Result</code> at all.</p>
 <h3 id="which-errors-a-method-returns">Which errors a method returns<a class="headerlink" href="#which-errors-a-method-returns" title="Permanent link">&para;</a></h3>
-<p><code>#[errors(..)]</code> lists the errors a method can actually return: the variants of its error enum, and the common
-errors as one <code>CommonError(InUse, Refused)</code> entry; <code>CommonError</code> alone means any common error. The list is checked
-when the trait is parsed, so an unknown or repeated name is a compile error on that name.</p>
+<p><code>#[errors(..)]</code> lists the errors a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> can actually return: the variants of its error enum, and the
+<a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> as one <code>CommonError(InUse, Refused)</code> entry. <code>CommonError</code> alone means any common error. The macro
+checks the list when it parses the trait, so an unknown or repeated name is a compile error on that name.</p>
 <p>The list doesn't change the type or the wire; it goes into the API model, and from there:</p>
 <ul>
-<li>into the docs, as an <code># Errors</code> section with each variant's doc line, both in the generated client and on the
+<li>into the docs, as an <code># Errors</code> section with each variant's doc line, both in the generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> and on the
   trait's rustdoc;</li>
-<li>into introspection, so <code>ww api tree</code> and Python's <code>help()</code> show it;</li>
-<li>into the evolution checker: a changed list is reported as a compatible change;</li>
-<li>into a check on the client: when a device returns a variant outside the method's list, the generated and the
-  dynamic client log a <code>tracing</code> warning, so a device that doesn't keep its contract is noticed early.
-  <code>wire_weaver_client::set_strict_error_lists(true)</code> makes it a panic instead; the test harness
+<li>into <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>, so <code>ww api tree</code> and Python's <code>help()</code> show it;</li>
+<li>into the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a>, which reports a changed list as a compatible change;</li>
+<li>into a check on the client. A device may return a variant outside the method's list. The generated and the
+  <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> then log a <code>tracing</code> warning, so a device that breaks its contract shows up early.
+  <code>wire_weaver_client::set_strict_error_lists(true)</code> makes it a panic instead, and the test harness
   (<code>tests_common</code>) turns that on.</li>
 </ul>
 <p>A method without <code>#[errors]</code> may return any variant of its error enum and any common error. A list without a
 <code>CommonError</code> entry says nothing about common errors.</p>
-<p>Stream functions and properties take the same list, with the same outputs, also when they have no error type of
-their own (then only common errors can be listed). On a stream function (<code>#[stream(..)] fn</code>, API-31) it is about
-the <code>Err</code> of its <code>Result</code> and the common errors the open answers with; the client checks the open's result. Above a
-<code>property!</code> with an error type (<code>property!(rw mode: Mode, ModeError)</code>) it is about that type: a property has one
-error type for reading and writing, so one list covers both. The generated client checks writes (its reads return
-the error as raw bytes), the dynamic client reads and writes.</p>
+<p><a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">Stream</a> functions and <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> take the same list, with the same outputs. They take it also when they have no
+error type of their own, and then the list names only common errors.</p>
+<ul>
+<li>On a <a aria-describedby="vz-card-term-stream-function-8098e7" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-function-8098e7" href="/glossary/#term-stream-function">stream function</a> (<code>#[stream(..)] fn</code>, API-31), the list covers the <code>Err</code> of its <code>Result</code> and the common errors
+  the open answers with. The client checks the open's result.</li>
+<li>Above a <code>property!</code> with an error type (<code>property!(rw mode: Mode, ModeError)</code>), the list covers that type. A
+  property has one error type for reading and writing, so one list covers both. The generated client checks writes,
+  since its reads return the error as raw bytes. The dynamic client checks reads and writes.</li>
+</ul>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">I2cMonitor</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="cp">#[errors(CommonError(InUse, Unsupported))]</span>
@@ -14533,18 +14563,18 @@ and real examples from <code>ww_stdlib</code>.</p>
 variant's first doc line, as <a href="../../basic/errors/#declaring-the-apis-own-errors">Errors</a> shows. Use
 <code>#[display("...")]</code> on a variant when its message should differ from its doc.</p>
 <h2 id="common-errors">Common errors<a class="headerlink" href="#common-errors" title="Permanent link">&para;</a></h2>
-<p>The common errors are <code>ww_error::CommonError</code> (also in <code>ww_api::prelude</code>): <a href="../../std_library/ww_error/">Common errors</a>
-lists them, and <a href="../../std_library/ww_error_in_an_api/">Common errors in an API</a> returns them from handlers and reads
+<p>The <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> are <code>ww_error::CommonError</code>, also in <code>ww_api::prelude</code>. <a href="../../std_library/ww_error/">Common errors</a>
+lists them. <a href="../../std_library/ww_error_in_an_api/">Common errors in an API</a> returns them from <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> and reads
 them on the host. Every item can return them, whether or not it has an error type of its own.</p>
-<p>On the wire a common error is an error event of the protocol (<code>ww_client_server::ErrorKind::Common</code>, STD-16) at the
-item's handler site, the same for a method, a property, a stream function, and for the hub refusing a claimed
-resource. <code>wire_weaver::Error&lt;E&gt;</code> is protocol-neutral: another dispatcher sends <code>Common</code> as its own protocol's common
-error. Python's <code>RemoteError.common</code> holds the variant and its fields (<code>.value</code> is <code>None</code> then), and <code>ww</code> prints its
-text.</p>
+<p>On the wire a common error is an error <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> of the protocol (<code>ww_client_server::ErrorKind::Common</code>, STD-16) at the
+item's handler site. It is the same for a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> and a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> function, and for the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>
+refusing a claimed <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a>. <code>wire_weaver::Error&lt;E&gt;</code> is protocol-neutral: another <a aria-describedby="vz-card-term-dispatcher-660001" class="vz-ref vz-term" data-vz-card="vz-card-term-dispatcher-660001" href="/glossary/#term-dispatcher">dispatcher</a> sends <code>Common</code> as
+its own protocol's common error. Python's <code>RemoteError.common</code> holds the variant and its fields (<code>.value</code> is <code>None</code>
+then), and <code>ww</code> prints its text.</p>
 <p>Keep a crate-specific variant when a caller should act on exactly that case: <code>Nack</code> for <abbr title="Inter-Integrated Circuit bus">I2C</abbr>, an <code>UnsupportedSpeed</code>
 that carries the supported range.</p>
 <h2 id="on-the-client-error-crates-and-retries">On the client: error crates and retries<a class="headerlink" href="#on-the-client-error-crates-and-retries" title="Permanent link">&para;</a></h2>
-<p>For a method returning <code>Result&lt;T, E&gt;</code>, <code>call()</code>, <code>blocking_call()</code> and promises return <code>Result&lt;T, CallError&lt;E&gt;&gt;</code>,
+<p>For a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> returning <code>Result&lt;T, E&gt;</code>, <code>call()</code>, <code>blocking_call()</code> and promises return <code>Result&lt;T, CallError&lt;E&gt;&gt;</code>,
 whose four variants <a href="../../basic/errors/#handling-errors-on-the-host">Errors</a> shows.</p>
 <p><code>CallError&lt;E&gt;</code> implements <code>std::error::Error</code> when <code>E</code> does, and its <code>Display</code> is the inner error's, so it fits
 <code>anyhow</code> and <code>thiserror</code> as is:</p>
@@ -14571,25 +14601,27 @@ whose four variants <a href="../../basic/errors/#handling-errors-on-the-host">Er
 </span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Methods without a <code>Result</code> return <code>Result&lt;T, wire_weaver_client::Error&gt;</code>; <code>is_unimplemented()</code> on it answers the same
-"can the device do this at all" question, <code>common()</code> gives the common error the device refused with. Python already
+<p>Methods without a <code>Result</code> return <code>Result&lt;T, wire_weaver_client::Error&gt;</code>. Its <code>is_unimplemented()</code> answers the same
+"can the device do this at all" question, and <code>common()</code> gives the <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a> the device refused with. Python
 flattens all of this: a call returns <code>T</code> or raises.</p>
 <h2 id="unsupported-is-not-unimplemented">Unsupported is not Unimplemented<a class="headerlink" href="#unsupported-is-not-unimplemented" title="Permanent link">&para;</a></h2>
 <p>Two answers look alike and mean different things:</p>
 <ul>
 <li><code>CommonError::Unsupported</code> comes from code that ran on the device: it knows the call, and this case isn't possible.</li>
-<li><code>Unimplemented</code> means there is no code for the item at all: the handler returned <code>RpcResult::Unimplemented</code>
-  (<code>GetResult</code> / <code>SetResult</code> for properties), or the item is an optional one the device left out.</li>
+<li><code>Unimplemented</code> means there is no code for the item at all. Either the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> returned
+  <code>RpcResult::Unimplemented</code> (<code>GetResult</code> / <code>SetResult</code> for <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>), or the device left the optional item
+  out.</li>
 </ul>
 <p><code>RpcResult</code>, <code>GetResult</code> and <code>SetResult</code> let a handler leave an implementation out without <code>todo!()</code>, or answer
 later (<code>Deferred</code>), and the framework reports it properly. <code>ww api scaffold</code> generates every handler answering
-<code>Unimplemented</code>, so a new device builds and answers sensibly before anything is written. On the client this is
+<code>Unimplemented</code>, so a new device builds and answers sensibly before you write anything. On the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> this is
 <code>CallError::Unimplemented</code>, never confused with an error of the device.</p>
 <h2 id="where-on-the-device-an-error-came-from">Where on the device an error came from<a class="headerlink" href="#where-on-the-device-an-error-came-from" title="Permanent link">&para;</a></h2>
-<p>Errors of the framework itself (a path that doesn't exist, arguments that don't decode, an answer that doesn't fit)
-come back as <code>ww_client_server::Error</code>: an <code>ErrorKind</code> and an <code>err_seq</code>, the number of the site in the generated
-server that raised it (SRV-22). Together with the firmware build (its build id or git sha) and the request's path,
-which the host knows, they pinpoint one place. The host prints them as one line:</p>
+<p>Errors of the framework itself come back as <code>ww_client_server::Error</code>. Examples are a path that doesn't exist,
+arguments that don't decode and an answer that doesn't fit. The error holds an <code>ErrorKind</code> and an <code>err_seq</code>, the number
+of the site in the generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> that raised it (SRV-22). The host also knows the firmware build (its
+<a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> or git <abbr title="Secure Hash Algorithm">SHA</abbr>) and the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>'s path. Together they pinpoint one place, and the host prints them as one
+line:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Remote device returned Unimplemented at item site 2 (handler)
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>Remote device returned BadPath at level site 40 (no such item)
 </span></code></pre></div>
@@ -14621,7 +14653,7 @@ which the host knows, they pinpoint one place. The host prints them as one line:
 <tr>
 <td>48..63</td>
 <td>request</td>
-<td>before or around the path: 48 global trait not found, 49 path too deep, 50..53 multi requests, 54..58 observe requests, 59 introspection, 60 answer over the link's message limit, 61 a request kind this firmware doesn't serve (<code>RequestKind::Unknown</code>: newer, or left out with the <code>multi</code> / <code>streams</code> features), 62 a request the shared entry doesn't take (<a href="../handlers/">shared handlers</a>), 63 a request a <a href="../../advanced/service_requests/#limits">service on the PC</a> refused for its load (<code>Overloaded</code>), 64 a request a host server dropped at its <a href="../../advanced/service_requests/#deadline-and-cancel">deadline</a> (<code>DeadlineExceeded</code>), 65 one it dropped for the client's cancel (<code>Cancelled</code>), 66 one its policy refused (<code>Denied</code>)</td>
+<td>before or around the path: 48 global trait not found, 49 path too deep, 50..53 multi requests, 54..58 observe requests, 59 introspection, 60 answer over the link's message limit, 61 a request kind this firmware doesn't serve (<code>RequestKind::Unknown</code>: newer, or left out with the <code>multi</code> / <code>streams</code> features), 62 a request the shared entry doesn't take (<a href="../shared_handlers/">shared handlers</a>), 63 a request a <a href="../../advanced/service_requests/#limits">service on the PC</a> refused for its load (<code>Overloaded</code>), 64 a request a host server dropped at its <a href="../../advanced/service_requests/#deadline-and-cancel">deadline</a> (<code>DeadlineExceeded</code>), 65 one it dropped for the client's cancel (<code>Cancelled</code>), 66 one its policy refused (<code>Denied</code>)</td>
 </tr>
 <tr>
 <td><code>u32::MAX</code></td>
@@ -14630,15 +14662,16 @@ which the host knows, they pinpoint one place. The host prints them as one line:
 </tr>
 </tbody>
 </table>
-<p>The item kind, the request kind and the error kind tell apart what shares a number: a decode failure of a method's
-arguments and of a property's value are both 1, one comes with <code>ArgsDesFailed</code> on a call, the other with
-<code>PropertyDesFailed</code> on a write. Since the same step of every item is the same constant, the firmware's error arms
-are shared code (Portwright: 1.5 KiB less flash at <code>opt-level = "z"</code> than one number per site, 1.7 KiB at 3). <code>Error::site()</code> sorts a number into its
-range.</p>
+<p>The item kind, the request kind and the error kind tell apart what shares a number. Number 1 stands for both a decode failure of a
+<a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>'s arguments and one of a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>'s value. The first comes with <code>ArgsDesFailed</code> on a call,
+the other with <code>PropertyDesFailed</code> on a write. Since the same step of every item has the same number, the firmware's
+error arms are shared code.</p>
+<p>On the Portwright firmware, that saves 1.5 KiB of flash at <code>opt-level = "z"</code> against one
+number per site. At optimization level 3 it saves 1.7 KiB. <code>Error::site()</code> sorts a number into its range.</p>
 <h2 id="devices-and-hosts-of-different-versions">Devices and hosts of different versions<a class="headerlink" href="#devices-and-hosts-of-different-versions" title="Permanent link">&para;</a></h2>
-<p>An error enum grows: a later firmware may return a variant an older host has never heard of. Every <code>Unsized</code> enum
-(the default kind) therefore gets one more variant from the derive, <code>Unknown(u32)</code>, which catches any discriminant the
-reader doesn't know instead of failing to decode the whole reply:</p>
+<p>An error enum grows: a later firmware may return a variant an older host has never heard of. Every <code>Unsized</code> enum,
+the default kind, therefore gets one more variant from the derive, <code>Unknown(u32)</code>. It catches any <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>
+the reader doesn't know, instead of failing to decode the whole reply:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">match</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="nc">CallError</span><span class="p">::</span><span class="nc">Device</span><span class="p">(</span><span class="nc">I2cError</span><span class="p">::</span><span class="nc">Nack</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* ... */</span><span class="w"> </span><span class="p">}</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nc">CallError</span><span class="p">::</span><span class="nc">Device</span><span class="p">(</span><span class="nc">I2cError</span><span class="p">::</span><span class="nc">Unknown</span><span class="p">(</span><span class="n">n</span><span class="p">))</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">warn!</span><span class="p">(</span><span class="s">&quot;device error {n} from a newer firmware&quot;</span><span class="p">),</span>
@@ -14646,7 +14679,7 @@ reader doesn't know instead of failing to decode the whole reply:</p>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The variant takes no number on the wire and isn't part of the API model, so adding it changes neither the bytes nor
-snapshots. The dynamic decoder and Python show such a value as <code>&lt;unknown N&gt;</code>.</p>
+the <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a>. The dynamic decoder and Python show such a value as <code>&lt;unknown N&gt;</code>.</p>
 <table>
 <thead>
 <tr>
@@ -14675,8 +14708,8 @@ snapshots. The dynamic decoder and Python show such a value as <code>&lt;unknown
 </table>
 <p>When a variant of the enum is already called <code>Unknown</code>, name the catch-all with <code>future_version = Other</code>.</p>
 <h2 id="optional-items">Optional items<a class="headerlink" href="#optional-items" title="Permanent link">&para;</a></h2>
-<p>Not every device can do everything a trait describes. An API author marks such items <code>#[optional]</code>, and a device
-that lacks them leaves them out at code generation, paying neither a dispatch entry nor a handler:</p>
+<p>Not every device can do everything a trait describes. An API author marks such items <code>#[optional]</code>. A device that
+lacks them leaves them out when it generates its code, and pays for neither a dispatch entry nor a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">I2c</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="sd">/// Clocks SCL until SDA is released, then a stop.</span>
@@ -14688,9 +14721,12 @@ that lacks them leaves them out at code generation, paying neither a dispatch en
 </span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="c1">// a device without it</span>
 </span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="fm">ww_codegen!</span><span class="p">(</span><span class="n">board_api</span><span class="p">::</span><span class="nc">Board</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Server</span><span class="p">,</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="n">omit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;i2c.i2c_wiggle_clock&quot;</span><span class="p">]);</span>
 </span></code></pre></div>
-<p>Called anyway, an omitted item answers <code>Unimplemented</code>, and a client with the device's introspection data fails the
+<p>Called anyway, an omitted item answers <code>Unimplemented</code>, and a client with the device's <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data fails the
 call locally, without a round trip. <a href="../optional_items/">Optional items</a> has the details: groups, <code>omit_if</code>, what
-clients see, measured code size, and when to make a trait of its own instead.</p>
+<a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> see, measured code size, and when to make a trait of its own instead.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<p><a href="../../std_library/errors_lists/">Error lists in the standard library</a>, the next page, shows real <code>#[errors]</code> lists.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-dispatcher-660001" role="tooltip"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-function-8098e7" role="tooltip"><strong>stream function</strong>: A trait <code>fn</code> with a <code>#[stream(..)]</code> attribute: a stream the host opens with arguments, which the device answers with a result.</div></div>
 
 
 
@@ -14783,7 +14819,7 @@ clients see, measured code size, and when to make a trait of its own instead.</p
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

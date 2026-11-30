@@ -7105,7 +7105,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12454,7 +12454,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14329,9 +14329,9 @@
 
 
 <h1 id="structs-and-enums">Structs and enums<a class="headerlink" href="#structs-and-enums" title="Permanent link">&para;</a></h1>
-<p>Your own types go on the wire the same way as the built-in ones: put <code>#[derive_shrink_wrap]</code> on a struct or an enum,
-and it can be a field of another type. This chapter shows what a struct and an enum cost on the wire, and how an enum
-picks the size of the number that tells its variants apart.</p>
+<p>Your own types go on the wire the same way as the built-in ones. Put <code>#[derive_shrink_wrap]</code> on a struct or an enum,
+and it can be a field of another type. This chapter shows what a struct and an enum cost on the wire. It also shows
+how an enum picks the size of the number that tells its variants apart.</p>
 <p>The sensor node of the example sends more than readings. After power-up it says hello with its number and its
 firmware version, and before its battery runs out it says goodbye. Each of these is a message, and an enum holds all
 of them.</p>
@@ -14491,16 +14491,16 @@ takes one nibble for the first 8 variants and grows from there, so it never runs
 come last.</figcaption>
 </figure>
 
-<p>Each message starts with its discriminant in the first nibble: 0 for <code>Hello</code>, 1 for <code>Reading</code>, 2 for <code>Goodbye</code>.
-<code>Goodbye</code> has no fields, so it is that nibble and four bits of padding. <code>Hello</code> has the node's number, <code>07</code>, and the
+<p>Each message starts with its <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a> in the first nibble: 0 for <code>Hello</code>, 1 for <code>Reading</code>, 2 for <code>Goodbye</code>.
+<code>Goodbye</code> has no fields, so it is that nibble and four bits of <a aria-describedby="vz-card-term-padding-899bbc" class="vz-ref vz-term" data-vz-card="vz-card-term-padding-899bbc" href="/glossary/#term-padding">padding</a>. <code>Hello</code> has the node's number, <code>07</code>, and the
 firmware version, <code>31 2e 30</code> for <code>"1.0"</code>. Its last byte holds two lengths, a nibble each: 1 byte for the node's
 number and 3 for the version.</p>
 <p><code>Reading</code> carries the same nine bytes the node sent in <a href="../types_on_the_wire/">the first chapter</a>, unchanged. The
 reading's own length, 9, follows at the back. It takes two nibbles, <code>19</code>, because one nibble holds a length up to 7.</p>
 <h2 id="a-variant-the-reader-doesnt-know">A variant the reader doesn't know<a class="headerlink" href="#a-variant-the-reader-doesnt-know" title="Permanent link">&para;</a></h2>
 <p>A gateway with older software can get a message from a newer node with a variant it has never heard of. The derive
-prepares every enum for this: it adds a variant <code>Unknown(u32)</code> after the ones you declare, which holds the
-discriminant of a variant the reader doesn't know. The older gateway then gets <code>Message::Unknown(3)</code> instead of an
+prepares every enum for this: it adds a variant <code>Unknown(u32)</code> after the ones you declare. That variant holds the
+<a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a> of a variant the reader doesn't know. The older gateway then gets <code>Message::Unknown(3)</code> instead of an
 error, and can log it and go on.</p>
 <p><code>Unknown</code> takes no number of its own, and it doesn't change the bytes of any other variant.
 <a href="../types_that_change/#a-new-variant">Types that change</a> shows it at work.</p>
@@ -14510,7 +14510,7 @@ error, and can log it and go on.</p>
   keep reading each other.</li>
 <li><a href="../../serdes/size_assumptions/">Size assumptions</a> shows how a struct that will never change can drop its length.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-padding-899bbc" role="tooltip"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there.</div></div>
 
 
 
@@ -14603,7 +14603,7 @@ error, and can log it and go on.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

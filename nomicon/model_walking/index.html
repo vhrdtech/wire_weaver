@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12433,7 +12433,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14376,8 +14376,8 @@
 
 
 <h1 id="walking-the-model">Walking the model<a class="headerlink" href="#walking-the-model" title="Permanent link">&para;</a></h1>
-<p>The model is data, so tools read it. With the <code>std</code> feature, <code>ww_self</code> gives each type an owned form
-(<code>TypeOwned</code>, <code>ValueOwned</code>, <code>ApiBundleOwned</code>, ...) and methods that walk it without generated code. A visitor
+<p>The model is data, so tools read it. With the <code>std</code> feature, <code>ww_self</code> gives each type an <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> form
+(<code>TypeOwned</code>, <code>ValueOwned</code>, <code>ApiBundleOwned</code>, ...) and <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a> that walk it without generated code. A visitor
 trait goes over every node when a method of that kind is not enough.</p>
 <h2 id="helpers-on-the-owned-types">Helpers on the owned types<a class="headerlink" href="#helpers-on-the-owned-types" title="Permanent link">&para;</a></h2>
 <table>
@@ -14420,18 +14420,17 @@ trait goes over every node when a method of that kind is not enough.</p>
 </table>
 <p>The type name of the thermometer's <code>gain</code> in <a href="../model_bundle/">the first page</a> comes from <code>human_name</code>.</p>
 <h2 id="error-lists">Error lists<a class="headerlink" href="#error-lists" title="Permanent link">&para;</a></h2>
-<p><code>ww_self::errors</code> reads the per-method <code>#[errors(..)]</code> lists: <code>error_list</code>, <code>error_list_docs</code> (one doc line per entry),
+<p><code>ww_self::errors</code> reads the per-<a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> <code>#[errors(..)]</code> lists: <code>error_list</code>, <code>error_list_docs</code> (one doc line per entry),
 <code>error_list_contains</code> (whether a returned error value matches the list) and <code>error_list_allows_common</code>. A
-<a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a> is not a type of the model: tools read it from the protocol's error event.</p>
+<a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a> is not a type of the model: tools read it from the protocol's error <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>.</p>
 <h2 id="visitors">Visitors<a class="headerlink" href="#visitors" title="Permanent link">&para;</a></h2>
 <p><code>ww_self::visit::Visit</code> (read-only) and <code>ww_self::visit_mut::VisitMut</code> (mutable) are visitor traits over every node
 kind of the model. One <code>define_visitor!</code> macro generates both. Each has a method per node (<code>visit_type</code>,
-<code>visit_api_item_kind</code>, ...) that by default visits the node's children, and leaf methods (<code>visit_ident</code>,
+<code>visit_api_item_kind</code>, ...) that by default visits the node's children, and leaf <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a> (<code>visit_ident</code>,
 <code>visit_docs</code>) that do nothing.</p>
 <p>Override the nodes you care about and call the matching free function, such as <code>visit::visit_api_bundle</code>, to keep
-descending. The signature computation (<code>Canonical</code>) and the remapping pass of <code>inline</code> are both built this way: they
-override a few methods to rewrite the handful of index fields (<code>type_idx</code>, <code>trait_idx</code>, <code>crate_idx</code>) that need
-renumbering.</p>
+descending. The signature computation (<code>Canonical</code>) and the remapping pass of <code>inline</code> both work this way. They override a
+few methods to rewrite the index fields that need renumbering: <code>type_idx</code>, <code>trait_idx</code> and <code>crate_idx</code>.</p>
 <h2 id="who-uses-the-model">Who uses the model<a class="headerlink" href="#who-uses-the-model" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -14459,7 +14458,7 @@ renumbering.</p>
 </tr>
 </tbody>
 </table>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div></div>
 
 
 
@@ -14552,7 +14551,7 @@ renumbering.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

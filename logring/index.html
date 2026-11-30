@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14270,27 +14270,27 @@
 own, the <a href="https://lr.vhrd.tech/">logring book</a>. This page says what logring is for and where it meets the rest of
 WireWeaver.</p>
 <h2 id="what-logring-keeps">What logring keeps<a class="headerlink" href="#what-logring-keeps" title="Permanent link">&para;</a></h2>
-<p>Firmware writes many tracks of shrink_wrap items into one fixed-size ring on a Secure Digital (<abbr title="Secure Digital card">SD</abbr>) card or a flash
-chip. When the ring is full, the newest data overwrites the oldest.</p>
+<p>Firmware writes many tracks of <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> items into one fixed-size ring on an <abbr title="Secure Digital card">SD</abbr> card or a
+flash chip. When the ring is full, the newest data overwrites the oldest.</p>
 <p>A device that logs for months therefore always holds its most recent hours or days. A power cut costs at most the data
-staged since the last flush, by default 64 kilobytes (KB) or one second.</p>
+staged since the last flush, by default 64 <abbr title="kilobyte">KB</abbr> or one second.</p>
 <p>The engine needs no heap and no allocator.</p>
-<p>For example, a data logger on a vehicle writes two tracks: its Controller Area Network (<abbr title="Controller Area Network">CAN</abbr>) bus frames and its
-battery voltage. After a fault, a technician reads the card on a computer and exports the last few days of both tracks
-as CSV.</p>
+<p>For example, a data logger on a vehicle writes two tracks: its <abbr title="Controller Area Network">CAN</abbr> bus frames and its battery voltage. After a
+fault, a technician reads the card on a computer and exports the last few days of both tracks as CSV.</p>
 <h2 id="where-logring-meets-wireweaver">Where logring meets WireWeaver<a class="headerlink" href="#where-logring-meets-wireweaver" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Every item is a <a href="../serdes/shrink_wrap/">shrink_wrap</a> value, and the ring stores the device's API bundle. A computer
   therefore names every track and decodes every item without the firmware.</li>
-<li>logring writes to any medium behind <code>ww_stream</code>'s <code>LogMedium</code> trait. A WireWeaver stream can be served from the
-  ring, so a host that reconnects receives what it missed.</li>
+<li>logring writes to any storage behind <code>ww_stream</code>'s <code>LogMedium</code> trait. A WireWeaver <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> can be served from
+  the ring, so a host that reconnects receives what it missed.</li>
 <li>The <a href="../cli_reference/"><code>ww</code> command line tool</a> includes logring's commands as <code>ww logring</code>. The
   <a href="../python/#log-files-wire_weaverlogring">Python package</a> includes its API as <code>wire_weaver.logring</code>.</li>
 </ul>
 <h2 id="where-to-read-more">Where to read more<a class="headerlink" href="#where-to-read-more" title="Permanent link">&para;</a></h2>
 <p>The <a href="https://lr.vhrd.tech/">logring book</a> explains the ring, power-cut recovery, reading logs on a computer and the
-format on the medium. Its page <a href="https://lr.vhrd.tech/tapes_and_logring/">Tapes and logring</a> compares a logring with a
+format on the card or flash chip. Its page <a href="https://lr.vhrd.tech/tapes_and_logring/">Tapes and logring</a> compares a logring with a
 <a href="../tapes/">tape</a> and says when to use which.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
 
 
 
@@ -14383,7 +14383,7 @@ format on the medium. Its page <a href="https://lr.vhrd.tech/tapes_and_logring/"
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

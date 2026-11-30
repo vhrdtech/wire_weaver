@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -8436,6 +8436,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Captures and decoding
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
       </span>
     </span>
   </a>
@@ -12446,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14179,6 +14190,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14344,11 +14366,12 @@
 
 
 <h1 id="capturing-traffic">Capturing traffic<a class="headerlink" href="#capturing-traffic" title="Permanent link">&para;</a></h1>
-<p>The link tap sees everything that crosses a link: each frame as it crossed the medium, each link message on its way to
-the framer or back, and the events the bytes don't show, such as connected and disconnected. A capture tool
-implements the tap and stores what it gets. WireWeaver has no recorder of its own; it only calls the tap.</p>
+<p>The link tap sees everything that crosses a link. It sees each <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a> as it crossed the <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a>, and each link
+message on its way to the <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a> or back. It also sees what the bytes don't show, such as connected and
+disconnected. A capture tool implements the tap and stores what it gets. WireWeaver itself stores nothing; it only
+calls the tap.</p>
 <h2 id="a-tap-of-your-own">A tap of your own<a class="headerlink" href="#a-tap-of-your-own" title="Permanent link">&para;</a></h2>
-<p>A tap is the trait <a aria-describedby="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_tap/src/lib.rs#L28-L45"><code>ww_tap::Tap</code></a> of the crate <code>ww_tap</code>, <code>no_std</code>. This one writes a line per record:</p>
+<p>A tap is the trait <a aria-describedby="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_tap/src/lib.rs#L28-L45"><code>ww_tap::Tap</code></a> of the crate <code>ww_tap</code>, <code>no_std</code>. This one writes a line per record:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Writes a line per record into a shared text.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">PrintTap</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">out</span><span class="p">:</span><span class="w"> </span><span class="nc">Arc</span><span class="o">&lt;</span><span class="nc">Mutex</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;&gt;</span><span class="p">,</span>
@@ -14391,7 +14414,7 @@ implements the tap and stores what it gets. WireWeaver has no recorder of its ow
 </span><span id="__span-0-40"><a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a><span class="w">    </span><span class="nc">TapSource</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="k">move</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">Box</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">PrintTap</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">out</span><span class="p">:</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="nf">clone</span><span class="p">()</span><span class="w"> </span><span class="p">}))</span>
 </span><span id="__span-0-41"><a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The host's client takes a <a aria-describedby="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/tap/mod.rs#L20-L20"><code>wire_weaver_client::tap::TapSource</code></a> in its config and makes a tap for each link it opens:</p>
+<p>The host's <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> takes a <a aria-describedby="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/tap/mod.rs#L20-L20"><code>wire_weaver_client::tap::TapSource</code></a> in its config and makes a tap for each link it opens:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Thermometer</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">c</span><span class="p">.</span><span class="nf">in_process_path</span><span class="p">(</span><span class="n">path</span><span class="p">.</span><span class="nf">to_owned</span><span class="p">())</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">        </span><span class="p">.</span><span class="nf">no_ww_usb</span><span class="p">()</span>
@@ -14418,21 +14441,23 @@ implements the tap and stores what it gets. WireWeaver has no recorder of its ow
 </span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>event: Disconnected { reason: &quot;client request&quot;, keep_streams: false }
 </span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>Tx Disconnect, 1 bytes
 </span></code></pre></div>
-<p>The thermometer here is reached over an in-process WebSocket, which has no framer, so there are no frames: each link
-message is one WebSocket message. Over USB or UDP, a <code>frame</code> record comes with every packet or datagram.
+<p>The host reaches the thermometer here over an in-process WebSocket, which has no <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a>. There are therefore no
+<a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frames</a>: each link message is one WebSocket message. Over USB or UDP, a <code>frame</code> record comes with every packet
+or <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagram</a>.
 <a href="../link_sessions/">Link sessions</a> explains the messages of link setup.</p>
 <h2 id="what-the-tap-costs">What the tap costs<a class="headerlink" href="#what-the-tap-costs" title="Permanent link">&para;</a></h2>
-<p>The tap only copies bytes. Linking frames to messages, statistics and decoding happen in whoever reads the records.</p>
+<p>The tap only copies bytes. Linking <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frames</a> to messages, statistics and decoding happen in whoever reads the
+records.</p>
 <ul>
-<li><strong>Host.</strong> A client without a tap copies nothing. A tap that panics is dropped, and its link goes on;
+<li><strong>Host.</strong> A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> without a tap copies nothing. The client drops a tap that panics, and its link goes on;
   <code>TapSource::on_lost</code> hears of it.</li>
 <li><strong>Device.</strong> <code>ww_device</code>'s framed transmitter and receiver take a tap with <code>with_tap</code>. The default, <code>NoTap</code>, has
   empty inline calls, so a firmware without a tap is the same size.</li>
 </ul>
-<p><code>wants_frames</code> and <code>wants_messages</code> say whether a tap wants frames and messages at all, so a transport skips the work
+<p><code>wants_frames</code> and <code>wants_messages</code> say whether a tap wants frames and messages at all, so a <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> skips the work
 around them otherwise.</p>
 <h2 id="records">Records<a class="headerlink" href="#records" title="Permanent link">&para;</a></h2>
-<p>The records are WireWeaver types, the streams of the trait <code>ww_tap::LinkTap</code>:</p>
+<p>The records are WireWeaver types, the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> of the trait <code>ww_tap::LinkTap</code>:</p>
 <table>
 <thead>
 <tr>
@@ -14463,32 +14488,37 @@ around them otherwise.</p>
 </tr>
 </tbody>
 </table>
-<p>Every frame and message has a number, so a reader sees a missing one. A producer that couldn't keep records says so
-with <code>LinkEvent::Lost</code>, so a gap is never silent. A closed link records <code>LinkEvent::Closed</code>.</p>
+<p>Every <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a> and message has a number, so a reader sees a missing one. A producer that couldn't keep records says
+so with <code>LinkEvent::Lost</code>, so no loss is silent. A closed link records <code>LinkEvent::Closed</code>.</p>
 <p>The session's peer names the device: a USB serial number or an address. Two devices of one API recorded into one
 capture therefore stay apart, and one device is the same in every capture and after a reconnect.</p>
 <h2 id="captures-and-decoding">Captures and decoding<a class="headerlink" href="#captures-and-decoding" title="Permanent link">&para;</a></h2>
 <p>A capture file is made of tape blocks, written and read by the crates of
 <a href="https://github.com/vhrdtech/ww_tools">ww_tools</a>. The tape format has its own book at
-<a href="https://tape.vhrd.tech/">tape.vhrd.tech</a>. The capture holds the device's API bundle, so it can be explained on any
-PC, without the device.</p>
+<a href="https://tape.vhrd.tech/">tape.vhrd.tech</a>. The capture holds the device's API bundle, so any PC can explain it,
+without the device.</p>
 <p>The decoder of ww_tools takes the records of a live link or the blocks of a capture, and gives:</p>
 <ul>
-<li><strong>Linkage.</strong> Every frame is cut into its pieces with the framer's own code, so each message knows the frames it
-  came in, and a lost frame shows as the message it broke.</li>
-<li><strong>A cross-check.</strong> Each message the decoder reassembles is compared with the message the transport recorded; a
-  difference is a framer bug.</li>
-<li><strong>The API.</strong> Data messages are read as requests and replies of the device's API, and a reply is paired with its
-  request.</li>
-<li><strong>Statistics.</strong> Per link and direction: frames, their fill, messages per frame, split messages, gaps, latency, and
-  per method its calls and reply times.</li>
+<li><strong>Linkage.</strong> The decoder cuts every <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a> into its pieces with the <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a>'s own code. Each message then
+  knows the frames it came in, and a lost frame shows as the message it broke.</li>
+<li><strong>A cross-check.</strong> The decoder compares each message it reassembles with the message the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> recorded;
+  a difference is a framer bug.</li>
+<li><strong>The API.</strong> The decoder reads data messages as <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> and replies of the device's API, and pairs
+  each reply with its request.</li>
+<li><strong>Statistics.</strong> Per link and direction: frames, their fill, messages per frame, split messages, missing frames,
+  latency, and per <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> its calls and reply times.</li>
 </ul>
 <p>Live records and saved blocks go through the same code, so a capture decodes exactly as the live session did. On USB,
 the frame counter of <a href="../usb_inside/#a-frame-counter-for-diagnostics">USB inside</a> adds lost and repeated packets to the
 statistics.</p>
-<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_tap/src/lib.rs#L28-L45">trait ww_tap::Tap</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Tap</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Where a transport reports what crosses the link it serves; one per link, see the crate docs.</p></div><div class="vz-card-where">ww_tap/src/lib.rs:28</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_tap/src/lib.rs#L28-L45">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_tap/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/tap/mod.rs#L20-L20">struct wire_weaver_client::tap::TapSource</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">TapSource</span><span class="p">(</span><span class="n">Arc</span><span class="o">&lt;</span><span class="n">Source</span><span class="o">&gt;</span><span class="p">);</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Makes the <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_tap/src/lib.rs#L28-L45">Tap</a> of each link a client opens, <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/config.rs#L1028-L1032">ClientConfig::tap</a>.</p></div><div class="vz-card-where">wire_weaver_client/src/tap/mod.rs:20</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/tap/mod.rs#L20-L20">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/wire_weaver_client/src/tap/mod.rs">File on GitHub</a></div></div></div>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../hub_sharing/">Sharing a device</a> lets several programs on one PC use one device through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>. The hub can
+  also record a device's traffic.</li>
+</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-tap-tap-ww-tap-src-lib-rs-28-6ab608" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_tap/src/lib.rs#L28-L45">trait ww_tap::Tap</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Tap</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Where a transport reports what crosses the link it serves; one per link, see the crate docs.</p></div><div class="vz-card-where">ww_tap/src/lib.rs:28</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_tap/src/lib.rs#L28-L45">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_tap/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-tap-tapsource-wire-weave-cf9275" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/tap/mod.rs#L20-L20">struct wire_weaver_client::tap::TapSource</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">TapSource</span><span class="p">(</span><span class="n">Arc</span><span class="o">&lt;</span><span class="n">Source</span><span class="o">&gt;</span><span class="p">);</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Makes the <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_tap/src/lib.rs#L28-L45">Tap</a> of each link a client opens, <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/config.rs#L1028-L1032">ClientConfig::tap</a>.</p></div><div class="vz-card-where">wire_weaver_client/src/tap/mod.rs:20</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/tap/mod.rs#L20-L20">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/wire_weaver_client/src/tap/mod.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div></div>
 
 
 
@@ -14581,7 +14611,7 @@ statistics.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

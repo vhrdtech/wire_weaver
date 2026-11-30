@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12433,7 +12433,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14375,9 +14375,9 @@
 
 <h1 id="where-stream-data-gets-lost">Where stream data gets lost<a class="headerlink" href="#where-stream-data-gets-lost" title="Permanent link">&para;</a></h1>
 <p><a href="../../advanced/lossless/">Streams that lose nothing</a> shows what the host sees of a lost run of data: a gap with a
-position, a size and a cause. This page follows a stream's data from its producer on the device to user code on the
-host, and names every place where it can disappear. It also says which medium loses what, and why the framework resends
-per stream and not in the link layer.</p>
+position, a size and a cause. This page follows a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>'s data from its producer on the device to user code on the
+host. It names every place where the data can disappear. It also says which <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> loses what, and why the framework resends
+per stream and not in the <a aria-describedby="vz-card-term-link-layer-7204d7" class="vz-ref vz-term" data-vz-card="vz-card-term-link-layer-7204d7" href="/glossary/#term-link-layer">link layer</a>.</p>
 <h2 id="the-path">The path<a class="headerlink" href="#the-path" title="Permanent link">&para;</a></h2>
 <p>Data passes eight stages on its way. The first and the last stages hold the user's own code.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>producer ─► device buffer ─► event loop ─► framer ─► medium ─► host transport ─► event loop ─► stream queue ─► user code
@@ -14386,9 +14386,10 @@ per stream and not in the link layer.</p>
 <p>Four things lose data:</p>
 <ul>
 <li><strong>The producer's buffer overflows.</strong> A producer, such as a <abbr title="direct memory access">DMA</abbr> transfer or an interrupt, cannot wait, so it drops
-  data. This happens on every medium: when the stream's rate is above what the link carries, while the device's event
-  loop is busy with a flash erase or a long handler, and while no host is connected.</li>
-<li><strong>The medium loses it.</strong> What the medium does depends on the transport, as the table below shows.</li>
+  data. This happens on every <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a>. The buffer overflows when the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>'s rate is above what the link
+  carries. It also overflows while a flash erase or a long <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> keeps the device's event loop busy, and while no
+  host is connected.</li>
+<li><strong>The medium loses it.</strong> What the medium does depends on the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a>, as the table below shows.</li>
 <li><strong>The link goes down.</strong> Whatever sat in buffers on the way is gone, and so is whatever the producer makes until the
   host is back.</li>
 <li><strong>The host's queue is full.</strong> User code does not read, and the stream queue on the host overflows.</li>
@@ -14405,7 +14406,7 @@ per stream and not in the link layer.</p>
 <tbody>
 <tr>
 <td>USB bulk or interrupt</td>
-<td><abbr title="cyclic redundancy check">CRC</abbr> and retries in hardware, flow control by NAK: no loss.</td>
+<td><abbr title="cyclic redundancy check">CRC</abbr> and retries in hardware, flow control by <abbr title="negative acknowledgement">NAK</abbr>: no loss.</td>
 <td>The producer's buffer, an unplug, a device reset, USB suspend, a host process that exits.</td>
 </tr>
 <tr>
@@ -14432,8 +14433,8 @@ per stream and not in the link layer.</p>
 </table>
 <p>A <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> makes each of these losses visible with its size and place. A <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> also repairs the
 losses of the link and keeps data on the device while it has room.</p>
-<p>The kind of a stream is part of the API, visible in introspection as <code>ApiItemKind::StreamFn { delivery, .. }</code>. It is
-chosen in the API crate, see <a href="../../advanced/lossless/#choosing-a-kind">choosing a kind</a>.</p>
+<p>The kind of a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> is part of the API, visible in <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> as <code>ApiItemKind::StreamFn { delivery, .. }</code>. It is
+chosen in the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>, see <a href="../../advanced/lossless/#choosing-a-kind">choosing a kind</a>.</p>
 <h2 id="with-each-transport">With each transport<a class="headerlink" href="#with-each-transport" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -14462,13 +14463,13 @@ chosen in the API crate, see <a href="../../advanced/lossless/#choosing-a-kind">
 </tbody>
 </table>
 <h2 id="why-resending-is-per-stream">Why resending is per stream<a class="headerlink" href="#why-resending-is-per-stream" title="Permanent link">&para;</a></h2>
-<p>Resending is not done in the link layer. A link that resends would hold latest-value streams back behind one lost
-datagram, so a fresh reading would wait for an old one. It could not keep data across a reconnect or a reboot, since
-the link forgets with the connection. And it would not know about data that the device dropped before the link ever saw
+<p>Resending is not done in the <a aria-describedby="vz-card-term-link-layer-7204d7" class="vz-ref vz-term" data-vz-card="vz-card-term-link-layer-7204d7" href="/glossary/#term-link-layer">link layer</a>. A link that resends would hold latest-value <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> back behind one lost
+<a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagram</a>, so a fresh reading would wait for an old one. It could not keep data across a reconnect or a reboot, since
+the link forgets with the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>. And it would not know about data that the device dropped before the link ever saw
 it.</p>
 <p>A stream knows its own positions. It resends exactly what the host is missing, from a <a href="../stream_stores/">stream store</a>
 that outlives the connection, and nothing for the streams that need no repair.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-link-layer-7204d7" role="tooltip"><strong>link layer</strong>: The layer (<code>ww_link</code>) above the framer that opens a session with a device, checks versions and gives each message a kind; the framer below it packs the messages into packets.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div></div>
 
 
 
@@ -14561,7 +14562,7 @@ that outlives the connection, and nothing for the streams that need no repair.</
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

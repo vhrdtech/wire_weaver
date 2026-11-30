@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12431,7 +12431,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14320,13 +14320,13 @@
 <p>The test fails when the exchange changes, until <code>just dfu-transcripts</code> writes the new file and someone looks at the change. The bytes on the scenario pages are therefore the bytes the current code sends.</p>
 <h2 id="two-views">Two views<a class="headerlink" href="#two-views" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The <strong>readable view</strong> decodes each <code>ww_link</code> message with the API model of the firmware that runs. A method shows its arguments and result, a sink write (<code>⇐</code>) and a stream item (<code>⇒</code>) their data, and credit and sideband events their fields. Each message has its size and first bytes.</li>
-<li>The <strong>wire view</strong> shows every unit of the medium: USB packets, UDP datagrams or WebSocket frames.</li>
+<li>The <strong>readable view</strong> decodes each <code>ww_link</code> message with the API model of the firmware that runs. A <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> shows its arguments and result, a <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> write (<code>⇐</code>) and a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item (<code>⇒</code>) their data, and credit and <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a> <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> their fields. Each message has its size and first bytes.</li>
+<li>The <strong>wire view</strong> shows every unit of the <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a>: USB packets, UDP <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagrams</a> or WebSocket frames.</li>
 </ul>
 <p>Both are taken on the device side.</p>
 <h2 id="what-is-left-out">What is left out<a class="headerlink" href="#what-is-left-out" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Link setup</strong>: <code>Nop</code>, <code>Hello</code>, <code>LinkSetup</code>, <code>LinkReady</code> and the WebSocket upgrade. They are the same on every connection and carry crate versions that change with each release.</li>
+<li><strong>Link setup</strong>: <code>Nop</code>, <code>Hello</code>, <code>LinkSetup</code>, <code>LinkReady</code> and the WebSocket upgrade. They are the same on every <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> and carry crate versions that change with each release.</li>
 <li><strong>Pings.</strong></li>
 <li><strong>The WebSocket mask</strong>: frames from the host are masked with a random key. They are shown unmasked, with the key zeroed.</li>
 </ul>
@@ -14359,7 +14359,7 @@
 </tbody>
 </table>
 <p>A hash is <abbr title="Secure Hash Algorithm">SHA</abbr>-256 truncated to 8 bytes, as in chunky's format 2. <a href="../ww_dfu_chunky/">The other side: chunky</a> has the real records.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-update-plan-84a893" role="tooltip"><strong>update plan</strong>: A signed header and the list of erase, copy and write steps that turn what a device holds into a new firmware image.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-update-plan-84a893" role="tooltip"><strong>update plan</strong>: A signed header and the list of erase, copy and write steps that turn what a device holds into a new firmware image.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sideband-d35138" role="tooltip"><strong>sideband</strong>: A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div></div>
 
 
 
@@ -14452,7 +14452,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

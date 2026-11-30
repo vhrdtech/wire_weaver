@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12422,7 +12422,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14350,11 +14350,12 @@
 
 
 <h1 id="stream-stores">Stream stores<a class="headerlink" href="#stream-stores" title="Permanent link">&para;</a></h1>
-<p>A <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> keeps every event it sends until the host acknowledges it, so it can send the event again after a
-loss and send the backlog after a reconnect. Where it keeps them is a <a aria-describedby="vz-card-term-stream-store-ddaa35" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-store-ddaa35" href="/glossary/#term-stream-store">stream store</a>: the <code>S</code> of the stream's
-<code>ww_stream::tx::Reliable&lt;S&gt;</code>, which <a href="../../advanced/lossless_device/#pushing-into-a-reliable-stream">pushing into a reliable stream</a>
-shows. The device picks the store for each stream. The API does not change with it: the same stream can keep 256 KB in
-RAM on one device and 32 GB on an <abbr title="Secure Digital card">SD</abbr> card on another.</p>
+<p>A <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> keeps every <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> it sends until the host acknowledges it. It can then send the event again
+after a loss, and send the backlog after a reconnect. Where it keeps them is a <a aria-describedby="vz-card-term-stream-store-ddaa35" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-store-ddaa35" href="/glossary/#term-stream-store">stream store</a>: the <code>S</code> of the
+<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>'s <code>ww_stream::tx::Reliable&lt;S&gt;</code>. <a href="../../advanced/lossless_device/#pushing-into-a-reliable-stream">Pushing into a reliable stream</a>
+shows it.</p>
+<p>The device picks the store for each stream, and the API does not change with it. The same stream can keep 256 <abbr title="kilobyte">KB</abbr> in RAM
+on one device and 32 <abbr title="gigabyte">GB</abbr> on an <abbr title="Secure Digital card">SD</abbr> card on another.</p>
 <table>
 <thead>
 <tr>
@@ -14385,19 +14386,19 @@ RAM on one device and 32 GB on an <abbr title="Secure Digital card">SD</abbr> ca
 </tr>
 </tbody>
 </table>
-<p>All three keep events as they go on the wire, head included, so a resent event is bit-identical to the first send. The
+<p>All three keep events as they go on the wire, <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> included, so a resent event is bit-identical to the first send. The
 pages that follow cover <a href="../stream_stores/#the-ram-ring">the RAM ring</a>, <a href="../stream_persistent_ram/">the persistent RAM ring</a>
 and <a href="../stream_log_store/">the log on a card or flash</a>.</p>
 <h2 id="when-a-store-is-full">When a store is full<a class="headerlink" href="#when-a-store-is-full" title="Permanent link">&para;</a></h2>
 <p>A full store does what its <code>FullPolicy</code> says:</p>
 <ul>
-<li><strong><code>DropNewest</code></strong>, the default, refuses the new event with <code>PushError::Full</code>. The sender counts its units as lost and
+<li><strong><code>DropNewest</code></strong>, the default, refuses the new <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> with <code>PushError::Full</code>. The sender counts its units as lost and
   reports them in the next event's <code>lost</code>. What is kept stays contiguous.</li>
 <li><strong><code>DropOldest</code></strong> forgets the oldest events to make room, so the store is a ring of the most recent data. It counts
   their units in <code>StoreState::dropped_units</code>.</li>
 </ul>
 <p>Either way the host learns exactly how much is missing and where. This is a ring of 256 bytes under each policy, with ten
-events of ten units pushed into it, as the test <a aria-describedby="vz-card-file-examples-capture-tests-it-stores-rs-b89b89" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-tests-it-stores-rs-b89b89" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/tests/it/stores.rs"><code>examples/capture/tests/it/stores.rs</code></a> runs it:</p>
+events of ten units pushed into it, as the test <a aria-describedby="vz-card-file-examples-capture-tests-it-stores-rs-b89b89" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-tests-it-stores-rs-b89b89" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture/tests/it/stores.rs"><code>examples/capture/tests/it/stores.rs</code></a> runs it:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>DropNewest
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  event 4: refused, Full
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  event 5: refused, Full
@@ -14412,12 +14413,12 @@ events of ten units pushed into it, as the test <a aria-describedby="vz-card-fil
 <p>With <code>DropNewest</code> the store keeps events 0 to 3 and refuses six. With <code>DropOldest</code> it keeps the newest events, from
 position 60, and has forgotten 60 units. The host's gap says the same in both cases: the units are missing.</p>
 <h2 id="the-ram-ring">The RAM ring<a class="headerlink" href="#the-ram-ring" title="Permanent link">&para;</a></h2>
-<p><code>RamRing&lt;N&gt;</code> is <code>N</code> bytes in RAM, a ring. Each event takes its item, its encoded head and 21 bytes
+<p><code>RamRing&lt;N&gt;</code> is <code>N</code> bytes in RAM, a ring. Each <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> takes its item, its encoded <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> and 21 bytes
 (<code>RECORD_OVERHEAD</code>). The ring is built in a <code>static</code> so that it never travels over the stack:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">RamRing</span><span class="p">::</span><span class="o">&lt;</span><span class="mi">256</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">().</span><span class="nf">with_policy</span><span class="p">(</span><span class="n">policy</span><span class="p">);</span>
 </span></code></pre></div>
 <h2 id="your-own-store">Your own store<a class="headerlink" href="#your-own-store" title="Permanent link">&para;</a></h2>
-<p>Any storage can hold a reliable stream by implementing <code>StreamStore</code>. For a block device, implementing <code>LogMedium</code> for
+<p>Any storage can hold a <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> by implementing <code>StreamStore</code>. For a block device, implementing <code>LogMedium</code> for
 <code>LogStore</code> is usually less work.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// Storage of the events of one reliable stream, see the [module docs](self).</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="sd">///</span>
@@ -14463,9 +14464,9 @@ position 60, and has forgotten 60 units. The host's gap says the same in both ca
 </span><span id="__span-2-42"><a id="__codelineno-2-42" name="__codelineno-2-42" href="#__codelineno-2-42"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">session</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="bp">Self</span><span class="p">::</span><span class="nc">Error</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-2-43"><a id="__codelineno-2-43" name="__codelineno-2-43" href="#__codelineno-2-43"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>A full store either refuses the push with <code>PushError::Full</code>, or forgets its oldest events and moves <code>state().oldest</code> on,
+<p>A full store either refuses the push with <code>PushError::Full</code>, or forgets its oldest <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> and moves <code>state().oldest</code> on,
 counting their units in <code>dropped_units</code>.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-store-ddaa35" role="tooltip"><strong>stream store</strong>: The storage in which a reliable stream keeps each event until the host acknowledges it: RAM, RAM that survives a soft reset, or a log on an SD card or flash.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-tests-it-stores-rs-b89b89" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/tests/it/stores.rs">examples/capture/tests/it/stores.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The stores of a reliable stream, driven on their own: what a full store does, what a persistent RAM ring and a</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-store-ddaa35" role="tooltip"><strong>stream store</strong>: The storage in which a reliable stream keeps each event until the host acknowledges it: RAM, RAM that survives a soft reset, or a log on an SD card or flash.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-tests-it-stores-rs-b89b89" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture/tests/it/stores.rs">examples/capture/tests/it/stores.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The stores of a reliable stream, driven on their own: what a full store does, what a persistent RAM ring and a</span>
 <span class="sd">//! log on an SD card keep across a reset and a power cut. The book shows the marked sections and the outputs.</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_futures</span><span class="p">::</span><span class="n">block_on</span><span class="p">;</span>
@@ -14481,7 +14482,7 @@ counting their units in <code>dropped_units</code>.</p>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">head</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">StreamHead</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="n">units</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span>
 <span class="w">        </span><span class="o">..</span><span class="n">StreamHead</span><span class="p">::</span><span class="n">at</span><span class="p">(</span><span class="mi">10</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">n</span><span class="p">)</span>
-</code></pre></div></div><div class="vz-card-more">135 more lines in the source</div><div class="vz-card-where">examples/capture/tests/it/stores.rs:1-151</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/tests/it/stores.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">135 more lines in the source</div><div class="vz-card-where">examples/capture/tests/it/stores.rs:1-151</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture/tests/it/stores.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -14574,7 +14575,7 @@ counting their units in <code>dropped_units</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

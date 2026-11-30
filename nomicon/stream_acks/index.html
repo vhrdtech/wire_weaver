@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12453,7 +12453,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14384,7 +14384,7 @@
 
 
 <h1 id="acknowledgements-and-resends">Acknowledgements and resends<a class="headerlink" href="#acknowledgements-and-resends" title="Permanent link">&para;</a></h1>
-<p>A reliable stream's receiver, the host, tells the sender, the device, what it has. Positions are in units. Grants are
+<p>A <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a>'s receiver, the host, tells the sender, the device, what it has. Positions are in units. Grants are
 in bytes, since what runs out on the receiving side is memory.</p>
 <h2 id="three-messages">Three messages<a class="headerlink" href="#three-messages" title="Permanent link">&para;</a></h2>
 <table>
@@ -14464,7 +14464,7 @@ The device goes back and sends items 1 and 2 again.</figcaption>
 <ol>
 <li>Item 0 arrives, and the host expects position 1.</li>
 <li>Item 1 is lost on the link.</li>
-<li>Item 2 arrives where item 1 was due. The host takes events of each run in order only, so it drops it.</li>
+<li>Item 2 arrives where item 1 was due. The host takes <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> of each run in order only, so it drops it.</li>
 <li>The host sends <code>Resend { from: 1 }</code>, once per gap.</li>
 <li>The device goes back to position 1 and sends item 1 again.</li>
 <li>Then item 2.</li>
@@ -14472,22 +14472,22 @@ The device goes back and sends items 1 and 2 again.</figcaption>
 </ol>
 <h2 id="the-device">The device<a class="headerlink" href="#the-device" title="Permanent link">&para;</a></h2>
 <ul>
-<li>It keeps every event in its store until an <code>Ack</code> passes it.</li>
-<li>It sends while the bytes in flight before the next event stay below the grant, so a grant smaller than an item can't
-  stall the stream.</li>
+<li>It keeps every <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> in its store until an <code>Ack</code> passes it.</li>
+<li>It sends while the bytes in flight before the next event stay below the grant. A grant smaller than an item therefore
+  can't stall the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>.</li>
 <li>It goes back on <code>Resend</code>: go-back-N. A <code>Resend</code> acknowledges nothing, since with <code>Explicit</code> the host may have
   received more than its user code confirmed. The host sends an <code>Ack</code> right before it when its position moved.</li>
 <li>With no host, nothing is acknowledged: the store fills, then data is dropped and counted.</li>
 </ul>
 <h2 id="the-host">The host<a class="headerlink" href="#the-host" title="Permanent link">&para;</a></h2>
 <ul>
-<li>It accepts events of each run in order only, drops duplicates and asks for a resend once per gap.</li>
+<li>It accepts <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> of each run in order only, drops duplicates and asks for a resend once per gap.</li>
 <li>It acknowledges every half window or 100 ms.</li>
-<li>The window is what the host queues for the stream, 4 MiB by default. A host that doesn't read stops granting, the
+<li>The window is what the host queues for the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>, 4 MiB by default. A host that doesn't read stops granting, the
   device stops sending and keeps the data in its store, so the host's memory stays bounded.</li>
 </ul>
-<p>When data counts as received is the <code>AckMode</code>: by default when user code takes an event, with <code>Explicit</code> only when user
-code confirms it, for example after writing it to disk.</p>
+<p>The <code>AckMode</code> decides when data counts as received. By default it is when user code takes an event. With <code>Explicit</code> it
+is only when user code confirms the event, for example after writing it to disk.</p>
 <table>
 <thead>
 <tr>
@@ -14511,22 +14511,22 @@ code confirms it, for example after writing it to disk.</p>
 </tbody>
 </table>
 <h2 id="positions-inside-an-event">Positions inside an event<a class="headerlink" href="#positions-inside-an-event" title="Permanent link">&para;</a></h2>
-<p>An event of several units, such as a block of samples, has positions inside it, and the host can stand at one of them:
-user code confirmed part of a batch (<code>ack(pos)</code> with <code>Explicit</code>) and resumes from that cursor, or a <code>Resend</code> comes
-from such a position.</p>
+<p>An <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> of several units, such as a block of samples, has positions inside it. The host can stand at one of them in
+two ways. User code confirmed part of a batch (<code>ack(pos)</code> with <code>Explicit</code>) and resumes from that cursor, or a <code>Resend</code>
+comes from such a position.</p>
 <ul>
 <li>The device never splits an event. It sends the event that holds the position, whole and with its own <code>pos</code>: a store
   reads "the event that holds <code>pos</code>, or the first one after it".</li>
-<li>The host takes it without the units it has (<code>Verdict::Accept { skip }</code> of <a aria-describedby="vz-card-item-ww-stream-rx-receiver-ww-stream-src-rx-rs-2-a7f1fe" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-stream-rx-receiver-ww-stream-src-rx-rs-2-a7f1fe" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/rx.rs#L280-L303"><code>Receiver</code></a>). A typed
+<li>The host takes it without the units it has (<code>Verdict::Accept { skip }</code> of <a aria-describedby="vz-card-item-ww-stream-rx-receiver-ww-stream-src-rx-rs-2-a7f1fe" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-stream-rx-receiver-ww-stream-src-rx-rs-2-a7f1fe" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/rx.rs#L280-L303"><code>Receiver</code></a>). A typed
   <code>PositionedStream</code> gives it with <code>pos</code> and <code>units</code> of the new part, and the value is the whole item.</li>
 <li>The same holds for ranges the host had before a resume, which may end inside an event. An event that is all had is a
   duplicate.</li>
 </ul>
 <h2 id="on-usb">On USB<a class="headerlink" href="#on-usb" title="Permanent link">&para;</a></h2>
-<p>The link doesn't lose, so <code>Resend</code> never happens, and an <code>Ack</code> is a few bytes every half window. A reliable stream
-costs almost nothing more than a counted one there, and adds backfill and bounded host memory.</p>
-<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-ww-stream-rx-receiver-ww-stream-src-rx-rs-2-a7f1fe" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/rx.rs#L280-L303">struct ww_stream::rx::Receiver</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Receiver</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Receiving state of one counted or reliable stream, see the module docs.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_stream/src/rx.rs:280</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/rx.rs#L280-L303">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/rx.rs">File on GitHub</a></div></div></div>
+<p>The link doesn't lose, so <code>Resend</code> never happens, and an <code>Ack</code> is a few bytes every half window. A <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a>
+costs almost nothing more than a counted one there, and adds <a aria-describedby="vz-card-term-backfill-424122" class="vz-ref vz-term" data-vz-card="vz-card-term-backfill-424122" href="/glossary/#term-backfill">backfill</a> and bounded host memory.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-backfill-424122" role="tooltip"><strong>backfill</strong>: The items a resumed reliable stream sends from its store, from the host's cursor up to where its newest items started; they arrive beside the live ones.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-stream-rx-receiver-ww-stream-src-rx-rs-2-a7f1fe" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/rx.rs#L280-L303">struct ww_stream::rx::Receiver</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Receiver</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Receiving state of one counted or reliable stream, see the module docs.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_stream/src/rx.rs:280</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/rx.rs#L280-L303">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/rx.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -14619,7 +14619,7 @@ costs almost nothing more than a counted one there, and adds backfill and bounde
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

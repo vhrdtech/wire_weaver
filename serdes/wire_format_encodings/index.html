@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12442,7 +12442,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14317,15 +14317,15 @@
 
 
 <h1 id="encodings-of-the-special-types">Encodings of the special types<a class="headerlink" href="#encodings-of-the-special-types" title="Permanent link">&para;</a></h1>
-<p>How the types of <a href="../special_types/">special types</a> look on the wire. These codes are part of the wire format and
-stay as they are. <a href="../wire_format/">Wire format internals</a> covers the <abbr title="first in, first out">FIFO</abbr> of lengths, <code>BufWriter</code> / <code>BufReader</code> and
+<p>This page shows how the <a href="../special_types/">special types</a> look on the wire. These codes are part of the
+<a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> and stay as they are. <a href="../wire_format/">Wire format internals</a> covers the <a aria-describedby="vz-card-term-fifo-of-lengths-5309ad" class="vz-ref vz-term" data-vz-card="vz-card-term-fifo-of-lengths-5309ad" href="/glossary/#term-fifo-of-lengths"><abbr title="first in, first out">FIFO</abbr> of lengths</a>, <code>BufWriter</code> / <code>BufReader</code> and
 <code>ElementSize</code>, which these build on.</p>
 <h2 id="tailsizen"><code>TailSize&lt;N&gt;</code><a class="headerlink" href="#tailsizen" title="Permanent link">&para;</a></h2>
-<p>A <code>UVlq32</code> right-justified in <code>N</code> bytes (1 to 5, 5 by default), padded with empty <code>0x80</code> groups in front, so any
-<code>UVlq32</code> reader decodes it. <code>N</code> is the capacity: 127 bytes for <code>N = 1</code>, 16 KB for 2, 2 MB for 3, 256 MB for 4,
-4 GB for 5; serialization fails with <code>Error::LenTooLong</code> beyond it.</p>
-<p>The value is the number of bytes from the end of the field to the end of the enclosing value, the value's own
-reverse lengths included. The derive macro generates, around the fields after the slot, what you would write by
+<p>A <code>TailSize&lt;N&gt;</code> is a <code>UVlq32</code> right-justified in <code>N</code> bytes (1 to 5, 5 by default). Empty <code>0x80</code> groups pad it in
+front, so any <code>UVlq32</code> reader decodes it. <code>N</code> sets the capacity: 127 bytes for <code>N = 1</code>, 16 <abbr title="kilobyte">KB</abbr> for 2, 2 <abbr title="megabyte">MB</abbr> for 3,
+256 <abbr title="megabyte">MB</abbr> for 4, 4 <abbr title="gigabyte">GB</abbr> for 5. Beyond it, serialization fails with <code>Error::LenTooLong</code>.</p>
+<p>The value is the number of bytes from the end of the field to the end of the enclosing value. That count includes
+the value's own reverse lengths. The derive macro generates, around the fields after the slot, what you would write by
 hand with <code>BufWriter::reserve_tail_size()</code> and <code>backfill_tail_size()</code>:</p>
 <ol>
 <li>reserve the slot and write the rest of the fields;</li>
@@ -14345,13 +14345,12 @@ hand with <code>BufWriter::reserve_tail_size()</code> and <code>backfill_tail_si
 <code>bit_count</code> fails to serialize with <code>Error::SubtypeOutOfRange</code>; a variant above 3 reads as
 <code>Error::EnumFutureVersionOrMalformedData</code>.</p>
 <h2 id="the-delta-and-xor-codes">The delta and <abbr title="exclusive or">XOR</abbr> codes<a class="headerlink" href="#the-delta-and-xor-codes" title="Permanent link">&para;</a></h2>
-<p>Two bit-level codes that <a href="#seriest">Series</a> columns use (they were the standalone types <code>Delta</code>, <code>DeltaOfDelta</code> and
-<code>XorFloat</code> before <code>Series</code>, SW-31 and SW-32). Both go through the bit cursor, most significant bit first, with no
-alignment in between.</p>
+<p><a href="#seriest">Series</a> columns use two bit-level codes. Both go through the bit cursor, most significant bit first,
+with no alignment in between.</p>
 <ul>
 <li>
-<p><strong>The delta code</strong> (SW-31), the prefix coder of a numeric column: a residual <code>z</code> (the zigzag of a difference,
-  wrapped at the width <code>W</code> of the column, so <code>u8</code> 0 after 255 is <code>+1</code>) is written as:</p>
+<p><strong>The delta code</strong> (SW-31) is the prefix coder of a numeric column. It writes a <strong>residual</strong> <code>z</code>, the zigzag of a
+  difference. The difference wraps at the width <code>W</code> of the column, so a <code>u8</code> of 0 after 255 is <code>+1</code>. The code is:</p>
 <table>
 <thead>
 <tr>
@@ -14393,33 +14392,34 @@ alignment in between.</p>
 </tr>
 </tbody>
 </table>
-<p>Buckets at or above <code>W</code> are left out, and the last bucket is <code>W</code> bits after a <code>1</code> for every bucket and no <code>0</code>:
-<code>11</code> + 8 bits for <code>u8</code>/<code>i8</code>, <code>1111</code> + 16 bits for 16-bit types, <code>11111</code> + 32 bits for 32-bit, <code>111111</code> + 64
-bits for 64-bit types. A repeated value costs 1 bit, a step within <code>-64..=63</code> costs 9. With the delta of delta
-predictor the residual is the change of the difference: a value that grows by the same step as the one before
-costs 1 bit (the Gorilla timestamp code).</p>
+<p>The code leaves out buckets at or above <code>W</code>. Its last bucket is <code>W</code> bits after a <code>1</code> for every bucket and no
+<code>0</code>. That is <code>11</code> + 8 bits for <code>u8</code>/<code>i8</code> and <code>1111</code> + 16 bits for 16-bit types. It is <code>11111</code> + 32 bits for
+32-bit types and <code>111111</code> + 64 bits for 64-bit ones.</p>
+<p>A repeated value costs 1 bit, a step within <code>-64..=63</code> costs 9. With the delta of delta predictor, the residual
+is the change of the difference. A value that grows by the same step as the one before then costs 1 bit, as in
+the timestamp code of Gorilla.</p>
 </li>
 <li>
-<p><strong>The <abbr title="exclusive or">XOR</abbr> code</strong> (SW-32), the <abbr title="exclusive or">XOR</abbr> codec of a float column: the <abbr title="exclusive or">XOR</abbr> of the bit patterns of the value and the
-  previous one.</p>
+<p><strong>The <abbr title="exclusive or">XOR</abbr> code</strong> (SW-32) is the <abbr title="exclusive or">XOR</abbr> codec of a float column. It codes the <abbr title="exclusive or">XOR</abbr> of the bit patterns of the value
+  and the previous one:</p>
 <ul>
 <li><code>0</code> when it is zero (a repeated value);</li>
 <li><code>10</code> and the bits inside the window of the previous explicitly coded <abbr title="exclusive or">XOR</abbr> (its leading and trailing zero
   counts) when the new <abbr title="exclusive or">XOR</abbr> fits in it;</li>
-<li>otherwise <code>11</code>, the leading zero count (5 bits for <code>f32</code>, 6 for <code>f64</code>), the number of significant bits minus
-  one (5 / 6 bits) and those bits, which become the new window.</li>
+<li>otherwise <code>11</code>, the leading zero count (5 bits for <code>f32</code>, 6 for <code>f64</code>), the significant bit count minus one
+  (5 / 6 bits) and those bits. The bits become the new window.</li>
 </ul>
 <p>Pure bit operations: NaN payloads, <code>-0.0</code> and infinities round-trip exactly.</p>
 </li>
 </ul>
 <p>The <a href="../series/">showcase</a> has the bytes.</p>
 <h2 id="optionanyvec"><code>OptionAnyVec</code><a class="headerlink" href="#optionanyvec" title="Permanent link">&para;</a></h2>
-<p>Layout: <code>|presence header|present values in slot order|reverse lengths|</code>. The values are written exactly as
-<code>BufWriter::write</code> writes them anywhere else (an <code>Unsized</code> value with its size, lists and strings with their length
-at the back), one after another without padding between them: a <code>bool</code> takes one bit, a <code>u8</code> aligns itself to a
-byte as always.</p>
-<p>The header starts with a mode nibble. The writer knows the present set before writing anything and picks the mode
-with the fewest bits for it (on a tie, the first one in this table):</p>
+<p>Layout: <code>|presence header|present values in slot order|reverse lengths|</code>. The values are exactly what
+<code>BufWriter::write</code> writes anywhere else: an <code>Unsized</code> value with its size, lists and strings with their length at
+the back. They follow one another without padding between them. A <code>bool</code> takes one bit, and a <code>u8</code> aligns itself to
+a byte as always.</p>
+<p>The header starts with a mode nibble. The writer knows the present set before writing anything. It picks the mode
+with the fewest bits for that set, and on a tie the first one in this table:</p>
 <table>
 <thead>
 <tr>
@@ -14486,23 +14486,25 @@ with a third state (absent / value / error, SW-56) at no cost to the two-state v
 </tr>
 </tbody>
 </table>
-<p>Dense wins for clustered sets up to a few dozen slots, the index list for a few slots among many, two-level for a
-few dense clusters far apart. The <a href="../sparse_slots/#how-much-it-saves">showcase</a> has the numbers.</p>
+<p>Dense wins for clustered sets up to a few dozen slots. The index list wins for a few slots among many, and
+two-level for a few dense clusters far apart. The <a href="../sparse_slots/#how-much-it-saves">showcase</a> has the numbers.</p>
 <h2 id="seriest"><code>Series&lt;T&gt;</code><a class="headerlink" href="#seriest" title="Permanent link">&para;</a></h2>
-<p>SW-60. What <a href="../series/"><code>Series&lt;T&gt;</code> is for and when to reach for it</a> is its own page; this is the bit-level layout.
-All bit-level codes below write most significant bit first through the bit cursor, with no alignment unless stated;
-<code>nib(x)</code> is the <a href="../showcase/#numbers-by-the-nibble"><code>UNib32</code></a> code written through the bit
-cursor without nibble alignment.</p>
+<p><a href="../series/"><code>Series&lt;T&gt;</code></a> (SW-60) has its own page on what it is for and when to reach for it; this section is the
+bit-level layout. All bit-level codes below write most significant bit first through the bit cursor. They don't align
+unless stated. <code>nib(x)</code> is the <a href="../showcase/#numbers-by-the-nibble"><code>UNib32</code></a> code written through the bit cursor
+without nibble alignment.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>n:          UNib32 (nibble-aligned)     number of items; 0: nothing else follows
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>group(T):   the columns of T over all n items
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>padding:    zero bits to the next byte
 </span></code></pre></div>
-<p><code>Series</code> is <code>ElementSize::Unsized</code>: as a field it gets a length slot in the parent's <abbr title="first in, first out">FIFO</abbr> like any other evolvable
-value, and nothing <em>inside</em> a <code>Series</code> uses the <abbr title="first in, first out">FIFO</abbr> - a lazy reader walks the columns in parallel, which would
-consume <abbr title="first in, first out">FIFO</abbr> entries out of order. At the top of a message or stream item its extent is the buffer's own.</p>
-<p><strong>Groups.</strong> The group of a type over a subsequence of items (all of them at the top, fewer inside an enum variant
-or an <code>Option</code>) is written by the type's own rule, recursively; an empty subsequence writes nothing (its size is
-already known to the reader from the tag runs above it):</p>
+<p><code>Series</code> is <code>ElementSize::Unsized</code>. As a field, it gets a <a aria-describedby="vz-card-term-length-slot-f23e90" class="vz-ref vz-term" data-vz-card="vz-card-term-length-slot-f23e90" href="/glossary/#term-length-slot">length slot</a> in the parent's <abbr title="first in, first out">FIFO</abbr> like any other
+<a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> value. Nothing <em>inside</em> a <code>Series</code> uses the <abbr title="first in, first out">FIFO</abbr>, because a lazy reader walks the columns in parallel
+and would consume <abbr title="first in, first out">FIFO</abbr> entries out of order. At the top of a message or <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item, its extent is the buffer's
+own.</p>
+<p><strong>Groups.</strong> A <strong>run</strong> codes a discrete leaf, such as an enum tag or a <code>bool</code>. It holds the first value and then the
+changes, laid out as below. A type has a group over a subsequence of items: all of them at the top, fewer inside an
+enum variant or an <code>Option</code>. The type's own rule writes the group, recursively. An empty subsequence writes nothing,
+since the reader already knows its size from the <a aria-describedby="vz-card-term-tag-run-3e7bcf" class="vz-ref vz-term" data-vz-card="vz-card-term-tag-run-3e7bcf" href="/glossary/#term-tag-run">tag runs</a> above it:</p>
 <table>
 <thead>
 <tr>
@@ -14553,63 +14555,74 @@ already known to the reader from the tag runs above it):</p>
 </tr>
 </tbody>
 </table>
-<p>Columns appear in the order the groups above produce them: depth first, declaration order, an enum's tag run
-before its variants' columns - the order a reader needs to find every column's start in one forward pass.</p>
+<p>Columns appear in the order the groups above produce them: depth first, in declaration order, an enum's tag run
+before its variants' columns. A reader needs this order to find every column's start in one forward pass.</p>
 <p><strong>Numeric column:</strong></p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>predictor:  2 bits   00 raw, 01 delta, 10 delta of delta, 11 escape (reserved in v1: malformed)
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>coder:      2 bits   00 prefix, 01 packed, 10 constant, 11 plain
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>values:     m values of width W
 </span></code></pre></div>
-<p>The values split into segments at restarts (below). With predictor delta or delta of delta, a segment's first value
-is written at the full width <code>W</code>; every other value is a <strong>residual</strong>: the zigzag of the difference to the
-previous value (delta) or of the change of that difference (delta of delta, the running difference starting at 0
-at each segment start), wrapped at <code>W</code>. With predictor
-raw there are no segment starts; every value is a residual (its zigzag for signed types, itself for unsigned ones).</p>
+<p>The values split into <strong>segments</strong> at restarts, described below. With predictor delta or delta of delta, the
+writer writes a segment's first value at the full width <code>W</code>. Every other value is a residual, wrapped at <code>W</code>:</p>
+<ul>
+<li>With predictor delta, the residual is the zigzag of the difference to the previous value.</li>
+<li>With predictor delta of delta, it is the zigzag of the change of that difference. The running difference starts
+  at 0 at each segment start.</li>
+<li>With predictor raw, there are no segment starts. Every value is a residual: its zigzag for signed types, itself
+  for unsigned ones.</li>
+</ul>
 <p>Coders, for the residuals:</p>
 <ul>
 <li><strong>prefix</strong> - each residual in the <a href="#the-delta-and-xor-codes">delta code</a> at width <code>W</code>.</li>
-<li><strong>packed</strong> - the residuals of a segment in blocks of 8 (the last block of a segment shorter, its length known
-  from <code>m</code> and the restarts): <code>width</code> in <code>bits(W)</code> bits (4 bits for <code>W = 8</code>, 5 for 16, 6 for 32, 7 for 64 - enough
-  for <code>0..=W</code>), then each residual of the block at exactly <code>width</code> bits. A block of all zeros costs only its width
-  field.</li>
-<li><strong>constant</strong> - the first residual of the column in the prefix code; every later residual equals it and is not
-  written. Delta + constant is <code>t0 + period</code> (a regular clock, a counter); raw + constant is a plain constant
-  column.</li>
+<li><strong>packed</strong> - the residuals of a segment in blocks of 8. The last block of a segment is shorter, and <code>m</code> and the
+  restarts give its length. A block is <code>width</code> in <code>bits(W)</code> bits, then each residual of the block at exactly <code>width</code>
+  bits. <code>bits(W)</code> is 4 bits for <code>W = 8</code>, 5 for 16, 6 for 32 and 7 for 64, enough for <code>0..=W</code>. A block of all zeros
+  costs only its width field.</li>
+<li><strong>constant</strong> - the first residual of the column in the prefix code. Every later residual equals it, and the
+  coder doesn't write it. Delta + constant is <code>t0 + period</code> (a regular clock, a counter); raw + constant is a plain
+  constant column.</li>
 <li><strong>plain</strong> - each residual at the full width <code>W</code>.</li>
 </ul>
-<p>The writer may try any subset of predictor x coder combinations (or a fixed one via <code>CodecPolicy</code>) and keeps the
-smallest encoding; the reader follows whatever the 4-bit header says. Predictor <code>11</code> is reserved for a later,
-extended column mode (an escape, so existing codes keep their meaning and cost); a v1 reader fails on it with
+<p>The writer may try any subset of predictor x coder combinations, or one chosen through <code>CodecPolicy</code>, and keeps the
+smallest encoding. The reader follows whatever the 4-bit header says. Predictor <code>11</code> stays free for a later,
+extended column mode. It is an escape, so existing codes keep their meaning and cost. A v1 reader fails on it with
 <code>Error::MalformedSeries</code>.</p>
 <p><strong>Float column:</strong></p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>codec:      4 bits   0000 plain (each value at full width), 0001 XOR (the XOR code), others reserved
 </span></code></pre></div>
-<p><abbr title="exclusive or">XOR</abbr>: the first value of a segment at full width, then the <a href="#the-delta-and-xor-codes"><abbr title="exclusive or">XOR</abbr> code</a>
-against the previous value; a segment start also resets the leading/trailing zero window.</p>
+<p>With <abbr title="exclusive or">XOR</abbr>, the first value of a segment is at full width, then each value is in the
+<a href="#the-delta-and-xor-codes"><abbr title="exclusive or">XOR</abbr> code</a> against the previous one. A segment start also resets the leading and trailing
+zero window.</p>
 <p><strong>Run</strong> (discrete leaves - enum tags, <code>bool</code>, <code>Option</code> presence, opaque bytes):</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>first:      value of the first item
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>repeat:     1, gap: nib, value      a change: gap = items since the previous change (or the start) minus 1;
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>                                    value left out when two-valued (a change just flips it)
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>end:        0
 </span></code></pre></div>
-<p>An enum's discriminant is written as <code>nib</code> (per its <code>ww_repr</code>); a <code>bool</code> as 1 bit; an opaque value as <code>len: nib</code>
-bytes, zero bits to the next byte, then the bytes. A change landing at or past the subsequence's end is malformed.</p>
-<p><strong>Restarts.</strong> A numeric or float column restarts (full value, codec state reset, packed block ended) at an item
-where: the item enters this enum variant (or <code>Some</code>) from another one, so the column only ever holds that variant's
-own items; an <strong>enum-typed field declared earlier in the same struct changed</strong> (<code>Volt { prefix, value }</code> restarts
-<code>value</code> when <code>prefix</code> changes, so 480 µA followed by 120 mA is a full value, not a delta of -360); or the enclosing
-group itself restarts (it propagates down). <code>bool</code>, string and opaque runs never restart anything - a flag toggling
-every other item would otherwise cost a full value each time. "Declared earlier" keeps one forward pass enough to
-decode, and keeps evolution working: a field appended later can never restart a column an older reader already
-knows how to read.</p>
-<p><strong>Evolution.</strong> <code>Series&lt;T&gt;</code> follows <code>T</code>'s own evolution rules, same as <code>Vec&lt;T&gt;</code> does: an appended <code>#[default = ..]</code>
-field's columns go at the end of its struct's group, which an older reader skips (nested: via the group length;
-outermost: the <code>Series</code> simply ends after the columns it knows, filling the field's default into every item for a
-newer reader reading older data). A <code>final_structure</code> / <code>self_describing</code> / <code>sized</code> struct has no count or length
-inside a <code>Series</code> either, exactly as in plain form. A new enum variant an older reader doesn't know fails with
+<p>A run writes an enum's <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a> as <code>nib</code>, whatever its <code>ww_repr</code>, and a <code>bool</code> as 1 bit. An opaque value
+is <code>len: nib</code> bytes, zero bits to the next byte, then the bytes. A change landing at or past the subsequence's end is malformed.</p>
+<p><strong>Restarts.</strong> At a restart, a numeric or float column writes a full value, resets its codec state and ends its
+packed block. A column restarts at an item where:</p>
+<ul>
+<li>the item enters this enum variant (or <code>Some</code>) from another one, so the column only ever holds that variant's own
+  items;</li>
+<li>an <strong>enum-typed field declared earlier in the same struct changed</strong>. <code>Volt { prefix, value }</code> restarts <code>value</code>
+  when <code>prefix</code> changes, so 480 µA followed by 120 mA is a full value, not a delta of -360;</li>
+<li>the enclosing group itself restarts, which propagates down.</li>
+</ul>
+<p><code>bool</code>, string and opaque runs never restart anything: otherwise a flag toggling every other item would cost a full
+value each time. "Declared earlier" keeps one forward pass enough to decode. It also keeps evolution working: a
+field appended later can never restart a column an older reader already knows how to read.</p>
+<p><strong>Evolution.</strong> <code>Series&lt;T&gt;</code> follows <code>T</code>'s own evolution rules, as <code>Vec&lt;T&gt;</code> does. The columns of an appended
+<code>#[default = ..]</code> field go at the end of its struct's group, and an older reader skips them. Nested, it skips them
+by the group length. Outermost, the <code>Series</code> simply ends after the columns the older reader knows. A newer reader of
+older data fills the field's default into every item.</p>
+<p>A <code>final_structure</code> / <code>self_describing</code> / <code>sized</code> struct has no count or length inside a <code>Series</code> either, exactly as
+in plain form. A new enum variant an older reader doesn't know fails with
 <code>Error::EnumFutureVersionOrMalformedData</code>, as a plain decode of that item would.</p>
 <p>The <a href="../series/#items-that-are-structs">showcase</a> has a 4-item example worked out byte by byte, including a
 column restart.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-fifo-of-lengths-5309ad" role="tooltip"><strong>FIFO of lengths</strong>: The lengths of a ShrinkWrap message's lists, strings and evolvable values, written as nibble numbers at the back of the buffer in reverse, so the writer needs one pass.</div><div class="vz-card vz-card-term" id="vz-card-term-length-slot-f23e90" role="tooltip"><strong>length slot</strong>: The place a ShrinkWrap writer reserves in its FIFO of lengths for a value whose size it doesn't know yet, filled in once the value is written.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-tag-run-3e7bcf" role="tooltip"><strong>tag run</strong>: The column of a <code>Series</code> that holds an enum's variant per item, written as the first value and then only the changes.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div></div>
 
 
 
@@ -14702,7 +14715,7 @@ column restart.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

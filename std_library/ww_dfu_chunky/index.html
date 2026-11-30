@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12431,7 +12431,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14293,10 +14293,10 @@
 
 
 <h1 id="the-other-side-chunky">The other side: chunky<a class="headerlink" href="#the-other-side-chunky" title="Permanent link">&para;</a></h1>
-<p><code>ww_dfu</code> is the transport half of an update. What it carries, and the code that checks and applies it on the device, is <a href="https://github.com/romixlab/chunky_mcu_updater">chunky</a> (<code>chunky_mcu_updater</code>, public).</p>
+<p><code>ww_dfu</code> is the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> half of an update. What it carries, and the code that checks and applies it on the device, is <a href="https://github.com/romixlab/chunky_mcu_updater">chunky</a> (<code>chunky_mcu_updater</code>, public).</p>
 <h2 id="the-records">The records<a class="headerlink" href="#the-records" title="Permanent link">&para;</a></h2>
 <p><a href="https://github.com/romixlab/chunky_mcu_updater/blob/main/SPEC.md"><code>SPEC.md</code></a> is the protocol in octets (a draft): the records, the receiver's checks in order, delivery modes, resume and segmentation, with annotated vectors. Its section 10 describes this carrier.</p>
-<p><a href="https://github.com/romixlab/chunky_mcu_updater/blob/main/chunky_format/src/lib.rs"><code>chunky_format/src/lib.rs</code></a> defines the records. They are <code>shrink_wrap</code> types with a fixed little endian layout, and the same bytes are read by Rust (with or without <code>BufReader</code>) and by a generated C reader.</p>
+<p><a href="https://github.com/romixlab/chunky_mcu_updater/blob/main/chunky_format/src/lib.rs"><code>chunky_format/src/lib.rs</code></a> defines the records. They are <code>shrink_wrap</code> types with a fixed little endian layout. Rust reads the same bytes, with or without <code>BufReader</code>, and so does a generated C reader.</p>
 <table>
 <thead>
 <tr>
@@ -14314,7 +14314,7 @@
 <tr>
 <td>Plan</td>
 <td><code>CKP2</code></td>
-<td>A 145-byte header (geometry, step count, body length, the descriptor), then the steps. A step is a <code>head_tail</code> enum read through <code>Step::view</code>: ERASE is 3 bytes, COPY 13, WRITE 13 plus one chunk.</td>
+<td>A 145-byte header (geometry, step count, body length, the descriptor), then the steps. A step is a <code>head_tail</code> enum read through <code>Step::view</code>: <code>ERASE</code> is 3 bytes, <code>COPY</code> 13, <code>WRITE</code> 13 plus one chunk.</td>
 </tr>
 <tr>
 <td>Manifest</td>
@@ -14328,7 +14328,7 @@
 <ul>
 <li><code>Stage::begin</code> and <code>StageBulk::begin_bulk</code> take the 145 header bytes.</li>
 <li><code>Stage::write</code> carries one step's data.</li>
-<li>The <code>StageBulk::plan</code> sink carries the body as segments.</li>
+<li>The <code>StageBulk::plan</code> <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> carries the body as segments.</li>
 </ul>
 <p>What a node answers with <code>Error::BadSignature</code>, <code>BelowFloor</code>, <code>WrongGeometry</code> or <code>VerifyFailed</code> is what chunky decides. <code>WrongGeometry</code> is what chunky and the spec call <code>GeometryMismatch</code>.</p>
 <h2 id="the-code-around-it">The code around it<a class="headerlink" href="#the-code-around-it" title="Permanent link">&para;</a></h2>
@@ -14342,7 +14342,7 @@
 <tbody>
 <tr>
 <td><a href="https://github.com/romixlab/chunky_mcu_updater/blob/main/chunky/src/apply.rs"><code>chunky/src/apply.rs</code></a></td>
-<td>The apply engine. It runs an untrusted plan against the <abbr title="device firmware update">DFU</abbr> slot over <code>embedded_storage</code>, one step per call: the descriptor first, then every COPY source and WRITE hash, then the whole image.</td>
+<td>The apply engine. It runs an untrusted plan against the <abbr title="device firmware update">DFU</abbr> slot over <code>embedded_storage</code>, one step per call: the descriptor first, then every <code>COPY</code> source and <code>WRITE</code> hash, then the whole image.</td>
 </tr>
 <tr>
 <td><a href="https://github.com/romixlab/chunky_mcu_updater/blob/main/chunky_ww/src/lib.rs"><code>chunky_ww</code></a></td>
@@ -14354,9 +14354,10 @@
 </tr>
 </tbody>
 </table>
-<p><code>chunky_ww</code> has one error without a variant in <code>ww_dfu</code>: <code>Error::Custom(1)</code> (<code>chunky_ww::CUSTOM_NOT_BLANK</code>). The chunk a COPY or WRITE goes to is not blank and nothing was written. The host reads the manifest again and plans again (SPEC section 10).</p>
+<p><code>chunky_ww</code> has one error without a variant in <code>ww_dfu</code>: <code>Error::Custom(1)</code> (<code>chunky_ww::CUSTOM_NOT_BLANK</code>). The chunk a <code>COPY</code> or <code>WRITE</code> goes to is not blank and nothing was written. The host reads the <a aria-describedby="vz-card-term-manifest-600516" class="vz-ref vz-term" data-vz-card="vz-card-term-manifest-600516" href="/glossary/#term-manifest">manifest</a> again and plans again (section 10 of <code>SPEC.md</code>).</p>
 <h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
-<p>Chunky does not implement the <code>ww_dfu</code> traits yet (chunky NET-1 is open). It is the device core and the record format that <code>ww_dfu</code> carries. The server side that exposes them as <code>UpdateNode</code>, <code>Stage</code> and the rest is to come. Until then the exchanges on the scenario pages are recorded with the stand-in plan.</p>
+<p>Chunky does not implement the <code>ww_dfu</code> traits yet (chunky NET-1 is open). It is the device core and the record format that <code>ww_dfu</code> carries. The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> side that exposes them as <code>UpdateNode</code>, <code>Stage</code> and the rest is to come. Until then the exchanges on the scenario pages are recorded with the stand-in plan.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-manifest-600516" role="tooltip"><strong>manifest</strong>: The list of chunks that a device holds, with their hashes; a host plans a delta update against it.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div></div>
 
 
 
@@ -14449,7 +14450,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

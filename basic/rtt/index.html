@@ -7105,7 +7105,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12454,7 +12454,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14333,8 +14333,8 @@
 
 
 <h1 id="rtt"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr><a class="headerlink" href="#rtt" title="Permanent link">&para;</a></h1>
-<p>A debug probe is already attached to a board during development, and <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> turns it into a transport. The device keeps
-two ring buffers in its RAM, one for each direction, and the probe reads and writes them over its debug wires. The
+<p>A <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a> is already attached to a board during development, and <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> turns it into a <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a>. The device keeps
+two <a aria-describedby="vz-card-term-ring-buffer-4d93af" class="vz-ref vz-term" data-vz-card="vz-card-term-ring-buffer-4d93af" href="/glossary/#term-ring-buffer">ring buffers</a> in its RAM, one for each direction, and the probe reads and writes them over its debug wires. The
 board needs no USB peripheral and no wiring for a serial line. <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> also works next to <code>defmt</code> logging, which uses
 another <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> channel.</p>
 <p>Use <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> when a board has no USB to spare or when the USB code isn't written yet. It also lets you try an API on a
@@ -14417,8 +14417,8 @@ when a channel is full. The names <code>ww_up</code> and <code>ww_down</code> ar
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="no">RTT_BUFFERS</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">RttBuffers</span><span class="p">::</span><span class="nf">new</span><span class="p">()),</span>
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">);</span>
 </span></code></pre></div>
-<p>The complete firmware is <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-ww-rtt-r-6e6fb0" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-ww-rtt-r-6e6fb0" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs</code></a>. It serves the blinky API, the smallest
-device of the book. The transport code is the same for every API, and only the generated server differs. Flash it
+<p>The complete firmware is <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-ww-rtt-r-6e6fb0" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-ww-rtt-r-6e6fb0" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs</code></a>. It serves the blinky API, the smallest
+device of the book. The <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> code is the same for every API, and only the generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> differs. Flash it
 with <code>just run nucleo ww_rtt</code> from <code>examples_mcu/nucleo_g0b1re</code>, then stop <code>probe-rs run</code>, which holds the probe. The
 firmware keeps running.</p>
 <p>Three sizes matter:</p>
@@ -14467,26 +14467,28 @@ reading.</p>
 </span></code></pre></div>
 <p>The second argument of <code>rtt()</code> is the clock of the debug wires, and <code>None</code> keeps the probe's default. A filter such as
 <code>serial_contains()</code> after <code>rtt()</code> picks one of several probes. The example is
-<a aria-describedby="vz-card-file-examples-blinky-examples-rtt-rs-983960" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-rtt-rs-983960" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/blinky/examples/rtt.rs"><code>examples/blinky/examples/rtt.rs</code></a>; run it with the <code>rtt</code> feature while the probe is free:</p>
+<a aria-describedby="vz-card-file-examples-blinky-examples-rtt-rs-983960" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-rtt-rs-983960" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/blinky/examples/rtt.rs"><code>examples/blinky/examples/rtt.rs</code></a>; run it with the <code>rtt</code> feature while the probe is free:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>blinky<span class="w"> </span>--features<span class="w"> </span>rtt<span class="w"> </span>--example<span class="w"> </span>blinky_rtt<span class="w"> </span>--<span class="w"> </span>--chip<span class="w"> </span>STM32G0B1RETx
 </span></code></pre></div>
 <p>Attaching doesn't reset the chip, so a running firmware is attached to as it is. The host scans the chip's RAM for the
-<abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> control block, which takes a noticeable time on a chip with a lot of RAM. Through a Nucleo's ST-LINK, 144 KiB
+<abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> control block, which takes a noticeable time on a chip with a lot of RAM. Through a Nucleo's <abbr title="STMicroelectronics">ST</abbr>-LINK, 144 KiB
 take about 1.5 seconds. The firmware's <abbr title="Executable and Linkable Format">ELF</abbr> file tells the host where the block is. With <code>--elf</code>, which becomes <code>rtt_elf()</code>,
 attaching takes tens of milliseconds instead.</p>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A probe can only be opened once. While the host holds it, nothing else can: not <code>probe-rs run</code>, and not a debugger.
   The <code>defmt</code> logs on the other channel can't be read during that time.</li>
-<li>A message that is larger than the other side's buffer breaks the stream until the link is set up again. Both sides
+<li>A message that is larger than the other side's buffer breaks the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> until the link is set up again. Both sides
   tell each other their longest message, so this only happens through a bug.</li>
-<li><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> has no notion of a connection. A host that is gone shows as an up channel that stays full. The link's peer
+<li><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> has no notion of a <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>. A host that is gone shows as an up channel that stays full. The link's peer
   timeout, 10 seconds without a message, ends the session in any case.</li>
 </ul>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
-<p><a href="../../transport/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> in depth</a> covers the framing in stream mode, the cost in flash and instructions, and the
+<p><a href="../../transport/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> in depth</a> covers the framing in <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> mode, the cost in flash and instructions, and the
 timing settings.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-ring-buffer-4d93af" role="tooltip"><strong>ring buffer</strong>: A fixed region of memory that one side writes and the other reads, wrapping around at its end; RTT's channels are two of them.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-ww-rtt-r-6e6fb0" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs">examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! WireWeaver API over RTT, next to defmt logging on another RTT channel: no USB needed, the</span>
+<p>The next chapter, <a href="../byte_streams/">Serial lines and other byte streams</a>, carries messages over any stream of
+bytes.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-ring-buffer-4d93af" role="tooltip"><strong>ring buffer</strong>: A fixed region of memory that one side writes and the other reads, wrapping around at its end; RTT's channels are two of them.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-ww-rtt-r-6e6fb0" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs">examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! WireWeaver API over RTT, next to defmt logging on another RTT channel: no USB needed, the</span>
 <span class="sd">//! debug probe is the transport. The same blinky API as `usb_blinky`, only the medium differs.</span>
 <span class="sd">//!</span>
 <span class="sd">//! Run with `just run nucleo ww_rtt`, then stop `probe-rs run` (Ctrl+C, the firmware keeps running) and connect</span>
@@ -14502,7 +14504,7 @@ timing settings.</p>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_stm32</span><span class="p">::{</span>
 <span class="w">    </span><span class="n">Config</span><span class="p">,</span>
 <span class="w">    </span><span class="n">gpio</span><span class="p">::{</span><span class="n">Level</span><span class="p">,</span><span class="w"> </span><span class="n">Output</span><span class="p">,</span><span class="w"> </span><span class="n">Speed</span><span class="p">},</span>
-</code></pre></div></div><div class="vz-card-more">92 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs:1-108</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-rtt-rs-983960" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/blinky/examples/rtt.rs">examples/blinky/examples/rtt.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Blink over RTT through a debug probe, against `ww_rtt` firmware from `examples_mcu` (e.g., `just run nucleo ww_rtt`</span>
+</code></pre></div></div><div class="vz-card-more">92 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs:1-108</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-rtt-rs-983960" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/blinky/examples/rtt.rs">examples/blinky/examples/rtt.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Blink over RTT through a debug probe, against `ww_rtt` firmware from `examples_mcu` (e.g., `just run nucleo ww_rtt`</span>
 <span class="sd">//! in `examples_mcu/nucleo_g0b1re`). Stop `probe-rs run` first, a probe can only be opened once.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p blinky --features rtt --example blinky_rtt -- --chip STM32G0B1RETx`</span>
@@ -14518,7 +14520,7 @@ timing settings.</p>
 <span class="cp">#[derive(Parser)]</span>
 <span class="k">struct</span><span class="w"> </span><span class="nc">Args</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sd">/// probe-rs chip name</span>
-</code></pre></div></div><div class="vz-card-more">59 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/rtt.rs:1-75</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/blinky/examples/rtt.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">59 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/rtt.rs:1-75</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/blinky/examples/rtt.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div></div>
 
 
 
@@ -14611,7 +14613,7 @@ timing settings.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

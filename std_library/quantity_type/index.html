@@ -6814,10 +6814,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-a-marker-knows" class="md-nav__link">
+  <a href="#what-a-unit-marker-knows" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What a marker knows
+        What a unit marker knows
       </span>
     </span>
   </a>
@@ -7085,7 +7085,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12446,7 +12446,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14147,10 +14147,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-a-marker-knows" class="md-nav__link">
+  <a href="#what-a-unit-marker-knows" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What a marker knows
+        What a unit marker knows
       </span>
     </span>
   </a>
@@ -14374,15 +14374,15 @@
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="n">_bounds</span><span class="p">:</span><span class="w"> </span><span class="nc">PhantomData</span><span class="o">&lt;</span><span class="nc">B</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>U</code> takes no bits on the wire and no bytes in RAM. <code>B</code> is the allowed range, described on <a href="../bounds/">Bounds</a>. APIs and code write the aliases, such as <code>Volt</code> for <code>Quantity&lt;units::Volt&gt;</code>: <code>property!(ro vbus: Volt)</code> or <code>Timed&lt;Ampere&gt;</code>. So <code>Hertz::kilo(400u32)</code> works the same way as <code>Volt::milli(3300u16)</code>.</p>
-<h2 id="what-a-marker-knows">What a marker knows<a class="headerlink" href="#what-a-marker-knows" title="Permanent link">&para;</a></h2>
-<p>A marker knows its unit through the <code>Unit</code> trait:</p>
+<p><code>U</code> takes no bits on the wire and no bytes in RAM. <code>B</code> is the allowed range, its <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a>, described on <a href="../bounds/">Bounds</a>. APIs and code write the aliases, such as <code>Volt</code> for <code>Quantity&lt;units::Volt&gt;</code>: <code>property!(ro vbus: Volt)</code> or <code>Timed&lt;Ampere&gt;</code>. So <code>Hertz::kilo(400u32)</code> works the same way as <code>Volt::milli(3300u16)</code>.</p>
+<h2 id="what-a-unit-marker-knows">What a unit marker knows<a class="headerlink" href="#what-a-unit-marker-knows" title="Permanent link">&para;</a></h2>
+<p>A <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a> knows its unit through the <code>Unit</code> trait:</p>
 <ul>
 <li>its <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a>, explained on <a href="../dimensions/">Dimensions</a>;</li>
 <li>its name and symbol;</li>
-<li>how a value becomes coherent SI: coherent, a power of ten, a factor, or a factor and an offset for °C.</li>
+<li>how a value converts into coherent <abbr title="International System of Units">SI</abbr>: none needed, a power of ten, a factor, or a factor and an offset for °C.</li>
 </ul>
-<p><code>Volt::unit()</code> returns the unit. <code>ww_si::units::by_name</code> finds it by the marker's name, which is what a client that only sees <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data uses:</p>
+<p><code>Volt::unit()</code> returns the unit. <code>ww_si::units::by_name</code> finds it by the name of its <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a>, which is what a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> that only sees <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data uses:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// the marker of an alias, and a unit found by the marker&#39;s name, as a client without the type does</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">volt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Volt</span><span class="p">::</span><span class="nf">unit</span><span class="p">();</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="fm">assert_eq!</span><span class="p">(</span>
@@ -14393,7 +14393,7 @@
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">volt</span><span class="p">.</span><span class="nf">name</span><span class="p">().</span><span class="nf">to_string</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;Volt&quot;</span><span class="p">);</span>
 </span></code></pre></div>
 <h2 id="moving-between-fixed-quantity-and-anyquantity">Moving between Fixed, Quantity and AnyQuantity<a class="headerlink" href="#moving-between-fixed-quantity-and-anyquantity" title="Permanent link">&para;</a></h2>
-<p>The units are one system in all three types: the markers of <code>ww_si::units</code>, from <a href="../exact_units/"><code>exact_units</code></a>, with real dimensions. A value only converts into a unit of the same dimension. <code>Byte</code>, <code>Sample</code> and <code>Ratio</code> each have a dimension of their own, so they never convert into each other.</p>
+<p>The units are one system in all three types: the <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit markers</a> of <code>ww_si::units</code>, from <a href="../exact_units/"><code>exact_units</code></a>, with real <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimensions</a>. A value only converts into a unit of the same dimension. <code>Byte</code>, <code>Sample</code> and <code>Ratio</code> each have a dimension of their own, so they never convert into each other.</p>
 <table>
 <thead>
 <tr>
@@ -14408,7 +14408,7 @@
 <td><code>Fixed</code></td>
 <td><code>Quantity</code></td>
 <td><code>Quantity::try_from_fixed</code></td>
-<td>the scale is no prefix</td>
+<td>the scale is no <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a></td>
 </tr>
 <tr>
 <td><code>Fixed</code></td>
@@ -14444,9 +14444,9 @@
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">q</span><span class="p">.</span><span class="nf">to_fixed</span><span class="p">::</span><span class="o">&lt;</span><span class="nc">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="nc">Unbounded</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">rail</span><span class="p">));</span>
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">q</span><span class="p">.</span><span class="nf">to_fixed</span><span class="p">::</span><span class="o">&lt;</span><span class="n">ww_si</span><span class="p">::</span><span class="n">prefix</span><span class="p">::</span><span class="nc">One</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="nc">Unbounded</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">None</span><span class="p">);</span>
 </span></code></pre></div>
-<p><code>Quantity::from_fixed</code> is the infallible form for the decimal prefixes.</p>
-<h2 id="scales-without-an-si-name">Scales without an SI name<a class="headerlink" href="#scales-without-an-si-name" title="Permanent link">&para;</a></h2>
-<p>A scale that has no SI name, such as 1/65535 or a Q format's 2⁻¹⁵, is still a <a href="../prefixes/">prefix</a>. Any other scale, such as π/2¹⁵ or &#8533;, is refused with <code>UnknownScale</code>. <code>AnyQuantity</code> holds those exactly, by moving the scale into the unit:</p>
+<p><code>Quantity::from_fixed</code> is the infallible form for the decimal <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefixes</a>.</p>
+<h2 id="scales-without-an-si-name">Scales without an <abbr title="International System of Units">SI</abbr> name<a class="headerlink" href="#scales-without-an-si-name" title="Permanent link">&para;</a></h2>
+<p>A scale that has no <abbr title="International System of Units">SI</abbr> name, such as 1/65535 or a Q format's 2⁻¹⁵, is still a <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> (<a href="../prefixes/">Prefixes</a> lists the kinds). Any other scale, such as π/2¹⁵ or &#8533;, is refused with <code>UnknownScale</code>. <code>AnyQuantity</code> holds those exactly, by moving the scale into the unit:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// 1/65535 and 2⁻¹⁵ have no SI name, a Prefix still holds them</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">duty</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="n">units</span><span class="p">::</span><span class="nc">Ratio</span><span class="p">,</span><span class="w"> </span><span class="nc">FullScaleMax</span><span class="o">&lt;</span><span class="n">ww_si</span><span class="p">::</span><span class="n">prefix</span><span class="p">::</span><span class="nc">One</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Fixed</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">32768</span><span class="p">);</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="fm">assert_eq!</span><span class="p">(</span>
@@ -14470,8 +14470,8 @@
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">any</span><span class="p">.</span><span class="nf">to_quantity</span><span class="p">::</span><span class="o">&lt;</span><span class="n">units</span><span class="p">::</span><span class="nc">Volt</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="nc">Volt</span><span class="p">::</span><span class="nf">milli</span><span class="p">(</span><span class="mi">3300</span><span class="k">u16</span><span class="p">)));</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">any</span><span class="p">.</span><span class="nf">to_quantity</span><span class="p">::</span><span class="o">&lt;</span><span class="n">units</span><span class="p">::</span><span class="nc">Ampere</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">None</span><span class="p">);</span>
 </span></code></pre></div>
-<p>Adding, comparing and converting give the same result, or the same refusal, for a <code>Fixed</code> and the <code>Quantity</code> it converts to. A property test runs both sides over every scale (<a aria-describedby="vz-card-file-ww-base-ww-si-tests-parity-rs-21ba3a" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-base-ww-si-tests-parity-rs-21ba3a" href="https://github.com/vhrdtech/ww_base/blob/3e783da8d0765a2a073b158664bae2800b66306a/ww_si/tests/parity.rs"><code>ww_si/tests/parity.rs</code></a>). <a href="../runtime_units/">Units known only at run time</a> explains <code>AnyQuantity</code>.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-file" id="vz-card-file-ww-base-ww-si-tests-parity-rs-21ba3a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/ww_base/blob/3e783da8d0765a2a073b158664bae2800b66306a/ww_si/tests/parity.rs">ww_si/tests/parity.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Parity of [Fixed] and [Quantity] (STD-59): a `Fixed` value whose scale has a run-time prefix (a named one,</span>
+<p>Adding, comparing and converting give the same result, or the same refusal, for a <code>Fixed</code> and the <code>Quantity</code> it converts to. A property test runs both sides over every scale (<a aria-describedby="vz-card-file-ww-base-ww-si-tests-parity-rs-21ba3a" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-base-ww-si-tests-parity-rs-21ba3a" href="https://github.com/vhrdtech/ww_base/blob/8d6e8180cdc455a73620e9106436e5882c454b6b/ww_si/tests/parity.rs"><code>ww_si/tests/parity.rs</code></a>). <a href="../runtime_units/">Units known only at run time</a> explains <code>AnyQuantity</code>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-dimension-36ab23" role="tooltip"><strong>dimension</strong>: What a unit measures, as exponents of the seven SI base units, so volts and watts per ampere are one dimension.</div><div class="vz-card vz-card-file" id="vz-card-file-ww-base-ww-si-tests-parity-rs-21ba3a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/ww_base/blob/8d6e8180cdc455a73620e9106436e5882c454b6b/ww_si/tests/parity.rs">ww_si/tests/parity.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Parity of [Fixed] and [Quantity] (STD-59): a `Fixed` value whose scale has a run-time prefix (a named one,</span>
 <span class="sd">//! `Pow10`, `Pow2`, `FullScale`) is a `Quantity` and back exactly, and adding, converting and comparing give the same</span>
 <span class="sd">//! result or the same refusal on both sides. Any other scale (a binary angle, an ADC step of 3.3 V / 4096) is refused</span>
 <span class="sd">//! by `Quantity` and goes into an `AnyQuantity` exactly instead, never a silent loss; `which_side` says which scale</span>
@@ -14487,7 +14487,7 @@
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">units</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">Byte</span><span class="p">,</span><span class="w"> </span><span class="n">Radian</span><span class="p">,</span><span class="w"> </span><span class="n">Ratio</span><span class="p">,</span><span class="w"> </span><span class="n">Second</span><span class="p">,</span><span class="w"> </span><span class="n">Volt</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">ww_numeric</span><span class="p">::</span><span class="n">NumericValue</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">AnyQuantityOwned</span><span class="p">,</span><span class="w"> </span><span class="n">Fixed</span><span class="p">,</span><span class="w"> </span><span class="n">Prefix</span><span class="p">,</span><span class="w"> </span><span class="n">Quantity</span><span class="p">,</span><span class="w"> </span><span class="n">Unbounded</span><span class="p">,</span><span class="w"> </span><span class="n">UnknownScale</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">202 more lines in the source</div><div class="vz-card-where">ww_si/tests/parity.rs:1-218</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/ww_base/blob/3e783da8d0765a2a073b158664bae2800b66306a/ww_si/tests/parity.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-dimension-36ab23" role="tooltip"><strong>dimension</strong>: What a unit measures, as exponents of the seven SI base units, so volts and watts per ampere are one dimension.</div></div>
+</code></pre></div></div><div class="vz-card-more">202 more lines in the source</div><div class="vz-card-where">ww_si/tests/parity.rs:1-218</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/ww_base/blob/8d6e8180cdc455a73620e9106436e5882c454b6b/ww_si/tests/parity.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -14580,7 +14580,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

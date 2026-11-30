@@ -7087,7 +7087,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12448,7 +12448,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14374,8 +14374,8 @@
 
 <h1 id="a-service-without-send">A service without <code>Send</code><a class="headerlink" href="#a-service-without-send" title="Permanent link">&para;</a></h1>
 <p>A program on one thread, such as a <abbr title="graphical user interface">GUI</abbr> or a calloop loop, keeps its state in <code>Rc</code> and <code>RefCell</code>. Its futures and
-streams are not <code>Send</code>, so they can't implement the <a aria-describedby="vz-card-term-local-trait-092cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-local-trait-092cd8" href="/glossary/#term-local-trait">local trait</a> of <a href="../in_process/">The same API in process</a>,
-whose futures are. This page shows the trait's form without <code>Send</code>, its client, and its server on
+<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> are not <code>Send</code>, so they can't implement the <a aria-describedby="vz-card-term-local-trait-092cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-local-trait-092cd8" href="/glossary/#term-local-trait">local trait</a> of <a href="../in_process/">The same API in process</a>,
+whose futures are. This page shows the trait's form without <code>Send</code>, its <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, and its <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on
 <code>wire_weaver_server</code>. The example is <code>tests/serve_trait</code>, whose <code>not_send</code> module serves such a service on one thread
 and runs the same calls against it directly and through the client.</p>
 <h2 id="the-trait-without-send">The trait without <code>Send</code><a class="headerlink" href="#the-trait-without-send" title="Permanent link">&para;</a></h2>
@@ -14422,7 +14422,7 @@ and runs the same calls against it directly and through the client.</p>
 </tr>
 </tbody>
 </table>
-<p>A local implementation then holds an <code>Rc</code> across an <code>.await</code> and builds its streams from <code>Rc</code> state:</p>
+<p>A local implementation then holds an <code>Rc</code> across an <code>.await</code> and builds its <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> from <code>Rc</code> state:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">ticks</span><span class="p">(</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">CallContext</span><span class="p">,</span>
@@ -14440,8 +14440,8 @@ and runs the same calls against it directly and through the client.</p>
 </span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="the-client">The client<a class="headerlink" href="#the-client" title="Permanent link">&para;</a></h2>
-<p>The client implements this form too, with the same flag beside <code>impl_local_trait</code>. The client is <code>Send</code> itself, and
-its item streams coerce into <code>LocalItemStream</code>:</p>
+<p>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> implements this form too, with the same flag beside <code>impl_local_trait</code>. The client is <code>Send</code> itself, and
+its item <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> coerce into <code>LocalItemStream</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">wire_weaver</span><span class="p">::</span><span class="fm">ww_codegen!</span><span class="p">(</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="n">serve_trait_api</span><span class="w"> </span><span class="p">::</span><span class="w"> </span><span class="nc">ServeTrait</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="nc">Client</span><span class="p">,</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">client</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;std_client&quot;</span><span class="p">,</span>
@@ -14450,7 +14450,7 @@ its item streams coerce into <code>LocalItemStream</code>:</p>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">);</span>
 </span></code></pre></div>
 <h2 id="the-server">The server<a class="headerlink" href="#the-server" title="Permanent link">&para;</a></h2>
-<p><code>serve_trait</code> serves both forms with the same generated code. A service in an <code>Rc</code> gives its server <code>LocalPumps</code>
+<p><code>serve_trait</code> serves both forms with the same generated code. A service in an <code>Rc</code> gives its <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> <code>LocalPumps</code>
 instead of <code>Pumps</code>, with the same <code>add</code>, <code>add_ending</code> and <code>remove</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">/// One connection&#39;s server.</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Server</span><span class="w"> </span><span class="p">{</span>
@@ -14483,7 +14483,7 @@ instead of <code>Pumps</code>, with the same <code>add</code>, <code>add_ending<
 </span><span id="__span-3-29"><a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>
 </span><span id="__span-3-30"><a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a><span class="k">impl</span><span class="w"> </span><span class="nc">Backend</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Server</span><span class="w"> </span><span class="p">{}</span>
 </span></code></pre></div>
-<p>The factory says which pumps a connection gets. A closure of <code>&amp;Connection</code> gives <code>Pumps</code>. One of <code>&amp;LocalConnection</code>,
+<p>The factory says which <a aria-describedby="vz-card-term-pump-f51839" class="vz-ref vz-term" data-vz-card="vz-card-term-pump-f51839" href="/glossary/#term-pump">pumps</a> a <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> gets. A closure of <code>&amp;Connection</code> gives <code>Pumps</code>. One of <code>&amp;LocalConnection</code>,
 wrapped in <code>Local</code>, gives <code>LocalPumps</code>. A <code>MakeBackend</code> of your own names them as its <code>type Pumps</code>.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">make</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Local</span><span class="p">(</span><span class="k">move</span><span class="w"> </span><span class="o">|</span><span class="n">connection</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">LocalConnection</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="n">server</span><span class="p">::</span><span class="nc">Server</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">for_servers</span><span class="p">.</span><span class="nf">clone</span><span class="p">(),</span><span class="w"> </span><span class="n">connection</span><span class="p">)</span>
@@ -14491,15 +14491,15 @@ wrapped in <code>Local</code>, gives <code>LocalPumps</code>. A <code>MakeBacken
 </span></code></pre></div>
 <p>Such connections are not <code>Send</code>. <code>serve</code> runs them on the thread that polls it, on a single-threaded executor such as
 a tokio <code>LocalSet</code> or calloop's. With <a href="../pc_service/#connections-as-tasks"><code>accepting</code></a>, spawn them as local tasks.</p>
-<p>The same holds for a backend written by hand: a service with streams that aren't <code>Send</code> takes <code>LocalPumps</code> through
-<code>Local</code>, whatever generated its handlers.</p>
+<p>The same holds for a <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a> written by hand: a service with <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> that aren't <code>Send</code> takes <code>LocalPumps</code> through
+<code>Local</code>, whatever generated its <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a>.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../service_udp_calloop/#on-a-calloop-loop">UDP and other event loops</a>: a server on a calloop loop.</li>
+<li><a href="../mounts/">Mounts</a>, the next page: APIs of other processes, <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mounted</a> into a slot of this one at run time.</li>
+<li><a href="../service_udp_calloop/#on-a-calloop-loop">UDP and other event loops</a>: a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on a calloop loop.</li>
 <li><a href="../service_access/#the-same-hook-in-the-same-process">Who may call</a>: <code>Authorized</code> in front of either form.</li>
-<li><a href="../mounts/">Mounts</a>: APIs of other processes, mounted into a slot of this one at run time.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-pump-f51839" role="tooltip"><strong>pump</strong>: A stream of items that a service's connection serializes and sends as they come, also while calls run; a stream's open handler adds one.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-72c584" role="tooltip"><strong>mount</strong>: An API served by another process or a loaded module and attached into a device's API at run time.</div></div>
 
 
 
@@ -14592,7 +14592,7 @@ a tokio <code>LocalSet</code> or calloop's. With <a href="../pc_service/#connect
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

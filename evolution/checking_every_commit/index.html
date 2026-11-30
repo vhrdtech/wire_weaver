@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12468,7 +12468,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14367,16 +14367,16 @@
 
 <h1 id="checking-every-commit">Checking every commit<a class="headerlink" href="#checking-every-commit" title="Permanent link">&para;</a></h1>
 <p><a href="../checker_tool/">The checker</a> ran <code>ww api check</code> by hand. A check that someone has to remember gets forgotten, so an
-API crate runs the same checker from a test of its own. Then <code>cargo test</code>, CI and a pre-commit hook check every
+<a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> runs the same checker from a test of its own. Then <code>cargo test</code>, CI and a pre-commit hook check every
 commit the same way. The test uses the checker version that the crate's lock file pins, so nothing has to be
 installed.</p>
 <h2 id="the-evolution-test">The evolution test<a class="headerlink" href="#the-evolution-test" title="Permanent link">&para;</a></h2>
 <p>The checker is the library <code>wire_weaver_evolution</code>. It parses the crate from source, the same as <code>ww api check</code>, and
-needs neither a client nor a device. Add it to the API crate as a dev-dependency:</p>
+needs neither a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> nor a device. Add it to the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> as a dev-dependency:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dev-dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">wire_weaver_evolution</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.6&quot;</span>
 </span></code></pre></div>
-<p>Then add <code>tests/evolution.rs</code>. Blinky's API crate has this test in <a aria-describedby="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/blinky_api/tests/evolution.rs"><code>examples/blinky_api/tests/evolution.rs</code></a>:</p>
+<p>Then add <code>tests/evolution.rs</code>. Blinky's API crate has this test in <a aria-describedby="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/blinky_api/tests/evolution.rs"><code>examples/blinky_api/tests/evolution.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[test]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">api_evolution</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="n">wire_weaver_evolution</span><span class="p">::</span><span class="nc">Check</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="fm">env!</span><span class="p">(</span><span class="s">&quot;CARGO_MANIFEST_DIR&quot;</span><span class="p">))</span>
@@ -14388,7 +14388,7 @@ needs neither a client nor a device. Add it to the API crate as a dev-dependency
 <code>ww api check</code> prints. <code>ww api check</code> warns when a crate has no such test, since nothing else would catch a wire
 break during <code>cargo test</code>.</p>
 <h2 id="the-current-versions-snapshot">The current version's snapshot<a class="headerlink" href="#the-current-versions-snapshot" title="Permanent link">&para;</a></h2>
-<p><code>require_current(true)</code> makes the test fail until the version in <code>Cargo.toml</code> has its own snapshot in
+<p><code>require_current(true)</code> makes the test fail until the version in <code>Cargo.toml</code> has its own <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> in
 <code>api_snapshots/</code>, and whenever the source differs from that snapshot. The snapshot is then compared with the previous
 version's, so the bump is checked too. This way no version can ship without its snapshot, and every later check knows
 what each released version was.</p>
@@ -14399,19 +14399,19 @@ what each released version was.</p>
 when the version is not bumped enough since the previous snapshot. <code>ww api save</code> does the same from the command line.</p>
 <p>The flow for each release is then:</p>
 <ol>
-<li>Bump the crate version, and the wire version if needed, when you start on the next version.</li>
+<li>Bump the <a aria-describedby="vz-card-term-crate-version-21cac2" class="vz-ref vz-term" data-vz-card="vz-card-term-crate-version-21cac2" href="/glossary/#term-crate-version">crate version</a>, and the <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> if needed, when you start on the next version.</li>
 <li>Change the API.</li>
 <li>Save the snapshot with <code>WW_API_SAVE=1</code>.</li>
 <li>Commit the snapshot together with the change.</li>
 </ol>
-<p>A failing test names the command that saves the snapshot. Upgrading WireWeaver alone never makes the test fail: a
-field of the API model that an older snapshot doesn't have is left out on both sides, with a note saying so.</p>
+<p>A failing test names the command that saves the snapshot. Upgrading WireWeaver alone never makes the test fail. The
+checker leaves out, on both sides, a field of the <a aria-describedby="vz-card-term-api-model-4f6eb3" class="vz-ref vz-term" data-vz-card="vz-card-term-api-model-4f6eb3" href="/glossary/#term-api-model">API model</a> that an older snapshot doesn't have, and a note says so.</p>
 <p><code>strict(true)</code> is the other option. It requires some snapshot to compare with, which may be the previous version's,
 and suits a crate that saves a snapshot only when it releases. It also requires a reason on every
 <code>#[no_unit_hint]</code>. The two options can be set together.</p>
 <h2 id="recipes-ci-and-a-hook">Recipes, CI and a hook<a class="headerlink" href="#recipes-ci-and-a-hook" title="Permanent link">&para;</a></h2>
 <p>Three recipes in the project's <code>justfile</code> cover daily use: <code>api-check</code> runs the test on its own, <code>api-save</code> saves the
-current version's snapshot, and <code>setup</code> turns on the hook below:</p>
+current version's <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>, and <code>setup</code> turns on the hook below:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a># compare the API with its snapshots
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>api-check:
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    cargo test -p my_device_api --test evolution
@@ -14423,13 +14423,13 @@ current version's snapshot, and <code>setup</code> turns on the hook below:</p>
 </span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>setup:
 </span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    git config core.hooksPath .githooks
 </span></code></pre></div>
-<p>In CI, one step after the toolchain is set up runs the check. A project whose <code>.cargo/config.toml</code> builds for an <abbr title="microcontroller unit">MCU</abbr>
+<p>In CI, the check runs right after the toolchain is set up. A project whose <code>.cargo/config.toml</code> builds for an <abbr title="microcontroller unit">MCU</abbr>
 by default passes <code>--target</code> with the host's triple there:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">API evolution check</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">just api-check</span>
 </span></code></pre></div>
 <p>The pre-commit hook is a tracked file, <code>.githooks/pre-commit</code>, marked executable and turned on once per clone by
-<code>just setup</code>. It runs only when the commit touches the API crate:</p>
+<code>just setup</code>. It runs only when the commit touches the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="ch">#!/bin/sh</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="c1"># API evolution check, only when the commit touches the API crate</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>git<span class="w"> </span>diff<span class="w"> </span>--cached<span class="w"> </span>--quiet<span class="w"> </span>--<span class="w"> </span>my_device_api<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">exit</span><span class="w"> </span><span class="m">0</span>
@@ -14438,7 +14438,7 @@ by default passes <code>--target</code> with the host's triple there:</p>
 <p>The hook checks the working tree, as <code>cargo test</code> would, not only what is staged. <code>git commit --no-verify</code> skips it
 for a work-in-progress commit, and CI still checks.</p>
 <h2 id="a-released-snapshot-never-changes">A released snapshot never changes<a class="headerlink" href="#a-released-snapshot-never-changes" title="Permanent link">&para;</a></h2>
-<p>The checker can't tell whether a version was released, so it lets the current version's snapshot be refreshed. Git
+<p>The checker can't tell whether a version was released, so it lets you refresh the current version's <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>. Git
 knows what was released, since a project tags its releases. A few lines before the hook's <code>exec</code> line refuse a
 commit that changes a snapshot already in a tag:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># a snapshot in a release tag never changes: bump the version instead</span>
@@ -14450,9 +14450,10 @@ commit that changes a snapshot already in a tag:</p>
 </span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="k">done</span>
 </span></code></pre></div>
 <h2 id="a-crate-with-several-roots">A crate with several roots<a class="headerlink" href="#a-crate-with-several-roots" title="Permanent link">&para;</a></h2>
-<p>A crate that keeps several wire lines has one API root per line, as <a href="../multi_line_host/">Several wire lines</a> builds.
-The checker then checks root by root: each root from source against its own latest snapshot, under its name and wire
-version. The temperature logger's crate at 4.0.0 has roots for lines 2 and 3, and line 1 is retired:</p>
+<p>A crate that keeps several <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire lines</a> has one API root per line, as
+<a href="../multi_line_host/">Several wire lines</a> builds. The checker then checks root by root. It compares each root from source
+with its own latest <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>, under its name and <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a>. The temperature logger's crate at 4.0.0 has roots
+for lines 2 and 3, and line 1 is retired:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">api</span> <span class="nt">check</span> tests/thermo_api
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>API root `<span class="nc">wire_v2::Thermo</span>` (<span class="m">w2.1</span>)
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>thermo_api <span class="m">4.0.0</span> (tests/thermo_api/api_snapshots/thermo_api_4_0_0.wire_v2.Thermo@<span class="m">w2.1</span>.ron) <span class="o">-&gt;</span> <span class="m">4.0.0</span> (source): no changes
@@ -14462,20 +14463,20 @@ version. The temperature logger's crate at 4.0.0 has roots for lines 2 and 3, an
 </span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>  needs: wire <span class="m">w3.0</span> (no wire bump), crate <span class="m">4.0.0</span> (no bump)
 </span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>removed API root `<span class="nc">wire_v1::Thermo</span>`: recorded in tests/thermo_api/api_snapshots/thermo_api_4_0_0.wire_v1.Thermo@<span class="m">w1.2</span>.removed
 </span></code></pre></div>
-<p>The crate version is one for all roots, so it is bumped for the root that needs the most. A type that several roots
+<p>The <a aria-describedby="vz-card-term-crate-version-21cac2" class="vz-ref vz-term" data-vz-card="vz-card-term-crate-version-21cac2" href="/glossary/#term-crate-version">crate version</a> is one for all roots, so you bump it for the root that needs the most. A type that several roots
 reach and that changed is listed once more at the end, with every line it changed on. A root that the crate no longer
 lists, while it has snapshots, is a line leaving the crate. That is a breaking crate bump, and <code>ww api save</code> records
 it in a <code>.removed</code> file, the last line of the transcript above.</p>
-<p>With <code>require_current(true)</code>, a root that changed since its latest snapshot needs a file of the current version,
-while a root unchanged since an older version's snapshot needs none. All roots load with one cache of the crates
+<p>With <code>require_current(true)</code>, a root that changed since its latest snapshot needs a file of the current version. A
+root unchanged since an older version's snapshot needs none. All roots load with one cache of the crates
 read, so the dependencies' sources are walked once per check. <code>Check::cache</code> shares that cache between checks, also
 on other threads; it drops a load as soon as a file it read has changed.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../snapshots/">Snapshots</a> explains what a snapshot holds, how its files are named and where the checker finds one.</li>
-<li><a href="../multi_line_host/">Several wire lines</a> builds a crate and a host with several lines.</li>
+<li><a href="../snapshots/">Snapshots</a> explains what a <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> holds, how its files are named and where the checker finds one.</li>
+<li><a href="../multi_line_host/">Several wire lines</a> builds a crate and a host with several <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire lines</a>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/blinky_api/tests/evolution.rs">examples/blinky_api/tests/evolution.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The API compared with its snapshots in `api_snapshots/` (docs/evolution/checking_every_commit.md): fails when the snapshot</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-api-tests-evolution-rs-cdd69a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/blinky_api/tests/evolution.rs">examples/blinky_api/tests/evolution.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The API compared with its snapshots in `api_snapshots/` (docs/evolution/checking_every_commit.md): fails when the snapshot</span>
 <span class="sd">//! of the current version is missing or differs from the source, and when it changed without the version bump the</span>
 <span class="sd">//! change needs. `WW_API_SAVE=1 cargo test -p blinky_api --test evolution` saves the current version&#39;s snapshot.</span>
 
@@ -14487,7 +14488,7 @@ on other threads; it drops a load as soon as a file it read has changed.</p>
 <span class="w">        </span><span class="p">.</span><span class="n">assert</span><span class="p">();</span>
 <span class="p">}</span>
 <span class="c1">// --8&lt;-- [end:test]</span>
-</code></pre></div></div><div class="vz-card-where">examples/blinky_api/tests/evolution.rs:1-12</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/blinky_api/tests/evolution.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-where">examples/blinky_api/tests/evolution.rs:1-12</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/blinky_api/tests/evolution.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-api-model-4f6eb3" role="tooltip"><strong>API model</strong>: The encoding of requests and events that every generated server and client speaks, defined by <code>ww_client_server</code>; its version travels in <code>DeviceInfo</code>, and a new major version of it breaks every API.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-crate-version-21cac2" role="tooltip"><strong>crate version</strong>: Cargo's version of an API crate, which follows SemVer for the Rust code built against it; link setup never decides on it.</div></div>
 
 
 
@@ -14580,7 +14581,7 @@ on other threads; it drops a load as soon as a file it read has changed.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

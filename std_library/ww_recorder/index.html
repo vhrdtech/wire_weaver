@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12479,7 +12479,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14390,24 +14390,24 @@
 
 
 <h1 id="recording-on-the-device">Recording on the device<a class="headerlink" href="#recording-on-the-device" title="Permanent link">&para;</a></h1>
-<p>Some data matters most when no computer is connected, such as the moments before a fault on a test drive. A
-<a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> is a device that logs its own streams to a Secure Digital (<abbr title="Secure Digital card">SD</abbr>) card or a flash chip. <code>ww_recorder</code> is the
-standard API for controlling one. This chapter shows how to ask a recorder about its card, how to format the card, and
-how to label the parts of the log that matter. The next chapter covers tracks, settings and small firmware builds.</p>
+<p>Some data matters most when no computer is connected, such as the moments before a fault on a test drive. A <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a>
+is a device that logs its own <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> to an <abbr title="Secure Digital card">SD</abbr> card or a flash chip. <code>ww_recorder</code> is the standard API for
+controlling one. This chapter shows how to ask a recorder about its card and how to format the card. It also shows how
+to mark the parts of the log that matter; the next chapter covers <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">tracks</a>, settings and small firmware builds.</p>
 <p>The examples come from the tests of the crate <code>recorder_groups</code>. A simulated recorder serves the smallest form of the
-API, and a generated client calls it. Run the tests from a checkout of the <code>ww_stdlib</code> repository:</p>
+API, and a generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> calls it. Run the tests from a checkout of the <code>ww_stdlib</code> repository:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>nextest<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>recorder_groups
 </span></code></pre></div>
 <h2 id="what-a-recorder-logs">What a recorder logs<a class="headerlink" href="#what-a-recorder-logs" title="Permanent link">&para;</a></h2>
-<p>A <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">track</a> is one stream that a trait of your device's API declares, such as <code>can[1].rx</code>. The recorder logs the items
-of that stream as they come. The API of the recorder carries control and no data. A host reads the items back through
-the same <a href="../../api/streams/">stream</a>, which the recorder serves from its log. A computer can also decode the card
-directly, because the card stores the API description of the device.</p>
+<p>A <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">track</a> is one <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> that a trait of your device's API declares, such as <code>can[1].rx</code>. The <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> logs the
+items of that stream as they come. The API of the recorder carries control and no data. A host reads the items back
+through the same <a href="../../api/streams/">stream</a>, which the recorder serves from its log. A computer can also decode the
+card directly, because the card stores the API description of the device.</p>
 <p>Nothing in the API is specific to one logging engine. A device with a card, tracks and a ring that overwrites its
 oldest data can serve it, and the <a href="../../logring/">logring</a> engine is one such design. A computer can also record the
 streams of a device into a <a href="../../tapes/">tape</a>, without this API.</p>
 <h2 id="what-is-the-recorder-doing">What is the recorder doing?<a class="headerlink" href="#what-is-the-recorder-doing" title="Permanent link">&para;</a></h2>
-<p>Three calls answer most questions. <code>status</code> describes the recorder, <code>card</code> describes the medium, and <code>prepare_format</code>
+<p>Three calls answer most questions. <code>status</code> describes the <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a>, <code>card</code> describes the card, and <code>prepare_format</code>
 is the first half of a format:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// What the recorder is doing now.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[effect(read)]</span>
@@ -14465,12 +14465,12 @@ is the first half of a format:</p>
 </tr>
 </tbody>
 </table>
-<p>A later version of the API can add a state, and an older host still decodes the status. The status also carries the
-session of this boot, the running recording, the device time of the newest record, and how much of the ring holds data.
-A <strong>session</strong> is the span between two boots, numbered for the life of the card.</p>
-<p><code>card</code> returns <code>None</code> when the slot is empty. Otherwise it returns the kind and capacity of the medium, its product
-name, manufacturer and serial number, and what the card reports about its write units and speed classes. It also says
-what is on the card and holds the result of the last card check.</p>
+<p>A later version of the API can add a state, and an older host still decodes the status. A <strong>session</strong> is the span
+between two boots, numbered for the life of the card. The status carries the session of this boot and the running
+<a aria-describedby="vz-card-term-recording-5df7b5" class="vz-ref vz-term" data-vz-card="vz-card-term-recording-5df7b5" href="/glossary/#term-recording">recording</a>. It also gives the device time of the newest record and how much of the ring holds data.</p>
+<p><code>card</code> returns <code>None</code> when the slot is empty. Otherwise it returns the kind, capacity, product name, manufacturer and
+serial number of the card. It adds what the card reports about its write units and speed classes. It also says what is
+on the card and holds the result of the last check that <a href="#formatting-a-card">formatting</a> ran.</p>
 <p>The test asks the minimum recorder for its status and its card, and then tells it to write out its data:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">recorder</span><span class="p">().</span><span class="nf">status</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">status</span><span class="p">.</span><span class="n">session</span><span class="p">,</span><span class="w"> </span><span class="nc">SessionId</span><span class="p">(</span><span class="mi">1</span><span class="p">));</span>
@@ -14509,13 +14509,13 @@ what is on the card and holds the result of the last card check.</p>
 <li>Call <code>prepare_format</code> with a <code>FormatAction</code>: <code>Format</code> erases everything, and <code>RecreateRing</code> creates the log file
    again and keeps the other files. This call writes nothing.</li>
 <li>Show the user the <code>FormatOffer</code> that it returns. The offer names the card and the number of bytes that would be
-   erased. It says whether the card holds logged data or files of its own, and it gives the limits for the region that
+   erased. It says whether the card holds logged data or files of its own. It also gives the limits for the region that
    the user can write files to.</li>
 <li>Call <code>format</code> with the token of the offer and the size of that region, or <code>None</code> for the default size.</li>
 </ol>
 <p>The token works once, only for the card that the offer was made for, and only for a limited time. A stale or foreign
 token is refused with <code>BadToken</code>. During the format, logging stops and <code>status</code> reports <code>Formatting</code>.</p>
-<p><code>format</code> starts with a <strong>card check</strong>, which overwrites the card. The check finds a fake card, which claims more
+<p><code>format</code> starts with a <strong>card check</strong>, which overwrites the card. The check finds a fake card, which reports more
 capacity than it has. It also measures the sequential write speed and the longest pause of the card, and it finds the
 best write size. The result is in the <code>check</code> field of the card facts, with a rating:</p>
 <table>
@@ -14545,7 +14545,7 @@ best write size. The result is in the <code>check</code> field of the card facts
 </tbody>
 </table>
 <p>A card that fails the check is refused with <code>CardFailed</code>, and nothing is formatted. A device without a user interface
-can run the same two steps from a long press of a button.</p>
+can run the same two calls from a long press of a button.</p>
 <h2 id="labelling-spans-of-the-log">Labelling spans of the log<a class="headerlink" href="#labelling-spans-of-the-log" title="Permanent link">&para;</a></h2>
 <p>A <a aria-describedby="vz-card-term-recording-5df7b5" class="vz-ref vz-term" data-vz-card="vz-card-term-recording-5df7b5" href="/glossary/#term-recording">recording</a> is a labelled span of the log, with an identifier that counts up for the life of the card:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// Starts a recording: a labelled span of the log. Everything is logged all the time in the default</span>
@@ -14584,17 +14584,19 @@ can run the same two steps from a long press of a button.</p>
 <p>A call or a button starts a recording, and a call, a button or a time limit stops it. What a recording means depends on
 the recording mode in the settings:</p>
 <ul>
-<li>In <code>Continuous</code> mode, the default, the recorder logs all tracks all the time. A recording only labels a span, so
-  <code>pre_trigger</code> can move its start back by that long at no cost.</li>
+<li>In <code>Continuous</code> mode, the default, the <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> logs all <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">tracks</a> all the time. A recording only marks a
+  span, so <code>pre_trigger</code> can move its start back by that long at no cost.</li>
 <li>In <code>Triggered</code> mode, the recorder writes tracks only inside recordings. A pre-trigger then needs a buffer in memory
   for every track, and a device without one answers <code>Unsupported</code>.</li>
 </ul>
 <p><code>recordings</code> lists the recordings from oldest to newest, eight at a time. Pass the last identifier that you received
-to get the next page, and <code>0</code> for the first page. Each entry says what started the recording, when it started, how long
-it ran, why it stopped and how many bytes it covers. A recording whose data the ring has overwritten is not listed. A
-device may continue a recording after a power cut. If it does not, the recording ends with the reason <code>Reboot</code>.</p>
+to get the next page, and <code>0</code> for the first page.</p>
+<p>Each entry says what started the recording, when it started, how long it ran, why it stopped and how many bytes it
+covers. A recording whose data the ring has overwritten is not listed. A device may continue a recording after a power
+cut. If it does not, the recording ends with the reason <code>Reboot</code>.</p>
 <h2 id="marking-a-moment">Marking a moment<a class="headerlink" href="#marking-a-moment" title="Permanent link">&para;</a></h2>
-<p>A <a aria-describedby="vz-card-term-marker-64d98f" class="vz-ref vz-term" data-vz-card="vz-card-term-marker-64d98f" href="/glossary/#term-marker">marker</a> is a single moment that you want to find again, such as a button press or a note from the operator:</p>
+<p>A <a aria-describedby="vz-card-term-recorder-marker-f5361d" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-marker-f5361d" href="/glossary/#term-recorder-marker">marker</a> is a single moment that you want to find again, such as a button press or a note from the
+operator:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="sd">/// Drops a marker into the system track: a moment to find again (a button press, a note, a trigger). Written</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="sd">/// at once, not with the next flush.</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="cp">#[optional(markers)]</span>
@@ -14606,12 +14608,12 @@ device may continue a recording after a power cut. If it does not, the recording
 </span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="n">value</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="kt">i64</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">RecorderError</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 </span></code></pre></div>
-<p>The recorder writes a marker into track 0, the system track, at once and does not wait for the next write. A marker has
-a kind, a label of up to 64 bytes and an optional number. The kinds <code>Api</code>, <code>Button</code> and <code>Trigger</code> are fixed, and
-<code>User { code }</code> is for your application. <a aria-describedby="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" href="https://github.com/vhrdtech/ww_stdlib/blob/3828732dc9b67a4d8c8e472f35b25c3314931ef1/ww_recorder/src/recording.rs"><code>ww_recorder/src/recording.rs</code></a> defines the byte that the log stores for each
-kind.</p>
+<p>The <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> writes a marker into <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">track</a> 0, the system track, at once and does not wait for the next write. A
+marker has a kind, a <code>label</code> text of up to 64 bytes and an optional number. The kinds <code>Api</code>, <code>Button</code> and <code>Trigger</code> are
+built in, and <code>User { code }</code> is for your application. <a aria-describedby="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" href="https://github.com/vhrdtech/ww_stdlib/blob/102d61054cb6965576ff3d72b3fae811496ce828/ww_recorder/src/recording.rs"><code>ww_recorder/src/recording.rs</code></a> defines the byte that the log
+stores for each kind.</p>
 <h2 id="writing-data-out-before-a-power-cut">Writing data out before a power cut<a class="headerlink" href="#writing-data-out-before-a-power-cut" title="Permanent link">&para;</a></h2>
-<p>The recorder collects data in memory and writes it to the card in larger blocks, because that is faster. A power cut
+<p>The <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> collects data in memory and writes it to the card in larger blocks, because that is faster. A power cut
 loses what is still in memory. Call <code>sync</code> before a planned power-off, or when your supply voltage starts to fall:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="sd">/// Writes what is in RAM to the card now (all tracks), instead of waiting for [Settings::flush] or</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="sd">/// [Settings::flush_interval]. Answers when it is on the card. Before a planned power-off, on a brown-out warning.</span>
@@ -14623,12 +14625,12 @@ loses what is still in memory. Call <code>sync</code> before a planned power-off
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../ww_recorder_reference/">ww_recorder reference</a> lists the traits, their types and the error.</li>
-<li><a href="../ww_recorder_tracks/">Tracks and recorder settings</a> covers what each track can be told to do and how to leave parts
-  of the API out of small firmware.</li>
+<li><a href="../ww_recorder_tracks/">Tracks and recorder settings</a> covers what each <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">track</a> can be told to do and how to leave
+  parts of the API out of small firmware.</li>
 <li><a href="../../api/metadata/#track-how-a-stream-is-recorded">Metadata</a> explains how an API marks the layout of a recorded
-  stream.</li>
+  <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-recording-5df7b5" role="tooltip"><strong>recording</strong>: A labelled span of the log of a recorder.</div><div class="vz-card vz-card-term" id="vz-card-term-marker-64d98f" role="tooltip"><strong>marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press.</div><div class="vz-card vz-card-file" id="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/ww_stdlib/blob/3828732dc9b67a4d8c8e472f35b25c3314931ef1/ww_recorder/src/recording.rs">ww_recorder/src/recording.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-recording-5df7b5" role="tooltip"><strong>recording</strong>: A labelled span of the log of a recorder.</div><div class="vz-card vz-card-term" id="vz-card-term-recorder-marker-f5361d" role="tooltip"><strong>recorder marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press.</div><div class="vz-card vz-card-file" id="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/ww_stdlib/blob/102d61054cb6965576ff3d72b3fae811496ce828/ww_recorder/src/recording.rs">ww_recorder/src/recording.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Bytes</span><span class="p">,</span><span class="w"> </span><span class="n">Second</span><span class="p">};</span>
 
 <span class="c1">// --8&lt;-- [start:types]</span>
@@ -14644,7 +14646,7 @@ loses what is still in memory. Call <code>sync</code> before a planned power-off
 
 <span class="sd">/// Id of a recording, counting up for the life of the card, see [RecordingInfo::id].</span>
 <span class="cp">#[derive_shrink_wrap(</span>
-</code></pre></div></div><div class="vz-card-more">120 more lines in the source</div><div class="vz-card-where">ww_recorder/src/recording.rs:1-136</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/ww_stdlib/blob/3828732dc9b67a4d8c8e472f35b25c3314931ef1/ww_recorder/src/recording.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">120 more lines in the source</div><div class="vz-card-where">ww_recorder/src/recording.rs:1-136</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/ww_stdlib/blob/102d61054cb6965576ff3d72b3fae811496ce828/ww_recorder/src/recording.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -14737,7 +14739,7 @@ loses what is still in memory. Call <code>sync</code> before a planned power-off
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

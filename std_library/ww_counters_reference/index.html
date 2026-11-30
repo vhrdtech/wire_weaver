@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14323,7 +14323,7 @@
 <p><code>ww_counters</code> carries a device's <code>cnt</code> counters to a host as raw words. This page lists its trait, its types and its
 errors. <a href="../ww_counters/">Counters</a> shows how to serve and read them.</p>
 <h2 id="trait">Trait<a class="headerlink" href="#trait" title="Permanent link">&para;</a></h2>
-<p><code>Counters</code> reads and resets the counter buffers. Its <code>watch</code> stream is optional.</p>
+<p><code>Counters</code> reads and resets the counter buffers. Its <code>watch</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> is optional.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The device&#39;s `cnt` counters: raw buffer words, decoded on the host with the firmware&#39;s ELF (`cnt_core`).</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">///</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="sd">/// # Errors</span>
@@ -14361,8 +14361,8 @@ errors. <a href="../ww_counters/">Counters</a> shows how to serve and read them.
 </span><span id="__span-0-35"><a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="types">Types<a class="headerlink" href="#types" title="Permanent link">&para;</a></h2>
-<p><code>CounterBuffer</code> names a buffer. <code>CountersInfo</code> and <code>BufferInfo</code> describe the buffers, fixed when the firmware is
-linked. <code>CounterChanges</code> and <code>WordChange</code> are what the <code>watch</code> stream sends.</p>
+<p><code>CounterBuffer</code> names a buffer. <code>CountersInfo</code> and <code>BufferInfo</code> describe the buffers as the linker laid them
+out. <code>CounterChanges</code> and <code>WordChange</code> are what the <code>watch</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> sends.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// One of the two `cnt` buffers.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[derive_shrink_wrap(</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="cp">    borrowed,</span>
@@ -14434,9 +14434,13 @@ linked. <code>CounterChanges</code> and <code>WordChange</code> are what the <co
 </span><span id="__span-1-69"><a id="__codelineno-1-69" name="__codelineno-1-69" href="#__codelineno-1-69"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h2>
-<p>The trait has no error type of its own. Its methods return <a href="../../api/errors/#common-errors">common errors</a>:
-<code>Unsupported</code> for a buffer or an item that the device lacks, <code>InvalidArgument</code> for an offset past the used words, and
-<code>Busy</code> for a <code>watch</code> that the device cannot open now.</p>
+<p>The trait has no error type of its own. Its <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a> return <a href="../../api/errors/#common-errors">common errors</a>:</p>
+<ul>
+<li><code>Unsupported</code> for a buffer or an item that the device lacks;</li>
+<li><code>InvalidArgument</code> for an offset past the used words;</li>
+<li><code>Busy</code> for a <code>watch</code> that the device cannot open now.</li>
+</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
 
 
 
@@ -14529,7 +14533,7 @@ linked. <code>CounterChanges</code> and <code>WordChange</code> are what the <co
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

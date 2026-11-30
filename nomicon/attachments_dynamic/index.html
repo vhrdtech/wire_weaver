@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12409,7 +12409,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14296,10 +14296,10 @@
 
 
 <h1 id="attaching-without-generated-code">Attaching without generated code<a class="headerlink" href="#attaching-without-generated-code" title="Permanent link">&para;</a></h1>
-<p><code>.attachment()</code> exists only when the device's own API crate went through <code>ww_codegen!</code>, which also generates
+<p><code>.attachment()</code> exists only when the device's own <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> went through <code>ww_codegen!</code>, which also generates
 <code>device.port(0)</code> and every other accessor. Where that code is there, it is the convenient way.</p>
 <h2 id="by-global-path">By global path<a class="headerlink" href="#by-global-path" title="Permanent link">&para;</a></h2>
-<p><code>DynClient::global_attachment(gid, trait_name)</code> gives an attachment that addresses the trait by its crate's name and
+<p><code>DynClient::global_attachment(gid, trait_name)</code> gives an <a aria-describedby="vz-card-term-attachment-b95d1a" class="vz-ref vz-term" data-vz-card="vz-card-term-attachment-b95d1a" href="/glossary/#term-attachment">attachment</a> that addresses the trait by its crate's name and
 version, not by a path. The device finds the trait wherever it sits in its tree:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">boot</span><span class="w"> </span><span class="o">=</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="nc">BootControl</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">client</span><span class="p">.</span><span class="nf">global_attachment</span><span class="p">(</span><span class="n">global_boot_api</span><span class="p">::</span><span class="no">BOOT_FULL_GID</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Boot&quot;</span><span class="p">));</span>
@@ -14307,12 +14307,13 @@ version, not by a path. The device finds the trait wherever it sits in its tree:
 <ul>
 <li>It needs no code generated for the device and works whatever the device's API version.</li>
 <li>It is how <code>ww dfu reboot</code> reaches the <code>ww_dfu::BootControl</code> of any device.</li>
-<li>It can't reach a trait under a resource array such as <code>port[]</code>, since a global path has no index.</li>
+<li>It can't reach a trait under a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> array such as <code>port[]</code>, since a global path has no index.</li>
 </ul>
 <p><a href="../addressing_global_full/">Global paths</a> and <a href="../addressing_resolving/">Who resolves them</a> explain the addressing.</p>
 <h2 id="by-absolute-path-not-yet">By absolute path: not yet<a class="headerlink" href="#by-absolute-path-not-yet" title="Permanent link">&para;</a></h2>
-<p>Finding a trait's absolute path in the device's introspection data (<a href="../../nomicon/model_bundle/">the API model</a>) and
-building an attachment from it would reach arrays too. That is not implemented.</p>
+<p>Finding a trait's absolute path in the device's <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data (<a href="../../nomicon/model_bundle/">the API model</a>) and
+building an <a aria-describedby="vz-card-term-attachment-b95d1a" class="vz-ref vz-term" data-vz-card="vz-card-term-attachment-b95d1a" href="/glossary/#term-attachment">attachment</a> from it would reach arrays too. That is not implemented.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-attachment-b95d1a" role="tooltip"><strong>attachment</strong>: A handle to one trait on one device, with its crate, version and name, that host code takes instead of the device.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div></div>
 
 
 
@@ -14405,7 +14406,7 @@ building an attachment from it would reach arrays too. That is not implemented.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

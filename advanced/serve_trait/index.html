@@ -7087,7 +7087,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12448,7 +12448,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14374,12 +14374,12 @@
 
 <h1 id="serving-a-trait">Serving a trait<a class="headerlink" href="#serving-a-trait" title="Permanent link">&para;</a></h1>
 <p>The door lock of <a href="../in_process/">The same API in process</a> has a local implementation, <code>LocalDoorLock</code>, that callers
-in the same process use through its <a aria-describedby="vz-card-term-local-trait-092cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-local-trait-092cd8" href="/glossary/#term-local-trait">local trait</a>. The same implementation can also be served to remote clients,
+in the same process use through its <a aria-describedby="vz-card-term-local-trait-092cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-local-trait-092cd8" href="/glossary/#term-local-trait">local trait</a>. The same implementation can also be served to remote <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a>,
 as the job queue is served in <a href="../pc_service/">A service on the PC</a>. Writing a handler per item would repeat what the
-trait already says. <code>serve_trait</code> generates the server's handlers instead, each calling the trait on one shared
+trait already says. <code>serve_trait</code> generates the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>'s <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> instead, each calling the trait on one shared
 service.</p>
 <h2 id="the-server">The server<a class="headerlink" href="#the-server" title="Permanent link">&para;</a></h2>
-<p>A server of a trait is a struct with the shared service and the connection's pumps. It implements <code>Serves</code>, which
+<p>A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> of a trait is a struct with the shared service and the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>'s <a aria-describedby="vz-card-term-pump-f51839" class="vz-ref vz-term" data-vz-card="vz-card-term-pump-f51839" href="/glossary/#term-pump">pumps</a>. It implements <code>Serves</code>, which
 hands out both, and the <code>ww_codegen!</code> call names the trait with <code>serve_trait</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// One connection&#39;s server: the shared lock and the connection&#39;s pumps, where `events` flows.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DoorLockServer</span><span class="w"> </span><span class="p">{</span>
@@ -14421,7 +14421,7 @@ hands out both, and the <code>ww_codegen!</code> call names the trait with <code
 </span><span id="__span-0-38"><a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a><span class="w">    </span><span class="p">);</span>
 </span><span id="__span-0-39"><a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>It is served on <code>wire_weaver_server</code> like any other backend, every connection with a server of its own around the
+<p>It is served on <code>wire_weaver_server</code> like any other <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a>, every connection with a server of its own around the
 same <code>Arc</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// A lock served on `listener` until the returned sender is dropped: one shared lock, a server per connection.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">serve_on</span><span class="p">(</span><span class="n">listener</span><span class="p">:</span><span class="w"> </span><span class="nc">InProcessListener</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="n">oneshot</span><span class="p">::</span><span class="nc">Sender</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -14441,7 +14441,7 @@ same <code>Arc</code>:</p>
 </span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="n">stop</span>
 </span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The test of <a href="../in_process/#one-call-site">One call site</a> runs its call site against this server through the client.
+<p>The test of <a href="../in_process/#one-call-site">One call site</a> runs its call site against this server through the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>.
 It gives the same report as the local lock.</p>
 <h2 id="what-the-generated-handlers-do">What the generated handlers do<a class="headerlink" href="#what-the-generated-handlers-do" title="Permanent link">&para;</a></h2>
 <table>
@@ -14488,38 +14488,38 @@ It gives the same report as the local lock.</p>
 </table>
 <p>The rules that follow from it:</p>
 <ul>
-<li><strong>Order.</strong> Calls and reads take <code>&amp;self</code>, so the requests of one connection run side by side, started in the order
-  they came. Writes and stream opens run alone, after the requests before them finished (<a href="../service_requests/#the-order-of-requests">The order of
+<li><strong>Order.</strong> Calls and reads take <code>&amp;self</code>, so the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> of one <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> run side by side, started in the order
+  they came. Writes and <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> opens run alone, after the requests before them finished (<a href="../service_requests/#the-order-of-requests">The order of
   requests</a>). A write followed by a read is never reordered.</li>
-<li><strong>Who asked.</strong> <code>cx.call()</code> is the request's <code>CallContext</code>: the peer the transport saw, the connection, the caller's
+<li><strong>Who asked.</strong> <code>cx.call()</code> is the request's <code>CallContext</code>: the <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> saw, the connection, the caller's
   trace and what is left of its deadline. The implementation decides by it as it does in the same process. The door
-  lock's <code>unlock</code> therefore refuses a client on an IP address (<a href="../call_context/#deciding-by-the-caller">Deciding by the
+  lock's <code>unlock</code> therefore refuses a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> on an IP address (<a href="../call_context/#deciding-by-the-caller">Deciding by the
   caller</a>).</li>
-<li><strong>Deadline and cancel.</strong> The server drops a call's future at the request's deadline or on the client's cancel, so
-  the implementation stops at the <code>.await</code> where it waits.</li>
+<li><strong>Deadline and cancel.</strong> The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> drops a call's future at the request's deadline or on the client's cancel.
+  The implementation then stops at the <code>.await</code> where it waits.</li>
 <li><strong>Errors.</strong> <code>Ok</code> is the answer, and <code>CallError::Api(e)</code> the API's error. Every other error is answered with its
-  kind: <code>Denied</code>, <code>DeadlineExceeded</code>, <code>Cancelled</code>, <code>Overloaded</code>, <code>Unimplemented</code>, or the common error the
+  kind: <code>Denied</code>, <code>DeadlineExceeded</code>, <code>Cancelled</code>, <code>Overloaded</code>, <code>Unimplemented</code>, or the <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a> the
   implementation returned. <code>Unavailable</code>, <code>MessageTooBig</code> and <code>Internal</code> are answered as <code>Internal</code>. A client of an
   older <code>ww_client_server</code> sees the kinds it doesn't know as an unknown error.</li>
-<li><strong>Indices.</strong> An index outside <code>&lt;array&gt;_valid_indices</code>, or one the accessor refuses, is answered <code>BadIndex</code>. The pump
-  of an array's stream is named by the stream and the element's indices, so two elements' streams run side by side.</li>
+<li><strong>Indices.</strong> An index outside <code>&lt;array&gt;_valid_indices</code>, or one the accessor refuses, is answered <code>BadIndex</code>. The <a aria-describedby="vz-card-term-pump-f51839" class="vz-ref vz-term" data-vz-card="vz-card-term-pump-f51839" href="/glossary/#term-pump">pump</a>
+  of an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>'s stream is named by the stream and the element's indices, so two elements' streams run side by side.</li>
 <li><strong>Streams.</strong> Every connection gets its own <code>ItemStream</code>. Sharing items between clients is the implementation's
   business: the door lock uses a <code>broadcast</code> channel. The pump ends at the stream's end or its first error and closes
   the client's stream, so the client's <code>ItemStream</code> ends there too.</li>
 </ul>
 <h2 id="what-serve_trait-sets">What <code>serve_trait</code> sets<a class="headerlink" href="#what-serve_trait-sets" title="Permanent link">&para;</a></h2>
-<p><code>serve_trait</code> sets the handlers' shape itself: <code>use_async = true</code>, owned arguments (<code>no_alloc = false</code>), calls and
-reads shared (<code>receiver_model = "_=shared"</code>), immediate methods, and getters and setters. Leave out those arguments.</p>
-<p>Items the trait leaves out, such as observing (see <a href="../in_process/">What the trait covers</a>), are handlers written by
+<p><code>serve_trait</code> sets the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a>' shape itself: <code>use_async = true</code>, <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> arguments (<code>no_alloc = false</code>), calls and
+reads shared (<code>receiver_model = "_=shared"</code>), immediate <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, and getters and setters. Leave out those arguments.</p>
+<p>Items the trait leaves out, such as <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a> (see <a href="../in_process/">What the trait covers</a>), are handlers written by
 hand beside the generated ones, in another <code>impl DoorLockServer</code> block. <code>ww api scaffold --alloc --use-async
 --receiver-model "_=shared"</code> prints their signatures. Firmware keeps its hand-written handlers, since the trait's
 owned types and boxed futures don't fit it.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../serve_not_send/">A service without <code>Send</code></a>: the trait and its server for a program on one thread.</li>
+<li><a href="../serve_not_send/">A service without <code>Send</code></a>: the trait and its <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> for a program on one thread.</li>
 <li><a href="../service_access/#the-same-hook-in-the-same-process">Who may call</a>: one hook for local and remote callers.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-pump-f51839" role="tooltip"><strong>pump</strong>: A stream of items that a service's connection serializes and sends as they come, also while calls run; a stream's open handler adds one.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div></div>
 
 
 
@@ -14612,7 +14612,7 @@ owned types and boxed futures don't fit it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12437,7 +12437,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14305,34 +14305,34 @@
 
 
 <h1 id="a-dependency-that-changed">A dependency that changed<a class="headerlink" href="#a-dependency-that-changed" title="Permanent link">&para;</a></h1>
-<p>A snapshot names another crate's definitions by signature. This page is about what the checker does when that crate changes under the name, and what a refresh keeps so old names still resolve.</p>
+<p>A <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> names another crate's definitions by signature. This page is about what the checker does when that crate changes under the name, and what a refresh keeps so old names still resolve.</p>
 <h2 id="changed-without-a-version-bump-evo-67">Changed without a version bump (EVO-67)<a class="headerlink" href="#changed-without-a-version-bump-evo-67" title="Permanent link">&para;</a></h2>
-<p>A crate version that is not published yet can change without a bump. <code>ww_error</code> 0.1.0's <code>CommonError</code> gained a typed index this way. The snapshot of a crate that uses it then names one signature while the source names another.</p>
+<p>A crate version that is not published yet can change without a bump. <code>ww_error</code> 0.1.0's <code>CommonError</code> gained a typed index this way. The <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> of a crate that uses it then names one signature while the source names another.</p>
 <p>The checker looks both definitions up: the snapshot's in the snapshots built into it, the source's in what the walk of the source saw (<code>wire_weaver_core::SourceNotes::definitions</code>). When it finds both, it compares them as any two versions of a type. So <code>arg: u8</code> to <code>arg: Index&lt;Argument, u8&gt;</code> is <code>u8 -&gt; Index&lt;Argument, u8, Unbounded&gt;, same bytes</code> in every crate that embeds the type, and a change of the bytes is a break named at the field. This holds for generic types (<code>exact_units::IndexFrom1</code>) as for plain ones.</p>
-<p>A definition found nowhere is still reported by its two signatures. That is a snapshot saved against a revision of the dependency that no snapshot holds any more. Either way the snapshot of the checking crate's current version differs from its source. Save it again while the version is not published (<code>just save-snapshots</code> in its repository).</p>
+<p>The checker still reports a definition it finds nowhere, by its two signatures. That is a snapshot saved against a revision of the dependency that no snapshot holds any more. Either way the snapshot of the checking crate's current version differs from its source. Save it again while the version is not published (<code>just save-snapshots</code> in its repository).</p>
 <h2 id="superseded-definitions-evo-68">Superseded definitions (EVO-68)<a class="headerlink" href="#superseded-definitions-evo-68" title="Permanent link">&para;</a></h2>
-<p>Saving the dependency again refreshes its snapshot in place, and the definition the other snapshots name by the old signature would then be gone. A <a aria-describedby="vz-card-term-superseded-definition-44ad63" class="vz-ref vz-term" data-vz-card="vz-card-term-superseded-definition-44ad63" href="/glossary/#term-superseded-definition">superseded definition</a> is one such definition, kept. Two things still name it: an API line frozen in a snapshot of its own (<code>thermo_api</code>'s retired <code>wire_v1::Thermo</code>) and a device built before.</p>
-<p>So <code>ww api save</code> keeps each definition of the crate's own whose signature with docs a refresh in place changes. It writes them to <code>api_snapshots/superseded/</code>, one file per definition. A docs-only change is kept too: a snapshot saved before EVO-69 names the definition by its signature with docs.</p>
+<p>Saving the dependency again refreshes its snapshot in place, and the definition the other <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a> name by the old signature would then be gone. A <a aria-describedby="vz-card-term-superseded-definition-44ad63" class="vz-ref vz-term" data-vz-card="vz-card-term-superseded-definition-44ad63" href="/glossary/#term-superseded-definition">superseded definition</a> is one such definition, kept. Two things still name it: an API line frozen in a snapshot of its own (<code>thermo_api</code>'s retired <code>wire_v1::Thermo</code>) and a device built before.</p>
+<p>So <code>ww api save</code> keeps each definition of the crate's own whose signature with docs a refresh in place changes. It writes them to <code>api_snapshots/superseded/</code>, one file per definition. It keeps a docs-only change too: a snapshot saved before EVO-69 names the definition by its signature with docs.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ww_error/api_snapshots/superseded/ww_error_0_1_0-type-CommonError-bb2c2d7eb9d06d70.ww  (in ww_base)
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>ww_indication/api_snapshots/superseded/ww_indication_0_1_0-trait-Indication-e1b197f7361f73a6.ww  (in ww_stdlib)
 </span></code></pre></div>
 <ul>
-<li>A trait or type whose own source didn't change is kept too when its signature did: <code>Indication</code>'s method returns a <code>CommonError</code>.</li>
-<li>A file holds the same bytes the <a href="../model_cache/">definition cache</a> keeps for a device's definitions: the definition and everything it refers to, in-line. Its signature is the hash of them, so a file that was changed fails to load.</li>
+<li>It also keeps a trait or type whose own source didn't change, when its signature did: <code>Indication</code>'s <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> returns a <code>CommonError</code>.</li>
+<li>A file holds the same bytes the <a href="../model_cache/">definition cache</a> keeps for a device's definitions: the definition and everything it refers to, in-line. Its signature is the hash of them, so a file edited by hand fails to load.</li>
 <li>Files stay in the crate's <code>api_snapshots/superseded/</code>, next to its snapshots, and travel with them: <code>ww</code> embeds them, the cache keeps them, a fetch takes them.</li>
 <li>Commit the files with the refreshed snapshots.</li>
 </ul>
 <h3 id="who-reads-them">Who reads them<a class="headerlink" href="#who-reads-them" title="Permanent link">&para;</a></h3>
-<p>The checker finds a definition by its signature there (<code>ww_snapshots::Resolver::superseded</code>) when the snapshot of its crate version has another one. A trait changed in place is then compared resource by resource, a type field by field, as above. A client putting a device's definitions back finds them the same way.</p>
-<p>The old definitions of the other crates it refers to must be known when the refresh runs: the walked crates' snapshots, what an earlier refresh kept, or the snapshots <code>ww</code> embeds. Otherwise <code>ww api save</code> warns that the definition can't be kept.</p>
+<p>The checker finds a definition by its signature there (<code>ww_snapshots::Resolver::superseded</code>) when the <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> of its crate version has another one. The checker then compares a trait changed in place <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> by resource, and a type field by field, as above. A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> putting a device's definitions back finds them the same way.</p>
+<p>A refresh needs the old definitions of the other crates that a definition refers to. It finds them in the walked crates' snapshots, in what an earlier refresh kept, or in the snapshots <code>ww</code> embeds. Otherwise <code>ww api save</code> warns that the definition can't be kept.</p>
 <h3 id="a-refresh-that-happened-before">A refresh that happened before<a class="headerlink" href="#a-refresh-that-happened-before" title="Permanent link">&para;</a></h3>
-<p>A refresh from before these files existed is made up for from git history. Take the earlier snapshot and keep what the current one no longer has:</p>
+<p>Git history makes up for a refresh from before these files existed. Take the earlier <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> and keep what the current one no longer has:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gp">$ </span><span class="nf">git</span><span class="w"> </span><span class="nt">show</span><span class="w"> </span>&lt;earlier-commit&gt;:ww_indication/api_snapshots/ww_indication_0_1_0.ron<span class="w"> </span>&gt;<span class="w"> </span>old.ron
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="gp">$ </span><span class="nf">ww</span><span class="w"> </span><span class="nt">api</span><span class="w"> </span><span class="nt">keep-superseded</span><span class="w"> </span>old.ron<span class="w"> </span><span class="na">--current</span><span class="w"> </span>ww_indication/api_snapshots/ww_indication_0_1_0.ron<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="go">    --into ww_indication/api_snapshots/superseded</span>
 </span></code></pre></div>
-<p>The earlier snapshot must parse with today's model, and the definitions of other crates it refers to must be known, as for <code>ww api save</code>.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-superseded-definition-44ad63" role="tooltip"><strong>superseded definition</strong>: A definition of a crate that a refresh of its snapshot in place replaced, kept in <code>api_snapshots/superseded/</code> so that older snapshots and devices still resolve it.</div></div>
+<p>The earlier snapshot must parse with today's model, and the tool needs the definitions of other crates it refers to, as <code>ww api save</code> does.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-superseded-definition-44ad63" role="tooltip"><strong>superseded definition</strong>: A definition of a crate that a refresh of its snapshot in place replaced, kept in <code>api_snapshots/superseded/</code> so that older snapshots and devices still resolve it.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
 
 
 
@@ -14425,7 +14425,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

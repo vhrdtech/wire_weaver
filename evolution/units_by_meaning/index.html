@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -7968,6 +7968,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         In code
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
       </span>
     </span>
   </a>
@@ -12490,7 +12501,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14267,6 +14278,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -14410,92 +14432,116 @@
 
 
 <h1 id="units-compared-by-meaning">Units compared by meaning<a class="headerlink" href="#units-compared-by-meaning" title="Permanent link">&para;</a></h1>
-<p>A <code>Fixed&lt;U, P, T, B&gt;</code> or a <code>Point&lt;O, Fixed&lt;..&gt;&gt;</code> is its number on the wire: the unit <code>U</code>, the scale <code>P</code>, the bound
-<code>B</code> and the origin <code>O</code> are in the type only. Changing one of them keeps the bytes, so nothing on the wire tells an old
-reader that the number means something else now. The evolution checker (<code>ww api check</code>, the client at connect time)
-does: since the API model carries the definition of every unit, scale and origin an API uses
-(<a href="../../std_library/units_in_the_model/">units in the model</a>, INT-13), it compares them by what they mean, not by
-their names (EVO-17). <a href="../rules/#units-scales-and-wrappers">Rules for data types</a> have the short version.</p>
-<p>The temperature logger made such a change on its way to line 2: <code>Sample::temp</code> went from hundredths to thousandths
-of a kelvin, and from an <code>i16</code> to an <code>i32</code>. The checker names the scale as the cause, with the factor between the two
-steps:</p>
+<p>A <code>Fixed&lt;U, P, T, B&gt;</code> or a <code>Point&lt;O, Fixed&lt;..&gt;&gt;</code> is its number on the wire. The unit <code>U</code>, the scale <code>P</code>, the bound
+<code>B</code> and the <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a> <code>O</code> live in the type only. Changing one of them keeps the bytes, so nothing on the wire tells
+an old reader that the number means something else now.</p>
+<p>The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> tells it instead, both in <code>ww api check</code> and in the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> at connect time. The
+<a aria-describedby="vz-card-term-api-model-4f6eb3" class="vz-ref vz-term" data-vz-card="vz-card-term-api-model-4f6eb3" href="/glossary/#term-api-model">API model</a> carries the definition of every unit, scale and origin an API uses
+(<a href="../../std_library/units_in_the_model/">units in the model</a>, INT-13). The checker therefore compares them by what
+they mean, not by their names (EVO-17). <a href="../rules/#units-scales-and-wrappers">Rules for data types</a> have the short
+version.</p>
+<p>On its way to line 2, the temperature logger changed <code>Sample::temp</code> from 0.01 K to 0.001 K, and from an <code>i16</code> to an
+<code>i32</code>. The checker names the scale as the cause. It also gives the factor between the
+two <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">steps</a>:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>breaking: <span class="nc">Channel::last</span>: return type: struct Sample: field `temp`: argument <span class="m">1</span> of Point: P of Fixed: marker <span class="nc">prefix::Milli</span> on the new version, <span class="nc">prefix::Centi</span> on the old version: the same bytes in another scale, <span class="m">1</span> on the new version is <span class="m">0.1</span> (exactly <span class="m">1</span>·<span class="m">10</span>⁻¹) on the old version, which would read it as <span class="m">1</span>; argument <span class="m">2</span> of Fixed: i32 on the new version, i16 on the old version
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    rule: a marker argument (unit, scale, origin) is what the bytes mean: changing its value keeps the bytes, but a reader takes one quantity for another (µs for ms, lbf·s for N·s) (docs/evolution/units_by_meaning.md)
 </span></code></pre></div>
 <h2 id="one-step-of-the-number">One step of the number<a class="headerlink" href="#one-step-of-the-number" title="Permanent link">&para;</a></h2>
-<p>The unit and the scale of a <code>Fixed</code> together say what one step of its number is: a dimension and an exact factor in
-coherent SI. The checker multiplies them out on both sides and compares the result:</p>
+<p>The unit and the scale of a <code>Fixed</code> together say what one <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">step</a> of its number is. That step is a <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a>
+and an exact factor in coherent <abbr title="International System of Units">SI</abbr>. The checker multiplies them out on both sides and compares the result:</p>
 <ul>
 <li><strong>The same step, spelled differently</strong>: compatible, listed as <code>same value</code>.<ul>
-<li><code>Fixed&lt;Volt, Milli, i32&gt;</code> -&gt; <code>Fixed&lt;Volt, Pow10&lt;-3&gt;, i32&gt;</code> (a prefix and the power of ten it is),</li>
+<li><code>Fixed&lt;Volt, Milli, i32&gt;</code> -&gt; <code>Fixed&lt;Volt, Pow10&lt;-3&gt;, i32&gt;</code> (a <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> and the power of ten it is),</li>
 <li><code>Fixed&lt;Volt, Milli, i32&gt;</code> -&gt; <code>Fixed&lt;Per&lt;Joule, Coulomb&gt;, Pow10&lt;-3&gt;, i32&gt;</code> (a named unit and its product),</li>
 <li><code>Fixed&lt;Per&lt;Meter, Second&gt;, Milli, i32&gt;</code> -&gt; <code>Fixed&lt;MeterPerSecond, Milli, i32&gt;</code>,</li>
 <li><code>Fixed&lt;Volt, Milli, i32&gt;</code> -&gt; <code>Fixed&lt;MilliVolt, One, i32&gt;</code> (a unit of your own with the prefix in it: unit and
   scale are compared together).</li>
 </ul>
 </li>
-<li><strong>The same dimension, another factor</strong>: breaking, under <code>Rule::Meaning</code>. The finding gives the factor, exactly and
-  rounded: <code>Fixed&lt;Per&lt;Meter, Second&gt;, One, i32&gt;</code> -&gt; <code>Fixed&lt;KmPerHour, One, i32&gt;</code> is <code>the same bytes in another scale,
-  1 on the old version is 3.6 (exactly 1·18/5) on the new version, which would read it as 1</code>.</li>
-<li><strong>Another dimension</strong> (<code>Fixed&lt;Joule, ..&gt;</code> -&gt; <code>Fixed&lt;Newton, ..&gt;</code>): breaking, <code>another dimension</code>.</li>
+<li>
+<p><strong>The same dimension, another factor</strong>: breaking, under <code>Rule::Meaning</code>. The finding gives the factor, both exactly
+  and rounded. For <code>Fixed&lt;Per&lt;Meter, Second&gt;, One, i32&gt;</code> -&gt; <code>Fixed&lt;KmPerHour, One, i32&gt;</code> it reads:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>the same bytes in another scale, 1 on the old version is 3.6 (exactly 1·18/5) on the new version, which would
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>read it as 1
+</span></code></pre></div>
+</li>
+<li>
+<p><strong>Another dimension</strong> (<code>Fixed&lt;Joule, ..&gt;</code> -&gt; <code>Fixed&lt;Newton, ..&gt;</code>): breaking, <code>another dimension</code>.</p>
+</li>
 </ul>
 <p>The Mars Climate Orbiter was lost to the second case: the ground software wrote impulse in lbf·s, the spacecraft read
 it as N·s. The same numbers, each 4.45 times too small on the reader. As an API, with the pound-force of <code>ww_si</code>'s
 <code>customary</code> units (STD-72):</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// old version</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">set_impulse</span><span class="p">(</span><span class="n">impulse</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Times</span><span class="o">&lt;</span><span class="nc">PoundForce</span><span class="p">,</span><span class="w"> </span><span class="nc">Second</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">One</span><span class="p">,</span><span class="w"> </span><span class="kt">i32</span><span class="o">&gt;</span><span class="p">);</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1">// new version</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="k">fn</span><span class="w"> </span><span class="nf">set_impulse</span><span class="p">(</span><span class="n">impulse</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Times</span><span class="o">&lt;</span><span class="nc">Newton</span><span class="p">,</span><span class="w"> </span><span class="nc">Second</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">One</span><span class="p">,</span><span class="w"> </span><span class="kt">i32</span><span class="o">&gt;</span><span class="p">);</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// old version</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">set_impulse</span><span class="p">(</span><span class="n">impulse</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Times</span><span class="o">&lt;</span><span class="nc">PoundForce</span><span class="p">,</span><span class="w"> </span><span class="nc">Second</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">One</span><span class="p">,</span><span class="w"> </span><span class="kt">i32</span><span class="o">&gt;</span><span class="p">);</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="c1">// new version</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="k">fn</span><span class="w"> </span><span class="nf">set_impulse</span><span class="p">(</span><span class="n">impulse</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Times</span><span class="o">&lt;</span><span class="nc">Newton</span><span class="p">,</span><span class="w"> </span><span class="nc">Second</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">One</span><span class="p">,</span><span class="w"> </span><span class="kt">i32</span><span class="o">&gt;</span><span class="p">);</span>
 </span></code></pre></div>
 <p>The checker reports it in both directions, depending on who writes:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Api::set_impulse: argument `impulse`: U of Fixed: marker units::Times&lt;units::PoundForce, units::Second&gt; on the old
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>version, units::Times&lt;units::Newton, units::Second&gt; on the new version: the same bytes in another scale, 1 on the old
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>version is 4.448222 (exactly 1·8896443230521/2000000000000) on the new version, which would read it as 1
+<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Api::set_impulse: argument `impulse`: U of Fixed: marker units::Times&lt;units::PoundForce, units::Second&gt; on the old
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>version, units::Times&lt;units::Newton, units::Second&gt; on the new version: the same bytes in another scale, 1 on the old
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>version is 4.448222 (exactly 1·8896443230521/2000000000000) on the new version, which would read it as 1
 </span></code></pre></div>
-<p>and a client in N·s refuses that resource of a device in lbf·s at connect time instead of reading its numbers as
-they are.</p>
+<p>A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> in N·s refuses that <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> of a device in lbf·s at connect time. It never reads the device's
+numbers as they are.</p>
 <h2 id="units-and-scales-of-your-own">Units and scales of your own<a class="headerlink" href="#units-and-scales-of-your-own" title="Permanent link">&para;</a></h2>
-<p>A unit or scale your API crate declares itself (<code>exact_units::unit!</code>, <code>exact_units::scale!</code>) is compared by its
-definition too, also when only the definition changed and every use kept its name: a <code>MilliVolt</code> defined as 1 V by
-mistake and fixed to 10⁻³ V is <code>unit MilliVolt redefined: the same bytes in another scale</code>, both for the marker
-itself and for every <code>Fixed</code> that uses it. Its symbol (<code>"mV"</code>) is how it is shown, not what it means: a new symbol
-alone is compatible. A marker that became another kind of marker under the same name (a unit turned scale) is
-breaking.</p>
+<p>Your <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> may declare a unit or scale itself, with <code>exact_units::unit!</code> or <code>exact_units::scale!</code>. The checker
+compares such a unit by its definition too, even when every use kept its name.</p>
+<p>Say a <code>MilliVolt</code> was defined by mistake as 1 V, and a later version corrects it to a thousandth of a volt. The
+checker reports <code>unit MilliVolt redefined: the same bytes in another scale</code>. It does so both for the
+<a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a> itself and for every <a aria-describedby="vz-card-term-fixed-e907a5" class="vz-ref vz-term" data-vz-card="vz-card-term-fixed-e907a5" href="/glossary/#term-fixed">Fixed</a> that uses it.</p>
+<p>The symbol of a unit (<code>"mV"</code>) is how the unit is shown, not what it means, so a new symbol alone is compatible. A unit
+that became a scale under the same name, or the reverse, is breaking.</p>
 <h2 id="units-by-convention">Units by convention<a class="headerlink" href="#units-by-convention" title="Permanent link">&para;</a></h2>
-<p>A unit fixed by a physical property, not by a definition (an inch of mercury at 32 °F, a Btu at 60 °F), has a scale
-that is the value a source prints: <code>conventional("NIST SP 811", 2008)</code> on its <code>unit!</code> line, its provenance in the
-model (STD-72, see <a href="../../std_library/customary/">imperial and US customary units</a>).</p>
+<p>Some units are set by a physical condition, not by a definition: an inch of mercury at 32 °F, a Btu at 60 °F. The
+scale of such a unit is the value a source prints. Its <code>unit!</code> line says so with <code>conventional("NIST SP 811", 2008)</code>,
+and the model keeps that source (STD-72, see <a href="../../std_library/customary/">imperial and <abbr title="United States">US</abbr> customary units</a>). A
+<a aria-describedby="vz-card-term-fixed-e907a5" class="vz-ref vz-term" data-vz-card="vz-card-term-fixed-e907a5" href="/glossary/#term-fixed">Fixed</a> in such a unit changes in one of three ways:</p>
 <ul>
-<li><strong>Its value updated</strong> (a newer edition, other digits, the same name): compatible, the same unit. Listed apart as
-  <code>conventional value updated</code>, with both values and sources: <code>type OwnInHg: 1 inHg = 3386.38 in SI, conventional
-  (NIST SP 811, 2008) -&gt; 1 inHg = 3386.389 in SI, conventional (NIST SP 811, 2024), conventional value updated</code>. The
-  uses of the unit are not reported again.</li>
-<li><strong>Defined became conventional, or back</strong>: breaking, under <code>Rule::Meaning</code>. A value by convention is not the unit's
-  definition, and the reader would take one for the other.</li>
-<li><strong>Another unit by convention</strong> (<code>InchOfMercury32f</code> -&gt; <code>InchOfMercury60f</code>): another unit, compared by its step as
-  above.</li>
+<li>
+<p><strong>Its value updated</strong> (a newer edition, other digits, the same name): compatible, the same unit. The checker lists
+  it apart as <code>conventional value updated</code>, with both values and sources, and doesn't report the uses of the unit
+  again:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>type OwnInHg: 1 inHg = 3386.38 in SI, conventional (NIST SP 811, 2008) -&gt; 1 inHg = 3386.389 in SI, conventional
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>(NIST SP 811, 2024), conventional value updated
+</span></code></pre></div>
+</li>
+<li>
+<p><strong>Defined became conventional, or back</strong>: breaking, under <code>Rule::Meaning</code>. A value by convention is not the unit's
+  definition, and the reader would take one for the other.</p>
+</li>
+<li><strong>Another <a aria-describedby="vz-card-term-unit-by-convention-602948" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-by-convention-602948" href="/glossary/#term-unit-by-convention">unit by convention</a></strong> (<code>InchOfMercury32f</code> -&gt; <code>InchOfMercury60f</code>): another unit, compared by its <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">step</a>
+  as above.</li>
 </ul>
 <h2 id="quantities-of-one-dimension">Quantities of one dimension<a class="headerlink" href="#quantities-of-one-dimension" title="Permanent link">&para;</a></h2>
-<p>Some quantities share a dimension and still are not the same: a voltage gain V/V, a current gain A/A, a power gain
-W/W and a duty cycle are all dimension one; a transimpedance V/A has the dimension of a resistance Ω (STD-68); a
-height is not a width, Hz is not Bq (UNIT-8). A step of the number has the quantity of its unit next to its
-dimension and factor, by <code>exact_units</code>' rules (its <code>quantity</code> module): a quotient of one dimension keeps what
-cancelled, <code>Ohm</code> measures a resistance (<code>quantity crate::quantities::Resistance</code> on its <code>unit!</code> line, the <code>quantity</code>
-of its <code>UnitDef</code> in the model), <code>Of&lt;Height, Meter&gt;</code> a height, anything else its dimension's quantity (<code>derived</code>).</p>
+<p>Some quantities share a <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a> and still are not the same. A voltage gain V/V, a current gain A/A, a power
+gain W/W and a duty cycle all have dimension one. A transimpedance V/A has the dimension of a resistance Ω (STD-68).
+A height is not a width, and Hz is not Bq (UNIT-8).</p>
+<p>A <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">step</a> of the number therefore carries the quantity of its unit next to its dimension and factor. <code>exact_units</code>
+decides that quantity by its own rules, in <code>exact_units::quantity</code>:</p>
+<ul>
+<li>A quotient of one dimension keeps what cancelled, so V/V is a voltage ratio.</li>
+<li><code>Ohm</code> measures a resistance: <code>quantity crate::quantities::Resistance</code> on its <code>unit!</code> line, the <code>quantity</code> of its
+  <code>UnitDef</code> in the model.</li>
+<li><code>Of&lt;Height, Meter&gt;</code> measures a height.</li>
+<li>Anything else measures its dimension's quantity, shown as <code>derived</code>.</li>
+</ul>
+<p>The checker compares these quantities as follows:</p>
 <ul>
 <li><strong>Another quantity of one dimension</strong> (<code>Per&lt;Volt, Volt&gt;</code> -&gt; <code>Ratio</code> or <code>Per&lt;Ampere, Ampere&gt;</code>, <code>Per&lt;Volt, Ampere&gt;</code>
   -&gt; <code>Ohm</code>, <code>Of&lt;Height, Meter&gt;</code> -&gt; <code>Of&lt;Width, Meter&gt;</code> or <code>Meter</code>): breaking, under <code>Rule::Meaning</code>, with both
   quantities in the finding (<code>derived vs resistance, another kind of quantity</code>). The reader would take one for the
   other. A height read as a plain length is reported too, though <code>exact_units</code> converts it implicitly.</li>
 <li><strong>Another scale within a quantity</strong> (<code>Per&lt;Volt, Volt&gt;</code> in <code>Milli</code> and in <code>Pow10&lt;-3&gt;</code>): the same value, as above.</li>
-<li><strong>A unit that gains a quantity of its own under its name</strong> (<code>Baud</code> once <code>exact_units</code> gave it <code>SymbolRate</code>, or a
-  unit of your own): compatible, its values don't change. Listed apart as <code>quantity derived -&gt; quantity symbol rate,
-  quantity of its own added</code>. Another quantity under the same name (<code>Resistance</code> -&gt; <code>Impedance</code>) is breaking.</li>
+<li><strong>A unit that gains a quantity of its own under its name</strong>: compatible, as its values don't change. Examples are
+  <code>Baud</code> once <code>exact_units</code> gave it <code>SymbolRate</code>, or a unit of your own. The checker lists it apart as
+  <code>quantity derived -&gt; quantity symbol rate, quantity of its own added</code>. Another quantity under the same name
+  (<code>Resistance</code> -&gt; <code>Impedance</code>) is breaking.</li>
 </ul>
 <h2 id="origins">Origins<a class="headerlink" href="#origins" title="Permanent link">&para;</a></h2>
-<p>An origin is where a point's zero lies (<code>Celsius</code>: 273.15 K; a register formula of your own). Two origins are the
-same when they have the same dimension, the same reference, the same zero and the same period, in coherent SI.
-Otherwise the reader would take every point for another position:</p>
+<p>An <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a> is where a <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">point</a>'s zero lies, such as <code>Celsius</code> at 273.15 K or a register formula of your own. Two
+origins are the same when they have the same <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a>, reference, zero and period, in coherent <abbr title="International System of Units">SI</abbr>. Otherwise the
+reader would take every point for another position:</p>
 <ul>
 <li><strong>Another name for the same zero</strong>: compatible. <code>Point&lt;Celsius, ..&gt;</code> -&gt; <code>Point&lt;OwnCelsius, ..&gt;</code> with <code>OwnCelsius</code>
   your own origin at 273.15 K, shown as <code>°C</code> or not.</li>
@@ -14508,18 +14554,19 @@ Otherwise the reader would take every point for another position:</p>
   so only the <code>Fixed</code>'s own unit counts there.</li>
 <li><strong>Another dimension</strong> (<code>Point&lt;Angle&lt;Degree&gt;, ..&gt;</code> -&gt; <code>Point&lt;Celsius, ..&gt;</code>): breaking.</li>
 </ul>
-<p>How a point is shown (the origin's symbol, its shown unit) is not compared. The step of a point is its <code>Fixed</code>'s, and
-is compared as above: <code>Point&lt;Celsius, Fixed&lt;Kelvin, Centi, i16&gt;&gt;</code> -&gt; <code>Point&lt;Celsius, Fixed&lt;Kelvin, Milli, i16&gt;&gt;</code> is
-another scale.</p>
+<p>How a point is shown (the origin's symbol, its shown unit) is not compared. The <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">step</a> of a point is its <code>Fixed</code>'s,
+and the checker compares it as above: <code>Point&lt;Celsius, Fixed&lt;Kelvin, Centi, i16&gt;&gt;</code> -&gt; <code>Point&lt;Celsius, Fixed&lt;Kelvin,
+Milli, i16&gt;&gt;</code> is another scale.</p>
 <h2 id="bounds-wrapping-and-saturating">Bounds, wrapping and saturating<a class="headerlink" href="#bounds-wrapping-and-saturating" title="Permanent link">&para;</a></h2>
-<p>A <a href="../rules/#bounds">bound</a> (<code>Range</code>, <code>RangeU64</code>, <code>RangeDec</code>) is compared by value, and any change of it is breaking
-for the side that refuses. In the place of a bound, <code>Wrapping</code> and <code>Saturating</code>
-(<a href="https://exact.vhrd.tech/maths/overflow/#the-policy-of-a-type">the policy of a type</a>) say what happens at the ends of the number:</p>
+<p>A <a href="../rules/#bounds">bound</a> (<code>Range</code>, <code>RangeU64</code>, <code>RangeDec</code>) is compared by value. Any change of it is breaking for
+the side that refuses the other's values. In the place of a bound, <code>Wrapping</code> and
+<code>Saturating</code> (<a href="https://exact.vhrd.tech/maths/overflow/#the-policy-of-a-type">the policy of a type</a>) say what
+happens at the ends of the number:</p>
 <ul>
 <li><strong><code>Saturating</code></strong>: the same values with the same meaning as <code>Unbounded</code>: compatible both ways.</li>
 <li><strong><code>Wrapping</code></strong>: a position modulo its storage (a binary angle, a free-running counter). On one side only (<code>Unbounded</code>
-  -&gt; <code>Wrapping</code> or back) it is breaking, although the bytes are the same: the reader of a wrapping number takes
-  <code>0</code> after <code>65535</code> for the next step, a reader of a plain one for a jump back.</li>
+  -&gt; <code>Wrapping</code> or back) it is breaking, although the bytes are the same. The reader of a wrapping number takes <code>0</code>
+  after <code>65535</code> for the next <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">step</a>, a reader of a plain one for a jump back.</li>
 <li><strong>A plain number -&gt; <code>Fixed&lt;.., Wrapping&gt;</code> or <code>Fixed&lt;.., Saturating&gt;</code></strong>: compatible, as any plain number to a
   <code>Fixed</code> of it.</li>
 <li><strong><code>Range&lt;..&gt;</code> -&gt; <code>Saturating</code></strong>: a bound widened, breaking as such.</li>
@@ -14532,24 +14579,31 @@ holds one value more:</p>
   compatible.</li>
 </ul>
 <h2 id="markers-compared-by-name">Markers compared by name<a class="headerlink" href="#markers-compared-by-name" title="Permanent link">&para;</a></h2>
-<p>A marker without a definition in the model (a unit struct of your own that is no <code>unit!</code>, <code>scale!</code> or <code>origin!</code>, or
-a model saved before INT-13) is still compared by name, with its own arguments. Levels (STD-67), kinds (STD-68) and
-sentinels (STD-66) come with rules of their own once they are built; until then a marker of a kind the checker
-doesn't know is the same only when its definition is exactly the same, so the checker errs on the breaking side:</p>
+<p>Some <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit markers</a> have no definition in the model. One is a unit struct of your own that is no <code>unit!</code>,
+<code>scale!</code> or <code>origin!</code>. Another is any unit in a model saved before INT-13. The checker still compares such a unit
+marker by name, with its own arguments. Two kinds of unit marker will get rules of their own once they are built:</p>
 <ul>
-<li><strong>Levels</strong> (<code>Level&lt;Kind, Ref&gt;</code>, dBm, dBV, dBFS): a level is a point against its reference, so another reference
-  (1 mW vs 1 W, full scale of a sine vs a square) is breaking as another zero is; the same reference under another
-  name is compatible.</li>
-<li><strong>Kinds that share a dimension</strong> (relative humidity vs duty cycle, Hz vs Bq): another kind is breaking, although
-  the dimension and the factor are the same; a kind and its parent only through an explicit cast.</li>
-<li><strong>Sentinels</strong> (niche codes in the raw value): a new code inside the old values, a removed one, or a code with
-  another meaning is breaking, since the reader takes the code for a value or the value for a code.</li>
+<li><strong>Levels</strong> (<code>Level&lt;Kind, Ref&gt;</code>, dBm, dBV, dBFS, STD-67): a level is a <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">point</a> against its reference. Another
+  reference (1 mW vs 1 W, full scale of a sine vs a square) is breaking as another zero is. The same reference under
+  another name is compatible.</li>
+<li><strong>Sentinels</strong> (niche codes in the raw value, STD-66): a code with another meaning is breaking. So is a removed
+  code, or a new code inside the old values. The reader would take the code for a value or the value for a code.</li>
 </ul>
+<p>Until those rules exist, the checker errs on the breaking side. It treats a unit marker of a kind it doesn't know as
+the same only when its definition is exactly the same.</p>
 <h2 id="in-code">In code<a class="headerlink" href="#in-code" title="Permanent link">&para;</a></h2>
-<p>The checks live in <code>wire_weaver_evolution::compat::TypeCheck</code> and are the same for <code>ww api check</code>, <code>Check</code> in an
-API crate's own test, and <code>wire_weaver_client</code> at connect time. A compatible change with the same meaning is listed
-in <code>Report::compatible</code>, ending in <code>same value</code> (for a unit, scale or origin) or <code>same bytes</code> (a transparent wrapper);
-<code>compat::Unwrapped::same</code> holds which. The tests in <code>wire_weaver_evolution/src/tests/by_meaning.rs</code> run each case above.</p>
+<p>The checks live in <code>wire_weaver_evolution::compat::TypeCheck</code>. They are the same for <code>ww api check</code>, for <code>Check</code> in
+an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>'s own test, and for <code>wire_weaver_client</code> at connect time. A compatible change with the same meaning
+is listed in <code>Report::compatible</code>. It ends in <code>same value</code> for a unit, scale or <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a>, and in <code>same bytes</code> for a
+transparent wrapper; <code>compat::Unwrapped::same</code> holds which. The tests in
+<code>wire_weaver_evolution/src/tests/by_meaning.rs</code> run each case above.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../multi_line_host/">Several wire lines</a> shows what a host does once the checker calls a change breaking. It
+  talks to devices of each <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a> with a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> per line.</li>
+<li><a href="../rules/#units-scales-and-wrappers">Rules for data types</a> sums up these rules among the others.</li>
+</ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-origin-e7010c" role="tooltip"><strong>origin</strong>: The place on a scale where a point counts zero, such as <code>Celsius</code> at 273.15 K; it exists only in the type.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-api-model-4f6eb3" role="tooltip"><strong>API model</strong>: The encoding of requests and events that every generated server and client speaks, defined by <code>ww_client_server</code>; its version travels in <code>DeviceInfo</code>, and a new major version of it breaks every API.</div><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div><div class="vz-card vz-card-term" id="vz-card-term-dimension-36ab23" role="tooltip"><strong>dimension</strong>: What a unit measures, as exponents of the seven SI base units, so volts and watts per ampere are one dimension.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-marker-505d4d" role="tooltip"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div><div class="vz-card vz-card-term" id="vz-card-term-point-7a3a56" role="tooltip"><strong>point</strong>: A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point.</div><div class="vz-card vz-card-term" id="vz-card-term-unit-by-convention-602948" role="tooltip"><strong>unit by convention</strong>: A unit set by a physical condition rather than a definition, such as an inch of mercury at 32 °F; its scale is the value a named source prints.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div></div>
 
 
 
@@ -14642,7 +14696,7 @@ in <code>Report::compatible</code>, ending in <code>same value</code> (for a uni
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12420,7 +12420,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14321,9 +14321,9 @@
 <p>Both sides count positions in <code>u64</code>, so a session has no size limit. On the wire a position is sent modulo 2^28,
 <code>ww_stream::sink::POS_MODULUS</code>: the most a <code>UVlq32</code> holds in 4 bytes.</p>
 <h2 id="reading-a-wrapped-position">Reading a wrapped position<a class="headerlink" href="#reading-a-wrapped-position" title="Permanent link">&para;</a></h2>
-<p>The receiver takes the full position nearest to the one it expects, with <code>extend_pos()</code>: from 2^27 behind it to 2^27
-ahead, in serial number arithmetic as in TCP. A value of 2^28 or more is no position. The device drops such a write
-(<code>SinkVerdict::Invalid</code>), and the host ignores such an event.</p>
+<p>With <code>extend_pos()</code>, the receiver takes the full position nearest to the one it expects. It looks from 2^27 behind it
+to 2^27 ahead, in serial number arithmetic as in TCP. A value of 2^28 or more is no position. The device drops such a write
+(<code>SinkVerdict::Invalid</code>), and the host ignores such an <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>.</p>
 <p>That reads every position right as long as it is less than 2^27 away from what the receiver expects.</p>
 <h2 id="what-keeps-it-so">What keeps it so<a class="headerlink" href="#what-keeps-it-so" title="Permanent link">&para;</a></h2>
 <p>Two limits keep the distance small:</p>
@@ -14338,11 +14338,12 @@ ahead, in serial number arithmetic as in TCP. A value of 2^28 or more is no posi
 <p>One window on either side of the reference takes half the modulus. The other half is the margin for a late packet, a
 duplicate held back on UDP. Such a packet looks like a write from ahead, a gap answered with a <code>Resend</code>, only when it
 arrives more than 64 Mi units late. It looks like the expected write only when exactly a multiple of 256 Mi units
-late. That is far beyond how long a datagram lives on a network, and ordered links (USB, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, WebSocket) never deliver
+late. That is far beyond how long a <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagram</a> lives on a network, and ordered links (USB, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, WebSocket) never deliver
 a late packet at all.</p>
 <h2 id="one-modulus-everywhere">One modulus everywhere<a class="headerlink" href="#one-modulus-everywhere" title="Permanent link">&para;</a></h2>
 <p>The modulus is the same on every link and fixed by the protocol. Nothing is announced at the open, and there is
 nothing to configure.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div></div>
 
 
 
@@ -14435,7 +14436,7 @@ nothing to configure.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

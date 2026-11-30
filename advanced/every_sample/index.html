@@ -7129,7 +7129,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12490,7 +12490,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14416,17 +14416,17 @@
 
 
 <h1 id="every-sample">Every sample<a class="headerlink" href="#every-sample" title="Permanent link">&para;</a></h1>
-<p>The <a href="../../basic/observing/#modes">observe modes</a> send a property's current value, at most once per update. That suits
+<p>The <a href="../../basic/observing/#modes">observe modes</a> send a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>'s current value, at most once per update. That suits
 a value a host reads as a state: a mode, a fault, a temperature. A value sampled faster than updates go out loses
-everything between two updates. A host that plots the speed of a motor every millisecond, at the speed loop's rate,
-would need a thousand updates a second for one value.</p>
+everything between two updates. Take a host that plots the speed of a motor every millisecond, at the speed loop's rate.
+It would need a thousand updates a second for one value.</p>
 <p>A <a aria-describedby="vz-card-term-batched-property-ee09cf" class="vz-ref vz-term" data-vz-card="vz-card-term-batched-property-ee09cf" href="/glossary/#term-batched-property">batched property</a> keeps every sample. The device collects the samples of a level in a <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> and sends the
-batch in one update, so a thousand samples a second take about fifty updates. This chapter observes two values of the
+batch in one update. A thousand samples a second then take about fifty updates. This chapter <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> two values of the
 motor demo's speed loop sample by sample, and shows what the device does to collect them.</p>
-<p>The host side is in <a aria-describedby="vz-card-file-examples-motor-demo-tests-it-book-samples-r-5b64d0" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-motor-demo-tests-it-book-samples-r-5b64d0" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/motor_demo/tests/it/book_samples.rs"><code>examples/motor_demo/tests/it/book_samples.rs</code></a>. The device side comes from the logic analyzer
-example in <a aria-describedby="vz-card-file-examples-capture-src-device-rs-9de813" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-src-device-rs-9de813" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/src/device.rs"><code>examples/capture/src/device.rs</code></a>, which samples its supply voltage once per recorded block.</p>
+<p>The host side is in <a aria-describedby="vz-card-file-examples-motor-demo-tests-it-book-samples-r-5b64d0" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-motor-demo-tests-it-book-samples-r-5b64d0" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/motor_demo/tests/it/book_samples.rs"><code>examples/motor_demo/tests/it/book_samples.rs</code></a>. The device side comes from the logic analyzer
+example in <a aria-describedby="vz-card-file-examples-capture-src-device-rs-9de813" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-src-device-rs-9de813" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture/src/device.rs"><code>examples/capture/src/device.rs</code></a>, which samples its supply voltage once per recorded block.</p>
 <h2 id="declaring-a-batched-property">Declaring a batched property<a class="headerlink" href="#declaring-a-batched-property" title="Permanent link">&para;</a></h2>
-<p><code>+batched</code> after <code>+observe</code> marks a property whose samples a host may ask for:</p>
+<p><code>+batched</code> after <code>+observe</code> marks a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> whose samples a host may ask for:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Voltage of the target&#39;s supply, measured once per recorded block. A host can observe every measurement.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="o">+</span><span class="n">batched</span><span class="w"> </span><span class="n">vio</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Volt</span><span class="p">,</span><span class="w"> </span><span class="nc">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="o">&gt;</span><span class="p">);</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
@@ -14436,11 +14436,11 @@ example in <a aria-describedby="vz-card-file-examples-capture-src-device-rs-9de8
 <p>Every measured value of the motor demo's <code>Foc</code> and <code>Control</code> levels is <code>+batched</code> too. <code>+batched</code> alone, without
 <code>+observe</code>, is an error. A property whose type borrows, such as bytes, a string or a vector, can't be <code>+batched</code>.</p>
 <p>The property's slot in the level's <code>&lt;Trait&gt;Update</code> becomes a <code>BatchedOwned&lt;T&gt;</code>. <code>One(value)</code> is a single value, as
-every other mode sends it. <code>Samples(series)</code> is a batch of samples, written as a compressed
+every other mode sends it. <code>Samples(series)</code> is a <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> of samples, written as a compressed
 <a href="../../serdes/series/"><code>Series</code></a>.</p>
 <h2 id="asking-for-every-sample">Asking for every sample<a class="headerlink" href="#asking-for-every-sample" title="Permanent link">&para;</a></h2>
-<p>The <a aria-describedby="vz-card-term-observe-mode-469a50" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-mode-469a50" href="/glossary/#term-observe-mode">observe mode</a> <code>samples(max_age)</code> asks for every sample of a <code>+batched</code> property. <code>max_age</code> is how long a sample
-may wait on the device before its batch goes out: the latency the host accepts. The motor demo's host asks for the
+<p>The <a aria-describedby="vz-card-term-observe-mode-469a50" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-mode-469a50" href="/glossary/#term-observe-mode">observe mode</a> <code>samples(max_age)</code> asks for every sample of a <code>+batched</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>. <code>max_age</code> is how long a sample
+may wait on the device before its <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> goes out: the latency the host accepts. The motor demo's host asks for the
 speed and the torque, each sample at most 20 ms old:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">max_age</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_millis</span><span class="p">(</span><span class="mi">20</span><span class="p">);</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">control</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span>
@@ -14470,7 +14470,7 @@ speed and the torque, each sample at most 20 ms old:</p>
 </span></code></pre></div>
 <p><code>into_samples</code> also handles <code>One</code>, which comes with the update's own <code>t</code>. A number of samples that doesn't match the
 times is an error: the update is malformed.</p>
-<p>The speed loop runs at 1 kHz, and the speed arrives in batches of about 20 samples:</p>
+<p>The speed loop runs at 1 kHz, and the speed arrives in <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batches</a> of about 20 samples:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>one update: <span class="m">21</span> samples of speed, <span class="m">72</span> B
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>   <span class="m">589.000</span> ms  <span class="m">129056</span> mrad/s
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>   <span class="m">590.000</span> ms  <span class="m">128788</span> mrad/s
@@ -14568,10 +14568,10 @@ about 19 bytes. The figure shows the samples taken over 60 ms and the updates th
 <figcaption>Samples of the speed taken once a millisecond, and the three updates that carried them: each update holds the samples of about 20 ms.</figcaption>
 </figure>
 
-<p>A property observer, from <code>observe_speed(samples(max_age))</code>, receives one <code>Observed</code> per sample instead, each with
+<p>A <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> <a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observer</a>, from <code>observe_speed(samples(max_age))</code>, receives one <code>Observed</code> per sample instead, each with
 its own <code>t</code>, whether the device sent one value or a batch. The level's <code>&lt;Trait&gt;Latest</code> keeps the newest sample.</p>
 <h2 id="taking-samples-on-the-device">Taking samples on the device<a class="headerlink" href="#taking-samples-on-the-device" title="Permanent link">&para;</a></h2>
-<p>The generated code has a <code>&lt;Level&gt;Sampler</code> for each level with <code>+batched</code> properties. Its <code>sample(t, values)</code> takes
+<p>The generated code has a <code>&lt;Level&gt;Sampler</code> for each level with <code>+batched</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>. Its <code>sample(t, values)</code> takes
 one row: the time and one value per <code>+batched</code> property of the level, in the level's <code>&lt;Trait&gt;Samples</code> struct. The
 logic analyzer measures its supply once per recorded block and hands the value to the root level's sampler:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// Measures the supply: 3.3 V with a ripple of up to 15 mV.</span>
@@ -14587,20 +14587,20 @@ logic analyzer measures its supply once per recorded block and hands the value t
 </span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="p">);</span>
 </span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>sample</code> is quick and takes no lock. One atomic load tells whether any host wants this sample: whether a property of
-the level is in <code>Samples</code> mode, and whether the sample is on the level's grid. When a host wants it, the row goes into
-the batch being filled. Nothing is encoded yet.</p>
-<p>The batches live in the observe state, built with the level's <code>ObserveBatches</code>:</p>
+<p><code>sample</code> is quick and takes no lock. One atomic load tells whether any host wants this sample. A host wants it when a
+property of the level is in <code>Samples</code> mode and the sample is on the level's grid. Then the row goes into
+the <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> being filled. Nothing is encoded yet.</p>
+<p>The batches live in the <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> state, built with the level's <code>ObserveBatches</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">observe</span><span class="p">:</span><span class="w"> </span><span class="n">api_impl</span><span class="p">::</span><span class="nc">ObserveState</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="nc">ObserveLimits</span><span class="p">::</span><span class="no">DEFAULT</span><span class="p">,</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="n">api_impl</span><span class="p">::</span><span class="nc">ObserveBatches</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="no">DEFAULT_POLICY</span><span class="p">),</span>
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">),</span>
 </span></code></pre></div>
-<p><code>DEFAULT_POLICY</code> picks how the <code>Series</code> columns are compressed. <code>poll_properties</code> encodes the sealed batches and
-sends them, and it takes one more argument for that: a <code>Scratch</code>, where it rebuilds one column of a batch while it
-writes it. <code>ww api scaffold</code> writes the batches, the scratch size and the <code>ww_codegen!</code> arguments for an API.</p>
+<p><code>DEFAULT_POLICY</code> picks how the <code>Series</code> columns are compressed. <code>poll_properties</code> encodes the sealed <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batches</a> and
+sends them. It takes one more argument for that: a <code>Scratch</code>, where it rebuilds one column of a batch while it writes
+it. <code>ww api scaffold</code> writes the batches, the scratch size and the <code>ww_codegen!</code> arguments for an API.</p>
 <h2 id="how-batches-fill-and-go">How batches fill and go<a class="headerlink" href="#how-batches-fill-and-go" title="Permanent link">&para;</a></h2>
-<p>Each level with <code>+batched</code> properties has two batches of <code>observe_batch</code> rows, 32 by default, set in the
+<p>Each level with <code>+batched</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> has two <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batches</a> of <code>observe_batch</code> rows, 32 by default, set in the
 <code>ww_codegen!</code> call. The sampler fills one while <code>poll_properties</code> encodes the other. A batch is sealed when it is
 full, when its worst case reaches what fits one update, or when its first sample is <code>max_age</code> old.</p>
 <p><code>poll_properties</code> encodes a sealed batch, column by column, into the level's outbox: the time column once, then the
@@ -14612,10 +14612,10 @@ batches whole, one per update, as the budget allows.</p>
 <li>The outbox is full, or the budget can't keep up: the oldest batches go.</li>
 </ul>
 <p>The two batches take RAM for two times <code>observe_batch</code> rows, each row the time and every value. For the motor demo's
-21 <code>foc</code> values at 32 rows, that is about 8.4 KB.</p>
+21 <code>foc</code> values at 32 rows, that is about 8.4 <abbr title="kilobyte">KB</abbr>.</p>
 <h2 id="limits-the-device-sets">Limits the device sets<a class="headerlink" href="#limits-the-device-sets" title="Permanent link">&para;</a></h2>
-<p>Encoding costs the device CPU for every sample it takes, also for a batch the budget then drops. A host could ask for
-more than the CPU has, so <code>ObserveLimits</code> bounds <code>Samples</code> mode:</p>
+<p>Encoding costs the device CPU for every sample it takes, also for a <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> the budget then drops. A host could ask
+for more than the CPU has, so <code>ObserveLimits</code> restricts <code>Samples</code> mode:</p>
 <table>
 <thead>
 <tr>
@@ -14638,20 +14638,20 @@ more than the CPU has, so <code>ObserveLimits</code> bounds <code>Samples</code>
 shortest <code>max_age</code> any of them asked for, and <code>granted()</code> says so. Set <code>samples_min_every_us</code> on a microcontroller
 from what its CPU affords: <a href="../batching_inside/#which-rates-fit-an-mcu">Inside batching</a> has the measured cost per
 sample.</p>
-<p><code>Samples</code> mode is refused with <code>ModeNotSupported</code> for a property without <code>+batched</code>, as
-<a href="../observe_budget/#asking-for-too-much">Budgets</a> shows, and for a <code>+batched</code> property under a resource array
+<p><code>Samples</code> mode is refused with <code>ModeNotSupported</code> for a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> without <code>+batched</code>, as
+<a href="../observe_budget/#asking-for-too-much">Budgets</a> shows, and for a <code>+batched</code> property under a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>
 (API-64).</p>
 <h2 id="from-the-command-line-and-python">From the command line and Python<a class="headerlink" href="#from-the-command-line-and-python" title="Permanent link">&para;</a></h2>
 <p><code>ww observe PATH --samples MS</code> prints one line per sample, with <code>MS</code> as the maximum age. The Python module gives the
-samples one by one, or a whole batch as numpy columns with <code>recv_batch()</code>, as
+samples one by one, or a whole <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> as numpy columns with <code>recv_batch()</code>, as
 <a href="../python_observing/">Observing from Python</a> shows.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../observe_cells/">Sampling in an interrupt</a>: observe cells, which an interrupt writes value by value, and a
+<li><a href="../observe_cells/">Sampling in an interrupt</a>: <a aria-describedby="vz-card-term-observe-cells-df10f6" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-cells-df10f6" href="/glossary/#term-observe-cells">observe cells</a>, which an interrupt writes value by value, and a
   firmware that takes no samples.</li>
-<li><a href="../batching_inside/">Inside batching</a>: how a batch is sealed and encoded, and what it costs a microcontroller.</li>
+<li><a href="../batching_inside/">Inside batching</a>: how a <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> is sealed and encoded, and what it costs a microcontroller.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-batched-property-ee09cf" role="tooltip"><strong>batched property</strong>: A property marked <code>+observe+batched</code>, whose every sample a host may ask for, sent in batches instead of one update per value.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-motor-demo-tests-it-book-samples-r-5b64d0" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/motor_demo/tests/it/book_samples.rs">examples/motor_demo/tests/it/book_samples.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book&#39;s chapter on every sample shows: two values of the 1 kHz `control` level observed in `Samples`</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-batched-property-ee09cf" role="tooltip"><strong>batched property</strong>: A property marked <code>+observe+batched</code>, whose every sample a host may ask for, sent in batches instead of one update per value.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-motor-demo-tests-it-book-samples-r-5b64d0" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/motor_demo/tests/it/book_samples.rs">examples/motor_demo/tests/it/book_samples.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! What the book&#39;s chapter on every sample shows: two values of the 1 kHz `control` level observed in `Samples`</span>
 <span class="sd">//! mode, every sample arriving in batches, and the figure of samples taken against updates sent.</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fmt</span><span class="p">::</span><span class="n">Write</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">_</span><span class="p">;</span>
@@ -14666,7 +14666,7 @@ samples one by one, or a whole batch as numpy columns with <code>recv_batch()</c
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">ww_numeric</span><span class="p">::</span><span class="n">NumericValue</span><span class="p">;</span>
 
 <span class="k">use</span><span class="w"> </span><span class="k">crate</span><span class="p">::{</span><span class="n">in_process</span><span class="p">,</span><span class="w"> </span><span class="n">with_device</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">164 more lines in the source</div><div class="vz-card-where">examples/motor_demo/tests/it/book_samples.rs:1-180</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/motor_demo/tests/it/book_samples.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-src-device-rs-9de813" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/src/device.rs">examples/capture/src/device.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The simulated analyzer. Its inputs follow a binary counter, so sample `i` of a recording reads `i % 256` and a</span>
+</code></pre></div></div><div class="vz-card-more">164 more lines in the source</div><div class="vz-card-where">examples/motor_demo/tests/it/book_samples.rs:1-180</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/motor_demo/tests/it/book_samples.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-src-device-rs-9de813" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture/src/device.rs">examples/capture/src/device.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The simulated analyzer. Its inputs follow a binary counter, so sample `i` of a recording reads `i % 256` and a</span>
 <span class="sd">//! host can check a recording sample by sample.</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">future</span><span class="p">::</span><span class="n">Future</span><span class="p">;</span>
@@ -14682,7 +14682,7 @@ samples one by one, or a whole batch as numpy columns with <code>recv_batch()</c
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">units</span><span class="p">::{</span><span class="n">Hertz</span><span class="p">,</span><span class="w"> </span><span class="n">Sample</span><span class="p">,</span><span class="w"> </span><span class="n">Volt</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Fixed</span><span class="p">,</span><span class="w"> </span><span class="n">Index</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="p">,</span><span class="w"> </span><span class="n">Second</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_stream</span><span class="p">::</span><span class="n">batch</span><span class="p">::{</span><span class="n">DEFAULT_POLICY</span><span class="p">,</span><span class="w"> </span><span class="n">Scratch</span><span class="p">,</span><span class="w"> </span><span class="n">scratch_bytes</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">344 more lines in the source</div><div class="vz-card-where">examples/capture/src/device.rs:1-360</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/src/device.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-observe-mode-469a50" role="tooltip"><strong>observe mode</strong>: When a device sends an observed property: on every change, periodically, or on a change and at least once per period.</div></div>
+</code></pre></div></div><div class="vz-card-more">344 more lines in the source</div><div class="vz-card-where">examples/capture/src/device.rs:1-360</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture/src/device.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-observe-mode-469a50" role="tooltip"><strong>observe mode</strong>: When a device sends an observed property: on every change, periodically, or on a change and at least once per period.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-cells-df10f6" role="tooltip"><strong>observe cells</strong>: A ring of atomics an interrupt writes a level's samples into value by value, read later by <code>poll_properties</code>.</div></div>
 
 
 
@@ -14775,7 +14775,7 @@ samples one by one, or a whole batch as numpy columns with <code>recv_batch()</c
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

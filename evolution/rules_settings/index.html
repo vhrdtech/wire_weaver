@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12468,7 +12468,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14368,9 +14368,9 @@
 <h1 id="rules-for-stored-settings">Rules for stored settings<a class="headerlink" href="#rules-for-stored-settings" title="Permanent link">&para;</a></h1>
 <p>A <a href="../../advanced/settings_store/">settings store</a> keeps a record per group of settings in the device's flash. That record
 outlives the firmware that wrote it: an update reads the old firmware's record, and a downgrade reads the new one's.
-So a settings group has to evolve as carefully as an API, with one difference that makes its rules looser.</p>
+So a <a aria-describedby="vz-card-term-settings-group-b79b20" class="vz-ref vz-term" data-vz-card="vz-card-term-settings-group-b79b20" href="/glossary/#term-settings-group">settings group</a> has to evolve as carefully as an API, with one difference that makes its rules looser.</p>
 <h2 id="why-settings-evolve-more-freely">Why settings evolve more freely<a class="headerlink" href="#why-settings-evolve-more-freely" title="Permanent link">&para;</a></h2>
-<p>Each field of a settings group has a <strong>slot</strong>, a number that stays with it in every firmware. The settings example's
+<p>Each field of a <a aria-describedby="vz-card-term-settings-group-b79b20" class="vz-ref vz-term" data-vz-card="vz-card-term-settings-group-b79b20" href="/glossary/#term-settings-group">settings group</a> has a <strong>slot</strong>, a number that stays with it in every firmware. The settings example's
 group gives its two fields slots 0 and 1:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The group kept in `ww_settings`&#39;s [Store](ww_settings::Store), one field per property above, at the same</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">/// slot across every implementation (`examples/settings`, `examples_mcu/nucleo_g0b1re`,</span>
@@ -14383,17 +14383,17 @@ group gives its two fields slots 0 and 1:</p>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">led_on_at_boot</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The store writes each field as a byte blob of its own, tagged with its slot. Any firmware can therefore step over a
+<p>The store writes each field as a byte blob of its own, tagged with its slot. Any firmware can therefore skip a
 slot it doesn't know, wherever that slot sits. A <a href="../rules/#sparse-structs">sparse struct</a> on the
 wire can't do that, since a reader there has to know every slot before the last one.</p>
 <h2 id="adding-and-removing-fields">Adding and removing fields<a class="headerlink" href="#adding-and-removing-fields" title="Permanent link">&para;</a></h2>
-<p><strong>A new field</strong> takes any slot that was never used, also one in a gap between older slots. An older record reads it
+<p><strong>A new field</strong> takes any slot that was never used, also one between older slots. An older record reads it
 as its default. An older firmware keeps the field unchanged when it writes its own record.</p>
 <p><strong>A field that goes away</strong> keeps its slot reserved: list the slot in <code>#[settings(retired(..))]</code>, and the derive
 refuses to give it to another field. A record that still holds the field is read without it, and the slot is dropped
 on the next write. A downgrade to a firmware that still has the field then finds it at its default.</p>
 <p><strong>Renaming a field</strong> is fine, since the slot is what is stored. Moving a field to another group is a new field there
-and a retired one here; copying the value over is the firmware's job when it loads the store.</p>
+and a retired one here. Copying the value over is the firmware's job when it loads the store.</p>
 <h2 id="changing-a-fields-type">Changing a field's type<a class="headerlink" href="#changing-a-fields-type" title="Permanent link">&para;</a></h2>
 <p>A field's type may change only the way the type itself may evolve: a struct gets fields with defaults appended, an
 enum gets variants. An older firmware reads what it knows of the newer value, such as a struct's first fields or an
@@ -14409,14 +14409,14 @@ well, since its record holds nothing for that field. When that is wrong for your
 instead of a new default.</p>
 <h2 id="the-stores-own-format">The store's own format<a class="headerlink" href="#the-stores-own-format" title="Permanent link">&para;</a></h2>
 <p>The record format and the layout of the store's pages are defined by <code>ww_settings</code> itself, not by your settings. A
-change to either is a breaking change of <code>ww_settings</code>. A firmware that finds a record in a format it doesn't know
-leaves it alone instead of overwriting it, and the store reports itself as read-only.</p>
+change to either is a breaking change of <code>ww_settings</code>. A firmware that finds a record in an unknown format leaves it
+alone instead of overwriting it. The store then reports itself as read-only.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../checker_tool/">The checker</a> compares two versions of an API and says which bumps a change needs.</li>
 <li><a href="../../advanced/settings_store/">The settings store</a> builds the store these rules apply to.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-settings-group-b79b20" role="tooltip"><strong>settings group</strong>: A struct of settings a device keeps together in flash as one record, made with <code>#[derive(ww_settings::Settings)]</code>: a slot and a default per field.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div></div>
 
 
 
@@ -14509,7 +14509,7 @@ leaves it alone instead of overwriting it, and the store reports itself as read-
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12453,7 +12453,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14338,20 +14338,20 @@
 
 <h1 id="proving-fixed-free-from-the-binaries">Proving <code>Fixed</code> free from the binaries<a class="headerlink" href="#proving-fixed-free-from-the-binaries" title="Permanent link">&para;</a></h1>
 <p>A count of instructions on one core says little about another. The code itself says more: identical instructions cost
-identical cycles on any silicon. So the pairs of <a href="../../articles/units_budget/">What <code>Fixed</code> costs</a> are also compared
-in the binaries, and a board is needed only for a pair that differs.</p>
+identical cycles on any silicon. This page therefore compares the pairs of <a href="../../articles/units_budget/">What <code>Fixed</code> costs</a>
+in the binaries too, and only a pair that differs needs a board.</p>
 <h2 id="the-comparison">The comparison<a class="headerlink" href="#the-comparison" title="Permanent link">&para;</a></h2>
 <p>The same program is built for the Cortex-M0 and M0+ (<code>thumbv6m-none-eabi</code>), the <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> and M7
-(<code>thumbv7em-none-eabihf</code>) and the M33 (<code>thumbv8m.main-none-eabihf</code>), each at <code>fw-z</code> and <code>fw-3</code>. Every <code>plain_*</code> and
-<code>fixed_*</code> pair is disassembled with <code>llvm-objdump</code> and compared instruction by instruction.</p>
+(<code>thumbv7em-none-eabihf</code>) and the M33 (<code>thumbv8m.main-none-eabihf</code>), each at <code>fw-z</code> and <code>fw-3</code>. <code>llvm-objdump</code>
+disassembles every <code>plain_*</code> and <code>fixed_*</code> pair, and a tool compares the two instruction by instruction.</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>just<span class="w"> </span>units-elf<span class="w">                                  </span><span class="c1"># six builds, one table each, all pairs</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>just<span class="w"> </span>units-elf<span class="w"> </span>--targets<span class="w"> </span>thumbv7em-none-eabihf<span class="w">  </span><span class="c1"># one core</span>
 </span></code></pre></div>
-<p>A line is compared as its mnemonic and operands with addresses removed. A branch keeps its relative offset. A call
-keeps its callee, and a callee with another name, such as <code>PlainStatus::ser_shrink_wrap</code> against
-<code>FixedStatus::ser_shrink_wrap</code>, is followed and compared the same way. A value loaded relative to the program counter
-keeps the word it loads. A value that points into the image, such as a panic location in read-only data, counts as "a
-pointer": the thing it points to is not compared. The tool is <code>examples_mcu/fw_budget/src/elf_diff.rs</code>.</p>
+<p>The tool, <code>examples_mcu/fw_budget/src/elf_diff.rs</code>, compares a line as its mnemonic and operands with addresses
+removed. A branch keeps its relative offset. A call keeps its callee. The tool follows a callee with another name, such
+as <code>PlainStatus::ser_shrink_wrap</code> against <code>FixedStatus::ser_shrink_wrap</code>, and compares it the same way.</p>
+<p>A value loaded relative to the program counter keeps the word it loads. A value that points into the image, such as a
+panic location in read-only data, counts as "a pointer". The tool doesn't compare the thing it points to.</p>
 <h2 id="the-recorded-result">The recorded result<a class="headerlink" href="#the-recorded-result" title="Permanent link">&para;</a></h2>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="go">commit e5c262d02 of 29 Nov 2026</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
@@ -14408,13 +14408,13 @@ pointer": the thing it points to is not compared. The tool is <code>examples_mcu
 </span><span id="__span-1-53"><a id="__codelineno-1-53" name="__codelineno-1-53" href="#__codelineno-1-53"></a><span class="go">3 pair(s) with different code: cycles on silicon are needed only for those; identical instructions cost identical cycles</span>
 </span></code></pre></div>
 <p>Three pairs differ, and they are the same one: the <code>Series</code> decoder at <code>fw-z</code>, on each core. Everywhere else the two
-twins are the same code, or one is folded into the other, so there <code>Fixed</code> is free on every core and nothing is left
-to measure.</p>
-<p>The proof covers code only. It says nothing about the cost of the memory a pointer leads to, or about cache and wait
-states, which can matter only where the code differs. Cycles for the pair that differs are measured on a board below.</p>
+twins are the same code, or the linker folded one into the other. There <code>Fixed</code> is free on every core, and nothing
+is left to measure.</p>
+<p>The proof covers code only. It says nothing about the cost of the memory a pointer leads to, or about cache and
+wait states. Those can matter only where the code differs. A board measures the cycles of the pair that differs, below.</p>
 <h2 id="cycles-on-silicon">Cycles on silicon<a class="headerlink" href="#cycles-on-silicon" title="Permanent link">&para;</a></h2>
-<p>The <code>Series</code> decoder at <code>fw-z</code> is the one pair whose code differs on the Cortex-M7 too, so it was run on an STM32H725IG
-at 540 MHz with the caches on, with the cycle counter (<abbr title="Data Watchpoint and Trace unit">DWT</abbr> <code>CYCCNT</code>), together with the other pairs. Warm run first,
+<p>The <code>Series</code> decoder at <code>fw-z</code> is the one pair whose code differs on the Cortex-M7 too. It ran on an STM32H725IG at
+540 MHz with the caches on, together with the other pairs, counted by the cycle counter (<abbr title="Data Watchpoint and Trace unit">DWT</abbr> <code>CYCCNT</code>). Warm run first,
 cold run in brackets, at <code>fw-z</code>:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="go">DWT cycles per operation on the STM32H725 (540 MHz), warm run (cold in brackets)</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="go">case                                  plain                  Fixed Fixed/plain</span>
@@ -14438,8 +14438,8 @@ cold run in brackets, at <code>fw-z</code>:</p>
   longer. The instruction count is the same for both (660.8).</li>
 <li>No pair is slower than its twin by more than 1 % outside the cache effects of the first run. <code>Series</code> encode and the
   range check are the same code and the same cycles. The struct pairs, whose code differs, are within 1 %.</li>
-<li>Layout moves a number more than <code>Fixed</code> does. The same sources linked with one more instruction after the measured
-  part gave 747.4 and 720.2 cycles for the two <code>Series</code> decoders, 6 % more, with the same 4 % gap. A pair of this size
+<li>Layout moves a number more than <code>Fixed</code> does. The same sources, linked with one more instruction after the measured
+  part, gave 747.4 and 720.2 cycles for the two <code>Series</code> decoders. That is 6 % more, with the same 4 % gap. A pair of this size
   does not show a cost of <code>Fixed</code>; it shows where the linker put the functions. The same <abbr title="Executable and Linkable Format">ELF</abbr> gives the same cycles on
   every run.</li>
 </ul>
@@ -14493,17 +14493,19 @@ cold run in brackets, at <code>fw-z</code>:</p>
 </tr>
 </tbody>
 </table>
-<p>(Plain / <code>Fixed</code> instructions in the function body.) The cause was not the integer. A plain <code>u32</code> field of a derived
-struct was written with the derive's built-in latched write, which checks for an error once per struct, while a
-<code>Fixed</code> field went through <code>Fixed</code>'s own serializer, which checked per field. The bytes were the same. The record
-above shows both struct pairs identical.</p>
+<p>The numbers are plain / <code>Fixed</code> instructions in the function body.</p>
+<p>The cause was not the integer. A plain <code>u32</code>
+field of a derived struct went through the derive's built-in latched write, which checks for an error once per
+struct. A <code>Fixed</code> field went through <code>Fixed</code>'s own serializer, which checked per field. The bytes were the same. The record
+above shows both struct pairs identical today.</p>
 <h2 id="adding-a-case">Adding a case<a class="headerlink" href="#adding-a-case" title="Permanent link">&para;</a></h2>
 <p>A new piece built on <code>Fixed</code> adds its pair to <code>Case</code> in <code>unit_budget.rs</code>, as a <code>&lt;group&gt;: plain</code> and a
 <code>&lt;group&gt;: Fixed</code> entry. The recipes above then print it, and <code>just book-budgets</code> records it for this book.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../wire_request/">Protocol and model</a>: the requests and events a server speaks.</li>
+<li><a href="../wire_request/">Protocol and model</a>: the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> and <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> speaks.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div></div>
 
 
 
@@ -14596,7 +14598,7 @@ above shows both struct pairs identical.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

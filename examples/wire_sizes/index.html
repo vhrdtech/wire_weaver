@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14489,9 +14489,8 @@ that for eight different messages. The first is a protocol header that suits <co
 from fields where it has less to gain. The numbers come from the <code>compare_wire_formats</code> example and are checked
 against it, so they cannot drift from the code. A comparison like this depends on the chosen messages and values, so
 change them in <code>src/msgs/</code> to measure your own.</p>
-<p>The other formats are <a href="https://crates.io/crates/postcard">postcard</a>, MessagePack, JSON, CBOR (Concise Binary Object
-Representation), <a href="https://crates.io/crates/wincode">wincode</a>, protobuf, FlatBuffers and ASN.1 UPER (the Unaligned
-Packed Encoding Rules of Abstract Syntax Notation One).</p>
+<p>The other formats are <a href="https://crates.io/crates/postcard">postcard</a>, MessagePack, JSON, <abbr title="Concise Binary Object Representation">CBOR</abbr>,
+<a href="https://crates.io/crates/wincode">wincode</a>, protobuf, FlatBuffers and ASN.1 <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr>.</p>
 <h2 id="how-the-comparison-is-made">How the comparison is made<a class="headerlink" href="#how-the-comparison-is-made" title="Permanent link">&para;</a></h2>
 <p>Every message exists as one plain Rust type with no layout choices. The formats that work through <code>serde</code> encode
 that type. Protobuf, FlatBuffers and ASN.1 describe the same fields in their own schema. Each format uses the
@@ -14533,7 +14532,7 @@ settings that a project which cares about size would pick, and every table row n
 <td><code>serde_json::to_vec</code>, compact</td>
 </tr>
 <tr>
-<td>CBOR (names)</td>
+<td><abbr title="Concise Binary Object Representation">CBOR</abbr> (names)</td>
 <td><code>ciborium</code>: each struct is a map with field names</td>
 </tr>
 <tr>
@@ -14553,21 +14552,21 @@ settings that a project which cares about size would pick, and every table row n
 <td><code>planus</code> types generated from the schemas in <code>schema/</code></td>
 </tr>
 <tr>
-<td>ASN.1 UPER (closed)</td>
+<td>ASN.1 <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr> (closed)</td>
 <td><code>rasn</code> types that declare value ranges, list sizes and variable-length integers, as described below</td>
 </tr>
 <tr>
-<td>ASN.1 UPER (extensible)</td>
+<td>ASN.1 <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr> (extensible)</td>
 <td>The same, with an extension marker on the message, so a later revision can append fields</td>
 </tr>
 </tbody>
 </table>
 <p>The ASN.1 types declare what an ASN.1 module declares. A narrow number has a value range, and a list of known length
 has a size. A 32-bit or 64-bit number that usually holds a small value is an <code>INTEGER (0..MAX)</code>, which has a variable
-length. The <code>rasn</code> UPER codec cannot encode a floating-point number, so each <code>f32</code> travels as an
+length. The <code>rasn</code> <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr> codec cannot encode a floating-point number, so each <code>f32</code> travels as an
 <code>OCTET STRING (SIZE(4))</code>.</p>
 <p>Byte arrays use <code>serde_bytes</code>, so the <code>serde</code> formats write them as byte strings instead of lists of numbers. JSON
-has no byte string and still writes a list. MessagePack, CBOR and JSON write the names of enum variants, also in the
+has no byte string and still writes a list. MessagePack, <abbr title="Concise Binary Object Representation">CBOR</abbr> and JSON write the names of enum variants, also in the
 MessagePack array form. This is why they grow so much on enum-heavy messages.</p>
 <p>The <code>evolution</code> column says how a format lets a later revision add a field without breaking readers of the old one.
 There are four groups:</p>
@@ -14582,8 +14581,8 @@ same applies inside the tuned <code>shrink_wrap</code> rows. The message itself 
 <code>self_describing</code> or <code>final_structure</code> gives up that ability in exchange for its size. The extensible ASN.1 row is
 similar: only the message has the marker.</p>
 <h2 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>
-<p>The chart sums up each format in one number: its size divided by the smallest encoding of the same message,
-averaged over the eight messages, with each bar coloured by the format's <code>evolution</code> group:</p>
+<p>The chart sums up each format in one number: its size divided by the smallest encoding of the same message, averaged
+over the eight messages. The colour of each bar is the format's <code>evolution</code> group:</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 720 528" width="720" height="528" role="img" aria-label="Wire size of each format relative to the smallest encoding: for each of 14 formats, the mean over 8 messages of its size divided by the smallest encoding of that message; 1.00 means always the smallest. The bars are grouped by how the format lets a later revision add a field." xmlns="http://www.w3.org/2000/svg">
 <text x="20.0" y="30.0" text-anchor="start" class="strong">Size relative to the smallest encoding, mean over 8 messages</text>
@@ -14680,19 +14679,23 @@ averaged over the eight messages, with each bar coloured by the format's <code>e
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>state_report,ShrinkWrap (tuned),8,15,8
 </span></code></pre></div>
 <p>With layout directives, <code>shrink_wrap</code> is the smallest or tied for smallest on all eight messages. It is alone on the
-<abbr title="remote procedure call">RPC</abbr> (remote procedure call) request and on the state report, which consist of small numbers, enums and flags. On the
-other six messages, postcard, ASN.1 UPER or both reach the same size.</p>
+<abbr title="remote procedure call">RPC</abbr> <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> and on the state report, which consist of small numbers, enums and flags. On the
+other six messages, postcard, ASN.1 <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr> or both reach the same size.</p>
 <p>Without layout directives, <code>shrink_wrap</code> is never the smallest. It is larger than postcard on seven of the eight
-messages. The largest gap is on the <abbr title="Controller Area Network">CAN</abbr> frame batch, where the plain type writes every identifier and time gap at
-full width and postcard writes them with a variable length. The directives make the difference, and you choose them
+messages. The largest gap is on the <abbr title="Controller Area Network">CAN</abbr> frame batch. There the plain type writes every identifier and time gap at full
+width, and postcard writes them with a variable length. The directives make the difference, and you choose them
 field by field.</p>
-<p>The extension marker of ASN.1 UPER costs nothing on seven of the eight messages, because it fits into bits that are
-padding otherwise. On the GPS fix it costs one byte. FlatBuffers is the largest of the schema formats, because it is
-built for reading in place, with offsets and tables of field positions instead of packed values.</p>
+<p>The extension marker of ASN.1 <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr> costs nothing on seven of the eight messages, because it fits into bits that are
+padding otherwise. On the <abbr title="Global Positioning System">GPS</abbr> fix it costs one byte. FlatBuffers is the largest of the schema formats. It is built for
+reading in place, with offsets and tables of field positions instead of packed values.</p>
 <h2 id="the-messages">The messages<a class="headerlink" href="#the-messages" title="Permanent link">&para;</a></h2>
 <h3 id="an-rpc-request">An <abbr title="remote procedure call">RPC</abbr> request<a class="headerlink" href="#an-rpc-request" title="Permanent link">&para;</a></h3>
-<p>The header of a call in WireWeaver's own protocol: an address (<code>Absolute</code> path, or one of two global forms), a request kind with optional bytes, a sequence number, five flags, three optional bytes and two short strings. It is the one message here designed around <code>shrink_wrap</code>'s strengths: small enums, nibble-sized numbers and flags packed into bits.</p>
-<p>The tuned type uses <code>ww_repr = nib</code> discriminants, <code>UNib32</code> path elements and <code>#[flag]</code> to move the three presence bits next to the five flags. The plain type uses byte discriminants and <code>u32</code> path elements.</p>
+<p>This message is the header of a call in WireWeaver's own protocol. It holds an address (an <code>Absolute</code> path, or one
+of two global forms), a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> kind with optional bytes and a <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a>. Five flags, three optional
+bytes and two short strings follow. It is the one message here designed around <code>shrink_wrap</code>'s strengths: small
+enums, nibble-sized numbers and flags packed into bits.</p>
+<p>The tuned type uses <code>ww_repr = nib</code> <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminants</a>, <code>UNib32</code> path elements and <code>#[flag]</code> to move the
+three presence bits next to the five flags. The plain type uses byte discriminants and <code>u32</code> path elements.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>format,bytes,evolution,smallest
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>ShrinkWrap (plain),30,schema_rules,
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>ShrinkWrap (tuned),18,schema_rules,yes
@@ -14726,8 +14729,10 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>ASN.1 UPER (extensible): len: 22: [40, 4D, 20, 0C, 04, 00, 04, 04, 04, 08, 07, 55, 77, 98, AC, C0, 20, 26, 16, 20, 16, 30]
 </span></code></pre></div>
 <h3 id="a-sensor-sample">A sensor sample<a class="headerlink" href="#a-sensor-sample" title="Permanent link">&para;</a></h3>
-<p>An inertial sensor sample: a sequence number, a microsecond timestamp, three accelerations, three angular rates, a temperature and a battery voltage. Seven of its values are <code>f32</code>, which no format can make smaller than four bytes.</p>
-<p>The tuned type writes the timestamp as <code>UVlq64</code> and the battery voltage in 12 bits with <code>U12</code>. The sequence number stays a <code>u16</code>, because a counter uses its whole range. The floats stay <code>f32</code> in every format.</p>
+<p>An inertial sensor sample: a <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a>, a microsecond timestamp, three accelerations, three angular rates,
+a temperature and a battery voltage. Seven of its values are <code>f32</code>, which no format can make smaller than four bytes.</p>
+<p>The tuned type writes the timestamp as <code>UVlq64</code> and the battery voltage in 12 bits with <code>U12</code>. The sequence number
+stays a <code>u16</code>, because a counter uses its whole range. The floats stay <code>f32</code> in every format.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>format,bytes,evolution,smallest
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>ShrinkWrap (plain),40,schema_rules,
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>ShrinkWrap (tuned),37,schema_rules,yes
@@ -14761,8 +14766,10 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>ASN.1 UPER (extensible): len: 37: [09, 6A, 82, 24, CB, 01, 69, 1E, 22, 4D, D3, 5E, 85, A1, CB, 20, 8E, 72, B0, 1D, 4E, A4, A9, 1C, E8, DB, 8B, DD, A5, 94, AF, A0, FD, 00, 00, 74, 00]
 </span></code></pre></div>
 <h3 id="a-log-record">A log record<a class="headerlink" href="#a-log-record" title="Permanent link">&para;</a></h3>
-<p>A log record: a timestamp, a level, a target path, a message of 37 characters and a line number. Text dominates, and no format compresses it.</p>
-<p>The tuned type writes the timestamp as <code>UVlq64</code>, the line number as <code>UNib32</code> and the level in 3 bits (<code>ww_repr = u3</code>, <code>sized</code>).</p>
+<p>A log record: a timestamp, a level, a target path, a message of 37 characters and a line number. Text dominates, and
+no format compresses it.</p>
+<p>The tuned type writes the timestamp as <code>UVlq64</code>, the line number as <code>UNib32</code> and the level in 3 bits
+(<code>ww_repr = u3</code>, <code>sized</code>).</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>format,bytes,evolution,smallest
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>ShrinkWrap (plain),70,schema_rules,
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>ShrinkWrap (tuned),65,schema_rules,yes
@@ -14796,8 +14803,11 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>ASN.1 UPER (extensible): len: 67: [03, 00, CD, 5B, 4C, E5, 20, 21, 17, 77, 75, F6, 46, 57, 66, 96, 36, 53, A3, A7, 36, 57, 27, 66, 57, 22, 56, C6, 96, E6, B2, 07, 57, 03, A2, 07, 57, 36, 22, C2, 03, 43, 83, 02, 04, D6, 26, 97] ..
 </span></code></pre></div>
 <h3 id="a-firmware-chunk">A firmware chunk<a class="headerlink" href="#a-firmware-chunk" title="Permanent link">&para;</a></h3>
-<p>One chunk of a firmware update: an offset, the total size, a checksum, a last-chunk flag and a 256-byte blob. The blob dominates, so the interesting number is the overhead each format adds around it.</p>
-<p>The tuned type writes the offset and the total as <code>UVlq32</code>. The checksum stays a fixed <code>u32</code>, because its values are uniformly distributed and a variable-length number adds a byte. Protobuf (<code>fixed32</code>) and the tuned postcard type do the same.</p>
+<p>One <a aria-describedby="vz-card-term-image-chunk-721916" class="vz-ref vz-term" data-vz-card="vz-card-term-image-chunk-721916" href="/glossary/#term-image-chunk">image chunk</a> of a firmware update: an offset, the total size, a checksum, a last-chunk flag and a 256-byte
+blob. The blob dominates, so the interesting number is the overhead each format adds around it.</p>
+<p>The tuned type writes the offset and the total as <code>UVlq32</code>. The checksum stays a fixed-width <code>u32</code>, because its values
+are uniformly distributed and a variable-length number adds a byte. Protobuf (<code>fixed32</code>) and the tuned postcard type
+do the same.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>format,bytes,evolution,smallest
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>ShrinkWrap (plain),271,schema_rules,
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>ShrinkWrap (tuned),269,schema_rules,yes
@@ -14831,8 +14841,10 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-9-14"><a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a>ASN.1 UPER (extensible): len: 271: [01, 80, 80, 00, 01, 82, 00, 00, 4F, 1B, BC, DC, A0, 40, 02, CC, 15, 5E, A7, F1, 3A, 43, 8C, D6, 1F, 68, B1, FB, 04, 4D, 96, E0, 29, 72, BB, C5, 0E, 57, A0, EA, 33, 7C, 85, CF, 18, 61, AA, F4] ..
 </span></code></pre></div>
 <h3 id="a-device-configuration">A device configuration<a class="headerlink" href="#a-device-configuration" title="Permanent link">&para;</a></h3>
-<p>A configuration with eight optional fields, four of them set: a name, a baud rate, a timeout and an enable flag. This is where formats that store absent fields as a bit or not at all do well.</p>
-<p>The tuned type is <code>sparse</code>: a presence header, then only the fields that are set. The plain type is a struct of <code>Option</code> fields, each with its own presence bit.</p>
+<p>A configuration with eight optional fields, four of them set: a name, a baud rate, a timeout and an enable flag. This
+is where formats that store absent fields as a bit or not at all do well.</p>
+<p>The tuned type is <code>sparse</code>: a presence header, then only the fields that are set. The plain type is a struct of
+<code>Option</code> fields, each with its own presence bit.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>format,bytes,evolution,smallest
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>ShrinkWrap (plain),17,schema_rules,
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>ShrinkWrap (tuned),16,schema_rules,yes
@@ -14865,9 +14877,14 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-11-13"><a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a>ASN.1 UPER (closed): len: 16: [CC, 07, 62, 65, 6E, 63, 68, 2D, 33, 00, 01, C2, 00, 00, FA, 80]
 </span><span id="__span-11-14"><a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a>ASN.1 UPER (extensible): len: 16: [66, 03, B1, 32, B7, 31, B4, 16, 99, 80, 00, E1, 00, 00, 7D, 40]
 </span></code></pre></div>
-<h3 id="a-gps-fix">A GPS fix<a class="headerlink" href="#a-gps-fix" title="Permanent link">&para;</a></h3>
-<p>A position fix: a millisecond timestamp, latitude and longitude in degrees times 10 million, an altitude in millimetres, a speed, a horizontal dilution of precision, a satellite count and a four-way fix kind. Latitude and longitude use most of their 32 bits, so a variable-length integer can take five bytes where a fixed one takes four.</p>
-<p>The tuned type writes the timestamp as <code>UVlq64</code>, the altitude as <code>IVlq32</code>, the speed as <code>UVlq32</code>, the dilution as <code>UNib32</code>, the satellite count in 6 bits (<code>U6</code>) and the fix kind in 2 bits (<code>ww_repr = u2</code>, <code>sized</code>). Protobuf (<code>sfixed32</code>) and the tuned postcard type keep latitude and longitude at a fixed width.</p>
+<h3 id="a-gps-fix">A <abbr title="Global Positioning System">GPS</abbr> fix<a class="headerlink" href="#a-gps-fix" title="Permanent link">&para;</a></h3>
+<p>A position fix holds a millisecond timestamp, and latitude and longitude in degrees times 10 million. An altitude in
+millimetres, a speed, a horizontal dilution of precision, a satellite count and a four-way fix kind follow. Latitude
+and longitude use most of their 32 bits, so a variable-length integer can take five bytes where a fixed-width one
+takes four.</p>
+<p>The tuned type writes the timestamp as <code>UVlq64</code>, the altitude as <code>IVlq32</code>, the speed as <code>UVlq32</code> and the dilution as
+<code>UNib32</code>. It writes the satellite count in 6 bits (<code>U6</code>) and the fix kind in 2 bits (<code>ww_repr = u2</code>, <code>sized</code>).
+Protobuf (<code>sfixed32</code>) and the tuned postcard type keep latitude and longitude at a fixed width.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>format,bytes,evolution,smallest
 </span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>ShrinkWrap (plain),29,schema_rules,
 </span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>ShrinkWrap (tuned),22,schema_rules,yes
@@ -14901,8 +14918,10 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-13-14"><a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a>ASN.1 UPER (extensible): len: 26: [03, 00, CD, 5B, 4C, E5, 20, 4F, A6, F5, 61, 43, FE, B7, 82, 01, 80, 43, 62, 01, 02, B6, 00, 2F, 97, 00]
 </span></code></pre></div>
 <h3 id="a-can-frame-batch">A <abbr title="Controller Area Network">CAN</abbr> frame batch<a class="headerlink" href="#a-can-frame-batch" title="Permanent link">&para;</a></h3>
-<p>A bus number and six <abbr title="Controller Area Network">CAN</abbr> frames, each with an identifier (standard or extended), a gap to the previous frame and up to eight bytes of data. It is a list of small structs, the case where per-element overhead decides.</p>
-<p>The tuned type writes each identifier in 29 bits (<code>U29</code>) and the gap as <code>UNib32</code>. Each frame is a <code>final_structure</code>, which drops the per-frame size marker.</p>
+<p>A bus number and six <abbr title="Controller Area Network">CAN</abbr> frames. Each frame has an identifier (standard or extended), a gap to the previous frame and
+up to eight bytes of data. It is a list of small structs, the case where per-element overhead decides.</p>
+<p>The tuned type writes each identifier in 29 bits (<code>U29</code>) and the gap as <code>UNib32</code>. Each frame is a <code>final_structure</code>,
+which drops the per-frame size marker.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>format,bytes,evolution,smallest
 </span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>ShrinkWrap (plain),80,schema_rules,
 </span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>ShrinkWrap (tuned),64,schema_rules,yes
@@ -14936,8 +14955,11 @@ built for reading in place, with offsets and tables of field positions instead o
 </span><span id="__span-15-14"><a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a>ASN.1 UPER (extensible): len: 64: [00, 83, 63, FD, 43, 96, 00, 01, 00, 20, 40, 60, 80, A0, C0, E1, 00, 00, 01, 23, 00, 3C, 1E, F5, 6D, F0, 00, 00, 48, C0, 7D, 07, BD, 5B, 7E, 00, 00, 7D, F0, 0A, A1, 81, 00, 86, 63, 6B, C4, 42] ..
 </span></code></pre></div>
 <h3 id="a-state-report">A state report<a class="headerlink" href="#a-state-report" title="Permanent link">&para;</a></h3>
-<p>A report made almost entirely of enums: a mode with five values, a link state with a payload in two of its three variants, a list of two faults out of eight, a battery percentage, a charging flag and an uptime.</p>
-<p>The tuned types use discriminants of 2 and 3 bits (<code>ww_repr = u2</code>, <code>u3</code>), a 7-bit percentage (<code>U7</code>), and a <code>UNib32</code> uptime and link speed. The mode and the faults are <code>sized</code> enums, and the link state is <code>self_describing</code>, so none of them stores a size.</p>
+<p>A report made almost entirely of enums. It holds a mode with five values and a link state with a payload in two of
+its three variants. A list of two faults out of eight, a battery percentage, a charging flag and an uptime follow.</p>
+<p>The tuned types use <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminants</a> of 2 and 3 bits (<code>ww_repr = u2</code>, <code>u3</code>), a 7-bit percentage
+(<code>U7</code>), and a <code>UNib32</code> uptime and link speed. The mode and the faults are <code>sized</code> enums, and the link state is
+<code>self_describing</code>, so none of them stores a size.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>format,bytes,evolution,smallest
 </span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>ShrinkWrap (plain),15,schema_rules,
 </span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>ShrinkWrap (tuned),8,schema_rules,yes
@@ -14976,6 +14998,7 @@ built for reading in place, with offsets and tables of field positions instead o
 from the main Cargo workspace so that the other formats' crates stay out of every other build's lockfile. The
 FlatBuffers bindings are generated once with <code>planus rust</code> from <code>schema/request.fbs</code> and <code>schema/messages.fbs</code>, and
 committed.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-image-chunk-721916" role="tooltip"><strong>image chunk</strong>: The fixed-size unit of a firmware image that one plan step of an update plan reads or writes.</div></div>
 
 
 
@@ -15068,7 +15091,7 @@ committed.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

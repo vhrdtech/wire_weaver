@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12452,7 +12452,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14383,7 +14383,7 @@
 
 <h1 id="ww-hub"><code>ww hub</code><a class="headerlink" href="#ww-hub" title="Permanent link">&para;</a></h1>
 <p><code>ww hub</code> looks at and steers the per-user <a href="../../../advanced/hub_reaching/#the-ww-hub-command">ww hub</a>: the process that
-holds devices and serves every program. It also answers the question "who has my device?" for any device, with a hub or
+holds devices and serves every program. It also answers the question "who has my device?" for any device, with a <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> or
 without one.</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">hub</span> <span class="nt">status</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>ww hub <span class="m">0.5.0</span> running
@@ -14403,9 +14403,9 @@ without one.</p>
 </span></code></pre></div>
 <p>While a hub runs, <code>ww list</code> asks it instead of USB. It shows the same columns plus <code>STATE</code> (<code>free</code>, <code>open (hub)</code>,
 <code>held by &lt;program&gt; (pid ..)</code>), so a device that somebody holds shows up too. <code>--direct</code> enumerates USB anyway, as do the
-device selection flags and <code>--all</code>.</p>
-<p><code>who</code> shows every device and who holds it: the hub, a <code>ww</code> program that uses it directly (from its lock file), or on
-Linux any other program (from <code>/proc</code>). With a hub running, the programs that are connected to it follow.</p>
+<a aria-describedby="vz-card-term-device-selection-657ec0" class="vz-ref vz-term" data-vz-card="vz-card-term-device-selection-657ec0" href="/glossary/#term-device-selection">device selection</a> flags and <code>--all</code>.</p>
+<p><code>who</code> shows every device and who holds it. That is the hub, a <code>ww</code> program that uses it directly (from its lock file),
+or on Linux any other program (from <code>/proc</code>). With a hub running, the programs that are connected to it follow.</p>
 <p><a href="../../../advanced/hub_claims/#lending-to-another-program">Lending a device</a> hands it to a program that is not a
 WireWeaver one, such as probe-rs or dfu-util:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">hub</span> <span class="nt">lend</span> 0B135A01 <span class="na">--</span> probe-rs reset <span class="na">--chip</span> STM32H725
@@ -14531,6 +14531,7 @@ text.</p>
 </span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a>  -h, --help     Print help
 </span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a>  -V, --version  Print version
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-device-selection-657ec0" role="tooltip"><strong>device selection</strong>: The settings that name the device <code>ww</code> connects to, from its flags, the environment and a project's <code>ww.toml</code>.</div></div>
 
 
 
@@ -14623,7 +14624,7 @@ text.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

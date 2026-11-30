@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12453,7 +12453,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14384,16 +14384,16 @@
 
 
 <h1 id="credit-sinks-on-the-wire">Credit sinks on the wire<a class="headerlink" href="#credit-sinks-on-the-wire" title="Permanent link">&para;</a></h1>
-<p>A credit sink is its own resource kind, <code>ApiItemKind::FlowSink { ty, flow: FlowControl::Credit }</code> in
+<p>A <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a> is its own <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> kind, <code>ApiItemKind::FlowSink { ty, flow: FlowControl::Credit }</code> in
 <a href="../../nomicon/model_bundle/">the API model</a>. It speaks the protocol of <a href="../stream_acks/">reliable streams</a> the other way
 round: the host is the sender and the device the receiver, with the same <code>Ack</code>, <code>Resend</code> and <code>Query</code>.</p>
-<p>The state machines are <a aria-describedby="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/sink/credit.rs#L19-L47"><code>SinkCredit</code></a> on the device and <a aria-describedby="vz-card-item-ww-stream-sink-sinktx-ww-stream-src-sink-tx-818e94" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-stream-sink-sinktx-ww-stream-src-sink-tx-818e94" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/sink/tx.rs#L111-L136"><code>SinkTx</code></a> on the host, which is sans-IO. Generated code and
+<p>The state machines are <a aria-describedby="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/sink/credit.rs#L19-L47"><code>SinkCredit</code></a> on the device and <a aria-describedby="vz-card-item-ww-stream-sink-sinktx-ww-stream-src-sink-tx-818e94" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-stream-sink-sinktx-ww-stream-src-sink-tx-818e94" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/sink/tx.rs#L111-L136"><code>SinkTx</code></a> on the host, which is sans-<abbr title="input and output">IO</abbr>. Generated code and
 the host runtime drive both.</p>
 <h2 id="units-and-bytes">Units and bytes<a class="headerlink" href="#units-and-bytes" title="Permanent link">&para;</a></h2>
 <p>Positions count units, named by the host. Grants count bytes of items as written, the serialized value of each write,
 since what runs out on the device is its buffer.</p>
 <h2 id="writes">Writes<a class="headerlink" href="#writes" title="Permanent link">&para;</a></h2>
-<p>Each write is its own request kind:</p>
+<p>Each write is its own <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> kind:</p>
 <table>
 <thead>
 <tr>
@@ -14416,9 +14416,9 @@ since what runs out on the device is its buffer.</p>
 </tbody>
 </table>
 <p><code>SinkWrite</code> is exactly as long as a plain <code>Write</code> of the same data in every request. A variant of its own costs
-nothing, while a flag for the units would cost a byte whenever the discriminant ends a byte.</p>
-<p><code>pos</code> is the position of the item's first unit in the session, modulo 2^28 (<a href="../sink_positions/">see below</a>): 1 byte for
-the first 128 units of a session, 2 up to 16 Ki, 3 up to 2 Mi, never more than 4.</p>
+nothing, while a flag for the units would cost a byte whenever the <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a> ends a byte.</p>
+<p><code>pos</code> is the position of the item's first unit, modulo 2^28 (<a href="../sink_positions/">see below</a>). It takes
+1 byte for a session's first 128 units, 2 up to 16 Ki, 3 up to 2 Mi, and at most 4.</p>
 <h2 id="messages">Messages<a class="headerlink" href="#messages" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -14462,27 +14462,27 @@ the first 128 units of a session, 2 up to 16 Ki, 3 up to 2 Mi, never more than 4
 </tbody>
 </table>
 <p>All of them carry the whole state, so losing one is harmless: the next one, or the answer to the next query, replaces
-it. Positions in <code>Ack</code>, <code>Query</code> and <code>Resend</code> are <code>UVlq64</code>, holding values below 2^28 for sinks.</p>
+it. Positions in <code>Ack</code>, <code>Query</code> and <code>Resend</code> are <code>UVlq64</code>, holding values below 2^28 for <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a>.</p>
 <h2 id="a-session-step-by-step">A session, step by step<a class="headerlink" href="#a-session-step-by-step" title="Permanent link">&para;</a></h2>
 <ol>
 <li><strong>The host names the session</strong>, random and never 0, or picked by user code, and opens it with its cursor. The device
-   keeps a session it is in: the same session again changes nothing and answers where it is, and any other session
-   starts at 0. It answers with <code>StreamOpened</code>, then an <code>Ack</code> with the grant. The host takes in sideband only after the
+   keeps a session it is in. The same session again changes nothing and answers where it is, and any other session
+   starts at 0. It answers with <code>StreamOpened</code>, then an <code>Ack</code> with the grant. The host takes in <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a> only after the
    answer, so an <code>Ack</code> before it is never mistaken for one of an earlier session.</li>
 <li><strong>A device answering behind what the host had acknowledged</strong> has lost the session, a reboot say. The host reports it
-   as <code>StreamError::SinkSessionLost</code> and user code decides. A device answering ahead of what was sent is a host bug,
-   except for a restarted host that opens with a saved cursor: it continues from where the device is.</li>
+   as <code>StreamError::SinkSessionLost</code> and user code decides. A device answering ahead of what the host sent is a host
+   bug. The exception is a restarted host that opens with a saved cursor: it continues from where the device is.</li>
 <li><strong>The host sends an item</strong> while the bytes in flight plus its length stay within the grant, and while at most
    <code>MAX_WINDOW</code> units are in flight. It keeps a copy of everything not acknowledged for a resend.</li>
 <li><strong>The device counts</strong> accepted units (<code>have</code>), accepted bytes and bytes it freed, consumed by writing them to
    flash say. Its byte limit is <code>freed + capacity</code>. When the limit has moved by at least <code>threshold</code> since the last
-   grant, it sends a new <code>Ack</code>: a large threshold means few acknowledgements over a slow link, a small one keeps the
-   link full.</li>
+   grant, it sends a new <code>Ack</code>. A large threshold means few acknowledgements over a slow link, and a small one keeps
+   the link full.</li>
 <li><strong>When the host is out of credit</strong> and nothing arrives for <code>query_interval</code>, it sends <code>Query</code>, and the open again
    when it wasn't answered. This recovers from a lost <code>Ack</code> or answer, and from a device that freed less than
    <code>threshold</code>, and finds lost data at the end of a transfer. <code>flush()</code> sends <code>Query</code> and waits until <code>have == sent</code>.</li>
 <li><strong><code>Close</code> ends the session</strong> on the device. A later write there answers <code>Close</code> once, and the host opens its session
-   again, nothing lost. A read on the sink returns its <code>StreamStatus</code>: open, session, position, bytes buffered and
+   again, nothing lost. A read on the <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> returns its <code>StreamStatus</code>: open, session, position, bytes buffered and
    capacity.</li>
 </ol>
 <h2 id="on-a-lossy-medium">On a lossy medium<a class="headerlink" href="#on-a-lossy-medium" title="Permanent link">&para;</a></h2>
@@ -14490,15 +14490,15 @@ it. Positions in <code>Ack</code>, <code>Query</code> and <code>Resend</code> ar
 <ul>
 <li>One before it is a duplicate from a resend, and is dropped.</li>
 <li>One after it means something was lost. It is dropped too, and the device sends <code>Resend</code>, once per gap.</li>
-<li>A <code>Query { sent }</code> with <code>sent &gt; have</code> means writes were lost after the last one that arrived. The device answers with
+<li>A <code>Query { sent }</code> whose <code>sent</code> is above <code>have</code> shows that writes were lost after the last one that arrived. The device answers with
   <code>Resend</code> instead of <code>Ack</code>.</li>
 </ul>
-<p>On <code>Resend</code> the host goes back to <code>from</code> and sends everything again from its copy: go-back-N. Requests are processed in
+<p>On <code>Resend</code> the host goes back to <code>from</code> and sends everything again from its copy: go-back-N. <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">Requests</a> are processed in
 order, so when the device sees a <code>Query</code>, everything sent before it has arrived or is lost. An <code>Ack</code> never rewinds the
 host, since the rest may still be in flight.</p>
 <h2 id="a-run">A run<a class="headerlink" href="#a-run" title="Permanent link">&para;</a></h2>
 <p>The messages of a device with a 2 KiB buffer that takes 1 KiB writes, loses one of them and frees what it consumed.
-It is the output of <a aria-describedby="vz-card-file-tests-book-protocol-src-lib-rs-exchange-212a85" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-book-protocol-src-lib-rs-exchange-212a85" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/book_protocol/src/lib.rs#L180-L213"><code>tests/book_protocol/src/lib.rs:exchange</code></a>:</p>
+It is the output of <a aria-describedby="vz-card-file-tests-book-protocol-src-lib-rs-exchange-212a85" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-book-protocol-src-lib-rs-exchange-212a85" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/book_protocol/src/lib.rs#L180-L213"><code>tests/book_protocol/src/lib.rs:exchange</code></a>:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>open session 7  -&gt; Ack { have: 0, grant: 2048 B }
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>write at 0, 1024 B -&gt; Accept, no Ack
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>write at 1, 1024 B -&gt; Accept, no Ack
@@ -14517,9 +14517,9 @@ It is the output of <a aria-describedby="vz-card-file-tests-book-protocol-src-li
   quietly.</li>
 <li>The <code>Query</code> of the host gets the same <code>Resend</code>, and the three writes then go in order.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-code" id="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/sink/credit.rs#L19-L47">struct ww_stream::sink::SinkCredit</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">SinkCredit</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Flow control state of one credit sink on the device, the receiver.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_stream/src/sink/credit.rs:19</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/sink/credit.rs#L19-L47">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/sink/credit.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-stream-sink-sinktx-ww-stream-src-sink-tx-818e94" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/sink/tx.rs#L111-L136">struct ww_stream::sink::SinkTx</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">SinkTx</span>
-</code></pre></div></div><div class="vz-card-doc"><p>Flow control state of one credit sink on the host, the sender.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_stream/src/sink/tx.rs:111</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/sink/tx.rs#L111-L136">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/ww_stream/src/sink/tx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-book-protocol-src-lib-rs-exchange-212a85" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/book_protocol/src/lib.rs#L180-L213">tests/book_protocol/src/lib.rs, section exchange</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="w">    </span><span class="sd">/// A device with a 2 KiB buffer takes writes of 1 KiB, loses one on the way, and frees what it consumed.</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-stream-sink-sinkcredit-ww-stream-src-sin-bf7eb2" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/sink/credit.rs#L19-L47">struct ww_stream::sink::SinkCredit</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">SinkCredit</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Flow control state of one credit sink on the device, the receiver.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_stream/src/sink/credit.rs:19</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/sink/credit.rs#L19-L47">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/sink/credit.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-ww-stream-sink-sinktx-ww-stream-src-sink-tx-818e94" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/sink/tx.rs#L111-L136">struct ww_stream::sink::SinkTx</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">SinkTx</span>
+</code></pre></div></div><div class="vz-card-doc"><p>Flow control state of one credit sink on the host, the sender.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_stream/src/sink/tx.rs:111</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/sink/tx.rs#L111-L136">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/ww_stream/src/sink/tx.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-book-protocol-src-lib-rs-exchange-212a85" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/book_protocol/src/lib.rs#L180-L213">tests/book_protocol/src/lib.rs, section exchange</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="w">    </span><span class="sd">/// A device with a 2 KiB buffer takes writes of 1 KiB, loses one on the way, and frees what it consumed.</span>
 <span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">exchange</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">new</span><span class="p">();</span>
 <span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">sink</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SinkCredit</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="mi">2048</span><span class="p">);</span>
@@ -14535,7 +14535,7 @@ It is the output of <a aria-describedby="vz-card-file-tests-book-protocol-src-li
 <span class="w">                </span><span class="n">SinkVerdict</span><span class="p">::</span><span class="n">Accept</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">&quot;Accept, {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">sideband</span><span class="p">(</span><span class="n">sink</span><span class="p">.</span><span class="n">take_ack</span><span class="p">())),</span>
 <span class="w">                </span><span class="n">SinkVerdict</span><span class="p">::</span><span class="n">Gap</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="n">sb</span><span class="p">))</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">&quot;Gap, {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">sideband</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="n">sb</span><span class="p">))),</span>
 <span class="w">                </span><span class="n">SinkVerdict</span><span class="p">::</span><span class="n">Gap</span><span class="p">(</span><span class="nb">None</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="s">&quot;Gap, Resend asked already&quot;</span><span class="p">.</span><span class="n">to_string</span><span class="p">(),</span>
-</code></pre></div></div><div class="vz-card-more">18 more lines in the source</div><div class="vz-card-where">tests/book_protocol/src/lib.rs:180-213</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/book_protocol/src/lib.rs#L180-L213">Lines on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/book_protocol/src/lib.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">18 more lines in the source</div><div class="vz-card-where">tests/book_protocol/src/lib.rs:180-213</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/book_protocol/src/lib.rs#L180-L213">Lines on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/book_protocol/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-sideband-d35138" role="tooltip"><strong>sideband</strong>: A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals.</div></div>
 
 
 
@@ -14628,7 +14628,7 @@ It is the output of <a aria-describedby="vz-card-file-tests-book-protocol-src-li
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

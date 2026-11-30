@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12457,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14352,14 +14352,14 @@ device, and what <code>ww</code> does when the name fits none or several. Every 
 <p><code>ww list</code> shows every device that fits the selection, without opening any. Use it to check a selection before a
 command acts on a device.</p>
 <h2 id="the-filters">The filters<a class="headerlink" href="#the-filters" title="Permanent link">&para;</a></h2>
-<p>Each filter has a flag, an environment variable and a key in the project file that
+<p>Each filter has a flag, an environment variable and a setting in the project file that
 <a href="../ww_toml/">A project's <code>ww.toml</code></a> describes. All three mean the same.</p>
 <table>
 <thead>
 <tr>
 <th>Flag</th>
 <th>Environment variable</th>
-<th><code>ww.toml</code> key</th>
+<th><code>ww.toml</code> setting</th>
 <th>A device fits if</th>
 </tr>
 </thead>
@@ -14374,7 +14374,7 @@ command acts on a device.</p>
 <td><code>-l</code>, <code>--label</code></td>
 <td><code>WW_LABEL</code></td>
 <td><code>label</code></td>
-<td>its user label is the value</td>
+<td>its device label is the value</td>
 </tr>
 <tr>
 <td><code>-p</code>, <code>--product</code></td>
@@ -14408,8 +14408,8 @@ command acts on a device.</p>
 </tr>
 </tbody>
 </table>
-<p>Matching the serial number, the label, the product and the manufacturer ignores case. The API name is matched as
-written.</p>
+<p>Matching the serial number, the <a aria-describedby="vz-card-term-device-label-23ec79" class="vz-ref vz-term" data-vz-card="vz-card-term-device-label-23ec79" href="/glossary/#term-device-label">device label</a>, the product and the manufacturer ignores case.
+The API name is matched as written.</p>
 <p>The requirement in <code>--api</code> uses Cargo's
 <a href="https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#version-requirement-syntax">version syntax</a>.
 For example, <code>thermometer_api@^1.0</code> accepts version 1.0 and later versions below 2.0. Without a requirement, every
@@ -14422,7 +14422,7 @@ selecting that port when the device reconnects. It also tells apart identical de
 </span></code></pre></div>
 <p>The flags work before or after the command: <code>ww --serial 2100 list</code> and <code>ww list --serial 2100</code> are the same.</p>
 <h2 id="timeouts">Timeouts<a class="headerlink" href="#timeouts" title="Permanent link">&para;</a></h2>
-<p>Two settings look like filters but choose no device. They work as flags, environment variables and <code>ww.toml</code> keys,
+<p>Two settings look like filters but choose no device. They work as flags, environment variables and <code>ww.toml</code> settings,
 like the filters.</p>
 <table>
 <thead>
@@ -14449,7 +14449,7 @@ like the filters.</p>
 <h2 id="completing-values-in-the-shell">Completing values in the shell<a class="headerlink" href="#completing-values-in-the-shell" title="Permanent link">&para;</a></h2>
 <p><code>ww</code> completes its own commands and flags in the shell, so the completions always match the installed version. It
 also completes the values of the filters from the devices connected right now. Each suggestion shows the product and
-label of its device.</p>
+<a aria-describedby="vz-card-term-device-label-23ec79" class="vz-ref vz-term" data-vz-card="vz-card-term-device-label-23ec79" href="/glossary/#term-device-label">device label</a> of its device.</p>
 <p>Register the completions once, in the startup file of your shell:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">&#39;source &lt;(COMPLETE=bash ww)&#39;</span><span class="w"> </span>&gt;&gt;<span class="w"> </span>~/.bashrc<span class="w">                  </span><span class="c1"># bash</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">&#39;source &lt;(COMPLETE=zsh ww)&#39;</span><span class="w"> </span>&gt;&gt;<span class="w"> </span>~/.zshrc<span class="w">                    </span><span class="c1"># zsh</span>
@@ -14461,10 +14461,10 @@ spaces or quotes is inserted in quotes. Values complete after <code>@</code> and
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../ww_toml/">A project's <code>ww.toml</code></a> saves a selection, so that you type no flags.</li>
-<li><a href="../other_connections/">Devices that are not on USB</a> connects through a debug probe or over WebSocket.</li>
+<li><a href="../other_connections/">Devices that are not on USB</a> connects through a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a> or over WebSocket.</li>
 <li>The <a href="../../cli_reference/">command reference</a> shows how to install <code>ww</code>, and lists every command.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-device-selection-657ec0" role="tooltip"><strong>device selection</strong>: The settings that name the device <code>ww</code> connects to, from its flags, the environment and a project's <code>ww.toml</code>.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-device-selection-657ec0" role="tooltip"><strong>device selection</strong>: The settings that name the device <code>ww</code> connects to, from its flags, the environment and a project's <code>ww.toml</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-device-label-23ec79" role="tooltip"><strong>device label</strong>: A name the user gives one device, such as where it sits, shown by <code>ww list</code> and matched by <code>--label</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
 
 
 
@@ -14557,7 +14557,7 @@ spaces or quotes is inserted in quotes. Values complete after <code>@</code> and
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -7127,7 +7127,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12476,7 +12476,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14381,9 +14381,9 @@ them.</p>
 <p>A <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> type points into the bytes it was read from. Reading one copies nothing and allocates nothing, so it
 works in firmware without a heap. The price is the lifetime: the value lives only as long as the buffer it borrows.
 <code>Reading&lt;'i&gt;</code> of the <a href="../types_on_the_wire/">previous chapter</a> is borrowed, and its <code>station: &amp;'i str</code> points into the
-frame.</p>
-<p>An <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> type copies its data out of the buffer into memory of its own: a <code>String</code> instead of a <code>&amp;str</code>, a <code>Vec</code>
-instead of a list in the buffer. It needs an allocator, and in exchange it lives as long as you like. The frame's
+<a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a>.</p>
+<p>An <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> type copies its data out of the buffer into memory of its own. It holds a <code>String</code> instead of a <code>&amp;str</code>,
+and a <code>Vec</code> instead of a list in the buffer. It needs an allocator, and in exchange it lives as long as you like. The frame's
 buffer can take the next message while the value stays.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 680 256" width="680" height="256" role="img" xmlns="http://www.w3.org/2000/svg">
@@ -14437,8 +14437,8 @@ the station onto the heap, so the frame can take the next message.</figcaption>
 <p>Both kinds write and read exactly the same bytes. A node can write a borrowed reading, and the gateway can read it as
 an owned one.</p>
 <h2 id="getting-the-owned-twin">Getting the owned twin<a class="headerlink" href="#getting-the-owned-twin" title="Permanent link">&para;</a></h2>
-<p>You don't write the owned type by hand. The directive <code>owned</code> in the attribute makes the derive generate it next to
-the type you wrote, with <code>Owned</code> added to its name. Here is the reading again:</p>
+<p>You don't write the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> type by hand. The directive <code>owned</code> in the attribute makes the derive generate it next to
+the type you wrote, with <code>Owned</code> added to its name. The reading again, now with <code>owned</code> in its attribute:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// One reading of a weather station, as its sensor node sends it over the radio.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[derive_shrink_wrap(owned(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), derive(Debug, PartialEq))]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Reading</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -14450,7 +14450,7 @@ the type you wrote, with <code>Owned</code> added to its name. Here is the readi
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">battery_low</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The derive generates <code>ReadingOwned</code>, with the same fields and the same derives. Each borrowed field type becomes its
+<p>The derive generates <code>ReadingOwned</code>, with the same fields and the same derives. Each <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> field type becomes its
 owned counterpart, and every other field stays as it is:</p>
 <table>
 <thead>
@@ -14483,7 +14483,7 @@ owned counterpart, and every other field stays as it is:</p>
 <h2 id="owned-types-behind-a-feature">Owned types behind a feature<a class="headerlink" href="#owned-types-behind-a-feature" title="Permanent link">&para;</a></h2>
 <p>A <code>String</code> needs an allocator, which the node's firmware doesn't have. <code>owned(feature = "std")</code> therefore generates
 <code>ReadingOwned</code> only when the crate's feature <code>std</code> is on. The example crate declares it in
-<a aria-describedby="vz-card-file-examples-sensor-packet-cargo-toml-6b310f" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-cargo-toml-6b310f" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/sensor_packet/Cargo.toml"><code>examples/sensor_packet/Cargo.toml</code></a>:</p>
+<a aria-describedby="vz-card-file-examples-sensor-packet-cargo-toml-6b310f" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-sensor-packet-cargo-toml-6b310f" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/sensor_packet/Cargo.toml"><code>examples/sensor_packet/Cargo.toml</code></a>:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">[features]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;std&quot;</span><span class="p">]</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1"># the owned types (String, Vec) for a host with an allocator</span>
@@ -14492,7 +14492,7 @@ owned counterpart, and every other field stays as it is:</p>
 <p>The firmware depends on the crate with <code>default-features = false</code> and gets only <code>Reading</code>. The gateway leaves the
 default on and gets both. One definition serves both ends, so the two can't drift apart.</p>
 <h2 id="keeping-a-reading">Keeping a reading<a class="headerlink" href="#keeping-a-reading" title="Permanent link">&para;</a></h2>
-<p>The gateway reads each frame into a <code>ReadingOwned</code> and keeps it in a log:</p>
+<p>The gateway reads each <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a> into a <code>ReadingOwned</code> and keeps it in a log:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// Reads a reading from a received frame into a value of its own, so the frame&#39;s buffer can take the next one.</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">gateway_keeps</span><span class="p">(</span><span class="n">frame</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span><span class="w"> </span><span class="n">log</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="nc">ReadingOwned</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">ShrinkWrapError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">reading</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ReadingOwned</span><span class="p">::</span><span class="nf">from_ww_bytes_owned</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
@@ -14500,14 +14500,14 @@ default on and gets both. One definition serves both ends, so the two can't drif
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>from_ww_bytes_owned</code> is the owned counterpart of <code>from_ww_bytes</code>, and <code>to_ww_bytes_owned</code> writes an owned value into
+<p><code>from_ww_bytes_owned</code> is the <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> counterpart of <code>from_ww_bytes</code>, and <code>to_ww_bytes_owned</code> writes an owned value into
 a new <code>Vec&lt;u8&gt;</code>. The example clears the frame after the read, then prints the kept reading and writes it again:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>kept: ReadingOwned { station: &quot;roof&quot;, temperature: Celsius(21.5 °C, 2150 cK i16), humidity: Some(Ratio(48 % u8, 0..=100)), battery_low: false }
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>kept as bytes: 72 6f 6f 66 66 08 80 30 04
 </span></code></pre></div>
 <p>The kept reading survived the cleared frame, and it writes the same nine bytes the node sent.</p>
 <h2 id="which-types-the-derive-makes">Which types the derive makes<a class="headerlink" href="#which-types-the-derive-makes" title="Permanent link">&para;</a></h2>
-<p>The derive looks at the fields to tell whether the type you wrote is borrowed or owned:</p>
+<p>The derive looks at the fields to tell whether the type you wrote is <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> or <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a>:</p>
 <table>
 <thead>
 <tr>
@@ -14552,10 +14552,10 @@ pick one.</p>
 both <code>Reading</code> and <code>ReadingOwned</code>.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../built_in_types/">Built-in types</a> lists the types a field can have, borrowed and owned, with their bytes.</li>
+<li><a href="../built_in_types/">Built-in types</a> lists the types a field can have, <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> and <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a>, with their bytes.</li>
 <li>The <a href="../../serdes/derive_reference/">derive reference</a> lists every directive of <code>#[derive_shrink_wrap]</code>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-borrowed-981a7b" role="tooltip"><strong>borrowed</strong>: A type whose values point into the buffer they were read from, so reading copies nothing; its owned twin copies the data out.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-cargo-toml-6b310f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/sensor_packet/Cargo.toml">examples/sensor_packet/Cargo.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="k">[package]</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-borrowed-981a7b" role="tooltip"><strong>borrowed</strong>: A type whose values point into the buffer they were read from, so reading copies nothing; its owned twin copies the data out.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-sensor-packet-cargo-toml-6b310f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/sensor_packet/Cargo.toml">examples/sensor_packet/Cargo.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="k">[package]</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;sensor_packet&quot;</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1.0&quot;</span>
 <span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;A sensor node&#39;s radio packet on the wire with shrink_wrap alone: no API, no framework&quot;</span>
@@ -14571,7 +14571,7 @@ both <code>Reading</code> and <code>ReadingOwned</code>.</p>
 <span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;std&quot;</span><span class="p">]</span>
 <span class="c1"># the owned types (String, Vec) for a host with an allocator</span>
 <span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;shrink_wrap/std&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;ww_si/std&quot;</span><span class="p">]</span>
-</code></pre></div></div><div class="vz-card-more">17 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/Cargo.toml:1-33</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/sensor_packet/Cargo.toml">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">17 more lines in the source</div><div class="vz-card-where">examples/sensor_packet/Cargo.toml:1-33</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/sensor_packet/Cargo.toml">File on GitHub</a></div></div></div>
 
 
 
@@ -14664,7 +14664,7 @@ both <code>Reading</code> and <code>ReadingOwned</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

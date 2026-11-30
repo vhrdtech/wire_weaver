@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14069,11 +14069,17 @@
 links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-api-crate"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on. <a href="../../basic/first_device/">More</a></p>
 
+<p class="vz-gloss" id="term-api-model"><strong>API model</strong>: The encoding of requests and events that every generated server and client speaks, defined by <code>ww_client_server</code>; its version travels in <code>DeviceInfo</code>, and a new major version of it breaks every API. <a href="../../evolution/versions/">More</a></p>
+
 <p class="vz-gloss" id="term-api-trait"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits. <a href="../../basic/first_device/">More</a></p>
+
+<p class="vz-gloss" id="term-apply-journal"><strong>apply journal</strong>: A record in flash, one bit per plan step, in which a bootloader marks each finished step of a stored update plan, so that it can resume after a power cut. <a href="../../std_library/ww_dfu_one_slot/">More</a></p>
 
 <p class="vz-gloss" id="term-array"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time. <a href="../../basic/channels/">More</a></p>
 
 <p class="vz-gloss" id="term-attachment"><strong>attachment</strong>: A handle to one trait on one device, with its crate, version and name, that host code takes instead of the device. <a href="../../nomicon/attachments/">More</a></p>
+
+<p class="vz-gloss" id="term-authorization-hook"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects. <a href="../../advanced/service_access/">More</a></p>
 
 <p class="vz-gloss" id="term-backend"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware. <a href="../../advanced/mounts/">More</a></p>
 
@@ -14085,15 +14091,15 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-batched-property"><strong>batched property</strong>: A property marked <code>+observe+batched</code>, whose every sample a host may ask for, sent in batches instead of one update per value. <a href="../../advanced/every_sample/">More</a></p>
 
+<p class="vz-gloss" id="term-batcher"><strong>batcher</strong>: The device-side part of a batched stream or level that collects items into two stores and seals a batch for the event loop to encode. <a href="../../advanced/batching_inside/">More</a></p>
+
 <p class="vz-gloss" id="term-borrowed"><strong>borrowed</strong>: A type whose values point into the buffer they were read from, so reading copies nothing; its owned twin copies the data out. <a href="../../basic/borrowed_and_owned/">More</a></p>
 
 <p class="vz-gloss" id="term-bounds"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded. <a href="../../basic/properties/">More</a></p>
 
 <p class="vz-gloss" id="term-build-id"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it. <a href="../../std_library/ww_counters/">More</a></p>
 
-<p class="vz-gloss" id="term-capture"><strong>capture</strong>: A recording of a device's link traffic that the hub makes while programs ask it to. <a href="../../advanced/hub_captures/">More</a></p>
-
-<p class="vz-gloss" id="term-chunk"><strong>chunk</strong>: The fixed-size unit of a firmware image that one step of an update plan reads or writes. <a href="../../std_library/ww_dfu/">More</a></p>
+<p class="vz-gloss" id="term-byte-stream"><strong>byte stream</strong>: A medium that delivers bytes in order but keeps no message boundaries, such as a serial line, a pipe or RTT; the framer cuts messages out of it by their lengths. <a href="../../basic/byte_streams/">More</a></p>
 
 <p class="vz-gloss" id="term-claim"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time. <a href="../../api/claims/">More</a></p>
 
@@ -14113,11 +14119,15 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-conformance-corpus"><strong>conformance corpus</strong>: The set of wire-format cases with their exact bytes that every implementation (the derive, the dynamic client, Python and C) must reproduce. <a href="../../serdes/conformance/">More</a></p>
 
-<p class="vz-gloss" id="term-connection"><strong>connection</strong>: One client's link to a service on the PC, from its link setup until the link goes down, with a backend of its own. <a href="../../advanced/pc_service/">More</a></p>
+<p class="vz-gloss" id="term-connection"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down. <a href="../../basic/connection_loss/">More</a></p>
 
 <p class="vz-gloss" id="term-constant"><strong>constant</strong>: An item declared with <code>const</code> in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection. <a href="../../api/constants/">More</a></p>
 
 <p class="vz-gloss" id="term-counted-stream"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing. <a href="../../advanced/lossless/">More</a></p>
+
+<p class="vz-gloss" id="term-crate-version"><strong>crate version</strong>: Cargo's version of an API crate, which follows SemVer for the Rust code built against it; link setup never decides on it. <a href="../../evolution/versions/">More</a></p>
+
+<p class="vz-gloss" id="term-crate-walker"><strong>crate walker</strong>: The part of the code generator that reads the source of an API crate and of every crate it takes types from, to find the types an API uses. <a href="../../advanced/types_from_crates/">More</a></p>
 
 <p class="vz-gloss" id="term-credit-sink"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows. <a href="../../nomicon/sink_credit/">More</a></p>
 
@@ -14129,11 +14139,15 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-debug-probe"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log. <a href="../../basic/pico2/">More</a></p>
 
+<p class="vz-gloss" id="term-deferred-method"><strong>deferred method</strong>: A method whose handler returns at once and sends its answer later, so a long action doesn't block the rest of the API. <a href="../../api/methods/">More</a></p>
+
 <p class="vz-gloss" id="term-design-line"><strong>design line</strong>: Wire line 0, <code>w0</code>, where an API lives before its first release: breaks need no new line, and its snapshot is preliminary. <a href="../../evolution/versions/">More</a></p>
 
 <p class="vz-gloss" id="term-device-contract"><strong>device contract</strong>: The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication. <a href="../../std_library/device_info/">More</a></p>
 
 <p class="vz-gloss" id="term-device-key"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>. <a href="../../advanced/hub_sharing/">More</a></p>
+
+<p class="vz-gloss" id="term-device-label"><strong>device label</strong>: A name the user gives one device, such as where it sits, shown by <code>ww list</code> and matched by <code>--label</code>. <a href="../../advanced/choosing_a_device/">More</a></p>
 
 <p class="vz-gloss" id="term-device-selection"><strong>device selection</strong>: The settings that name the device <code>ww</code> connects to, from its flags, the environment and a project's <code>ww.toml</code>. <a href="../../advanced/choosing_a_device/">More</a></p>
 
@@ -14151,11 +14165,15 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-event"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties. <a href="../../nomicon/wire_event/">More</a></p>
 
+<p class="vz-gloss" id="term-event-loop"><strong>event loop</strong>: The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: <code>run()</code> of a device's server or the firmware's own loop, or the client's tasks on a host. <a href="../../basic/observing/">More</a></p>
+
 <p class="vz-gloss" id="term-evolution-checker"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility. <a href="../../evolution/checker_tool/">More</a></p>
 
 <p class="vz-gloss" id="term-evolvable"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type. <a href="../../basic/types_that_change/">More</a></p>
 
 <p class="vz-gloss" id="term-facade"><strong>facade</strong>: An enum over a host's generated clients of several wire lines, which picks the one matching the connected device's line. <a href="../../evolution/multi_line_host/">More</a></p>
+
+<p class="vz-gloss" id="term-fifo-of-lengths"><strong>FIFO of lengths</strong>: The lengths of a ShrinkWrap message's lists, strings and evolvable values, written as nibble numbers at the back of the buffer in reverse, so the writer needs one pass. <a href="../../serdes/wire_format/">More</a></p>
 
 <p class="vz-gloss" id="term-firmware-image"><strong>firmware image</strong>: The bytes of one version of a program, as they are stored in flash and run. <a href="../../std_library/ww_dfu/">More</a></p>
 
@@ -14177,6 +14195,8 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-global-trait-path"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API. <a href="../../nomicon/addressing_global_full/">More</a></p>
 
+<p class="vz-gloss" id="term-golden-bytes"><strong>golden bytes</strong>: The bytes a conformance case's value has on the wire; once in the corpus they never change without a marked wire change. <a href="../../serdes/conformance/">More</a></p>
+
 <p class="vz-gloss" id="term-handler"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options. <a href="../../basic/first_device/">More</a></p>
 
 <p class="vz-gloss" id="term-handover"><strong>handover</strong>: A device or the hub itself passing from one process to another while the programs that use it carry on. <a href="../../advanced/hub_handover/">More</a></p>
@@ -14185,17 +14205,31 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-hub"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC. <a href="../../advanced/hub_sharing/">More</a></p>
 
+<p class="vz-gloss" id="term-hub-capture"><strong>hub capture</strong>: A recording of a device's link traffic that the hub makes while programs ask it to. <a href="../../advanced/hub_captures/">More</a></p>
+
+<p class="vz-gloss" id="term-identity-name"><strong>identity name</strong>: The name a renamed resource had on the oldest wire line of its <code>#[moved_from]</code> chain, kept in the API model so recorded tracks keep their ids. <a href="../../evolution/rules_api/">More</a></p>
+
+<p class="vz-gloss" id="term-image-chunk"><strong>image chunk</strong>: The fixed-size unit of a firmware image that one plan step of an update plan reads or writes. <a href="../../std_library/ww_dfu/">More</a></p>
+
 <p class="vz-gloss" id="term-introspection"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time. <a href="../../basic/command_line/">More</a></p>
 
 <p class="vz-gloss" id="term-key"><strong>key</strong>: A value that identifies an element of a keyed array whatever index the device gave it, such as a flow's protocol and endpoints. <a href="../../api/keyed_arrays/">More</a></p>
 
 <p class="vz-gloss" id="term-keyed-array"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array. <a href="../../api/keyed_arrays/">More</a></p>
 
+<p class="vz-gloss" id="term-kind-of-quantity"><strong>kind of quantity</strong>: What a unit measures beyond its dimension, such as resistance or height: V/A and Ω share a dimension, a height and a width share a unit, yet each is its own kind. <a href="../../evolution/units_by_meaning/">More</a></p>
+
 <p class="vz-gloss" id="term-label"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it. <a href="../../basic/effects/">More</a></p>
+
+<p class="vz-gloss" id="term-length-slot"><strong>length slot</strong>: The place a ShrinkWrap writer reserves in its FIFO of lengths for a value whose size it doesn't know yet, filled in once the value is written. <a href="../../serdes/wire_format/">More</a></p>
 
 <p class="vz-gloss" id="term-link-layer"><strong>link layer</strong>: The layer (<code>ww_link</code>) above the framer that opens a session with a device, checks versions and gives each message a kind; the framer below it packs the messages into packets. <a href="../../advanced/link_layer/">More</a></p>
 
 <p class="vz-gloss" id="term-link-session"><strong>link session</strong>: One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout. <a href="../../advanced/link_sessions/">More</a></p>
+
+<p class="vz-gloss" id="term-listener"><strong>listener</strong>: The source of a service's connections on the PC: in process, TCP, a local socket, UDP or byte streams the program hands in; it gives each connection its peer. <a href="../../advanced/service_listeners/">More</a></p>
+
+<p class="vz-gloss" id="term-live-run"><strong>live run</strong>: The items of a resumed reliable stream from the newest one the device has on; they arrive beside the backfill. <a href="../../advanced/lossless_resume/">More</a></p>
 
 <p class="vz-gloss" id="term-local-socket"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it. <a href="../../advanced/hub_sharing/">More</a></p>
 
@@ -14205,19 +14239,25 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-manifest"><strong>manifest</strong>: The list of chunks that a device holds, with their hashes; a host plans a delta update against it. <a href="../../std_library/ww_dfu/">More</a></p>
 
-<p class="vz-gloss" id="term-marker"><strong>marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press. <a href="../../std_library/ww_recorder/">More</a></p>
+<p class="vz-gloss" id="term-marker-type"><strong>marker type</strong>: A zero-size Rust type that only names something for the compiler and the API model: a unit, a scale, an origin, a quantity or a codec. <a href="../../std_library/units_in_the_model/">More</a></p>
 
 <p class="vz-gloss" id="term-medium"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams. <a href="../../basic/transports/">More</a></p>
 
-<p class="vz-gloss" id="term-method"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value. <a href="../../basic/methods/">More</a></p>
+<p class="vz-gloss" id="term-message-head"><strong>message head</strong>: The bytes the framer writes before each message, or each piece of a split one: whether the piece is whole or split, the user kind and the length. <a href="../../advanced/framer/">More</a></p>
 
-<p class="vz-gloss" id="term-module"><strong>module</strong>: A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link. <a href="../../advanced/modules/">More</a></p>
+<p class="vz-gloss" id="term-method"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value. <a href="../../basic/methods/">More</a></p>
 
 <p class="vz-gloss" id="term-mount"><strong>mount</strong>: An API served by another process or a loaded module and attached into a device's API at run time. <a href="../../advanced/mounts/">More</a></p>
 
+<p class="vz-gloss" id="term-mount-module"><strong>mount module</strong>: A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link. <a href="../../advanced/modules/">More</a></p>
+
 <p class="vz-gloss" id="term-mount-slot"><strong>mount slot</strong>: A place in an API, declared with <code>mount!</code> or <code>mounts!</code>, whose own API is known only at run time from the backend mounted there. <a href="../../advanced/mounts/">More</a></p>
 
+<p class="vz-gloss" id="term-mount-table"><strong>mount table</strong>: The list a server with mount slots keeps of which backend serves which slot and whether it is up; it answers each slot's presence. <a href="../../advanced/mount_server/">More</a></p>
+
 <p class="vz-gloss" id="term-mount-view"><strong>mount view</strong>: A client's handle on the API mounted at a slot: a commander whose paths are in the mounted API, with that API's own facts. <a href="../../advanced/mount_clients/">More</a></p>
+
+<p class="vz-gloss" id="term-multi-request"><strong>multi request</strong>: One request that reads, writes or calls several resources of one level, or one resource across an array, with each index answered on its own. <a href="../../api/multi_requests/">More</a></p>
 
 <p class="vz-gloss" id="term-observe"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled. <a href="../../basic/observing/">More</a></p>
 
@@ -14235,7 +14275,11 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-padding"><strong>padding</strong>: Zero bits between a bit-sized value and the next value that starts on a byte; a later version of a type may put a new flag there. <a href="../../basic/types_on_the_wire/">More</a></p>
 
+<p class="vz-gloss" id="term-peer"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself. <a href="../../advanced/pc_service/">More</a></p>
+
 <p class="vz-gloss" id="term-physical-quantity"><strong>physical quantity</strong>: What a number measures, such as torque or energy, which may share a dimension with another quantity. <a href="../../std_library/quantities_in_the_model/">More</a></p>
+
+<p class="vz-gloss" id="term-plan-step"><strong>plan step</strong>: One operation of an update plan: erase a block, copy a chunk the device already holds, or write a chunk of new data. <a href="../../std_library/ww_dfu/">More</a></p>
 
 <p class="vz-gloss" id="term-point"><strong>point</strong>: A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point. <a href="../../basic/temperatures/">More</a></p>
 
@@ -14245,9 +14289,13 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-property-model"><strong>property model</strong>: How a server serves a property, chosen in <code>ww_codegen!</code>: <code>get_set</code> calls a read and a write handler, <code>value_on_changed</code> keeps a plain field. <a href="../../basic/properties/">More</a></p>
 
+<p class="vz-gloss" id="term-pump"><strong>pump</strong>: A stream of items that a service's connection serializes and sends as they come, also while calls run; a stream's open handler adds one. <a href="../../advanced/service_pushing/">More</a></p>
+
 <p class="vz-gloss" id="term-reading-level"><strong>reading level</strong>: How much a page assumes: Basic, Advanced or Nomicon, shown by the badge above its title. <a href="../../intro/reading/">More</a></p>
 
 <p class="vz-gloss" id="term-recorder"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip. <a href="../../std_library/ww_recorder/">More</a></p>
+
+<p class="vz-gloss" id="term-recorder-marker"><strong>recorder marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press. <a href="../../std_library/ww_recorder/">More</a></p>
 
 <p class="vz-gloss" id="term-recording"><strong>recording</strong>: A labelled span of the log of a recorder. <a href="../../std_library/ww_recorder/">More</a></p>
 
@@ -14283,13 +14331,19 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-sink"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device. <a href="../../basic/streams/">More</a></p>
 
+<p class="vz-gloss" id="term-slave-event"><strong>slave event</strong>: A record of what happened on the bus of an I2C or SPI slave, such as an address match, a stop or a byte the master waited for, sent to the host on a counted stream. <a href="../../std_library/bus_slave/">More</a></p>
+
 <p class="vz-gloss" id="term-snapshot"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with. <a href="../../evolution/snapshots/">More</a></p>
 
 <p class="vz-gloss" id="term-standard-library"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API. <a href="../../std_library/using/">More</a></p>
 
+<p class="vz-gloss" id="term-steer-point"><strong>steer point</strong>: A message from a host that steers a device's clock: the time and rate the host's fit gives the device, and which host sends it. <a href="../../std_library/ww_timebase/">More</a></p>
+
 <p class="vz-gloss" id="term-step"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution. <a href="../../basic/units/">More</a></p>
 
 <p class="vz-gloss" id="term-stream"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host. <a href="../../basic/streams/">More</a></p>
+
+<p class="vz-gloss" id="term-stream-function"><strong>stream function</strong>: A trait <code>fn</code> with a <code>#[stream(..)]</code> attribute: a stream the host opens with arguments, which the device answers with a result. <a href="../../api/streams/">More</a></p>
 
 <p class="vz-gloss" id="term-stream-head"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made. <a href="../../nomicon/stream_open/">More</a></p>
 
@@ -14307,7 +14361,15 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-superseded-definition"><strong>superseded definition</strong>: A definition of a crate that a refresh of its snapshot in place replaced, kept in <code>api_snapshots/superseded/</code> so that older snapshots and devices still resolve it. <a href="../../nomicon/checker_dependency_changes/">More</a></p>
 
+<p class="vz-gloss" id="term-sync-line"><strong>sync line</strong>: A wire between boards, IRIG-B or PPS, that one master drives and the slaves lock their clocks to, so the boards agree to a few microseconds. <a href="../../advanced/device_time/">More</a></p>
+
+<p class="vz-gloss" id="term-tag-run"><strong>tag run</strong>: The column of a <code>Series</code> that holds an enum's variant per item, written as the first value and then only the changes. <a href="../../serdes/wire_format_encodings/">More</a></p>
+
 <p class="vz-gloss" id="term-timed"><strong>Timed</strong>: A value together with the time it was taken: <code>Timed&lt;V, Tm&gt;</code>, whose time <code>t</code> is a point on a time scale. <a href="../../basic/temperatures/">More</a></p>
+
+<p class="vz-gloss" id="term-token-bucket"><strong>token bucket</strong>: A store of bytes per observed level that fills at the level's budget; an update goes out only when the bucket holds its bytes. <a href="../../advanced/observe_budget/">More</a></p>
+
+<p class="vz-gloss" id="term-torn-word"><strong>torn word</strong>: A flash word whose programming or erase a power cut interrupted, so its data and ECC check bits no longer match. <a href="../../advanced/ecc_flash/">More</a></p>
 
 <p class="vz-gloss" id="term-track"><strong>track</strong>: One stream that a recorder logs. <a href="../../std_library/ww_recorder/">More</a></p>
 
@@ -14316,6 +14378,8 @@ links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-transport"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line. <a href="../../basic/transports/">More</a></p>
 
 <p class="vz-gloss" id="term-uncorrectable-ecc-error"><strong>uncorrectable ECC error</strong>: A flash word whose data and check bits disagree in more than one bit, left by a power cut: reading it faults on STM32G0 and STM32H7. <a href="../../advanced/ecc_flash/">More</a></p>
+
+<p class="vz-gloss" id="term-unit-by-convention"><strong>unit by convention</strong>: A unit set by a physical condition rather than a definition, such as an inch of mercury at 32 °F; its scale is the value a named source prints. <a href="../../evolution/units_by_meaning/">More</a></p>
 
 <p class="vz-gloss" id="term-unit-marker"><strong>unit marker</strong>: A type that names a unit and holds its definition: symbol, dimension and exact scale. <a href="../../std_library/units_in_the_model/">More</a></p>
 
@@ -14420,7 +14484,7 @@ links here; "More" leads to the chapter that explains it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

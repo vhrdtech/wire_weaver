@@ -30,7 +30,7 @@
     
     
       
-        <title>Points and origins in the model and in tools - WireWeaver</title>
+        <title>Points and origins in the model - WireWeaver</title>
       
     
     
@@ -127,7 +127,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Points and origins in the model and in tools
+              Points and origins in the model
             
           </span>
         </div>
@@ -7003,7 +7003,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -7020,7 +7020,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12446,7 +12446,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14363,10 +14363,10 @@
   
 
 
-<h1 id="points-and-origins-in-the-model-and-in-tools">Points and origins in the model and in tools<a class="headerlink" href="#points-and-origins-in-the-model-and-in-tools" title="Permanent link">&para;</a></h1>
-<p>A <a href="../points/">temperature</a> of 25 °C is a <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">point</a>: a number measured from an <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a>. This page shows its bytes, its place in the model and what <code>ww</code> and Python make of it.</p>
+<h1 id="points-and-origins-in-the-model">Points and origins in the model<a class="headerlink" href="#points-and-origins-in-the-model" title="Permanent link">&para;</a></h1>
+<p>A <a href="../points/">temperature</a> of 25 °C is a <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">point</a>: a number measured from an <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a>. This page shows its bytes, its place in the model and what <code>ww</code> and Python make of it. <a href="../points/">Points</a> in the Basic part shows how an API declares one.</p>
 <h2 id="on-the-wire">On the wire<a class="headerlink" href="#on-the-wire" title="Permanent link">&para;</a></h2>
-<p>A <code>Point</code> is transparent: its bytes are the <code>Fixed</code>'s, which are the plain number's. The origin is only in the type.</p>
+<p>A <code>Point</code> is transparent: its bytes are the <code>Fixed</code>'s, which are the plain number's. The <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a> is only in the type.</p>
 <p>An <code>Offset</code> is how far an origin lies from its reference's zero. It is a sign bit and then an exact <a aria-describedby="vz-card-term-magnitude-11dd31" class="vz-ref vz-term" data-vz-card="vz-card-term-magnitude-11dd31" href="/glossary/#term-magnitude">magnitude</a> behind an option bit. A negative zero is not canonical and is refused on decode.</p>
 <table>
 <thead>
@@ -14401,9 +14401,9 @@
 </table>
 <p>The <a href="../../serdes/conformance/">conformance corpus</a> holds these in its <code>stdlib.si.point.*</code> and <code>stdlib.si.offset.*</code> cases.</p>
 <h2 id="in-the-model">In the model<a class="headerlink" href="#in-the-model" title="Permanent link">&para;</a></h2>
-<p>In the API model a point is an instance of <code>Point</code> with its origin as the first argument. The origin's definition travels with it, as <a href="../origins_in_the_model/">Origins and references in the model</a> shows.</p>
+<p>In the API model a <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">point</a> is an instance of <code>Point</code> with its <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a> as the first argument. The origin's definition travels with it, as <a href="../origins_in_the_model/">Origins and references in the model</a> shows.</p>
 <h2 id="in-ww-and-python">In ww and Python<a class="headerlink" href="#in-ww-and-python" title="Permanent link">&para;</a></h2>
-<p>A dynamic client reads a <code>Point</code> as a quantity. The unit, the prefix, the value and the storage stay the inner <a aria-describedby="vz-card-term-fixed-e907a5" class="vz-ref vz-term" data-vz-card="vz-card-term-fixed-e907a5" href="/glossary/#term-fixed">Fixed</a>'s raw reading. What changes is how it is shown and converted: through the origin. A board's register that reads 0 at 25 °C shows <code>25.5 °C</code>, not <code>2500 cK</code>:</p>
+<p>A <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> reads a <code>Point</code> as a quantity. The unit, the <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a>, the value and the storage stay the inner <a aria-describedby="vz-card-term-fixed-e907a5" class="vz-ref vz-term" data-vz-card="vz-card-term-fixed-e907a5" href="/glossary/#term-fixed">Fixed</a>'s raw reading. What changes is how it is shown and converted: through the <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a>. A board's register that reads 0 at 25 °C shows <code>25.5 °C</code>, not <code>2500 cK</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">board</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">read_quantity</span><span class="p">(</span><span class="o">&amp;</span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">root</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;board_temp&quot;</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;{board}&quot;</span><span class="p">);</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;origin: {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">board</span><span class="p">.</span><span class="nf">origin_name</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">());</span>
@@ -14417,17 +14417,17 @@
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>stored: I16(128)
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>in K:   298.6500000000001
 </span></code></pre></div>
-<p><code>ww observe</code>, <code>ww explain</code> and Python's <code>str()</code> and <code>float()</code> give the same text and number. Python adds <code>origin</code>, the origin's name (<code>"Celsius"</code>, <code>"BoardTemp"</code>, or <code>"Angle"</code> for a heading that wraps every 360°). Its <code>unit</code> and <code>symbol</code> keep their meaning: a point's <code>symbol</code> is the origin's, not the unit's. The thermometer's script reads a temperature this way:</p>
+<p><code>ww observe</code>, <code>ww explain</code> and Python's <code>str()</code> and <code>float()</code> give the same text and number. Python adds <code>origin</code>, the origin's name (<code>"Celsius"</code>, <code>"BoardTemp"</code>, or <code>"Angle"</code> for a heading that wraps every 360°). Its <code>unit</code> and <code>symbol</code> keep their meaning: a <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">point</a>'s <code>symbol</code> is the origin's, not the unit's. The thermometer's script reads a temperature this way:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">sample</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">read_once</span><span class="p">()</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">temp</span> <span class="o">=</span> <span class="n">sample</span><span class="p">[</span><span class="s2">&quot;temp&quot;</span><span class="p">]</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;symbol:&quot;</span><span class="p">,</span> <span class="n">temp</span><span class="o">.</span><span class="n">symbol</span><span class="p">,</span> <span class="s2">&quot;origin:&quot;</span><span class="p">,</span> <span class="n">temp</span><span class="o">.</span><span class="n">origin</span><span class="p">,</span> <span class="s2">&quot;unit:&quot;</span><span class="p">,</span> <span class="n">temp</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># float() reads it in °C, to_si() in kelvin</span>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;K minus °C:&quot;</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">temp</span><span class="o">.</span><span class="n">to_si</span><span class="p">()</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">temp</span><span class="p">),</span> <span class="mi">2</span><span class="p">))</span>
 </span></code></pre></div>
-<p>The shown number is exact: the offset and step are applied as ratios, not in plain <code>f64</code>. A format such as <code>{:.1}</code> rounds ties to even, as the typed <code>Point</code> does. An origin or scale from a newer version falls back to the <code>Fixed</code>'s own reading, never to a number under the wrong symbol.</p>
+<p>The shown number is exact: the offset and <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">step</a> are applied as ratios, not in plain <code>f64</code>. A format such as <code>{:.1}</code> rounds ties to even, as the typed <code>Point</code> does. An origin or scale from a newer version falls back to the <code>Fixed</code>'s own reading, never to a number under the wrong symbol.</p>
 <h2 id="writing-a-point">Writing a point<a class="headerlink" href="#writing-a-point" title="Permanent link">&para;</a></h2>
-<p><code>dev.p.write(dev.p.read())</code> writes a point back exactly. A write takes a quantity of the same origin, since the offset cancels and only the scale and storage convert. A different origin needs the affine conversion between the two, which isn't there yet (CLT-69). A script reaches the <code>coord</code> field, the <code>Fixed</code> it wraps, directly for that.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-point-7a3a56" role="tooltip"><strong>point</strong>: A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point.</div><div class="vz-card vz-card-term" id="vz-card-term-origin-e7010c" role="tooltip"><strong>origin</strong>: The place on a scale where a point counts zero, such as <code>Celsius</code> at 273.15 K; it exists only in the type.</div><div class="vz-card vz-card-term" id="vz-card-term-magnitude-11dd31" role="tooltip"><strong>magnitude</strong>: An exact scale factor, a product of powers of 10, 2, π and other primes, kept in one canonical form.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div></div>
+<p><code>dev.p.write(dev.p.read())</code> writes a <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">point</a> back exactly. A write takes a quantity of the same <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origin</a>, since the offset cancels and only the scale and storage convert. A different origin needs the affine conversion between the two, which isn't there yet (CLT-69). A script reaches the <code>coord</code> field, the <code>Fixed</code> it wraps, directly for that.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-point-7a3a56" role="tooltip"><strong>point</strong>: A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point.</div><div class="vz-card vz-card-term" id="vz-card-term-origin-e7010c" role="tooltip"><strong>origin</strong>: The place on a scale where a point counts zero, such as <code>Celsius</code> at 273.15 K; it exists only in the type.</div><div class="vz-card vz-card-term" id="vz-card-term-magnitude-11dd31" role="tooltip"><strong>magnitude</strong>: An exact scale factor, a product of powers of 10, 2, π and other primes, kept in one canonical form.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div></div>
 
 
 
@@ -14520,7 +14520,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

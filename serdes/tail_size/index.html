@@ -7087,7 +7087,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12448,7 +12448,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14389,10 +14389,10 @@ rest of the value can be:</p>
 <tr>
 <td>Largest size</td>
 <td>127 bytes</td>
-<td>16 KB</td>
-<td>2 MB</td>
-<td>256 MB</td>
-<td>4 GB</td>
+<td>16 <abbr title="kilobyte">KB</abbr></td>
+<td>2 <abbr title="megabyte">MB</abbr></td>
+<td>256 <abbr title="megabyte">MB</abbr></td>
+<td>4 <abbr title="gigabyte">GB</abbr></td>
 </tr>
 </tbody>
 </table>
@@ -14432,7 +14432,7 @@ rest of the value can be:</p>
 <ul>
 <li>A buffer longer than the value stops at the end of the value.</li>
 <li>A buffer that is cut off fails with <code>Error::OutOfBoundsSplit</code> instead of giving wrong data.</li>
-<li>Fields that a newer writer added after the ones you know are skipped, as for any evolvable type.</li>
+<li>Fields that a newer writer added after the ones you know are skipped, as for any <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> type.</li>
 </ul>
 <h2 id="values-inside-values">Values inside values<a class="headerlink" href="#values-inside-values" title="Permanent link">&para;</a></h2>
 <p>Each value can have a slot of its own. An outer slot then covers the inner value and its slot:</p>
@@ -14471,7 +14471,7 @@ rest of the value can be:</p>
 <ul>
 <li>A struct or an enum variant has at most one <code>TailSize</code>, as a plain field. It can't be inside an <code>Option</code>, a list, a
   tuple or an array.</li>
-<li>Only evolvable types can have one. A <code>sized</code>, <code>final_structure</code> or <code>self_describing</code> type has no end of its own on
+<li>Only <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a> types can have one. A <code>sized</code>, <code>final_structure</code> or <code>self_describing</code> type has no end of its own on
   the wire.</li>
 <li>Every field before the slot has a size that a reader knows without the back of the buffer (<code>sized</code> or
   <code>self_describing</code>). A string, a list or an evolvable type there keeps its length at the back, which isn't where the
@@ -14479,6 +14479,8 @@ rest of the value can be:</p>
 </ul>
 <p>The slot, its position and <code>N</code> are part of the layout, so add the slot in the first version of a type. The
 <a href="../use_cases/">ring file use case</a> shows records that rely on it.</p>
+<p>The next page, <a href="../array_types/">Strings and lists without an allocator</a>, owns strings and lists in a fixed capacity.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div></div>
 
 
 
@@ -14571,7 +14573,7 @@ rest of the value can be:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

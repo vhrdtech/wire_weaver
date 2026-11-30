@@ -7116,7 +7116,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12465,7 +12465,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14357,10 +14357,10 @@
 
 
 <h1 id="on-a-pico-2">On a Pico 2<a class="headerlink" href="#on-a-pico-2" title="Permanent link">&para;</a></h1>
-<p>This page runs blinky on a Raspberry Pi Pico 2, a development board with an RP2350, the microcontroller of Raspberry
-Pi: two Arm Cortex-M33 cores, 520 KiB of RAM and 4 MiB of flash. It is the second board of <a href="../board/">On a real board</a>,
-which does the same on a Nucleo G0B1RE. The firmware serves the same API as the simulated device over USB, with the
-same handlers. Only the LED and the USB driver change.</p>
+<p>This page runs blinky on a Raspberry Pi Pico 2, a development board with an RP2350. The RP2350 is the
+microcontroller of Raspberry Pi, with two Arm Cortex-M33 cores, 520 KiB of RAM and 4 MiB of flash. It is the second board of <a href="../board/">On a real board</a>,
+which does the same on a Nucleo G0B1RE. The firmware serves the same API as the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a> over USB, with the
+same <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a>. Only the LED and the USB driver change.</p>
 <h2 id="what-you-need">What you need<a class="headerlink" href="#what-you-need" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A Pico 2 and a micro-USB cable. The Pico's USB connector reaches the microcontroller itself, so no breakout board is
@@ -14371,8 +14371,8 @@ same handlers. Only the LED and the USB driver change.</p>
 <li>The Rust target of the Cortex-M33: <code>rustup target add thumbv8m.main-none-eabihf</code>.</li>
 </ul>
 <h2 id="wiring">Wiring<a class="headerlink" href="#wiring" title="Permanent link">&para;</a></h2>
-<p>The Pico 2 has a three-pin debug header at the short edge opposite its USB connector. Connect the probe's SWCLK,
-SWDIO and GND to it. <abbr title="Serial Wire Debug">SWD</abbr>, the Serial Wire Debug protocol, is how the probe talks to the chip. The probe does not
+<p>The Pico 2 has a three-pin debug header at the short edge opposite its USB connector. Connect the probe's <code>SWCLK</code>,
+<code>SWDIO</code> and <code>GND</code> to it. <abbr title="Serial Wire Debug">SWD</abbr>, the Serial Wire Debug protocol, is how the probe talks to the chip. The probe does not
 power the board: the USB cable does.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 680 230" width="680" height="230" role="img" xmlns="http://www.w3.org/2000/svg">
@@ -14420,7 +14420,7 @@ the firmware and shows its log.</figcaption>
 
 <p>The user LED is on <abbr title="general-purpose input and output">GPIO</abbr> 25. The firmware drives it, so you see each call.</p>
 <h2 id="the-firmware">The firmware<a class="headerlink" href="#the-firmware" title="Permanent link">&para;</a></h2>
-<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/rp2/src/bin/usb_blinky.rs"><code>examples_mcu/rp2/src/bin/usb_blinky.rs</code></a>. It is the Nucleo's firmware with the board's
+<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/rp2/src/bin/usb_blinky.rs"><code>examples_mcu/rp2/src/bin/usb_blinky.rs</code></a>. It is the Nucleo's firmware with the board's
 parts swapped, so this page only shows what differs. First, the LED:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The board&#39;s LED as the blinky device sees it.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">BoardLed</span><span class="p">(</span><span class="nc">Output</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="p">);</span>
@@ -14460,9 +14460,9 @@ place once at start:</p>
 </span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="n">spawner</span><span class="p">.</span><span class="nf">spawn</span><span class="p">(</span><span class="fm">unwrap!</span><span class="p">(</span><span class="nf">usb_task</span><span class="p">(</span><span class="n">usb</span><span class="p">)));</span>
 </span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="n">spawner</span><span class="p">.</span><span class="nf">spawn</span><span class="p">(</span><span class="fm">unwrap!</span><span class="p">(</span><span class="nf">ww_server_task</span><span class="p">(</span><span class="n">server</span><span class="p">,</span><span class="w"> </span><span class="n">blinky</span><span class="p">)));</span>
 </span></code></pre></div>
-<p>The USB device names itself <code>Pico 2 blinky</code>, and the API ID carries the label <code>Pico 2 on the desk</code>. This firmware sets
+<p>The USB device names itself <code>Pico 2 blinky</code>, and the API ID carries the <a aria-describedby="vz-card-term-label-bbd71d" class="vz-ref vz-term" data-vz-card="vz-card-term-label-bbd71d" href="/glossary/#term-label">label</a> <code>Pico 2 on the desk</code>. This firmware sets
 no serial number, so <code>ww list</code> shows an empty column; with several Picos on one PC, tell them apart by the label.</p>
-<p>The server's task is the simulated device's loop, and the handlers are the ones <code>blinky_device</code> holds:</p>
+<p>The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>'s task is the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a>'s loop, and the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> are the ones <code>blinky_device</code> holds:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#[embassy_executor::task]</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">ww_server_task</span><span class="p">(</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="p">:</span><span class="w"> </span><span class="nc">UsbServer</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="p">,</span><span class="w"> </span><span class="nc">UsbDriver</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="p">,</span><span class="w"> </span><span class="no">USB</span><span class="o">&gt;&gt;</span><span class="p">,</span>
@@ -14486,7 +14486,7 @@ gives it; save the rule in <code>/etc/udev/rules.d/</code> and plug the board in
 <p>The host program of the previous chapters connects over USB with <code>--usb</code>:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>blinky<span class="w"> </span>--example<span class="w"> </span>blinky_host<span class="w"> </span>--<span class="w"> </span>--usb
 </span></code></pre></div>
-<p>The LED flashes on, off and on again, and the program prints the same lines as against the simulated device. The
+<p>The LED flashes on, off and on again, and the program prints the same lines as against the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a>. The
 command line tool reaches the board too. This transcript is from a Pico 2 running this firmware:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">list</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>LOCATION                 PRODUCT        SERIAL  API               HASH              LABEL               STATE
@@ -14512,16 +14512,16 @@ command line tool reaches the board too. This transcript is from a Pico 2 runnin
 </span><span id="__span-6-22"><a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a><span class="m">2</span> item
 </span></code></pre></div>
 <p>The tree is the same as the Nucleo's and the simulated device's, and so is the API hash, since all three run
-<code>blinky_device</code>. <code>ww list</code> shows what this firmware put in its USB descriptors: the product, the API and the label.
+<code>blinky_device</code>. <code>ww list</code> shows what this firmware put in its USB descriptors: the product, the API and the <a aria-describedby="vz-card-term-label-bbd71d" class="vz-ref vz-term" data-vz-card="vz-card-term-label-bbd71d" href="/glossary/#term-label">label</a>.
 The <code>STATE</code> column says whether a program already holds the device. The count of <code>ww call blinks</code> includes the
 blinks of earlier runs.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../command_line/">From the command line</a> finds, reads and calls a device with <code>ww</code>.</li>
-<li><a href="../../transport/usb/">USB</a> covers the USB transport on both sides: the host's filters, the device's descriptors and
+<li><a href="../../transport/usb/">USB</a> covers the USB <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> on both sides: the host's filters, the device's descriptors and
   its timings.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/rp2/src/bin/usb_blinky.rs">examples_mcu/rp2/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the RP235x, over USB: the LED on GPIO 25 is its LED. The</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/rp2/src/bin/usb_blinky.rs">examples_mcu/rp2/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the RP235x, over USB: the LED on GPIO 25 is its LED. The</span>
 <span class="sd">//! server and its handlers are the simulated device&#39;s; only the LED differs.</span>
 <span class="sd">//!</span>
 <span class="sd">//! Run with `just run rp2 usb_blinky`, then from the PC `ww list` and `ww call led_on`.</span>
@@ -14537,7 +14537,7 @@ blinks of earlier runs.</p>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">gpio</span><span class="p">::{</span><span class="n">Level</span><span class="p">,</span><span class="w"> </span><span class="n">Output</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">peripherals</span><span class="p">::</span><span class="n">USB</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">usb</span><span class="p">::{</span><span class="n">Driver</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">UsbDriver</span><span class="p">,</span><span class="w"> </span><span class="n">InterruptHandler</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">101 more lines in the source</div><div class="vz-card-where">examples_mcu/rp2/src/bin/usb_blinky.rs:1-117</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/rp2/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
+</code></pre></div></div><div class="vz-card-more">101 more lines in the source</div><div class="vz-card-where">examples_mcu/rp2/src/bin/usb_blinky.rs:1-117</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/rp2/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div></div>
 
 
 
@@ -14630,7 +14630,7 @@ blinks of earlier runs.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

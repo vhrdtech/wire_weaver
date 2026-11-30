@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12501,7 +12501,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14432,14 +14432,14 @@
 
 
 <h1 id="rules-for-apis">Rules for APIs<a class="headerlink" href="#rules-for-apis" title="Permanent link">&para;</a></h1>
-<p><a href="../rules/">Rules for data types</a> covered the types that cross the wire. An API adds its own items: methods,
-properties, streams, sinks and sub-levels, each a <strong>resource</strong> with an id on the wire. This chapter gives the rules
+<p><a href="../rules/">Rules for data types</a> covered the types that cross the wire. An API adds its own items: <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>,
+<a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>, <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a> and sub-levels, each a <strong><a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a></strong> with an id on the wire. This chapter gives the rules
 for changing resources. Every type a resource uses still follows the rules for data types, so a break of any such
 type is a break of the API.</p>
 <h2 id="adding-and-removing-resources">Adding and removing resources<a class="headerlink" href="#adding-and-removing-resources" title="Permanent link">&para;</a></h2>
-<p>Within a wire line, a resource is known by its position in its trait: that position is its id on the wire. A new
-resource therefore goes at the end of its trait, marked with the revision that added it, as <code>calibrate</code> and <code>uptime</code>
-were on line 1 of the temperature logger. A resource is never removed: clients and code that use it would break. When
+<p>Within a <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a>, a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> is known by its position in its trait: that position is its id on the wire.
+A new resource therefore goes at the end of its trait, marked with the revision that added it. The temperature logger
+added <code>calibrate</code> and <code>uptime</code> on line 1 this way. A resource is never removed: <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> and code that use it would break. When
 the logger dropped <code>set_rate</code> on its way to line 2, the checker said so:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>breaking: <span class="nc">Thermo::set_rate</span> removed
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    rule: traits, resources and types are never removed, clients and code using them break (docs/evolution/rules_api.md#adding-and-removing-resources)
@@ -14448,11 +14448,11 @@ the logger dropped <code>set_rate</code> on its way to line 2, the checker said 
 is a wire break, which needs a new line.</p>
 <h2 id="moving-a-resource-across-a-line-break">Moving a resource across a line break<a class="headerlink" href="#moving-a-resource-across-a-line-break" title="Permanent link">&para;</a></h2>
 <p>Across a line break the bytes are incompatible anyway, so position means nothing there. The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a>
-matches resources by their path instead, the trait and the name: <code>Thermo::read_once</code> on line 2 is
+matches <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> by their path instead: the trait and the name. <code>Thermo::read_once</code> on line 2 is
 <code>Thermo::read_once</code> on line 3, wherever it sits in the trait. A resource replaced in place reads as one removed and
 one added, not as a rename with other arguments.</p>
-<p>A resource that moved to another place on the new line carries <code>#[moved_from]</code>, naming a revision of the old line and
-the place the resource had there. Line 3 of the temperature logger renamed <code>gain</code> to <code>amp_gain</code> in the same trait:</p>
+<p>A resource that moved to another place on the new line carries <code>#[moved_from]</code>. The attribute names a revision of the old
+line and the place the resource had there. Line 3 of the temperature logger renamed <code>gain</code> to <code>amp_gain</code> in the same trait:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[effect(edit)]</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Thermo</span><span class="w"> </span><span class="p">{</span>
@@ -14489,78 +14489,78 @@ the place the resource had there. Line 3 of the temperature logger renamed <code
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">check_sensor</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">SelfTestError</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The checker verifies that the moved resource is exactly the same: the same Rust signature, the same types and the
-same bounds, so that it works with the old one both ways. It then reports one move instead of a removal and an
+<p>The checker verifies that the moved resource is exactly the same: the same Rust signature, types and
+<a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a>. So it works with the old one both ways. It then reports one move instead of a removal and an
 addition. A move still breaks Rust code that uses the old path, so the crate takes a breaking bump, as for any line
 break.</p>
 <p><code>uptime</code> moved too, but it changed on the way, from whole seconds in a <code>u32</code> to milliseconds in a <code>u64</code>. A resource
 that changed is a new resource, so it carries no <code>#[moved_from]</code>, and the old one counts as removed. The checker
-never takes a resource of the same name at another place for the same one by itself: <code>on()</code> of a LED and <code>on()</code> of a
+never decides by itself that a resource of the same name at another place is the same one. <code>on()</code> of a LED and <code>on()</code> of a
 motor share a name and nothing else. It lists such pairs as proposals, and it never adds the attribute for you.</p>
 <p>The attribute has a few more rules:</p>
 <ul>
 <li>A resource that moved over several breaks keeps one attribute per earlier line, such as
   <code>#[moved_from(w2.1, Thermo::self_test)]</code> and <code>#[moved_from(w1.0, Thermo::check)]</code>.</li>
-<li>An attribute that doesn't hold fails the check: a place the old line doesn't have, a revision newer than that
-  line's latest snapshot, or a resource that is still there on the new line.</li>
-<li>A renamed resource keeps its <strong>identity name</strong>, the name on the oldest line of its chain, in the API model.
-  Recorders use it, so a renamed resource's recorded tracks keep their ids.</li>
+<li>An attribute that doesn't hold fails the check. It may name a place the old line doesn't have, or a revision
+  newer than that line's latest <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>. It may also name a resource that is still there on the new line.</li>
+<li>A renamed resource keeps its <strong><a aria-describedby="vz-card-term-identity-name-7c375a" class="vz-ref vz-term" data-vz-card="vz-card-term-identity-name-7c375a" href="/glossary/#term-identity-name">identity name</a></strong>, the name on the oldest line of its chain, in the <a aria-describedby="vz-card-term-api-model-4f6eb3" class="vz-ref vz-term" data-vz-card="vz-card-term-api-model-4f6eb3" href="/glossary/#term-api-model">API model</a>.
+  <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">Recorders</a> use it, so a renamed resource's recorded <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">tracks</a> keep their ids.</li>
 </ul>
 <h2 id="arguments">Arguments<a class="headerlink" href="#arguments" title="Permanent link">&para;</a></h2>
-<p>The arguments of a method or stream function travel as the fields of an unsized struct, so they follow the rules for
+<p>The arguments of a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> or <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> function travel as the fields of an unsized struct, so they follow the rules for
 <a href="../rules/#unsized-types">unsized types</a>:</p>
 <ul>
 <li><strong>A trailing argument with a default</strong> keeps the wire. A device of the older version skips it, and a device of the
-  newer version reads the default when an older client leaves it out. <code>Option&lt;T&gt;</code>, <code>Vec&lt;T&gt;</code> and <code>String</code> arguments
+  newer version reads the default when an older <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> leaves it out. <code>Option&lt;T&gt;</code>, <code>Vec&lt;T&gt;</code> and <code>String</code> arguments
   have their natural default; any other type needs <code>#[default = expr]</code>.</li>
 <li><strong>An argument without a default</strong>, or one inserted before others, breaks the wire: a newer device can't read a call
   from an older client.</li>
 <li><strong>Promoting arguments into a <code>#[flatten]</code> struct</strong> keeps every byte. The struct then grows by its own rules.</li>
 <li><strong>Renaming an argument</strong> keeps the wire, but Python and <code>ww</code> scripts that pass it by name change with it.</li>
 </ul>
-<p>Each of these changes still gives the handler and the client call other parameters, which breaks the API crate's
+<p>Each of these changes still gives the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> and the client call other parameters, which breaks the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>'s
 Rust code. The checker reports it as <code>breaking (Rust only, the wire is compatible)</code>, and the crate takes a breaking
 bump, while the wire takes a new revision at most. Devices and hosts of both versions keep talking, since link setup
-decides on the wire line, not on the crate version.</p>
+decides on the <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a>, not on the <a aria-describedby="vz-card-term-crate-version-21cac2" class="vz-ref vz-term" data-vz-card="vz-card-term-crate-version-21cac2" href="/glossary/#term-crate-version">crate version</a>.</p>
 <h2 id="streams-and-properties">Streams and properties<a class="headerlink" href="#streams-and-properties" title="Permanent link">&para;</a></h2>
-<p>How a stream delivers its items is part of the API. Turning a plain stream into a <code>#[counted]</code> or <code>#[reliable]</code> one,
-or the other way round, changes its events, so it breaks the API crate. The same holds for giving a stream arguments
-or a result, and for batching or un-batching it, which changes its item type on the wire. The batch size belongs to
-the device and is not part of the API, so changing it breaks nothing.</p>
-<p>Making a property <code>+batched</code>, or taking that away, changes the slot that observing it fills, which also breaks the
+<p>How a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> delivers its items is part of the API. Turning a plain stream into a <code>#[counted]</code> or <code>#[reliable]</code>
+one, or the other way round, changes its <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a>, so it breaks the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>. The same holds for giving a stream arguments
+or a result, and for batching or un-batching it, which changes its item type on the wire. The size of a <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> belongs
+to the device and is not part of the API, so changing it breaks nothing.</p>
+<p>Making a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> <code>+batched</code>, or taking that away, changes the slot that <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a> it fills, which also breaks the
 API crate. <a href="../../advanced/lossless/">Streams that lose nothing</a> and <a href="../../advanced/batched_streams/">Batching streams</a> describe these
 kinds.</p>
 <h2 id="keyed-arrays">Keyed arrays<a class="headerlink" href="#keyed-arrays" title="Permanent link">&para;</a></h2>
-<p>A <code>keyed!</code> companion of an <a href="../../api/keyed_arrays/">array</a> is a resource of its own. Adding it at the end is a new revision, and removing it is
-a break. Its key type travels both ways, so the key changes only as a type read by both versions may change. Across a
-line break the companion follows the array it keys, also through the array's <code>#[moved_from]</code>.</p>
+<p>A <code>keyed!</code> companion of an <a href="../../api/keyed_arrays/">array</a> is a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> of its own. Adding it at the end is a new revision, and removing it is
+a break. Its <a aria-describedby="vz-card-term-key-a70504" class="vz-ref vz-term" data-vz-card="vz-card-term-key-a70504" href="/glossary/#term-key">key</a> type travels both ways, so the key changes only as a type read by both versions may change. Across a
+line break the companion follows the <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> it keys, also through the array's <code>#[moved_from]</code>.</p>
 <h2 id="optional-items">Optional items<a class="headerlink" href="#optional-items" title="Permanent link">&para;</a></h2>
-<p><a href="../../api/optional_items/"><code>#[optional]</code></a> on a resource is not on the wire: a device that leaves the resource out answers <code>Unimplemented</code>, which
-a client has to handle for any call. Servers name optional items in <code>omit = [..]</code>, though, so the checker treats the
-marker by what it does to their Rust code:</p>
+<p><a href="../../api/optional_items/"><code>#[optional]</code></a> on a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> is not on the wire: a device that leaves the resource out answers <code>Unimplemented</code>, which
+a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> has to handle for any call. <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">Servers</a> name optional items in <code>omit = [..]</code>, though, so the
+checker treats the attribute by what it does to their Rust code:</p>
 <ul>
 <li>Making a resource optional, or putting an optional one into a group, is compatible.</li>
-<li>Making an optional resource required again, or moving it to another group, breaks the API crate. A server that
+<li>Making an optional resource required again, or moving it to another group, breaks the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>. A server that
   leaves it out no longer compiles.</li>
 </ul>
 <h2 id="attributes-that-only-describe">Attributes that only describe<a class="headerlink" href="#attributes-that-only-describe" title="Permanent link">&para;</a></h2>
-<p><a href="../../api/claims/"><code>#[claim(..)]</code>, <code>#[shares(..)]</code> and <code>#[label(..)]</code></a> are not on the wire, and a server doesn't use them. Adding,
-changing or removing one is compatible; only the introspection data and the API hash change. Removing a <code>#[claim]</code>
-does change what the hub lets a program do, so say so in the changelog.</p>
-<p><code>#[track(..)]</code> is not on the wire either, but it is the identity of a stream's tracks on a tape. Adding a name to its
-<code>dims(..)</code> is compatible. Another layout, adding or removing <code>flags</code>, or dropping a dimension breaks the API crate:
-recorders of the two versions would write different tracks.</p>
+<p><a href="../../api/claims/"><code>#[claim(..)]</code>, <code>#[shares(..)]</code> and <code>#[label(..)]</code></a> are not on the wire, and a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> doesn't use them. Adding,
+changing or removing one is compatible; only the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data and the API hash change. Removing a <code>#[claim]</code>
+does change what the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> lets a program do, so say so in the changelog.</p>
+<p><code>#[track(..)]</code> is not on the wire either, but it is the identity of a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>'s <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">tracks</a> on a tape. Adding a name to its
+<code>dims(..)</code> is compatible. Another layout, adding or removing <code>flags</code>, or dropping an entry of <code>dims(..)</code> breaks the
+<a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>: <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorders</a> of the two versions would write different tracks.</p>
 <h2 id="choices-of-one-firmware-image">Choices of one firmware image<a class="headerlink" href="#choices-of-one-firmware-image" title="Permanent link">&para;</a></h2>
-<p>Some choices belong to a firmware image and not to its API, such as building without observed samples. Two images of
-one API have the same snapshot and API hash, so these choices travel in <code>ImageFacts</code>, a field of the device's link
+<p>Some choices belong to a <a aria-describedby="vz-card-term-firmware-image-258cec" class="vz-ref vz-term" data-vz-card="vz-card-term-firmware-image-258cec" href="/glossary/#term-firmware-image">firmware image</a> and not to its API, such as building without <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> samples. Two
+images of one API have the same <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> and API hash. So these choices travel in <code>ImageFacts</code>, a field of the device's link
 information outside the hash. A new choice is a field appended to <code>ImageFacts</code> with a default, its zero value the
-ordinary case. A choice that changes what a client may rely on is not a fact of the image: it belongs in the API.</p>
+ordinary case. A choice that changes what a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> may rely on is not a fact of the image: it belongs in the API.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../rules_settings/">Rules for stored settings</a> covers values that outlive the firmware that wrote them.</li>
 <li><a href="../checker_tool/">The checker</a> applies these rules and reads its findings with you.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-crate-version-21cac2" role="tooltip"><strong>crate version</strong>: Cargo's version of an API crate, which follows SemVer for the Rust code built against it; link setup never decides on it.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-key-a70504" role="tooltip"><strong>key</strong>: A value that identifies an element of a keyed array whatever index the device gave it, such as a flow's protocol and endpoints.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-firmware-image-258cec" role="tooltip"><strong>firmware image</strong>: The bytes of one version of a program, as they are stored in flash and run.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-identity-name-7c375a" role="tooltip"><strong>identity name</strong>: The name a renamed resource had on the oldest wire line of its <code>#[moved_from]</code> chain, kept in the API model so recorded tracks keep their ids.</div><div class="vz-card vz-card-term" id="vz-card-term-api-model-4f6eb3" role="tooltip"><strong>API model</strong>: The encoding of requests and events that every generated server and client speaks, defined by <code>ww_client_server</code>; its version travels in <code>DeviceInfo</code>, and a new major version of it breaks every API.</div></div>
 
 
 
@@ -14653,7 +14653,7 @@ ordinary case. A choice that changes what a client may rely on is not a fact of 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

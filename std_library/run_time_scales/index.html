@@ -6994,7 +6994,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12446,7 +12446,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14364,7 +14364,7 @@
 
 
 <h1 id="run-time-scales">Run-time scales<a class="headerlink" href="#run-time-scales" title="Permanent link">&para;</a></h1>
-<p>A <code>Fixed</code>'s scale is a type. Some scales are known only once the device runs, yet are exact: a video stream's time base (H.264's <code>num_units_in_tick ÷ time_scale</code>, an MP4 timescale), a JPEG quantization step, an HRD rate of 2^(6 + bit_rate_scale) bit/s.</p>
+<p>A <code>Fixed</code>'s scale is a type. Some scales are known only once the device runs, yet are exact. One is a video <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>'s time base: H.264's <code>num_units_in_tick ÷ time_scale</code>, or an <abbr title="MPEG-4 Part 14 container format">MP4</abbr> timescale. Others are a <abbr title="Joint Photographic Experts Group image format">JPEG</abbr> quantization <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">step</a> and an <abbr title="Hypothetical Reference Decoder, the buffer model of a video codec">HRD</abbr> rate of 2^(6 + bit_rate_scale) bit/s.</p>
 <p><code>ww_si::Scaled&lt;U, T&gt;</code> is a number <code>T</code> at such a scale, with the unit <code>U</code> still in the type. <code>Ticks&lt;T&gt;</code> is <code>Scaled&lt;Second, T&gt;</code>.</p>
 <h2 id="a-tracks-time-base">A track's time base<a class="headerlink" href="#a-tracks-time-base" title="Permanent link">&para;</a></h2>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// an MP4 track&#39;s timescale of 15360, read from the file</span>
@@ -14407,9 +14407,10 @@
 <p>A <code>RunScale</code> is <code>num</code> and <code>den</code> as <code>u32</code> and <code>pow2</code> as <code>i8</code>, in <code>final_structure</code>: 9 bytes. A form that isn't the canonical one doesn't decode, so a value has one encoding.</p>
 <p>A <code>Scaled</code> is its number, then its <code>RunScale</code>. The <code>Ticks&lt;u64&gt;</code> above is 17 bytes, as the <code>stdlib.si.ticks</code> case of the <a href="../../serdes/conformance/">conformance corpus</a> holds.</p>
 <h2 id="in-the-model-and-in-tools">In the model and in tools<a class="headerlink" href="#in-the-model-and-in-tools" title="Permanent link">&para;</a></h2>
-<p>In the API model both are the derived structs, and the unit of a <code>Scaled</code> is its first type argument. <code>ww</code>, Python and the dynamic client read and write a <code>Scaled</code> as the struct <code>{ value, scale: { num, den, pow2 } }</code> for now.</p>
-<p>They don't run the canonical-form check, which is Rust code the model can't carry. A non-canonical scale they send is refused by the device.</p>
-<p>A scale that lives in another field or register is a different case: a SunSpec <code>*_SF</code>, a BLE format descriptor's exponent. The standard library's tracker has it as STD-77.</p>
+<p>In the API model both are the derived structs, and the unit of a <code>Scaled</code> is its first type argument. <code>ww</code>, Python and the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> read and write a <code>Scaled</code> as the struct <code>{ value, scale: { num, den, pow2 } }</code> for now.</p>
+<p>They don't run the canonical-form check, which is Rust code the model can't carry. The device refuses a non-canonical scale they send.</p>
+<p>A scale that lives in another field or register is a different case: a SunSpec <code>*_SF</code>, a <abbr title="Bluetooth Low Energy">BLE</abbr> format descriptor's exponent. The <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>'s tracker has it as STD-77.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div></div>
 
 
 
@@ -14502,7 +14503,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -7085,7 +7085,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12446,7 +12446,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14376,7 +14376,7 @@
 </thead>
 <tbody>
 <tr>
-<td>SI prefixes</td>
+<td><abbr title="International System of Units">SI</abbr> prefixes</td>
 <td><code>Quecto</code> to <code>Quetta</code></td>
 <td>10⁻³⁰..10³⁰</td>
 </tr>
@@ -14402,7 +14402,7 @@
 </tr>
 </tbody>
 </table>
-<p>The last three have one small parameter each. So a quantity holds the values of the <code>Fixed</code> scales firmware uses most, exactly. A family never holds a named prefix's scale: <code>Pow10(-3)</code> is refused, since it is <code>Milli</code>. Equal scales are therefore equal prefixes. Other exact scales, such as π/2¹⁵ or &#8533;, are no <code>Prefix</code>: such a value is an <a href="../runtime_units/"><code>AnyQuantity</code></a>.</p>
+<p>The last three have one small parameter each. So a quantity holds the values of the <code>Fixed</code> scales firmware uses most, exactly. A family never holds a named prefix's scale: <code>Pow10(-3)</code> is refused, since it is <code>Milli</code>. Equal scales are therefore equal <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefixes</a>. Other exact scales, such as π/2¹⁵ or &#8533;, are no <code>Prefix</code>: such a value is an <a href="../runtime_units/"><code>AnyQuantity</code></a>.</p>
 <h2 id="on-the-wire">On the wire<a class="headerlink" href="#on-the-wire" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -14452,7 +14452,7 @@
 </tr>
 </tbody>
 </table>
-<p>The most used prefixes (<code>Unit</code>, <code>Milli</code>, <code>Micro</code>, <code>Nano</code>, <code>Pico</code>, <code>Kilo</code>, <code>Mega</code>, <code>Giga</code>) take one nibble. The other named ones take a byte. The three families take one more byte for their parameter, so a scale takes two bytes at most. In memory a <code>Prefix</code> is four bytes, on a host and on Cortex-M0, <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> and M33 alike, and a <code>Volt</code> twelve.</p>
+<p>The most used <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefixes</a> (<code>Unit</code>, <code>Milli</code>, <code>Micro</code>, <code>Nano</code>, <code>Pico</code>, <code>Kilo</code>, <code>Mega</code>, <code>Giga</code>) take one nibble. The other named ones take a byte. The three families take one more byte for their parameter, so a scale takes two bytes at most. In memory a <code>Prefix</code> is four bytes, on a host and on Cortex-M0, <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> and M33 alike, and a <code>Volt</code> twelve.</p>
 <h2 id="reading-a-prefix">Reading a prefix<a class="headerlink" href="#reading-a-prefix" title="Permanent link">&para;</a></h2>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nc">Prefix</span><span class="p">::</span><span class="nc">Milli</span><span class="p">.</span><span class="nf">pow10</span><span class="p">(),</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="o">-</span><span class="mi">3</span><span class="p">));</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nf">pow10</span><span class="p">(</span><span class="o">-</span><span class="mi">4</span><span class="p">).</span><span class="nf">pow10</span><span class="p">(),</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="o">-</span><span class="mi">4</span><span class="p">));</span>
@@ -14464,9 +14464,10 @@
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="c1">// a scale from a newer version has none</span>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nc">Prefix</span><span class="p">::</span><span class="nc">Unknown</span><span class="p">(</span><span class="mi">1000</span><span class="p">).</span><span class="nf">magnitude</span><span class="p">(),</span><span class="w"> </span><span class="nb">None</span><span class="p">);</span>
 </span></code></pre></div>
-<p><code>pow10()</code> is the power of ten. <code>magnitude()</code> is the exact scale, and <code>from_magnitude</code> finds the prefix of an exact scale. <code>symbol()</code> is the symbol of a named prefix (<code>m</code>, <code>µ</code>, <code>k</code>, <code>Ki</code>). Arithmetic across two decimal prefixes stays on powers of ten. Only a binary prefix or a family goes through a <code>Magnitude</code>.</p>
+<p><code>pow10()</code> is the power of ten. <code>magnitude()</code> is the exact scale, and <code>from_magnitude</code> finds the prefix of an exact scale. <code>symbol()</code> is the symbol of a named <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> (<code>m</code>, <code>µ</code>, <code>k</code>, <code>Ki</code>). Arithmetic across two decimal prefixes stays on powers of ten. Only a binary prefix or a family goes through a <code>Magnitude</code>.</p>
 <h2 id="kinds-from-a-newer-version">Kinds from a newer version<a class="headerlink" href="#kinds-from-a-newer-version" title="Permanent link">&para;</a></h2>
-<p>A newer version may add kinds of scale. Each one is a tag only, with its numbers packed into the tag. An older reader gets it as <code>Prefix::Unknown(tag)</code>, a catch-all variant for future <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>. It skips the value and reads the rest of the message. Nothing converts, adds or compares such a value except with one of the same scale, and <code>{}</code> shows <code>·&lt;scale N&gt;</code>. See <a href="../../serdes/derive_reference/#no_future_version-future_version-name-enums-only">the derive reference</a>.</p>
+<p>A newer version may add kinds of scale. Each one is a tag only, with its numbers packed into the tag. An older reader gets it as <code>Prefix::Unknown(tag)</code>, a catch-all variant for future <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminants</a>. It skips the value and reads the rest of the message.</p>
+<p>Nothing converts, adds or compares such a value except with one of the same scale, and <code>{}</code> shows <code>·&lt;scale N&gt;</code>. See <a href="../../serdes/derive_reference/#no_future_version-future_version-name-enums-only">the derive reference</a>.</p>
 <div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div></div>
 
 
@@ -14560,7 +14561,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -7153,7 +7153,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12502,7 +12502,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14418,7 +14418,7 @@ chapter, and ShrinkWrap encodes the bytes at every step.</figcaption>
 </figure>
 
 <h2 id="your-data-on-the-wire">Your data on the wire<a class="headerlink" href="#your-data-on-the-wire" title="Permanent link">&para;</a></h2>
-<p><a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> is the wire format: it turns your structs and enums into bytes and back. A <code>bool</code> takes one bit,
+<p><a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> is the <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a>: it turns your structs and enums into bytes and back. A <code>bool</code> takes one bit,
 small numbers take a nibble, and the format stores no field names. It reads in place, without copying and without an
 allocator, so a firmware can read a message straight out of its receive buffer. The format also works on its own,
 for a radio packet or a record in a log file.</p>
@@ -14484,7 +14484,7 @@ values one way, one after another.</figcaption>
 <ul>
 <li>A <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> is a call with arguments and a return value: <code>fn set_led(on: bool) -&gt; bool</code>.</li>
 <li>A <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> is a value a host reads, writes or both, such as a mode or a gain.</li>
-<li>A stream sends values from the device to the host, such as readings. A sink sends them the other way.</li>
+<li>A <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> sends values from the device to the host, such as readings. A <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> sends them the other way.</li>
 <li>A nested trait groups items, and an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of them serves several channels of the same kind.</li>
 </ul>
 <p>The chapters that teach them:</p>
@@ -14494,20 +14494,20 @@ values one way, one after another.</figcaption>
 <li><a href="../../basic/streams/">Streams and sinks</a> and <a href="../../basic/channels/">Channels</a> for the rest.</li>
 </ul>
 <h2 id="numbers-with-their-units">Numbers with their units<a class="headerlink" href="#numbers-with-their-units" title="Permanent link">&para;</a></h2>
-<p>A number in an API carries its unit, its step and its limits in its type. A temperature in hundredths of a kelvin,
+<p>A number in an API carries its unit, its <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">step</a> and its limits in its type. A temperature in hundredths of a kelvin,
 stored in an <code>i16</code>, is <code>Fixed&lt;Kelvin, Centi, i16&gt;</code>. On the wire it is the same two bytes as a bare <code>i16</code>, so the type
-costs nothing. Clients, the command line tool and Python then know what the number means, and they refuse a value
+costs nothing. <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">Clients</a>, the command line tool and Python then know what the number means, and they refuse a value
 outside its <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> before they send it.</p>
 <ul>
 <li><a href="../../basic/units/">Numbers that know their unit</a> introduces these types.</li>
-<li><a href="../../basic/temperatures/">Temperatures and timestamps</a> adds points on a scale and readings with their time.</li>
+<li><a href="../../basic/temperatures/">Temperatures and timestamps</a> adds <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">points</a> on a scale and readings with their time.</li>
 </ul>
 <h2 id="server-and-client-from-one-source">Server and client from one source<a class="headerlink" href="#server-and-client-from-one-source" title="Permanent link">&para;</a></h2>
-<p><code>ww_codegen!</code> generates the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> for the firmware and the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> for the host from the API trait. The
-server works without an allocator and without an operating system. The generated code never touches the transport,
+<p><code>ww_codegen!</code> generates the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> for the firmware and the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> for the host from the <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API trait</a>. The
+server works without an allocator and without an operating system. The generated code never touches the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a>,
 so the same device code runs in a simulation on your PC and on a board. The host's client can be called with
 <code>async</code>, blocking or promise-style calls.</p>
-<p>Errors are part of the API. A method returns its own error enum or one of the common errors every API shares, and
+<p>Errors are part of the API. A <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> returns its own error enum or one of the <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> every API shares, and
 the host handles both with one <code>?</code>.</p>
 <ul>
 <li><a href="../../basic/first_device/">A device on your PC</a> builds both ends.</li>
@@ -14515,13 +14515,13 @@ the host handles both with one <code>?</code>.</p>
 <li><a href="../../api/errors/">Errors</a> covers what a call can return.</li>
 </ul>
 <h2 id="getting-connected">Getting connected<a class="headerlink" href="#getting-connected" title="Permanent link">&para;</a></h2>
-<p>A transport carries the bytes between host and device, and transports come in two kinds. A packet transport
-delivers whole packets with their boundaries: USB, UDP and WebSocket are of this kind. A byte stream delivers bytes
-without boundaries, so WireWeaver marks where each message starts and ends. <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, the debug probe's channel, is a
-byte stream, and so are a TCP connection and the input and output of a command. A <abbr title="universal asynchronous receiver-transmitter">UART</abbr> is a byte stream that loses
+<p>A transport carries the bytes between host and device, and <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transports</a> come in two kinds. A packet transport
+delivers whole packets with their boundaries: USB, UDP and WebSocket are of this kind. A byte <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> delivers bytes
+without boundaries, so WireWeaver marks where each message starts and ends. <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, the <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>'s channel, is a
+byte stream, and so are a TCP <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> and the input and output of a command. A <abbr title="universal asynchronous receiver-transmitter">UART</abbr> is a byte stream that loses
 bytes, and WireWeaver does not support it yet.</p>
-<p>A client and a server on the same computer need no device between them. The in-process transport connects them
-inside one program, and a local socket connects two programs, as the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> does.</p>
+<p>A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> and a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on the same computer need no device between them. The in-process transport connects them
+inside one program, and a <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a> connects two programs, as the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> does.</p>
 <p>Two layers sit between the API and every transport. The <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a> packs small messages into one packet and splits
 large ones across several. The <a aria-describedby="vz-card-term-link-layer-7204d7" class="vz-ref vz-term" data-vz-card="vz-card-term-link-layer-7204d7" href="/glossary/#term-link-layer">link layer</a> checks that the two ends speak compatible versions of the API before
 the first call.</p>
@@ -14532,17 +14532,17 @@ the first call.</p>
 </ul>
 <h2 id="tools-that-need-no-generated-code">Tools that need no generated code<a class="headerlink" href="#tools-that-need-no-generated-code" title="Permanent link">&para;</a></h2>
 <p>A device carries a description of its own API, and <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> lets a tool read it. The <code>ww</code> command line tool
-lists the devices it finds, prints a device's API tree, calls methods, reads, writes and observes properties, and
-updates firmware. The Python package builds an object for the device at run time, so a script calls
-<code>dev.set_led(True)</code> on any firmware without a build step. Both check units and bounds as the Rust client does.</p>
+lists the devices it finds, prints a device's API tree, calls <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, reads, writes and <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>, and
+updates firmware. The Python module builds an object for the device at run time, so a script calls
+<code>dev.set_led(True)</code> on any firmware without a build step. Both check units and <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> as the Rust <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> does.</p>
 <ul>
 <li><a href="../../basic/command_line/">From the command line</a> introduces <code>ww</code>.</li>
-<li><a href="../../basic/python/">From Python</a> introduces the Python package.</li>
-<li><a href="../../python/">Python in full</a> covers streams, observing and log files from a script.</li>
+<li><a href="../../basic/python/">From Python</a> introduces the Python module.</li>
+<li><a href="../../python/">Python in full</a> covers <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>, observing and log files from a script.</li>
 </ul>
 <h2 id="the-standard-library">The standard library<a class="headerlink" href="#the-standard-library" title="Permanent link">&para;</a></h2>
 <p>Most devices need the same things: pins, serial ports, buses, firmware information, a log, a firmware update. The
-standard library has ready-made API traits for them, such as <code>ww_gpio</code>, <code>ww_uart</code>, <code>ww_can_bus</code>, <code>ww_i2c</code> and
+<a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> has ready-made <a aria-describedby="vz-card-term-api-trait-fef0df" class="vz-ref vz-term" data-vz-card="vz-card-term-api-trait-fef0df" href="/glossary/#term-api-trait">API traits</a> for them, such as <code>ww_gpio</code>, <code>ww_uart</code>, <code>ww_can_bus</code>, <code>ww_i2c</code> and
 <code>ww_dfu</code>. A device builds its API from these traits and its own items. Every tool that knows a standard trait then
 works with every device that serves it.</p>
 <ul>
@@ -14552,19 +14552,19 @@ works with every device that serves it.</p>
 </ul>
 <h2 id="changing-an-api-without-breaking-it">Changing an API without breaking it<a class="headerlink" href="#changing-an-api-without-breaking-it" title="Permanent link">&para;</a></h2>
 <p>Firmware and host programs are updated at different times, so an old host meets new firmware and the other way
-round. WireWeaver lets an API grow in a way that keeps both working: new methods, properties and fields come with a
+round. WireWeaver lets an API grow in a way that keeps both working. New <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> and fields come with a
 version mark, and both ends compare versions when they connect. The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> compares two versions of an
 API and says whether the change breaks anything, so you learn it before a device ships.</p>
 <ul>
 <li><a href="../../basic/changing_your_api/">Changing your API</a> adds a method to the first device and runs the checker on it.</li>
 <li><a href="../../evolution/versions/">Evolution in depth</a> covers versions, the rules for each kind of change, and hosts that
-  talk to several generations of a device.</li>
+  talk to several <a aria-describedby="vz-card-term-generation-980fcb" class="vz-ref vz-term" data-vz-card="vz-card-term-generation-980fcb" href="/glossary/#term-generation">generations</a> of a device.</li>
 </ul>
 <h2 id="watching-a-running-device">Watching a running device<a class="headerlink" href="#watching-a-running-device" title="Permanent link">&para;</a></h2>
-<p>A host can <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> a property instead of reading it again and again: the device sends each new value as it
-changes. A motor controller with dozens of variables at several rates can be watched live this way, within a
-budget of bytes per second that the device grants. Streams can send values in batches, keep running totals, and
-compress series of samples. Counted streams tell the host when an item was lost.</p>
+<p>A host can <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> instead of reading it again and again: the device sends each new value as it
+changes. A motor controller with dozens of variables at several rates can be watched live this way. The device
+grants the host a budget of bytes per second for it. <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">Streams</a> can send values in <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batches</a>, keep <a aria-describedby="vz-card-term-running-totals-ff2836" class="vz-ref vz-term" data-vz-card="vz-card-term-running-totals-ff2836" href="/glossary/#term-running-totals">running totals</a>, and
+compress series of samples. <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">Counted streams</a> tell the host when an item was lost.</p>
 <ul>
 <li><a href="../../basic/observing/">Watching a value</a> is the Basic chapter.</li>
 <li><a href="../../advanced/observe_levels/">Observing in depth</a>, <a href="../../advanced/batched_streams/">batching</a> and the
@@ -14573,30 +14573,31 @@ compress series of samples. Counted streams tell the host when an item was lost.
 <h2 id="beyond-one-device-and-one-host">Beyond one device and one host<a class="headerlink" href="#beyond-one-device-and-one-host" title="Permanent link">&para;</a></h2>
 <p>The same API can be served by more than a device:</p>
 <ul>
-<li>A program can use the API as a plain Rust trait in the same process, and switch to a remote device without changing
-  its calls (<a href="../../advanced/in_process/">local trait</a>).</li>
-<li>A server can have many clients at once, on a device as well as on a computer. A program on a PC serves its API to
-  many clients (<a href="../../advanced/pc_service/">A service on the PC</a>), and a firmware serves several hosts over UDP
+<li>A program can use the API as a plain Rust trait in the same process (<a href="../../advanced/in_process/">local trait</a>). It
+  can switch to a remote device later without changing its calls.</li>
+<li>A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> can have many <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> at once, on a device as well as on a computer. A program on a PC serves its API to
+  many clients (<a href="../../advanced/pc_service/">A service on the PC</a>). A firmware serves several hosts over UDP
   (<a href="../../transport/udp/#several-hosts-on-one-port">several hosts on one port</a>). Several hosts on a WebSocket device
   and nodes on a <abbr title="Controller Area Network">CAN</abbr> bus are planned (<code>SRV-88</code> and <code>TR-6</code> in <a href="https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md"><code>FEATURES.md</code></a>).</li>
-<li>A slot in an API can hold an API known only at run time, such as an extension served by another process or a
-  WebAssembly module loaded onto the device (<a href="../../advanced/mounts/">mounts</a>, <a href="../../advanced/modules/">wasm modules</a>).</li>
+<li>A slot in an API can hold an API known only at run time (<a href="../../advanced/mounts/">mounts</a>,
+  <a href="../../advanced/modules/">wasm modules</a>). Such an API can be an extension served by another process, or a
+  WebAssembly module loaded onto the device.</li>
 <li>The per-user <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> holds the devices of a computer and shares each of them between several programs
   (<a href="../../advanced/hub_sharing/">local sockets and the hub</a>).</li>
 </ul>
 <h2 id="what-it-costs-on-a-microcontroller">What it costs on a microcontroller<a class="headerlink" href="#what-it-costs-on-a-microcontroller" title="Permanent link">&para;</a></h2>
 <p>Firmware lives with small flash, little RAM and interrupts that must stay short. WireWeaver measures what its code
-costs there: the flash of a server and of each feature, the stack of the hot paths, and the instructions of the
-encoders. The measurements are part of the repository and run again when the code changes.</p>
+costs there. It measures the flash of a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> and of each feature, the stack of the hot paths, and the
+instructions of the encoders. The measurements are part of the repository and run again when the code changes.</p>
 <ul>
 <li><a href="../../articles/flash_budget/">What a server costs in flash</a> gives the flash of a server, feature by feature.</li>
-<li><a href="../../serdes/code_size/">Code size on small CPUs</a> explains where the bytes of the wire format go.</li>
+<li><a href="../../serdes/code_size/">Code size on small CPUs</a> explains where the bytes of the <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> go.</li>
 </ul>
 <h2 id="what-is-done-and-what-is-planned">What is done and what is planned<a class="headerlink" href="#what-is-done-and-what-is-planned" title="Permanent link">&para;</a></h2>
 <p>Each area has more items than this chapter names, and some are planned rather than done. The feature trackers of
 WireWeaver and of the repositories it uses list every item with its status, and the Reference links them.
-<a href="../reading/">How to read this book</a> explains how the parts of this book build on each other.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-link-layer-7204d7" role="tooltip"><strong>link layer</strong>: The layer (<code>ww_link</code>) above the framer that opens a session with a device, checks versions and gives each message a kind; the framer below it packs the messages into packets.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div></div>
+The next chapter, <a href="../first_look/">A first look</a>, runs a small device on your PC and calls it.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-link-layer-7204d7" role="tooltip"><strong>link layer</strong>: The layer (<code>ww_link</code>) above the framer that opens a session with a device, checks versions and gives each message a kind; the framer below it packs the messages into packets.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-running-totals-ff2836" role="tooltip"><strong>running totals</strong>: Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-point-7a3a56" role="tooltip"><strong>point</strong>: A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div></div>
 
 
 
@@ -14689,7 +14690,7 @@ WireWeaver and of the repositories it uses list every item with its status, and 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

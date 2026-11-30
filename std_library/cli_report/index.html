@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12328,7 +12328,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14178,13 +14178,13 @@
 
 
 <h1 id="ww-report"><code>ww report</code><a class="headerlink" href="#ww-report" title="Permanent link">&para;</a></h1>
-<p><code>ww report</code> writes one text that a tester sends with a bug report: what <a href="../../reference/cli/info/"><code>ww info</code></a> shows,
-plus the counters, the stored <code>defmt</code> log of the device, and the call chain of the last reset as <code>file:line</code> frames
-(<a href="../device_contract/#crash-call-chain">crash call chain</a>), decoded with the <abbr title="Executable and Linkable Format">ELF</abbr> file.</p>
-<p>The <abbr title="Executable and Linkable Format">ELF</abbr> file is found by the build id that the device reports (<a href="../device_contract/#where-ww-looks-for-the-elf">where <code>ww</code> looks</a>).
-A part whose <abbr title="Executable and Linkable Format">ELF</abbr> file is not found says so and names the places that were searched, and the rest is still there. <code>--elf</code>
-names the file to use for everything, and is refused when its build id differs from the one of the device, unless you
-add <code>--force</code>. Reading the log does not empty the store of the device.</p>
+<p><code>ww report</code> writes one text that a tester sends with a bug report. It holds what <a href="../../reference/cli/info/"><code>ww info</code></a>
+shows, plus the counters and the stored <code>defmt</code> log of the device. It ends with the call chain of the last reset as
+<code>file:line</code> entries (<a href="../device_contract/#crash-call-chain">crash call chain</a>), decoded with the <abbr title="Executable and Linkable Format">ELF</abbr> file.</p>
+<p><code>ww report</code> finds the <abbr title="Executable and Linkable Format">ELF</abbr> file by the <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> that the device reports
+(<a href="../device_contract/#where-ww-looks-for-the-elf">where <code>ww</code> looks</a>). A part whose <abbr title="Executable and Linkable Format">ELF</abbr> file is missing says so and names
+the places that <code>ww</code> searched, and the rest is still there. <code>--elf</code> names the file to use for everything. The command
+refuses that file when its build id differs from the one of the device, unless you add <code>--force</code>. Reading the log does not empty the store of the device.</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ww<span class="w"> </span>report<span class="w"> </span>--serial<span class="w"> </span>4B333720<span class="w"> </span>-o<span class="w"> </span>report.md
 </span></code></pre></div>
 <div class="language-text highlight"><span class="filename">ww report --help</span><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>A bug report of the device in one file: info, counters, the stored log and last reset, decoded with its ELF
@@ -14221,6 +14221,7 @@ add <code>--force</code>. Reading the log does not empty the store of the device
 </span><span id="__span-1-32"><a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a>--config, --no-config
 </span><span id="__span-1-33"><a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-build-id-72618f" role="tooltip"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it.</div></div>
 
 
 
@@ -14313,7 +14314,7 @@ add <code>--force</code>. Reading the log does not empty the store of the device
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

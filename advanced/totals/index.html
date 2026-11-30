@@ -7129,7 +7129,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12490,7 +12490,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14418,13 +14418,13 @@
 <h1 id="running-totals">Running totals<a class="headerlink" href="#running-totals" title="Permanent link">&para;</a></h1>
 <p>A pointer, a scroll wheel or a jog dial sends small changes, many per second. Over TCP, a lost segment holds every
 later change until it is resent, and the pointer stutters. Over UDP, a plain <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> skips a lost write, and its
-change is gone for good: the pointer ends up somewhere else than the hand moved it.</p>
+change is gone for good. The pointer ends up somewhere else than the hand moved it.</p>
 <p>Sending <a aria-describedby="vz-card-term-running-totals-ff2836" class="vz-ref vz-term" data-vz-card="vz-card-term-running-totals-ff2836" href="/glossary/#term-running-totals">running totals</a> fixes both. Each write carries the sum of every change so far, not the change itself. The device
 applies the difference to the last write it applied, so the next write that arrives brings what a lost one had.
 Nothing is resent and nothing waits, and a plain sink carries it. This chapter sends a pointer's moves as running
-totals, with the API in <a aria-describedby="vz-card-file-tests-totals-api-src-lib-rs-4fe3db" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-totals-api-src-lib-rs-4fe3db" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/totals_api/src/lib.rs"><code>tests/totals_api/src/lib.rs</code></a> and the device and host in <a aria-describedby="vz-card-file-tests-totals-src-lib-rs-5028ab" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-totals-src-lib-rs-5028ab" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/totals/src/lib.rs"><code>tests/totals/src/lib.rs</code></a>.</p>
+totals, with the API in <a aria-describedby="vz-card-file-tests-totals-api-src-lib-rs-4fe3db" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-totals-api-src-lib-rs-4fe3db" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/totals_api/src/lib.rs"><code>tests/totals_api/src/lib.rs</code></a> and the device and host in <a aria-describedby="vz-card-file-tests-totals-src-lib-rs-5028ab" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-totals-src-lib-rs-5028ab" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/totals/src/lib.rs"><code>tests/totals/src/lib.rs</code></a>.</p>
 <h2 id="declaring-a-sink-of-totals">Declaring a sink of totals<a class="headerlink" href="#declaring-a-sink-of-totals" title="Permanent link">&para;</a></h2>
-<p>A sink of running totals takes a <code>Totals&lt;T&gt;</code>:</p>
+<p>A <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> of <a aria-describedby="vz-card-term-running-totals-ff2836" class="vz-ref vz-term" data-vz-card="vz-card-term-running-totals-ff2836" href="/glossary/#term-running-totals">running totals</a> takes a <code>Totals&lt;T&gt;</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[effect(edit)]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Pointer</span><span class="w"> </span><span class="p">{</span>
@@ -14435,7 +14435,7 @@ totals, with the API in <a aria-describedby="vz-card-file-tests-totals-api-src-l
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>T</code> must implement <code>Accumulate</code>: adding a change to a total, wrapping at the ends of the type, and the difference of
-two totals. <code>ww_api</code> implements it for the integers, for <code>Fixed</code> over an integer without bounds, and for arrays of
+two totals. <code>ww_api</code> implements it for the integers, for <code>Fixed</code> over an integer without <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a>, and for <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">arrays</a> of
 them. A struct of several totals implements it field by field:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// A pointer move: how far right and down.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[derive_shrink_wrap(</span>
@@ -14477,9 +14477,9 @@ first write of a session therefore only sets where the device's totals start. Fr
 applies the change since the last one.</p>
 <p>A write of another session starts the totals anew, so the device needs no signal when a host connects. A host
 program that restarts, a second program reaching the device through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>, and a reconnect all write a new
-session. Changes made while no link is up, or before a session's first write went out, are not applied: a pointer
-does not jump by what a hand did while the device was away.</p>
-<p>One device serves one sender at a time. Two senders writing the same sink by turns change the session with every
+session. The device doesn't apply changes made while no link is up, or before a session's first write went out. A
+pointer does not jump by what a hand did while the device was away.</p>
+<p>One device serves one sender at a time. Two senders writing the same <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> by turns change the session with every
 write, and nothing is applied.</p>
 <h2 id="the-device-side">The device side<a class="headerlink" href="#the-device-side" title="Permanent link">&para;</a></h2>
 <p><code>ww_stream::totals::TotalsRx&lt;T&gt;</code> turns each write back into the change to apply. It needs no <code>std</code> and no
@@ -14500,22 +14500,22 @@ allocation:</p>
 </span></code></pre></div>
 <p><code>receive</code> returns <code>None</code> for the first write of a session and for a write that brings no change, such as a
 duplicate or a repeat. A device without <code>std</code> that sends totals itself keeps a <code>TotalsTx&lt;T&gt;</code>, the sending end's
-state: <code>add</code>, <code>new_session</code>, <code>take</code> for the next write and <code>repeat</code> for the last one again.</p>
+state. It has <code>add</code>, <code>new_session</code>, <code>take</code> for the next write and <code>repeat</code> for the last one again.</p>
 <h2 id="the-host-side">The host side<a class="headerlink" href="#the-host-side" title="Permanent link">&para;</a></h2>
-<p><code>wire_weaver_client::TotalsSender&lt;T&gt;</code> adds changes up from any thread and sends them through the sink:</p>
+<p><code>wire_weaver_client::TotalsSender&lt;T&gt;</code> adds changes up from any thread and sends them through the <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">sender</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">TotalsSender</span><span class="p">::</span><span class="nf">new</span><span class="p">();</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">sink</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">motion</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the motion sink&quot;</span><span class="p">);</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">tokio</span><span class="p">::</span><span class="n">task</span><span class="p">::</span><span class="nf">spawn_local</span><span class="p">(</span><span class="n">sender</span><span class="p">.</span><span class="nf">run</span><span class="p">(</span><span class="n">sink</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">client</span><span class="p">.</span><span class="n">cmd</span><span class="p">));</span>
 </span></code></pre></div>
-<p><code>run</code> takes the client's connection, best one that <a href="../../basic/connection_loss/">keeps trying</a>. It starts a new
+<p><code>run</code> takes the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>, best one that <a href="../../basic/connection_loss/">keeps trying</a>. It starts a new
 session every time the connection comes up, then sends the latest totals whenever they changed, one write at a time.
 Changes made while a write is on its way go together into the next one. <code>sender.add(change)</code> never waits, so a
-pointer's event handler can call it directly.</p>
+pointer's <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> can call it directly.</p>
 <p>A plain sink acknowledges nothing, so a lost last write would leave its change behind until the next change. After
 50 ms without a change, the sender repeats its last write, at most twice; <code>with_repeats(after, max)</code> sets both. A
 repeat that arrives brings no change, so the device ignores it.</p>
-<p><code>sender.retry_now()</code> hurries a reconnect while the link is down: input that waits for the link, a hand on the
-pointer, need not wait for the next retry.</p>
+<p><code>sender.retry_now()</code> hurries a reconnect while the link is down. Input that waits for the link, such as a hand on
+the pointer, then need not wait for the next retry.</p>
 <h2 id="counting-what-happened">Counting what happened<a class="headerlink" href="#counting-what-happened" title="Permanent link">&para;</a></h2>
 <p>Both ends count, <code>TotalsTxStats</code> on the sender and <code>TotalsRxStats</code> on the device:</p>
 <table>
@@ -14579,10 +14579,10 @@ pointer, need not wait for the next retry.</p>
 </tbody>
 </table>
 <p>The writes lost on the way are the sender's <code>writes</code> and <code>repeats</code> less the device's <code>writes</code>. The device alone can't
-tell a lost write from merged changes, since a write carries no sequence number; the link counts its own lost
-datagrams.</p>
+tell a lost write from merged changes, since a write carries no <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a>; the link counts its own lost
+<a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagrams</a>.</p>
 <h2 id="why-a-write-has-no-sequence-number">Why a write has no sequence number<a class="headerlink" href="#why-a-write-has-no-sequence-number" title="Permanent link">&para;</a></h2>
-<p>A sequence number would let the device drop a duplicate or a late write. The links already do that:</p>
+<p>A <a aria-describedby="vz-card-term-sequence-number-50e977" class="vz-ref vz-term" data-vz-card="vz-card-term-sequence-number-50e977" href="/glossary/#term-sequence-number">sequence number</a> would let the device drop a duplicate or a late write. The links already do that:</p>
 <table>
 <thead>
 <tr>
@@ -14606,15 +14606,15 @@ datagrams.</p>
 </tbody>
 </table>
 <p>A duplicate would do no harm anyway: it brings no change. One case gets past the link: a datagram held back by more
-than 8 others on UDP, which the link's 4-bit frame counter takes for one ahead (TR-33). The device then steps back
+than 8 others on UDP. The link's 4-bit frame counter takes it for one ahead (TR-33). The device then steps back
 by what the later writes brought, and forward again with the next write, so nothing is lost. <code>tests/totals</code> shows
-both cases with a simulated UDP link that drops and reorders datagrams.</p>
+both cases with a simulated UDP link that drops and reorders <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagrams</a>.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../stream_compression/">Stream compression</a>: a counted stream of text in a third of the bytes.</li>
-<li><a href="../../basic/streams/">Streams and sinks</a>: plain sinks and flow control.</li>
+<li><a href="../stream_compression/">Stream compression</a>: a <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> of text in a third of the bytes.</li>
+<li><a href="../../basic/streams/">Streams and sinks</a>: plain <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a> and flow control.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-totals-api-src-lib-rs-4fe3db" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/totals_api/src/lib.rs">tests/totals_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Running totals over plain sinks (API-70): `Totals&lt;Delta&gt;` of a struct of two `Fixed` values, which implements</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-totals-api-src-lib-rs-4fe3db" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/totals_api/src/lib.rs">tests/totals_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Running totals over plain sinks (API-70): `Totals&lt;Delta&gt;` of a struct of two `Fixed` values, which implements</span>
 <span class="sd">//! `Accumulate` field by field, and `Totals&lt;Fixed&lt;Detent, One, i32&gt;&gt;` of a counted unit of this crate.</span>
 <span class="cp">#![cfg_attr(not(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), no_std)]</span>
 
@@ -14630,7 +14630,7 @@ both cases with a simulated UDP link that drops and reorders datagrams.</p>
 <span class="w">    </span><span class="sd">/// Scrolls by the change of the totals since the last write applied.</span>
 <span class="w">    </span><span class="n">sink</span><span class="o">!</span><span class="p">(</span><span class="n">scroll</span><span class="p">:</span><span class="w"> </span><span class="nc">Totals</span><span class="o">&lt;</span><span class="n">Detents</span><span class="o">&gt;</span><span class="p">);</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-more">44 more lines in the source</div><div class="vz-card-where">tests/totals_api/src/lib.rs:1-60</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/totals_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-totals-src-lib-rs-5028ab" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/totals/src/lib.rs">tests/totals/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Running totals over plain sinks (API-70) end to end: `TotalsSender` on the host, `TotalsRx` on the device.</span>
+</code></pre></div></div><div class="vz-card-more">44 more lines in the source</div><div class="vz-card-where">tests/totals_api/src/lib.rs:1-60</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/totals_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-tests-totals-src-lib-rs-5028ab" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/totals/src/lib.rs">tests/totals/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Running totals over plain sinks (API-70) end to end: `TotalsSender` on the host, `TotalsRx` on the device.</span>
 <span class="sd">//!</span>
 <span class="sd">//! - Over simulated UDP that drops and reorders datagrams, every change made after a session&#39;s first write arrives</span>
 <span class="sd">//!   (`lost_and_reordered_datagrams_lose_no_change`), and the device sees the totals only grow: `ww_link`&#39;s UDP</span>
@@ -14646,7 +14646,7 @@ both cases with a simulated UDP link that drops and reorders datagrams.</p>
 <span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">sync</span><span class="p">::</span><span class="n">atomic</span><span class="p">::{</span><span class="n">AtomicBool</span><span class="p">,</span><span class="w"> </span><span class="n">AtomicUsize</span><span class="p">,</span><span class="w"> </span><span class="n">Ordering</span><span class="p">};</span>
 <span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">sync</span><span class="p">::{</span><span class="n">Arc</span><span class="p">,</span><span class="w"> </span><span class="n">Mutex</span><span class="p">};</span>
 <span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">Duration</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">388 more lines in the source</div><div class="vz-card-where">tests/totals/src/lib.rs:1-404</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/tests/totals/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-running-totals-ff2836" role="tooltip"><strong>running totals</strong>: Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div></div>
+</code></pre></div></div><div class="vz-card-more">388 more lines in the source</div><div class="vz-card-where">tests/totals/src/lib.rs:1-404</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/tests/totals/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-running-totals-ff2836" role="tooltip"><strong>running totals</strong>: Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div></div>
 
 
 
@@ -14739,7 +14739,7 @@ both cases with a simulated UDP link that drops and reorders datagrams.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12433,7 +12433,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14374,13 +14374,13 @@
 
 
 <h1 id="timestamps-of-stream-events">Timestamps of stream events<a class="headerlink" href="#timestamps-of-stream-events" title="Permanent link">&para;</a></h1>
-<p>The head of every event of a counted or reliable stream may carry <code>t</code>, the device time of the event's first unit. It is
+<p>The <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> of every <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> of a counted or <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> may carry <code>t</code>, the device time of the event's first unit. It is
 a <code>ww_si::Second</code> in the storage the device's timer gives cheaply: <code>Second { Micro, U32 }</code> on most microcontrollers.
 That is 5 bytes, and it wraps every 71.6 minutes. A device uses one clock for every stream, so the items of different
-streams line up.</p>
+<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> line up.</p>
 <h2 id="how-the-client-unwraps-a-time">How the client unwraps a time<a class="headerlink" href="#how-the-client-unwraps-a-time" title="Permanent link">&para;</a></h2>
-<p>The client unwraps every device time it gives out by one rule, for event heads, the items of batched streams and
-observe updates alike:</p>
+<p>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> unwraps every device time it gives out by one rule. The rule is the same for <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">heads</a>, the items
+of batched <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> updates:</p>
 <ul>
 <li>A time in wrapping storage (<code>U32</code> microseconds, <code>U16</code> milliseconds) comes as a <code>U64</code> in the same prefix, counting on
   across wraps.</li>
@@ -14391,12 +14391,12 @@ observe updates alike:</p>
   disconnect, since the device may have rebooted, and at a new clock epoch in a head's <code>ext</code>.</li>
 <li><code>U64</code> and float times come as they are.</li>
 </ul>
-<p>The items of a timed batched stream carry a time point instead,
+<p>The items of a <a aria-describedby="vz-card-term-timed-dc50ae" class="vz-ref vz-term" data-vz-card="vz-card-term-timed-dc50ae" href="/glossary/#term-timed">Timed</a> batched stream carry a time point instead,
 <code>DeviceMicros&lt;u32&gt;</code> by default, whose step and storage the type fixes. The typed client unwraps it with
-<code>ww_si::TimeUnwrapper</code> into the same point in 64 bits, <code>DeviceMicros&lt;u64&gt;</code>. The dynamic client and Python give a
+<code>ww_si::TimeUnwrapper</code> into the same point in 64 bits, <code>DeviceMicros&lt;u64&gt;</code>. The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> and Python give a
 <code>Second</code> <code>U64</code> in the point's step, by the same rule.</p>
 <h2 id="three-granularities">Three granularities<a class="headerlink" href="#three-granularities" title="Permanent link">&para;</a></h2>
-<p>A stream chooses how often it stamps time:</p>
+<p>A <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> chooses how often it stamps time:</p>
 <table>
 <thead>
 <tr>
@@ -14428,17 +14428,18 @@ observe updates alike:</p>
 </tbody>
 </table>
 <h2 id="two-budgets">Two budgets<a class="headerlink" href="#two-budgets" title="Permanent link">&para;</a></h2>
-<p>An <abbr title="analog-to-digital converter">ADC</abbr> at 500 kS/s, 12 bits packed, one channel, makes 750 KB/s. In blocks of 1024 samples (1.5 KiB), the event header
-and head take 0.7 %, and a <code>t</code> in every event 0.3 % more. A timestamp per sample would take 15 % and tell nothing, since
+<p>An <abbr title="analog-to-digital converter">ADC</abbr> at 500 kS/s, 12 bits packed, one channel, makes 750 <abbr title="kilobyte">KB</abbr>/s. In blocks of 1024 samples (1.5 KiB), the <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> header
+and <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> take 0.7 %. A <code>t</code> in every event adds 0.3 %. A timestamp per sample would take 15 % and tell nothing, since
 the rate is fixed. Use blocks of about 1 KiB and an anchor every 50 ms.</p>
 <p>An <abbr title="Inter-Integrated Circuit bus">I2C</abbr> monitor at 1 MHz with about 20 000 transactions per second, in chunks of 32, sends 625 events per second. Each
-has about 15 bytes of header, head and <code>t</code>, 9.4 KB/s in all. The time of each transaction adds about 1.5 B each, 30 KB/s,
-against about 10 bytes of data per transaction, 200 KB/s.</p>
+has about 15 bytes of header, head and <code>t</code>, 9.4 <abbr title="kilobyte">KB</abbr>/s in all. The time of each transaction adds about 1.5 B each, 30 <abbr title="kilobyte">KB</abbr>/s,
+against about 10 bytes of data per transaction, 200 <abbr title="kilobyte">KB</abbr>/s.</p>
 <h2 id="stored-events-keep-their-time">Stored events keep their time<a class="headerlink" href="#stored-events-keep-their-time" title="Permanent link">&para;</a></h2>
-<p>A <a href="../stream_stores/">stream store</a> keeps events as they are sent, head included. A resent event is therefore
-bit-identical to the first send: its timestamp is the device's time when the data was made, never when it was sent.</p>
+<p>A <a href="../stream_stores/">stream store</a> keeps <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> as they are sent, <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> included. A resent event is therefore
+bit-identical to the first send. Its timestamp is the device's time when the data was made, never when it was sent.</p>
 <p>A reboot restarts the device's clock. The first event after one carries the new clock epoch in <code>HeadExt::clock_epoch</code>,
 so the host can tell the two timelines apart.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-timed-dc50ae" role="tooltip"><strong>Timed</strong>: A value together with the time it was taken: <code>Timed&lt;V, Tm&gt;</code>, whose time <code>t</code> is a point on a time scale.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div></div>
 
 
 
@@ -14531,7 +14532,7 @@ so the host can tell the two timelines apart.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

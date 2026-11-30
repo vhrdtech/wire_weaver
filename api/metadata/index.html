@@ -7091,7 +7091,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12452,7 +12452,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14354,11 +14354,11 @@
 
 
 <h1 id="effects-and-the-api-model">Effects and the API model<a class="headerlink" href="#effects-and-the-api-model" title="Permanent link">&para;</a></h1>
-<p>An effect says what using a method, a writable property or a sink does. A <abbr title="graphical user interface">GUI</abbr> uses it to know which buttons it may press freely, an agent or a script to know what to confirm first, and the hub to know which calls only read. <a href="../../basic/effects/">What a call does</a> introduces effects on the bench supply; this page is the reference.</p>
-<p>Effects, <a href="../claims/">claims, pins and labels</a> and <a href="../tracks/">tracks</a> are typed attributes next to the items. They are checked when the API is loaded, so a typo is a compile error of the API crate. The device carries them in its introspection data as data, not as doc text, so the hub, <code>ww</code> and GUIs read them without parsing prose.</p>
-<p>Nothing changes on the device: a server is generated the same way. Adding, changing or removing any of these attributes is wire compatible, because only the introspection data and so the API hash change, as for a doc comment. <code>ww api check</code> reports them as compatible changes.</p>
+<p>An <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effect</a> says what using a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, a writable <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> or a <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> does. A <abbr title="graphical user interface">GUI</abbr> uses it to know which buttons it may press freely. An agent or a script uses it to know what to confirm first, and the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> to know which calls only read. <a href="../../basic/effects/">What a call does</a> introduces effects on the bench supply; this page is the reference.</p>
+<p><a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">Effects</a>, <a href="../claims/">claims, pins and labels</a> and <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">tracks</a> (<a href="../tracks/">Tracks</a>) are typed attributes next to the items. The macros check them when they load the API, so a typo is a compile error of the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>. The device carries them in its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data as data, not as doc text, so the hub, <code>ww</code> and GUIs read them without parsing prose.</p>
+<p>Nothing changes on the device: the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> code stays the same. Adding, changing or removing any of these attributes is wire compatible. Only the introspection data and with it the API hash change, as for a doc comment. <code>ww api check</code> reports them as compatible changes.</p>
 <h2 id="effect-what-an-item-does"><code>#[effect(..)]</code>: what an item does<a class="headerlink" href="#effect-what-an-item-does" title="Permanent link">&para;</a></h2>
-<p>Every method, writable property and sink says what using it does. It names one or more effects, on the item or on its trait:</p>
+<p>Every <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, writable <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> and <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> says what using it does. It names one or more <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a>, on the item or on its trait:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[effect(edit)]</span><span class="w"> </span><span class="c1">// the default of every item below without its own</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Settings</span><span class="w"> </span><span class="p">{</span>
@@ -14400,7 +14400,7 @@
 </tr>
 <tr>
 <td><code>permanent</code></td>
-<td>an irreversible hardware change: OTP, fuses, readout protection</td>
+<td>an irreversible hardware change: <abbr title="one-time programmable memory">OTP</abbr>, fuses, readout protection</td>
 </tr>
 <tr>
 <td><code>outbound</code></td>
@@ -14425,31 +14425,31 @@
   compile error naming it.</li>
 <li>On a trait definition (after <code>#[ww_trait]</code>) the attribute is the default for that trait's items; one on an item
   wins. It doesn't reach the items of traits nested with <code>ww_impl!</code>, and it can't go on a <code>ww_impl!</code>.</li>
-<li>Reads by their kind need none: a property read, a <code>ro</code> or <code>const</code> property, a stream open (<code>stream!</code>, a stream
-  function) are <code>read</code>. On a property, <code>#[effect]</code> describes its write. A stream whose opening does more (powers a
+<li>Reads by their kind need none: a property read, a <code>ro</code> or <code>const</code> property, a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> open (<code>stream!</code>, a
+<a aria-describedby="vz-card-term-stream-function-8098e7" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-function-8098e7" href="/glossary/#term-stream-function">stream function</a>) are <code>read</code>. On a property, <code>#[effect]</code> describes its write. A stream whose opening does more (powers a
   sensor) may say so: <code>#[effect(actuate)] stream!(..)</code>. A <code>ro</code> property or a const can't have one.</li>
-<li><code>read</code> is the API author's promise, nothing checks it. A <abbr title="first in, first out">FIFO</abbr> that a read empties is no <code>read</code>: make it a method
+<li><code>read</code> is the API author's promise, and nothing checks it. A <abbr title="first in, first out">FIFO</abbr> that a read empties is no <code>read</code>: make it a method
   with <code>edit</code>, or claim it with <code>#[claim(observe)]</code>.</li>
 </ul>
 <p>Who reads them:</p>
 <ul>
-<li>The hub treats a call of a <code>read</code> method as a read: it stays open under another program's exclusive or shared
-  claim, like a property read. With per-peer rights (SRV-37), a peer with only the right to observe may call such
+<li>The <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> treats a call of a <code>read</code> method as a read. Like a property read, it stays open under another
+  program's exclusive or shared <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a>. With per-peer rights (SRV-37), a <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> with only the right to <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> may call such
   methods.</li>
-<li>An <code>Authorize</code> hook gets each item's effects and metadata in <code>Resource::items</code>, a read by kind included
-  (<code>resource.effects()</code> for the item itself): a server's for every request, <code>Authorized</code>'s for every call in the same
-  process (<a href="../../advanced/service_access/#authorization">Authorization</a>). A hook can hold an <code>outbound</code> or <code>destructive</code> call until
-  a person approves it (<a href="../../advanced/service_access/#waiting-for-an-answer">Waiting for an answer</a>).</li>
+<li>An <code>Authorize</code> hook gets each item's <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a> and metadata in <code>Resource::items</code>, a read by kind included
+  (<code>resource.effects()</code> for the item itself). A <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>'s hook runs for every <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>, and <code>Authorized</code>'s for
+  every call in the same process (<a href="../../advanced/service_access/#authorization">Authorization</a>). A hook can hold an
+  <code>outbound</code> or <code>destructive</code> call until a person approves it
+  (<a href="../../advanced/service_access/#waiting-for-an-answer">Waiting for an answer</a>).</li>
 <li><code>ww info --effects</code> lists the device's items that change something, by effect; <code>ww api tree</code> shows the attribute
   in front of each item, rustdoc of a <code>#[ww_trait]</code> notes it.</li>
 </ul>
-<h3 id="as-mcp-tool-annotations">As MCP tool annotations<a class="headerlink" href="#as-mcp-tool-annotations" title="Permanent link">&para;</a></h3>
-<p>A tool that exposes API items to a language model through the Model Context Protocol maps the effects to its tool
-annotations:</p>
+<h3 id="as-mcp-tool-annotations">As <abbr title="Model Context Protocol">MCP</abbr> tool annotations<a class="headerlink" href="#as-mcp-tool-annotations" title="Permanent link">&para;</a></h3>
+<p>A tool that exposes API items to a language model through <abbr title="Model Context Protocol">MCP</abbr> maps the <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a> to its tool annotations:</p>
 <table>
 <thead>
 <tr>
-<th>MCP annotation</th>
+<th><abbr title="Model Context Protocol">MCP</abbr> annotation</th>
 <th>From the effects</th>
 </tr>
 </thead>
@@ -14472,22 +14472,27 @@ annotations:</p>
 </tr>
 </tbody>
 </table>
-<p><code>actuate</code> and <code>permanent</code> have no MCP annotation of their own: a host asks before such a call, as <code>ww</code> and GUIs
+<p><code>actuate</code> and <code>permanent</code> have no <abbr title="Model Context Protocol">MCP</abbr> annotation of their own: a host asks before such a call, as <code>ww</code> and GUIs
 should.</p>
 <h2 id="in-the-api-model">In the API model<a class="headerlink" href="#in-the-api-model" title="Permanent link">&para;</a></h2>
 <p><code>ww_self::Meta</code> holds the attributes: <code>claim: Option&lt;ClaimMode&gt;</code>, <code>shares: Vec&lt;Shares&gt;</code>, <code>labels: Vec&lt;String&gt;</code>,
-<code>effects: Effects</code>, <code>track: Option&lt;Track&gt;</code>. It sits on <code>ApiItem::meta</code> (the item's own attributes) and
-<code>ApiLevel::meta</code> (a trait definition's <code>#[claim]</code>, <code>#[effect]</code> and <code>#[track]</code>), both <code>Option</code> and evolvable, so the attributes that come later (device-level metadata,
-API-57) are new fields there. <code>Effects</code> is a set of bits, one per effect in the table's order (<code>read</code> is bit 0);
-the codegen stores on each item its own effects or its trait's, and nothing for a read by kind, so introspection
-grows only where an item changes something. A new effect takes the next bit, and a reader keeps a bit it doesn't
-know (<code>Effects::unknown</code>), treating the item as the most restrictive case. <code>ApiItemOwned::claim_mode(&amp;bundle)</code> answers how a
-<code>ww_impl!</code> can be claimed (its own <code>#[claim]</code>, else its trait's), <code>ApiItemOwned::label(index)</code> its label,
-<code>ApiItemOwned::effects()</code> its effects. <code>Track</code> is a <code>TrackLayout</code>, the <code>dims</code> names and <code>flags</code>; the codegen stores
-on each stream its own or its trait's, nothing on a stream without either (model format 0.6.0). <code>ww api
-tree</code> shows the attributes in front of the item, and rustdoc of a <code>#[ww_trait]</code> notes them.</p>
+<code>effects: Effects</code>, <code>track: Option&lt;Track&gt;</code>. It sits on <code>ApiItem::meta</code>, the item's own attributes, and on
+<code>ApiLevel::meta</code>, a trait definition's <code>#[claim]</code>, <code>#[effect]</code> and <code>#[track]</code>. Both are <code>Option</code> and <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>, so
+the attributes that come later are new fields there, such as device-level metadata (API-57).</p>
+<p><code>Effects</code> is a set of bits, one per <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effect</a> in the table's order, with <code>read</code> as bit 0. The codegen stores on each
+item its own effects or its trait's, and nothing for a read by kind. The <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data therefore grows only where
+an item changes something. A new effect takes the next bit. A reader keeps a bit it doesn't know
+(<code>Effects::unknown</code>) and treats the item as the most restrictive case.</p>
+<ul>
+<li><code>ApiItemOwned::claim_mode(&amp;bundle)</code> answers how a <code>ww_impl!</code> can be claimed: its own <code>#[claim]</code>, else its trait's.</li>
+<li><code>ApiItemOwned::label(index)</code> gives its <a aria-describedby="vz-card-term-label-bbd71d" class="vz-ref vz-term" data-vz-card="vz-card-term-label-bbd71d" href="/glossary/#term-label">label</a>, and <code>ApiItemOwned::effects()</code> its effects.</li>
+<li><code>Track</code> is a <code>TrackLayout</code>, the <code>dims</code> names and <code>flags</code>. The codegen stores on each <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> its own or its
+  trait's, and nothing on a stream without either (model format 0.6.0).</li>
+</ul>
+<p><code>ww api tree</code> shows the attributes in front of the item, and rustdoc of a <code>#[ww_trait]</code> notes them.</p>
 <h2 id="track-how-a-stream-is-recorded">Track: how a stream is recorded<a class="headerlink" href="#track-how-a-stream-is-recorded" title="Permanent link">&para;</a></h2>
-<p>A <code>#[track]</code> attribute names the layout in which a stream is recorded, and <code>Meta::track</code> holds it. The layouts and the recording rules have a page of their own: <a href="../tracks/">Tracks</a>.</p>
+<p>A <code>#[track]</code> attribute names the layout in which a <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> records a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>, and <code>Meta::track</code> holds it. The layouts and the recording rules have a page of their own. <a href="../claims/">Claims, pins and labels</a>, the next page, comes first, then <a href="../tracks/">Tracks</a>.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-function-8098e7" role="tooltip"><strong>stream function</strong>: A trait <code>fn</code> with a <code>#[stream(..)]</code> attribute: a stream the host opens with arguments, which the device answers with a result.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div></div>
 
 
 
@@ -14580,7 +14585,7 @@ tree</code> shows the attributes in front of the item, and rustdoc of a <code>#[
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

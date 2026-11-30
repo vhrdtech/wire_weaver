@@ -6969,7 +6969,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12326,7 +12326,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -13190,6 +13190,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Steering from the host
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-the-steering-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where the steering runs
       </span>
     </span>
   </a>
@@ -14334,6 +14345,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#where-the-steering-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where the steering runs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#steering-in-every-direct-connection" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14574,18 +14596,20 @@
 
 
 <h1 id="ww_timebase">ww_timebase<a class="headerlink" href="#ww_timebase" title="Permanent link">&para;</a></h1>
-<p>Part of the <a href="../io_family/">IO trait family</a>. <code>ww_timebase</code> is a global WireWeaver trait for a device's clock: reading device time, and synchronising it with
-other devices over a sync line (<abbr title="Inter-Range Instrumentation Group time code B">IRIG-B</abbr>, <abbr title="pulse per second">PPS</abbr>, ...) or steered by its host onto <abbr title="Coordinated Universal Time">UTC</abbr>. It is <code>no_std</code> by default and depends only on <code>wire_weaver</code>,
+<p>Part of the <a href="../io_family/"><abbr title="input and output">IO</abbr> trait family</a>. <code>ww_timebase</code> is a global WireWeaver trait for a device's clock. It reads
+device time and synchronises it with other devices over a
+<a href="../../advanced/device_time/#joining-several-devices-with-a-sync-line">sync line</a> such as <abbr title="Inter-Range Instrumentation Group time code B">IRIG-B</abbr> or <abbr title="pulse per second">PPS</abbr>. A device's
+host can also steer its clock onto <abbr title="Coordinated Universal Time">UTC</abbr>. It is <code>no_std</code> by default and depends only on <code>wire_weaver</code>,
 <code>ww_si</code> (for the <a href="../ww_si/">Second</a> timestamp type) and <code>ww_date_time</code> (for <code>set_time_of_day</code>).</p>
-<p>Add it to a device API crate with:</p>
+<p>Add it to a device <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> with:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_timebase</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
 </span></code></pre></div>
 <h2 id="device-time-d6">Device time (D6)<a class="headerlink" href="#device-time-d6" title="Permanent link">&para;</a></h2>
-<p>Every device has exactly one free-running clock. Every timestamp it reports elsewhere in its API (captures,
-stream items) is a <code>ww_si::Second</code> since that clock started, in whatever fixed width fits the field, so it wraps
-(a <code>U32</code> of microseconds wraps every 71.6 minutes). There is no separate <code>Ticks</code> type and no unbounded <code>UVlq64</code>:
-the width is picked per field, and <code>Clock::now()</code> always returns the full-width value so a host can unwrap a
+<p>Every device has exactly one free-running clock. Every timestamp it reports elsewhere in its API, such as captures
+or <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> items, is a <code>ww_si::Second</code> since that clock started. It has whatever fixed width fits the field, so it
+wraps: a <code>U32</code> of microseconds wraps every 71.6 minutes. There is no separate <code>Ticks</code> type and no unbounded <code>UVlq64</code>,
+since the width is picked per field. <code>Clock::now()</code> always returns the full-width value, so a host can unwrap a
 truncated timestamp and correlate device time with its own.</p>
 <h2 id="clock"><code>Clock</code><a class="headerlink" href="#clock" title="Permanent link">&para;</a></h2>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[ww_trait]</span>
@@ -14680,16 +14704,16 @@ truncated timestamp and correlate device time with its own.</p>
 <li><code>now()</code> - device time now, full width.</li>
 <li><code>info()</code> - static description of this clock: its resolution, what it calls itself, and which <code>SyncFormat</code>s it
   supports.</li>
-<li><code>time_map</code> - local time mapped to the shared sync time, sent about once a second while synced and on every
-  <code>SyncState</code> change, so a host can line up this device's timeline with others and see the unsynced spans.</li>
-<li><code>configure_sync</code> / <code>sync_config</code> - switch sync off, or make this device the master on the sync line, or a
-  slave locking to one, in a given <code>SyncFormat</code>; <code>sync_config()</code> reads back the last accepted configuration.</li>
+<li><code>time_map</code> - local time mapped to the shared sync time. The device sends it about once a second while synced and
+  on every <code>SyncState</code> change. A host lines up this device's timeline with others by it and sees the unsynced spans.</li>
+<li><code>configure_sync</code> / <code>sync_config</code> - switches sync off, or makes this device the master or a slave on the sync line,
+  in a given <code>SyncFormat</code>. <code>sync_config()</code> reads back the last accepted configuration.</li>
 <li><code>sync_status()</code> - current sync state, with the offset and local time of the last lock, when known.</li>
-<li><code>set_time_of_day</code> - time of day a sync master sends on the sync line, set from its host; has no effect on a
-  slave or while sync is off.</li>
-<li><code>steer(point)</code> - a host's fit of this device's clock, followed when the device has no better source and its
-  source list allows the host; returns the source it follows (<code>None</code>: nothing). See <a href="#host-sync-std-49">host sync</a>;
-  optional (group <code>host_sync</code>, left out with <code>omit = ["clock.host_sync"]</code>).</li>
+<li><code>set_time_of_day</code> - sets the time of day that a sync master sends on the sync line. It has no effect on a slave
+  or while sync is off.</li>
+<li><code>steer(point)</code> - sends a host's fit of this device's clock. The device follows it when it has no better source and
+  its source list allows the host. It returns the source the device follows, <code>None</code> for nothing. See
+  <a href="#host-sync-std-49">host sync</a>; optional (group <code>host_sync</code>, left out with <code>omit = ["clock.host_sync"]</code>).</li>
 <li><code>shared_now()</code> - the device's shared time now in <abbr title="Coordinated Universal Time">UTC</abbr> µs, <code>None</code> while it runs free; optional (group <code>host_sync</code>).</li>
 <li><code>set_sources(list)</code> / <code>sources()</code> - an explicit ordered list of the sources the device may follow, <code>None</code> for the
   fixed ranking, see <a href="#choosing-the-sources">choosing the sources</a>; optional (group <code>host_sync</code>).</li>
@@ -14698,45 +14722,52 @@ truncated timestamp and correlate device time with its own.</p>
 <ul>
 <li><code>ClockInfo&lt;'i&gt;</code> - <code>resolution: Second</code>, <code>source: MaxLen&lt;&amp;'i str, 32&gt;</code> (e.g. <code>"RP2350 TIMER0"</code>), <code>sync_formats:
   MaxLen&lt;RefVec&lt;'i, SyncFormat&gt;, 8&gt;</code> (empty without a sync line).</li>
-<li><code>SyncConfig</code> - <code>Off</code>, <code>Master { format: SyncFormat }</code>, <code>Slave { format: SyncFormat }</code>; <code>unib32</code> discriminant,
-  evolvable.</li>
+<li><code>SyncConfig</code> - <code>Off</code>, <code>Master { format: SyncFormat }</code>, <code>Slave { format: SyncFormat }</code>; <code>unib32</code> <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>,
+  <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>.</li>
 <li><code>SyncFormat</code> - <code>IrigB</code>, <code>Pps</code>; <code>unib32</code> discriminant, evolvable.</li>
 <li><code>SyncSource</code> - <code>Host</code>, <code>Line { format }</code>: what the shared clock follows; <code>unib32</code> discriminant, evolvable.</li>
-<li><code>SyncStatus&lt;'i&gt;</code> - <code>state: SyncState</code>, <code>offset: Option&lt;Second&gt;</code> (local minus shared time at the last lock),
-  <code>last_lock: Option&lt;Second&gt;</code>, <code>source: Option&lt;SyncSource&gt;</code>, <code>error: Option&lt;Second&gt;</code> (estimated bound against <abbr title="Coordinated Universal Time">UTC</abbr>),
-  <code>slew_us: Option&lt;i32&gt;</code> (offset still to slew in), <code>steerer: Option&lt;Steerer&gt;</code> (the host whose points it follows)
-  and <code>noted: Option&lt;Steerer&gt;</code> (another one it only notes, see <a href="#one-steerer-at-a-time">one steerer at a time</a>);
-  all but the first three <code>#[default = None]</code>, read as <code>None</code> from devices built before them.</li>
-<li><code>SyncState</code> - <code>Free</code>, <code>Acquiring</code>, <code>Locked</code>, <code>Holdover</code>, <code>Conflict</code> (two masters on the line), see
-  <a href="#states">States</a>; <code>unib32</code> discriminant, evolvable.</li>
-<li><code>TimeMapPoint</code> - one <code>time_map</code> item: <code>local: Second</code>, <code>shared: Second</code> (<abbr title="Coordinated Universal Time">UTC</abbr>, in the prefix and storage of
-  <code>local</code>), <code>state: SyncState</code>, <code>source: Option&lt;SyncSource&gt;</code> (<code>#[default = None]</code>).</li>
-<li><code>SteerPoint&lt;'i&gt;</code> - <code>local: Second</code>, <code>shared_us: u64</code> (<abbr title="Coordinated Universal Time">UTC</abbr>), <code>rate_ppb: i32</code>, <code>error_us: u32</code>: device time <code>local</code>
-  is shared time <code>shared_us</code>, and shared time runs <code>rate_ppb</code> parts per billion faster than local time from there
-  on; <code>steerer: Option&lt;Steerer&gt;</code> (<code>#[default = None]</code>) says who sends it.</li>
-<li><code>Steerer&lt;'i&gt;</code> - <code>id: u64</code> (random per steering program, what the device tells steerers apart by), <code>host: &amp;str</code>,
-  <code>program: &amp;str</code> (<code>ww hub</code>, <code>ww</code>, an app), <code>pid: u32</code>.</li>
-<li>No error enum of its own: the <a href="../../api/errors/#common-errors">common errors</a> are all a clock call fails with.</li>
+<li>
+<p><code>SyncStatus&lt;'i&gt;</code> - the sync state and what the clock follows:</p>
+<ul>
+<li><code>state: SyncState</code>, <code>offset: Option&lt;Second&gt;</code> (local minus shared time at the last lock) and
+  <code>last_lock: Option&lt;Second&gt;</code>;</li>
+<li><code>source: Option&lt;SyncSource&gt;</code> and <code>error: Option&lt;Second&gt;</code>, the estimated bound against <abbr title="Coordinated Universal Time">UTC</abbr>;</li>
+<li><code>slew_us: Option&lt;i32&gt;</code>, the offset still to slew in;</li>
+<li><code>steerer: Option&lt;Steerer&gt;</code>, the host whose points it follows, and <code>noted: Option&lt;Steerer&gt;</code>, another one it only
+  notes (see <a href="#one-steerer-at-a-time">one steerer at a time</a>).</li>
 </ul>
-<p>All enums and structs are behind <code>#[derive_shrink_wrap]</code> with <code>owned(feature = "std")</code>, so owned (<code>*Owned</code>)
+<p>All fields but the first three are <code>#[default = None]</code> and read as <code>None</code> from older devices.
+* <code>SyncState</code> - <code>Free</code>, <code>Acquiring</code>, <code>Locked</code>, <code>Holdover</code>, <code>Conflict</code> (two masters on the line), see
+  <a href="#states">States</a>; <code>unib32</code> discriminant, evolvable.
+* <code>TimeMapPoint</code> - one <code>time_map</code> item: <code>local: Second</code>, <code>shared: Second</code> (<abbr title="Coordinated Universal Time">UTC</abbr>, in the <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> and storage of
+  <code>local</code>), <code>state: SyncState</code>, <code>source: Option&lt;SyncSource&gt;</code> (<code>#[default = None]</code>).
+* <code>SteerPoint&lt;'i&gt;</code> - <code>local: Second</code>, <code>shared_us: u64</code> (<abbr title="Coordinated Universal Time">UTC</abbr>), <code>rate_ppb: i32</code>, <code>error_us: u32</code>: device time <code>local</code>
+  is shared time <code>shared_us</code>, and shared time runs <code>rate_ppb</code> parts per billion faster than local time from there
+  on; <code>steerer: Option&lt;Steerer&gt;</code> (<code>#[default = None]</code>) says who sends it.
+* <code>Steerer&lt;'i&gt;</code> - <code>id: u64</code> (random per steering program, what the device tells steerers apart by), <code>host: &amp;str</code>,
+  <code>program: &amp;str</code> (<code>ww hub</code>, <code>ww</code>, an app), <code>pid: u32</code>.
+* No error enum of its own: the <a href="../../api/errors/#common-errors">common errors</a> are all a clock call fails with.</p>
+</li>
+</ul>
+<p>All enums and structs are behind <code>#[derive_shrink_wrap]</code> with <code>owned(feature = "std")</code>, so <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> (<code>*Owned</code>)
 variants are available by enabling the crate's <code>std</code> feature.</p>
 <h2 id="host-sync-std-49">Host sync (STD-49)<a class="headerlink" href="#host-sync-std-49" title="Permanent link">&para;</a></h2>
 <h3 id="one-timescale-ranked-sources">One timescale, ranked sources<a class="headerlink" href="#one-timescale-ranked-sources" title="Permanent link">&para;</a></h3>
 <p>Shared time is <abbr title="Coordinated Universal Time">UTC</abbr>, whatever it comes from, and every source of it is an estimate with an error bound. A device
 follows its best source and only measures the others:</p>
 <ol>
-<li>a <strong>sync line</strong> it is locked to as a slave (<abbr title="Inter-Range Instrumentation Group time code B">IRIG-B</abbr>, <abbr title="pulse per second">PPS</abbr>): µs between the boards on the line;</li>
-<li>its <strong>host</strong>, steering it over the API (<code>steer</code>): tens of µs to the host over USB, but the host's <abbr title="Coordinated Universal Time">UTC</abbr> is only as
-   good as its <abbr title="Network Time Protocol">NTP</abbr> (ms);</li>
+<li>a sync line it is locked to as a slave (<abbr title="Inter-Range Instrumentation Group time code B">IRIG-B</abbr>, <abbr title="pulse per second">PPS</abbr>): µs between the boards on the line;</li>
+<li>its host, steering it over the API (<code>steer</code>): tens of µs to the host over USB. Against <abbr title="Coordinated Universal Time">UTC</abbr> it is only as good as
+   the host's <abbr title="Network Time Protocol">NTP</abbr>, which is ms;</li>
 <li><strong>holdover</strong> on the last source, with its last offset and rate;</li>
 <li><strong>free</strong>: no shared time yet.</li>
 </ol>
-<p>A line has exactly one master, set explicitly with <code>configure_sync</code>; the master's own shared clock follows its host
-(or a GPS later), and it drives the line from it. Slaves follow the line, and fall back to their host when the line
-is lost. A master that sees another master's signal on its line reports <code>SyncState::Conflict</code>. Switching from one
-source to another slews the shared clock instead of stepping it, and the switch shows in <code>time_map</code> as a change of
-<code>TimeMapPoint::source</code>, so a host sees the seam. So boards on one line agree to µs whatever PCs they hang on, and
-boards only on different PCs agree to those PCs' <abbr title="Network Time Protocol">NTP</abbr> (ms, plenty for LEDs, see
+<p>A line has exactly one master, set explicitly with <code>configure_sync</code>. The master's own shared clock follows its host,
+or later a <abbr title="Global Positioning System">GPS</abbr> receiver, and the master drives the line from it. Slaves follow the line and fall back to their host
+when the line is lost. A master that sees another master's signal on its line reports <code>SyncState::Conflict</code>.</p>
+<p>Switching from one source to another slews the shared clock instead of stepping it. The switch shows in <code>time_map</code> as
+a change of <code>TimeMapPoint::source</code>, so a host sees the seam. Boards on one line therefore agree to µs, whatever PCs
+they hang on. Boards only on different PCs agree to those PCs' <abbr title="Network Time Protocol">NTP</abbr>, which is good to ms and plenty for LEDs (see
 <a href="../ww_indication/#animations-in-phase-std-50"><code>ww_indication</code></a>).</p>
 <p><code>configure_sync</code> stays the line's role (<code>Off</code>, <code>Master</code>, <code>Slave</code> in <code>IrigB</code> or <code>Pps</code>); host steering needs no
 configuration. <code>sync_status()</code> says which source the device follows (<code>source</code>) and its estimated error (<code>error</code>).</p>
@@ -14778,13 +14809,15 @@ configuration. <code>sync_status()</code> says which source the device follows (
 </tr>
 </tbody>
 </table>
-<p>The tolerance is the device's: <code>slew_us</code> (what is left to slew in) plus the source's own error must be within it to
-enter <code>Locked</code>, and a new point that finds the clock more than twice that far off (or steps it) goes back to
-<code>Acquiring</code>. bedrock boards (<code>bedrock_sync</code>) use 2 ms (a full-speed USB board's own error bound is about 1 ms), plenty for LEDs, and slew 5 % while acquiring (250 ms gone in
-5 s) and 1 % once locked; shared time never jumps or goes back except for a step beyond 1 s. A host steers more often
-while a device is acquiring (<code>clock_sync</code> 10 Hz, then 1 Hz once locked). <code>Locked</code> only says the device agrees
-with its source: how close the source is to <abbr title="Coordinated Universal Time">UTC</abbr> is <code>error</code>, and what the host measures is the residual of
-<code>shared_now()</code> against its own clock (<code>ww sync</code> shows both).</p>
+<p>The lock tolerance is the device's own. To enter <code>Locked</code>, <code>slew_us</code> (what is left to slew in) plus the source's own
+error must be within it. A new point that finds the clock more than twice that far off, or steps it, goes back to
+<code>Acquiring</code>.</p>
+<p>Bedrock boards (<code>bedrock_sync</code>) use 2 ms, plenty for LEDs, since a full-speed USB board's own error bound is about
+1 ms. They slew 5 % while acquiring, so 250 ms are gone in 5 s, and 1 % once locked. Shared time never jumps or goes
+back, except for a step beyond 1 s.</p>
+<p>A host steers more often while a device is acquiring: <code>clock_sync</code> sends 10 Hz, then 1 Hz once locked. <code>Locked</code> only
+says the device agrees with its source. How close the source is to <abbr title="Coordinated Universal Time">UTC</abbr> is <code>error</code>. What the host measures is the
+residual of <code>shared_now()</code> against its own clock, and <code>ww sync</code> shows both.</p>
 <h3 id="choosing-the-sources">Choosing the sources<a class="headerlink" href="#choosing-the-sources" title="Permanent link">&para;</a></h3>
 <p>The ranking above is the default. <code>set_sources</code> replaces it with an explicit list, best first, of the sources the
 device may follow:</p>
@@ -14818,63 +14851,74 @@ device may follow:</p>
 </tr>
 </tbody>
 </table>
-<p>A source the list leaves out is never followed: a <code>steer</code> from a host that isn't allowed answers with the source the
-device follows instead, or <code>None</code>, and the device only notes the point, as a line-locked one does. Holdover and free
-always come after the list. A new list that leaves out the source being followed puts the clock into holdover on it
-until an allowed source steers it, slewed as any switch. <code>sources()</code> reads the list back; <code>sync_status()</code> reports
+<p>The device never follows a source the list leaves out. A <code>steer</code> from a host that isn't allowed answers with the
+source the device follows, or <code>None</code>. The device only notes the point, as a line-locked device does. Holdover and
+free always come after the list.</p>
+<p>A new list that leaves out the source being followed puts the clock into holdover on that source. It stays there
+until an allowed source steers it, slewed as any switch. <code>sources()</code> reads the list back, and <code>sync_status()</code> reports
 the effective source and its error as before.</p>
 <h3 id="two-pcs-two-boards-one-line">Two PCs, two boards, one line<a class="headerlink" href="#two-pcs-two-boards-one-line" title="Permanent link">&para;</a></h3>
-<p>Two PCs, each with one board, the boards joined by an <abbr title="Inter-Range Instrumentation Group time code B">IRIG-B</abbr> line, and every clock (both PCs' <abbr title="Network Time Protocol">NTP</abbr>, both boards'
-oscillators) equally bad. Exactly one board is configured <code>Master { format: IrigB }</code>: its shared clock follows its
-own PC (<code>steer</code>), and it drives the line from it. The other is <code>Slave { format: IrigB }</code> and ignores its PC's steering
-while the line is locked (the fixed ranking does this; <code>set_sources([Line { format: IrigB }])</code> makes it explicit,
-also when the line drops). Both boards then agree to µs, on the master PC's timescale, whatever the two PCs think. The
-second PC keeps reading its board's <code>now()</code> and <code>time_map</code>, which gives it its own offset from the master PC, and so
-from the boards (a host never steers a device that follows something better, it only correlates).</p>
-<p>The master is chosen explicitly, with <code>configure_sync</code>. <abbr title="Inter-Range Instrumentation Group time code B">IRIG-B</abbr> and <abbr title="pulse per second">PPS</abbr> are one-way: a slave can't tell its master
-anything, so boards can't hold an election over the line. Two masters on one line are detected and reported
-(<code>SyncState::Conflict</code>), not resolved. An automatic choice, PTP-BMCA style (the best source wins, the lowest serial
-breaks a tie), needs a two-way link between the boards (<abbr title="Controller Area Network">CAN</abbr>, Ethernet, USB through one host); it is an idea for later
-(STD-51), not built.</p>
+<p>Take two PCs, each with one board, with the boards joined by an <abbr title="Inter-Range Instrumentation Group time code B">IRIG-B</abbr> line. Every clock is equally bad: both PCs'
+<abbr title="Network Time Protocol">NTP</abbr> and both boards' oscillators. Exactly one board is configured <code>Master { format: IrigB }</code>. Its shared clock follows
+its own PC (<code>steer</code>), and it drives the line from it.</p>
+<p>The other board is <code>Slave { format: IrigB }</code> and ignores its PC's steering while the line is locked. The fixed ranking
+does this, and <code>set_sources([Line { format: IrigB }])</code> makes it explicit, also when the line drops. Both boards then
+agree to µs, on the master PC's timescale, whatever the two PCs think. The second PC keeps reading its board's <code>now()</code>
+and <code>time_map</code>, which gives it its own offset from the master PC and so from the boards. A host never steers a device
+that follows something better; it only correlates.</p>
+<p>You choose the master explicitly, with <code>configure_sync</code>. <abbr title="Inter-Range Instrumentation Group time code B">IRIG-B</abbr> and <abbr title="pulse per second">PPS</abbr> are one-way: a slave can't tell its master
+anything, so boards can't hold an election over the line. A device detects and reports two masters on one line
+(<code>SyncState::Conflict</code>) but doesn't resolve them. An automatic choice like PTP's best master clock algorithm
+needs a two-way link between the boards: <abbr title="Controller Area Network">CAN</abbr>, Ethernet or USB through one host. In it the best
+source wins and the lowest serial breaks a tie; it is not built (STD-51).</p>
 <h3 id="steering-from-the-host">Steering from the host<a class="headerlink" href="#steering-from-the-host" title="Permanent link">&para;</a></h3>
-<p>The host reads the device's <code>now()</code> a few times a second and timestamps every request and answer with its own
-monotonic clock. It keeps the readings with the shortest round trips (their midpoint
-is closest to when the device read its clock) and fits a line through them over a sliding window: an offset and a
-rate. About once a second it sends the fit as a <code>SteerPoint</code> (the device's <code>local</code> time, the <abbr title="Coordinated Universal Time">UTC</abbr> <code>shared_us</code> of it in
-µs, <code>rate_ppb</code>, and its own error estimate <code>error_us</code>), adding the wall clock's offset from the monotonic clock as it
-sends, so a step of the wall clock moves the points without disturbing the fit. The device runs
-<code>shared(t) = shared_us + (t - local) * (1 + rate_ppb * 1e-9)</code> on its own and answers with the source it follows:
-<code>Host</code> when it took the point, a <code>Line</code> when it is locked to something better and only noted it (then the host
-correlates the device through <code>time_map</code> instead of steering it).</p>
-<p>The fit from the readings with the shortest round trips comes from Klipper's clock sync. Around it this adds one <abbr title="Coordinated Universal Time">UTC</abbr>
-timescale shared by every host, sources ranked against sync lines, holdover, and steering shared through the ww hub.</p>
+<p>The host steers a device in a loop:</p>
+<ol>
+<li>It reads the device's <code>now()</code> a few times a second and timestamps every <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> and answer with its own
+   monotonic clock.</li>
+<li>It keeps the readings with the shortest round trips, whose midpoint is closest to when the device read its clock.</li>
+<li>It fits a line through them over a sliding window: an offset and a rate.</li>
+<li>About once a second it sends the fit as a <code>SteerPoint</code>: the device's <code>local</code> time, its <abbr title="Coordinated Universal Time">UTC</abbr> <code>shared_us</code> in µs,
+   <code>rate_ppb</code>, and the host's own error estimate <code>error_us</code>.</li>
+</ol>
+<p>The host adds the wall clock's offset from the monotonic clock as it sends. A step of the wall clock therefore moves
+the points without disturbing the fit.</p>
+<p>On its own, the device runs <code>shared(t) = shared_us + (t - local) * (1 + rate_ppb * 1e-9)</code>. It answers with the source
+it follows: <code>Host</code> when it took the point. It answers with a <code>Line</code> when it is locked to something better and only
+noted the point. The host then correlates the device through <code>time_map</code> instead of steering it.</p>
+<h3 id="where-the-steering-runs">Where the steering runs<a class="headerlink" href="#where-the-steering-runs" title="Permanent link">&para;</a></h3>
+<p>The fit from the readings with the shortest round trips comes from Klipper's clock sync. Around it, <code>ww_timebase</code>
+adds one <abbr title="Coordinated Universal Time">UTC</abbr> timescale shared by every host, sources ranked against sync lines, holdover, and steering shared through
+the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>.</p>
 <ul>
-<li><code>SteerPoint::local</code> is in the prefix and storage of the device's <code>now()</code>: a device without 64-bit numbers (a
-  Cortex-M0+ answering <code>U32</code> µs) gets 32 bits, wrapping as its <code>now()</code> does, and the host unwraps its readings
-  (<a href="../ww_si/"><code>ww_si::Unwrapper</code></a>). <code>shared_us</code> is a plain <code>u64</code>, since <abbr title="Coordinated Universal Time">UTC</abbr> needs all 64 bits and a <code>Second</code> in a
-  <code>U64</code> would make such a device enable 64-bit numbers for one field.</li>
-<li>The host side is <code>wire_weaver_client::clock_sync</code> (its <code>clock_sync</code> feature, on by default; the <code>ww_clock_sync</code>
-  crate re-exports it), for any process holding a device connection (the <code>ww</code> CLI, a device's own CLI or <abbr title="graphical user interface">GUI</abbr>). Every
-  direct connection steers its device by itself (<a href="#steering-in-every-direct-connection">below</a>), and
-  <code>ClockSync::start(&amp;cmd, Options::default())</code> does it with options of a program's own: it polls, fits and steers in
-  a tokio task, and its
-  <code>Status</code> has the fit, the followed source, the residual offset it measures with <code>shared_now()</code> and whether the
-  device follows it (<code>followed</code>). Every process steers its devices onto the same <abbr title="Coordinated Universal Time">UTC</abbr>; on a PC with a
-  <a href="../../advanced/hub_clock_sync/">ww hub</a> the hub is the one steerer for the devices it holds.
-  <code>Estimator</code>, <code>DeviceTime</code> and <code>HostClock</code> are the parts; the first two take time as numbers, so tests drive them
-  with a simulated device clock (an HSI 1 % fast, a crystal drifting with temperature, USB full-speed jitter of up
-  to 2 ms a round trip).</li>
+<li><code>SteerPoint::local</code> is in the <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> and storage of the device's <code>now()</code>. A device without 64-bit numbers,
+  such as a Cortex-M0+ answering <code>U32</code> µs, gets 32 bits that wrap as its <code>now()</code> does. The host unwraps its readings
+  (<a href="../ww_si/"><code>ww_si::Unwrapper</code></a>). <code>shared_us</code> is a plain <code>u64</code>, since <abbr title="Coordinated Universal Time">UTC</abbr> needs all 64 bits. A <code>Second</code> in a <code>U64</code>
+  would make such a device enable 64-bit numbers for one field.</li>
+<li>The host side is <code>wire_weaver_client::clock_sync</code>, behind its <code>clock_sync</code> feature, which is on by default. The
+  <code>ww_clock_sync</code> crate re-exports it for any process holding a device <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>: the <code>ww</code> CLI, or a device's own
+  CLI or <abbr title="graphical user interface">GUI</abbr>.</li>
+<li>Every direct connection steers its device by itself (<a href="#steering-in-every-direct-connection">below</a>).
+  <code>ClockSync::start(&amp;cmd, Options::default())</code> does the same with a program's own options: it polls, fits and steers
+  in a tokio task. Its <code>Status</code> has the fit, the followed source, and the residual offset it measures with
+  <code>shared_now()</code>. It also says whether the device follows it (<code>followed</code>).</li>
+<li>Every process steers its devices onto the same <abbr title="Coordinated Universal Time">UTC</abbr>. On a PC with a <a href="../../advanced/hub_clock_sync/">ww hub</a>, the hub
+  is the one steerer for the devices it holds.</li>
+<li><code>Estimator</code>, <code>DeviceTime</code> and <code>HostClock</code> are the parts. The first two take time as numbers, so tests drive them
+  with a simulated device clock. It models an <abbr title="high-speed internal oscillator">HSI</abbr> 1 % fast, a crystal drifting with temperature, and USB full-speed
+  jitter of up to 2 ms a round trip.</li>
 <li><code>ww sync</code> (<a href="../../reference/cli/sync/">CLI</a>) keeps several devices steered and shows how well they follow; with
   a hub it shows the hub's steering instead.</li>
 <li>On the device, embedded_bedrock's <code>bedrock_sync</code> crate keeps the shared clock (with an optional backend that
-  steers the oscillator itself where a chip has a fractional PLL).</li>
+  steers the oscillator itself where a chip has a fractional <abbr title="phase-locked loop">PLL</abbr>).</li>
 </ul>
 <h3 id="steering-in-every-direct-connection">Steering in every direct connection<a class="headerlink" href="#steering-in-every-direct-connection" title="Permanent link">&para;</a></h3>
-<p>A program that connects to a device directly (not through the <a href="../../advanced/hub_clock_sync/">ww hub</a>)
-keeps its clock on the PC's <abbr title="Coordinated Universal Time">UTC</abbr> without code of its own (CLT-46): when the device serves <code>Clock</code> with <code>host_sync</code>
-(found in its introspection data; a connection without them, <code>traits_only</code>, tries <code>now()</code> once), the connection runs
-a sync in a task of its own, with the <a href="#the-rate-cache">rate cache</a> of the device's serial and the connection's
-<code>ClientMeta</code> as its <a href="#one-steerer-at-a-time">steerer</a>.</p>
+<p>A program that connects to a device directly, not through the <a href="../../advanced/hub_clock_sync/">ww hub</a>, steers the
+device's clock onto the PC's <abbr title="Coordinated Universal Time">UTC</abbr> by itself (CLT-46). The <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> checks whether the device serves
+<code>Clock</code> with <code>host_sync</code> in its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data. A connection without that data (<code>traits_only</code>) tries <code>now()</code>
+once instead. When the device serves it, the connection runs a sync in a task of its own. It uses the
+<a href="#the-rate-cache">rate cache</a> of the device's serial and the connection's <code>ClientMeta</code> as its
+<a href="#one-steerer-at-a-time">steerer</a>.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">steering</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="n">cmd</span><span class="p">.</span><span class="nf">clock_sync</span><span class="p">().</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;on&quot;</span><span class="p">);</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">watch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">steering</span><span class="p">.</span><span class="nf">watch</span><span class="p">();</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="nf">timeout</span><span class="p">(</span>
@@ -14893,41 +14937,45 @@ a sync in a task of its own, with the <a href="#the-rate-cache">rate cache</a> o
 </span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">steering</span><span class="p">.</span><span class="nf">phase</span><span class="p">(),</span><span class="w"> </span><span class="nc">Phase</span><span class="p">::</span><span class="nc">Steering</span><span class="p">);</span>
 </span></code></pre></div>
 <ul>
-<li><strong>Off</strong> with <code>ClientConfig::clock_sync(false)</code>, or <code>WW_CLOCK_SYNC=off</code> for every connection that doesn't say;
-  <code>ClientConfig::clock_sync_options</code> sets the pace. <code>ww sync</code> steers with a <code>ClockSync</code> of its own and switches it off;
-  the hub does for the connections it opens, since it steers them itself.</li>
-<li><strong>Through the hub</strong> the connection doesn't steer (<code>Phase::ThroughHub</code>): the hub does. A reconnect that reaches the
-  device directly again starts steering again, and the other way round.</li>
-<li><strong>Never keeps the connection open.</strong> The task holds the connection weakly, for one round of calls at a time: the
-  connection closes with the program's last <code>Commander</code>, and the steering stops with it; the device goes on in
+<li><code>ClientConfig::clock_sync(false)</code> switches the steering off, and <code>WW_CLOCK_SYNC=off</code> does for every connection
+  that doesn't say. <code>ClientConfig::clock_sync_options</code> sets the pace. <code>ww sync</code> steers with a <code>ClockSync</code> of its own
+  and switches it off; the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> does for the connections it opens, since it steers them itself.</li>
+<li>A connection through the hub doesn't steer (<code>Phase::ThroughHub</code>): the hub does. A reconnect that reaches the device
+  directly again starts steering again, and the other way round.</li>
+<li>The steering never keeps the connection open. The task holds the connection weakly, for one round of calls at a time. The
+  connection closes with the program's last <code>Commander</code>, and the steering stops with it. The device then goes on in
   holdover.</li>
-<li><strong>Paused</strong> while the program changes the device: <code>ww dfu</code> pauses its connection's steering when it holds the device
-  directly, as the hub pauses under a device-wide claim.</li>
+<li>The steering pauses while the program changes the device. <code>ww dfu</code> pauses its connection's steering when it holds
+  the device directly, as the hub pauses under a device-wide <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a>.</li>
 </ul>
 <h3 id="one-steerer-at-a-time">One steerer at a time<a class="headerlink" href="#one-steerer-at-a-time" title="Permanent link">&para;</a></h3>
-<p>Steer points say who sends them (<code>SteerPoint::steerer</code>: a random id per steering program, its host, program name and
-pid), so a device reached by two hosts (USB to one PC, UDP to another) or by a hub and a program on another link
-doesn't flip between their fits. The device follows one steerer: while that one's points keep coming (bedrock
-boards: within 3 s, their holdover time), another one's points are only noted, answered with the source the device
-follows (<code>Host</code>) and reported in <code>SyncStatus::noted</code>; once the followed one has been quiet that long, the next
-steerer's point takes over, slewed like any switch of source. Points without a steerer (hosts built before the
-field) count as one steerer of their own. <code>SyncStatus::steerer</code> names the one followed, so a host sees whether it is
-(<code>clock_sync::Status::followed</code>) and who is instead; <code>ww sync</code> shows it in its STEERED BY column.</p>
+<p>Steer points say who sends them: <code>SteerPoint::steerer</code> holds a random id per steering program, its host, program
+name and pid. Two hosts may reach one device, such as one PC over USB and another over UDP. So may a
+<a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> and a program on another link. With the steerer, it doesn't flip between their fits.</p>
+<p>The device follows one steerer. While that one's points keep coming, another one's points are only noted: answered
+with the source the device follows (<code>Host</code>) and reported in <code>SyncStatus::noted</code>. On bedrock boards, points keep
+coming when they arrive within 3 s, their holdover time. Once the followed steerer has been quiet that long, the next
+steerer's point takes over, slewed like any switch of source. Points without a steerer, from older hosts, count as
+one steerer of their own.</p>
+<p><code>SyncStatus::steerer</code> names the one followed, so a host sees whether it is followed (<code>clock_sync::Status::followed</code>)
+and who is instead. <code>ww sync</code> shows it in its <code>STEERED BY</code> column.</p>
 <h3 id="the-rate-cache">The rate cache<a class="headerlink" href="#the-rate-cache" title="Permanent link">&para;</a></h3>
-<p>A fit needs about a second of readings before its rate is worth anything, and a young fit's rate is off by the
-jitter over its span (100 µs over 1 s is 100 ppm). A device's rate against a PC's clock changes slowly (temperature,
-ageing), so <code>clock_sync::RateCache</code> keeps the last one each PC measured per device serial, in the user's state
-dir (<code>$XDG_STATE_HOME/ww/clock_rates/&lt;serial&gt;.toml</code>, <code>~/Library/Application Support/ww</code> on macOS,
-<code>%LOCALAPPDATA%\ww\state</code> on Windows, <code>WW_STATE_DIR</code> to move it), written to a temporary file and renamed, shared
-by the hub and every program that steers directly. With <code>Options::rate_cache</code> set, the fit takes the cached rate and
-only fits the offset from the first reading on (<code>Estimator::set_prior</code>), so the first steer point goes out a round
-trip after connecting; after 20 s (<code>EstimatorConfig::prior_span</code>) the readings' own rate takes over, and it is saved
-again every minute. Between connections the device keeps its last rate in holdover, so a new connection, or a
-restarted hub, finds it close and pulls it back within its lock tolerance quickly.</p>
-<p>What to expect: in the simulation of a full-speed link with up to 2 ms of jitter per round trip, the offset is good
-to a few hundred µs and the rate to tens of ppm after 10 s, a few ppm after half a minute. Real USB bulk transfers
-are served anywhere in a frame with spare bandwidth, not only at frame starts, so real links do better; <code>ww sync</code>
-shows the measured residual.</p>
+<p>A fit needs about a second of readings before its rate is worth anything. A young fit's rate is off by the jitter
+over its span: 100 µs over 1 s is 100 ppm. A device's rate against a PC's clock changes slowly, with temperature and
+ageing. <code>clock_sync::RateCache</code> therefore keeps the last rate each PC measured per device serial.</p>
+<p>The cache lives in the user's state directory: <code>$XDG_STATE_HOME/ww/clock_rates/&lt;serial&gt;.toml</code>,
+<code>~/Library/Application Support/ww</code> on macOS, <code>%LOCALAPPDATA%\ww\state</code> on Windows, or <code>WW_STATE_DIR</code> to move it.
+Each write goes to a temporary file that is then renamed. The <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> and every program that steers directly share
+the cache.</p>
+<p>With <code>Options::rate_cache</code> set, the fit takes the cached rate and fits only the offset from the first reading on
+(<code>Estimator::set_prior</code>). The first steer point then goes out a round trip after connecting. After 20 s
+(<code>EstimatorConfig::prior_span</code>) the readings' own rate takes over, and the cache saves it again every minute. Between
+<a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connections</a> the device keeps its last rate in holdover. A new connection or a restarted hub therefore finds it close,
+and quickly pulls it back within its lock tolerance.</p>
+<p>The simulation shows what to expect on a full-speed link with up to 2 ms of jitter per round trip. After 10 s the
+offset is good to a few hundred µs and the rate to tens of ppm. After half a minute the rate is good to a few ppm.
+Real USB bulk transfers run anywhere in a frame that has spare bandwidth, not only at frame starts, so real links do
+better. <code>ww sync</code> shows the measured residual.</p>
 <h2 id="composing-into-a-device-api">Composing into a device API<a class="headerlink" href="#composing-into-a-device-api" title="Permanent link">&para;</a></h2>
 <p>A device exposes its clock once at the root (or nested, if grouped with other traits):</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#[ww_api_root]</span>
@@ -14936,9 +14984,9 @@ shows the measured residual.</p>
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="server-and-client-usage-testsio_timebase">Server and client usage (<code>tests/io_timebase</code>)<a class="headerlink" href="#server-and-client-usage-testsio_timebase" title="Permanent link">&para;</a></h2>
-<p>There is no dedicated example crate yet (no device in this repo has a sync line); <code>tests/io_timebase</code> is the
-reference mock server and client, driven through <code>tests_common::start_device</code> like a real device over USB. A
-sync master, locking immediately, then publishing a <code>time_map</code> point:</p>
+<p>No example crate covers <code>ww_timebase</code>, since no device in this repository has a sync line. <code>tests/io_timebase</code> is
+the reference mock <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> and <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, driven through <code>tests_common::start_device</code> like a real device over USB.
+Here a sync master locks immediately, then publishes a <code>time_map</code> point:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">time_map</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">clock</span><span class="p">().</span><span class="nf">time_map</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">client</span>
@@ -14953,8 +15001,8 @@ sync master, locking immediately, then publishing a <code>time_map</code> point:
 </span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="kd">let</span><span class="w"> </span><span class="n">point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">time_map</span><span class="p">.</span><span class="nf">recv</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">point</span><span class="p">.</span><span class="n">state</span><span class="p">,</span><span class="w"> </span><span class="nc">SyncState</span><span class="p">::</span><span class="nc">Locked</span><span class="p">);</span>
 </span></code></pre></div>
-<p>On the server side, a handler sends a <code>time_map</code> update at any point it decides the sync state changed, same as
-any other stream item:</p>
+<p>On the server side, a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> sends a <code>time_map</code> update whenever it decides the sync state changed, as it sends
+any other <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">send_point</span><span class="p">(</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="n">cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">BlockingEventOut</span><span class="o">&gt;</span><span class="p">,</span>
@@ -14968,6 +15016,7 @@ any other stream item:</p>
 </span></code></pre></div>
 <p>See <code>tests/io_timebase/src/lib.rs</code> for the full mock (a real <code>Instant</code>-backed clock, an <code>IrigB</code>-only sync line
 to exercise <code>ClockError::Unsupported</code>, and a slave that locks right away instead of staying <code>Acquiring</code>).</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div></div>
 
 
 
@@ -15060,7 +15109,7 @@ to exercise <code>ClockError::Unsupported</code>, and a slave that locks right a
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

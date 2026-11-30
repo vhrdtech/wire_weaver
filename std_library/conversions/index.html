@@ -7107,7 +7107,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12468,7 +12468,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14408,7 +14408,7 @@
 
 
 <h1 id="converting-and-comparing-quantities">Converting and comparing quantities<a class="headerlink" href="#converting-and-comparing-quantities" title="Permanent link">&para;</a></h1>
-<p>A device and a host rarely keep a value in the same form. This page covers reading a <a href="../quantity/">quantity</a> in another prefix or number type, comparing two, and printing one.</p>
+<p>A device and a host rarely keep a value in the same form. This page covers reading a <a href="../quantity/">quantity</a> in another <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> or number type, comparing two, and printing one.</p>
 <h2 id="reading-a-value">Reading a value<a class="headerlink" href="#reading-a-value" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -14428,7 +14428,7 @@
 </tr>
 <tr>
 <td><code>to_si_f64()</code></td>
-<td>coherent SI through the unit's scale: 90° is 1.5708 rad</td>
+<td>coherent <abbr title="International System of Units">SI</abbr> through the unit's scale: 90° is 1.5708 rad</td>
 </tr>
 <tr>
 <td><code>to_in(prefix, ..)</code></td>
@@ -14454,7 +14454,7 @@
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="fm">assert!</span><span class="p">((</span><span class="nc">Gram</span><span class="p">::</span><span class="nf">base</span><span class="p">(</span><span class="mi">5</span><span class="k">u8</span><span class="p">).</span><span class="nf">to_si_f64</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.005</span><span class="p">).</span><span class="nf">abs</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-12</span><span class="p">);</span>
 </span></code></pre></div>
 <h2 id="integers-the-call-names-the-rounding">Integers: the call names the rounding<a class="headerlink" href="#integers-the-call-names-the-rounding" title="Permanent link">&para;</a></h2>
-<p>With integer storage the conversion is exact for any two scales: SI, binary, <code>Pow10</code>, <code>Pow2</code> or <code>FullScale</code>. <code>to_in</code> takes the <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> you want, a <code>Rounding</code> and an <code>Overflow</code> rule.</p>
+<p>With integer storage the conversion is exact for any two scales: <abbr title="International System of Units">SI</abbr>, binary, <code>Pow10</code>, <code>Pow2</code> or <code>FullScale</code>. <code>to_in</code> takes the <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> you want, a <code>Rounding</code> and an <code>Overflow</code> rule.</p>
 <table>
 <thead>
 <tr>
@@ -14501,7 +14501,7 @@
 </span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="p">);</span>
 </span></code></pre></div>
 <h2 id="changing-the-prefix">Changing the prefix<a class="headerlink" href="#changing-the-prefix" title="Permanent link">&para;</a></h2>
-<p><code>rescaled</code> rounds and settles overflow as <code>to_in</code> does, and also gives <code>None</code> for a result outside the bounds. <code>rescaled_exact</code> suits autoranging a value before sending it.</p>
+<p><code>rescaled</code> rounds and settles overflow as <code>to_in</code> does, and also gives <code>None</code> for a result outside the <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a>. <code>rescaled_exact</code> suits autoranging a value before sending it.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="fm">assert_eq!</span><span class="p">(</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="nc">Volt</span><span class="p">::</span><span class="nf">milli</span><span class="p">(</span><span class="mi">3000</span><span class="k">u16</span><span class="p">).</span><span class="nf">rescaled_exact</span><span class="p">(</span><span class="nc">Prefix</span><span class="p">::</span><span class="nc">Unit</span><span class="p">),</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nb">Some</span><span class="p">(</span><span class="nc">Volt</span><span class="p">::</span><span class="nf">base</span><span class="p">(</span><span class="mi">3</span><span class="k">u16</span><span class="p">))</span>
@@ -14514,9 +14514,9 @@
 </span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="fm">assert!</span><span class="p">(</span><span class="nc">Volt</span><span class="p">::</span><span class="nf">milli</span><span class="p">(</span><span class="mi">1000</span><span class="k">u16</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nc">Volt</span><span class="p">::</span><span class="nf">base</span><span class="p">(</span><span class="mi">1</span><span class="k">u8</span><span class="p">));</span>
 </span></code></pre></div>
 <h2 id="comparing">Comparing<a class="headerlink" href="#comparing" title="Permanent link">&para;</a></h2>
-<p><code>PartialEq</code> and <code>PartialOrd</code> compare values across prefixes and number types. Two integers compare exactly, even sixty orders of magnitude apart. So do an <code>f32</code> and an integer. Two <code>f32</code>s at different prefixes compare by the scaled float, and an <code>F64</code> (hosts) through <code>f64</code>.</p>
+<p><code>PartialEq</code> and <code>PartialOrd</code> compare values across <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefixes</a> and number types. Two integers compare exactly, even when one is 10⁶⁰ times the other. So do an <code>f32</code> and an integer. Two <code>f32</code>s at different prefixes compare by the scaled float, and an <code>F64</code> (hosts) through <code>f64</code>.</p>
 <h2 id="printing">Printing<a class="headerlink" href="#printing" title="Permanent link">&para;</a></h2>
-<p><code>Display</code> writes the number with its prefix, and <code>{:#}</code> writes it in the unit itself. <code>Debug</code> adds the unit's name and the number type. <code>defmt::Format</code> prints like <code>Display</code>.</p>
+<p><code>Display</code> writes the number with its <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a>, and <code>{:#}</code> writes it in the unit itself. <code>Debug</code> adds the unit's name and the number type. <code>defmt::Format</code> prints like <code>Display</code>.</p>
 <table>
 <thead>
 <tr>
@@ -14555,9 +14555,9 @@
 </table>
 <p><code>Baud</code> is a symbol rate, kept apart from <code>Hertz</code> so that a tool shows <code>115200 Bd</code> and not <code>115.2 kHz</code>. <code>Torque</code> (N·m) is kept apart from <code>Joule</code> the same way. <code>Ratio</code> is a plain fraction, for a duty cycle or a probability, and <code>DeciBel</code> is the logarithmic one.</p>
 <h2 id="cost-on-a-microcontroller">Cost on a microcontroller<a class="headerlink" href="#cost-on-a-microcontroller" title="Permanent link">&para;</a></h2>
-<p>The conversions, comparisons and bounds run on the integer kernel of <code>exact_units</code>, at the width of the enabled number types. With types up to 32 bits no <code>f64</code> or 128-bit code is linked. No float code is linked unless the API turns on <code>f32</code>. <code>f64</code> is for hosts.</p>
-<p>A no-float guard in the WireWeaver repository (<code>just no-float-guard</code>) builds a firmware calling each of these operations for Cortex-M0 and <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr>, and fails on any such symbol. Against the <code>i128</code> and <code>f64</code> paths this replaced, a Cortex-M0+ image (<code>opt-level = "z"</code>) is 14.6 KB smaller and a Cortex-M33 one 9.7 KB. A <code>FullScale</code> or binary-prefix conversion takes about a tenth of the instructions it did. One between two SI prefixes takes about as many.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div></div>
+<p>The conversions, comparisons and <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> checks run on the integer kernel of <code>exact_units</code>, at the width of the enabled number types. With types up to 32 bits no <code>f64</code> or 128-bit code is linked. No float code is linked unless the API turns on <code>f32</code>. <code>f64</code> is for hosts.</p>
+<p>A no-float guard in the WireWeaver repository (<code>just no-float-guard</code>) builds a firmware calling each of these operations for Cortex-M0 and <abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr>, and fails on any such symbol. Compared with conversions through <code>i128</code> and <code>f64</code>, a Cortex-M0+ image (<code>opt-level = "z"</code>) is 14.6 <abbr title="kilobyte">KB</abbr> smaller and a Cortex-M33 one 9.7 <abbr title="kilobyte">KB</abbr>. A <code>FullScale</code> or binary-<a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> conversion takes about a tenth of their instructions. One between two <abbr title="International System of Units">SI</abbr> prefixes takes about as many.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div></div>
 
 
 
@@ -14650,7 +14650,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

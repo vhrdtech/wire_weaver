@@ -7118,7 +7118,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12479,7 +12479,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14394,16 +14394,17 @@
 
 
 <h1 id="sampling-in-an-interrupt">Sampling in an interrupt<a class="headerlink" href="#sampling-in-an-interrupt" title="Permanent link">&para;</a></h1>
-<p>A power converter computes its inductor current and its voltages once per switching period, in an interrupt that
-runs hundreds of thousands of times a second. <code>sample(t, values)</code> from <a href="../every_sample/">Every sample</a> takes the
-whole row as one value: the interrupt first builds the row on its stack, and the sampler then copies it into the
-batch. For a level sampled in an interrupt, <a aria-describedby="vz-card-term-observe-cells-df10f6" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-cells-df10f6" href="/glossary/#term-observe-cells">observe cells</a> avoid that copy. The interrupt writes each value into
-a ring of atomics where it computes it, and <code>poll_properties</code> reads the ring later, in the event loop.</p>
+<p>A power converter computes its inductor current and its voltages once per switching period. It does so in an
+interrupt that runs hundreds of thousands of times a second. <code>sample(t, values)</code> from <a href="../every_sample/">Every sample</a>
+takes the whole row as one value. The interrupt first builds the row on its stack, and the sampler then copies it into
+the <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a>.</p>
+<p>For a level sampled in an interrupt, <a aria-describedby="vz-card-term-observe-cells-df10f6" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-cells-df10f6" href="/glossary/#term-observe-cells">observe cells</a> avoid that copy. The interrupt writes each value
+into a ring of atomics where it computes it, and <code>poll_properties</code> reads the ring later, in the <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> loop.</p>
 <p>The API and the wire don't change. Cells are the firmware's choice per level, and a host can't tell which one a
 device uses. This chapter shows the cells of a buck converter's power stage, and then a firmware that takes no
 samples at all.</p>
-<p>The API is <a aria-describedby="vz-card-file-examples-power-stage-api-src-lib-rs-611ced" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-power-stage-api-src-lib-rs-611ced" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/power_stage_api/src/lib.rs"><code>examples/power_stage_api/src/lib.rs</code></a>, three <code>+observe+batched</code> values of a buck converter. The firmware
-is the high-rate benchmark of the Cortex-M examples in <a aria-describedby="vz-card-file-examples-mcu-mcu-qemu-src-high-rate-rs-ecaae3" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-mcu-qemu-src-high-rate-rs-ecaae3" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/mcu_qemu/src/high_rate.rs"><code>examples_mcu/mcu_qemu/src/high_rate.rs</code></a>, which counts what
+<p>The API is <a aria-describedby="vz-card-file-examples-power-stage-api-src-lib-rs-611ced" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-power-stage-api-src-lib-rs-611ced" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/power_stage_api/src/lib.rs"><code>examples/power_stage_api/src/lib.rs</code></a>, three <code>+observe+batched</code> values of a buck converter. The firmware
+is the high-rate benchmark of the Cortex-M examples in <a aria-describedby="vz-card-file-examples-mcu-mcu-qemu-src-high-rate-rs-ecaae3" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-mcu-qemu-src-high-rate-rs-ecaae3" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/mcu_qemu/src/high_rate.rs"><code>examples_mcu/mcu_qemu/src/high_rate.rs</code></a>, which counts what
 each step costs on a Cortex-M3, a Cortex-<abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> and an STM32H725.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">PowerStage</span><span class="w"> </span><span class="p">{</span>
@@ -14416,8 +14417,8 @@ each step costs on a Cortex-M3, a Cortex-<abbr title="Arm Cortex-M4 with a float
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="choosing-cells">Choosing cells<a class="headerlink" href="#choosing-cells" title="Permanent link">&para;</a></h2>
-<p><code>observe_cells</code> in the <code>ww_codegen!</code> call names the levels that use cells, by their field name in <code>ObserveState</code>:
-<code>root</code> for the root level, <code>root_foc</code> for the motor demo's <code>foc</code>. Several names are separated by commas.</p>
+<p><code>observe_cells</code> in the <code>ww_codegen!</code> call names the levels that use cells, by their field name in <code>ObserveState</code>.
+The root level is <code>root</code>, and the motor demo's <code>foc</code> is <code>root_foc</code>. Several names are separated by commas.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">mod</span><span class="w"> </span><span class="nn">api_impl</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">wire_weaver</span><span class="p">::</span><span class="fm">ww_codegen!</span><span class="p">(</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">        </span><span class="n">power_stage_api</span><span class="w"> </span><span class="p">::</span><span class="w"> </span><span class="cp">$api</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="nc">Server</span><span class="p">,</span>
@@ -14430,10 +14431,10 @@ each step costs on a Cortex-M3, a Cortex-<abbr title="Arm Cortex-M4 with a float
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="p">);</span>
 </span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>observe_batch</code> sets the rows of a batch and <code>observe_outbox</code> the bytes of the level's outbox, as for a level without
+<p><code>observe_batch</code> sets the rows of a <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a> and <code>observe_outbox</code> the bytes of the level's outbox, as for a level without
 cells.</p>
 <h2 id="on-a-microcontroller">On a microcontroller<a class="headerlink" href="#on-a-microcontroller" title="Permanent link">&para;</a></h2>
-<p>The cells, the batches and the observe state are big: a few kilobytes each. On a microcontroller they live in
+<p>The cells, the <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batches</a> and the <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> state are big: a few kilobytes each. On a microcontroller they live in
 <code>static</code>s, built in place. The cells' type has a <code>const fn new</code>, so it is a plain <code>static</code>. The batches and the state
 are built into <code>StaticCell</code>s:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">static</span><span class="w"> </span><span class="no">ROOT</span><span class="p">:</span><span class="w"> </span><span class="n">api_impl</span><span class="p">::</span><span class="nc">RootCells</span><span class="o">&lt;</span><span class="no">RING</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api_impl</span><span class="p">::</span><span class="nc">RootCells</span><span class="p">::</span><span class="nf">new</span><span class="p">();</span>
@@ -14460,10 +14461,10 @@ cells' reader goes into the batches, and the cells' writer to the interrupt:</p>
 </span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Never build the state by value with <code>new</code> and move it into place on a microcontroller. Building it on the stack
-takes a frame of a few times its size: 31.6 KB for the motor demo's <code>foc</code> level, more than a small part has. The
+needs a few times its size in stack: 31.6 <abbr title="kilobyte">KB</abbr> for the motor demo's <code>foc</code> level. That is more than a small part has. The
 <code>init</code> functions take 8 bytes of stack at <code>opt-level = 3</code> and 72 bytes at <code>"z"</code> for the same level on a Cortex-<abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr>.</p>
 <h2 id="writing-a-row">Writing a row<a class="headerlink" href="#writing-a-row" title="Permanent link">&para;</a></h2>
-<p>The interrupt has one setter per <code>+batched</code> property of the level, and <code>commit(t)</code> ends the row:</p>
+<p>The interrupt has one setter per <code>+batched</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> of the level, and <code>commit(t)</code> ends the row:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// One row of three on observe cells: what a 400 kHz or 1 MHz interrupt does once its values are computed.</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="cp">#[inline(never)]</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">fn</span><span class="w"> </span><span class="nf">row_three</span><span class="p">(</span><span class="n">w</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">three</span><span class="p">::</span><span class="n">api_impl</span><span class="p">::</span><span class="nc">RootWriter</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="no">RING</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">run</span><span class="p">:</span><span class="w"> </span><span class="nc">Run</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="p">{</span>
@@ -14476,7 +14477,7 @@ takes a frame of a few times its size: 31.6 KB for the motor demo's <code>foc</c
 </span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Each setter is a few relaxed stores into the row being written. <code>commit</code> publishes the row between two fences when
-a host observes the level in <code>Samples</code> mode and <code>t</code> is on its grid; otherwise it drops it. There is no lock and no
+a host <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> the level in <code>Samples</code> mode and <code>t</code> is on its grid; otherwise it drops it. There is no lock and no
 read-modify-write, and nothing but the values on the stack. A debug build panics at <code>commit</code> when a setter of the row
 was not called; a release build pays nothing for that check.</p>
 <p>With nobody observing, the setters still store. An interrupt that computes a value only to observe it can skip the
@@ -14484,8 +14485,8 @@ work with <code>if w.is_sampling() { .. }</code>.</p>
 <p><code>&lt;Level&gt;Cells::writer()</code> hands out the one writer. It is <code>Send</code> but not <code>Sync</code>, so it moves into the interrupt and no
 second writer can exist. Dropping it gives it back.</p>
 <h2 id="reading-the-ring">Reading the ring<a class="headerlink" href="#reading-the-ring" title="Permanent link">&para;</a></h2>
-<p>Each <code>poll_properties</code> copies the rows committed since the last one into a staging batch: the time and the columns
-of the observed properties only. It then encodes and sends the batch as the sampler's batches are sent, with the
+<p>Each <code>poll_properties</code> copies the rows committed since the last one into a staging <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batch</a>: the time and the columns
+of the <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> only. It then encodes and sends the batch as the sampler's batches are sent, with the
 same bytes on the wire.</p>
 <p>A ring of <code>R</code> rows, <code>&lt;Level&gt;Cells&lt;R&gt;</code>, holds what the interrupt commits between two calls of <code>poll_properties</code>, and
 <code>R - 1</code> rows can wait. A row the interrupt writes over before it was read is dropped and counted in <code>missed</code>. A row
@@ -14497,8 +14498,8 @@ When nothing waits, both send the same bytes.</p>
 quantities, numbers and <code>bool</code> have it. <code>ww api scaffold --observe-cells root</code> writes the <code>static</code>, the state's type
 and the <code>ww_codegen!</code> argument.</p>
 <h2 id="what-cells-cost">What cells cost<a class="headerlink" href="#what-cells-cost" title="Permanent link">&para;</a></h2>
-<p>On an STM32H725 at 540 MHz, measured with the cycle counter on the motor demo's 21 <code>foc</code> values, a row through cells
-takes fewer cycles and much less stack than a row through <code>sample()</code>:</p>
+<p>The table shows the motor demo's 21 <code>foc</code> values, measured with the cycle counter on an STM32H725 at 540 MHz. A row
+through cells takes fewer cycles and much less stack than a row through <code>sample()</code>:</p>
 <table>
 <thead>
 <tr>
@@ -14523,8 +14524,8 @@ takes fewer cycles and much less stack than a row through <code>sample()</code>:
 </tr>
 </tbody>
 </table>
-<p>The copy moves into <code>poll_properties</code>, so the total CPU is about the same. What the interrupt saves, the event loop
-spends copying the ring: about 440 cycles a row at <code>opt-level = 3</code> with all 21 values observed. Both send the same
+<p>The copy moves into <code>poll_properties</code>, so the total CPU is about the same. What the interrupt saves, the <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> loop
+spends copying the ring: about 440 cycles a row at <code>opt-level = 3</code> with all 21 values <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a>. Both send the same
 bytes and take the same RAM, 8 656 bytes for this level. <a href="../batching_inside/#observe-cells-measured">Inside
 batching</a> has the full table.</p>
 <h2 id="a-firmware-that-takes-no-samples">A firmware that takes no samples<a class="headerlink" href="#a-firmware-that-takes-no-samples" title="Permanent link">&para;</a></h2>
@@ -14540,26 +14541,26 @@ because they are an optional feature of the product, leaves them out with <code>
 </span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span><span class="n">init</span><span class="p">:</span><span class="w"> </span><span class="n">api_impl</span><span class="p">::</span><span class="nc">ObserveState</span><span class="p">::</span><span class="nf">init</span><span class="p">(</span><span class="no">STATE</span><span class="p">.</span><span class="nf">uninit</span><span class="p">(),</span><span class="w"> </span><span class="nc">ObserveLimits</span><span class="p">::</span><span class="no">DEFAULT</span><span class="p">)</span>
 </span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="p">);</span>
 </span></code></pre></div>
-<p>The batches, the samplers, the outboxes and the scratch are then not generated. <code>ObserveState</code> and <code>poll_properties</code>
-are those of an API without <code>+batched</code> properties, so no batch or <code>Series</code> encoder is linked. On a Cortex-M0+ at
-<code>opt-level = "z"</code> this saves about 20 KB of flash on a level of four properties, as <a href="../../nomicon/flash_left_out/#no-samples-no-encoder-srv-56">the flash
+<p>The <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batches</a>, the samplers, the outboxes and the scratch are then not generated. <code>ObserveState</code> and <code>poll_properties</code>
+are those of an API without <code>+batched</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>, so no batch or <code>Series</code> encoder is linked. On a Cortex-M0+ at
+<code>opt-level = "z"</code> this saves about 20 <abbr title="kilobyte">KB</abbr> of flash on a level of four properties, as <a href="../../nomicon/flash_left_out/#no-samples-no-encoder-srv-56">the flash
 budget</a> measures. <code>observe_batch</code>, <code>observe_outbox</code> and
 <code>observe_cells</code> size batches that no longer exist, so each is a compile error next to it.</p>
-<p>Everything a host sees of the API stays the same: the introspection data, the API hash and the snapshot. The other
-modes send <code>One</code> values, byte for byte what a firmware with samples sends. A request for <code>Samples</code> mode is refused for
+<p>Everything a host sees of the API stays the same: the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data, the API hash and the <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>. The other
+modes send <code>One</code> values, byte for byte what a firmware with samples sends. A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> for <code>Samples</code> mode is refused for
 that property with <code>ModeNotSupported</code>, and the rest of the request applies.</p>
 <p>The firmware also says so when a host connects, in <code>ImageFacts::no_observe_samples</code> of the link's device info. The
-API hash can't say it, since two firmware images of one API share it. A client that asks for <code>Samples</code> from such a
-device stops before sending, with <code>Error::Unsupported</code>. That covers generated clients, the dynamic client,
+API hash can't say it, since two <a aria-describedby="vz-card-term-firmware-image-258cec" class="vz-ref vz-term" data-vz-card="vz-card-term-firmware-image-258cec" href="/glossary/#term-firmware-image">firmware images</a> of one API share it. A client that asks for <code>Samples</code> from such a
+device stops before sending, with <code>Error::Unsupported</code>. That covers generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a>, the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>,
 <code>ww observe --samples</code> and Python.</p>
-<p>The switch belongs to the firmware's <code>ww_codegen!</code> call, not to the API crate. The API crate is shared with every
+<p>The switch belongs to the firmware's <code>ww_codegen!</code> call, not to the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>. The API crate is shared with every
 client, so an attribute there would change the API for a choice one firmware makes.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../batching_inside/">Inside batching</a>: sealing, the store, and the measured cost per sample on a microcontroller.</li>
-<li><a href="../batched_streams/">Batching streams</a>: the same batches for a stream.</li>
+<li><a href="../batched_streams/">Batching streams</a>: the same <a aria-describedby="vz-card-term-batch-ad050f" class="vz-ref vz-term" data-vz-card="vz-card-term-batch-ad050f" href="/glossary/#term-batch">batches</a> for a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-observe-cells-df10f6" role="tooltip"><strong>observe cells</strong>: A ring of atomics an interrupt writes a level's samples into value by value, read later by <code>poll_properties</code>.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-power-stage-api-src-lib-rs-611ced" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/power_stage_api/src/lib.rs">examples/power_stage_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A few values of a power converter observed at its switching rate, for the `examples_mcu` high-rate observe</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-cells-df10f6" role="tooltip"><strong>observe cells</strong>: A ring of atomics an interrupt writes a level's samples into value by value, read later by <code>poll_properties</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-power-stage-api-src-lib-rs-611ced" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/power_stage_api/src/lib.rs">examples/power_stage_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A few values of a power converter observed at its switching rate, for the `examples_mcu` high-rate observe</span>
 <span class="sd">//! benches (API-50 cells, SW-64 column-wise `DeltaPacked`): a buck stage&#39;s inductor current and output and input</span>
 <span class="sd">//! voltages, sampled once per switching period (400 kHz to 2 MHz). [PowerStage] has three, [PowerStage2] two. No</span>
 <span class="sd">//! methods: the benches sample and poll from the firmware.</span>
@@ -14575,7 +14576,7 @@ client, so an attribute there would change the API for a choice one firmware mak
 <span class="w">    </span><span class="n">property</span><span class="o">!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="o">+</span><span class="n">batched</span><span class="w"> </span><span class="n">i_l</span><span class="p">:</span><span class="w"> </span><span class="nc">Ampere</span><span class="p">);</span>
 <span class="w">    </span><span class="sd">/// Output voltage: `Milli` `I32`.</span>
 <span class="w">    </span><span class="n">property</span><span class="o">!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="o">+</span><span class="n">batched</span><span class="w"> </span><span class="n">v_out</span><span class="p">:</span><span class="w"> </span><span class="nc">Volt</span><span class="p">);</span>
-</code></pre></div></div><div class="vz-card-more">13 more lines in the source</div><div class="vz-card-where">examples/power_stage_api/src/lib.rs:1-29</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/power_stage_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-mcu-qemu-src-high-rate-rs-ecaae3" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/mcu_qemu/src/high_rate.rs">examples_mcu/mcu_qemu/src/high_rate.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Shared body of the high-rate observe benches: a few values of a power converter observed at its switching rate,</span>
+</code></pre></div></div><div class="vz-card-more">13 more lines in the source</div><div class="vz-card-where">examples/power_stage_api/src/lib.rs:1-29</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/power_stage_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-mcu-qemu-src-high-rate-rs-ecaae3" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/mcu_qemu/src/high_rate.rs">examples_mcu/mcu_qemu/src/high_rate.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Shared body of the high-rate observe benches: a few values of a power converter observed at its switching rate,</span>
 <span class="sd">//! three ([power_stage_api::PowerStage]) at 400 kHz and 1 MHz, two ([power_stage_api::PowerStage2]) at 2 MHz, values</span>
 <span class="sd">//! from [super::power_signals]. One observe level, its shared clock, observe cells as the capture (API-50:</span>
 <span class="sd">//! `RootWriter::&lt;prop&gt;(..)` per value and `commit(t)`, a device time in ns), the column-wise `DeltaPacked` writer as</span>
@@ -14591,7 +14592,7 @@ client, so an attribute there would change the API for a choice one firmware mak
 <span class="sd">//! through [Meter]. Each row and poll is measured on its own (they change the state).</span>
 
 <span class="c1">// each bin uses a part</span>
-</code></pre></div></div><div class="vz-card-more">461 more lines in the source</div><div class="vz-card-where">examples_mcu/mcu_qemu/src/high_rate.rs:1-477</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples_mcu/mcu_qemu/src/high_rate.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">461 more lines in the source</div><div class="vz-card-where">examples_mcu/mcu_qemu/src/high_rate.rs:1-477</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples_mcu/mcu_qemu/src/high_rate.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-firmware-image-258cec" role="tooltip"><strong>firmware image</strong>: The bytes of one version of a program, as they are stored in flash and run.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
 
 
 
@@ -14684,7 +14685,7 @@ client, so an attribute there would change the API for a choice one firmware mak
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

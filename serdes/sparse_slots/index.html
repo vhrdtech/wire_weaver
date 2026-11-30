@@ -7109,7 +7109,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12470,7 +12470,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14401,7 +14401,7 @@
 
 <h1 id="sparse-slots-optionanyvec">Sparse slots: <code>OptionAnyVec</code><a class="headerlink" href="#sparse-slots-optionanyvec" title="Permanent link">&para;</a></h1>
 <p>An <code>OptionAnyVec</code> is a list of optional slots whose values can have different types, and only the present values are
-written. It suits messages that carry some of many things, such as the properties that changed since the last update.</p>
+written. It suits messages that carry some of many things, such as the <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> that changed since the last update.</p>
 <p>The type is a building block. Both sides know the type of each slot, which isn't stored, and slots are numbered from
 0. If you want a struct with one optional field per slot, use a <a href="../sparse/"><code>sparse</code> struct</a>,
 which is built on top of it.</p>
@@ -14514,7 +14514,7 @@ slots are present, then the values follow:</p>
 <p>The writer picks the smallest of four header forms for the set of present slots.
 <a href="../wire_format_encodings/#optionanyvec">The wire format page</a> describes all four.</p>
 <h2 id="how-much-it-saves">How much it saves<a class="headerlink" href="#how-much-it-saves" title="Permanent link">&para;</a></h2>
-<p>Take 32 properties of type <code>f32</code>, of which the ones in slots 3, 17 and 30 changed. In any encoding, their values
+<p>Take 32 <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> of type <code>f32</code>, of which the ones in slots 3, 17 and 30 changed. In any encoding, their values
 take 12 bytes. The rest is overhead:</p>
 <table>
 <thead>
@@ -14634,7 +14634,9 @@ never present, never for slots that a newer version might fill.</p>
 <h2 id="all-slots-present-eitheranyvec">All slots present: <code>EitherAnyVec</code><a class="headerlink" href="#all-slots-present-eitheranyvec" title="Permanent link">&para;</a></h2>
 <p><code>EitherAnyVec</code> is a list of values that are each one of two types. Every slot is present, and the number of slots
 isn't stored. A reply to <a href="../../api/multi_requests/#the-reply-an-eitheranyvec-of-results">multiple requests</a> uses it,
-with an error or a value for each request.</p>
+with an error or a value for each <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>.</p>
+<p>The next page, <a href="../layouts/">Fixed and sparse layouts</a>, changes how a whole type is laid out.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div></div>
 
 
 
@@ -14727,7 +14729,7 @@ with an error or a value for each request.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

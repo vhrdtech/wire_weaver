@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12463,7 +12463,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14379,14 +14379,15 @@
 
 <h1 id="captures-and-who-holds-a-device">Captures and who holds a device<a class="headerlink" href="#captures-and-who-holds-a-device" title="Permanent link">&para;</a></h1>
 <p>Programs that share devices need to know who is on the other end. This chapter covers three things the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> and
-the client library keep for that. The client meta is what a program says about itself when it connects. The lock files
-say which program holds which device. Captures record a device's traffic through the hub. The chapter builds on
+the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> library keep for that.</p>
+<p>The <a aria-describedby="vz-card-term-client-meta-0b6b3f" class="vz-ref vz-term" data-vz-card="vz-card-term-client-meta-0b6b3f" href="/glossary/#term-client-meta">client meta</a> is what a program says about itself when it connects. The lock files say which program holds
+which device. <a aria-describedby="vz-card-term-hub-capture-931bfe" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-capture-931bfe" href="/glossary/#term-hub-capture">Hub captures</a> record a device's traffic through the hub. The chapter builds on
 <a href="../hub_sharing/">Sharing a device</a> and <a href="../hub_claims/">Claims</a>.</p>
 <h2 id="who-connects-client-meta">Who connects: client meta<a class="headerlink" href="#who-connects-client-meta" title="Permanent link">&para;</a></h2>
-<p>A device, a log or a list of holders is more useful when it can say who is on the other end of a link: "<code>ww</code>, pid
-4711, started by roman on pc1, a command line tool" instead of "a host". So every client tells the device who it is
-in link setup. This <a aria-describedby="vz-card-term-client-meta-0b6b3f" class="vz-ref vz-term" data-vz-card="vz-card-term-client-meta-0b6b3f" href="/glossary/#term-client-meta">client meta</a> is an optional field of the link setup message, and the hub and the lock files
-show the same fields.</p>
+<p>A device, a log or a list of holders is more useful when it can say who is on the other end of a link. It can then
+show "<code>ww</code>, pid 4711, started by roman on pc1, a command line tool" instead of "a host". So every <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> tells
+the device who it is in link setup. This <a aria-describedby="vz-card-term-client-meta-0b6b3f" class="vz-ref vz-term" data-vz-card="vz-card-term-client-meta-0b6b3f" href="/glossary/#term-client-meta">client meta</a> is an optional field of the link setup message, and the
+<a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> and the lock files show the same fields.</p>
 <p>Nothing decides on it, with one exception below: it is free text for people, not authentication, and a client can say
 what it likes.</p>
 <table>
@@ -14461,12 +14462,12 @@ its purpose and gives clones of one <code>ClientMeta</code> to both its clients:
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="p">.</span><span class="nf">connect</span><span class="p">()</span>
 </span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p>The instance id is picked when <code>ClientMeta::new()</code> runs, so every connection made with clones of one meta shares it.
-That is the exception: a <a href="../hub_claims/#taking-a-claim">claim</a> belongs to an instance id, and every connection that
-carries it may use the claimed resource. The viewer lists programs by their instance id for the same reason, since
-each of a program's connections is a client of its own to the hub.</p>
+<p>The instance id is picked when <code>ClientMeta::new()</code> runs, so every <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> made with clones of one meta shares
+it. That is the exception. A <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> belongs to an instance id (<a href="../hub_claims/#taking-a-claim">Taking a claim</a>), and
+every connection that carries it may use the claimed <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a>. The viewer lists programs by their instance id for
+the same reason. Each of a program's connections is a client of its own to the hub.</p>
 <p>Long values are cut, names to 48 bytes, so the message stays small. A device with a tiny receive buffer gets a short
-form, and one that can't take even that gets none: a connection never fails because of its meta.
+form. One that can't take even that gets none, so a connection never fails because of its meta.
 <code>no_client_meta()</code> sends nothing.</p>
 <p>On the device, <code>ww_device::DeviceLink::peer_meta()</code> returns the last host's meta, cut to fit about 90 bytes of RAM, or
 <code>None</code> for a host that sent nothing. It is set before the link reports <code>LinkEvent::Up</code>, so firmware that logs who
@@ -14475,16 +14476,16 @@ connected reads it there.</p>
 understand those built after, both ways. Its kind has <code>future_version = Newer</code>, so a kind added later decodes as
 <code>Newer</code>.</p>
 <h2 id="who-holds-a-device">Who holds a device<a class="headerlink" href="#who-holds-a-device" title="Permanent link">&para;</a></h2>
-<p>Every program that links <code>wire_weaver_client</code> and opens a USB interface or a debug probe writes a lock file first,
-with a hub or without. The files live in <code>holders/</code> in the runtime directory, which only the user can reach, as
+<p>Every program that links <code>wire_weaver_client</code> and opens a USB interface or a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a> writes a lock file first,
+with a <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> or without. The files live in <code>holders/</code> in the runtime directory, which only the user can reach, as
 <a href="../hub_sharing/#who-can-connect">Who can connect</a> explains.</p>
-<p>A lock file is named after the device's <a aria-describedby="vz-card-term-device-key-8fb874" class="vz-ref vz-term" data-vz-card="vz-card-term-device-key-8fb874" href="/glossary/#term-device-key">device key</a>. A USB serial number is a string the device chose, so the key
-is untrusted input: in the file name, every byte but lower-case letters, digits and <code>-</code> becomes <code>_</code> and its hex
-value. Two keys never share a file, also on a filesystem that ignores case, so a device with a crafted serial can't
-make another one look held.</p>
-<p>Before it claims the USB interface or attaches the probe, the holder takes an exclusive OS lock on the file
-(<code>File::try_lock</code>) and keeps the file open while it holds the device. The OS releases the lock when the process
-exits, cleanly or not, so a claim never outlives its program. The file's content is a few <code>key = value</code> lines:</p>
+<p>A lock file is named after the device's <a aria-describedby="vz-card-term-device-key-8fb874" class="vz-ref vz-term" data-vz-card="vz-card-term-device-key-8fb874" href="/glossary/#term-device-key">device key</a>. A USB serial number is a string the device chose, so the device
+key is untrusted input. In the file name, every byte but lower-case letters, digits and <code>-</code> becomes <code>_</code> and its hex
+value. Two device keys never share a file, also on a filesystem that ignores case. A device with a crafted serial thus
+can't make another one look held.</p>
+<p>Before it takes the USB interface or attaches the probe, the holder takes an exclusive OS lock on the file
+(<code>File::try_lock</code>). It keeps the file open while it holds the device. The OS releases the lock when the process
+exits, cleanly or not, so a lock never outlives its program. The file's content is a few <code>key = value</code> lines:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>key = usb:046d:c52b:ABCD1234:0
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>pid = 4821
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>program = pw
@@ -14500,8 +14501,8 @@ exits, cleanly or not, so a claim never outlives its program. The file's content
 </span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>instance_id = 9318842301562216747
 </span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>handover = /run/user/1000/ww/holders/usb_046d_c52b_ABCD1234_0.sock
 </span></code></pre></div>
-<p><code>mode</code> is <code>direct</code> for a program and <code>hub</code> for the hub. <code>kind</code> to <code>instance_id</code> are the holder's client meta.
-<code>handover</code> is its socket for a <a href="../hub_handover/#polite-handover">polite handover</a>. A reader ignores keys it doesn't
+<p><code>mode</code> is <code>direct</code> for a program and <code>hub</code> for the hub. <code>kind</code> to <code>instance_id</code> are the holder's <a aria-describedby="vz-card-term-client-meta-0b6b3f" class="vz-ref vz-term" data-vz-card="vz-card-term-client-meta-0b6b3f" href="/glossary/#term-client-meta">client meta</a>.
+<code>handover</code> is its socket for a <a href="../hub_handover/#polite-handover">polite handover</a>. A reader ignores lines it doesn't
 know and reads the content only after it found the lock held, never from the content alone.</p>
 <p>A program refused because another one holds the device says who, from the holder's lock file:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>device is already open by another WireWeaver program or connection; held by pw, pid 4711, Cli, roman@pc1, direct,
@@ -14514,10 +14515,11 @@ then scans <code>/proc/*/fd</code> for the process that has the device's node op
 <p><code>wire_weaver_client::holders::holder_of(key)</code> answers for one device, and <code>holders::list()</code> for every device held now.
 The hub's device list and <code>ww hub who</code> build on them, and <code>ww hub who</code> works without a hub.</p>
 <h2 id="captures">Captures<a class="headerlink" href="#captures" title="Permanent link">&para;</a></h2>
-<p>A hub records the links of the devices it holds while a program asks it to, through the group <code>captures</code> of its API.
-It taps a device only while a <a aria-describedby="vz-card-term-capture-c2079d" class="vz-ref vz-term" data-vz-card="vz-card-term-capture-c2079d" href="/glossary/#term-capture">capture</a> of it exists, opening the device for that if needed. It records sessions,
-link events, frames and messages both ways, and for each request it forwards, which program sent it under which seq.
-Recording reads traffic and changes nothing on the device, so it needs no claim.</p>
+<p>A <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> records the links of the devices it holds while a program asks it to, through the group <code>captures</code> of its
+API. It taps a device only while a <a aria-describedby="vz-card-term-hub-capture-931bfe" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-capture-931bfe" href="/glossary/#term-hub-capture">hub capture</a> of it exists, opening the device for that if needed. It records
+sessions, the link going up and down, <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frames</a> and messages both ways. For each <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> it forwards, it
+records which program sent it under which seq. A hub capture reads traffic and changes nothing on the device, so it
+needs no <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a>.</p>
 <p>The hub keeps no records itself: the program that hosts it passes a capture host in <code>HubConfig::captures</code>. The <code>ww</code>
 of the ww_tools repository and the Python package pass one. A hub hosted by a test or an example doesn't, and
 answers <code>CaptureError::NotAvailable</code>, naming itself. <code>ww hub status</code> says beforehand whether the hub records.</p>
@@ -14559,33 +14561,36 @@ answers <code>CaptureError::NotAvailable</code>, naming itself. <code>ww hub sta
 </tr>
 </tbody>
 </table>
-<p>A capture ends with the last connection of the last program that has a part in it, so a program that records a long
-run stays connected. A watch reads with a pressure policy. <code>RealTime</code> skips to the newest records when it falls too
-far behind, and says so with a gap. <code>Everything</code> reads in order as fast as the program takes it, with a gap for what
-the capture dropped at its RAM limit. The device's event loop never waits for a watch.</p>
-<p>A capture lives in the hub: nothing of it survives a hub restart or a handover unless it was saved.</p>
+<p>A capture ends with the last <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> of the last program that has a part in it. A program that records a long run
+thus stays connected.</p>
+<p>A watch reads with a pressure policy. <code>RealTime</code> skips to the newest records when it falls too far behind, and marks the
+skipped records with a <code>Gap</code> entry. <code>Everything</code> reads in order as fast as the program takes it, with a <code>Gap</code> entry for
+what the capture dropped at its RAM limit. The device's <a aria-describedby="vz-card-term-event-loop-068271" class="vz-ref vz-term" data-vz-card="vz-card-term-event-loop-068271" href="/glossary/#term-event-loop">event loop</a> in the hub never waits for a watch.</p>
+<p>A capture lives in the hub: nothing of it survives a hub restart or a <a aria-describedby="vz-card-term-handover-ebaa26" class="vz-ref vz-term" data-vz-card="vz-card-term-handover-ebaa26" href="/glossary/#term-handover">handover</a> unless it was saved.</p>
 <h3 id="trust-and-limits">Trust and limits<a class="headerlink" href="#trust-and-limits" title="Permanent link">&para;</a></h3>
-<p>Every connection runs as the hub's own OS user, so a capture gives a program nothing it couldn't record itself. Some
-calls still need care:</p>
+<p>Every <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> runs as the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>'s own OS user, so a capture gives a program nothing it couldn't record itself.
+Some calls still need care:</p>
 <ul>
 <li><code>save</code> writes as the hub's user at a path another process chose. The path must be absolute, without <code>.</code> or <code>..</code>, in
   an existing directory, and must name no existing file or symlink. The file is created with mode 0600, since a
   capture can hold secrets, and never overwrites anything.</li>
 <li>What each caller may do is one allow-list in the hub, deny by default. <code>discard</code> and <code>set_ram_max</code> need a part in
-  the capture, so one program never drops or shrinks another's recording. A client of kind <code>Hub</code> may only <code>start</code> and
+  the capture, so one program never drops or shrinks another's capture. A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> of kind <code>Hub</code> may only <code>start</code> and
   <code>stop</code>, and only a few captures.</li>
 <li>Both checks rest on what a client says of itself: its instance id and its kind. That holds between programs of one
   OS user, the only ones the socket lets in.</li>
-<li>Every list and string of the captures API is bounded by a constant of <code>ww_hub_api</code>, checked when decoded.</li>
+<li>Every list and string of the captures API is bounded by a <code>const</code> of <code>ww_hub_api</code>, checked when decoded.</li>
 <li>A capture host that panics doesn't take the hub with it. Its tap is dropped from the link, the link goes on, and
   <code>captures()</code> lists the capture as broken.</li>
 </ul>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../hub_sharing/#the-hubs-api">The hub's API</a>: the registry that lists devices, holders and clients.</li>
-<li><a href="../tap/">Recording traffic</a>: the link tap a capture is made with.</li>
+<li><a href="../hub_sharing/#the-hubs-api">The hub's API</a>: the registry that lists devices, holders and <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a>.</li>
+<li><a href="../tap/">Capturing traffic</a>: the link tap a <a aria-describedby="vz-card-term-hub-capture-931bfe" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-capture-931bfe" href="/glossary/#term-hub-capture">hub capture</a> is made with.</li>
+<li><a href="../../std_library/ww_dfu/">Firmware update</a>: the next part, the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> in depth, starts with <code>ww dfu</code>,
+  which takes the whole device through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-client-meta-0b6b3f" role="tooltip"><strong>client meta</strong>: What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission.</div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-capture-c2079d" role="tooltip"><strong>capture</strong>: A recording of a device's link traffic that the hub makes while programs ask it to.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-client-meta-0b6b3f" role="tooltip"><strong>client meta</strong>: What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-capture-931bfe" role="tooltip"><strong>hub capture</strong>: A recording of a device's link traffic that the hub makes while programs ask it to.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-event-loop-068271" role="tooltip"><strong>event loop</strong>: The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: <code>run()</code> of a device's server or the firmware's own loop, or the client's tasks on a host.</div><div class="vz-card vz-card-term" id="vz-card-term-handover-ebaa26" role="tooltip"><strong>handover</strong>: A device or the hub itself passing from one process to another while the programs that use it carry on.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div></div>
 
 
 
@@ -14678,7 +14683,7 @@ calls still need care:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

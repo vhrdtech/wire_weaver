@@ -6992,7 +6992,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12457,7 +12457,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14346,12 +14346,18 @@
 
 
 <h1 id="block-devices-and-sd-cards">Block devices and <abbr title="Secure Digital card">SD</abbr> cards<a class="headerlink" href="#block-devices-and-sd-cards" title="Permanent link">&para;</a></h1>
-<p>A device that holds an <abbr title="Secure Digital card">SD</abbr> card, an eMMC chip or a flash chip can let a host read and write its blocks over WireWeaver. Typical uses are loading a file onto the card, checking what a recorder wrote, and bringing up a card that does not initialise. Two traits cover this. <code>BlockDevice</code> of the crate <code>ww_block</code> reads and writes blocks of any medium. <code>SdCard</code> of the crate <code>ww_sd</code> adds raw access to the registers and the commands of an <abbr title="Secure Digital card">SD</abbr> card.</p>
-<p>The examples come from the tests of the crate <code>block_sd</code>. A simulated card with 64 blocks of 512 bytes serves both traits, and a generated client calls them. Run the tests from a checkout of the <code>ww_stdlib</code> repository:</p>
+<p>A device that holds an <abbr title="Secure Digital card">SD</abbr> card, an eMMC chip or a flash chip can let a host read and write its blocks over WireWeaver. Typical uses are loading a file onto the card, checking what a <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> wrote, and bringing up a card that does not initialise. Two traits cover this. <code>BlockDevice</code> of the crate <code>ww_block</code> reads and writes blocks of any storage. <code>SdCard</code> of the crate <code>ww_sd</code> adds raw access to the registers and the commands of an <abbr title="Secure Digital card">SD</abbr> card.</p>
+<p>The examples come from the tests of the crate <code>block_sd</code>. A simulated card with 64 blocks of 512 bytes serves both traits, and a generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> calls them. Run the tests from a checkout of the <code>ww_stdlib</code> repository:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cargo<span class="w"> </span>nextest<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>block_sd
 </span></code></pre></div>
 <h2 id="reading-blocks">Reading blocks<a class="headerlink" href="#reading-blocks" title="Permanent link">&para;</a></h2>
-<p>A block is the smallest unit that the medium reads or writes: 512 bytes on <abbr title="Secure Digital card">SD</abbr> cards and eMMC. A <strong>logical block address</strong> (LBA) counts blocks from 0. The call <code>geometry</code> returns what a host needs to address the medium: the block size, the number of blocks, the most blocks one call carries, the erase unit and the product name.</p>
+<p>A block is the smallest unit that the storage reads or writes: 512 bytes on <abbr title="Secure Digital card">SD</abbr> cards and eMMC. A <strong>block address</strong> counts blocks from 0. The call <code>geometry</code> returns what a host needs to address the storage:</p>
+<ul>
+<li>the block size and the number of blocks;</li>
+<li>the most blocks one call carries;</li>
+<li>the erase unit;</li>
+<li>the product name.</li>
+</ul>
 <p>Reads are free. <code>read</code>, <code>crc</code> and the bulk reads work at any time, even while the device writes to the card itself, because the device serialises the bus. The call <code>crc</code> returns the <abbr title="cyclic redundancy check">CRC</abbr>-32 of a range, computed on the device. A host checks what it wrote without reading it back over a slow link.</p>
 <p>The test reads two blocks, one call each, and compares the <abbr title="cyclic redundancy check">CRC</abbr> of the device with its own:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">card</span><span class="p">().</span><span class="nf">geometry</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
@@ -14387,7 +14393,7 @@
 </span></code></pre></div>
 <p>A host sizes its calls by <code>max_blocks</code> of the geometry. A device with 1 KiB messages takes one 512-byte block per call, and a device with 4 KiB messages takes eight. A larger call is refused with <code>InvalidArgument</code>, and an address beyond the card with <code>OutOfRange</code>.</p>
 <h2 id="writing-under-a-lease">Writing under a lease<a class="headerlink" href="#writing-under-a-lease" title="Permanent link">&para;</a></h2>
-<p>A write can destroy what the user of the card keeps there. A recorder, for example, logs to the card while the host is connected. Writes therefore need a <strong>lease</strong>. A lease is a token that gives one host the right to write for a limited time, and it stops the user of the card for that time.</p>
+<p>A write can destroy what the user of the card keeps there. A <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a>, for example, logs to the card while the host is connected. Writes therefore need a <strong>lease</strong>. A lease is a token that gives one host the right to write for a limited time. It stops the user of the card for that time.</p>
 <p>Without a lease the card is read-only. The test tries to write without one:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// writes need the lease</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">new</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mh">0xa5</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="no">BLOCK</span><span class="p">];</span>
@@ -14403,13 +14409,13 @@
 </span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="p">;</span>
 </span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nf">block_error</span><span class="p">(</span><span class="n">r</span><span class="p">),</span><span class="w"> </span><span class="nc">BlockErrorOwned</span><span class="p">::</span><span class="nc">BadLease</span><span class="p">);</span>
 </span></code></pre></div>
-<p>Writing takes these steps:</p>
+<p>Writing goes like this:</p>
 <ol>
 <li>Call <code>claim</code> with the time in seconds that you need. The device stops the user of the card first, so the call may take a while. Only one lease exists at a time, and a second <code>claim</code> fails with <code>Busy</code>.</li>
 <li>Call <code>write</code> with the lease, the address, the data and the <abbr title="cyclic redundancy check">CRC</abbr>-32 of the data. The device checks the <abbr title="cyclic redundancy check">CRC</abbr> before it writes anything, and answers <code>BadCrc</code> otherwise. Call <code>erase</code> to erase a range.</li>
-<li>Call <code>release</code>. The user of the card mounts it again and finds what the host wrote.</li>
+<li>Call <code>release</code>. The user of the card opens it again and finds what the host wrote.</li>
 </ol>
-<p>Every call with the lease renews it. When the time passes without a call, or when the card is removed, the lease lapses and the card returns to its user. A host that crashes mid-job therefore leaves the device working again. The test goes through all steps, including a write with a wrong <abbr title="cyclic redundancy check">CRC</abbr> that changes nothing:</p>
+<p>Every call with the lease renews it. When the time passes without a call, or when the card is removed, the lease lapses and the card returns to its user. A host that crashes mid-job therefore leaves the device working again. The test goes through all three calls, including a write with a wrong <abbr title="cyclic redundancy check">CRC</abbr> that changes nothing:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// claiming stops the card&#39;s user, one lease at a time</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="fm">assert!</span><span class="p">(</span><span class="n">m</span><span class="p">.</span><span class="nf">lock</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">().</span><span class="n">user_running</span><span class="p">);</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">lease</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">card</span><span class="p">().</span><span class="nf">claim</span><span class="p">(</span><span class="nc">Secs</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">10</span><span class="p">)).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
@@ -14482,7 +14488,7 @@
 </span><span id="__span-3-70"><a id="__codelineno-3-70" name="__codelineno-3-70" href="#__codelineno-3-70"></a>
 </span><span id="__span-3-71"><a id="__codelineno-3-71" name="__codelineno-3-71" href="#__codelineno-3-71"></a><span class="n">client</span><span class="p">.</span><span class="nf">card</span><span class="p">().</span><span class="nf">release</span><span class="p">(</span><span class="n">lease</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span></code></pre></div>
-<p>The firmware decides which links may claim the card. A USB link may be allowed, for example, and a remote UDP link refused with <code>Refused</code>. The handler of <code>claim</code> knows the link from the <a href="../../api/methods/#handler-context">handler context</a>.</p>
+<p>The firmware decides which links may take a lease. A USB link may be allowed, for example, and a remote UDP link refused with <code>Refused</code>. The <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> of <code>claim</code> knows the link from the <a href="../../api/methods/#handler-context">handler context</a>.</p>
 <h2 id="writing-many-blocks">Writing many blocks<a class="headerlink" href="#writing-many-blocks" title="Permanent link">&para;</a></h2>
 <p>Single calls cost a round trip each. The bulk calls <code>write_runs</code> and <code>read_runs</code> move many runs of blocks over a <a href="../../nomicon/sink_credit/">credit sink</a> and report how far they got with <code>written</code>. The <a href="../ww_block/#bulk">reference page</a> describes them. A small device leaves them out, like any <a href="../../api/optional_items/">optional item</a>.</p>
 <h2 id="looking-at-the-sd-card-itself">Looking at the <abbr title="Secure Digital card">SD</abbr> card itself<a class="headerlink" href="#looking-at-the-sd-card-itself" title="Permanent link">&para;</a></h2>
@@ -14535,6 +14541,7 @@
 <li><a href="../ww_block/"><code>ww_block</code></a> and <a href="../ww_sd/"><code>ww_sd</code></a> list every type, the <abbr title="cyclic redundancy check">CRC</abbr> table sizes and the errors.</li>
 <li><a href="../ww_recorder/">Recording on the device</a> is a user of the card that the lease stops.</li>
 </ul>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
 
 
 
@@ -14627,7 +14634,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

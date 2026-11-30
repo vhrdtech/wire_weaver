@@ -7076,7 +7076,7 @@
   <span class="md-ellipsis">
     
   
-  Points and origins in the model and in tools
+  Points and origins in the model
 
     
   </span>
@@ -12437,7 +12437,7 @@
   <span class="md-ellipsis">
     
   
-  ww config, ww elf, ww settings and ww udev
+  ww config, ww elf, ww settings, ww udev
 
     
   </span>
@@ -14342,18 +14342,19 @@
 
 
 <h1 id="streams-that-lose-nothing">Streams that lose nothing<a class="headerlink" href="#streams-that-lose-nothing" title="Permanent link">&para;</a></h1>
-<p>A plain stream sends each item once and forgets it. <a href="../../basic/streams/">Streams and sinks</a> showed what that means:
-an item lost on the way is gone, and nobody is told. That suits a sensor whose newest value is all that matters. It
-doesn't suit a recording. A logic analyzer that captures a burst of samples needs every sample, in order. A host
-that decodes a serial protocol from it needs to know exactly where a piece is missing, or it decodes garbage.</p>
+<p>A plain <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> sends each item once and forgets it. <a href="../../basic/streams/">Streams and sinks</a> showed what that
+means: an item lost on the way is gone, and nobody is told. That suits a sensor whose newest value is all that
+matters, but not a <a aria-describedby="vz-card-term-recording-5df7b5" class="vz-ref vz-term" data-vz-card="vz-card-term-recording-5df7b5" href="/glossary/#term-recording">recording</a>.</p>
+<p>A logic analyzer that records a burst of samples needs every sample, in order. A host that decodes a serial protocol
+from it needs to know exactly where a piece is missing, or it decodes garbage.</p>
 <p>WireWeaver has two more kinds of stream for such data. A <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> numbers everything it sends, so the
-host learns exactly what it missed, where, and on which side. A <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> does that too, and the device
-also keeps what it sent until the host confirms it, so a loss on the link or a host that goes away loses nothing.
-This chapter shows both from Rust: how to declare them, what the device does, what the host reads, and how a host
-picks up where it left off.</p>
+host learns exactly what it missed, where, and on which side. A <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> does that too. The device also
+keeps what it sent until the host confirms it. A loss on the link or a host that goes away then loses nothing.</p>
+<p>This chapter shows both from Rust. It shows how to declare them, what the device does, what the host reads, and how a
+host picks up where it left off.</p>
 <h2 id="the-example-a-logic-analyzer">The example: a logic analyzer<a class="headerlink" href="#the-example-a-logic-analyzer" title="Permanent link">&para;</a></h2>
 <p>The chapter's device is the logic analyzer of <code>examples/capture</code>. It has eight digital inputs and records bursts of
-samples on request. Its API, in <a aria-describedby="vz-card-file-examples-capture-api-src-lib-rs-88a1fc" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-api-src-lib-rs-88a1fc" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture_api/src/lib.rs"><code>examples/capture_api/src/lib.rs</code></a>, has one stream of each kind:</p>
+samples on <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>. Its API, in <a aria-describedby="vz-card-file-examples-capture-api-src-lib-rs-88a1fc" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-api-src-lib-rs-88a1fc" href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture_api/src/lib.rs"><code>examples/capture_api/src/lib.rs</code></a>, has one <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> of each kind:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The edges of the trigger input in each recorded burst. The device keeps none of them: those it can&#39;t send</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">/// are counted. Unit: edge.</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">#[counted]</span>
@@ -14367,13 +14368,13 @@ samples on request. Its API, in <a aria-describedby="vz-card-file-examples-captu
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="sd">/// Records a burst of `count` samples into the open recording. `WrongState` before `samples` was ever opened.</span>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="k">fn</span><span class="w"> </span><span class="nf">record</span><span class="p">(</span><span class="n">count</span><span class="p">:</span><span class="w"> </span><span class="nc">Fixed</span><span class="o">&lt;</span><span class="nc">Sample</span><span class="p">,</span><span class="w"> </span><span class="nc">One</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="nc">Range</span><span class="o">&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">4096</span><span class="o">&gt;&gt;</span><span class="p">);</span>
 </span></code></pre></div>
-<p><code>samples</code> is a reliable stream with a configuration: opening it sets the sample rate and the input whose edges the
+<p><code>samples</code> is a <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> with a configuration. Opening it sets the sample rate and the input whose edges the
 analyzer reports, and the device answers with the rate it really records at. Each item is a block of up to 64
-samples, one byte per sample. <code>edges</code> is a counted stream of the changes of that one input. <code>record</code> asks the
+samples, one byte per sample. <code>edges</code> is a <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> of the changes of that one input. <code>record</code> asks the
 analyzer to record a burst into both.</p>
 <p><code>#[counted]</code> above <code>stream!</code>, or <code>counted</code> in <code>#[stream(T, ..)]</code>, makes a stream counted; <code>reliable</code> makes it
-reliable. The kind is part of the API, so every client and tool knows it, and the item types carry none of it: the
-framework puts the position of each item in a small head in front of it, and <code>Edge</code> stays plain data.</p>
+reliable. The kind is part of the API, so every <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> and tool knows it. The item types carry none of it. The
+framework puts the position of each item in a small <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">head</a> in front of it, and <code>Edge</code> stays plain data.</p>
 <p>The configuration and the edge are ordinary types with typed numbers:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// How to record.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[derive_shrink_wrap(</span>
@@ -14417,7 +14418,7 @@ this chapter connect to it:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>capture<span class="w"> </span>--example<span class="w"> </span>capture_sim
 </span></code></pre></div>
 <h2 id="choosing-a-kind">Choosing a kind<a class="headerlink" href="#choosing-a-kind" title="Permanent link">&para;</a></h2>
-<p>What a stream costs grows with what it promises:</p>
+<p>What a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> costs grows with what it promises:</p>
 <table>
 <thead>
 <tr>
@@ -14468,25 +14469,25 @@ this chapter connect to it:</p>
 </table>
 <p>Choose by what a missing piece costs:</p>
 <ul>
-<li><strong>Plain</strong>, when only the newest value matters: a motor controller's state at 1 kHz, where an old value is
-  worthless.</li>
-<li><strong>Counted</strong>, when a gap is acceptable but must show where it is: measured data, telemetry over UDP, the edges of
-  an input.</li>
-<li><strong>Reliable</strong>, when every item must arrive: logs, captures whose decoders can't recover from a gap, data loggers that
-  record while no host is connected.</li>
+<li>A plain stream fits when only the newest value matters: a motor controller's state at 1 kHz, where an old value
+  is worthless.</li>
+<li>A <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> fits when a <a aria-describedby="vz-card-term-gap-d5ef7d" class="vz-ref vz-term" data-vz-card="vz-card-term-gap-d5ef7d" href="/glossary/#term-gap">gap</a> is acceptable but must show where it is: measured data, telemetry over UDP,
+  the edges of an input.</li>
+<li>A reliable stream fits when every item must arrive: logs, and recordings whose decoders can't recover from a gap.
+  It also fits data loggers that record with no host connected.</li>
 </ul>
-<p>How much a reliable stream keeps, and where, is the device's choice, not the API's. One device keeps 8 KiB in RAM,
+<p>How much a <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> keeps, and where, is the device's choice, not the API's. One device keeps 8 KiB in RAM,
 another days of data on an <abbr title="Secure Digital card">SD</abbr> card, behind the same API.</p>
 <h2 id="in-this-chapter">In this chapter<a class="headerlink" href="#in-this-chapter" title="Permanent link">&para;</a></h2>
 <ol>
-<li><a href="../lossless_positions/">Positions, gaps and cursors</a>: how a counted stream numbers what it sends, and what the
+<li><a href="../lossless_positions/">Positions, gaps and cursors</a>: how a <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> numbers what it sends, and what the
    host learns from the numbers.</li>
-<li><a href="../lossless_device/">The device side</a>: the state each stream keeps, sending and storing, and the event loop.</li>
-<li><a href="../lossless_host/">Reading on the host</a>: events, acknowledgements and counts.</li>
-<li><a href="../lossless_resume/">Resuming a stream</a>: picking up from a saved cursor, the newest data first.</li>
+<li><a href="../lossless_device/">The device side</a>: the state each <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> keeps, sending and storing, and the event loop.</li>
+<li><a href="../lossless_host/">Reading on the host</a>: <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a>, acknowledgements and counts.</li>
+<li><a href="../lossless_resume/">Resuming a stream</a>: picking up from a saved <a aria-describedby="vz-card-term-cursor-7a458c" class="vz-ref vz-term" data-vz-card="vz-card-term-cursor-7a458c" href="/glossary/#term-cursor">cursor</a>, the newest data first.</li>
 </ol>
 <p><a href="../python_streams/">Python: streams that lose nothing</a> reads the same analyzer from Python.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-api-src-lib-rs-88a1fc" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture_api/src/lib.rs">examples/capture_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the logic analyzer example: eight digital inputs that record a burst of samples, which must arrive</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-recording-5df7b5" role="tooltip"><strong>recording</strong>: A labelled span of the log of a recorder.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-api-src-lib-rs-88a1fc" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture_api/src/lib.rs">examples/capture_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the logic analyzer example: eight digital inputs that record a burst of samples, which must arrive</span>
 <span class="sd">//! complete and in order.</span>
 <span class="sd">//!</span>
 <span class="sd">//! The recording is a reliable stream: the device keeps each block of samples until the host acknowledges it, so a</span>
@@ -14502,7 +14503,7 @@ another days of data on an <abbr title="Secure Digital card">SD</abbr> card, beh
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">prefix</span><span class="p">::{</span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="n">One</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">units</span><span class="p">::{</span><span class="n">Channel</span><span class="p">,</span><span class="w"> </span><span class="n">Hertz</span><span class="p">,</span><span class="w"> </span><span class="n">Sample</span><span class="p">,</span><span class="w"> </span><span class="n">Volt</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Fixed</span><span class="p">,</span><span class="w"> </span><span class="n">Index</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">84 more lines in the source</div><div class="vz-card-where">examples/capture_api/src/lib.rs:1-100</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture_api/src/lib.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">84 more lines in the source</div><div class="vz-card-where">examples/capture_api/src/lib.rs:1-100</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2683cb5148f3d47830436737be3743af39c5173b/examples/capture_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-head-277480" role="tooltip"><strong>stream head</strong>: The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made.</div><div class="vz-card vz-card-term" id="vz-card-term-gap-d5ef7d" role="tooltip"><strong>gap</strong>: A run of positions of a counted or reliable stream that the host did not receive, with its cause: the device, the link, the store or the host.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div></div>
 
 
 
@@ -14595,7 +14596,7 @@ another days of data on an <abbr title="Secure Digital card">SD</abbr> card, beh
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796058454">wire_weaver 0.6.0 · 2683cb5 · built 2026-11-30 17:07 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

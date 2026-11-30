@@ -1,3 +1,3 @@
 # follow_reboot
 
-Tests CLT-21 end to end without hardware: a simulated device whose app reboots into the boot ROM, comes back as a BOOTSEL device under the same serial number, and takes a new image over PICOBOOT. Its API is `follow_reboot_api`; see `docs/transport/follow_reboot.md`.
+The CLT-21 test harness: a simulated device whose app reboots into an updater that speaks no WireWeaver (`SimUpdater`), comes back as that USB device under the same serial number, takes a new image and boots it. Its tests use a plain loader; ww_stdlib's `ww_boot_rom` puts the simulated RP2350 and STM32 boot ROMs under it. Its API is `follow_reboot_api`; see `docs/advanced/follow_reboot.md`.

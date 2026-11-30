@@ -136,7 +136,9 @@ impl<U: SimUpdater> SimDevice<U> {
                 .enable_all()
                 .build()
                 .unwrap()
-                .block_on(device_thread(t_serial, t_updater, t_mode, boots_tx, stop_rx))
+                .block_on(device_thread(
+                    t_serial, t_updater, t_mode, boots_tx, stop_rx,
+                ))
         });
         SimDevice {
             serial,
@@ -177,11 +179,7 @@ async fn device_thread<U: SimUpdater>(
     let mut to_updater = false;
     loop {
         tokio::time::sleep(REENUMERATE).await;
-        let image = if to_updater {
-            None
-        } else {
-            updater.bootable()
-        };
+        let image = if to_updater { None } else { updater.bootable() };
         if let Some(version) = image {
             let usb = app_on_bus(&serial);
             *mode.locked() = Mode::App(version);
@@ -486,10 +484,6 @@ pub async fn app_version(app: &AppClient) -> u32 {
 }
 
 mod locked;
-pub mod rp;
-pub mod stm32;
 
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod rom_tests;

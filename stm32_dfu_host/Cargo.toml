@@ -27,6 +27,8 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["time"] }
 
 [dev-dependencies]
+# its own tests run on the simulated device
+stm32_dfu_host = { workspace = true, features = ["sim"] }
 tokio = { workspace = true, features = ["macros", "rt", "time"] }
 
 [lints]

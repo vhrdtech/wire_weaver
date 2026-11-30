@@ -2,7 +2,7 @@
 //! of an alternate setting, erase sectors, write with read-back verify, and leave DFU by jumping to flash.
 //!
 //! [Dfuse] is the protocol on top of [DfuIo], implemented for real devices on nusb ([usb], feature `usb`) and for
-//! tests by [sim::SimStm32Dfu] (feature `sim`).
+//! tests by `sim::SimStm32Dfu` (feature `sim`).
 //!
 //! The existing `dfu-core` crate was evaluated first: it owns the download loop (erase, set address, data) and has no
 //! upload, so no read-back verify, no sans-IO boundary to put a simulated device behind, and no control over the

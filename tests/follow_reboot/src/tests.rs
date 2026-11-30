@@ -32,7 +32,12 @@ async fn update_through_an_updater() {
     let follow = Follow::new(&serial);
     let timeout = Duration::from_secs(10);
     let found = follow
-        .back(&mut bus, timeout, "no loader", usb_id(LOADER_VID, &[LOADER_PID]))
+        .back(
+            &mut bus,
+            timeout,
+            "no loader",
+            usb_id(LOADER_VID, &[LOADER_PID]),
+        )
         .await
         .unwrap();
     let loader = bus.open(&found).expect("the loader is there");
@@ -66,7 +71,13 @@ async fn no_updater_reports_what_is_there() {
         .await
         .unwrap_err();
     assert!(
-        matches!(err, FollowError::Timeout { what: "no loader", .. }),
+        matches!(
+            err,
+            FollowError::Timeout {
+                what: "no loader",
+                ..
+            }
+        ),
         "{err}"
     );
     let msg = err.to_string();

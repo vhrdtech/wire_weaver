@@ -52,29 +52,6 @@ pub fn serials() -> Vec<CompletionCandidate> {
     for source in inventory::iter::<SerialSource>() {
         all.extend((source.0)());
     }
-    if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-    {
-        let bootsel = rt
-            .block_on(wire_weaver_client::ww_picoboot::usb::list())
-            .unwrap_or_default();
-        let stm32 = rt
-            .block_on(wire_weaver_client::ww_stm32_dfu::usb::list())
-            .unwrap_or_default();
-        for d in stm32 {
-            if let Some(serial) = d.serial_number() {
-                let help = format!("{} (STM32 DFU)", d.product_string().unwrap_or("bootloader"));
-                all.push(CompletionCandidate::new(serial).help(Some(help.into())));
-            }
-        }
-        for d in bootsel {
-            if let Some(serial) = d.serial_number() {
-                let help = format!("{} (BOOTSEL)", d.product_string().unwrap_or("boot ROM"));
-                all.push(CompletionCandidate::new(serial).help(Some(help.into())));
-            }
-        }
-    }
     all
 }
 

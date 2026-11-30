@@ -20,10 +20,6 @@ ignored = ["ww_date_time"]
 default = ["usb", "clock_sync"]
 # USB (using nusb)
 usb = ["dep:nusb"]
-# PICOBOOT flashing (RP2040/RP2350 boot ROM): follow::rp2_update(), ww_picoboot re-export, ELF images
-picoboot = ["usb", "ww_picoboot/usb", "ww_picoboot/elf"]
-# STM32 system bootloader (ROM DFU, DfuSe) flashing: follow::stm32_dfu_update(), ww_stm32_dfu re-export, ELF images
-stm32_dfu = ["usb", "ww_stm32_dfu/usb", "ww_stm32_dfu/elf"]
 # WebSocket (using tokio-tungstenite)
 ws = [
     "dep:tokio-tungstenite",
@@ -94,13 +90,11 @@ ww_link = { workspace = true, features = ["std"] }
 ww_local_socket.workspace = true # the runtime dir for holders' lock files, sockets with `local_socket`
 ww_lz4 = { workspace = true, features = ["std"] }
 ww_numeric = { workspace = true, features = ["std"] }
-ww_picoboot.workspace = true
 ww_quantity.workspace = true
 ww_self = { workspace = true, features = ["expr", "serde", "std"] }
 # customary: a host knows every unit by name (DynUnit::from_name, Python's convert), firmware opts in on its own
 ww_si = { workspace = true, features = ["std", "customary"] }
 ww_snapshots = { workspace = true, features = ["fetch"] }
-ww_stm32_dfu.workspace = true
 ww_stream = { workspace = true, features = ["std"] }
 ww_tap = { workspace = true, features = ["std"] }
 ww_timebase = { workspace = true, features = ["std"], optional = true }

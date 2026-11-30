@@ -60,6 +60,6 @@ skip-tree = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# the framework's own repositories: exact_units, shrink_wrap, cnt, ww_lsp (romixlab), ww_base, ww_tape, picoboot (vhrdtech)
+# the framework's own repositories: exact_units, shrink_wrap, cnt, ww_lsp (romixlab), ww_base, ww_tape (vhrdtech)
 [sources.allow-org]
 github = ["romixlab", "vhrdtech"]

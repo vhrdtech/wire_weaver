@@ -5,22 +5,22 @@ level: advanced
 # `ww list`, `ww introspect` and `ww call`
 
 These three commands find a device, show what it offers, and use it. None of them needs code that was generated for
-the API: `introspect` and `call` build everything from the introspection data that the device sends.
+the API: `introspect` and `call` build everything from the [[introspection]] data that the device sends.
 
 ## `ww list` { #ww-list }
 
 `ww list` lists the devices that report a WireWeaver API id, without opening them. The information comes from the USB
-string descriptors (see [USB](../../transport/usb.md)), so the command works even while another application is
+[[string descriptors]] (see [USB](../../transport/usb.md)), so the command works even while another application is
 connected to a device. On a Nucleo G0B1RE with the blinky firmware it prints:
 
 ```ww
 --8<-- "docs/generated/blinky/board/nucleo_g0b1re_list.txt"
 ```
 
-- `LOCATION` is the transport, the bus and port chain, and the VID:PID. The first part, such as `005-1`, is what
+- `LOCATION` is the [[transport]], the bus and port chain, and the VID:PID. The first part, such as `005-1`, is what
   `--usb-path` expects.
 - `API` is the name and crate version of the API that the firmware implements, from its USB string descriptor, and
-  `HASH` is its signature. The wire version ([`w2.3`](../../std_library/ww_version.md)) is not in that descriptor, so
+  `HASH` is its signature. The [[wire version]] ([`w2.3`](../../std_library/ww_version.md)) is not in that descriptor, so
   `ww list` cannot show it without connecting. `ww info` does, once the link is set up.
 - `LABEL` is the user label that the firmware set, if any.
 
@@ -35,7 +35,7 @@ $ ww list --plain
 usb 003-1 c0de:cafe "VHRD" "WireWeaver Generic" serial=09000F000251313438333634 api=all_gpio_api@0.1.0 hash=5ff989a95162d4d7
 ```
 
-`--probes` lists the debug probes for [`--rtt`](../../advanced/other_connections.md#through-a-debug-probe), with the
+`--probes` lists the [[debug probes]] for [`--rtt`](../../advanced/other_connections.md#through-a-debug-probe), with the
 program that holds each one:
 
 ```ww
@@ -53,11 +53,13 @@ it.
 
 ## `ww introspect` { #ww-introspect }
 
-`ww introspect` connects to the selected device, downloads its introspection data (see
-[the API model](../../nomicon/model_bundle.md)) and prints the API as a tree of resources. The tree shows the resource
-ids, the methods with their signatures, the properties with their access mode, the streams and sinks, the nested
-traits, the arrays of resources and the doc comments. A summary follows: the counts of resources, traits and types,
-the size of the full API bundle and of the data that the device sent, the referenced crates and the API hash.
+`ww introspect` connects to the selected device, downloads its [[introspection]] data (see
+[the API model](../../nomicon/model_bundle.md)) and prints the API as a tree of [[resources]]. The tree shows the
+resource ids, the [[methods]] with their signatures and the [[properties]] with their access mode. It also shows the
+[[streams]] and [[sinks]], the nested traits, the arrays of resources and the doc comments.
+
+A summary follows the tree. It counts the resources, traits and types and gives the size of the full API bundle and of
+the data that the device sent. It ends with the referenced crates and the API hash.
 
 A device may leave traits and types that are known from [snapshots](../../evolution/snapshots.md) out of its
 introspection data. The command puts them back first, and it counts any that it could not put back as not included. The
@@ -72,18 +74,19 @@ example, with the doc comments left out, looks like this:
 
 In a tree, `impl name[]: crate::Trait` is a nested trait, and `[]` marks an array of them. A property shows its access
 (`const`, `ro`, `rw`, `wo`) and whether it is observable. A `stream` runs from the device to the host, and a `sink`
-from the host to the device. The values of [`const` items](../../api/constants.md) outside of arrays of traits are read
-from the device and shown after their type, with byte vectors in hexadecimal and the names of structs and enums left
-out. `--no-values` skips these reads.
+from the host to the device.
+
+The values of [`const` items](../../api/constants.md) outside of arrays of traits are read from the device and shown
+after their type. Byte vectors show in hexadecimal, and the names of structs and enums are left out. `--no-values` skips these reads.
 
 An [`exact_units::Fixed`](../../std_library/units_in_tools.md#a-fixed-in-ww) shows what its numbers are in and its
 bounds after the type, such as `rw property window: Fixed<Second, Milli, u16, Range<1, 5000>> [ms, 1..=5000]`. Its
-values print with their unit, exactly as stored (`1730000000000000 µs`, `4 KiB`). Indices and sequence numbers print
+values print with their unit, exactly as stored (`1730000000000000 µs`, `4 KiB`). Indices and [[sequence numbers]] print
 what they count (`#3 (Sample)`, `seq 41 (Frame)`). `ww observe`, `ww stream` and `ww explain` print values in the same
 way.
 
 With `-t`, all the types that the API refers to follow the tree, by their index in the bundle. Structs list their
-fields and enums their variants and discriminants, each with its size kind (`unsized`, `final structure`,
+fields and enums their variants and [[discriminants]], each with its size kind (`unsized`, `final structure`,
 `self-describing`, `sized`) and an enum with its representation:
 
 ```ww
@@ -106,9 +109,9 @@ types
 
 ## `ww call` { #ww-call }
 
-`ww call` calls a method, reads a property or writes one on any device, from its introspection data alone. The argument
-is a Rust expression, the same one that [`ww explain`](explain.md) reads: a method call, a method without arguments by
-its name, a property by its path, or a property write. Quote it when it holds parentheses or spaces.
+`ww call` calls a [[method]], reads a [[property]] or writes one on any device, from its [[introspection]] data alone.
+The argument is a Rust expression, the same one that [`ww explain`](explain.md) reads. It is a method call, a method
+without arguments by its name, a property by its path, or a property write. Quote it when it holds parentheses or spaces.
 
 ```sh
 ww call led_on                     # a method without arguments

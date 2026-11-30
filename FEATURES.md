@@ -3029,40 +3029,23 @@ Unicast Data0 to one node over the same bus is TR-6.
   streams.
 - ✅ **TEST-8 Framer fuzzing** — A fuzz target for the framer (`fuzz/`).
 - ✅ **TEST-23 Wire-format conformance matrix** — One corpus of cases (`tests/conformance/corpus.json`) keeps every
-  consumer of the wire format byte-identical. Each case holds a type, a value in the form Python uses and the golden
-  bytes. The consumers are the Rust derive (owned types, borrowed round trips), the `ww_self` dynamic client and Python
-  (from the API model of `tests/conformance_api`), and C (the runtime for single values, the generated `fixed_layout`
-  and `head_tail` readers compiled and run). Its 105 cases span the wire features, evolution both ways included;
-  `docs/serdes/conformance_matrix.md` shows them per consumer. A case that a consumer can't express carries a gap mark
-  naming the item that fixes it; a missing or stale mark fails. The matrix runs in `just test` and CI. It replaces an IR
-  for the two layout engines (API-25 dropped). Gaps it found: INT-9, INT-10, TOOL-13, SW-66. See
+  consumer of the wire format byte-identical: the Rust derive, the `ww_self` dynamic client, Python and C. A case that a
+  consumer can't express carries a gap mark naming the item that fixes it, and the matrix runs in `just test` and CI. It
+  replaces an IR for the two layout engines (API-25 dropped). The gaps it found are INT-9, INT-10, TOOL-13 and SW-66.
+  See `docs/serdes/conformance.md` and `docs/serdes/conformance_matrix.md`.
+- ✅ **TEST-24 Frozen golden bytes guard** — A case's golden bytes can't change, and the case can't disappear, once it is
+  in the corpus at the merge base with main. A deliberate wire break marks the case with `"wire_change": "EVO-n /
+  reason"`, with that `EVO-n` item and a breaking CHANGELOG entry. CI's `test` and `coverage` jobs fetch the full
+  history so that the guard runs there. `tests/conformance/src/frozen.rs`, `tests/matrix.rs::frozen_bytes`; see
   `docs/serdes/conformance.md`.
-- ✅ **TEST-24 Frozen golden bytes guard** — A case in the corpus at the merge base with main (`git merge-base HEAD
-  origin/master`, falling back to local `master`) keeps its `bytes`, `direction` and `bytes_from`, and can't disappear.
-  The guard catches a hand edit and a reset to `"?"`; `CONFORMANCE=update` alone only refuses to overwrite a filled-in
-  case. A deliberate wire break adds `"wire_change": "EVO-n / reason"` to the case, with the matching `EVO-n` item and a
-  `**Breaking:**` CHANGELOG entry; the matrix report shows it. A case of a wire feature removed before any release goes
-  into the corpus's `withdrawn` list (name and `"ID / reason"`), and its name stays taken. Without git, or without the
-  corpus at the merge base (a shallow clone, a new corpus), it says so and passes. CI's `test` and `coverage` jobs fetch
-  the full history, so the guard runs there. `tests/conformance/src/frozen.rs`, `tests/matrix.rs::frozen_bytes`; see
-  `docs/serdes/conformance.md`.
-- ✅ **TEST-25 Coverage guard** — The guard fails when no case's type reaches a `ww_self::Type` variant, or no type in
-  `tests/conformance_api` uses a wire-relevant `shrink_wrap_derive` directive, unless the kind is listed as a gap
-  (`TYPE_GAPS`, `DIRECTIVE_GAPS`). A listed kind that is now used fails too. The match over variants is exhaustive, so a
-  new variant fails to compile until it is handled. Its gaps: two variants a prepared bundle never carries (INT-11) and
-  two directives without a case (SW-67). `tests/conformance/src/coverage.rs`, `tests/matrix.rs::coverage`; see
-  `docs/serdes/conformance.md`.
-- ✅ **TEST-37 The borrowed writer and shape cases in the conformance matrix** · `v0.5` — The borrowed type is a consumer
-  of its own, `borrowed`, so the matrix catches bugs of the borrowed derive such as SW-81 (an empty `RefVec<u8>`
-  padded), which the owned writer missed (EVO-81). Each case's golden bytes are read with the borrowed type and written
-  again, which must give them back, and what it wrote must read as the value with the owned type. The borrowed type is
-  found by the case's type, and every property of `Conformance` must have one. Only a type without a borrowed form
-  (`head_tail`) or a value that must not encode carries a gap (`tests/conformance/src/borrowed.rs`,
-  `matrix.rs::borrowed`). Generated shape cases cover every list and string field kind (`bytes`, `vec`, `vec_bool`,
-  `vec_str`, `str`, `option`, `array`, `tail`): empty, with one and with many elements, at a byte and mid-byte, last and
-  followed by a bool. The 90 cases come from one table (`tests/conformance/src/shapes.rs`, `matrix.rs::shapes`), and the
-  borrowed value is also built from slices. The coverage guard fails when a field kind of the model lacks shape cases.
-  With SW-81 reverted, `shape.bytes.mid_last.empty` and `shape.bytes.mid_bool.empty` fail. See [shape
+- ✅ **TEST-25 Coverage guard** — Every `ww_self::Type` variant and every wire-relevant `shrink_wrap_derive` directive
+  has a conformance case or a listed gap; a new variant fails to compile until it is handled. Its gaps are INT-11 and
+  SW-67. `tests/conformance/src/coverage.rs`, `tests/matrix.rs::coverage`; see `docs/serdes/conformance.md`.
+- ✅ **TEST-37 The borrowed writer and shape cases in the conformance matrix** · `v0.5` — The matrix reads and writes
+  every case with the borrowed type too, so bugs of the borrowed derive such as SW-81 (EVO-81) fail it. 90 generated
+  shape cases cover every list and string field kind: empty, with one and with many elements, aligned and mid-byte, last
+  and followed by a bool. With SW-81 reverted, `shape.bytes.mid_last.empty` and `shape.bytes.mid_bool.empty` fail.
+  `tests/conformance/src/borrowed.rs`, `tests/conformance/src/shapes.rs`; see [shape
   cases](docs/serdes/conformance.md#shape-cases).
 - 📋 **TEST-38 Shape cases of a `Series`** — A `Series<T>` field is written as columns with their own layout, so the
   shape table of TEST-37 doesn't cover it. It carries a gap in `FIELD_KIND_GAPS`. Done means shape cases of its own:
@@ -3088,31 +3071,19 @@ Unicast Data0 to one node over the same bus is TR-6.
   means `just test` and CI fail, with the per-symbol diff, when a plain / unit-typed pair (range check, struct encode
   and decode, `Series` encode and decode) compiles to different code on any core and firmware profile measured (M0, M4F,
   M33; `opt-level` `z` and `3`). A `Quantity` with a named prefix that grows in RAM fails too.
-- ✅ **TEST-27 Units firmware budget** · `v0.5` — One harness measures what `ww_si::Fixed` costs on an MCU against the
-  plain fields it replaces; later pieces (`Point`, rounding conversions, `Level`) re-run it with `just units-budget`.
-  `examples_mcu/mcu_qemu/src/unit_budget.rs` (`qemu-unit-budget`, `stm32h725ig-unit-budget-cycles`) holds plain/`Fixed`
-  pairs that must write the same bytes. `examples_mcu/fw_budget` prints instructions (Cortex-M3 under QEMU), flash and
-  stack at the shipped firmware's profiles, `fw-z` (fat LTO, `opt-level = "z"`) and `fw-3`. The baseline: struct
-  encode/decode, a `Series` column and a `Range` check stay within ±7 % of the plain instructions at `fw-z`, with +0
-  bytes of flash (+68 at `fw-3`) and equal stack frames. `just units-elf` compares the pairs instruction by instruction
-  on thumbv6m, thumbv7em and thumbv8m.main at `fw-z` and `fw-3`. The range check and `Series` encode are identical
-  everywhere, and `Series` decode is identical at `fw-3`. Struct encode/decode differ by the derive's per-field write
-  for a `Fixed` (a few instructions). STD-63's rounding conversions were measured against hand-written ones on M0 and
-  M4F at `z` and `3` (the exact_units book's [Cost on Cortex-M](https://exact.vhrd.tech/fixed_point/cost/)). STD-72
-  needs no measurement of its own: its markers are zero-size types, and `Fixed::convert` is `Fixed::to`'s compile-time
-  factor, so the `to` measurements cover it. The hardware check is still open: DWT cycles on the STM32H725 for the pairs
-  that differ. See `docs/articles/units_budget.md`.
-- ✅ **TEST-36 Layer lint** — `/layers.toml` is the crate map. It gives every crate of every workspace in the repository
-  (root, `mcu/`, `examples_mcu/*`, `fuzz/`, `wire_weaver_tool/`) a layer, says which layers each layer may take, and
-  lists the git crates of other repositories with their layer. spirit_level's map lints read it as well (`[map-file]`).
-  A crate that `cargo metadata` finds but the map doesn't list fails. `tests/layers_lint` reads each workspace's `cargo
-  metadata` (normal, build and dev edges) and fails on a crate taking one whose layer its own layer doesn't allow. An
-  edge passes when `layers.toml`'s `[[allow]]` names it with the refactor (`R1`..`R10`) that removes it. A named edge
-  that no longer exists fails, so the allow-list shrinks as the refactors land. With `R1` (API-68) the lint also checks
-  `[api] crates`, the crates that describe an API (the stdlib API crates, `ww_timebase`, `ww_hub_api`). Their normal
-  dependencies, direct or transitive, reach no layer-5 crate beyond `ww_api`'s own closure, so no API crate pulls the
-  runtime into a build. `[[api.allow]]` names what one still reaches, with the refactor that removes it, and fails once
-  that is no longer reached. Layer 7 (the `ww` binary and the wheel) is vhrdtech/ww_tools and is not checked here.
+- ✅ **TEST-27 Units firmware budget** · `v0.5` — `just units-budget` measures what `ww_si::Fixed` costs on an MCU
+  against the plain fields it replaces, at the profiles firmware ships with, and `just units-elf` compares the code
+  instruction by instruction. `Fixed` costs no instructions, cycles or stack, and 44 B of flash at `fw-z`. STD-63's
+  rounding conversions were measured against hand-written ones on M0 and M4F at `z` and `3` (the exact_units book's
+  [Cost on Cortex-M](https://exact.vhrd.tech/fixed_point/cost/)). STD-72 needs no measurement of its own: its markers
+  are zero-size types, and `Fixed::convert` is `Fixed::to`'s compile-time factor. See `docs/articles/units_budget.md`
+  and `docs/nomicon/fixed_proof.md`.
+- ✅ **TEST-36 Layer lint** — `/layers.toml` gives every crate of every workspace in the repository a layer and says
+  which layers each layer may take; spirit_level's map lints read it too. `tests/layers_lint` fails on a crate missing
+  from the map, on a dependency edge its layer doesn't allow, and on an API crate (`[api] crates`, R1 / API-68) that
+  pulls the runtime into a build. An allowed edge names the refactor (`R1`..`R10`) that removes it and fails once the
+  edge is gone, so the allow-list only shrinks. Layer 7 (vhrdtech/ww_tools) is not checked here. See
+  `tests/layers_lint/README.md`.
 - 🚧 **TEST-9 Remaining test coverage** · `v0.5` — Coverage still missing, ticked off as it lands:
     - [ ] properties: unimplemented, observe stream
     - [ ] streams: promise timeout
@@ -3129,7 +3100,7 @@ Unicast Data0 to one node over the same bus is TR-6.
 - 📋 **TEST-15 Serialization speed on MCU and host** — Nothing measures it yet. Done means numbers for LE vs BE, array
   access vs pointers and the `UNib32` implementations.
 - 🚧 **TEST-19 Lossy test medium** · `v0.5` — An in-process medium drops, duplicates, reorders, stalls and disconnects on
-  a seeded schedule, with the stream reliability scenarios S1-S6 as end-to-end tests (`docs/api/stream_reliability.md`).
+  a seeded schedule, with the stream reliability scenarios S1-S6 as end-to-end tests (`docs/nomicon/stream_loss.md`).
   Done: `tests_common::start_device_async_udp` serves a test server on the simulated UDP of TR-21, and every host
   datagram goes through an `Impair` (`Fate::Deliver`, `Drop`, `Delay(n)`); `tests/totals` uses it. Missing: duplicates,
   stalls, the device-to-host direction and S1-S6.
@@ -3147,37 +3118,20 @@ Unicast Data0 to one node over the same bus is TR-6.
       (Portwright CMSIS-DAP), ending the session before each cut so that SBU/CC don't back-feed the board. It checks
       that every boot loads at least what was committed before the cut.
 - 💡 **TEST-16 Host queue on a slow VM** — Open question: does it lead to fewer or no missed packets?
-- ✅ **TEST-30 Flash budget of a server** · `v0.5` — The harness every flash-diet piece (SRV-51..54, SW-69..73) reports
-  its before and after with, on the same firmware. `just flash-budget` (`examples_mcu/fw_budget --flash`) builds servers
-  of the roots of `tests/flash_budget_api` (`qemu-flash-*` in `examples_mcu/mcu_qemu`, `thumbv6m-none-eabi`, `fw-z` and
-  `fw-3`, sync and `use_async`). It prints the floor and the bytes of one more resource of each kind: calls with and
-  without arguments, properties, streams, calls with types of their own, and traits reached by a global path with
-  introspection off (16 against 8 at the root). It also prints one `keyed!` on an array (SRV-62), and checks for the
-  observe `Series` codec, `shrink_wrap::Error`'s `Debug` names and the trait path lookup by name with its names in
-  flash. The baseline at `fw-z`, sync: a floor of 26,286 B, 52-496 B per resource by kind (mean 245 B) and 438 B for a
-  call with its own types; the `Series` codec is in every server (3,796 B). `just dispatch-budget` (`--requests`,
-  `qemu-dispatch-requests`) adds the instructions per request of the `BaseOnly` server on a Cortex-M3 under QEMU, one
-  request of each kind, with each reply's length and hash. See `docs/articles/flash_budget.md`.
-- ✅ **TEST-31 Golden reply bytes of the dispatcher** — Golden reply bytes guard SRV-51, SRV-52 and SRV-53.
-  `tests/dispatch_golden_api` has one resource of every kind: calls with and without arguments and outputs, `Deferred`,
-  `Unimplemented`, property get and set with a user error, `const`, a stream, a plain sink, an array with an index
-  chain, and `ww_user_info::UserInfo` reached by `GlobalFull` and `GlobalCompact`. `tests/dispatch_golden` builds 25
-  cases in Rust (`src/requests.rs`), with 26 requests because the deferred reply takes two steps. They run against a
-  sync and an `async` server (`multi_req = true` too, for `MultiCall`/`MultiRead`), which must agree. The replies are
-  recorded in `corpus.json` and frozen like the wire-format conformance corpus (`src/frozen.rs`, the rules of TEST-24,
-  with its own `DISPATCH_GOLDEN_BASE`). `just dispatch-golden-update` fills in a new case's bytes. Codegen never raises
+- ✅ **TEST-30 Flash budget of a server** · `v0.5` — `just flash-budget` measures the flash of a server's floor and of
+  one more resource of each kind; every flash-diet piece (SRV-51..54, SW-69..73, SRV-62's `keyed!`) reports its before
+  and after with it. `just dispatch-budget` adds the instructions per request on a Cortex-M3 under QEMU. See
+  `docs/articles/flash_budget.md` and `docs/nomicon/flash_harness.md`.
+- ✅ **TEST-31 Golden reply bytes of the dispatcher** — Recorded replies to one request of every resource kind guard
+  SRV-51, SRV-52 and SRV-53. A sync and an `async` server must agree, and a sealed reply can't change (the rules of
+  TEST-24); `just dispatch-golden-update` fills in a new case. Codegen never raises
   `ErrorKind::ReadPropertyWithSeqZero`: seq 0 suppresses the reply for a `Read` too, as for any request kind. A path
-  element past a leaf method's own path is unused, not `BadPath`. See `docs/serdes/conformance.md` for the pattern this
-  follows.
-- ✅ **TEST-32 Flash attribution by inlined frames** · `v0.5` — `fw_budget --attribute ELF [--gen GENERATED.rs] [--top N]
-  [--sites PATTERN]` (`just flash-attribute ELF`, `examples_mcu/fw_budget/src/attribute.rs`) shows where the flash goes
-  when TEST-30's totals move and the reason isn't obvious. It looks up every instruction of the ELF (`llvm-objdump`
-  boundaries) with its inlined frames (addr2line). It counts bytes by crate of the innermost frame, by generated
-  dispatcher function, by innermost function, and by serdes impl with copies and bytes beyond the first copy. With
-  `--gen` (a `ww_codegen!` `debug_to_file` dump) it names the type of each resource arm. `--sites PATTERN` adds the call
-  sites of the innermost functions whose name contains `PATTERN`, with their bytes and copies (SW-74: which serdes paths
-  inline `BufReader::new` or `latched()`). The ELF needs debug info. On the nucleo_g0b1re `usb_blinky` at `opt-level =
-  "z"` it gives core 17,782 B, shrink_wrap 11,656 B and 16,100 B under the dispatcher.
+  element past a leaf method's own path is unused, not `BadPath`. See `tests/dispatch_golden/README.md`.
+- ✅ **TEST-32 Flash attribution by inlined frames** · `v0.5` — `just flash-attribute ELF` splits a firmware's flash by
+  inlined frames when TEST-30's totals move: by crate, by generated dispatcher function, by function and by serdes impl
+  with its copies. `--gen` (a `ww_codegen!` `debug_to_file` dump) names the type of each resource arm, and `--sites
+  PATTERN` lists the call sites of matching functions (SW-74). The ELF needs debug info.
+  `examples_mcu/fw_budget/src/attribute.rs`; see `docs/nomicon/flash_harness.md`.
 - ✅ **TEST-33 No-float firmware guard** · `v0.5` — `just no-float-guard`, part of `just test`, fails on any forbidden
   symbol (`--guard-strict` is the default). The rule (D2) is no floats on a device unless a type is a float or a feature
   turns them on. A fixture (`examples_mcu/mcu_qemu/src/bin/no_f64_guard.rs`, `qemu-no-f64-guard`) calls every

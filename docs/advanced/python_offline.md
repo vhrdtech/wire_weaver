@@ -4,13 +4,13 @@ level: advanced
 
 # Python: working without a device
 
-Python normally learns an API from the device, through [[introspection]]. Two things work without one: reading an API
-from its crate to see what its calls and values put on the wire, and rescaling stored numbers. This chapter does both
-with the logic analyzer's API, `examples/capture_api`.
+Python normally learns an API from the device, through [[introspection]]. Two things work without a device. You can read
+an API from its crate, to see what its calls and values put on the wire, and you can rescale stored numbers. This
+chapter does both with the logic analyzer's API, `examples/capture_api`.
 
 ## Loading an API from its source
 
-A device that has introspection disabled needs its API given from the crate source. `load_api()` reads it. Its
+A device that has [[introspection]] disabled needs its API given from the crate source. `load_api()` reads it. Its
 second argument names the trait when a crate has several:
 
 ```python
@@ -32,7 +32,7 @@ into bytes and back. That shows what travels over the wire, or decodes bytes you
 
 The first line is `record(300)` as the device receives it: the `u16` 300 in two bytes, least significant first. The
 threshold of 1650 mV is the integer 1650, also in two bytes, and the third line decodes it back to a quantity.
-Calling a method on an offline API raises `WireWeaverError`.
+Calling a [[method]] on an offline API raises `WireWeaverError`.
 
 | Item | Encode | Decode |
 |---|---|---|
@@ -70,5 +70,9 @@ q = ww.Requantizer({"pow10": -4, "rest": None}, "i8", "floor", "saturate")
 ## Not supported yet
 
 - `f16` numbers, and the `UN`, `IN` and LEB128 integer types.
-- Array indices that are not integers, and the errors of a property write, which Python does not decode.
+- Indices of an [[array]] that are not integers, and the errors of a [[property]] write, which Python does not decode.
 - asyncio: calls block the calling thread, with the interpreter lock released.
+
+## Where to go next
+
+- [Dev GUI tool](../dev_tool.md) shows the parsed form of an API next to the code generated from it.

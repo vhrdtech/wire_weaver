@@ -7,12 +7,13 @@ rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "CLT-21 end to end without hardware: a simulated device reboots into the boot ROM, takes a new image over PICOBOOT and boots it"
+description = "CLT-21 test harness: a simulated device reboots into an updater that speaks no WireWeaver, takes a new image there and boots it"
 
 [dependencies]
 anyhow.workspace = true
 follow_reboot_api = { workspace = true, features = ["std"] }
 semver.workspace = true
+tests_common.workspace = true
 tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros", "time"] }
 wire_weaver.workspace = true
 wire_weaver_client = { workspace = true, features = ["clock_sync", "in_process", "usb"] }
@@ -22,7 +23,6 @@ ww_picoboot = { workspace = true, features = ["sim"] }
 ww_stm32_dfu = { workspace = true, features = ["sim"] }
 
 [dev-dependencies]
-tests_common.workspace = true
 tracing-subscriber.workspace = true
 
 [lints]

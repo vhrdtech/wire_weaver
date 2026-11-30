@@ -42,57 +42,31 @@ impl Bus for UsbBus {
     }
 }
 
-/// What a device with the followed serial number turned out to be.
-#[derive(Debug)]
-pub enum Found {
-    /// A WireWeaver device, with its API id if it reports one.
-    WireWeaver(DeviceInfo),
-    /// A Raspberry Pi RP2040 / RP2350 boot ROM in BOOTSEL mode, ready for PICOBOOT.
-    RpBootsel(DeviceInfo),
-    /// An STM32 system bootloader in DFU mode (`0483:df11`), ready for DfuSe.
-    Stm32Dfu(DeviceInfo),
-    /// Something else.
-    Other(DeviceInfo),
+/// A matcher for [Follow::back] and [Follow::left]: a USB device with vendor id `vid` and one of `pids`.
+///
+/// A boot ROM that speaks no WireWeaver is found by its USB ids: the RP2350 in BOOTSEL mode is
+/// `usb_id(0x2e8a, &[0x000f])`.
+pub fn usb_id(vid: u16, pids: &[u16]) -> impl Fn(&DeviceInfo) -> bool + '_ {
+    move |info| {
+        info.usb
+            .as_ref()
+            .is_some_and(|u| u.vid == vid && pids.contains(&u.pid))
+    }
 }
 
-impl Found {
-    pub fn classify(info: DeviceInfo) -> Found {
-        if is_rp_bootsel(&info) {
-            Found::RpBootsel(info)
-        } else if is_stm32_dfu(&info) {
-            Found::Stm32Dfu(info)
-        } else if info.api.is_some() {
-            Found::WireWeaver(info)
-        } else {
-            Found::Other(info)
-        }
-    }
-
-    pub fn info(&self) -> &DeviceInfo {
-        match self {
-            Found::WireWeaver(i) | Found::RpBootsel(i) | Found::Stm32Dfu(i) | Found::Other(i) => i,
-        }
-    }
-
-    pub fn into_info(self) -> DeviceInfo {
-        match self {
-            Found::WireWeaver(i) | Found::RpBootsel(i) | Found::Stm32Dfu(i) | Found::Other(i) => i,
-        }
-    }
+/// A matcher for [Follow::back] and [Follow::left]: a device that reports a WireWeaver API.
+pub fn is_wire_weaver(info: &DeviceInfo) -> bool {
+    info.api.is_some()
 }
 
 /// Whether `info` is an RP2040 or RP2350 boot ROM in BOOTSEL mode.
 pub fn is_rp_bootsel(info: &DeviceInfo) -> bool {
-    info.usb.as_ref().is_some_and(|u| {
-        u.vid == RPI_VID && (u.pid == RP2040_BOOTSEL_PID || u.pid == RP2350_BOOTSEL_PID)
-    })
+    usb_id(RPI_VID, &[RP2040_BOOTSEL_PID, RP2350_BOOTSEL_PID])(info)
 }
 
 /// Whether `info` is an STM32 system bootloader in DFU mode.
 pub fn is_stm32_dfu(info: &DeviceInfo) -> bool {
-    info.usb
-        .as_ref()
-        .is_some_and(|u| u.vid == ST_VID && u.pid == ROM_DFU_PID)
+    usb_id(ST_VID, &[ROM_DFU_PID])(info)
 }
 
 /// The serial number the STM32 system bootloader reports for a chip with unique id words `uid`, see
@@ -195,12 +169,12 @@ impl Follow {
         &self,
         bus: &mut impl Bus,
         timeout: Duration,
-        still: impl Fn(&Found) -> bool,
+        still: impl Fn(&DeviceInfo) -> bool,
     ) -> Result<bool, FollowError> {
         let deadline = Instant::now() + timeout;
         loop {
             let present = self.with_serial(bus.list().await.map_err(FollowError::Bus)?);
-            if !present.into_iter().any(|i| still(&Found::classify(i))) {
+            if !present.iter().any(&still) {
                 return Ok(true);
             }
             if Instant::now() >= deadline {
@@ -210,23 +184,20 @@ impl Follow {
         }
     }
 
-    /// Wait for a device with the serial number that `want` accepts.
+    /// Wait for a device with the serial number that `want` accepts ([usb_id], [is_wire_weaver] or any other
+    /// matcher). `what` names what was waited for in the timeout's message: `"no BOOTSEL device"`.
     pub async fn back(
         &self,
         bus: &mut impl Bus,
         timeout: Duration,
         what: &'static str,
-        want: impl Fn(&Found) -> bool,
-    ) -> Result<Found, FollowError> {
+        want: impl Fn(&DeviceInfo) -> bool,
+    ) -> Result<DeviceInfo, FollowError> {
         let deadline = Instant::now() + timeout;
         loop {
-            let mut present = vec![];
-            for info in self.with_serial(bus.list().await.map_err(FollowError::Bus)?) {
-                let found = Found::classify(info);
-                if want(&found) {
-                    return Ok(found);
-                }
-                present.push(found.into_info());
+            let mut present = self.with_serial(bus.list().await.map_err(FollowError::Bus)?);
+            if let Some(at) = present.iter().position(&want) {
+                return Ok(present.swap_remove(at));
             }
             if Instant::now() >= deadline {
                 return Err(self.timeout(what, timeout, present));
@@ -241,11 +212,8 @@ impl Follow {
         bus: &mut impl Bus,
         timeout: Duration,
     ) -> Result<DeviceInfo, FollowError> {
-        self.back(bus, timeout, "no BOOTSEL device", |f| {
-            matches!(f, Found::RpBootsel(_))
-        })
-        .await
-        .map(Found::into_info)
+        self.back(bus, timeout, "no BOOTSEL device", is_rp_bootsel)
+            .await
     }
 
     /// Wait for the STM32 system bootloader in DFU mode.
@@ -254,11 +222,8 @@ impl Follow {
         bus: &mut impl Bus,
         timeout: Duration,
     ) -> Result<DeviceInfo, FollowError> {
-        self.back(bus, timeout, "no STM32 DFU device", |f| {
-            matches!(f, Found::Stm32Dfu(_))
-        })
-        .await
-        .map(Found::into_info)
+        self.back(bus, timeout, "no STM32 DFU device", is_stm32_dfu)
+            .await
     }
 
     /// Wait for a WireWeaver device, whatever API it has.
@@ -267,11 +232,8 @@ impl Follow {
         bus: &mut impl Bus,
         timeout: Duration,
     ) -> Result<DeviceInfo, FollowError> {
-        self.back(bus, timeout, "no WireWeaver device", |f| {
-            matches!(f, Found::WireWeaver(_))
-        })
-        .await
-        .map(Found::into_info)
+        self.back(bus, timeout, "no WireWeaver device", is_wire_weaver)
+            .await
     }
 
     fn timeout(&self, what: &'static str, waited: Duration, seen: Vec<DeviceInfo>) -> FollowError {
@@ -480,10 +442,6 @@ mod tests {
         }
     }
 
-    fn is_bootsel(f: &Found) -> bool {
-        matches!(f, Found::RpBootsel(_))
-    }
-
     #[tokio::test(start_paused = true)]
     async fn left_waits_for_bootsel_to_go() {
         let mut bus = Bootsel {
@@ -492,7 +450,7 @@ mod tests {
             listed: 0,
         };
         let left = Follow::new("abc")
-            .left(&mut bus, Duration::from_secs(5), is_bootsel)
+            .left(&mut bus, Duration::from_secs(5), is_rp_bootsel)
             .await
             .unwrap();
         assert!(left);
@@ -507,7 +465,7 @@ mod tests {
             listed: 0,
         };
         let left = Follow::new("ABC")
-            .left(&mut bus, Duration::from_secs(1), is_bootsel)
+            .left(&mut bus, Duration::from_secs(1), is_rp_bootsel)
             .await
             .unwrap();
         assert!(!left);
@@ -521,7 +479,7 @@ mod tests {
             listed: 0,
         };
         let left = Follow::new("ABC")
-            .left(&mut bus, Duration::from_secs(1), is_bootsel)
+            .left(&mut bus, Duration::from_secs(1), is_rp_bootsel)
             .await
             .unwrap();
         assert!(left);

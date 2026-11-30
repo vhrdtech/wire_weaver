@@ -60,12 +60,6 @@ short = "A hash of the linked firmware that the linker stores in the image; a ho
 chapter = "../std_library/ww_counters/"
 
 [[term]]
-name = "chunk"
-forms = ["chunks"]
-short = "The fixed-size unit of a firmware image that one step of an update plan reads or writes."
-chapter = "../std_library/ww_dfu/"
-
-[[term]]
 name = "claim"
 forms = ["claims"]
 short = "A host's exclusive hold on a resource of a device, so that only one script drives it at a time."
@@ -250,6 +244,12 @@ chapter = "../basic/first_device/"
 name = "hub"
 short = "The per-user process that holds the links to devices and shares them between several programs on one PC."
 chapter = "../advanced/hub_sharing/"
+
+[[term]]
+name = "image chunk"
+forms = ["image chunks"]
+short = "The fixed-size unit of a firmware image that one step of an update plan reads or writes."
+chapter = "../std_library/ww_dfu/"
 
 [[term]]
 name = "introspection"

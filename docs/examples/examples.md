@@ -4,7 +4,7 @@ level: basic
 
 # Examples
 
-The repository comes with working examples, and the standard library's repository holds a few more. Each one is a
+The repository comes with working examples, and the repository of the [[standard library]] holds a few more. Each one is a
 small project that you can build and run, and most chapters of the book quote their code from one of them. This page
 lists them all. The three pages behind it say what each one shows, how to run it and which chapters use it:
 
@@ -16,9 +16,10 @@ lists them all. The three pages behind it say what each one shows, how to run it
 
 ## How an example is laid out
 
-Most examples are a set of crates with a common name. `<name>_api` holds the trait and its types and builds without
-the standard library. `<name>` holds the host side, with a simulated device where there is one. Some examples add
-`<name>_device`, the server that the simulated device and the firmware share, or `<name>_py`, scripts in Python.
+Most examples are a set of crates with a common name. `<name>_api` holds the trait and its types and builds as
+`no_std`, without Rust's `std` crate. `<name>` holds the host side, with a [[simulated device]] where there is one.
+Some examples add `<name>_device`, the [[server]] that the simulated device and the firmware share, or `<name>_py`,
+scripts in Python.
 The [folder structure](../api/folder_structure.md) page explains this shape.
 
 To start a project of your own, use the

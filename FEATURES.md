@@ -864,6 +864,14 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `mark_changed_<name>(index_chain)`, so an interrupt or another task can't mark it without the server state. Done looks
   like a lock-free mark that names the element: a small queue of chains, or a bit per element table the server hands
   out.
+- 📋 **SRV-66 One dispatcher for every medium** — An async server is compiled once per medium `Tx` type, so two media
+  (USB and CAN) carry two copies of `process_request_bytes` and the levels under it. A second medium adds 4360 B at
+  `fw-z` and 6000 B at `fw-3` on thumbv7m, 1704 B of it the dispatcher copy (`examples_mcu/mcu_qemu` `qemu-media-*`,
+  feature `media`). Done looks like: `wire_weaver::EventQueue` implements `EventOut` and keeps each reply's priority,
+  `process_bytes` takes `&mut EventQueue`, and the server drains it into the medium's sink after the dispatcher
+  returns, as the sync path does. A stand-in queue measured two media 1340 B smaller at `z` and one medium 500 B
+  larger; events sent while handling one request must fit `event_scratch` together. The blocking server has the same
+  shape. It also fixes the sync queue dropping a deferred reply's priority (SRV-42).
 - 💡 **SRV-58 A server at an earlier revision of its root** — `ww_codegen!(.., server = true, revision = "w1.0")` would
   build firmware of an earlier revision from the current root. The resources added after it (`#[since]`) would be left
   out of dispatch and of the bundle, and the bundle's and the hello's wire would be that revision's. It is mostly for

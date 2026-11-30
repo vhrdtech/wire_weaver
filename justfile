@@ -235,6 +235,7 @@ check-examples-mcu-qemu:
     # Checking mcu_qemu
     @cargo check
     @cargo check --features flash-async
+    @cargo check --features media
     @cargo check --features streams
 
 [working-directory('examples_mcu/nucleo_h743zi2')]

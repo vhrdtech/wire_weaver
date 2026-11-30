@@ -537,7 +537,6 @@ chapter = "../basic/streams/"
 
 [[term]]
 name = "stream head"
-forms = ["head", "heads"]
 short = "The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made."
 chapter = "../nomicon/stream_open/"
 

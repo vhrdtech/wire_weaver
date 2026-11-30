@@ -466,6 +466,12 @@ short = "A device that logs its own streams to a card or flash chip."
 chapter = "../std_library/ww_recorder/"
 
 [[term]]
+name = "recorder marker"
+forms = ["recorder markers"]
+short = "A single moment in the log of a recorder that you want to find again, such as a button press."
+chapter = "../std_library/ww_recorder/"
+
+[[term]]
 name = "recording"
 forms = ["recordings"]
 short = "A labelled span of the log of a recorder."

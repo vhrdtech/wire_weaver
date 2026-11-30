@@ -2697,94 +2697,79 @@ Unicast Data0 to one node over the same bus is TR-6.
 
 ## Examples (`EX`)
 
-- ✅ **EX-1 Host examples**: `blinky` (+ evolved API), `all_gpio`, `uart`, `blinky_py` (hand-written pyo3 wrapper).
-- ✅ **EX-2 Serialization only**: `minimal_shrink_wrap`, `compare_wire_formats`.
-- ✅ **EX-3 MCU examples**: nucleo_g0b1re, nucleo_h743zi2, usb_stm32h725ig, mcu_qemu, rp2 (USB, RTT, WebSocket and UDP
-  over NCM).
-- ✅ **EX-4 NCM UDP example**: `examples_mcu/rp2` `ww_udp_ncm`, host side `blinky_udp`.
+- ✅ **EX-1 Host examples** — `blinky` (with an evolved API), `all_gpio`, `uart`, `blinky_py` (a hand-written pyo3
+  wrapper).
+- ✅ **EX-2 Serialization-only examples** — `minimal_shrink_wrap`, `compare_wire_formats`.
+- ✅ **EX-3 MCU examples** — nucleo_g0b1re, nucleo_h743zi2, usb_stm32h725ig, mcu_qemu and rp2 (USB, RTT, WebSocket and
+  UDP over NCM).
+- ✅ **EX-4 NCM UDP example** — `examples_mcu/rp2` `ww_udp_ncm`, host side `blinky_udp`.
 - ✅ **EX-5 Project layout** of paired `<name>_api` / `<name>` crates (`docs/api/folder_structure.md`).
-- ✅ **EX-11 Multi-property observe demo**: `motor_demo` (+ `motor_demo_api`), a VESC-like FOC controller on
-  `motor_sim` with 52 `+observe` properties in three trait levels by rate tier (25 kHz, 1 kHz, 50 Hz), their values
-  `ww_si` quantities (`I32` at a fixed prefix, `U32` totals, `F32` settings), on simulated time faster or slower
-  than real time, in-process and over UDP; the `motor_demo` CLI observes chosen sets at chosen rates and shows
-  achieved rates, updates and bytes per second against the budget, missed sends and the cost as one `StreamData`
-  per value (`docs/examples/motor_demo.md`). The code moved to the [motor_sim](https://github.com/vhrdtech/motor_sim)
-  repo (its DEMO-1) on 18 Oct 2026, so the demo can grow GUI dependencies there; `tests/observe` covers observe here.
-  EX-26 is a small copy of it back in `examples/`, for the book.
-- ✅ **EX-14 cnt counters in MCU examples**: `cnt` dependency, `-Tcnt.x` and `runner = "cnt run --chip ..."` on every probe-rs board (rp2, nucleo_g0b1re, nucleo_h743zi2, usb_stm32h725ig); `unhandled_exceptions` counter in `DefaultHandler` (nucleo_g0b1re records the raw IRQ number instead: a handler of an exception neither logs nor counts, EX-27). `mcu_qemu` has no probe, so no counters.
-- ✅ **EX-15 `ww_settings` demo**: `examples/settings_api` (`SettingsDemo`, two `value_on_changed` properties) +
-  `examples/settings` (host, a simulated flash over the real client/server codepath, `tests/reboot.rs` checks
-  values survive a reboot) + a `settings` bin in `examples_mcu/nucleo_g0b1re` (RTT, last 4 pages of bank 2, read
-  through `EccSafeFlash`) and
-  `examples_mcu/nucleo_h743zi2` (USB, last 2 sectors of bank 2), both behind a `settings` cargo feature.
-  `UserSettings` lives in `settings_api` so every implementation shares the same record shape. `meter_window` is
-  a `Fixed<Second, Milli, u16, Range<10, 10_000>>`; `settings_reboot` boots the device twice from one flash, and
-  `tests/reboot.rs` runs it on tokio's paused clock for the book's chapter 1.19.
-  `FactorySettings` (`Key::FACTORY`), `Device::factory_reset` and `tests/store.rs` (load reports, record bytes,
-  records per page, the pages figure) serve chapters 2.27 and 2.28.
-- ✅ **EX-18 Thermometer example and the simulated-device pattern**: `examples/thermometer_api` (line 1 of
-  `tests/thermo_api` at w1.0, kept equal to its 1.0.0 snapshot by `tests/it/same_as_thermo_bench.rs`),
-  `examples/thermometer_device` (the `no_std` server and one `serve` loop over a `Board`: `SimBoard` on the PC, the
-  chip's temperature sensor on a board) and `examples/thermometer` (client, `thermometer_sim` over WebSocket,
-  `thermometer_read`, tests on the in-process WebSocket with tokio's paused clock). Firmware: `thermometer` bins of
-  `examples_mcu/nucleo_g0b1re` and `examples_mcu/rp2` over USB, built by `just check`; not yet run on the boards.
-- ✅ **EX-20 Wire sizes compared**: `examples/compare_wire_formats` (excluded from the workspace: its own
-  `Cargo.lock` keeps ciborium/prost/wincode/planus/rasn out of every other build's lockfile) encodes eight messages
-  (RPC request, sensor sample, log record, firmware chunk, device configuration, GPS fix, CAN batch, state report)
-  with WireWeaver twice (plain and tuned), postcard (default and `fixint`), MessagePack (array and names), JSON, CBOR, wincode (fixed and
-  varint), protobuf (hand-written `prost` derives, no `prost-build`), FlatBuffers (planus, generated from
-  `schema/*.fbs`) and ASN.1 UPER (rasn, closed and `#[non_exhaustive]` extensible). `just book-outputs`/`just
-  test-all` run it from its own directory and check one table and transcript per message, a summary and the winners
-  against `docs/generated/compare_wire_formats/`, with `wire_sizes.svg`, each format's mean size over the
-  smallest encoding grouped by how it evolves; the pages are `docs/examples/wire_sizes.md` and the Introduction's
-  `docs/intro/wire_format.md`.
-- ✅ **EX-19 Bench supply example and a pytest bench**: `examples/bench_supply_api` (`channel[]: Channel`, a
-  voltage and current limit each, `measured`, `set_output` refusing with `OutputError`), `examples/bench_supply`
-  (client, server, `bench_supply_sim` over WebSocket, `bench_supply_bench`, in-process tests) and
-  `bench_supply_hub_device` (a `[[bin]]` hosting the ww hub and the device in one process, TOOL-18, SRV-29) +
-  `examples/bench_supply_py` (`wire_weaver_py` of this checkout as the `wire_weaver` module, a pytest bench
-  driving the device through the hub with no real hardware, `just test-bench-supply-py`). For the book's
-  chapters 1.16 and 1.17: the limits refuse a write with `CommonError::WrongState` while the output is on,
-  `set_output` is `#[effect(actuate)]`, the channels carry labels, `bench_supply_errors` shows each refusal, and
-  `examples/bench_supply_py/errors.py` the same from Python; `tests/it/book.rs` writes their outputs. For the
-  chapters 2.9 and 2.10: `set_limits(#[flatten] limits)`, `reset(#[default = false] clear_limits)` and the
-  constants `SERIAL` and `RATING`, with the examples `bench_supply_arguments` and `bench_supply_constants`. For the chapters 2.15 to 2.18: `multi_req = true`, `#[claim(exclusive)]` on the channels, and the examples `bench_supply_multi`, `bench_supply_dump` and `bench_supply_json`.
-- ✅ **EX-28 dissector-example Packet dissector example**: `examples/dissector_api` (`flow[]` keyed by `FlowKey`, `detector[]`
-  keyed by a borrowed `DetectorName`) and `examples/dissector` (simulated device `dissector_sim`, client
-  `dissector_flows`, `tests/it/book.rs` writing their outputs) for the book's chapter 2.11. Grows `tests/keyed_api`.
-- ✅ **EX-21 Sensor packet example**: `examples/sensor_packet`, a weather station's sensor node and its gateway on
-  `shrink_wrap` alone (no API, no framework): a `Reading` with typed numbers, a `Message` enum, the next firmware's
-  `v2` with a field and a variant more, the example `sensor_packet_radio`, and `tests/it/book.rs` writing the bytes,
-  the bit layout and the version table the Basic chapters "Your data on the wire" show.
-- ✅ **EX-25 Blinky as the book's first device**: `examples/blinky_api` has `led_on`, `led_off`,
-  `set_led(on) -> bool` and `blinks() -> Fixed<Item, One, u32>`; `examples/blinky_device` is its `no_std` server
-  written once over an `Led`, and `serve`; `examples/blinky` has the client, `blinky_sim` over WebSocket,
-  `blinky_host` and in-process tests; `examples/blinky_dyn_py` calls it from Python (`just test-blinky-py`). Every
-  firmware serving the API (`examples_mcu/nucleo_g0b1re`, `rp2`, `nucleo_h743zi2`, `usb_stm32h725ig`) uses
+- ✅ **EX-11 Multi-property observe demo** — `motor_demo` (with `motor_demo_api`) is a VESC-like FOC controller on
+  simulated time with 52 `+observe` properties in three rate tiers (25 kHz, 1 kHz, 50 Hz), observed in-process or over
+  UDP; its CLI shows achieved rates and bytes per second against the budget. The code lives in the
+  [motor_sim](https://github.com/vhrdtech/motor_sim) repository (its DEMO-1), where it can take GUI dependencies;
+  `tests/observe` covers observe here, and EX-26 is a small copy in `examples/` for the book. Docs
+  `docs/examples/motor_demo.md`.
+- ✅ **EX-14 cnt counters in MCU examples** — Every probe-rs board (rp2, nucleo_g0b1re, nucleo_h743zi2, usb_stm32h725ig)
+  runs through `cnt run` (`-Tcnt.x`) and counts unhandled exceptions in `DefaultHandler` (`unhandled_exceptions`);
+  nucleo_g0b1re records the raw IRQ number instead (EX-27). `mcu_qemu` has no probe, so no counters.
+- ✅ **EX-15 `ww_settings` demo** — `examples/settings_api` and `examples/settings` show `ww_settings` over a simulated
+  flash on the real client/server code path. The `settings` bins (feature `settings`) of `examples_mcu/nucleo_g0b1re`
+  (RTT, read through `EccSafeFlash`) and `examples_mcu/nucleo_h743zi2` (USB) store it in the last pages or sectors of
+  bank 2. `tests/reboot.rs` checks that values survive a reboot (book chapter 1.19), and `tests/store.rs` with
+  `FactorySettings` and `Device::factory_reset` serves chapters 2.27 and 2.28.
+- ✅ **EX-18 Thermometer example and the simulated-device pattern** — `examples/thermometer_api`,
+  `examples/thermometer_device` and `examples/thermometer` show one `no_std` server and `serve` loop over a `Board`:
+  `SimBoard` on the PC, the chip's temperature sensor on a board. The API is line 1 of `tests/thermo_api`, kept equal to
+  its 1.0.0 snapshot by `tests/it/same_as_thermo_bench.rs`. The `thermometer` bins of `examples_mcu/nucleo_g0b1re` and
+  `examples_mcu/rp2` (USB) build in `just check` but have not run on the boards yet.
+- ✅ **EX-20 Wire sizes compared** — `examples/compare_wire_formats` encodes eight typical device messages with
+  WireWeaver and eight other formats (postcard, MessagePack, JSON, CBOR, wincode, protobuf, FlatBuffers, ASN.1 UPER),
+  and `just book-outputs` checks the tables and `wire_sizes.svg` against `docs/generated/compare_wire_formats/`. It has
+  its own `Cargo.lock`, outside the workspace, so the other formats' crates stay out of every other build. Pages
+  `docs/examples/wire_sizes.md` and `docs/intro/wire_format.md`.
+- ✅ **EX-19 Bench supply example and a pytest bench** — `examples/bench_supply_api` and `examples/bench_supply` are a
+  two-channel bench supply with its simulated device and a hub-hosted device (`bench_supply_hub_device`, TOOL-18,
+  SRV-29). `examples/bench_supply_py` is a pytest bench that drives it through the hub with no hardware (`just
+  test-bench-supply-py`). They carry the book's chapters 1.16 and 1.17 (refusals, effects, labels), 2.9 and 2.10
+  (flattened and default arguments, constants) and 2.15 to 2.18 (`multi_req`, claims, dumps, JSON); `tests/it/book.rs`
+  writes their outputs.
+- ✅ **EX-28 Packet dissector example** — `examples/dissector_api` and `examples/dissector` are a packet dissector whose
+  flows and detectors a host finds by key (`FlowKey`, a borrowed `DetectorName`), for the book's chapter 2.11. It is a
+  fuller version of the dissector in `tests/keyed_api`.
+- ✅ **EX-21 Sensor packet example** — `examples/sensor_packet` is a weather station's sensor node and gateway on
+  `shrink_wrap` alone, with no API or framework, including the next firmware's `v2`. `tests/it/book.rs` writes the
+  bytes, bit layout and version table of the Basic chapters "Your data on the wire".
+- ✅ **EX-25 Blinky as the book's first device** — `examples/blinky_api`, `examples/blinky_device` (its `no_std` server,
+  written once over an `Led`) and `examples/blinky` (client, `blinky_sim`, `blinky_host`) are the book's first device;
+  `examples/blinky_dyn_py` calls it from Python (`just test-blinky-py`). Every firmware serving the API uses
   `blinky_device`, except `no_introspect`, which shows `introspect = "disabled"`.
-- ✅ **EX-26 Motor demo as a book example**: `examples/motor_demo_api` (the motor_sim demo's API, 52 `+observe`
-  properties in three rate tiers, counts and the phase number typed) and `examples/motor_demo` (its controller, host,
-  CLI, a small motor model in place of the `motor_sim` crate). Its tests run device and host on tokio's paused clock
-  and write the book's numbers into `docs/generated/motor_demo/`.
-- 📋 **EX-6 Example without async** · `v0.5` — `ww_device::blocking::Server` exists, no example uses it.
+- ✅ **EX-26 Motor demo as a book example** — `examples/motor_demo_api` and `examples/motor_demo` are the motor_sim demo
+  (EX-11) with a small motor model in place of the `motor_sim` crate. Its tests run device and host on tokio's paused
+  clock and write the book's numbers into `docs/generated/motor_demo/`.
+- 📋 **EX-6 Example without async** · `v0.5` — `ww_device::blocking::Server` exists, but no example uses it.
 - 📋 **EX-7 Example with two media** · `v0.5`.
-- 📋 **EX-8 NCM WebSocket + UDP example** · `v0.5` — both media on one stack, sharing the backend.
-- 💡 **EX-9 WebSocket over Ethernet example** for some board · `v0.5.x` — the `ws` medium already runs on
-  `embassy-net`, so Ethernet needs no transport work, only an example.
-- ✅ **EX-27 Crash record and reset cause on the Nucleo G0B1RE**: every bin of `examples_mcu/nucleo_g0b1re` logs the reset cause, the boot count and a crash saved before the reset at boot (`nucleo_board::boot`, `src/lib.rs`, on embedded_bedrock's `bedrock_crash`). `HardFault` and the panic handler save a record in `.uninit` RAM and reset (`settings` used to spin); `DefaultHandler` records the raw IRQ number. Costs about 2.2 KB of flash and 376 bytes of RAM per bin. On the board (29 Nov 2026) a forced HardFault and panic in `ww_rtt` and `usb_blinky` show after the reset as `Fault` / `Panic` with the record, a later reset as `Software` with the crash 1 boot ago; book chapter 1.7 shows the log (`docs/generated/blinky/board/nucleo_g0b1re_crash.txt`).
-- 🚧 **EX-10 Reconnect demo** · `v0.5.x` — keep reconnecting with streams and UI feedback; `disconnect_keep_streams`.
-  Done: `Commander::reconnect()` (re-selects the device with the stored config on any transport, restarts the loop
-  on the kept command channel, `resume_streams()`), `connect_keep_trying` (CLT-75). Missing: UI feedback, the demo
-  itself.
-- 📋 **EX-12 Hubris based example** with sync code · `v0.5.x`.
+- 📋 **EX-8 NCM WebSocket + UDP example** · `v0.5` — Both media on one stack, sharing the backend.
+- 💡 **EX-9 WebSocket over Ethernet example** for some board · `v0.5.x` — The `ws` medium already runs on `embassy-net`,
+  so Ethernet needs no transport work, only an example.
+- ✅ **EX-27 Crash record and reset cause on the Nucleo G0B1RE** — Every bin of `examples_mcu/nucleo_g0b1re` logs at boot
+  the reset cause, the boot count and a crash saved before the reset: `HardFault` and the panic handler save a record in
+  `.uninit` RAM, and `DefaultHandler` records the raw IRQ number (`nucleo_board::boot`, on embedded_bedrock's
+  `bedrock_crash`). It costs about 2.2 KB of flash and 376 bytes of RAM per bin, and is checked on the board. Book
+  chapter 1.7 shows the log (`docs/generated/blinky/board/nucleo_g0b1re_crash.txt`).
+- 🚧 **EX-10 Reconnect demo** · `v0.5.x` — A demo that keeps reconnecting, with streams and UI feedback
+  (`disconnect_keep_streams`). Done: `Commander::reconnect()` (re-selects the device with the stored config on any
+  transport, restarts the loop on the kept command channel, `resume_streams()`) and `connect_keep_trying` (CLT-75).
+  Missing: the UI feedback and the demo itself.
+- 📋 **EX-12 Hubris-based example** with sync code · `v0.5.x`.
 - 📋 **EX-13 Advanced example / project template**.
-- 📋 **EX-16 Host service** — an API whose plain implementation is called in-process and served on a local socket
-  with a uid policy, over TCP and over stdio, with a second API on the same listener, a result set as a stream and a
-  trace id across the call; one generic call site runs against all of them.
-- 📋 **EX-17 MCU examples without panic paths in flash** · `v0.5` — flash diet: `examples_mcu` firmware (and the
-  TEST-30 server) builds with the toolchain setup the firmware templates get (nightly, `-Zlocation-detail=none`,
-  trimmed paths: 5.5 KB of file paths and 0.6 KB of panic messages in Portwright), once that toolchain piece lands
-  (session `fw-nightly-paths`, the templates). Measured with `just flash-budget` and listed per board in
+- 📋 **EX-16 Host service** — An API whose plain implementation is called in-process and served on a local socket with a
+  uid policy, over TCP and over stdio, with a second API on the same listener, a result set as a stream and a trace id
+  across the call. One generic call site runs against all of them.
+- 📋 **EX-17 MCU examples without panic paths in flash** · `v0.5` — `examples_mcu` firmware and the TEST-30 server build
+  with the toolchain setup the firmware templates get: nightly, `-Zlocation-detail=none` and trimmed paths. In
+  Portwright that removes 5.5 KB of file paths and 0.6 KB of panic messages. It waits for that toolchain piece (session
+  `fw-nightly-paths`, the templates). Measured with `just flash-budget` and listed per board in
   `examples_mcu/README.md`.
 
 ## Documentation (`DOC`)

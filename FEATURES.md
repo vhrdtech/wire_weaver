@@ -1,35 +1,38 @@
 # WireWeaver features and roadmap
 
 This file is the single source of truth for what WireWeaver supports, what is being worked on and what is
-planned, for humans and AI agents alike. It replaces the external task tracker.
+planned, for humans and AI agents alike. No other tracker keeps status.
 
 ## How to use this file
 
 - **Status** of each item:
   - ✅ done
-  - 🚧 in progress or partially done (the note says what is missing)
+  - 🚧 in progress or partly done (the note says what is missing)
   - 📋 planned
   - 💡 idea, not committed to
   - ⛔ blocked (the note says on what)
   - 🔍 probably done or obsolete, needs a check before closing
-  - 🧪 done and tested on the host, the check on hardware is still open (the note says what to check)
-  - 🐛 known bug, not yet fixed (the note says how to hit it)
-- **Target** is the release an item is planned for: `v0.5` is the next release (the workspace is at 0.5.0,
-  crates.io has 0.4.0). `v0.5.x` is the next compatible release after it: `v0.5.1` if nothing turns out to be
-  breaking, otherwise the next minor. No tag means not scheduled. `grep '`v0.5`' FEATURES.md` gives the release
-  scope.
-- **IDs** (`SW-3`, `CLT-12`) are stable: never renumber or reuse one. New items take the next free number of their
-  area, even when they are inserted in the middle of it. Use the ID in commit messages, CHANGELOG entries and code
-  `TODO`s (`// TODO(SRV-4): ...`). When talking to people, name an ID with a short slug from its title
-  (`SW-3 string-and-vec`), never bare.
-- Items are grouped by area. Each area lists what works first (✅), then open items ordered by target.
-- When finishing work, update the item in the same change: mark it ✅, move it up to the done items of its
-  area and add a pointer (docs page, crate, test or example). Don't delete done items. Move items that turn
-  out to be obsolete to [Dropped and superseded](#dropped-and-superseded) with a one-line reason.
-- This file is also rendered as the docs site's "Feature tracker" page (`docs/features.md` includes it), so indent
-  nested lists and paragraphs inside an item by 4 spaces, as Python-Markdown requires.
-- New ideas go into the matching area as 💡. Small code-level gaps stay as `TODO` comments in the source;
-  only those that limit users or block a feature get an item here.
+  - 🧪 done and tested on the host; the check on hardware is open (the note says what to check)
+  - 🐛 known bug, not fixed yet (the note says how to hit it)
+- **Target** is the release an item is planned for. `v0.5` is the next release (crates.io has 0.4.0). `v0.5.x` is
+  the next compatible release after it: `v0.5.1` if nothing turns out to be breaking, otherwise the next minor. An
+  item without a tag is not scheduled. ``rg '`v0.5`' FEATURES.md`` lists the release scope.
+- **IDs** (`SW-3`, `CLT-12`) are stable per area: never renumber or reuse one. A new item takes the next free number
+  of its area, also when it is inserted in the middle. Commit messages, CHANGELOG entries and code `TODO`s
+  (`// TODO(SRV-4): ...`) use the bare ID. Text for people names an ID with a 2-4 word kebab-case slug from its
+  title (`SW-3 string-and-vec`), never bare.
+- Items are grouped by area. Each area lists what works first (✅), then the open items ordered by target.
+- A finished item is updated in the same change: it is marked ✅, moved up to the done items of its area and given
+  a pointer (docs page, crate, test or example). Done items stay. An item that turns out to be obsolete moves to
+  [Dropped and superseded](#dropped-and-superseded) with a one-line reason.
+- Wording: the bold title names the thing as a noun phrase. A done item says in one to three sentences what it does
+  for the user, then gives its pointer. An open item says what is missing or wrong and what done looks like. No
+  history: who found it, when or how goes to the commit or the log.
+- The book builds this file whole into `docs/features.md`, out of the nav; its Reference links this file on GitHub.
+  Nested lists and paragraphs inside an item are therefore indented by 4 spaces, as Python-Markdown requires. Edit
+  this root file only.
+- New ideas go into the matching area as 💡. Small code-level gaps stay `TODO` comments in the source; only those that
+  limit users or block a feature get an item here.
 
 ## Wire format (`shrink_wrap`, `SW`)
 

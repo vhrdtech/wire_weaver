@@ -4,13 +4,13 @@ level: nomicon
 
 # A credit sink on the device
 
-Generated server code does the bookkeeping. User code says how many bytes it can buffer, and when it frees some.
+Generated [[server]] code does the bookkeeping. User code says how many bytes it can buffer, and when it frees some.
 
 ## The handlers
 
-A credit sink has one more handler than a plain one, `credit_<name>()`. It returns the sink's state, a
-[`SinkCredit`], so the firmware crate depends on `ww_stream`. The state is usually a field of the server. An array of
-sinks gets the index chain and needs one state per index.
+A [[credit sink]] has one more [[handler]] than a plain one, `credit_<name>()`. It returns the sink's state, a
+[`SinkCredit`], so the firmware crate depends on `ww_stream`. The state is usually a field of the [[server]]. An array of
+[[sinks]] gets the index chain and needs one state per index.
 
 ```rust title="sketch: a server with a plan sink"
 const BUF: usize = 4096;
@@ -55,24 +55,24 @@ called with, to `free()` once that value is consumed, and `last_item_units()` it
 
 ## What generated code does
 
-- **On `StreamOpen`** it calls `SinkCredit::open(cursor)`: the host's session is kept if it is the one the device is in,
-  else a new one starts at 0. For a new session it first calls `sideband_<name>` with `Open`, so user code sees where
-  one logical write starts, and may change the capacity there. A resume of the same session doesn't call it. It then
-  answers with `StreamOpened`, where the device is and its buffer, and sends an `Ack` with the grant. An open without
-  the host's session is refused.
+- **On `StreamOpen`** it calls `SinkCredit::open(cursor)`. The device keeps the host's session if it is the one the
+  device is in, else a new one starts at 0. For a new session, but not for a resume, it first calls `sideband_<name>`
+  with `Open`. User code sees there where one logical write starts, and may change the capacity. It then answers with
+  `StreamOpened`, where the device is and its buffer, and sends an `Ack` with the grant.
+- **On a `StreamOpen` without the host's session** it refuses the open.
 - **On a write**, `SinkWrite` or `SinkWriteUnits`, it checks the position and calls `write_<name>` for writes in order
   only. After it returns, it sends an `Ack` with new credit if `free()` moved the limit far enough. A write after a lost
   one asks for a `Resend`, once per gap. A write while the device has no session, after a reboot or a close, answers
   `Close` once, and the host opens its session again.
-- **`Query`** is answered by generated code; `sideband_<name>` doesn't see it.
-- **`Close`** ends the session with `SinkCredit::close()`, then goes to `sideband_<name>` like any other sideband, which
+- **`Query`** gets its answer from generated code; `sideband_<name>` doesn't see it.
+- **`Close`** ends the session with `SinkCredit::close()`, then goes to `sideband_<name>` like any other [[sideband]], which
   may free what is left.
-- **A read on the sink**, `<name>_status()` on the host, returns its `StreamStatus`: open or not, the session, the
+- **A read on the [[sink]]**, `<name>_status()` on the host, returns its `StreamStatus`: open or not, the session, the
   position, bytes buffered and the capacity.
 
 ## Freeing outside a handler
 
-Data freed outside a handler, after a flash write in the event loop say, is announced by the code that frees it:
+The code that frees data outside a [[handler]], after a flash write in the event loop for example, announces it:
 
 ```rust title="sketch: an Ack after freeing in the event loop"
 if let Some(sb) = state.plan_credit.take_ack() {

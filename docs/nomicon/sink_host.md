@@ -4,7 +4,7 @@ level: nomicon
 
 # A credit sink on the host
 
-`Sink<T>` of a credit sink works like any other: `send()` opens a session if needed and waits for credit.
+`Sink<T>` of a [[credit sink]] works like any other: `send()` opens a session if needed and waits for credit.
 
 ## Sending
 
@@ -24,7 +24,7 @@ level: nomicon
 
 ## Tuning
 
-`set_credit_config(CreditConfig { query_interval, stall_timeout })` tunes the sink to the link:
+`set_credit_config(CreditConfig { query_interval, stall_timeout })` tunes the [[sink]] to the link:
 
 - `query_interval`, 1 s by default, longer than the link's round trip.
 - `stall_timeout`, 30 s by default, longer than the device's worst stall: a flash sector erase takes 1 to 2 s. With no

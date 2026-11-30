@@ -5,7 +5,7 @@ level: nomicon
 # Lost and broken frames
 
 A link can lose, repeat or corrupt frames, and a device can restart in the middle of a message. `FramedRx` reads
-every case without losing its place. After each of the cases below, the framer is back in a clean state, and the next
+every case without losing its place. After each of the cases below, the [[framer]] is back in a clean state, and the next
 valid message is decoded normally.
 
 | What the receiver sees | What it does |
@@ -23,8 +23,8 @@ valid message is decoded normally.
 A checksum mismatch on a split message means that a frame of it was lost or reordered, or that bytes were corrupted.
 The heads that follow still say where the next message starts, and a corrupted head fails its own checksum.
 
-With a [frame prefix](framer_prefix.md), duplicated, late and stale frames are dropped before any of this, and a gap
-in the frame counter drops a split message in progress at once.
+With a [frame prefix](framer_prefix.md), the receiver drops duplicated, late and stale frames before any of this. A
+gap in the frame counter then drops a split message in progress at once.
 
 [The framer chapter](../advanced/framer.md#checksum-and-tail) shows a 20 byte message over CAN received whole and with
 one frame lost.

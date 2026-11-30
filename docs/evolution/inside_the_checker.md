@@ -4,7 +4,7 @@ level: nomicon
 
 # Inside the checker
 
-[The evolution checker](checker_tool.md) gives a verdict. This chapter shows how it gets there, where that isn't obvious. It is for changing the checker, for a `ww_stdlib` crate whose snapshots other crates depend on, and for making sense of a surprising `note:`.
+[The evolution checker](checker_tool.md) gives a verdict. This chapter shows how it gets there, where that isn't obvious. It is for changing the checker, for a `ww_stdlib` crate whose [[snapshots]] other crates depend on, and for making sense of a surprising `note:`.
 
 | Page | What it explains |
 |---|---|
@@ -15,7 +15,7 @@ level: nomicon
 
 ## Where the checks live
 
-The checks live in `wire_weaver_evolution`. They are the same for `ww api check`, for `Check` in an API crate's own test and for `wire_weaver_client` at connect time.
+The checks live in `wire_weaver_evolution`. They are the same for `ww api check`, for `Check` in an [[API crate]]'s own test and for `wire_weaver_client` at connect time.
 
 | Module | Does |
 |---|---|

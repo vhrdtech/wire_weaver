@@ -4,7 +4,7 @@ level: nomicon
 
 # A split message
 
-A message that does not fit what is left of the frame is split. The framer writes as much as fits, turns the head from
+A message that does not fit what is left of the frame is split. The [[framer]] writes as much as fits, turns the head from
 `Full` into `Start` and returns `false` from `write`. The caller sends the frame and calls `write` again with the same
 message. The next frames carry a `Continue` head, and the last one an `End` head.
 
@@ -50,10 +50,10 @@ that fits three bits, so its head is one byte:
 
 !!! note "An `End` always fits in one frame"
 
-    `Start` and `Continue` extend to the end of their frame, but an `End`, together with its checksum and tail, is
-    written only when it fits completely into the current frame. Otherwise the framer writes a `Continue` and the rest
-    goes into the next frame. A `Start` or `Continue` therefore always leaves at least one byte for the `End`. The
-    receiver never has to hold half an `End` across frames. [Checksum and tail](framer_checksum.md) shows a case.
+    `Start` and `Continue` extend to the end of their frame. The [[framer]] writes an `End`, with its checksum and
+    tail, only when it fits completely into the current frame. Otherwise the framer writes a `Continue` and the rest
+    goes into the next frame. A `Start` or `Continue` therefore always leaves at least one byte for the `End`, and
+    the receiver never has to hold half an `End` across frames. [Checksum and tail](framer_checksum.md) shows a case.
 
 With 64 byte frames the extra head bytes are negligible.
 
@@ -83,5 +83,5 @@ kind 1. The first frame is a `Start`, the second an `End` with a `Full` behind i
 --8<-- "docs/generated/framer_wire/split_small_1.txt"
 ```
 
-The second frame is 7 bytes, shorter than the largest: the framer sends a partial frame as soon as the caller flushes
+The second frame is 7 bytes, shorter than the largest. The [[framer]] sends a partial frame as soon as the caller flushes
 it, see [writing and reading](../advanced/framer.md#writing-and-reading).

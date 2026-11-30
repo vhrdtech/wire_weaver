@@ -4,7 +4,7 @@ level: nomicon
 
 # Sideband
 
-Next to its data, every stream and sink has a sideband channel in both directions. Its `StreamSideband` values are sent
+Next to its data, every [[stream]] and [[sink]] has a [[sideband]] channel in both directions. Its `StreamSideband` values travel
 in order with the data. Generated code uses it for the protocol, and user code may use the rest.
 
 ## What it carries
@@ -18,10 +18,10 @@ in order with the data. Generated code uses it for the protocol, and user code m
 
 ## From the host
 
-Plain streams and sinks pass a sideband to the device's `sideband_<name>(cx, sideband)`. Returning `Some(sideband)`
-sends it back as a sideband event on the same stream, and `None` only acknowledges the request. Either way the host's
-request gets its answer. Counted and reliable streams take only `Close` and the protocol messages; other sideband is
-refused.
+Plain [[streams]] and [[sinks]] pass a [[sideband]] to the device's `sideband_<name>(cx, sideband)`. Returning `Some(sideband)`
+sends it back as a sideband [[event]] on the same stream, and `None` only acknowledges the [[request]]. Either way the host's
+request gets its answer. Counted and [[reliable streams]] take only `Close` and the protocol messages, and refuse any other
+sideband.
 
 ```rust title="sketch: a user sideband, echoed"
 // host
@@ -42,8 +42,8 @@ fn sideband_uart_rx(
 
 ## From the device
 
-The device sends sideband events on its own with `stream_data_ser().<name>_sideband_send(sideband, out)`, with
-`_sideband_send_blocking` and `<name>_sideband(sideband, scratch)` as the other forms, for streams and sinks alike. A
+The device sends [[sideband]] [[events]] on its own with `stream_data_ser().<name>_sideband_send(sideband, out)`, with
+`_sideband_send_blocking` and `<name>_sideband(sideband, scratch)` as the other forms, for [[streams]] and [[sinks]] alike. A
 `Close` sent this way ends a stream on the host: `recv_all_bytes()` returns, and a `PositionedStream` sees `Closed`.
 
 ```rust title="sketch: tell the host a sink's buffer is full"
@@ -51,4 +51,4 @@ server_impl::stream_data_ser().uart_tx_sideband_send(StreamSideband::User(UNib32
 ```
 
 On the host, a `Stream` returns sideband events from `recv_any()`, and a `Sink` from `recv_sideband()`, with
-`_blocking` and `try_recv_sideband()`. The credit events of a credit sink are used up internally.
+`_blocking` and `try_recv_sideband()`. Generated code uses up the credit events of a [[credit sink]] itself.

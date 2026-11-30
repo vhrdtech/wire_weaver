@@ -5,11 +5,12 @@ level: nomicon
 # The framer's head
 
 Every message in a [[frame]] starts with a head of one to five bytes. This chapter shows the exact bytes the
-[framer](../advanced/framer.md) puts into a frame: the head, small messages sharing a frame, a split message, what
-the receiver does when frames go missing, the checksum and tail, and the frame prefix. Every layout below was
-written by a real [`ww_framer::Tx`] and is read back field by field in the test
-[`examples/link_tour/tests/it/framer_wire.rs`], so the bytes cannot drift from the code. Read it to debug bytes on
-the wire, to write a framer in another language, or to change this one.
+[framer](../advanced/framer.md) puts into a frame. It covers the head, small messages sharing a frame and a split
+message. It also covers what the receiver does when frames go missing, the checksum and tail, and the [[frame prefix]].
+
+A real [`ww_framer::Tx`] wrote every layout below, and the test [`examples/link_tour/tests/it/framer_wire.rs`] reads
+each one back field by field. The bytes therefore cannot drift from the code. Read it to debug bytes on
+the wire, to write a [[framer]] in another language, or to change this one.
 
 The examples use `U2Head`, the head shipped for framed media, with no checksum, tail or prefix unless a page says
 otherwise.
@@ -33,7 +34,7 @@ The payload comes right after the head, so this message takes five bytes: `04 01
 ## Longer lengths
 
 A length that does not fit three bits uses the next form. Every form starts with a unary marker that tells the reader
-how many length bits follow: `0` for 3 bits, `10` for 10 bits, `110` for 17 bits and `1110` for 24 bits. A length of 8
+how many length bits follow. It is `0` for 3 bits, `10` for 10 bits, `110` for 17 bits and `1110` for 24 bits. A length of 8
 bytes takes the 10-bit form and a head of two bytes:
 
 ```bits

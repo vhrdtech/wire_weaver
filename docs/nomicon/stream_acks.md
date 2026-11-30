@@ -4,7 +4,7 @@ level: nomicon
 
 # Acknowledgements and resends
 
-A reliable stream's receiver, the host, tells the sender, the device, what it has. Positions are in units. Grants are
+A [[reliable stream]]'s receiver, the host, tells the sender, the device, what it has. Positions are in units. Grants are
 in bytes, since what runs out on the receiving side is memory.
 
 ## Three messages
@@ -29,7 +29,7 @@ The device goes back and sends items 1 and 2 again.</figcaption>
 
 1. Item 0 arrives, and the host expects position 1.
 2. Item 1 is lost on the link.
-3. Item 2 arrives where item 1 was due. The host takes events of each run in order only, so it drops it.
+3. Item 2 arrives where item 1 was due. The host takes [[events]] of each run in order only, so it drops it.
 4. The host sends `Resend { from: 1 }`, once per gap.
 5. The device goes back to position 1 and sends item 1 again.
 6. Then item 2.
@@ -37,22 +37,22 @@ The device goes back and sends items 1 and 2 again.</figcaption>
 
 ## The device
 
-- It keeps every event in its store until an `Ack` passes it.
-- It sends while the bytes in flight before the next event stay below the grant, so a grant smaller than an item can't
-  stall the stream.
+- It keeps every [[event]] in its store until an `Ack` passes it.
+- It sends while the bytes in flight before the next event stay below the grant. A grant smaller than an item therefore
+  can't stall the [[stream]].
 - It goes back on `Resend`: go-back-N. A `Resend` acknowledges nothing, since with `Explicit` the host may have
   received more than its user code confirmed. The host sends an `Ack` right before it when its position moved.
 - With no host, nothing is acknowledged: the store fills, then data is dropped and counted.
 
 ## The host
 
-- It accepts events of each run in order only, drops duplicates and asks for a resend once per gap.
+- It accepts [[events]] of each run in order only, drops duplicates and asks for a resend once per gap.
 - It acknowledges every half window or 100 ms.
-- The window is what the host queues for the stream, 4 MiB by default. A host that doesn't read stops granting, the
+- The window is what the host queues for the [[stream]], 4 MiB by default. A host that doesn't read stops granting, the
   device stops sending and keeps the data in its store, so the host's memory stays bounded.
 
-When data counts as received is the `AckMode`: by default when user code takes an event, with `Explicit` only when user
-code confirms it, for example after writing it to disk.
+The `AckMode` decides when data counts as received. By default it is when user code takes an event. With `Explicit` it
+is only when user code confirms the event, for example after writing it to disk.
 
 | Timer                                  | Default |
 |----------------------------------------|---------|
@@ -62,9 +62,9 @@ code confirms it, for example after writing it to disk.
 
 ## Positions inside an event
 
-An event of several units, such as a block of samples, has positions inside it, and the host can stand at one of them:
-user code confirmed part of a batch (`ack(pos)` with `Explicit`) and resumes from that cursor, or a `Resend` comes
-from such a position.
+An [[event]] of several units, such as a block of samples, has positions inside it. The host can stand at one of them in
+two ways. User code confirmed part of a batch (`ack(pos)` with `Explicit`) and resumes from that cursor, or a `Resend`
+comes from such a position.
 
 - The device never splits an event. It sends the event that holds the position, whole and with its own `pos`: a store
   reads "the event that holds `pos`, or the first one after it".
@@ -75,5 +75,5 @@ from such a position.
 
 ## On USB
 
-The link doesn't lose, so `Resend` never happens, and an `Ack` is a few bytes every half window. A reliable stream
-costs almost nothing more than a counted one there, and adds backfill and bounded host memory.
+The link doesn't lose, so `Resend` never happens, and an `Ack` is a few bytes every half window. A [[reliable stream]]
+costs almost nothing more than a counted one there, and adds [[backfill]] and bounded host memory.

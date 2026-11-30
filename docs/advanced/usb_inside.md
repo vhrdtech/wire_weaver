@@ -141,6 +141,7 @@ another [[transport]].
 
 ## Where to go next
 
+- [RTT in depth](../transport/rtt.md) is the next [[medium]]: a [[debug probe]] instead of USB.
 - [The link layer](link_layer.md) explains the messages the [[framer]] carries and the link setup that checks the API.
 - [The framer](framer.md) explains [[message head|message heads]], checksums and the latency of packing.
 - [Capturing traffic](tap.md) records what crosses the link, the [[frame]] counter's statistics included.

@@ -4,8 +4,8 @@ level: advanced
 
 # Link sessions
 
-A [[link session]] is one connection between a host and a device, from link setup to its end. Link setup checks that
-both sides can read each other before any request goes over the link. This chapter walks through link setup, the
+A [[link session]] is one [[connection]] between a host and a device, from link setup to its end. Link setup checks
+that both sides can read each other before any [[request]] goes over the link. This chapter walks through link setup, the
 hello that opens it, and how the host and the device run a session. It builds on [The link layer](link_layer.md).
 
 ## From setup to disconnect
@@ -21,14 +21,14 @@ disconnect.</figcaption>
 
 Setup checks two things, in this order:
 
-1. The hello carries one generation number for each layer below your API. A mismatch stops setup and names the
+1. The hello carries one [[generation]] number for each layer below your API. A mismatch stops setup and names the
    layer, as [The hello](#the-hello) shows.
 2. `DeviceInfo` carries the device's API: its crate, its version and its [wire line](../evolution/versions.md#the-wire-version).
-   The host refuses a device whose API is on another line than its client, and the device refuses such a host with
+   The host refuses a device whose API is on another line than its [[client]], and the device refuses such a host with
    `Disconnect(IncompatibleVersion)`. A dynamic host, such as `ww`, has no API of its own and is always taken.
 
 The host sends its hello again every 50 ms, up to 5 times, and then gives up. Once `LinkReady` arrived, the link is
-up. Each side sends a `Disconnect` when it stops, if it still can, but neither relies on getting one: no message for
+up. Each side sends a `Disconnect` when it stops, if it still can. Neither side relies on getting one: no message for
 10 s ends the link as well.
 
 ## Setup token
@@ -36,31 +36,32 @@ up. Each side sends a `Disconnect` when it stops, if it still can, but neither r
 A new session can start while the previous one still has bytes on the way. The device may hold an answer for a host
 that went away, or the rest of a split message. An old `DeviceInfo` must not be taken for the new one.
 
-So the host picks a random, non-zero 64 bit number for each connection, the [[setup token]], and puts it into its hello
+So the host picks a random, non-zero 64 bit number for each [[connection]], the [[setup token]], and puts it into its hello
 and its `LinkSetup`. The device echoes it in its hello, its `DeviceInfo` and its `LinkReady`.
 
 - The host drops everything before the device's hello with its token, and a `DeviceInfo` or `LinkReady` with
   another one.
-- The device takes `LinkSetup` only with the token of the last hello, and only when the generations matched.
-- On a hello, the device starts a new session in its transmit framer. A half-sent message is dropped, and the
-  answer starts in a fresh frame.
+- The device takes `LinkSetup` only with the token of the last hello, and only when the
+  [[generation|generations]] matched.
+- On a hello, the device starts a new session in its transmit [[framer]]. It drops a half-sent message, and the
+  answer starts in a fresh [[frame]].
 
 The host never resets the device's USB to get the same effect. A reset is slow, makes the device enumerate again,
 and cuts off other programs that use it.
 
 ## The hello
 
-Everything after the hello can change between versions, since it is written with shrink_wrap and packed by the
-framer. A break in one of those layers would make the version exchange itself unreadable. The hello is therefore
+Everything after the hello can change between versions, since [[ShrinkWrap|shrink_wrap]] writes it and the
+[[framer]] packs it. A break in one of those layers would make the version exchange itself unreadable. The hello is therefore
 plain bytes at fixed positions that never change, read before anything else.
 
-The example builds the host's hello with its setup token:
+The example builds the host's hello with its [[setup token]]:
 
 ```rust
 --8<-- "examples/link_tour/src/lib.rs:hello"
 ```
 
-Its 16 bytes, and its frame on each medium:
+Its 16 bytes, and its [[frame]] on each [[medium]]:
 
 ```text
 --8<-- "docs/generated/link_tour/hellos.txt"
@@ -75,12 +76,12 @@ Its 16 bytes, and its frame on each medium:
 | 8 to 15 | The setup token, little endian. |
 
 A [[generation]] counts the breaks of one layer's bytes. An addition leaves it alone; additions are negotiated in
-`DeviceInfo` and `LinkSetup`. Each generation is the line of its crate's wire version, `w1.0` for generation 1, read
+`DeviceInfo` and `LinkSetup`. Each generation is the line of its crate's [[wire version]], `w1.0` for generation 1, read
 from the crate's `Cargo.toml` at compile time. A later layer gets a byte appended, and a reader takes the four it
 knows.
 
-The frame around the 16 bytes is frozen too. On USB and RTT it is the head `30 48 10` that the framer writes for a
-16 byte hello; on UDP a CRC-32 follows; on WebSocket the kind byte `04` comes first. Both sides write and read this
+The frame around the 16 bytes is frozen too. On USB and RTT it is the [[message head]] `30 48 10` that the framer
+writes for a 16 byte hello. On UDP a CRC-32 follows, and on WebSocket the kind byte `04` comes first. Both sides write and read this
 frame outside the framer, so a peer with a framer of another generation still reads the hello.
 
 A host that reads the hello of a device with a newer framer says what differs:
@@ -93,28 +94,30 @@ A host that reads the hello of a device with a newer framer says what differs:
 --8<-- "docs/generated/link_tour/mismatch.txt"
 ```
 
-The client returns this as [`wire_weaver_client::Error::IncompatibleGeneration`], with advice for the host: a device in the field is
+The [[client]] returns this as [`wire_weaver_client::Error::IncompatibleGeneration`], with advice for the host: a device in the field is
 stuck with its firmware, a host can be updated. A `Hello` or `DeviceInfo` the host can't read at all is
 [`wire_weaver_client::Error::UnknownPeerFormat`], with its bytes. A device built before the hello existed gives
 [`wire_weaver_client::Error::IncompatibleLinkVersion`].
 
 ## How the host runs a session
 
-The host's client runs each session as two tasks, one per direction. The sending task drives link setup, decides when
-to send a frame, and sends pings. The receiving task decodes messages, checks the versions, hands replies and stream
-items to whoever waits for them, and notices a silent device.
+The host's [[client]] runs each session as two tasks, one per direction. The sending task drives link setup, decides
+when to send a [[frame]], and sends pings. The receiving task decodes messages and checks the versions. It hands
+replies and [[stream]] items to whoever waits for them, and notices a silent device.
 
-The split avoids a deadlock. A device usually reads a packet, answers it, and only then reads again. A host that waits
-for a write to finish while it doesn't read would block the device, which can't finish its answer, and the device
-would block the host's write. With a task that always reads, the device always gets its answer out, so the host's
+The split avoids a deadlock. A device usually reads a packet, answers it, and only then reads again. Suppose a host waits for a
+write to finish while it doesn't read. It blocks the device, which can't finish its answer, and the device in turn
+blocks the host's write.
+
+With a task that always reads, the device always gets its answer out, so the host's
 writes always finish. A slow device only makes the sending task wait, and with it the program's calls.
 
-Both halves do no input or output themselves: they take messages and the time, and return what to send. The same
-protocol code therefore runs over USB, UDP and the simulated transports of the tests.
+Both halves do no IO themselves: they take messages and the time, and return what to send. The same protocol code
+therefore runs over USB, UDP and the simulated [[transport|transports]] of the tests.
 
 ## How the device runs a session
 
-The device side is `ww_device`'s `Server`. It answers the hello, checks the host's `LinkSetup`, packs replies and
+The device side is `ww_device`'s `Server`, the [[server]] loop. It answers the hello, checks the host's `LinkSetup`, packs replies and
 sends pings. Its loop stays in your code, so the firmware can wait for other things next to the link. The
 thermometer of the Basic chapters serves its API this way:
 
@@ -123,7 +126,7 @@ thermometer of the Basic chapters serves its API this way:
 ```
 
 `wait_until` only waits: for a message, for the server's next deadline, or for the time given. It can be cancelled
-without losing a message. `handle` then runs to completion: link setup, your handlers, the replies. A hello while the
+without losing a message. `handle` then runs to completion: link setup, your [[handler|handlers]], the replies. A hello while the
 link is up means the host program started again without disconnecting: the old session ends and a new one starts.
 
 A firmware without an async runtime uses `ww_device::blocking::Server` instead. Received packets go in with
@@ -131,5 +134,5 @@ A firmware without an async runtime uses `ww_device::blocking::Server` instead. 
 
 ## Where to go next
 
-- [The framer](framer.md) explains the frames the link messages travel in.
+- [The framer](framer.md) explains the [[frame|frames]] the link messages travel in.
 - [Following a reboot](follow_reboot.md) keeps a host connected while the device starts again.

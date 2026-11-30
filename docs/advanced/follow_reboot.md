@@ -5,11 +5,12 @@ level: advanced
 # Following a reboot
 
 A firmware update often leaves the work to the chip's boot ROM. The app reboots into the ROM's bootloader, the host
-writes the new image, and the ROM boots it. Nothing of WireWeaver runs in the bootloader, so the host must find the
-same board again after each reboot, speak the bootloader's protocol, and find the board once more when the new
-firmware is up. This chapter does that for the RP2350's BOOTSEL mode and for the STM32 system bootloader.
+writes the new image, and the ROM boots it. Nothing of WireWeaver runs in the bootloader. The host must therefore
+find the same board again after each reboot and speak the bootloader's protocol. It then finds the board once more
+when the new firmware is up.
 
-The chapter uses the test crate `follow_reboot`, in [`tests/follow_reboot/src/tests.rs`]. It runs the whole sequence
+This chapter does that for the RP2350's BOOTSEL mode and for the STM32 system bootloader. It uses the test crate
+`follow_reboot`, in [`tests/follow_reboot/src/tests.rs`], which runs the whole sequence
 on a simulated board, with no hardware.
 
 ## The same serial number in every mode
@@ -30,7 +31,7 @@ device filters do.
 ## What the firmware does
 
 The app implements `BootControl` of [ww_dfu](../std_library/ww_dfu.md), with `Role::App`, `Profile::InPlace` and
-`boot_control` in its offers. Its `reboot` handler of the test app records where to go:
+`boot_control` in its offers. The `reboot` [[handler]] of the test app records where to go:
 
 ```rust
 --8<-- "tests/follow_reboot/src/lib.rs:handler"
@@ -61,7 +62,7 @@ USB, `follow::rp2_update(&serial, &image, &mut progress)` does the same. Both ne
 The call waits up to 10 s for the board in BOOTSEL mode with the serial number, then erases, writes and verifies the
 image. It boots the image as `picotool load -x` does, and waits up to 10 s for a WireWeaver device with the same
 serial number. It returns that device's [`wire_weaver_client::DeviceInfo`]. A timeout says what was there instead, for example the old
-app, still running because it ignored the reboot request.
+app, still running because it ignored the reboot [[request]].
 
 The image comes from a UF2 file, from an ELF file straight from `cargo build`, or from raw bytes at an address
 (`Image::from_uf2`, `from_elf`, `from_bin`).
@@ -75,8 +76,8 @@ The image comes from a UF2 file, from an ELF file straight from `cargo build`, o
 | `follow::Found` | What came back: `WireWeaver`, `RpBootsel` or `Other`. |
 | `wire_weaver_client::ww_picoboot` | The PICOBOOT host alone: `flash`, `read`, `write`, `chip_id`, `reboot2`. |
 
-`gone()` matters when a board reboots into the same kind of firmware: the host must see it leave before it can tell
-the new run from the old one. `ww_picoboot` is the crate [picoboot_host](https://github.com/vhrdtech/picoboot_host),
+`gone()` matters when a board reboots into the same kind of firmware. The host must see the board leave before it
+can tell the new run from the old one. `ww_picoboot` is the crate [picoboot_host](https://github.com/vhrdtech/picoboot_host),
 pure Rust over nusb, with no WireWeaver dependency.
 
 ## From the command line
@@ -115,8 +116,12 @@ The sector sizes come from the device's own memory layout, so one tool fits ever
 
 `ww_picoboot::sim::SimRp2350` simulates the boot ROM at the level of PICOBOOT's USB transfers, with flash that only
 clears bits when written. `ww_stm32_dfu::sim::SimStm32Dfu` simulates the STM32 bootloader at the level of its control
-requests. `tests/follow_reboot` puts each under a simulated board whose app boots from that flash, and runs the whole
+requests. `tests/follow_reboot` puts each under a simulated board whose app boots from that flash. It runs the whole
 sequence: version 1, reboot, the bootloader under the same serial number, version 2 written, version 2 runs.
 
 Only hardware shows the real enumeration times, the ROM's exact serial number strings, and the drivers of Windows and
 macOS.
+
+## Where to go next
+
+- [Capturing traffic](tap.md) records every [[frame]] and message of a link, to find out what went wrong.

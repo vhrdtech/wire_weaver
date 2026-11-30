@@ -341,12 +341,12 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   the level (API-49). The generated `<Level>Sampler::sample(t, ..)` is O(1) and safe to call from an interrupt; typed
   observers, the dynamic client, `ww observe --samples` and Python read the samples. The motor demo (`motor_sim` repo)
   runs on it, with `sample()` measured in an interrupt on an STM32H725 next to observe cells (API-50). Pointers:
-  `docs/api/observing.md#every-sample-batched`, `docs/api/batching.md`, `docs/api/batching.md#observe-cells-measured`,
-  `tests/observe_batched`.
+  `docs/advanced/every_sample.md`, `docs/advanced/batching_inside.md#the-motor-demo-measured`,
+  `docs/advanced/batching_inside.md#observe-cells-measured`, `tests/observe_batched`.
 - ✅ **API-49 One time column per observe level (shared clock)** — The samples that one `sample(t, ..)` call takes for a
   level's `+batched` properties share one time column per update. Against a time column per property, it saves 36 % of
   the bytes and 52 % of the encode cycles on an STM32H725 (21 FOC properties). Pointers:
-  `docs/api/observing.md#which-rates-fit-an-mcu`, `tests/observe_batched`.
+  `docs/advanced/batching_inside.md#which-rates-fit-an-mcu`, `tests/observe_batched`.
 - ✅ **API-60 Types from crates that aren't API crates** · `v0.5` — An API can use types from a crate without
   `wire_weaver` or `#[ww_trait]`, such as `exact_units` (NUM-1), also when that crate derives `shrink_wrap` only behind
   a feature (`cfg_attr`). The crate is walked and snapshotted like an API crate, and generated code names its types
@@ -361,17 +361,16 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   "root_foc")` lets an interrupt write a level's `+batched` values into a lock-free ring in a `static`, instead of
   calling `<Level>Sampler::sample`; the wire stays the same. On an STM32H725, a row of 21 FOC values takes 354 cycles
   instead of 412 at `opt-level = "z"`, with half the stack. `ww api scaffold --observe-cells` prints it, and `just miri`
-  tests writer and reader on two threads. Pointers: `docs/api/observing.md#cells-sampling-from-an-interrupt`,
-  `tests/observe_batched`, `examples_mcu` `foc_observe`.
+  tests writer and reader on two threads. Pointers: `docs/advanced/observe_cells.md`, `tests/observe_batched`,
+  `examples_mcu` `foc_observe`.
 - ✅ **API-52 A cheaper observe poll** — `poll_properties` of a level with `+batched` properties spends its cycles on the
   codec rather than on bookkeeping, with the same bytes. All 21 FOC properties at 25 kHz take 17 % of an STM32H725
   instead of 30 % at `opt-level = 3`. Pointers: `docs/articles/series.md#high-rates-a-few-values-at-400-khz-to-2-mhz`,
   `examples_mcu` `foc_observe` and `high_rate`, `ww_stream` `cells_tests`.
 - ✅ **API-21 `no_alloc = false` servers** — Servers generated for `std` have handlers that take and give owned types
   (`String`, `Vec<T>`, `FooOwned`), with the same reply bytes as a `no_alloc` server. `ww api scaffold --alloc` prints
-  the owned signatures, and the hub API (SRV-28) builds on it. Pointers:
-  `docs/transport/hub.md#servers-on-std-no_alloc-false`, the `methods`, `properties` and `streams` suites
-  (`tests_common::Twin`).
+  the owned signatures, and the hub API (SRV-28) builds on it. Pointers: `docs/advanced/hub_sharing.md#servers-on-a-pc`,
+  the `methods`, `properties` and `streams` suites (`tests_common::Twin`).
 - ✅ **API-67 Keyed resource arrays** · `v0.5` — `keyed!(flow by FlowKey)` after an array `flow[]` lets a client address
   the array's elements by a key instead of the index the device gave them, with `index_of`, `key[i]` and a `keys` stream
   of added and removed keys. It adds no request kind or wire format. Model and checks: `tests/keyed_api`, conformance
@@ -415,7 +414,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   duplicates are then reported exactly, and item types carry no `seq`, `lost` or `t` fields (IO family D4, D5). Reliable
   streams add `Ack` / `Resend` / `Query` (go-back-N, grants in bytes), keep unacknowledged events in a store, and resume
   by cursor after a reconnect, with the latest values first and the backlog beside them. A send scheduler sets
-  priorities between streams, and `cnt` counters are typed (`docs/api/stream_reliability.md`). Done: the wire types in
+  priorities between streams, and `cnt` counters are typed (`docs/advanced/lossless.md`). Done: the wire types in
   `ww_client_server::stream` (`StreamHead` byte-verified, `StreamCursor`, `StreamOpened`, `EventKind::StreamItem`,
   `RequestKind::StreamOpen`, the sideband), the sans-IO `no_std` `ww_stream` crate (`Counted`, `Reliable`, `Receiver`,
   `RamRing`, `Scheduler`, `StreamCnt`; tested over a seeded lossy link with random disconnects),
@@ -493,17 +492,17 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-15 Stream stores and backfill** — `ww_stream::store` keeps what a reliable stream (API-30) sent until the host
   acknowledges it: in RAM (`RamRing`), or in `LogStore`, a power-cut safe log on an SD card or NOR flash that keeps the
   session and positions across reboots. Tested with a power cut at every write (`ww_stream/src/tests/log_store.rs`).
-  Docs: `docs/api/stream_stores.md`.
+  Docs: `docs/nomicon/stream_log_store.md`.
 - ✅ **SRV-16 Persistent RAM store** — `ww_stream::store::PersistentRamRing` keeps a reliable stream's store in RAM that
   survives a soft reset, so the logs before a crash reach the host (STD-26). CRC checks at boot keep garbage after a
   power-on from being taken for data. Tested with a fault after every byte written
-  (`ww_stream/src/tests/persistent_ram.rs`). Docs: `docs/api/stream_stores.md`.
+  (`ww_stream/src/tests/persistent_ram.rs`). Docs: `docs/nomicon/stream_persistent_ram.md`.
 - ✅ **SRV-18 Observed properties on the device** — Servers of APIs with `+observe` properties answer `Observe` requests
   (API-38) and send sparse `PropertyUpdate`s (DER-13) from the generated `poll_properties`, within the link budget the
   host granted. Changes are marked with `mark_changed_<name>()`, and periodic properties are sampled through their
   getter. `Observe` is untrusted input, validated in full before anything changes. Levels under a resource array have a
   table per observed element (API-63); `+observe` properties in an array or `#[optional]` aren't observable yet.
-  Pointers: `docs/api/observing.md#the-device-side`, `tests/observe`, `ww_stream/src/observe/tests.rs`.
+  Pointers: `docs/advanced/observe_device.md`, `tests/observe`, `ww_stream/src/observe/tests.rs`.
 - ✅ **SRV-20 Deferred return helpers on nested levels** — Deferred methods on nested trait levels get their
   `_send_return` helpers too, named like the handler (`plug_vbus_cycle_send_return`). Pointers:
   `docs/api/methods.md#deferred`, `tests/methods` (`deferred_on_nested_level`).
@@ -513,16 +512,16 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   Pointers: `docs/api/handlers.md`, `tests/observe` (a mixed server).
 - ✅ **SRV-23 One observe table code for every level** — The observe table code is compiled once for all levels instead
   of once per level. On Portwright it saves 13.3 KiB of flash at `opt-level = 3`. Pointers: `ww_stream/src/observe.rs`,
-  `docs/api/observing.md#the-device-side`.
+  `docs/advanced/observe_device.md`.
 - ✅ **SRV-25 No fixed observe tick** — A device sleeps until something observed is due instead of polling every
   millisecond: `ObserveState::next_wake` gives the time, and any task or interrupt marks a change or wakes the server
   through a generated `ObserveSignal`, with no lost wake. `ww api scaffold` prints the signal. Pointers:
-  `docs/api/observing.md#the-server-loop`, `tests/observe`, `tests/observe_batched`.
+  `docs/advanced/observe_device.md#waking-only-when-something-is-due`, `tests/observe`, `tests/observe_batched`.
 - ✅ **SRV-24 One observe loop for every level** — The generated `poll_properties` is one loop over the levels in
   `ww_stream::observe`, with per property only a `size` and a `write` arm; a value that can't be had at write time is
   dropped alone and counted missed, and an async getter is awaited in place (SRV-83). On Portwright it saves another 5.8
   KiB of flash at `opt-level = 3`, on top of SRV-21 and SRV-23. Pointers: `ww_stream/src/observe.rs`,
-  `docs/api/observing.md#the-device-side`, `tests/observe`, `tests/observe_batched`, `ww_stream/src/observe/tests.rs`.
+  `docs/advanced/observe_device.md`, `tests/observe`, `tests/observe_batched`, `ww_stream/src/observe/tests.rs`.
 - ✅ **SRV-22 Error sites numbered the same in every server** — An error's site number is fixed per site, the same in
   every server, so with the build and the request path it still pinpoints where the error came from. The host prints it
   (`Unimplemented at item site 2 (handler)`), and shared error arms save 1.7 KiB of flash on Portwright at 3. Pointers:
@@ -534,14 +533,15 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-54 Observe and the Series codec only where a firmware observes** · `v0.5` — Only a firmware that observes
   links the observe and `Series` codecs, with no feature to set; a server without `+observe` properties answers every
   `Observe` with `BadPath`. On a Cortex-M0+ (TEST-30), the floor of a one-method server drops from 26,274 to 14,510 B at
-  `fw-z`. Pointers: `docs/articles/flash_budget.md#observe-left-out-srv-54`, `docs/api/observing.md`, `tests/consts`.
+  `fw-z`. Pointers: `docs/nomicon/flash_left_out.md#observe-left-out-srv-54`,
+  `docs/advanced/observe_device.md#what-observing-costs-a-firmware-without-it`, `tests/consts`.
 - ✅ **SRV-34 Per-resource claims through the hub** · `v0.5.x` — A program claims a resource through the hub, and calls
   and writes of other programs at or under it are refused with `InUse { by }` (STD-16) without reaching the device;
   reads, streams and observe stay open. An API marks what is claimable and what overlaps with `#[claim(..)]`,
   `#[shares(pins = .., peripherals = ..)]` and `#[label(..)]`, carried in introspection; the stdlib IO traits are
   claimable. A claim belongs to the client instance (CLT-41) and drops with its last connection or at its ttl. Pointers:
-  `docs/api/claims.md`, `docs/transport/hub.md`, `tests/hub` (`claim*`), `ww_hub` (`claims`), `tests/traits`
-  (`meta_in_introspection`). Later attributes: API-58 (effects), API-57.
+  `docs/api/claims.md`, `docs/advanced/hub_claims.md#hub-claims-and-device-claims`, `tests/hub` (`claim*`), `ww_hub`
+  (`claims`), `tests/traits` (`meta_in_introspection`). Later attributes: API-58 (effects), API-57.
 
 - 🧪 **SRV-19 ECC-safe STM32 flash for stores** — `mcu/ww_ecc_flash`'s `EccSafeFlash` wraps any `NorFlash`
   (embassy-stm32's `Flash`), blocking and async, and reads it one ECC word at a time. A word with an uncorrectable ECC
@@ -629,7 +629,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-83 Two borrowed observable slot presences** — An async `no_alloc` server whose observed getters return values
   borrowed from the server (two slots' `MountPresence<'_>`) compiles, as each getter is read where its value is used. It
   costs 0.4 KiB of flash for 4 observed properties on a Cortex-M0+ at `fw-z`. Pointers:
-  [Docs](docs/api/observing.md#the-device-side), `tests/mount_module` `both_presences_are_observed`.
+  [Docs](docs/advanced/observe_device.md), `tests/mount_module` `both_presences_are_observed`.
 - ✅ **SRV-85 Wasm modules in a mount slot** — `ww_wasm` runs a server compiled to `wasm32-unknown-unknown` in a mount
   slot (SRV-81), on wasefire-interpreter or on wasmi with fuel; a trap, running out of fuel or a bad reply unloads the
   module. Tested on B135B (STM32H725) over USB: a call takes 136 k cycles on wasmi and 3.9 M on wasefire-interpreter.
@@ -667,7 +667,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-67 ww_hub serves its API on wire_weaver_server** — The hub's own API (`ww_hub_api`) is served by
   `wire_weaver_server`, so it gets limits, shutdown, deadlines and cancel, and its events go out while a call runs. At
   exit its clients are told `Shutdown` or `HubHandover`. Device tunnels stay the hub's own. Pointers:
-  [hub](docs/transport/hub.md#its-api), `tests/hub_reconnect`, `tests/host_server`'s
+  [hub](docs/advanced/hub_sharing.md#the-hubs-api), `tests/hub_reconnect`, `tests/host_server`'s
   `connections_the_program_opened_are_served`.
 - ✅ **SRV-46 Peer identity and policy** — A server knows who called from the transport only, never from what the client
   says: the local socket's user, the address, or a key handed in. `ww_local_socket::PeerPolicy` (`SameUser` by default)
@@ -706,15 +706,16 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   (done). Later API groups: logs to several viewers, shared captures (SRV-64), labels and settings, fault notifications,
   published (virtual) devices.
 - 🧪 **SRV-28 Hub process and its API** · `v0.5.x` — Crates `ww_hub_api` (`Hub`: `info`, `handover`, `shutdown`, `keep`;
-  `Registry`: `devices`, `clients`, `take`, `events`) and `ww_hub` (`docs/transport/hub.md`). There is one hub per user
-  (`hub.lock`), and on its socket the preamble picks the hub API or a device. The API is served with generated `no_alloc
-  = false` code on `ww_device::Server` per connection. Devices are enumerated without opening them, plus the CLT-38
-  holders, with plug, unplug, holder and client events, idle exit, `keep` and `shutdown`. Entry points: `ww hub serve`,
-  `ww_hub::main_if_hub()`, the typed `ww_hub::client::HubClient`. Starting it detached is CLT-39's, `handover` is
-  SRV-30's, and `take` came with SRV-29. Tested on Linux. To check: macOS and Windows (it compiles for both).
+  `Registry`: `devices`, `clients`, `take`, `events`) and `ww_hub` (`docs/advanced/hub_sharing.md#the-hub-process`).
+  There is one hub per user (`hub.lock`), and on its socket the preamble picks the hub API or a device. The API is
+  served with generated `no_alloc = false` code on `ww_device::Server` per connection. Devices are enumerated without
+  opening them, plus the CLT-38 holders, with plug, unplug, holder and client events, idle exit, `keep` and `shutdown`.
+  Entry points: `ww hub serve`, `ww_hub::main_if_hub()`, the typed `ww_hub::client::HubClient`. Starting it detached is
+  CLT-39's, `handover` is SRV-30's, and `take` came with SRV-29. Tested on Linux. To check: macOS and Windows (it
+  compiles for both).
 
-- 🧪 **SRV-29 Hub device multiplexing** · `v0.5.x` — Device tunnels in `ww_hub`
-  (`docs/transport/hub.md#device-tunnels-srv-29`, `ClientConfig::hub_device`) let several clients share an open device:
+- 🧪 **SRV-29 Hub device multiplexing** · `v0.5.x` — Device tunnels in `ww_hub` (`docs/advanced/hub_tunnels.md`,
+  `ClientConfig::hub_device`) let several clients share an open device:
 
     - one client event loop per open device (`Command::Forward` / `ForwardSink`), and a `ww_device::DeviceLink` per
       client tunnel that answers like the device, with seq remap;
@@ -733,8 +734,8 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   through an injected `CaptureHost` (`HubConfig::captures`, `wire_weaver_cli::Program::hub`,
   `wire_weaver_py::set_hub_host`). It taps a device only while captured and maps each forwarded request to its client.
   It checks `save` paths (absolute, new file only) and refuses save and watch to a relaying hub. Missing: eventfull's
-  capture host (P2555 piece 8), so no shipped hub records yet. Pointers:
-  `docs/transport/hub.md#captures-recording-through-the-hub-srv-64`, `tests/hub` `captures`.
+  capture host (P2555 piece 8), so no shipped hub records yet. Pointers: `docs/advanced/hub_captures.md#captures`,
+  `tests/hub` `captures`.
 - 🧪 **SRV-42 Device flushes by priority, also deferred replies** · `v0.5.x` — The device answers by the request's
   priority (CLT-50); `Context::priority()` and `ReplyTo::priority` carry it to handlers. A reply to an urgent request is
   flushed at once from `Server::handle`. A deferred one (generated `<method>_send_return(out, reply_to, ..)`, sent
@@ -763,17 +764,16 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
       `hub::ensure_running` replacing an older running hub with the program's own (`main_if_hub`, `WW_HUB_HANDOVER`,
       under `hub.start.lock`).
 
-    Docs: `docs/transport/hub.md#version-skew-and-handover-srv-30`,
-    `docs/evolution/crate_layers.md#the-hub-and-version-skew`. Tested on Linux in `tests/hub_reconnect` (`versions.rs`,
-    `handover.rs` with clients connected, `replace.rs` across processes). To check: macOS and Windows (it compiles for
-    both).
+    Docs: `docs/advanced/hub_handover.md#version-skew`, `docs/evolution/crate_layers.md#the-hub-and-version-skew`.
+    Tested on Linux in `tests/hub_reconnect` (`versions.rs`, `handover.rs` with clients connected, `replace.rs` across
+    processes). To check: macOS and Windows (it compiles for both).
 
 - ✅ **SRV-31 Clock sync in the hub** · `v0.5.x` — The hub steers every open device that serves `ww_timebase::Clock` onto
   the PC's UTC and keeps it open for a sync linger (30 min), so boards stay steered between short-lived commands. A
   known device is steered after its first reading, from a rate cache shared with direct-mode programs. Steering pauses
   while a program holds the whole device (SRV-32), and programs holding a device directly steer on their own (CLT-46).
   `ww sync` shows it. Checked on Portwright and B135 through the hub: `Locked` 0.4 s after opening with a cached rate;
-  residual against UTC on B135 within -5..-16 µs. Pointers: `docs/transport/hub.md#clock-sync-in-the-hub-srv-31`,
+  residual against UTC on B135 within -5..-16 µs. Pointers: `docs/advanced/hub_clock_sync.md`,
   `docs/std_library/ww_timebase.md#one-steerer-at-a-time` (STD-49), `tests/hub` (`clock_sync`), `tests/io_timebase`.
 
 - 🧪 **SRV-32 Device-wide exclusive and lending** · `v0.5.x` — Exclusive access to a whole device (DFU, settings writes)
@@ -786,11 +786,12 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   claims naming it; then it opens the device again if the hub held it. `Lent` / `Returned` events report it, and a
   crashed borrower or a ttl returns it. `ww hub lend DEVICE -- CMD` lends for one command (Ctrl+C reaches the command,
   its exit code is ww's), through `hub::Lend`. Clients reconnect after a lend with the `Lent` reason (CLT-40). Docs:
-  `docs/transport/hub.md`. Tests: `ww_hub` (`claims`), `tests/hub` (`exclusive*`, `lend*`). Lending was checked on a dev
-  PC with `ww hub lend 204B319B5431 -- sh -c '...; probe-rs reset --probe <J-Link> ...'` on Portwright while `ww sync`
-  watched it through the hub. The hub paused its steering and closed the device 7 ms after the ask, the command ran, and
-  the device was open in the hub again 3 ms after the return (1.4 s for the whole lend); `ww sync`'s connection came
-  back and the board was `Locked` again 1.8 s later. To check:
+  `docs/advanced/hub_claims.md#the-whole-device`, `docs/advanced/hub_claims.md#lending-to-another-program`. Tests:
+  `ww_hub` (`claims`), `tests/hub` (`exclusive*`, `lend*`). Lending was checked on a dev PC with `ww hub lend
+  204B319B5431 -- sh -c '...; probe-rs reset --probe <J-Link> ...'` on Portwright while `ww sync` watched it through the
+  hub. The hub paused its steering and closed the device 7 ms after the ask, the command ran, and the device was open in
+  the hub again 3 ms after the return (1.4 s for the whole lend); `ww sync`'s connection came back and the board was
+  `Locked` again 1.8 s later. To check:
 
     - `ww dfu flash` through the hub on hardware. No free bench board has chunky A/B: Portwright and B135 run in place
       without it. B135 could be provisioned with vb135's `just provision-ab-dfu`, but that erases its settings, so it
@@ -838,15 +839,15 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   costs 86 B instead of 238 B on a Cortex-M0+ at `fw-z` (TEST-30; instructions per request: `just dispatch-budget`).
   Instructions rose 2-15 % at `z` until SRV-52. The dearer const-parameter case is SRV-55. Portwright was not measured
   again, as it didn't build against master (STD-101 drift). See
-  `docs/articles/flash_budget.md#dispatcher-arms-only-what-differs-srv-51`.
+  `docs/nomicon/flash_dispatcher.md#dispatcher-arms-only-what-differs-srv-51`.
 - ✅ **SRV-52 Dispatcher errors written in place** · `v0.5` — Dispatcher errors are written where they happen instead of
   being returned up the levels, with the same reply bytes (TEST-31) and handlers; it follows SRV-51. TEST-30 measures
   it. Instructions per request at `z` are 6-8 % below the baseline before SRV-51. See
-  `docs/articles/flash_budget.md#errors-written-in-place-srv-52`.
+  `docs/nomicon/flash_dispatcher.md#errors-written-in-place-srv-52`.
 - ✅ **SRV-55 Type-erased reply paths** · `v0.5` — The shared reply paths of SRV-51 and SRV-52 are compiled once per
   server mode instead of once per value type, with the same bytes (TEST-31) and handlers; TEST-30 has the per-kind
   costs. Portwright shrinks from 332,184 to 314,972 B (release at `z`). See
-  `docs/articles/flash_budget.md#reply-paths-without-a-copy-per-type-srv-55`.
+  `docs/nomicon/flash_reply_paths.md#reply-paths-without-a-copy-per-type-srv-55`.
 
 - 🚧 **SRV-56 No observe encoder without a row producer** — A firmware with a `+batched` property links the whole batch
   encoder even when it never produces a row. Measured on Portwright (portwright 61bca76, wire_weaver 753d5f7, release at
@@ -858,7 +859,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
       bytes stay the same (test `no_samples_keeps_the_api_and_the_bytes`). `Samples` is refused per entry with
       `ModeNotSupported`, and the rest of the request applies. Portwright with `meter-samples` off: 266,404 B, -23,176 B
       text+data, -3,392 B RAM, no `series::` or `ww_stream::batch::` symbol left, 136 B over the experiment below.
-      TEST-30 has the kind: `docs/articles/flash_budget.md#no-samples-no-encoder-srv-56`. Not run on a board.
+      TEST-30 has the kind: `docs/nomicon/flash_left_out.md#no-samples-no-encoder-srv-56`. Not run on a board.
     - **Open: `observe_rows = "uniform"`**, the second switch below.
     - **Cost with no producer.** With `meter-samples` off the firmware calls no sampler and has no cells, so no row can
       reach the encoder. Dropping `+batched` from `meter.reading` as an experiment gave 266,268 B: -23,312 B text+data,
@@ -919,7 +920,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
     sync handlers. Idea for later: for mesh broadcast or multicast, the client could send the hash itself (a new
     `PathKind` variant), so the device hashes nothing and requests shrink. That is a wire change (`PathKind` is
     `final_structure`) and needs its own EVO item when mesh comes. See
-    `docs/articles/flash_budget.md#global-trait-paths-by-hash-srv-53`.
+    `docs/nomicon/flash_reply_paths.md#global-trait-paths-by-hash-srv-53`.
 
 - ✅ **SRV-57 A host write marks an observed property changed** — The generated server calls `mark_changed_<name>()`
   after an observed `get_set` property's setter returns `SetResult::Set`, as after a `value_on_changed` write. A setter
@@ -936,7 +937,7 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
   the feature. A one-method server at `fw-z` on a Cortex-M0+ shrinks 14238 → 12586 B, with about 12 % fewer instructions
   per plain request (8 % fewer cycles on the STM32H725); at `fw-3` it saves 2.9 KB, under 1 % in speed. Conformance
   cases: `client_server.request.multi_read`, `.sink_write`, `.sideband_ack`; `tests/lean_server` refuses them without
-  the features. See `docs/serdes/code_size.md#request-kinds-a-firmware-leaves-out-multi-and-streams`.
+  the features. See `docs/serdes/code_size_hot_paths.md#request-kinds-a-firmware-leaves-out-multi-and-streams`.
 - ✅ **SRV-62 Server of a keyed array** · `v0.5` — A `keyed!(flow by FlowKey)` companion (API-67) is served from its
   fixed level. Handlers `flow_index_of` and `get_flow_key` (a getter whatever the `property_model`) serve it, and the
   key array's indices come from the array's own `valid_indices_root_flow`. The generated code opens and closes the

@@ -286,6 +286,12 @@ short = "A single moment in the log of a recorder that you want to find again, s
 chapter = "../std_library/ww_recorder/"
 
 [[term]]
+name = "marker type"
+forms = ["marker types"]
+short = "A zero-size Rust type that only names something for the compiler and the API model: a unit, a scale, an origin, a quantity or a codec."
+chapter = "../std_library/units_in_the_model/"
+
+[[term]]
 name = "magnitude"
 forms = ["magnitudes"]
 short = "An exact scale factor, a product of powers of 10, 2, π and other primes, kept in one canonical form."

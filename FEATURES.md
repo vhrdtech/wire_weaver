@@ -1755,40 +1755,43 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 ## Bus API (`ww_chorus`, `CBUS`)
 
 Chorus is the bus counterpart of `ww_client_server`, carried on ww_link's Data1 over a shared medium (CAN, CAN FD,
-RS-485, UDP multicast): send to all, to a group, a value per group member in one frame, collect one reply from every
-node, act together on a sync. Nodes run different firmware; what they share are traits with `ww_global` ids
-(SRV-61) and a bus API crate with the groups, sync points and staged items. A Chorus request names a trait by its id
-and an item in it (a group address implies the trait), and the node runs the same generated dispatch as for Data0.
-Unicast Data0 to one node over the same bus is TR-6.
+RS-485, UDP multicast). It sends to all nodes or a group, a value per group member in one frame, collects one reply
+from every node and acts together on a sync. Nodes run different firmware; they share traits with `ww_global` ids
+(SRV-61) and a bus API crate with the groups, sync points and staged items. A Chorus request names a trait by its
+id and an item in it (a group address implies the trait), and the node runs the same generated dispatch as for
+Data0. Unicast Data0 to one node over the same bus is TR-6.
 
-- 📋 **CBUS-1 Chorus wire model and the bus API crate** — the `ww_chorus` envelope (`Call`, `Read`, `Write`,
-  `WriteEach` with one value per rank, `Sync`, `At`, `Publish`; seq 0 for no reply), destinations node / group / all,
-  traits named by their `ww_global` id (SRV-61; a group address implies its trait), the bus API (groups, sync points,
-  staged items) in `ww_self` with its wire version line, conformance corpus cases.
-- 📋 **CBUS-2 Discovery** — a heartbeat every node sends (uptime, health, mode, unique-id hash, API hash bits), the
-  roster on the host, node info by request-all, plug-and-play node ids by unique id with an allocator role, conflict
-  detection when two nodes take one id, setting id and bit rate of a node that is not on the bus yet.
-- 📋 **CBUS-3 Node runtime and server codegen** — a table from global trait id to the base path in the node's own tree,
-  dispatch through the existing `process_request` with the caller in the context, hardware filters for own id, groups
-  and all, staged shadows applied at a sync, a small at-time queue; all state static, measured for stack, flash and
-  cycles.
-- 📋 **CBUS-4 Host bus client and collector** — generated `BusClient` (`bus.all().freeze()`,
-  `bus.group(..).torque().write_each(..)`, `.collect(deadline)`), `Collected<T>` with a result per node (ok, error,
-  missing, incompatible, late), deadlines computed from the medium, Data0 fan-out for nodes without Chorus, a bus as one
-  hub device with its nodes under it, `ww bus ls` / `watch` / `call` / `assign`.
-- 📋 **CBUS-5 Bus time sync** — two-step sync frames (the master's hardware TX timestamp of the previous sync), each
-  node's hardware RX timestamp, the clock estimator in `no_std`, steering `ww_timebase::Clock`; measured on hardware.
-- 📋 **CBUS-6 Chorus on hardware** — freeze, write-each, roll call and time sync on CAN nodes behind a USB-CAN bridge,
-  timing checked with a logic analyzer.
-- 📋 **CBUS-7 Multicast bulk transfer** — one transfer to many nodes (firmware updates to a fleet), paced, acks
-  collected, resend to the nodes that missed parts.
-- 💡 **CBUS-8 Chorus decoder** — frames from a CAN capture (candump, a logic analyzer) shown as role and item names
+- 📋 **CBUS-1 Chorus wire model and the bus API crate** — The `ww_chorus` envelope: `Call`, `Read`, `Write`,
+  `WriteEach` with one value per rank, `Sync`, `At` and `Publish`, with seq 0 for no reply. Destinations are a
+  node, a group or all; traits are named by their `ww_global` id (SRV-61), and a group address implies its trait.
+  The bus API (groups, sync points, staged items) lives in `ww_self` with its wire version line, and the
+  conformance corpus has its cases.
+- 📋 **CBUS-2 Discovery** — A heartbeat every node sends (uptime, health, mode, unique-id hash, API hash bits), the
+  roster on the host, and node info by request-all. Plug-and-play node ids by unique id with an allocator role,
+  conflict detection when two nodes take one id, and setting the id and bit rate of a node that is not on the bus
+  yet.
+- 📋 **CBUS-3 Node runtime and server codegen** — A table from global trait id to the base path in the node's own
+  tree, and dispatch through the existing `process_request` with the caller in the context. Hardware filters for the
+  own id, groups and all; staged shadows applied at a sync; a small at-time queue. All state is static and measured
+  for stack, flash and cycles.
+- 📋 **CBUS-4 Host bus client and collector** — A generated `BusClient` (`bus.all().freeze()`,
+  `bus.group(..).torque().write_each(..)`, `.collect(deadline)`) and `Collected<T>` with a result per node (ok,
+  error, missing, incompatible, late), with deadlines computed from the medium. Data0 fan-out for nodes without
+  Chorus, a bus as one hub device with its nodes under it, and `ww bus ls` / `watch` / `call` / `assign`.
+- 📋 **CBUS-5 Bus time sync** — Two-step sync frames carrying the master's hardware TX timestamp of the previous
+  sync, each node's hardware RX timestamp, and the clock estimator in `no_std` steering `ww_timebase::Clock`;
+  measured on hardware.
+- 📋 **CBUS-6 Chorus on hardware** — Freeze, write-each, roll call and time sync on CAN nodes behind a USB-CAN
+  bridge, with the timing checked by a logic analyzer.
+- 📋 **CBUS-7 Multicast bulk transfer** — One paced transfer to many nodes (firmware updates to a fleet), with acks
+  collected and parts resent to the nodes that missed them.
+- 💡 **CBUS-8 Chorus decoder** — Frames from a CAN capture (candump, a logic analyzer) shown as role and item names
   through the bus API's `ww_self`.
-- 💡 **CBUS-9 Bus load budget** — load per bit rate computed from the bus API (groups, sync rate, published items)
-  before any board exists.
-- 💡 **CBUS-10 Liveliness per role** — a role declares that its nodes publish within a period; the host flags a node
-  that misses one, not only after missed heartbeats.
-- 💡 **CBUS-11 Cyphal gateway** — a role that bridges Cyphal subjects and services to Chorus roles.
+- 💡 **CBUS-9 Bus load budget** — The load per bit rate, computed from the bus API (groups, sync rate, published
+  items) before any board exists.
+- 💡 **CBUS-10 Liveliness per role** — A role declares that its nodes publish within a period, and the host flags a
+  node that misses one, not only after missed heartbeats.
+- 💡 **CBUS-11 Cyphal gateway** — A role that bridges Cyphal subjects and services to Chorus roles.
 
 ## Introspection (`ww_self`, `INT`)
 

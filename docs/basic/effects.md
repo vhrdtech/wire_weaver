@@ -6,9 +6,10 @@ level: basic
 
 Some calls only look, and others change the world. Reading the bench supply's measured current is harmless.
 Switching on its output puts voltage on whatever is connected to the terminals. A person at a GUI, a test script
-and a language model driving the device all need to know the difference before they press anything. WireWeaver
-lets the API say it, item by item, with [[effects]]. A [[label]] adds the name a person uses on the bench, such as
-"CH1". This chapter marks the bench supply with both and shows where they appear.
+and a language model driving the device all need to know the difference before they press anything.
+
+WireWeaver lets the API say it, item by item, with [[effects]]. A [[label]] adds the name a person uses on the bench, such as
+`CH1`. This chapter marks the bench supply with both and shows where they appear.
 
 The chapter continues the bench supply of [Errors](errors.md), in
 [`examples/bench_supply_api/src/lib.rs`].
@@ -53,7 +54,7 @@ empties a buffer is no `read`: it changes what the next call returns.
 
 ## Naming what a person sees
 
-The bench supply's outputs are channels 0 and 1 on the wire. On the front panel they are "CH1" and "CH2". The root
+The bench supply's outputs are channels 0 and 1 on the wire. On the front panel they are `CH1` and `CH2`. The root
 trait gives each element of the `channel` [[array]] its [[label]]:
 
 ```rust
@@ -99,5 +100,5 @@ so old hosts and old firmware keep working together. Only the API's hash changes
 ## Where to go next
 
 - [A test bench in Python](test_bench.md) drives the bench supply from pytest.
-- [Claims, pins and labels](../api/claims.md) covers claims that give one program a [[resource]] to itself, and the pins a resource uses.
-- [Effects and the API model](../api/metadata.md) maps effects to the annotations of the Model Context Protocol.
+- [Claims, pins and labels](../api/claims.md) covers [[claims]] that give one program a [[resource]] to itself, and the pins a resource uses.
+- [Effects and the API model](../api/metadata.md) maps [[effects]] to the annotations of the Model Context Protocol.

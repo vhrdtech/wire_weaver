@@ -5,9 +5,11 @@ level: basic
 # Errors
 
 A lab instrument has to say no. A bench supply must not switch on an output that would push more current into the
-load than its limit allows, and a test script that drives it must learn why it refused. This chapter gives the
-bench supply an error type of its own, returns it from the device, and handles it in Rust, in `ww` and in Python. It
-also shows the [[common errors]] that every item can return without a type of its own.
+load than its limit allows. A test script that drives the supply must learn why it refused.
+
+This chapter gives the bench supply an error type of its own and returns it from the device. It handles the error in
+Rust, in `ww` and in Python. It also shows the [[common errors]] that every item can return without a type of its
+own.
 
 The chapter uses the bench supply example in three crates. `bench_supply_api` holds the API in
 [`examples/bench_supply_api/src/lib.rs`], and `bench_supply` holds the device simulated on your PC, in
@@ -49,8 +51,8 @@ A call to a device can fail in three different ways, and a host program has to t
 - **The API's own error.** The [[handler]] ran and answered with an error that the API declares, here an
   `OutputError` from `set_output`. A script acts on it: it raises the current limit, or it reports the load as
   faulty.
-- **A [[common error]].** The handler ran and refused with one of the errors that every device shares: the device is
-  busy, a [[resource]] is in use, the [[request]] is not possible in the current state. The bench supply refuses to change
+- **A [[common error]].** The handler ran and refused with one of the errors that every device shares. The device is
+  busy, a [[resource]] is in use, or the [[request]] is not possible in the current state. The bench supply refuses to change
   a limit while its output is on.
 - **The call did not go through.** The link dropped or the request timed out. The host doesn't know whether the
   handler ran.
@@ -113,8 +115,8 @@ A common error needs no declaration. The limits' write handlers return one while
 
 `SetError(..)` refuses a write, as [Properties](properties.md#serving-a-property) explains. `WrongState` is one of
 the nine common errors, and its `reason` is a string of at most 64 bytes. [Common errors](../std_library/ww_error.md)
-lists all nine with their messages. Pick a common error when a caller has nothing specific to do about the case,
-and a variant of the API's own enum when it has.
+lists all nine with their messages. Pick a common error when a caller has nothing specific to do about the case. Pick a
+variant of the API's own enum when it has.
 
 ## Handling errors on the host
 
@@ -218,6 +220,7 @@ A call that does not go through raises `TimeoutError` or `ww.WireWeaverError` in
 
 - [Common errors](../std_library/ww_error.md) lists the nine errors every device shares, with their messages and
   their bytes.
-- [Errors in depth](../api/errors.md) covers the rest: the list of errors a [[method]] returns, `Unsupported` against
-  `Unimplemented`, where on the device a framework error came from, and errors from devices of other versions.
+- [Errors in depth](../api/errors.md) covers the rest. It lists the errors a [[method]] returns and sets `Unsupported`
+  against `Unimplemented`. It also shows where on the device a framework error came from, and errors from devices of
+  other versions.
 - [What a call does](effects.md) marks what `set_output` does to the world, so that tools know to ask first.

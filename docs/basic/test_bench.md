@@ -25,7 +25,7 @@ Each test then connects to it, sets up what it needs, and checks the answers.
 
 The device process is `bench_supply_hub_device`, in [`examples/bench_supply/src/bin/hub_device.rs`]. It holds the
 simulated bench supply and the [[hub]] together. The hub is the program that shares devices between the programs of
-one user: every [[client]] connects to it through a socket, and it passes the calls on to the device. Several tests, a
+one user. Every [[client]] connects to the hub through a socket, and the hub passes the calls on to the device. Several tests, a
 script and a GUI can then talk to one device at the same time.
 
 ## Starting the device
@@ -108,8 +108,8 @@ values on both sides, and the device's answer.
 ## Against a board
 
 The tests only use `dev`, so the same tests check a board when `dev` connects to one. A board needs no [[hub]] process
-of the bench's own: `ww.connect` with a USB filter, such as a serial number, reaches it as in
-[From Python](python.md#connecting), and `hub_device` is then left out. The bench supply has no firmware, so its
+of the bench's own. `ww.connect` with a USB filter, such as a serial number, reaches it as in
+[From Python](python.md#connecting), and the call then leaves `hub_device` out. The bench supply has no firmware, so its
 bench always runs against the [[simulated device]].
 
 ## Where to go next

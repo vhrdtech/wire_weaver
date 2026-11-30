@@ -136,12 +136,12 @@ check in the main loop. Flash it with `just run nucleo settings`, as [On a real 
 Its doc comment says how a host connects over RTT.
 
 The store reads the flash through `EccSafeFlash`, not the chip's plain driver. On this chip, a power cut while a
-word is written leaves a word that faults when read, and the next boot would hang on it. [ECC-safe
+word is written leaves a word that faults when read. The next boot would hang on it. [ECC-safe
 flash](../advanced/ecc_flash.md) explains why, and how the driver turns such a word into one the store skips.
 
 ## Where to go next
 
-- [The settings store](../advanced/settings_store.md) covers the store in full: groups and keys, when a write
-  happens, what is stored, how much flash to give it, and power cuts.
+- [The settings store](../advanced/settings_store.md) covers the store in full. It explains groups and keys, when a
+  write happens and what is stored. It also says how much flash to give the store, and what a power cut does.
 - [Changing your API](../basic/changing_your_api.md) keeps an API working while it changes. Settings follow their own
   rules there: add fields at new slots, and never reuse a removed field's slot.

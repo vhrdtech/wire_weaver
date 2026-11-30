@@ -108,7 +108,8 @@ bytes 42 11 ..
 | `pad` | Padding. |
 
 The label starts at the first word that isn't only `0` and `1`, and it may hold `code`.
-[The column layout](../articles/series.md#the-column-layout) is a worked example. The fence is
+[The column layout, bit by bit](../nomicon/series_bits_and_cycles.md#the-column-layout-bit-by-bit) is a worked
+example. The fence is
 [`docs_ext/ww_docs_ext/bits.py`], with tests in `docs_ext/tests` that `just test` runs, and its colours are
 `.ww-bits` in [`docs/stylesheets/vhrd.css`].
 

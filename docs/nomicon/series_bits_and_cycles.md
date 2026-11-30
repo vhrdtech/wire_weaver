@@ -4,11 +4,12 @@ level: nomicon
 
 # Series: the bits and the cycles
 
-The wire format's reference for `Series<T>` is in
-[Encodings of the special types](../serdes/wire_format_encodings.md#seriest). What a codec choice, the store writer
-and a prefix cost on a microcontroller is in
-[What a series costs on a microcontroller](../serdes/series_cost.md). This page is the rest: a batch bit by bit, what
-each coder is good at, how the encoder got fast, and the measurements behind the observe path.
+[What a series costs on a microcontroller](../serdes/series_cost.md) measured what a codec choice, the store writer
+and a prefix cost on a microcontroller. This page goes below those numbers. It shows a batch bit by bit, what each
+coder is good at and how the encoder became fast. It ends with the measurements behind the [[observe]] path.
+
+The reference for `Series<T>` in the [[wire format]] is in
+[Encodings of the special types](../serdes/wire_format_encodings.md#seriest).
 [Everything `Series`](../articles/series.md) tells the story without the bits.
 
 ## The column layout, bit by bit
@@ -21,15 +22,17 @@ group(T):   the columns of T over all n items
 padding:    zero bits to the next byte
 ```
 
-The group of a type is written by its own rule, recursively: a struct is its fields' groups in declaration order
-(an evolvable one first writes its field count, or its bit length when nested, so an older reader can skip what it
-doesn't know); an enum is a tag run, then each variant's fields over only the items in that variant; `Option` is the
-same with two variants. Columns come depth first, which lets a reader find every column's start in **one forward
-pass** without a directory of offsets: the skim validates every code, records a cursor per column, and `iter()` then
-steps all columns in parallel, zero-copy, without allocating.
+Each type writes its group by its own rule, recursively. A struct writes its fields' groups in declaration order. An
+[[evolvable]] struct first writes its field count, or its bit length when nested, so that an older reader can skip
+what it doesn't know. An enum writes a [[tag run]], then each variant's fields over only the items in that variant.
+`Option` is the same with two variants.
 
-Four `IvSample`s, `v` = 3300, 3301, 3301, 3299 mV as `U16` and `i` = 152 000, 152 002, 151 999, 152 001 µA as `I32`,
-are 14 bytes against 33 for the smallest plain form:
+Columns come depth first. This lets a reader find the start of every column in **one forward pass**, without a
+directory of offsets. The skim validates every code and records a cursor per column. `iter()` then steps all columns
+in parallel, zero-copy, without allocating.
+
+Take four `IvSample`s. The `v` values are 3300, 3301, 3301 and 3299 mV as `U16`. The `i` values are 152 000,
+152 002, 151 999 and 152 001 µA as `I32`. The four items take 14 bytes, against 33 for the smallest plain form:
 
 ```bits
 head  0100              n = 4
@@ -50,7 +53,7 @@ pad   00                padding
 bytes 42 11 14 33 90 51 91 8a 00 04 a3 80 1c b0
 ```
 
-The first values and the 4.5 bytes of count, runs and headers are paid once per batch: that is why 4 items are 2.4x
+A batch pays its first values and the 4.5 bytes of count, runs and headers only once. That is why 4 items are 2.4x
 smaller and 100 items 7.7x. The full reference is [`Series<T>` in the wire format](../serdes/wire_format_encodings.md#seriest).
 
 ## Predictors and coders
@@ -61,8 +64,8 @@ A numeric column header is 4 bits: 2 for the predictor, 2 for the coder.
 
 - **raw**: every value as it is (zigzag for signed types).
 - **delta**: the segment's first value in full, then the zigzag of each difference to the previous value.
-- **delta of delta**: the zigzag of the change of that difference. A regular clock becomes all zeros, a ramp after a
-  step too; on a flat noisy signal it amplifies the noise (a second difference), so it's no universal win.
+- **delta of delta**: the zigzag of the change of that difference. A regular clock becomes all zeros, and so does a
+  ramp after a step. On a flat noisy signal it amplifies the noise (a second difference), so it is no universal win.
 
 A **segment** starts at the first item and at every restart; the predictor state starts over there. The fourth
 predictor code, `11`, is reserved as an escape for later column modes, so a new mode never changes what an existing
@@ -76,39 +79,49 @@ code means.
 - **constant**: the first residual once; every later one equals it. Delta + constant is `t0 + period`.
 - **plain**: every residual at full width.
 
-Packing is where most of the gain over the older prefix code came from: a ±1 LSB delta costs 9 bits as a prefix code
-and 2 to 3 packed. Over 100 values, a steady voltage column is 659 bits with the prefix code and 359 packed. The
-prefix code still wins on flat data with rare jumps (235 against 433 bits), because a single jump widens a whole
-block of 8, which is why the writer can choose per column, and why columns restart at a range switch: 110 B with
-restarts against 118 B without on the range-switch signal.
+Packing is where most of the gain over the older prefix code came from. A ±1 LSB delta costs 9 bits as a prefix code
+and 2 to 3 bits packed. Over 100 values, a steady voltage column is 659 bits with the prefix code and 359 packed.
+
+The prefix code still wins on flat data with rare jumps (235 against 433 bits), because a single jump widens a whole
+block of 8. That is why the writer can choose the coder per column. It is also why columns restart at a range
+switch: on the range-switch signal, the batch is 110 B with restarts against 118 B without.
 
 ### XOR floats
 
-A float column is plain, or the XOR code known from Gorilla: each value XORed with the previous one, then only the
-meaningful bits between the leading and trailing zeros, reusing the previous window when it fits. A repeated value is
-one bit. It does what it can, but a noisy float changes most of its mantissa every sample: on the motor demo,
-batching `f32` values only went from 4.57 to 3.42 bytes per value, while the same values as `I32` with a prefix went
-to 1.74. Integers with a prefix were about 60 % of the whole gain. The [`Series` page](../serdes/series.md#timestamps-and-floats)
+A float column is plain, or it uses the XOR code known from Gorilla. That code XORs each value with the previous one,
+then keeps only the meaningful bits between the leading and trailing zeros. It reuses the previous window when the
+bits fit, and a repeated value costs one bit.
+
+The XOR code does what it can, but a noisy float changes most of its mantissa every sample. On the motor demo,
+batching `f32` values only went from 4.57 to 3.42 bytes per value. The same values as `I32` with a prefix went to
+1.74. Integers with a prefix were about 60 % of the whole gain. The [`Series` page](../serdes/series.md#timestamps-and-floats)
 shows XOR-coded temperatures.
 
-## How the encoder got 6x faster and 6x smaller
+## How the encoder became 6x faster and smaller { #how-the-encoder-got-6x-faster-and-6x-smaller }
 
 The first encoder was correct and slow. Profiled under QEMU, a 32-item batch with `fixed(delta, packed)` took
-63 359 instructions on a Cortex-M3, and they went to:
+63 359 instructions on a Cortex-M3. They went to:
 
 - 27 %: restart checks building the tag arrays of every field, per item per column, also for fields that can't have
   a tag;
 - 24 %: the packed coder's look-ahead, which ran the predictor twice per item;
 - 20 %: nested walks over the items of each field;
-- 15 %: the bit writer, a read-modify-write per byte with 64-bit masks.
+- 15 %: the **bit writer**, the code that appends bits to the buffer, with a read-modify-write per byte and 64-bit
+  masks.
 
-Flash had its own story: 16 copies of a ~4 KB column writer, one per leaf position and sink, each with all codecs
-and the trials. The fixes, each measured on its own: packed blocks buffered instead of looked ahead; restarts
-compare only fields that can carry a tag; enums write only the variants their tag run saw; the predictor works on
-left-aligned values in a `u32` for leaves up to 32 bits; `SMALLEST` sizes the four coders of a predictor in one
-pass; the bit writer keeps the open byte in a register; column writers are small structs stepped per item, one
-copy per word size; and policies became types (`FixedCodecs`), so a firmware links only its codecs. The bytes are
-the same as before, down to the golden vectors.
+Flash had its own story. The encoder carried 16 copies of a column writer of about 4 KB, one per leaf position and
+sink. Each copy held all codecs and the trials. The fixes, each measured on its own, were these:
+
+- the packed coder buffers its blocks instead of looking ahead;
+- restarts compare only fields that can carry a tag;
+- enums write only the variants their [[tag run]] saw;
+- the predictor works on left-aligned values in a `u32` for leaves up to 32 bits;
+- `SMALLEST` sizes the four coders of a predictor in one pass;
+- the bit writer keeps the open byte in a register;
+- column writers are small structs stepped per item, one copy per word size;
+- policies became types (`FixedCodecs`), so a firmware links only its codecs.
+
+The bytes are the same as before, down to the golden vectors.
 
 | Cortex-M3, instructions, n = 8 / 32 / 64 | before                     | after                   |
 |------------------------------------------|----------------------------|-------------------------|
@@ -121,9 +134,9 @@ the same as before, down to the golden vectors.
 | Cortex-M3           | 90 752 B | 25 436 B             | 14 976 B              |
 | Cortex-M4F          | 68 460 B | 17 596 B             | 9 820 B               |
 
-Per item at 32: 1 980 → 341 instructions with a fixed codec (5.8x), 6 663 → 969 with `SMALLEST` (6.9x); flash 6.1x
-(M3) and 7.0x (M4F) smaller. An STM32H725 (Cortex-M7 at 540 MHz, caches on) counts the same work in cycles with its
-DWT counter:
+Per item at n = 32, a fixed codec went from 1 980 to 341 instructions (5.8x), and `SMALLEST` from 6 663 to 969
+(6.9x). Flash is 6.1x smaller on the M3 and 7.0x on the M4F. An STM32H725 (Cortex-M7 at 540 MHz, caches on) counts
+the same work in cycles with its DWT counter:
 
 | STM32H725, cycles, n = 8 / 32 / 64 | before                      | after                     |
 |-------------------------------------|-----------------------------|---------------------------|
@@ -132,32 +145,38 @@ DWT counter:
 | `fixed(delta-of-delta, packed)`     | 30 153 / 110 380 / 216 670  | 8 759 / 26 406 / 49 943   |
 | `DeltaPacked` (compile time)        | -                           | 8 293 / 25 241 / 47 929   |
 
-A batch of 32 with `DeltaPacked` is 25 241 cycles, 47 µs; a cold first run is within 1 to 10 % of these warm
-numbers. All built at `opt-level = "z"`; at `opt-level = 3` the encoder was 2.4x faster. The M7 spends about 2 to
-2.5 cycles per QEMU instruction here (three flash wait states, a call per value written, branchy code), more than
-the 1 to 1.5 first guessed.
+A batch of 32 with `DeltaPacked` is 25 241 cycles, 47 µs. A cold first run is within 1 to 10 % of these warm
+numbers. All numbers come from builds at `opt-level = "z"`; at `opt-level = 3` the encoder was 2.4x faster. The M7
+spends about 2 to 2.5 cycles per QEMU instruction here (three flash wait states, a call per value written, branchy
+code). That is more than the 1 to 1.5 cycles a simple estimate gives.
 
 ## Two more codec measurements
 
-`RawPlain`, which predicts nothing and packs nothing, is not the escape it looks like for the CPU. On an STM32H725 one
-level batch takes 567 k cycles with it against 529 k with `DeltaPacked`, for 2.8 times the bytes: writing more bits
-costs more than predicting saves.
+`RawPlain` predicts nothing and packs nothing, but it is not the escape it looks like for the CPU. On an STM32H725,
+one level batch takes 567 k cycles with it against 529 k with `DeltaPacked`, for 2.8 times the bytes. Writing more
+bits costs more than predicting saves.
 
 The fixed codecs lose the most on a regular clock. `SMALLEST` writes it as delta and constant, zero bits per item,
 while `DeltaPacked` has no constant coder and pays a packed residual per tick. The 32 motor currents of
 [the essay](../articles/series.md#what-it-saves) take 34 B with `SMALLEST` and 65 B with `DeltaPacked`. Without
-their times they take 27 B and 30 B, and that gap is what the shared clock of an observe level takes away.
+their times they take 27 B and 30 B, and the shared clock of an [[observe]] level takes that gap away.
 
 ## Straight from the store
 
-Which part of that is the codec and which is walking items? Two experiments on the same FOC level batch answer it.
+Which part of that cost is the codec, and which is walking items? Two experiments on the same FOC level batch answer
+it.
 
-The first is a **column-wise writer**: instead of rebuilding each item from the batcher's struct-of-arrays store and
-walking the items once per column, it reads each column's array straight from the store, one pass per column. It
-writes the same bytes as the item walk (a property test over every policy checks it) whenever no enum or `Option`
-tag changes inside the batch; a batch with such a change, strings, or the odd-width `UN`/`IN` numbers still takes the
-walk. The second is **aligned plain**: values copied byte-aligned in their own width, no prediction, no bit packing,
-behind the predictor escape. Below both, an upper bound: the 22 payload arrays of the batch copied with `memcpy`.
+The first is a **column-wise writer**. The item walk rebuilds each item from the batcher's struct-of-arrays store and
+walks the items once per column. The column-wise writer instead reads each column's array straight from the store,
+in one pass per column.
+
+The column-wise writer writes the same bytes as the item walk whenever no enum or `Option` tag changes inside the
+batch. A property test over every policy checks this. A batch with such a tag change, strings, or the odd-width
+`UN`/`IN` numbers still takes the item walk.
+
+The second is **aligned plain**, which copies values byte-aligned in their own width, with no prediction and no bit
+packing. It sits behind the predictor escape. Below both sits an upper bound: the 22 payload arrays of the batch
+copied with `memcpy`.
 
 | one FOC level batch                  | bytes | H725 cycles, `opt-level = 3` | H725 cycles, `"z"` | Cortex-M3 instructions |
 |--------------------------------------|-------|------------------------------|--------------------|------------------------|
@@ -168,36 +187,40 @@ behind the predictor escape. Below both, an upper bound: the 22 payload arrays o
 | `memcpy` of the arrays, with framing | 2 861 | 7 000                        | 8 800              | 10 609                 |
 | `memcpy` of the arrays, bare         | 2 816 | 2 800                        | 2 900              | 3 911                  |
 
-The surprise is the third row: walking items with aligned columns is already 44 k cycles at `opt-level = 3`. So the
-item walk was not the main cost; the **bit writer** and the codec are. Column-wise, a column still costs about 3.3 k
-instructions on a Cortex-M3: about 1.2 k for the delta and block code, 1.2 k for writing bits (24 bits per push,
-one byte per loop), and 0.8 k for the column's own `Series` framing (count, two tag runs, the checks). The bit
-writer part is what [SW-68](#the-bit-writer-and-reader-a-word-at-a-time) took down: a column is 1 601 instructions
-on the Cortex-M4F model now, against 2 510 before.
+The surprise is the third row: walking items with aligned columns already takes 44 k cycles at `opt-level = 3`. So
+the item walk was not the main cost; the bit writer and the codec are. Column-wise, a column still costs about 3.3 k
+instructions on a Cortex-M3. The delta and block code take about 1.2 k, and writing bits another 1.2 k (24 bits per
+push, one byte per loop). The column's own `Series` framing (count, two [[tag run|tag runs]], the checks) takes 0.8 k.
 
-**Aligned plain was measured and is not recommended.** From the store it was 1.75x cheaper than column-wise
-`DeltaPacked` at `opt-level = 3` (34 k against 60 k cycles; since SW-68 `DeltaPacked` is 37 k), but slower at `"z"`
-(129 k against 100 k; 53 k now), and it
-sends 2.3x the bytes: 2.25 MB/s for the FOC level at 25 kHz, more than a full-speed USB link carries. It wasn't a
-plain copy either: when it was measured, the store kept every `NumericValue` payload as a `u64` (firmware carried
-64-bit numbers for the protocol's own types, since dropped), so an `I32` column was narrowed value by value, and the
-framing of 22 separate series, their
-tag runs and checks, already costs 5x the `memcpy` bound. And a new wire form is one that every older reader
-rejects. It stays an option for a device on USB HS or Ethernet that needs the last bit of CPU. The column-wise
-writer, in contrast, changes no byte on the wire: it is purely a faster way to write the same `Series`, and it is
-what the batcher uses.
+[SW-68](#the-bit-writer-and-reader-a-word-at-a-time) took the bit writer part down. A column is now 1 601 instructions on
+the Cortex-M4F model, against 2 510 before.
 
-Before the word-wide bit writer (SW-68) the item walk of this batch took 324 000 cycles at `"z"` and 126 700 at `3`,
-and the column-wise writer 98 500 and 58 900. `opt-level = "z"`, the release profile of the firmware examples, makes
-the encoder 1.4 times (column-wise) to 2.7 times (item walk) slower than `3`.
+**Aligned plain does not pay off.** From the store, it was 1.75x cheaper than column-wise `DeltaPacked` at
+`opt-level = 3`: 34 k against 60 k cycles. At `"z"` it was slower, 129 k against 100 k. With the word-wide bit writer
+of SW-68, `DeltaPacked` takes 37 k at `3` and 53 k at `"z"`. Aligned plain also sends 2.3x the bytes. For the FOC
+level at 25 kHz that is 2.25 MB/s, more than a full-speed USB link carries.
+
+Aligned plain was not a plain copy either. At the time of the measurement, the store kept every `NumericValue`
+payload as a `u64`, because firmware carried 64-bit numbers for the protocol's own types. Firmware no longer does.
+So the writer narrowed an `I32` column value by value. The framing of 22 separate series, with their tag runs and
+checks, already costs 5x the `memcpy` bound.
+
+And every older reader rejects a new wire form. Aligned plain stays an option for a device on USB high speed or
+Ethernet that needs the last bit of CPU. The column-wise writer, in contrast, changes no byte on the wire. It is
+purely a faster way to write the same `Series`, and the batcher uses it.
+
+Before the word-wide bit writer (SW-68), the item walk of this batch took 324 000 cycles at `"z"` and 126 700 at `3`.
+The column-wise writer took 98 500 and 58 900. The release profile of the firmware examples uses
+`opt-level = "z"`. It makes the encoder 1.4 times (column-wise) to 2.7 times (item walk) slower than `3`.
 
 ## Why the shared clock halves the CPU
 
-A `Timed<T>` item has a time column next to its value, itself a quantity: a prefix run, a storage tag run and a
-value column, the same three columns as the value. So the time was half of the columns an encoder walks per item,
-and sharing one time column across a level's properties removed nearly half the work. (`Timed.t` is now one `u32`
-column; the level batch's shared `sample_times` is still a `Series<Second>`.) On the H725, one `foc` level batch
-(21 properties, 32 samples):
+A `Timed<T>` item has a time column next to its value. The time is itself a quantity: a prefix run, a storage [[tag run]]
+and a value column, the same three columns as the value. So the time was half of the columns an encoder walks per
+item. Sharing one time column across a level's [[property|properties]] removed nearly half the work.
+
+`Timed.t` is now one `u32` column, and the level batch's shared `sample_times` is still a `Series<Second>`. On the
+H725, one `foc` level batch (21 properties, 32 samples) costs:
 
 | `DeltaPacked`, one level batch          | bytes              | cycles                      |
 |------------------------------------------|--------------------|------------------------------|
@@ -205,18 +228,22 @@ column; the level batch's shared `sample_times` is still a `Series<Second>`.) On
 | 21 × `Series<T>` + one `Series<Second>`  | 1 214 + 37 = 1 251 | 242 631 + 11 803 = 254 434   |
 | saved                                    | **36 %**           | **52 %**                     |
 
-Per sample that is 786 → 379 cycles, and the full 25 kHz FOC rate went from about 77 % of the H725 to 37 % (both at
-`opt-level = "z"`; QEMU agrees, 46 % fewer instructions on the M3 and M4F). The bytes drop more than expected
-because `DeltaPacked` has no constant coder: each 40 µs step is a 7-bit residual, so each property's own time
-column cost about 36 B per batch, 38 % of the update; one shared column is 37 B for the whole level. The same bench
-rebuilt later took 302 k cycles for the shared form, with QEMU's instruction count unchanged: at `"z"` the timing of
-the M7 moves with the code layout, the work does not.
+Per sample that is 786 → 379 cycles. The full 25 kHz FOC rate went from about 77 % of the H725 to 37 %, both at
+`opt-level = "z"`. QEMU agrees, with 46 % fewer instructions on the M3 and M4F.
+
+The bytes drop more than expected because `DeltaPacked` has no constant coder. Each 40 µs step is a 7-bit residual,
+so each property's own time column cost about 36 B per batch, 38 % of the update. One shared column is 37 B for the
+whole level.
+
+A later rebuild of the same bench took 302 k cycles for the shared form, with QEMU's instruction count unchanged. At
+`"z"`, the timing of the M7 moves with the code layout, but the work does not.
 
 ## Observe cells: the interrupt side
 
-Cells were measured against `sample()` on a no_std copy of the motor demo's 21 FOC properties: 64 real FOC ticks,
-a host observing all 21 in `Samples` mode, `poll_properties` every 16 rows. Both servers send the same 2 021 bytes
-in 2 updates for the 64 rows, with the same hash. Per row on the STM32H725, in cycles:
+This section measures [[observe cells]] against `sample()` on a no_std copy of the motor demo's 21 FOC
+[[property|properties]]. The bench runs 64 real FOC ticks, with a host [[observe|observing]] all 21 in `Samples` mode
+and `poll_properties` every 16 rows. Both [[server|servers]] send the same 2 021 bytes in 2 updates for the 64 rows,
+with the same hash. Per row on the STM32H725, in cycles:
 
 | one FOC row (21 values) | `sample()`, `"z"` | cells, `"z"` | `sample()`, `3` | cells, `3` |
 |---------------------------|--------------------|--------------|------------------|------------|
@@ -227,47 +254,52 @@ in 2 updates for the 64 rows, with the same hash. Per row on the STM32H725, in c
 | stack of a row            | 388 B               | **44 B**     | 116 B            | **52 B**   |
 
 The Cortex-M4F model agrees in instructions: 189 against 1 122 at `"z"`, 206 against 260 at `3`. The cold row
-matters most, since a real 25 kHz interrupt mostly runs with cold caches: cells take half the cycles at `3` and a
-quarter at `"z"` there.
+matters most, since a real 25 kHz interrupt mostly runs with cold caches. On a cold row, cells take half the cycles
+at `3` and a quarter at `"z"`.
 
 Three details from the measurement:
 
-- **Inlining decides `"z"`.** With plain `#[inline]` the setters called the cell writes out of line, and cells
-  were no faster than `sample()` (2 055 against 2 022 cycles). The setters and the writes are `#[inline(always)]`
-  now; `sample()`'s own copy into the store has the same problem at `"z"` (1 122 instructions against 260 at `3`).
-- **Nobody observing costs cells more.** `sample()` returns before copying when no host wants the row; the setters
-  store anyway: 310 against 180 cycles at `"z"`, 303 against 189 at `3`. Wrap them, or the expensive values, in
-  `if w.is_sampling() { .. }`.
-- **The work moves, it doesn't vanish.** A poll copies the waiting rows from the ring, about 440 cycles a row at
-  `3` with all 21 observed (10.1 k against 3.1 k cycles for 16 rows; only the observed columns are copied, 4.4 k
-  for 3 of them), and the poll that encodes costs about 7 % more.
+- **Inlining decides `"z"`.** With plain `#[inline]`, the setters called the cell writes out of line, and cells
+  were no faster than `sample()` (2 055 against 2 022 cycles). The setters and the writes now carry
+  `#[inline(always)]`. `sample()`'s own copy into the store has the same problem at `"z"` (1 122 instructions
+  against 260 at `3`).
+- **Nobody observing costs cells more.** `sample()` returns before copying when no host wants the row, but the
+  setters store anyway. That costs 310 against 180 cycles at `"z"`, and 303 against 189 at `3`. Wrap the setters, or
+  the expensive values, in `if w.is_sampling() { .. }`.
+- **The work moves, it doesn't vanish.** A poll copies the waiting rows from the ring. That takes about 440 cycles a
+  row at `3` with all 21 observed (10.1 k against 3.1 k cycles for 16 rows). The poll copies only the observed
+  columns: 4.4 k cycles for 3 of them. The poll that encodes costs about 7 % more.
 
-Before 64-bit payloads left the firmware, the same row took 445 cycles with them against 435 without at `3`, and the
-samples of the level took 14.3 KB of RAM against 8.6 KB.
+With 64-bit payloads in the firmware, the same row took 445 cycles at `3`, against 435 without them. The samples of
+the level took 14.3 KB of RAM with them, against 8.6 KB without.
 
 ## What a struct series costs: the restart check
 
-The obvious alternative, the level batch as one `Series<Timed<LevelRow>>` with an `Option<T>` field per property,
-was measured and dropped. It is a little smaller (1 233 B against 1 251 B) but took about 2.0 M cycles on the H725
-against 0.3 M: inside a struct, a column restarts its predictor when a tag of an *earlier* field changes, and with
-21 tagged quantity fields that check is quadratic per item, with a decimated property's `None` rows restarting
-every later column's deltas. Restarts are the right rule for a quantity's own prefix; across unrelated properties
-they're pure cost, so a level is separate series per column.
+Measurement ruled out the obvious alternative: the level batch as one `Series<Timed<LevelRow>>`, with an `Option<T>`
+field per [[property]]. It is a little smaller, 1 233 B against 1 251 B. But it took about 2.0 M cycles on the H725,
+against 0.3 M.
 
-## The bit writer and reader, a word at a time
+Inside a struct, a column restarts its predictor when a tag of an *earlier* field changes. With 21 tagged quantity
+fields, that check is quadratic per item. A decimated property's `None` rows also restart the deltas of every later
+column. Restarts are the right rule for a quantity's own prefix, but across unrelated properties they are pure cost.
+So a level is separate series per column.
 
-After the column-wise writer, the bits themselves were the biggest cost left: in the FOC poll's profile on the
-Cortex-M4F model (104.8 k instructions), `put_bits` alone was 29.3 k and the packed blocks around it 27.2 k. SW-68
-rewrote `shrink_wrap`'s writers and readers to move a word at a time, with the same bytes (every golden vector, the
-conformance corpus and the fuzz round trips unchanged, no `unsafe`):
+## The word-wide bit writer and reader { #the-bit-writer-and-reader-a-word-at-a-time }
+
+After the column-wise writer, the bits themselves were the biggest cost left. The FOC poll's profile on the
+Cortex-M4F model counts 104.8 k instructions. Of those, `put_bits` alone took 29.3 k, and the packed blocks around
+it 27.2 k.
+SW-68 rewrote the writers and readers of `shrink_wrap` to move a word at a time, with the same bytes. Every golden
+vector, the [[conformance corpus]] and the fuzz round trips stay unchanged, and the code uses no `unsafe`:
 
 - **`BitWriter`** (the `Series` sink) keeps a 32-bit accumulator in registers and stores four bytes when it fills,
-  instead of a byte; the room left is cached, so a push is one compare, a shift and an or.
-- **`BitSink::put_block`** writes a packed block (its width field and all residuals) in one call: one bounds check
-  for the block, the accumulator in locals for the loop. `delta_packed_slice` and the packed coder use it.
-- **`BufWriter::write_un*`, `write_bool`** (requests, replies, the non-`Series` paths) do one read-modify-write of
-  a 4-byte big-endian window instead of a loop per byte, with one bounds check per call; only the last 3 bytes of
-  a buffer take a cold byte-wise path.
+  instead of one byte. It caches the room left, so a push is one compare, a shift and an or.
+- **`BitSink::put_block`** writes a packed block (its width field and all residuals) in one call. It does one
+  bounds check for the block and keeps the accumulator in locals for the loop. `delta_packed_slice` and the packed
+  coder use it.
+- **`BufWriter::write_un*`, `write_bool`** (for [[request|requests]], replies and the non-`Series` paths) do one
+  read-modify-write of a 4-byte big-endian window instead of a loop per byte. They do one bounds check per call.
+  Only the last 3 bytes of a buffer take a cold byte-wise path.
 - **`UNib32`** writes its nibbles as one run of bits, and `BufReader::take_unib32` reads one in a single loop.
 - **`BufReader::read_un32` / `read_un64`** read through the same 4-byte window, one bounds check, and a failing
   read moves nothing.
@@ -290,10 +322,10 @@ Per operation, Cortex-M4F instructions (QEMU) and STM32H725 cycles (DWT, warm), 
 | request decode, a call with args (1)  | 1 272 → 1 189     | 1 775 → 1 445     | 1 644 → 1 537   | 2 268 → 1 962    |
 | `Series` decode, `DeltaPacked` (32)   | 89 924 → 81 760   | 138 467 → 125 634 | 116 076 → 103 631 | 172 457 → 163 211 |
 
-`write_nib`, `read_nib` and `read_bytes` are unchanged (a nibble is already one byte's read-modify-write); the
-2-nibble length `finish` stays within 2 %. `Series` decode gains least: most of it is the series machinery (runs,
-predictors, the item builders), not reading bits. What it does where it matters, the observe polls (warm, the poll
-that encodes):
+`write_nib`, `read_nib` and `read_bytes` are unchanged, since a nibble is already one byte's read-modify-write. The
+2-nibble length `finish` stays within 2 %. `Series` decode gains least, because most of it is the series machinery
+(runs, predictors, the item builders), not reading bits. The table below shows what the change does where it matters, on the
+[[observe]] polls (warm, the poll that encodes):
 
 | before → after SW-68                  | M4F instr., `3`   | M4F instr., `"z"`  | H725 cycles, `3`  | H725 cycles, `"z"`  |
 |------------------------------------------|-------------------|--------------------|--------------------|---------------------|
@@ -303,33 +335,44 @@ that encodes):
 | high rate, 3 values at 400 kHz           | 22 900 → 18 400   | 35 500 → 27 400    | 23 500 → 19 900    | 42 000 → 35 100     |
 | one store column (M4F)                   | 2 510 → 1 601     | 4 073 → 2 262      | -                  | -                   |
 
-The cost is flash at `"z"`: the word paths and `put_block` are out of line there and take about 1.5 KB more, 2 %
-of the FOC bench (72.7 → 74.2 KB on the M4F, 84.9 → 86.5 KB on the H725); at `opt-level = 3` the firmware got 0.2
-to 0.4 KB smaller. What is left in the poll is about as much column framing as codec, which is the next thing to cut.
+The cost is flash at `"z"`. There the word paths and `put_block` are out of line and take about 1.5 KB more, 2 % of
+the FOC bench. The bench grows from 72.7 to 74.2 KB on the M4F and from 84.9 to 86.5 KB on the H725. At `opt-level = 3` the firmware got 0.2 to
+0.4 KB smaller. What is left in the poll is about as much column framing as codec, which is the next thing to cut.
 
 ## The whole poll
 
-The encode tables of this page count the `Series` writes of a batch. The whole `poll_properties` that sends it costs more:
-75.5 k cycles for a 32-row FOC batch on the H725 at `opt-level = 3` ([a few properties](#a-few-properties-of-a-level),
-a batch with a current ramp, so more than the quiet one above), 13 % of the core at 25 kHz with the rows; 121.5 k at
-`"z"`, 20 %. With the bit writer before SW-68 it was 99.9 k and 172.2 k (17 % and 27 %), and until
-[API-52](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md) 191 k and 513 k (30 % and 77 %): whenever a batch's worst case
-didn't fit the outbox's free room, the poll measured it first by rebuilding each column of the batch into a scratch
-and walking it, and the outbox walked its entries for every lookup. Now a batch is written straight into the free
-room and measured only when it doesn't fit, a measure counts from the store's arrays, and the outbox keeps its
-offsets. In the profile of that poll on the Cortex-M4F model (74.8 k instructions; 104.8 k before SW-68, 207 k before
-API-52) the packed blocks and the delta code take 25.8 k (56.5 k before SW-68, when one `put_bits` per residual was
-29.3 k alone), each column's framing and the scratch around it 11 k, `memcpy` 5.8 k; the rest is the update, its
-length and the outbox.
+The encode tables of this page count the `Series` writes of a batch. The whole `poll_properties` that sends the batch
+costs more. For a 32-row FOC batch on the H725, it takes 75.5 k cycles at `opt-level = 3`, 13 % of the core at
+25 kHz with the rows. At `"z"` it takes 121.5 k, 20 %. The bench is the one of
+[a few properties](#a-few-properties-of-a-level), a batch with a current ramp, so it costs more than the quiet batch
+above.
+
+With the bit writer before SW-68, the poll took 99.9 k and 172.2 k cycles (17 % and 27 %). Before
+[API-52](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md), it took 191 k and 513 k (30 % and 77 %).
+Back then, whenever a batch's worst case didn't fit the outbox's free room, the poll measured the batch first. It
+rebuilt each column of the batch into a scratch buffer and walked it, and the outbox walked its entries for every
+lookup.
+
+Now the poll writes a batch straight into the free room and measures it only when it doesn't fit. A measure counts
+from the store's arrays, and the outbox keeps its offsets.
+
+In the profile on the Cortex-M4F model, that poll takes 74.8 k instructions (104.8 k before SW-68, 207 k before
+API-52). The packed blocks and the delta code take 25.8 k. Before SW-68 they took 56.5 k, when one `put_bits` per
+residual was 29.3 k alone. Each column's framing and the scratch buffer around it take 11 k, and `memcpy` 5.8 k. The
+rest is the update, its length and the outbox.
 
 ## A few properties of a level
 
-Observing only some properties of a level is supported, and it is the usual case: a host asks for `i_a`, `i_b` and
-`i_c` in `Samples` mode and leaves the other 18 values of the FOC level alone. Only properties in `Samples` mode get a
-column in the level's batch, are encoded and sent. The others still cost CPU where the row is captured: `sample()`
-takes the whole row (`FocSamples`, all 21 values) and copies it into the batch store, and with observe cells the
-interrupt writes every cell. The poll copies only the observed columns out of the cells' ring. Measured on the
-STM32H725 at `opt-level = 3`, the FOC bench with the host observing all 21, then only `i_a`, `i_b`, `i_c`:
+A host can [[observe]] only some [[property|properties]] of a level, and that is the usual case. For example, a host
+asks for `i_a`, `i_b` and `i_c` in `Samples` mode and leaves the other 18 values of the FOC level alone. Only
+properties in `Samples` mode get a column in the level's batch, and the poll encodes and sends only those.
+
+The other properties still cost CPU where the interrupt captures the row. `sample()` takes the whole row
+(`FocSamples`, all 21 values) and copies it into the batch store. With [[observe cells]], the interrupt writes every
+cell. The poll copies only the observed columns out of the cells' ring.
+
+The table shows the FOC bench on the STM32H725 at `opt-level = 3`, with the host observing all 21 values, then only
+`i_a`, `i_b` and `i_c`:
 
 | FOC level (21 values), H725 cycles                  | all 21 observed   | 3 observed      |
 |-----------------------------------------------------|-------------------|-----------------|
@@ -340,23 +383,30 @@ STM32H725 at `opt-level = 3`, the FOC bench with the host observing all 21, then
 | the same with cells (it also drains 16 rows)        | 107 400           | 26 200 - 26 300 |
 | bytes sent for 64 rows                              | 2 021             | 419             |
 
-So the encode, the cells' drain and the bytes follow what is observed (4x fewer cycles and 5x fewer bytes here),
-the capture doesn't: a row costs the same whether a host watches 3 values or 21. At 25 kHz that makes 3 of the 21
-FOC values about 6 % of the H725 (rows plus polls, `sample()` or cells alike), against 17 % for all 21 through
-`sample()` and 19 % with cells. A property a host starts to observe while a batch fills still gets that batch's
-earlier samples, as with `sample()`: the poll copies its column for the rows already staged from the ring (if the
-interrupt wrote over them meanwhile, the batch goes without it and the next one has it). To make the unobserved
-values free, put the ones that are rarely watched in a level of their own (a level is the unit a gate opens for), or
-skip computing them when nobody samples the level at all (`if w.is_sampling()`).
+So the encode, the cells' drain and the bytes follow what the host observes: 4x fewer cycles and 5x fewer bytes
+here. The capture does not: a row costs the same whether a host watches 3 values or 21. At 25 kHz, 3 of the 21 FOC
+values take about 6 % of the H725, counting rows plus polls, with `sample()` or cells alike. All 21 take 17 % through
+`sample()` and 19 % with cells.
 
-## High rates: a few values at 400 kHz to 2 MHz
+A property that a host starts to observe while a batch fills still gets that batch's earlier samples, as with
+`sample()`. The poll copies its column for the rows already staged from the ring. If the interrupt wrote over them
+meanwhile, the batch goes without the property, and the next batch has it.
+
+To make the unobserved values free, put the rarely watched ones in a level of their own. A level is the unit a gate
+opens for. Or skip computing them when nobody samples the level at all (`if w.is_sampling()`).
+
+## High rates: 400 kHz to 2 MHz { #high-rates-a-few-values-at-400-khz-to-2-mhz }
 
 A power converter switches at 400 kHz to 2 MHz and samples a few values once per period: inductor current, output
-and input voltage. Can those be observed at every period? Measured on the STM32H725 (540 MHz, caches on,
-`opt-level = 3`, DWT cycles), one observe level with its shared clock, observe cells as the capture, the column-wise
-`DeltaPacked` writer as the encode, 32 rows per batch, `poll_properties` every 16 rows; next to it a raw copy, the
-interrupt storing the time and the values into a ring of words and the event loop copying 32 rows out of it. The
-values are a synthetic buck stage (48 V to 12 V, 8 A, a load step to 12 A in the second batch, a few LSB of noise):
+voltage and input voltage. Can a host [[observe]] them at every period?
+
+The bench runs on the STM32H725 (540 MHz, caches on, `opt-level = 3`, DWT cycles). It uses one observe level with its
+shared clock, [[observe cells]] as the capture and the column-wise `DeltaPacked` writer as the encode. A batch holds
+32 rows, and `poll_properties` runs every 16 rows.
+
+Next to the `Series` path runs a raw copy. There the interrupt stores the time and
+the values into a ring of words, and the event loop copies 32 rows out. The values come from a synthetic buck stage,
+48 V to 12 V at 8 A. The second batch has a load step to 12 A, and every value has a few LSB of noise:
 
 | H725 cycles                                 | 3 values, 400 kHz | 3 values, 1 MHz | 2 values, 2 MHz |
 |---------------------------------------------|-------------------|-----------------|-----------------|
@@ -378,51 +428,65 @@ Per rate, with the capture of every row and both polls of every batch:
 | on the wire, `Series`                     | 2.2 MB/s          | 5.3 MB/s        | 7.8 MB/s        |
 | on the wire, raw (no framing at all)      | 6.4 MB/s          | 16 MB/s         | 24 MB/s         |
 
-What carries it: USB full speed (about 1 MB/s in practice) carries none of them. Ethernet (the H725 has a 10/100
-MAC, 12.5 MB/s line rate) carries every `Series` row of the table and the raw copy at 400 kHz. USB high speed
-(480 Mbit/s, 60 MB/s line rate; on the H725 it needs an external ULPI PHY) carries all of them, raw included.
+### Which link carries each rate
+
+USB full speed (about 1 MB/s in practice) carries none of them. Ethernet carries every `Series` row of the table and
+the raw copy at 400 kHz. The H725 has a built-in 10/100 Ethernet controller with a 12.5 MB/s line rate. USB high
+speed (480 Mbit/s, 60 MB/s line rate) carries all of them, raw included. On the H725 it needs an external ULPI PHY.
 
 What limits first:
 
-- **`Series`: the encode in the event loop.** The capture fits at every rate (a cells row is 12 to 53 % of a
-  period; at 2 MHz half the period is a lot for an interrupt that also runs the control loop). The polls don't: 3
-  values at 400 kHz take 67 % of the core, which leaves little for the converter, and 1 MHz and 2 MHz need 1.6x and
-  2.9x the core. Per row the polls cost about 4.5 times the capture.
-- **Raw: the link.** 4.5 to 19 % of the CPU, but 6.4 to 24 MB/s: Ethernet up to 400 kHz, USB HS above.
-- **The `Series` bytes are 2.9x to 3.1x fewer** than raw, which is what moves 1 and 2 MHz from USB HS to Ethernet,
-  if the CPU were there.
+- **`Series`: the encode in the event loop.** The capture fits at every rate: a cells row is 12 to 53 % of a period.
+  At 2 MHz, half the period is a lot for an interrupt that also runs the control loop. The polls don't fit: at
+  400 kHz they take 67 % of the core for 3 values, which leaves little for the converter. At 1 and 2 MHz
+  they need 1.6x and 2.9x the core, and per row they cost about 4.5 times the capture.
+- **Raw: the link.** The raw copy takes 4.5 to 19 % of the CPU but sends 6.4 to 24 MB/s. Ethernet carries it up to
+  400 kHz, and USB high speed above.
+- **The `Series` bytes are 2.9x to 3.1x fewer** than raw. That would move 1 and 2 MHz from USB high speed to
+  Ethernet, if the CPU were there.
 
-Where a poll's cycles go, from its profile on the Cortex-M4F model (18 400 instructions for a 3-value batch, 22 900
-before the word-wide bit writer of SW-68): the codec itself (delta, packed blocks, bit writer, runs) about 5 100,
-9 300 before; each column's own framing (count, tag runs, the check that no tag changes) 2 000, the ring copy 1 800,
-the update's framing, the outbox and the poll's own code the rest. [API-52](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md) took 3 to 6 % off these
-polls (the FOC poll lost half, see above): this bench's 4 KB outbox always had room for a batch's worst case, so its
-batches were never measured. SW-68 took 13 to 15 % off them on the H725 (17 % at `"z"`), and what is left is about
-as much codec as framing around it: less framing per column would move it next. So today a device observes a few values at every period up to a few
-hundred kHz, and above that decimates (`every`, a grid in whole µs) or sends raw over a fast link.
+### Where the poll's cycles go
 
-Flash for the encoder is 15.0 KB on a Cortex-M3 with `DeltaPacked` (9.8 KB on an M4F), 25.4 KB (17.6 KB) with a
-run-time `CodecPolicy`. A firmware no longer carries 64-bit numbers for the protocol's own types: a `NumericValue`
-takes 8 bytes instead of 16, and the H725 firmware got 7.7 KB smaller in flash. Every sample taken is encoded, also when its batch is later dropped for lack of budget, so an
-MCU sets a floor on the rate it accepts (`ObserveLimits::samples_min_every_us`): otherwise any host can ask for more
-encoding than the CPU has.
+A poll's profile on the Cortex-M4F model shows where its cycles go. A 3-value batch takes 18 400 instructions,
+against 22 900 before the word-wide bit writer of SW-68. The codec itself (delta, packed blocks, bit writer, runs)
+takes about 5 100, against 9 300 before. Each column's own framing (count, [[tag run|tag runs]], the check that no tag changes)
+takes 2 000, and the ring copy 1 800. The update's framing, the outbox and the poll's own code take the rest.
+
+[API-52](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md) took 3 to 6 % off these polls, while the
+FOC poll lost half, as shown above. This bench's 4 KB outbox always had room for a batch's worst case, so the poll
+never measured its batches. SW-68 took 13 to 15 % off these polls on the H725, 17 % at `"z"`. What is left is about
+as much codec as framing around it, so less framing per column would move it next.
+
+A device therefore [[observe|observes]] a few values at every period up to a few hundred kHz. Above that, it decimates (`every`,
+a grid in whole µs) or sends raw over a fast link.
+
+### Flash and the rate floor
+
+Flash for the encoder is 15.0 KB on a Cortex-M3 with `DeltaPacked` and 9.8 KB on an M4F. A run-time `CodecPolicy`
+takes 25.4 KB and 17.6 KB. A firmware no longer carries 64-bit numbers for the protocol's own types. A `NumericValue`
+takes 8 bytes instead of 16, and the H725 firmware is 7.7 KB smaller in flash.
+
+The firmware encodes every sample it takes, even when it later drops the batch for lack of budget. So an MCU sets a
+floor on the rate it accepts (`ObserveLimits::samples_min_every_us`). Otherwise any host can ask for more encoding
+than the CPU has.
 
 ## Ahead
 
 - **More from cells.** The snapshot modes (periodic, on change) could read a cells level's latest row instead of
-  calling getters, and batched streams fed from an interrupt (ADC samples) could get the same cells.
-- **Strings and frames in batches.** Codecs across items (API-51, a "same" bit per string, a frame XOR'd with the
-  last one) and dictionary compression for strings (SW-28) would make text cheaper per item; frame splitters for
-  byte streams (STD-41: newline, idle gap, length field, CRC frames, COBS, Modbus RTU) would cut a UART or CAN
-  byte stream into bounded frames, which a batched stream can take.
-- **Less framing per column.** With the poll's own bookkeeping gone (API-52), what is left around the codec is
-  each column's framing: its count, its tag runs and the check that no tag changes, about 500 instructions a
-  column on a Cortex-M4F; one framing for a whole level would make the high rates cheaper.
-- **Room kept in the format.** The reserved predictor escape is for a common factor per column, the values divided
-  by it before the predictor, as [ALP](../articles/series.md#compared-with-alp) chooses its scale per block; the
+  calling getters. Batched [[stream|streams]] fed from an interrupt (ADC samples) could use the same cells.
+- **Strings and frames in batches.** Codecs across items (API-51) would make text cheaper per item. Examples are a
+  "same" bit per string and a frame XOR'd with the last one. Dictionary compression for strings (SW-28) would help
+  too. Frame splitters for byte streams (STD-41) would cut a UART or CAN byte stream into bounded frames, which a
+  batched stream can take. The splitters cover newline, idle gap, length field, CRC frames, COBS and Modbus RTU.
+- **Less framing per column.** API-52 removed the poll's own bookkeeping. What is left around the codec is each
+  column's framing: its count, its [[tag run|tag runs]] and the check that no tag changes. That framing costs about 500
+  instructions a column on a Cortex-M4F. One framing for a whole level would make the high rates cheaper.
+- **Room kept in the format.** The reserved predictor escape is for a common factor per column, which divides the
+  values before the predictor. [ALP](../articles/series.md#compared-with-alp) chooses such a scale per block. The
   float codes have room for better float coders (Chimp, ALP). Diffs across batches would save the first values,
-  about 8 B per batch, but only on reliable streams and with resync rules after a gap; not worth it at 32 items.
+  about 8 B per batch. They work only on [[reliable stream|reliable streams]] with resync rules after a gap, so they
+  are not worth it at 32 items.
 
-The feature tracker has the state of all of this: SW-60, SW-62, SW-63, SW-64, SW-68 for the type, the store, the
-fast encoder, the column-wise writer and the word-wide bit writer, API-41, API-39, API-49 and API-50 for batched
-streams, batched observe, the shared clock and observe cells.
+The feature tracker has the state of all of this. SW-60, SW-62, SW-63, SW-64 and SW-68 cover the type, the store,
+the fast encoder, the column-wise writer and the word-wide bit writer. API-41, API-39, API-49 and API-50 cover batched
+streams, batched [[observe]], the shared clock and [[observe cells]].

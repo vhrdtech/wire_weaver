@@ -7882,6 +7882,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#embedding-a-crates-own-snapshot" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Embedding a crate's own snapshot
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#finding-the-definitions-of-a-dependency" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14241,6 +14252,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#embedding-a-crates-own-snapshot" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Embedding a crate's own snapshot
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#finding-the-definitions-of-a-dependency" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14523,9 +14545,32 @@ root's file follows a few rules:</p>
 <li>A root with no earlier snapshot is saved unchecked. When the crate has older snapshots, <code>ww api save</code> warns, since
   a root that was renamed or moved matches none of them by name.</li>
 <li>A root that leaves the crate gets a <code>.removed</code> file, a one-line record of the version that retired it.</li>
-<li>A root on the <a aria-describedby="vz-card-term-design-line-86ee5b" class="vz-ref vz-term" data-vz-card="vz-card-term-design-line-86ee5b" href="/glossary/#term-design-line">design line</a> gets no file at all.</li>
+<li>A root on the <a aria-describedby="vz-card-term-design-line-86ee5b" class="vz-ref vz-term" data-vz-card="vz-card-term-design-line-86ee5b" href="/glossary/#term-design-line">design line</a> gets a preliminary file like any other root. While it stays on <code>w0</code>, saving again
+  replaces the file of the crate version without a bump.</li>
 </ul>
 <p>A root's file checked by itself, or given to <code>--against</code>, is compared with that root alone.</p>
+<h2 id="embedding-a-crates-own-snapshot">Embedding a crate's own snapshot<a class="headerlink" href="#embedding-a-crates-own-snapshot" title="Permanent link">&para;</a></h2>
+<p>Some values travel with their description: a recording file that carries the bundle of the types it holds, or a
+message that a reader decodes without the crate that defines it. The writer then needs its own crate's bundle as
+bytes, and the API hash that names it. The macro <code>own_snapshot!()</code>, in <code>ww_api</code>'s prelude, provides both from the
+crate's saved snapshot. Call it once in the types crate, at the top level of <code>lib.rs</code>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// SNAPSHOT_BUNDLE and SNAPSHOT_API_HASH, from api_snapshots/own_snapshot_api_&lt;version&gt;.ron</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="fm">own_snapshot!</span><span class="p">();</span>
+</span></code></pre></div>
+<p>The call defines two constants. <code>SNAPSHOT_BUNDLE</code> holds the shrink_wrap bytes of the bundle that the crate's
+snapshot file stands for, the same bytes <code>ww_snapshots</code> encodes when it reads that file. <code>SNAPSHOT_API_HASH</code> is the
+API hash of those bytes, the first 8 bytes of their <abbr title="Secure Hash Algorithm">SHA</abbr>-256. The crate in the example has no API root: it is a crate
+of plain wire types on the design line, and its saved snapshot holds those types.</p>
+<p>The macro reads only the crate's own file, <code>api_snapshots/&lt;crate&gt;_&lt;major&gt;_&lt;minor&gt;_&lt;patch&gt;.ron</code>, when the crate
+compiles. It walks no source, and it needs no build script. The crate's own definitions are in the bundle in full.
+Types from other crates are named by crate, version and signature, as in any snapshot, and a reader takes their
+definitions from those crates' own snapshots through the chain below. The bytes are therefore the same whether the
+crate is a path, git or crates.io dependency: Cargo packages <code>api_snapshots/</code> with the crate unless its <code>include</code> or
+<code>exclude</code> leaves the directory out.</p>
+<p>A missing snapshot is a compile error that names <code>ww api save</code>. The macro does not compare the snapshot with the
+source; the crate's evolution test does, and on the design line it fails when the source changed since the last
+save. A crate with several API roots names one, <code>own_snapshot!(root = "wire_v2::Thermo")</code>, and gets the newest
+snapshot of that root saved by its version or an earlier one.</p>
 <h2 id="finding-the-definitions-of-a-dependency">Finding the definitions of a dependency<a class="headerlink" href="#finding-the-definitions-of-a-dependency" title="Permanent link">&para;</a></h2>
 <p>A device does not send the definitions of the traits and types it takes from other crates. Its introspection data
 names each one by the crate, the crate's version, the item's name and a signature, and leaves the definition out
@@ -14558,8 +14603,8 @@ source that has it wins.</p>
    only, and a value of it is opaque (below).</li>
 </ol>
 <p><code>ww api fetch CRATE VERSION</code> walks the chain by hand and says where it found the snapshot:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>$ ww api fetch ww_adc 0.3.0
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>ww_adc 0.3.0: embedded in ww
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>$ ww api fetch ww_adc 0.3.0
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>ww_adc 0.3.0: embedded in ww
 </span></code></pre></div>
 <h2 id="what-is-trusted">What is trusted<a class="headerlink" href="#what-is-trusted" title="Permanent link">&para;</a></h2>
 <p>A device's reference is the anchor. A definition from any source is put back only when the shape signature computed
@@ -14582,7 +14627,7 @@ that model, <code>ww_self::VERSION</code>: not a crate version, but a number tha
 field, a variant, a type the model takes from exact_units or ww_base). Every reader checks it first. A file of another
 format is refused with the step that fixes it, re-saving it with the current tool (<code>ww api save</code> in the crate at the
 commit of that version):</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>saved in model format 0.3.0, this tool reads 0.4.0: re-save it (`ww api save` in the crate at the commit of that version)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>saved in model format 0.3.0, this tool reads 0.4.0: re-save it (`ww api save` in the crate at the commit of that version)
 </span></code></pre></div>
 <p>Old formats are not read: a stored snapshot is re-saved when the format moves. The test <code>model_format_frozen</code> of
 <code>ww_snapshots</code> keeps the model's shape with its format in <code>ww_snapshots/tests/model_format.txt</code> and fails when the
@@ -14590,10 +14635,10 @@ model changes without a new <code>ww_self::VERSION</code>; after the bump, <code
 ww_snapshots model_format</code> records the new shape.</p>
 <h2 id="sources-and-offline-use">Sources and offline use<a class="headerlink" href="#sources-and-offline-use" title="Permanent link">&para;</a></h2>
 <p><code>~/.wire_weaver/sources.toml</code> says what a fetch may do. A missing file means crates.io only.</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">offline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">                      </span><span class="c1"># no fetch at all; WW_OFFLINE=1 does the same for one run</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">[repositories]</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">my_api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/owner/my_api&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">ref</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;main&quot;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1"># a crate not on crates.io</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">offline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">                      </span><span class="c1"># no fetch at all; WW_OFFLINE=1 does the same for one run</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">[repositories]</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">my_api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/owner/my_api&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">ref</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;main&quot;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1"># a crate not on crates.io</span>
 </span></code></pre></div>
 <p>A repository's archive is fetched at <code>ref</code>, the default branch when absent. Old versions' files never leave a
 crate's <code>api_snapshots/</code>, so the default branch has every version's snapshot. Only GitHub repositories are fetched
@@ -14609,19 +14654,19 @@ client's cache (<code>tests_common::api!</code>), as described in <a href="../..
 <h2 id="embedding-snapshots-in-an-application">Embedding snapshots in an application<a class="headerlink" href="#embedding-snapshots-in-an-application" title="Permanent link">&para;</a></h2>
 <p>An application that must work offline embeds the snapshots at build time. A <code>build.rs</code> writes the set from the
 workspace's <code>Cargo.lock</code>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// build.rs</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="n">ww_snapshots</span><span class="p">::</span><span class="n">build</span><span class="p">::</span><span class="nf">workspace_set</span><span class="p">(</span><span class="s">&quot;stdlib_set.rs&quot;</span><span class="p">)</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">        </span><span class="p">.</span><span class="nf">unwrap_or_else</span><span class="p">(</span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="fm">panic!</span><span class="p">(</span><span class="s">&quot;embedding API snapshots: {e:#}&quot;</span><span class="p">));</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1">// build.rs</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="n">ww_snapshots</span><span class="p">::</span><span class="n">build</span><span class="p">::</span><span class="nf">workspace_set</span><span class="p">(</span><span class="s">&quot;stdlib_set.rs&quot;</span><span class="p">)</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">        </span><span class="p">.</span><span class="nf">unwrap_or_else</span><span class="p">(</span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="fm">panic!</span><span class="p">(</span><span class="s">&quot;embedding API snapshots: {e:#}&quot;</span><span class="p">));</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The application includes it and registers it before it talks to a device:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">static</span><span class="w"> </span><span class="no">STDLIB</span><span class="p">:</span><span class="w"> </span><span class="n">ww_snapshots</span><span class="p">::</span><span class="nc">Set</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">include!</span><span class="p">(</span><span class="fm">concat!</span><span class="p">(</span><span class="fm">env!</span><span class="p">(</span><span class="s">&quot;OUT_DIR&quot;</span><span class="p">),</span><span class="w"> </span><span class="s">&quot;/stdlib_set.rs&quot;</span><span class="p">));</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="n">ww_snapshots</span><span class="p">::</span><span class="nf">embed</span><span class="p">(</span><span class="o">&amp;</span><span class="no">STDLIB</span><span class="p">);</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span><span class="c1">// ...</span>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">static</span><span class="w"> </span><span class="no">STDLIB</span><span class="p">:</span><span class="w"> </span><span class="n">ww_snapshots</span><span class="p">::</span><span class="nc">Set</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">include!</span><span class="p">(</span><span class="fm">concat!</span><span class="p">(</span><span class="fm">env!</span><span class="p">(</span><span class="s">&quot;OUT_DIR&quot;</span><span class="p">),</span><span class="w"> </span><span class="s">&quot;/stdlib_set.rs&quot;</span><span class="p">));</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="n">ww_snapshots</span><span class="p">::</span><span class="nf">embed</span><span class="p">(</span><span class="o">&amp;</span><span class="no">STDLIB</span><span class="p">);</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="c1">// ...</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Every crate the lock names that has an <code>api_snapshots/</code> directory is embedded, superseded definitions included,
 each file checked at build time. The embedded set is the first source of the process-wide resolver,
@@ -14632,7 +14677,7 @@ is seen by every crate of the process.</p>
 type unknown, nothing after it in the same message can be either. The dynamic client then yields one opaque value for
 the property, return value or stream item: the crate, its version, the type's name, the signature and the raw bytes
 (<code>ww_self::Value::Opaque</code>). <code>ww</code> prints it with the fix:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>&lt;opaque my_api::Status 0.3.0 0x0a1f...: no snapshot of my_api 0.3.0, see `ww api fetch`&gt;
+<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>&lt;opaque my_api::Status 0.3.0 0x0a1f...: no snapshot of my_api 0.3.0, see `ww api fetch`&gt;
 </span></code></pre></div>
 <p>Python gets a <code>ww.Opaque</code> object with the same fields. Sending a value into such a type is refused with the same
 message. A device never sends an opaque value: it exists on the host only.</p>
@@ -14642,7 +14687,7 @@ message. A device never sends an opaque value: it exists on the host only.</p>
 <li><a href="../../nomicon/checker_signatures/">Inside the checker</a> explains the signatures that every definition
   in a snapshot carries.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-design-line-86ee5b" role="tooltip"><strong>design line</strong>: Wire line 0, <code>w0</code>, where an API lives before its first release: breaks need no new line and no snapshot is kept.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-design-line-86ee5b" role="tooltip"><strong>design line</strong>: Wire line 0, <code>w0</code>, where an API lives before its first release: breaks need no new line, and its snapshot is preliminary.</div></div>
 
 
 
@@ -14735,7 +14780,7 @@ message. A device never sends an opaque value: it exists on the host only.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796033901">wire_weaver 0.6.0 · 72a6c55 · built 2026-11-30 10:18 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796042407">wire_weaver 0.6.0 · 663c533 · built 2026-11-30 12:40 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

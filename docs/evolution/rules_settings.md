@@ -6,24 +6,24 @@ level: advanced
 
 A [settings store](../advanced/settings_store.md) keeps a record per group of settings in the device's flash. That record
 outlives the firmware that wrote it: an update reads the old firmware's record, and a downgrade reads the new one's.
-So a settings group has to evolve as carefully as an API, with one difference that makes its rules looser.
+So a [[settings group]] has to evolve as carefully as an API, with one difference that makes its rules looser.
 
 ## Why settings evolve more freely
 
-Each field of a settings group has a **slot**, a number that stays with it in every firmware. The settings example's
+Each field of a [[settings group]] has a **slot**, a number that stays with it in every firmware. The settings example's
 group gives its two fields slots 0 and 1:
 
 ```rust
 --8<-- "examples/settings_api/src/lib.rs:settings"
 ```
 
-The store writes each field as a byte blob of its own, tagged with its slot. Any firmware can therefore step over a
+The store writes each field as a byte blob of its own, tagged with its slot. Any firmware can therefore skip a
 slot it doesn't know, wherever that slot sits. A [sparse struct](rules.md#sparse-structs) on the
 wire can't do that, since a reader there has to know every slot before the last one.
 
 ## Adding and removing fields
 
-**A new field** takes any slot that was never used, also one in a gap between older slots. An older record reads it
+**A new field** takes any slot that was never used, also one between older slots. An older record reads it
 as its default. An older firmware keeps the field unchanged when it writes its own record.
 
 **A field that goes away** keeps its slot reserved: list the slot in `#[settings(retired(..))]`, and the derive
@@ -31,7 +31,7 @@ refuses to give it to another field. A record that still holds the field is read
 on the next write. A downgrade to a firmware that still has the field then finds it at its default.
 
 **Renaming a field** is fine, since the slot is what is stored. Moving a field to another group is a new field there
-and a retired one here; copying the value over is the firmware's job when it loads the store.
+and a retired one here. Copying the value over is the firmware's job when it loads the store.
 
 ## Changing a field's type
 
@@ -54,8 +54,8 @@ instead of a new default.
 ## The store's own format
 
 The record format and the layout of the store's pages are defined by `ww_settings` itself, not by your settings. A
-change to either is a breaking change of `ww_settings`. A firmware that finds a record in a format it doesn't know
-leaves it alone instead of overwriting it, and the store reports itself as read-only.
+change to either is a breaking change of `ww_settings`. A firmware that finds a record in an unknown format leaves it
+alone instead of overwriting it. The store then reports itself as read-only.
 
 ## Where to go next
 

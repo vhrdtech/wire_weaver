@@ -4,12 +4,12 @@ level: advanced
 
 # Versions and `#[since]`
 
-[Changing your API](../basic/changing_your_api.md) gave blinky one new method and two new versions. This chapter
-explains what those versions decide, and what `#[since]` tells a host that meets an older device. It also covers the
-design line, where an API lives before its first release.
+[Changing your API](../basic/changing_your_api.md) gave blinky one new [[method]] and two new versions. This chapter
+explains what those versions decide, and what `#[since]` tells a host that meets an older device. It also covers
+[[wire line]] 0, where an API lives before its first release.
 
 The chapters of this part follow one API through its whole life: a temperature logger in [`tests/thermo_api/src/lib.rs`]. It
-went through three [[wire lines]] and seven released crate versions, and the repository keeps a
+went through three [[wire lines]] and seven released versions of its crate, and the repository keeps a
 [[snapshot]] of each. The simulated firmware of every line is in [`tests/thermo_devices/src/lib.rs`], and a host driver that
 talks to all of them is in [`tests/thermo/src/lib.rs`]. Run the driver's tests to see every line connect:
 
@@ -19,21 +19,21 @@ $ cargo nextest run -p thermo
 
 ## Two versions for two jobs
 
-An API crate carries two versions. The **crate version** is Cargo's: it follows SemVer for the Rust code built
+An [[API crate]] carries two versions. The **[[crate version]]** is Cargo's: it follows SemVer for the Rust code built
 against the crate. The **[[wire version]]** is what devices and hosts compare when they connect. Link setup connects a
-device and a host on the same wire line, whatever their crate versions, and refuses another line.
+device and a host on the same [[wire line]], whatever their crate versions, and refuses another line.
 
 The two move apart on purpose. A new trailing argument with a default keeps every byte, so old and new devices still
-talk, yet every call and every handler changes its signature. A field widened from `u8` to `u16` compiles everywhere,
+talk. Yet every call and every [[handler]] changes its signature. A field widened from `u8` to `u16` compiles everywhere,
 yet breaks the wire. One version number could not say both.
 
 The crate's name and version still travel in link setup, for display in logs and tools. The name also tells APIs
-apart: a host whose client was generated from another API crate is refused. Nothing decides on the crate version's
+apart: a host whose [[client]] was generated from another API crate is refused. Nothing decides on the crate version's
 numbers.
 
 ## The wire version
 
-An API crate with one root declares its wire version in its `Cargo.toml`. The thermometer of the Basic part is at the
+An [[API crate]] with one root declares its [[wire version]] in its `Cargo.toml`. The thermometer of the Basic part is at the
 first revision of line 1:
 
 ```toml
@@ -41,10 +41,10 @@ first revision of line 1:
 ```
 
 The notation is `wL.R`: line `L`, revision `R`. A wire-compatible addition bumps the revision, from `w1.0` to `w1.1`.
-A wire break starts the next line at `w2.0`. The `w` belongs to the notation, so a crate version can never be taken
+A wire break starts the next line at `w2.0`. The `w` belongs to the notation, so a [[crate version]] can never be taken
 for a wire version: `1.0`, `w1.0.0` and `0.1.0` are refused.
 
-Codegen turns the declaration into a constant next to the API root, `THERMO_WIRE_VERSION`, beside `THERMO_FULL_GID`
+Codegen turns the declaration into a Rust `const` next to the API root, `THERMO_WIRE_VERSION`, beside `THERMO_FULL_GID`
 with the crate's name and version. Firmware passes both to its link configuration, as blinky's does in
 [`examples/blinky_device/src/lib.rs`]:
 
@@ -52,31 +52,31 @@ with the crate's name and version. Firmware passes both to its link configuratio
 --8<-- "examples/blinky_device/src/lib.rs:link_config"
 ```
 
-A generated client takes its own pair from the same constants. A full client needs the root's wire version, so
+A generated [[client]] takes its own pair from the same two `const` items. A full client needs the root's wire version, so
 `ww_codegen!` stops with an error when the root trait is a plain `#[ww_trait]`.
 
-Every crate whose traits or types cross the wire declares a wire version the same way, standard library crates
+Every crate whose traits or types cross the wire declares a wire version the same way, [[standard library]] crates
 included. [Crate layers](crate_layers.md) shows how those versions stack.
 
 ## What link setup decides
 
-When a host connects, the device reports its wire version and the host sends its own. Link setup then decides on the
+When a host connects, the device reports its [[wire version]] and the host sends its own. Link setup then decides on the
 line alone:
 
 * **The same line connects, whatever the revisions.** A `w2.4` host talks to a `w2.3` device and the other way
   round. The host refuses items that are newer than the device, as the next section shows.
 * **Another line is refused on both sides.** The host fails with `Error::IncompatibleDeviceProtocol`, which names
   both lines and who should update. The device answers `Disconnect(IncompatibleVersion)`.
-* **A host without generated code connects to any line.** The dynamic client, `ww` and Python work from the device's
-  [[introspection]] data, so they need no wire version of their own.
+* **A host without generated code connects to any line.** The [[dynamic client]], `ww` and Python read the device's
+  [[introspection]] data and need no wire version.
 
-A host that must talk to devices of several lines carries one client per line.
+A host that must talk to devices of several [[wire lines]] carries one [[client]] per line.
 [Several wire lines](multi_line_host.md) builds such a host.
 
 ## `#[since]`: what an older device has
 
 Inside a line, a newer host meets older devices all the time. `#[since = "w1.1"]` names the wire revision that added
-a resource, a field or a variant, so that the host can tell what an older device has. Line 1 of the temperature
+a [[resource]], a field or a variant, so that the host can tell what an older device has. Line 1 of the temperature
 logger gained two resources after its first release, `calibrate` in w1.1 and `uptime` in w1.2:
 
 ```rust
@@ -84,7 +84,7 @@ logger gained two resources after its first release, `calibrate` in w1.1 and `up
 ```
 
 A host refuses to call a resource that is newer than the connected device. The refusal happens before anything is
-sent, so the device never sees a request it can't decode. Here the line 1 client calls `calibrate` on firmware that
+sent, so the device never sees a [[request]] it can't decode. Here the line 1 [[client]] calls `calibrate` on firmware that
 is still at w1.0, in [`tests/thermo/tests/book.rs`]:
 
 ```rust
@@ -96,33 +96,33 @@ is still at w1.0, in [`tests/thermo/tests/book.rs`]:
 ```
 
 The error is `Error::OlderProtocol`. The same client calls `read_once` on that firmware without trouble, since that
-method was there from w1.0.
+[[method]] was there from w1.0.
 
-### How markers compare
+### How `#[since]` versions compare
 
-A device has an item when its wire version is at least the item's marker. Wire versions compare by line first, then
-by revision:
+A device has an item when its [[wire version]] is at least the version in the item's `#[since]`. Wire versions
+compare by line first, then by revision:
 
-* **On one line**, the marker is the revision that added the item. A `w1.2` device has an item marked `w1.1`, and
-  not one marked `w1.3`.
-* **On a later line**, every older marker counts as present. An item marked `w1.1` is callable on a `w2.0` device.
-  Keep the markers as they are when you start a new line; don't rewrite them.
+* **On one line**, `#[since]` names the revision that added the item. A `w1.2` device has an item marked `w1.1`,
+  and not one marked `w1.3`.
+* **On a later line**, every older `#[since]` counts as present. An item marked `w1.1` is callable on a `w2.0`
+  device. Keep each `#[since]` as it is when you start a new line; don't rewrite it.
 
-Whether an item survived a break is not the marker's to say. When a new line removed an item, the host finds out from
-the device's introspection data and fails with `Error::NotImplementedByDevice`.
+Whether an item survived a break is not for `#[since]` to say. When a new line removed an item, the host finds out
+from the device's [[introspection]] data and fails with `Error::NotImplementedByDevice`.
 
-A marker names a revision of the crate that declares the item, not of the API root. A trait from a standard library
-crate carries that crate's markers, which are compared with the device's wire version of that crate. Those versions
-come with the device's introspection data, since link setup carries only the root's.
+`#[since]` names a revision of the crate that declares the item, not of the API root. A trait from a
+[[standard library]] crate names that crate's revisions. They are compared with the device's wire version of that
+crate, which comes with the device's introspection data, since link setup carries only the root's.
 
-A marker newer than the API's own wire version is always a mistake: the item would be refused on every device of
-this version. The [[evolution checker]] fails on it, and also on a crate version written as a marker
+A `#[since]` newer than the API's own wire version is always a mistake: the item would be refused on every device of
+this version. The [[evolution checker]] fails on it, and also on a [[crate version]] written there
 (`#[since = "0.2.0"]`).
 
 ## Which bump a change needs
 
-Each kind of change needs its own pair of bumps. The wire version follows what devices and hosts of the two versions
-can still say to each other. The crate version follows what Rust code can still compile against:
+Each kind of change needs its own pair of bumps. The [[wire version]] follows what devices and hosts of the two versions
+can still say to each other. The [[crate version]] follows what Rust code can still compile against:
 
 | Change                                                         | Wire version     | Crate version |
 |----------------------------------------------------------------|------------------|---------------|
@@ -135,16 +135,16 @@ can still say to each other. The crate version follows what Rust code can still 
 | a dependency on a new line                                     | `w2.3` -> `w3.0` | breaking      |
 
 "Compatible" is the crate's patch position before 1.0 and its minor position after. "Breaking" is the minor position
-before 1.0 and the major position after. A bigger bump than needed is always accepted, so you can start a new line by
-hand for a change of meaning that no checker can see. A wire version never goes back.
+before 1.0 and the major position after. A bigger bump than needed is always accepted. You can use this to start a
+new line by hand when the meaning changes in a way no checker can see. A wire version never goes back.
 
 The [[evolution checker]] derives both bumps from one comparison, as [The checker](checker_tool.md) shows. The rules
 behind each row are in [Rules for data types](rules.md) and [Rules for APIs](rules_api.md).
 
 ### Doc comments
 
-Doc comments don't change a byte on the wire, yet they carry meaning the code can't express: what a value means, its
-limits, when to use which method. They travel in introspection data and in snapshots, so that `ww` and other tools
+Doc comments don't change a byte on the wire. Yet they carry meaning the code can't express: what a value means, its
+limits, when to use which [[method]]. They travel in [[introspection]] data and in [[snapshots]], so that `ww` and other tools
 can show them. A released snapshot never changes, so a change of docs alone is still a new version with the
 compatible crate bump. Devices of the old version keep connecting, and tools can tell that better docs exist.
 
@@ -154,8 +154,8 @@ that leaves its docs out. When only that dependency's docs change, the API is th
 
 ### The API model
 
-Every generated server and client encodes requests and events the same way, as the `ww_client_server` crate defines.
-This **API model** is part of the contract too. Moving an API to a new major version of the model is a breaking change
+Every generated [[server]] and [[client]] encodes [[requests]] and [[events]] the same way, as the `ww_client_server` crate defines.
+This **[[API model]]** is part of the contract too. Moving an API to a new major version of the model is a breaking change
 of the API. A device whose API does everything it should can stay on the model it has.
 
 ## w0, the design line
@@ -164,11 +164,11 @@ While an API is still being designed, bump rules only get in the way. The **[[de
 time. Breaks are accepted without a new line, and nothing holds the API to an earlier shape. A new API starts at
 `w0.0`; its first release moves to `w1.0`, and from there every rule of this part applies.
 
-A crate on the design line still keeps a snapshot in git, as any other crate does. The snapshot is preliminary: it
-records the API as it is today, so that a file, a tool or another crate can name its types, but it promises nothing
+A crate on the design line still keeps a [[snapshot]] in git, as any other crate does. The snapshot is preliminary. It
+records the API as it is today, so that a file, a tool or another crate can name its types. It promises nothing
 about tomorrow. On the design line the tools behave differently:
 
-* `ww api save` saves the snapshot of the crate version. While the crate stays on `w0`, saving again replaces that
+* `ww api save` saves the snapshot of the [[crate version]]. While the crate stays on `w0`, saving again replaces that
   snapshot, and no bump is asked for, whatever changed.
 * `ww api check` and the crate's evolution test list differences against an earlier version's snapshot as
   information and ask for no bump, also in their strict modes.
@@ -176,19 +176,19 @@ about tomorrow. On the design line the tools behave differently:
   names the fix, `ww api save`. With `require_current`, as in the crate's evolution test, a missing snapshot fails
   the same way.
 * `#[since]` is a compile error, since revisions mean nothing there.
-* Link setup takes a device of any `w0` revision. When the API hashes differ, the client needs the device's
-  introspection data and refuses per call what differs. Without that data it refuses every call with
+* Link setup takes a device of any `w0` revision. When the API hashes differ, the [[client]] needs the device's
+  [[introspection]] data and refuses per call what differs. Without that data it refuses every call with
   `Error::DesignLineUnchecked`.
 * `ww api check` and `ww api save` warn when a crate that can be published has a root on `w0`. Others would build on
   an API that may still break, so move it to `w1.0` before publishing.
 
-`ww api scaffold` suggests `w0.0` for an API that declares no wire version. Keep devices with a design-line API on the
+`ww api scaffold` suggests `w0.0` for an API that declares no [[wire version]]. Keep devices with a design-line API on the
 bench: any build of it may break any other. Clients rely on a device's introspection data rather than on snapshots
 there, since a preliminary snapshot may already differ from the build the device runs.
 
 ## Where to go next
 
 * [Rules for data types](rules.md) lists which changes of a type keep the wire.
-* [Rules for APIs](rules_api.md) does the same for methods, properties, streams and traits.
+* [Rules for APIs](rules_api.md) does the same for [[methods]], [[properties]], [[streams]] and traits.
 * [The checker](checker_tool.md) reads both versions and tells you which bump a change needs.
-* [Several wire lines](multi_line_host.md) keeps every line of the temperature logger in one crate and one host.
+* [Several wire lines](multi_line_host.md) keeps every [[wire line]] of the temperature logger in one crate and one host.

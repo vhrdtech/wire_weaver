@@ -4,6 +4,11 @@
 # A chapter rewritten for the book adds the terms it defines.
 
 [[term]]
+name = "API model"
+short = "The encoding of requests and events that every generated server and client speaks, defined by `ww_client_server`; its version travels in `DeviceInfo`, and a new major version of it breaks every API."
+chapter = "../evolution/versions/"
+
+[[term]]
 name = "API trait"
 forms = ["API traits"]
 short = "A Rust trait marked `#[ww_trait]` or `#[ww_api_root]` that describes what a device offers: methods, properties, streams, sinks and nested traits."
@@ -111,6 +116,12 @@ name = "counted stream"
 forms = ["counted streams"]
 short = "A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing."
 chapter = "../advanced/lossless/"
+
+[[term]]
+name = "crate version"
+forms = ["crate versions"]
+short = "Cargo's version of an API crate, which follows SemVer for the Rust code built against it; link setup never decides on it."
+chapter = "../evolution/versions/"
 
 [[term]]
 name = "credit sink"
@@ -252,9 +263,21 @@ short = "The per-user process that holds the links to devices and shares them be
 chapter = "../advanced/hub_sharing/"
 
 [[term]]
+name = "identity name"
+forms = ["identity names"]
+short = "The name a renamed resource had on the oldest wire line of its `#[moved_from]` chain, kept in the API model so recorded tracks keep their ids."
+chapter = "../evolution/rules_api/"
+
+[[term]]
 name = "introspection"
 short = "The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time."
 chapter = "../basic/command_line/"
+
+[[term]]
+name = "kind of quantity"
+forms = ["kinds of quantity"]
+short = "What a unit measures beyond its dimension, such as resistance or height: V/A and Ω share a dimension, a height and a width share a unit, yet each is its own kind."
+chapter = "../evolution/units_by_meaning/"
 
 [[term]]
 name = "label"
@@ -593,6 +616,12 @@ name = "transport"
 forms = ["transports"]
 short = "The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line."
 chapter = "../basic/transports/"
+
+[[term]]
+name = "unit by convention"
+forms = ["units by convention"]
+short = "A unit set by a physical condition rather than a definition, such as an inch of mercury at 32 °F; its scale is the value a named source prints."
+chapter = "../evolution/units_by_meaning/"
 
 [[term]]
 name = "update plan"

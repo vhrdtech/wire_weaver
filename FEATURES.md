@@ -2774,127 +2774,117 @@ Unicast Data0 to one node over the same bus is TR-6.
 
 ## Documentation (`DOC`)
 
-- ✅ **DOC-1 Docs site** (zensical): wire format, derive macro, showcase, API, evolution rules, transports, CLI,
-  Python, std library pages.
-- ✅ **DOC-7 Reading levels and a SerDes section by level**: a Basic / Advanced / Nomicon badge on each page from
-  its front matter (`docs/levels.md`, `overrides/partials/level.html`); the SerDes nav lists the Basic pages first,
-  then Advanced and Nomicon; `derive.md` split into derive, derive reference, size assumptions and layouts,
-  `shrink_wrap.md` into an introduction, special types and wire format internals; the built-in types page rewritten
-  against the code. A short "what works today" page (`docs/features_today.md`) is generated from this file
-  (`just features-page`, `tests/features_page` fails when it is stale); this file is the "Feature tracker", last in
-  the nav. The other sections followed in DOC-8.
-- ✅ **DOC-8 Reading levels for the rest of the site**: level badges and a Basic-first nav (Advanced and Nomicon
-  sub-sections) for Home, API, Evolution, Transport, Examples and Dev tools; the standard library grouped by family
-  with an overview. Split by topic and level: `api/streams.md` (+ counted streams, credit sinks, stream protocol),
-  `api/traits.md` (+ trait attachments), `evolution/rules.md` (+ crate layers), `transport/usb.md` (+ internals),
-  `transport/ww_framer.md` (+ wire format), `ww_dfu.md` (+ A/B, one slot, internals), `ww_can_bus.md` (+ reference),
-  `cli.md` (+ command reference), `python.md` (+ advanced). New entry pages for API and transport.
-- 📋 **DOC-2 Run code in docs as tests** · `v0.5` — set up example tests from the `.md` files.
-- 📋 **DOC-3 Link every feature to a docs page with an example** · `v0.5` — this file can serve as the index.
+- ✅ **DOC-1 Docs site** (zensical) — wire format, derive macro, showcase, API, evolution rules, transports, CLI, Python
+  and std library pages.
+- ✅ **DOC-7 Reading levels and a SerDes section by level** — Each page shows a Basic / Advanced / Nomicon badge from its
+  front matter (`docs/intro/reading.md`, `overrides/partials/level.html`), and the SerDes nav lists the Basic pages
+  first. `derive.md` and `shrink_wrap.md` are split by level, and the built-in types page matches the code. DOC-8 covers
+  the other sections; DOC-16 puts the whole book in level order.
+- ✅ **DOC-8 Reading levels for the rest of the site** — Home, API, Evolution, Transport, Examples and Dev tools have
+  level badges and a Basic-first nav, and the standard library is grouped by family with an overview. Long pages are
+  split by topic and level (`api/streams.md`, `api/traits.md`, `evolution/rules.md`, `transport/usb.md`,
+  `transport/ww_framer.md`, `ww_dfu.md`, `ww_can_bus.md`, `cli.md`, `python.md`), and API and transport have entry
+  pages.
+- 📋 **DOC-2 Code in docs run as tests** · `v0.5` — Example tests set up from the `.md` files.
+- 📋 **DOC-3 A docs page with an example for every feature** · `v0.5` — This file can serve as the index.
 - 📋 **DOC-4 README pictures and showcases** · `v0.5` — including a picture showing density compared to MessagePack and
   friends; fill the `TODO`s in `README.md`.
-- 📋 **DOC-5 Open docs `TODO`s** — export of all API levels with ids (`nomicon/addressing_paths.md`), splitting traits into
-  multiple files (`api/traits.md`), interrupt vs bulk (`transport/usb.md`), `T` → struct containing `T`
+- 📋 **DOC-5 Open docs `TODO`s** — Export of all API levels with ids (`nomicon/addressing_paths.md`), splitting traits
+  into multiple files (`api/traits.md`), interrupt vs bulk (`transport/usb.md`), `T` → struct containing `T`
   (`evolution/rules.md`).
-- 🚧 **DOC-6 Docs for `ww_stdlib` crates and resource doc comments** · `v0.5.x` — done: `#[ww_trait]` leaves a Rust
-  trait of the same name for rustdoc, with every resource and its doc comments (properties, streams, sinks and
-  sub-traits as `ww_api::api_doc` markers, see `api/traits.md`), checked with nightly `--cfg docsrs` on a
-  crates.io-shaped copy of `ww_i2c`. Missing: a docs.rs check of crates whose API uses another crate's types or
-  traits (`ww_uart`, `ww_gpio`, `ww_si` types); the macro panicked on their `version = ".."` dependencies until
-  API-14, try one on a crates.io-shaped copy.
-- 📋 **DOC-10 Units docs section** · `v0.5` — choosing `Fixed`, `Point`, `Level`, `Quantity` or `AnyQuantity`, imperial
-  / US customary with the ambiguity table, kinds, exactness and rounding rules, and what is out of scope on purpose; links STD-78's "Storing units" page.
-- ✅ **DOC-11 WireWeaver syntax highlighting in the docs**: `docs/javascripts/ww_highlight.js`, loaded through
-  `extra_javascript` and run on every page via Zensical's `document$` observable, adds classes to WireWeaver tokens
-  inside the already-Pygments-highlighted <code>&#96;&#96;&#96;rust</code> blocks: `property!`/`method!`/`stream!`/`sink!` and their
-  `ro`/`rw`/`wo`/`observe`/`batched` access modes, WireWeaver attributes, and exact_units' unit, prefix, origin,
-  alias and wrapper names. No Pygments plugin and no Python at build time (Zensical is moving its own highlighting to
-  Rust). ww_lsp owns the script, its CSS (`docs/stylesheets/ww_highlight.css`) and the token lists
-  (`docs/javascripts/ww_tokens.json`, `ww_lsp tokens --json`, the names of its semantic tokens, exact_units' from its
-  tables); this site vendors copies, and `tests/docs_highlight` fails when they differ from the ww_lsp `Cargo.lock`
-  pins. Colours reuse the theme's `--md-code-hl-*-color` variables for both palettes.
-- ✅ **DOC-12 Tapes and logring in books of their own**: the ww_tape book (in the ww_tape repository) and the logring
-  book (in the logring repository) build apart from this one; `docs/tapes.md` and `docs/logring.md` say what each is
-  and link there, and no book includes another. `book_sources.toml` gives ww_tape a `book` URL: `ww-book assemble`
-  copies only its feature tracker, whose links point into the ww_tape book, and `entries.md` may link an
-  `https://` page of such a book, so the Features page keeps its Tape items.
-- ✅ **DOC-13 The book on the `vhrd_zensical` kit**: one pin in the justfile
-  (one `kit` pin in the justfile), the footer build stamp (`vz stamp`, `overrides/partials/copyright.html`
-  includes `partials/vz-stamp.html`), the `vz-console`/`vz-rust` Pygments lexers over the `console`/`rust` fences
-  (`pymdownx.highlight.extend_pygments_lang`), `vz-code.css` beside `ww_highlight.css`, and `vhrd_zensical.code_refs`
-  for the main crates (`wire_weaver`, `wire_weaver_core`, `wire_weaver_derive`, `ww_api`, `wire_weaver_client`,
-  `wire_weaver_cli`, `wire_weaver_evolution`). `serve-docs` and `build-docs` run `vz serve`/`vz build --name
-  wire_weaver` (the root is a virtual workspace) after `book-assemble`; `build-docs-strict` adds `-- --strict`. No
-  glossary or abbreviations file: this book has neither.
-- ✅ **DOC-16 The book in level order**: the nav is four parts, Introduction, Basic, Advanced and Nomicon, each
-  holding pages of one level and opening with a landing page, then the Reference (derive and CLI references, the
-  conformance matrix, the glossary, examples, other books, links to the five feature trackers on GitHub) and
-  Articles, outside that order. The kit's `vz check` (`just book-check`, also in `just test`) reads the nav and every
-  page assembled into `docs/`, and fails a step down, a page in a part of another level, a page
-  without a level or listed twice, a bare `rust` fence (outside the Nomicon only includes of marked sections;
-  Nomicon sketches marked `title="sketch: ..."`; pages not rewritten yet waived by count in `book_checks.toml`), and a
-  file under `docs/generated/` that no page includes. `docs/glossary.toml` (`vhrd_zensical.glossary`, `glossary.md`)
-  and `docs/abbreviations.toml` (`vhrd_zensical.abbreviations`). The `book_outputs` crate checks a test's output
-  against `docs/generated/` and `just book-outputs` writes them; `minimal_shrink_wrap`'s bytes are the first.
-- ✅ **DOC-18 Coloured `ww` transcripts and file cards in the book**: a `ww` fence colours a transcript of the `ww`
-  tool (`docs_ext/ww_docs_ext/ww_lexer.py`, a Pygments lexer found through the `pygments.lexers` entry point of
-  `pyproject.toml`): the command's words by their place, API trees by keyword, name, type and bounds, and in other
-  output numbers, versions, `crate@version`, hashes and error labels. Every file a rewritten page names is a file
-  link with a card (`vhrd_zensical.code_refs`, REFS-1), and `code_refs` indexes the thermometer's crates beside the
-  framework's. `docs/levels.md` tells readers and writers; chapter 1.12 uses both.
-- ✅ **DOC-20 Units in depth chapters and `@book/` includes**: the Advanced "Units in depth" part (ww_base's pages for
-  `ww_si`, `ww_numeric`, `ww_date_time`, `ww_version`) is rewritten on compiled examples: code is a marked section,
-  bytes and outputs come from `book_*` tests of ww_base and `tests/quantities`, `tests/customary` into goldens.
-  `--8<-- "@book/path:section"` in a page copied by `ww_book` includes a file of this repository.
-- 🚧 **DOC-21 Book figures in the page's scheme**: every figure is an SVG inlined into its page in a
-  `<figure class="vz-figure">` with a caption, drawn in the classes of the kit's `vz-figures.css` (accent the brand
-  red, `docs/stylesheets/vhrd.css`), so it follows the light and dark scheme. Hand-drawn figures live in
-  `docs/figures/` (logos stay in `docs/assets/`); generated ones are drawn by `book_outputs::svg::Svg`. The kit's
-  `vz check` fails a figure shown as an image, with a colour or font, or without a label; `[figure_waivers]` in
-  `book_checks.toml` lists the hand-drawn figures not redrawn yet and only shrinks. Done: the call path and the four
-  generated figures, the figures of the sensor, instrument and API-change chapters; open: the remaining hand-drawn
-  figures.
-- 🚧 **DOC-17 Book chapters built on the examples** — each chapter runs on one example device, shows code only as
+- 🚧 **DOC-6 Docs for `ww_stdlib` crates and resource doc comments** · `v0.5.x` — Done: `#[ww_trait]` leaves a Rust trait
+  of the same name for rustdoc, with every resource and its doc comments (properties, streams, sinks and sub-traits as
+  `ww_api::api_doc` markers, see `api/traits.md`), checked with nightly `--cfg docsrs` on a crates.io-shaped copy of
+  `ww_i2c`. Missing: a docs.rs check of crates whose API uses another crate's types or traits (`ww_uart`, `ww_gpio`,
+  `ww_si` types). The macro panicked on their `version = ".."` dependencies until API-14; the check is to try one on a
+  crates.io-shaped copy.
+- 📋 **DOC-10 Units docs section** · `v0.5` — How to choose `Fixed`, `Point`, `Level`, `Quantity` or `AnyQuantity`;
+  imperial / US customary units with the ambiguity table; kinds; exactness and rounding rules; and what is out of scope
+  on purpose. It links STD-78's "Storing units" page.
+- ✅ **DOC-11 WireWeaver syntax highlighting in the docs** — `docs/javascripts/ww_highlight.js` colours WireWeaver tokens
+  inside the <code>&#96;&#96;&#96;rust</code> blocks: `property!`/`method!`/`stream!`/`sink!` and their access modes,
+  WireWeaver attributes, and exact_units' names, with no Pygments plugin and no Python at build time. ww_lsp owns the
+  script, its CSS (`docs/stylesheets/ww_highlight.css`) and the token lists (`docs/javascripts/ww_tokens.json`); this
+  site vendors copies, and `tests/docs_highlight` fails when they differ from the ww_lsp `Cargo.lock` pins. Colours
+  reuse the theme's `--md-code-hl-*-color` variables for both palettes.
+- ✅ **DOC-12 Tapes and logring in books of their own** — The ww_tape and logring books build in their own repositories;
+  `docs/tapes.md` and `docs/logring.md` say what each is and link there, and no book includes another. `ww-book
+  assemble` copies only ww_tape's feature tracker (`book_sources.toml` gives it a `book` URL), so the feature trackers
+  keep their Tape items.
+- ✅ **DOC-13 The book on the `vhrd_zensical` kit** — The book builds on the `vhrd_zensical` kit, pinned once in the
+  justfile: its build stamp, `vz-console`/`vz-rust` lexers, `vz-code.css` and `vhrd_zensical.code_refs` for the main
+  crates. `just serve-docs` and `just build-docs` run `vz serve` / `vz build --name wire_weaver` after `book-assemble`;
+  `just build-docs-strict` adds `-- --strict`. The glossary and abbreviations files are DOC-16's.
+- ✅ **DOC-16 The book in level order** — The nav has four parts, Introduction, Basic, Advanced and Nomicon, each holding
+  pages of one level and opening with a landing page; the Reference (with links to the five feature trackers on GitHub)
+  and Articles follow outside that order. `just book-check` (the kit's `vz check`, also in `just test`) fails a step
+  down, a page in the wrong part, without a level or listed twice, a bare `rust` fence outside the waivers in
+  `book_checks.toml`, and a file under `docs/generated/` that no page includes. Terms live in `docs/glossary.toml` and
+  abbreviations in `docs/abbreviations.toml`; the `book_outputs` crate checks a test's output against `docs/generated/`,
+  and `just book-outputs` writes them. Notes for writers: `docs/reference/for_writers.md`.
+- ✅ **DOC-18 Coloured `ww` transcripts and file cards in the book** — A `ww` fence colours a transcript of the `ww`
+  tool, API trees included (`docs_ext/ww_docs_ext/ww_lexer.py`, a Pygments lexer registered in `pyproject.toml`). Every
+  file a rewritten page names is a file link with a card (`vhrd_zensical.code_refs`, REFS-1), and `code_refs` indexes
+  the thermometer's crates beside the framework's. `docs/intro/reading.md` and `docs/reference/for_writers.md` explain
+  both; chapter 1.12 uses both.
+- ✅ **DOC-20 Units in depth chapters and `@book/` includes** — The Advanced "Units in depth" part (ww_base's pages for
+  `ww_si`, `ww_numeric`, `ww_date_time`, `ww_version`) runs on compiled examples, with bytes and outputs from `book_*`
+  tests of ww_base and from `tests/quantities` and `tests/customary`. In a page copied by `ww_book`, `--8<--
+  "@book/path:section"` includes a file of this repository.
+- 🚧 **DOC-21 Book figures in the page's scheme** — Every figure is an SVG inlined into its page in a `<figure
+  class="vz-figure">` with a caption, drawn in the classes of the kit's `vz-figures.css` (accent: the brand red,
+  `docs/stylesheets/vhrd.css`), so it follows the light and dark scheme. Hand-drawn figures live in `docs/figures/`
+  (logos stay in `docs/assets/`); generated ones are drawn by `book_outputs::svg::Svg`. The kit's `vz check` fails a
+  figure shown as an image, with a colour or font, or without a label. `[figure_waivers]` in `book_checks.toml` lists
+  the hand-drawn figures not redrawn yet and only shrinks. Done: the call path, the four generated figures, and the
+  figures of the sensor, instrument and API-change chapters. Open: the remaining hand-drawn figures.
+- 🚧 **DOC-17 Book chapters built on the examples** — Each chapter runs on one example device, shows code only as
   includes of marked sections of compiled sources, and shows output (a `ww` transcript, a Python run) written by a
-  golden test into `docs/generated/`. Done: Basic 1.1 to 1.4, "Your data on the wire"
-  (`docs/basic/types_on_the_wire.md`, `borrowed_and_owned.md`, `built_in_types.md`, `structs_and_enums.md`,
-  `types_that_change.md`) on the sensor packet (EX-21), with a generated `bits` layout and
-  `docs/assets/borrowed_owned.svg`, `old_new_reader.svg`; `types.md` and shrink_wrap's `derive.md` keep their
-  Advanced halves. On the thermometer: Basic 1.10 Numbers that know their unit (`docs/basic/units.md`), 1.11
-  Temperatures and timestamps (`temperatures.md`), 1.12 Properties (`properties.md`), 1.13 Watching a value
-  (`observing.md`), 1.14 Streams and sinks (`streams.md`) and 1.15 Channels (`channels.md`), with hand-drawn figures
-  in `docs/assets/`, figures and `bits` fences generated by `examples/thermometer/tests/it/book.rs`, and Python
-  scripts in `examples/thermometer_py` (`just test-thermometer-py`). Basic 1.20 to 1.26, Getting connected (`docs/basic/transports.md`, `usb.md`, `udp.md`, `websocket.md`, `rtt.md`,
-  `byte_streams.md`, `connection_loss.md`), with six hand-drawn figures, a figure and transcripts from
-  `examples/thermometer/tests/it/connected.rs`, `thermometer_connect`, `thermometer_keep_trying` and
-  `thermometer_sim --udp`; the transport pages of `docs/transport/` are the Advanced halves. Basic 1.27 to 1.29, the standard library,
-  live in ww_stdlib's `docs/` (`using.md`, `gpio_expander.md`, `uart_bridge.md`, `device_info.md`) on its EX-22 to
-  EX-24 examples.
-  Basic 1.5 to 1.9, a first device (`docs/basic/first_device.md`, `methods.md`, `board.md`, `command_line.md`,
-  `python.md`), on blinky (EX-25) with five figures, `ww` transcripts and the host program's output of the simulated
-  device, transcripts of a Nucleo G0B1RE (`docs/generated/blinky/board/`, recorded on the board, kept by
-  `just book-outputs`), and `examples/blinky_dyn_py` (`just test-blinky-py`). Basic 1.30 Changing your API
-  (`docs/basic/changing_your_api.md`) on `blinky_evolved`, with `docs/assets/versions_matrix.svg`; 1.31 Your own
-  project (`your_own_project.md`) on the thermometer's crates, with `docs/assets/project_crates.svg` and `ww api
-  scaffold`'s code; 1.32 Python in full (`python_in_full.md`) on `examples/thermometer_py`'s scripts. The Introduction, 0.1 to 0.5
-  (`docs/index.md`, `docs/intro/what_it_does.md`, `first_look.md`, `wire_format.md`, `reading.md`), with three
-  hand-drawn figures, blinky's transcripts and the generated wire-size chart; the notes for writers are
-  `docs/reference/for_writers.md`. Basic 1.16 to 1.19, an instrument
-  (`docs/basic/errors.md`, `effects.md`, `test_bench.md`, `settings.md`), on the bench supply (EX-19) and the
-  settings example (EX-15), with four hand-drawn figures, outputs from `examples/bench_supply/tests/it/book.rs`,
-  `examples/bench_supply_py` (its scripts and its pytest bench's outcomes) and `settings_reboot`; `api/errors.md`,
-  `api/metadata.md` and `advanced/settings_store.md` are the Advanced halves. Advanced 2.20 to 2.23, observing and
-  batching (`docs/advanced/observe_levels.md`, `observe_budget.md`, `observe_device.md`, `observe_arrays.md`,
-  `every_sample.md`, `observe_cells.md`, `batched_streams.md`, `batching_inside.md`, `totals.md`), and 2.26 the motor
-  controller (`docs/examples/motor_demo.md`), on the motor demo (EX-26), with `observe_tiers.svg` and `batched.svg`
-  drawn by `examples/motor_demo/tests/it/book_tiers.rs` and `book_samples.rs`; they replace `api/observing.md`,
-  `api/batching.md` and `api/totals.md`. Advanced 2.27 and 2.28, the settings store and ECC-safe flash, replace
-  `api/settings.md` and `api/ecc_flash.md`. Nomicon 3.2 to 3.8, inside shrink_wrap and code size (shrink_wrap's
-  `wire_format.md` split into internals and encodings, `code_size.md` split into the bench, where the bytes went,
-  hot paths and build settings, and what is left, each a Nomicon page; `serdes/conformance.md` kept), and 3.21,
-  Series: the bits and the cycles (`docs/nomicon/series_bits_and_cycles.md`), the encoder speedup, shared clock,
-  observe cells and SW-68 bit writer material from `articles/series.md` not already covered by
-  `wire_format_encodings.md` or shrink_wrap's `series_cost.md`. Missing: the other chapters of the outline.
+  golden test into `docs/generated/`. Missing: the other chapters of the outline. Done:
+
+    - Introduction 0.1 to 0.5 (`docs/index.md`, `docs/intro/what_it_does.md`, `first_look.md`, `wire_format.md`,
+      `reading.md`): three hand-drawn figures, blinky's transcripts and the generated wire-size chart. The notes for
+      writers are `docs/reference/for_writers.md`.
+    - Basic 1.1 to 1.4, "Your data on the wire" (`docs/basic/types_on_the_wire.md`, `borrowed_and_owned.md`,
+      `built_in_types.md`, `structs_and_enums.md`, `types_that_change.md`), on the sensor packet (EX-21): a generated
+      `bits` layout and `docs/assets/borrowed_owned.svg`, `old_new_reader.svg`. `types.md` and shrink_wrap's `derive.md`
+      keep their Advanced halves.
+    - Basic 1.5 to 1.9, a first device (`docs/basic/first_device.md`, `methods.md`, `board.md`, `command_line.md`,
+      `python.md`), on blinky (EX-25): five figures, `ww` transcripts and the host program's output of the simulated
+      device, transcripts of a Nucleo G0B1RE (`docs/generated/blinky/board/`, recorded on the board, kept by `just
+      book-outputs`), and `examples/blinky_dyn_py` (`just test-blinky-py`).
+    - Basic 1.10 to 1.15, on the thermometer: 1.10 Numbers that know their unit (`docs/basic/units.md`), 1.11
+      Temperatures and timestamps (`temperatures.md`), 1.12 Properties (`properties.md`), 1.13 Watching a value
+      (`observing.md`), 1.14 Streams and sinks (`streams.md`) and 1.15 Channels (`channels.md`). Hand-drawn figures are
+      in `docs/assets/`; figures and `bits` fences are generated by `examples/thermometer/tests/it/book.rs`; Python
+      scripts are in `examples/thermometer_py` (`just test-thermometer-py`).
+    - Basic 1.16 to 1.19, an instrument (`docs/basic/errors.md`, `effects.md`, `test_bench.md`, `settings.md`), on the
+      bench supply (EX-19) and the settings example (EX-15): four hand-drawn figures and outputs from
+      `examples/bench_supply/tests/it/book.rs`, `examples/bench_supply_py` (its scripts and its pytest bench's outcomes)
+      and `settings_reboot`. `api/errors.md`, `api/metadata.md` and `advanced/settings_store.md` are the Advanced
+      halves.
+    - Basic 1.20 to 1.26, Getting connected (`docs/basic/transports.md`, `usb.md`, `udp.md`, `websocket.md`, `rtt.md`,
+      `byte_streams.md`, `connection_loss.md`): six hand-drawn figures, and a figure and transcripts from
+      `examples/thermometer/tests/it/connected.rs`, `thermometer_connect`, `thermometer_keep_trying` and
+      `thermometer_sim --udp`. The transport pages of `docs/transport/` are the Advanced halves.
+    - Basic 1.27 to 1.29, the standard library, live in ww_stdlib's `docs/` (`using.md`, `gpio_expander.md`,
+      `uart_bridge.md`, `device_info.md`) on its EX-22 to EX-24 examples.
+    - Basic 1.30 Changing your API (`docs/basic/changing_your_api.md`) on `blinky_evolved`, with
+      `docs/assets/versions_matrix.svg`; 1.31 Your own project (`your_own_project.md`) on the thermometer's crates, with
+      `docs/assets/project_crates.svg` and `ww api scaffold`'s code; 1.32 Python in full (`python_in_full.md`) on
+      `examples/thermometer_py`'s scripts.
+    - Advanced 2.20 to 2.23, observing and batching (`docs/advanced/observe_levels.md`, `observe_budget.md`,
+      `observe_device.md`, `observe_arrays.md`, `every_sample.md`, `observe_cells.md`, `batched_streams.md`,
+      `batching_inside.md`, `totals.md`), and 2.26, the motor controller (`docs/examples/motor_demo.md`), on the motor
+      demo (EX-26), with `observe_tiers.svg` and `batched.svg` drawn by `examples/motor_demo/tests/it/book_tiers.rs` and
+      `book_samples.rs`. They replace `api/observing.md`, `api/batching.md` and `api/totals.md`.
+    - Advanced 2.27 and 2.28, the settings store and ECC-safe flash, replace `api/settings.md` and `api/ecc_flash.md`.
+    - Nomicon 3.2 to 3.8, inside shrink_wrap and code size: shrink_wrap's `wire_format.md` is split into internals and
+      encodings, and `code_size.md` into the bench, where the bytes went, hot paths and build settings, and what is
+      left, each a Nomicon page; `serdes/conformance.md` is kept.
+    - Nomicon 3.21, Series: the bits and the cycles (`docs/nomicon/series_bits_and_cycles.md`): the encoder speedup,
+      shared clock, observe cells and SW-68 bit writer material from `articles/series.md` not already covered by
+      `wire_format_encodings.md` or shrink_wrap's `series_cost.md`.
 
 ## Testing, CI and performance (`TEST`)
 

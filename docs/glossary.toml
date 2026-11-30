@@ -300,6 +300,10 @@ name = "identity name"
 forms = ["identity names"]
 short = "The name a renamed resource had on the oldest wire line of its `#[moved_from]` chain, kept in the API model so recorded tracks keep their ids."
 chapter = "../evolution/rules_api/"
+name = "hub capture"
+forms = ["hub captures"]
+short = "A recording of a device's link traffic that the hub makes while programs ask it to."
+chapter = "../advanced/hub_captures/"
 
 [[term]]
 name = "introspection"
@@ -646,6 +650,12 @@ short = "Ready-made API traits and types for common device features (pins, buses
 chapter = "../std_library/using/"
 
 [[term]]
+name = "steer point"
+forms = ["steer points"]
+short = "A message from a host that steers a device's clock: the time and rate the host's fit gives the device, and which host sends it."
+chapter = "../std_library/ww_timebase/"
+
+[[term]]
 name = "step"
 forms = ["steps"]
 short = "The value of one count of a `Fixed` number's storage integer, such as 1 Hz or 0.01 K: the device's resolution."
@@ -806,12 +816,6 @@ short = "What a client says about itself in link setup: program, kind, pid, user
 chapter = "../advanced/hub_captures/"
 
 [[term]]
-name = "capture"
-forms = ["captures"]
-short = "A recording of a device's link traffic that the hub makes while programs ask it to."
-chapter = "../advanced/hub_captures/"
-
-[[term]]
 name = "trait level"
 forms = ["trait levels"]
 short = "The root trait of an API, or one trait nested in it with `ww_impl!`: what one observe request names and one update carries."
@@ -886,3 +890,9 @@ name = "event"
 forms = ["events"]
 short = "A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties."
 chapter = "../nomicon/wire_event/"
+
+[[term]]
+name = "event loop"
+forms = ["event loops"]
+short = "The loop in a host's client that owns the transport, sends requests and routes replies and events."
+chapter = "../basic/transports/"

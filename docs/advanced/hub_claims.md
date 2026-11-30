@@ -4,43 +4,45 @@ level: advanced
 
 # Claims
 
-Several programs share a device through the [[hub]]. Sometimes one of them needs a part of it to itself for a while:
-a test sequence that reconfigures a CAN bus, or a firmware update. It takes a [[claim]] on that resource through the
-hub, and until it lets go, the hub answers the other programs' calls there itself, without reaching the device. This
-chapter claims a bus of the shared bench, shows what the claim refuses and what it leaves open, and then claims or
-lends the whole device. It builds on [Sharing a device](hub_sharing.md).
+Several programs share a device through the [[hub]]. Sometimes one of them needs part of it to itself for a while. A
+test sequence that reconfigures a CAN bus needs that, and so does a firmware update. That program then takes a
+[[claim]] on the [[resource]] through the hub. Until it lets go, the hub answers the other programs' calls there itself,
+without reaching the device.
+
+This chapter claims a bus of the shared bench and shows what the claim refuses and what it
+leaves open. It then claims or lends the whole device. It builds on [Sharing a device](hub_sharing.md).
 
 ## What may be claimed
 
-The device's API says which resources may be claimed, in which mode, and what they share. The shared bench marks its
-`bus[]` array:
+The device's API says which [[resources|resource]] may be claimed, in which mode, and what they share. The shared bench
+marks its `bus[]` [[array]]:
 
 ```rust
 --8<-- "examples/shared_bench_api/src/lib.rs:root"
 ```
 
 `#[claim]` makes each bus a resource one program may hold exclusively. `#[shares]` names the pins and peripherals
-each bus uses, so a claim on another resource that drives the same pins overlaps it. `#[label]` names each bus to a
-person, and the hub shows the label with the claim. [Metadata](../api/claims.md)
+each bus uses, so a [[claim]] on another resource that drives the same pins overlaps it. `#[label]` names each bus to
+a person, and the [[hub]] shows the [[label]] with the claim. [Metadata](../api/claims.md)
 is the reference of the three attributes. The root of a device may always be claimed, exclusively.
 
 ## Taking a claim
 
-A claim names its resource by a path: the resource ids from the root of the API down to it, array indices included,
-as in a request. `bus` is item 1 of the bench's root trait, so `bus[0]` is the path 1, 0:
+A [[claim]] names its [[resource]] by a path, as a [[request]] does. The path is the resource ids from the root of the
+API down to it, [[array]] indices included. `bus` is item 1 of the bench's root trait, so `bus[0]` is the path 1, 0:
 
 ```rust
 --8<-- "examples/shared_bench/src/lib.rs:bus_path"
 ```
 
-The sweep in [`examples/shared_bench/examples/sweep.rs`] claims bus 0 through its hub client, for at most 600 s:
+The sweep in [`examples/shared_bench/examples/sweep.rs`] claims bus 0 through its [[hub]] [[client]], for at most 600 s:
 
 ```rust
 --8<-- "examples/shared_bench/examples/sweep.rs:claim"
 ```
 
-A claim belongs to the client instance that took it: the instance id of its
-[client meta](hub_captures.md#who-connects-client-meta). Every connection of that instance may use the resource,
+A claim belongs to the client instance that took it: the instance id of its [[client meta]]
+([Who connects](hub_captures.md#who-connects-client-meta)). Every [[connection]] of that instance may use the resource,
 to the hub's API and to devices alike. That is why the sweep gives its hub client and its device client clones of one
 `ClientMeta`, as [its `main`](hub_reaching.md#by-key) shows. Its own calls on bus 0 then go through:
 
@@ -58,13 +60,13 @@ When it is done, the sweep lets go:
 --8<-- "docs/generated/shared_bench/sweep.txt"
 ```
 
-A claim also goes when its instance's last connection to the hub closes, so a crash or `kill -9` frees it, and when
-its time to live runs out. One instance may nest and overlap its own claims.
+A claim also goes when its time to live runs out, and when its instance's last connection to the hub closes. So a
+crash or `kill -9` frees it too. One instance may nest and overlap its own claims.
 
 ## What a claim refuses
 
-For every program but the holder, the hub refuses requests at or under the claimed path. What it refuses depends on
-the mode the API gave the resource:
+For every program but the holder, the [[hub]] refuses [[requests|request]] at or under the claimed path. What it
+refuses depends on the mode the API gave the [[resource]]:
 
 | Mode | Calls, property and sink writes | Reads, streams, observing |
 |---|---|---|
@@ -72,8 +74,8 @@ the mode the API gave the resource:
 | `shared` | refused for programs holding no claim on it; several programs claim it together | open |
 | `observe` | refused | refused |
 
-A call of a method marked `#[effect(read)]` counts as a read. That is why the bench's `sent` stays open while the
-sweep holds the bus. The refusal is the protocol's common error `InUse`, naming the holder, whatever the item's own
+A call of a [[method]] marked `#[effect(read)]` counts as a read. That is why the bench's `sent` stays open while the
+sweep holds the bus. The refusal is the protocol's [[common error]] `InUse`, naming the holder, whatever the item's own
 error type. Another program's send on bus 0 gets it as `CallError::Common`, here in the test
 [`examples/shared_bench/tests/it/main.rs`]:
 
@@ -81,17 +83,18 @@ error type. Another program's send on bus 0 gets it as `CallError::Common`, here
 --8<-- "examples/shared_bench/tests/it/main.rs:in_use"
 ```
 
-Python gets a `RemoteError` whose `.common` holds the same error, as [Python and notebooks](hub_python.md#a-refused-call)
-shows. The hub needs nothing of the device's API crate for any of this: it reads the device's API from its
-introspection data once and keeps it.
+Python gets the same error in the `.common` of a `RemoteError`
+([Python and notebooks](hub_python.md#a-refused-call)). The hub needs nothing of the device's [[API crate]] for any of
+this. It reads the device's API from its [[introspection]] data once and keeps it.
 
 Requests addressed by trait are placed with the device's API. A request that acts on several items at once is
-refused when a claim is at, above or under its path. A request the hub can't read, from a newer program, is refused
-anywhere on the device while other programs hold claims on it, and passes as it is when nobody does.
+refused when a claim is at, above or under its path. A newer program may send a request the hub can't read.
+Such a request is refused anywhere on the device while other programs hold [[claims|claim]] on it. When nobody does,
+it passes as it is.
 
 ## When a claim is refused
 
-`claim(key, path, purpose, ttl_s)` returns the claim's id, or a `ClaimError` naming what is in the way:
+`claim(key, path, purpose, ttl_s)` returns the [[claim]]'s id, or a `ClaimError` naming what is in the way:
 
 | `ClaimError` | Why |
 |---|---|
@@ -102,39 +105,41 @@ anywhere on the device while other programs hold claims on it, and passes as it 
 | `InUse` | another program holds this resource |
 | `Overlap` | another program holds a resource above or below it, or one that shares a pin or peripheral with it |
 
-`claims(key)` lists every claim on a device: path, mode, the resource's label, purpose, holder, since when and until
-when. `registry().events()` says `Claimed` and `Released`.
+`claims(key)` lists every claim on a device: path, mode, the [[resource]]'s [[label]], purpose, holder, since when and
+until when. `registry().events()` says `Claimed` and `Released`.
 
 ## Hub claims and device claims
 
-A device can have claims of its own, between functions inside the firmware: a UART and a pin test that both want the
-same pin. The two layers don't know each other:
+A [[claim]] in the hub is one program's hold on a part of the device. A device can also have claims of its own, between
+functions inside the firmware. A UART and a pin test may both want the same pin, for example. The two layers don't know
+each other:
 
-- The hub layer is between programs: which program may command this part of the device. It comes first, and another
+- The [[hub]] layer is between programs: which program may command this part of the device. It comes first, and another
   program's claim is answered by the hub, naming the program.
-- The device layer is between functions: what the firmware may do with its pins and peripherals right now. A request
+- The device layer is between functions: what the firmware may do with its pins and peripherals right now. A [[request]]
   that passed the hub reaches the device, whose own checks may refuse it, naming the function.
 - A hub claim makes no claim on the device, and a device claim doesn't show in the hub's `claims`. A program connected
   directly, without a hub, holds the whole device, so only the device layer applies.
 
 ## The whole device
 
-A firmware update or a settings write needs the whole device to itself. That is a claim on the device's root, an
+A firmware update or a settings write needs the whole device to itself. That is a [[claim]] on the device's root, an
 empty path. Every other program's calls and writes anywhere on the device are refused with `InUse`. Their reads,
-streams and observing go on, and the hub pauses its [clock steering](hub_clock_sync.md) of the device while the claim
-lasts.
+[[streams|stream]] and [[observing|observe]] go on, and the [[hub]] pauses its [clock steering](hub_clock_sync.md) of
+the device while the claim lasts.
 
 `wire_weaver_client::hub::Exclusive::take(key, meta, purpose)` takes such a claim when a hub runs and holds the device.
 Otherwise the program holds the device directly, which is exclusive by itself, and gets `None`. `meta` must be the
-`ClientMeta` the device connection was made with, so that this connection's calls go through. `ww dfu` takes the whole
-device this way, and keeps the claim across the device's reset into a trial image, since the claim is by device key.
+`ClientMeta` the device connection was made with, so that this [[connection]]'s calls go through. `ww dfu` takes the
+whole device this way, and keeps the claim across the device's reset into a trial image, since the claim is by
+[[device key]].
 
 ## Lending to another program
 
 probe-rs, dfu-util or a serial terminal can't go through the hub: they open the device themselves and fail while the
-hub holds it. `ww hub lend DEVICE -- CMD` asks the hub to let go of the device for one command:
+[[hub]] holds it. `ww hub lend DEVICE -- CMD` asks the hub to let go of the device for one command:
 
-1. The hub takes a claim on the root marked lent, refused like any claim when another program holds one on the
+1. The hub takes a [[claim]] on the root marked lent, refused like any claim when another program holds one on the
    device. Then it closes the device and ends every tunnel to it with the reason "lent".
 2. While the device is lent, the hub doesn't open it. A new tunnel to it gets the preamble status "lent", and claims
    of others are refused naming the lend.
@@ -155,12 +160,12 @@ The hub closed the device 7 ms after the ask and had it open again 3 ms after th
 
 ## Limits
 
-- A claim names its resource by ids, not by name: `bus_path` above writes the path by hand. A path by item names is
-  still to come.
-- In Python, a claim taken through `hub()` doesn't cover the same script's device connection, as
+- A [[claim]] names its [[resource]] by ids, not by name: `bus_path` above writes the path by hand. A path by item names
+  is still to come.
+- In Python, a claim taken through `hub()` doesn't cover the same script's device [[connection]], as
   [Python and notebooks](hub_python.md#limits) explains.
 
 ## Where to go next
 
-- [Clock sync in the hub](hub_clock_sync.md): the steering a whole-device claim pauses.
-- [Captures and who holds a device](hub_captures.md): the client meta a claim belongs to.
+- [Clock sync in the hub](hub_clock_sync.md): the steering a whole-device [[claim]] pauses.
+- [Captures and who holds a device](hub_captures.md): the [[client meta]] a claim belongs to.

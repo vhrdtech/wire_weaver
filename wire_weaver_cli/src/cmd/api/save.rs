@@ -43,17 +43,6 @@ pub(crate) fn save(
         for warning in &saved.warnings {
             println!("{} {warning}", style("warning:").yellow());
         }
-        if saved.status == SaveStatus::DesignLine {
-            let wire = saved
-                .bundle
-                .wire
-                .map_or("w0".to_string(), |w| w.to_string());
-            println!(
-                "{root}not saved: {wire} is the design line, which keeps no snapshots (docs/evolution/versions.md#w0-the-design-line); \
-                 the first is saved once the API moves to w1.0 at its first release"
-            );
-            continue;
-        }
         if saved.status == SaveStatus::Removed {
             // a root the `roots` table no longer lists (EVO-39)
             println!(
@@ -73,6 +62,13 @@ pub(crate) fn save(
             saved.path.display(),
             crate::api_tree::summary(&saved.bundle)
         );
+        // w0, the design line (EVO-41): a preliminary snapshot, refreshed in place until the first release
+        if let Some(wire) = saved.bundle.wire.filter(|w| w.is_design_line()) {
+            println!(
+                "{root}{wire} is the design line: this snapshot is preliminary, and saving again replaces it without a \
+                 bump until the API moves to w1.0 (docs/evolution/versions.md#w0-the-design-line)"
+            );
+        }
         // what other snapshots and devices still name by its old signature (EVO-68)
         for kept in &saved.superseded {
             println!(

@@ -11,6 +11,8 @@
 
 ### ⚠️ Breaking
 
+- `ww api check` on w0 fails when the source differs from its version's saved snapshot; `ww api save` fixes it (EVO-41).
+- `ww api save` on w0 saves a preliminary snapshot, replaced in place without a bump until w1.0 (EVO-41).
 - `ww monitor`, `ww stats`, `ww capture` and `ww explain FILE` are removed, with `cmd::tap` and the `test-support` feature (TOOL-14).
 - `CommandDef::own_tap`, `Run::tap` and `Run::stop` are removed; a command that wants a stop signal installs its own `util::StopSignal`.
 - `ww capture` creates `FILE` under its name, with no `FILE.partial` or `FILE.lock`; a crash leaves it unclosed (FS-1).

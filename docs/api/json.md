@@ -4,9 +4,9 @@ level: advanced
 
 # JSON and TOML for any API
 
-A program that reads a device it doesn't know, such as [the one in the previous chapter](dynamic_client.md), needs the values in a form other tools take. `ww_json` turns the values of any API into JSON and back, and describes both with a JSON Schema. The same walk reads and writes [TOML](#toml), for settings files.
+A program that reads a device it doesn't know needs the values in a form other tools take. [The previous page](dynamic_client.md) built such a program. `ww_json` turns the values of any API into JSON and back, and describes both with a JSON Schema. The same walk reads and writes [TOML](#toml), for settings files.
 
-It works from the API model, which comes from [[introspection]] data or an [[API crate]], so nothing is written per command. An MCP [[server]], a web [[client]] or a script gets arguments as a JSON object, results as JSON, and a schema per [[method]], [[property]] and [[stream]] item.
+It works from the API model, which comes from [[introspection]] data or an [[API crate]], so nothing is written per command. An MCP [[server]], a web [[client]] or a script gets arguments as a JSON object and results as JSON. It also gets a schema per [[method]], [[property]] and [[stream]] item.
 
 The example program reads channel 1's rating of the bench supply, a `Limits` struct, and writes it in each form:
 
@@ -34,7 +34,7 @@ The JSON Schema of a type is a complete document, which a tool can use to valida
 
 ## The model in a program
 
-A host program that talks to a device has the device's [[introspection]] data. A program that only reads and writes values of its own types (settings files, an MCP [[server]] of its commands) takes the model from the [[API crate]]: `bundle` in a `ww_codegen!` call there emits the whole model as a byte const (API-73).
+A host program that talks to a device has the device's [[introspection]] data. A program may only read and write values of its own types, such as settings files or an MCP [[server]] of its commands. It takes the model from the [[API crate]]: `bundle` in a `ww_codegen!` call there emits the whole model as a byte const (API-73).
 
 ```rust
 // in the API crate, next to the root: emits `SETTINGS_BUNDLE`
@@ -48,7 +48,7 @@ ww_self::generics::prepare(&mut bundle)?;
 let codec = ww_json::Codec::new(&bundle).root("settings");
 ```
 
-Unlike a device's `WW_SELF_BYTES`, nothing is left out: dependency types (`ww_si`'s quantities, a [[standard library]] trait) are in the bytes, so no snapshot is looked up. The API crate stays free of the runtime: the call needs no server, [[client]] or `for <struct>`. With `"with_docs"` the bytes are those of the bundle `wire_weaver_core::load` gives from source, so tests and the installed program use the same model.
+Unlike a device's `WW_SELF_BYTES`, nothing is left out. Dependency types, such as `ww_si`'s quantities or a [[standard library]] trait, are in the bytes, so no [[snapshot]] is looked up. The API crate stays free of the runtime: the call needs no server, [[client]] or `for <struct>`. With `"with_docs"` the bytes are those of the bundle `wire_weaver_core::load` gives from source, so tests and the installed program use the same model.
 
 ## The forms
 
@@ -86,7 +86,7 @@ The same goes for `i128`, `u128` and a `Fixed` of `u64` (a timestamp in µs). Fl
 
 ### Quantities
 
-A quantity is written as text in the field's own unit and scale, exactly: `"5 ms"` for a `Fixed<Second, Milli, u16>`, `"4 KiB"`, `"3300 mV"`. A scale without a symbol is its factor, `"2048·33/40960 V"`. A `Point` is shown in its origin, `"25 °C"`, `"90.25 °"`.
+A quantity is written as text in the field's own unit and scale, exactly: `"5 ms"` for a `Fixed<Second, Milli, u16>`, `"4 KiB"`, `"3300 mV"`. A scale without a symbol is its factor, `"2048·33/40960 V"`. A `Point` is shown in its [[origin]], `"25 °C"`, `"90.25 °"`.
 
 Input takes the same text, or the text in any unit that converts exactly:
 
@@ -99,13 +99,13 @@ Input takes the same text, or the text in any unit that converts exactly:
 "6 s"         → error: 6 s can't be written into Fixed<Second, Milli, u16, Range<1, 5000>>: 6000 is out of 1..=5000
 ```
 
-A plain number is the stored number of a `Fixed`, `Index` or `Seq` (`5` into `Fixed<Second, Milli, u16>` is 5 ms), as Python accepts it; of a `ww_si::Quantity<U>` it is the number in the unit itself. A `Point` takes no plain number (raw or shown?), an `AnyQuantity` has no unit to read one in.
+A plain number is the stored number of a `Fixed`, `Index` or `Seq`, as Python accepts it: `5` into `Fixed<Second, Milli, u16>` is 5 ms. For a `ww_si::Quantity<U>`, it is the number in the unit itself. A `Point` takes no plain number, since it could be the raw or the shown one. An `AnyQuantity` has no unit to read one in.
 
-A `ww_si::Quantity<U>` stores any number type: text is read as an `i32` or `f32`, so a value read back is the same quantity, possibly with another number type than the device sent.
+A `ww_si::Quantity<U>` stores any number type, and the codec reads text as an `i32` or `f32`. A value read back is the same quantity, possibly with another number type than the device sent.
 
 ### Arguments
 
-A [[method]]'s or [[stream]] function's arguments are one object by name, in the order of the definition (a `#[flatten]` argument's fields in its place). An argument with a default (`#[default]`, a trailing `Option`, `Vec` or `String`) may be left out:
+A [[method]]'s or [[stream]] function's arguments are one object by name, in the order of the definition. A `#[flatten]` argument's fields stand in its place. An argument with a default (`#[default]`, a trailing `Option`, `Vec` or `String`) may be left out:
 
 ```json
 {"delay": "2 s"}     → {"delay": "2000000 µs"}   (wait)
@@ -125,7 +125,7 @@ value: 256 is out of range for u8
 
 ## Structural form
 
-`Codec::raw()` writes the structs quantities are on the wire (`{"value": 5000}`, `{"prefix": "Milli", "value": {"U32": 3300}}`) and byte lists as lists. It is what the [[conformance corpus]] is written in, so every consumer reads the same values ([conformance](../serdes/conformance.md)).
+`Codec::raw()` writes quantities as the structs they are on the wire (`{"value": 5000}`, `{"prefix": "Milli", "value": {"U32": 3300}}`) and byte lists as lists. It is what the [[conformance corpus]] is written in, so every consumer reads the same values ([conformance](../serdes/conformance.md)).
 
 ## TOML
 
@@ -153,9 +153,14 @@ let level: DocumentMut = text.parse()?;
 let settings = codec.decode_onto(&base, &level, ty)?;       // each level onto the one before
 ```
 
-`decode_onto(base, table, ty)` sets only the keys the table holds and keeps every other field of `base`. A key naming a nested struct (or a `Some` option of one) goes onto that field key by key; any other key replaces the field. A caller's built-in level is the type's `Default` encoded to a value, and each level's table goes onto the result of the one before, so field defaults need not enter the API model. `to_toml` gives the full table.
+`decode_onto(base, table, ty)` sets only the keys the table holds and keeps every other field of `base`. A key naming a nested struct, or a `Some` option of one, goes onto that field key by key; any other key replaces the field. A caller's built-in level is the type's `Default` encoded to a value. Each level's table goes onto the result of the one before, so field defaults need not enter the API model. `to_toml` gives the full table.
 
-`write_onto(&mut level, &base, &settings, ty)` is the inverse, for write-back: it edits the parsed document so that `decode_onto` of it gives `settings`. A key whose value already decodes to the wanted one stays as typed (`"0.4 s"` stays, although the encoder writes `"400 ms"`), a changed key gets its new value with the old one's comment, and a field equal to `base` that the level doesn't name is not added. Untouched lines and comments stay:
+`write_onto(&mut level, &base, &settings, ty)` is the inverse, for write-back: it edits the parsed document so that `decode_onto` of it gives `settings`.
+
+- A key whose value already decodes to the wanted one stays as typed: `"0.4 s"` stays, although the encoder writes `"400 ms"`.
+- A changed key gets its new value with the old one's comment.
+- A field equal to `base` that the level doesn't name is not added.
+- Untouched lines and comments stay:
 
 ```toml
 # the streamer's level
@@ -173,8 +178,8 @@ strict = true
 
 | Marker | Means |
 |---|---|
-| `{ unset_to_none = true }` | an `Option` field is `None` over any base value, where a left-out key would keep it (Q22) |
-| `{ use_parent = true }` | the field keeps the base's value outright, the same as leaving the key out (Q23) |
+| `{ unset_to_none = true }` | an `Option` field is `None` over any base value, where a left-out key would keep it |
+| `{ use_parent = true }` | the field keeps the base's value outright, the same as leaving the key out |
 
 ```toml
 [audio.limits]
@@ -182,11 +187,15 @@ max_clip_length = { unset_to_none = true }   # the channel clears the streamer's
 window = { use_parent = true }               # explicit: this level keeps the channel's value
 ```
 
-`write_onto` writes `{ unset_to_none = true }` when it must: `None` set over a base that has a value, where TOML's own way of saying so, leaving the key out, would read back as the base's value instead. It never writes `{ use_parent = true }` itself, since a field equal to the base is left out as usual, but keeps an existing line of either marker alone when the value it stands for still matches, same as any other untouched key.
+`write_onto` writes `{ unset_to_none = true }` when it must: for `None` set over a base that has a value. TOML's own way of saying so, leaving the key out, would read back as the base's value instead. `write_onto` never writes `{ use_parent = true }` itself, since it leaves out a field equal to the base. It keeps an existing line of either marker as long as the value it stands for still matches, like any other untouched key.
 
-No struct field may be named `unset_to_none` or `use_parent`: a one-key table of either name is read as the marker, never as a struct's own value, so the two names stay unambiguous.
+No struct field may be named `unset_to_none` or `use_parent`. A one-key table of either name is always read as the marker, never as a struct's own value, so the two names stay unambiguous.
 
-Errors are the JSON form's, with the path from the root: an unknown key is `UnknownField` with the names valid there (so a caller can offer the nearest), a value of another kind `WrongType`, a value that doesn't parse in its unit `Quantity`:
+Errors are the JSON form's, with the path from the root:
+
+- An unknown key is `UnknownField`, with the names valid there, so a caller can offer the nearest.
+- A value of another kind is `WrongType`.
+- A value that doesn't parse in its unit is `Quantity`.
 
 ```text
 streamer.audio: no field `span`, expected one of: window, rate, duty, gain, mode, limits
@@ -195,9 +204,14 @@ streamer.audio.window: `3 V`: expected a quantity in Second (s), e.g. `1 s` or w
 
 ## JSON Schema
 
-`ww_json::schema` writes a JSON Schema (draft 2020-12) of the same forms: `item_schemas(item, bundle)` for one API item (the arguments of a [[method]] as an object, its result, the value of a [[property]], the item of a [[stream]]), `type_schema` and `args_schema` for any type or argument list. Each schema is a complete document with the `$defs` it refers to; doc comments are `description`s. A test validates every value the codec writes for the [[conformance corpus]] against the schema of its type.
+`ww_json::schema` writes a JSON Schema (draft 2020-12) of the same forms:
 
-A struct is an object with `properties` in the order of the definition, `required` listing the fields without a default that are not `Option`, and `additionalProperties: false`. An enum is a `oneOf`: `{"const": "Unit"}` or `{"Variant": fields}`. A quantity is a string that names its unit and bounds:
+- `item_schemas(item, bundle)` for one API item: the arguments of a [[method]] as an object, its result, the value of a [[property]], the item of a [[stream]];
+- `type_schema` and `args_schema` for any type or argument list.
+
+Each schema is a complete document with the `$defs` it refers to, and doc comments become `description`s. A test validates every value the codec writes for the [[conformance corpus]] against the schema of its type.
+
+A struct is an object with `properties` in the order of the definition and `additionalProperties: false`. Its `required` lists the fields without a default that are not `Option`. An enum is a `oneOf`: `{"const": "Unit"}` or `{"Variant": fields}`. A quantity is a string that names its unit and [[bounds]]:
 
 ```json
 {
@@ -211,7 +225,7 @@ A struct is an object with `properties` in the order of the definition, `require
 }
 ```
 
-An integer that a JSON number does not hold exactly is a number up to ±2⁵³ or a decimal string, with its range in `description` and `x-range`:
+An integer that a JSON number does not hold exactly is a number up to ±2⁵³ or a decimal string. Its range is in `description` and `x-range`:
 
 ```json
 {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740992}, {"type": "string", "pattern": "^-?[0-9]+$"}],
@@ -219,4 +233,13 @@ An integer that a JSON number does not hold exactly is a number up to ±2⁵³ o
  "x-range": ["0", "18446744073709551615"]}
 ```
 
-Bytes are a hex string or a list of numbers, a string is `maxLength`-limited for `MaxLen`, a list has `minItems` and `maxItems` for an [[array]], a tuple is `prefixItems`. A recursive type is one `$defs` entry referring to itself. The schema is never looser than the codec: it names the forms the codec writes, and leaves out a whole float for an integer or a plain number for a quantity, which the codec also takes.
+- Bytes are a hex string or a list of numbers.
+- A string has a `maxLength` for `MaxLen`.
+- A fixed-size list has `minItems` and `maxItems`, and a tuple is `prefixItems`.
+- A recursive type is one `$defs` entry referring to itself.
+
+The schema is never looser than the codec: it names the forms the codec writes. It leaves out two forms the codec also takes, a whole float for an integer and a plain number for a quantity.
+
+## Where to go next
+
+[Streams in depth](streams.md), the next page, starts the chapter on streams and observing.

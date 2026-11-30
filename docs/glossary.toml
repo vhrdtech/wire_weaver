@@ -154,6 +154,12 @@ short = "A small adapter between the PC and a microcontroller's debug pins, whic
 chapter = "../basic/pico2/"
 
 [[term]]
+name = "deferred method"
+forms = ["deferred methods"]
+short = "A method whose handler returns at once and sends its answer later, so a long action doesn't block the rest of the API."
+chapter = "../api/methods/"
+
+[[term]]
 name = "device contract"
 short = "The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication."
 chapter = "../std_library/device_info/"
@@ -366,6 +372,12 @@ name = "mount view"
 forms = ["mount views"]
 short = "A client's handle on the API mounted at a slot: a commander whose paths are in the mounted API, with that API's own facts."
 chapter = "../advanced/mount_clients/"
+
+[[term]]
+name = "multi request"
+forms = ["multi requests"]
+short = "One request that reads, writes or calls several resources of one level, or one resource across an array, with each index answered on its own."
+chapter = "../api/multi_requests/"
 
 [[term]]
 name = "observe"

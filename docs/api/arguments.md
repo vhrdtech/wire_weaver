@@ -5,7 +5,7 @@ level: advanced
 # Arguments that evolve
 
 An instrument's API grows. A later firmware wants a [[method]] to take one more argument, while the scripts on the bench
-still call it the old way. This chapter shows which changes to a method's arguments keep old and new programs talking
+still call it the old way. This page shows which changes to a method's arguments keep old and new programs talking
 to each other. It also shows how a growing list of arguments becomes one struct without changing a byte.
 
 The example is the [bench supply](../basic/errors.md#the-bench-supply), whose channel trait also has the two methods of
@@ -27,7 +27,7 @@ missing field with its default.
 ## Adding an argument with a default
 
 `reset` turns a channel's output off. A later version of the API adds `clear_limits`, which also sets both limits back
-to 0. `#[default = false]` says what the device assumes when a caller leaves the argument out:
+to 0. The attribute `#[default = false]` says what the device assumes when a caller leaves the argument out:
 
 ```rust
 --8<-- "examples/bench_supply_api/src/lib.rs:reset"
@@ -120,8 +120,8 @@ parameter more. The [[API crate]]'s Rust API breaks, so its breaking version pos
 a change as `breaking (Rust only, the wire is compatible)`. The [[wire version]] gets a new revision at most, so
 devices and hosts of both versions keep talking.
 
-The [evolution rules for arguments](../evolution/rules_api.md#arguments) list every change and what it breaks, including
-the changes that do break the wire, such as an argument added without a default.
+The [evolution rules for arguments](../evolution/rules_api.md#arguments) list every change and what it breaks. They
+include the changes that do break the wire, such as an argument added without a default.
 
 ## Where to go next
 

@@ -37,8 +37,8 @@ named after the root trait with `Consts` at the end. Your server struct implemen
 Each item takes one of two forms:
 
 - `const`, the default, is a Rust constant. Use it for a value known when you compile the firmware.
-- `fn` is a [[method]] that returns the value. Use it for a value [[fixed]] when the device starts, such as a serial number
-  in one-time programmable memory, a chip identifier register or a build identifier in flash.
+- `fn` is a [[method]] that returns the value. Use it for a value that the device learns when it starts. Examples are
+  a serial number in one-time programmable memory, a chip identifier register and a build identifier in flash.
 
 The `const_model` argument of `ww_codegen!` picks the form per item:
 
@@ -51,7 +51,7 @@ expression that matches the whole name of the item as its trait writes it, so `R
 The rule `_=fn` changes the default for every other item.
 
 The names in the generated trait carry the chain of trait items that leads to them, as
-[handler names](methods.md#handler-names) do. `RATING` of the trait mounted at `channel` becomes `CHANNEL_RATING`
+[handler names](methods.md#handler-names) do. `RATING` of the trait nested at `channel` becomes `CHANNEL_RATING`
 as a constant and `channel_rating` as a method. A method for an item in an [[array]] of traits also gets the array
 indices. The server of a test reads the gain of each channel this way:
 
@@ -105,5 +105,6 @@ A new connection reads the value again, because a device may have restarted with
 
 ## Where to go next
 
-- [Keyed arrays](keyed_arrays.md) addresses the entries of a list by a key instead of a position.
+- [Properties in depth](properties.md), the next page, covers values that a client reads, writes and observes.
+- [Keyed arrays](keyed_arrays.md) addresses the entries of a list by a [[key]] instead of a position.
 - [Rules for APIs](../evolution/rules.md) covers what adding or changing a [[resource]] means for old programs.

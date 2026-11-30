@@ -2,5 +2,5 @@
 
 > Practical examples for various boards.
 
-Note that this folder is excluded from the parent Cargo workspace.
-Also, it is not itself a workspace to allow building for different targets without.
+This folder is not part of the parent Cargo workspace, and it is no workspace itself: each board builds for its own
+target.

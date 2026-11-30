@@ -4,9 +4,9 @@
 
 Full documentation: `docs/python.md` (Dev tools → Python on the docs site).
 
-The API tree (traits, methods, properties, streams) is built at runtime from the introspection data a device sends
-(cached in `~/.wire_weaver/`), or from the API crate source. Values are converted to and from plain Python objects,
-and are serialized exactly as the generated Rust clients do it (`wire_weaver_client::DynResource` underneath).
+The module builds the API tree (traits, methods, properties, streams) at run time from the introspection data a
+device sends (cached in `~/.wire_weaver/`), or from the API crate source. It converts values to and from plain Python
+objects and serializes them exactly as the generated Rust clients do (`wire_weaver_client::DynResource` underneath).
 
 ```python
 import wire_weaver as ww
@@ -98,7 +98,7 @@ raises `ValueError`.
 
 An `AnyQuantity` (a value whose unit is only known at run time, STD-37) is a `ww.Quantity` too, the same as the typed
 quantity of its unit (`==` holds). A unit the device sent that `ww_si` doesn't have keeps its symbol, `dim` and
-scale, so `to_si()` works; a unit sent by reference (its crate and name, UNIT-7) is looked up in the API's model, which
+scale, so `to_si()` works; the module looks up a unit sent by reference (its crate and name, UNIT-7) in the API's model, which
 lists every unit the API uses. Writing takes any `ww.Quantity` whose unit has a dimension (not a marker known by name
 only), the API's units by reference.
 

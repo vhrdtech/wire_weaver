@@ -1605,164 +1605,152 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 
 ## Transports and protocols (`TR`)
 
-- ✅ **CLT-68 One sub-level client for a stdlib trait shared by lines** · `v0.5` — the lines of one crate that
-  reach the same sub-trait by path (a `ww_stdlib` one, or the crate's own, `common::Channel` and
-  `common::Indication`) get one client type for it: `ww_codegen!(common::Indication for IndicationClient,
-  client = "sub_level")` once, and each line's `ww_codegen!(.., sub_levels = [common::Indication =>
+- ✅ **CLT-68 One sub-level client for a stdlib trait shared by lines** · `v0.5` — The lines of one crate that reach
+  the same sub-trait by path (a `ww_stdlib` one, or the crate's own, such as `common::Channel` and
+  `common::Indication`) share one client type for it. `ww_codegen!(common::Indication for IndicationClient,
+  client = "sub_level")` generates it once, and each line's `ww_codegen!(.., sub_levels = [common::Indication =>
   crate::IndicationClient])` returns it wherever its tree has the trait, at any depth or as an array. A `const`
-  assert checks the trait's signature (docs and `#[since]` left out) is the one the shared client was generated
-  from. No trait calls: the device is unchanged, and each line's `#[since]` is still checked per call. Docs:
+  assert checks that the trait's signature (docs and `#[since]` left out) is the one the shared client was generated
+  from. The device is unchanged (no trait calls), and each line's `#[since]` is still checked per call. Docs:
   `docs/evolution/multi_line_host.md#shared-sub-traits`; tests `tests/shared_sub_level`.
-- ✅ **TR-1 `ww_framer`**: packs many small messages into one packet or splits a big one across packets; U2Head with
-  1 byte overhead, CRC, recovery from missed frames, fuzzed.
-- ✅ **TR-2 `ww_link`**: link setup, device info, API version exchange.
-- ✅ **TR-3 USB**, **RTT**, **WebSocket**, **UDP** and **in-process** (messages, or simulated USB: real USB framing
-  and packet sizes, `in_process::usb_device`; simulated UDP, TR-21; simulated WebSocket, TR-22).
-- ✅ **TR-4 USB CDC-NCM**: WebSocket over a USB network adapter, with a DHCP server so the host gets an address by
+- ✅ **TR-1 `ww_framer`** — It packs many small messages into one packet or splits a big one across packets, with a
+  1-byte U2Head, a CRC and recovery from missed frames; fuzzed.
+- ✅ **TR-2 `ww_link`** — Link setup, device info and the API version exchange.
+- ✅ **TR-3 USB**, **RTT**, **WebSocket**, **UDP** and **in-process** — In-process carries messages, or simulated USB
+  with real USB framing and packet sizes (`in_process::usb_device`), simulated UDP (TR-21) and simulated WebSocket
+  (TR-22).
+- ✅ **TR-4 USB CDC-NCM** — WebSocket over a USB network adapter, with a DHCP server so the host gets an address by
   itself, ping and a hello page over HTTP (`examples_mcu/rp2`, `ww_ws_ncm`); UDP the same way (`ww_udp_ncm`).
-- ✅ **TR-14 Link tap** · `v0.5` — what crosses a link, recorded at the transport edge (`docs/transport/tap.md`):
-  `ww_tap` (`no_std` `Tap` / `NoTap`; records are streams of the `LinkTap` trait: session, link events, frames and
-  messages each way, client map), taken by every `wire_weaver_client` transport and event loop
-  (`ClientConfig::tap(TapSource)`, a `Tap` per link, none by default; `TraceEvent` / `RegisterTracer` fed by the
-  same hook, the iceoryx2 USB tracer removed) and by `ww_device`'s `FramedTx` / `FramedRx` (`with_tap`; with `NoTap` a G0 firmware is the
-  same size). `ww_framer::pieces(frame)` shares `FramedRx`'s head code, no callbacks in the framer. Losses are
-  counted in `LinkEvent::Lost`. The decoder, `ww_tap_decoder` in ww_tools (with the e2e tests and the tape identity), gives frame ↔
-  message linkage, cross-check against the message records, framer and link statistics, request/reply pairing by
-  seq feeding the TOOL-9 explain code. E2E tests over simulated USB: shared packets, split
-  replies, a lost packet, stats, captures replayed identically. Without
-  `std`, `ww_tap` is the hook and the record types, `LinkKey { medium, peer }` (a link named by its peer), `api()`
-  and `ids::stream_name` for a producer naming the tracks; `ww_tap_decoder` defines a link's `ww_tape`
-  tracks and the tap clock (`define_link_tracks`, `define_clocks`) and finds them again (`link_stream_of`); this
-  repository has no `ww_tape` dependency. The
-  `Recorder` (pooled `ww_tape` blocks for consumers) is removed with TOOL-14; a capture tool implements `Tap`
-  itself (P2555 eventfull tap). The decoder's input is
-  records (`Decoder::record`, `session`, `gap`), `feed(&Block)` feeds a block's records through it (the e2e test
-  compares both). A link's identity (its medium and peer, the USB serial or address of its first session) is a
-  dimension of its tracks, not a `link[n]` path: two devices of one API share each stream's key, differ in their ids,
-  and keep their ids across captures and reconnects; a reader picks a device by its `peer` (`Decoder::find_link`).
-  Open: the tap of a ww server's clients (`ClientMap` records are defined, nothing writes them yet).
-- ✅ **TR-15 Frame prefix and link setup token** · `v0.5` — stale frames after a reconnect are removed at the
-  cause and each medium gets the checks it needs (`docs/transport/ww_link.md#setup-token`,
-  `docs/transport/ww_framer.md#frame-prefix`): the host puts a random 64-bit token into link setup, the device
-  echoes it and starts its reply in a fresh framer session, the host drops everything before it
-  (`previous_session_leftovers_are_dropped`). `ww_framer::prefix` (`FramePrefix`, `NopPrefix`, `SeqPrefix`: 4-bit
-  frame counter, 2-bit epoch; lost, duplicate, late and stale frames reported and counted), checksums over prefix
-  and head, fuzz target `framer-lossy`. `ww_link::Framing` per medium: USB without a checksum and without a prefix
-  (`SeqPrefix` as a diagnostic, `wire_weaver_usb_embassy` feature `seq-prefix`, told by the interface protocol),
-  UDP with `SeqPrefix` and a CRC-32 (`ww_block`'s) on every message. The tap decoder's statistics show the prefix.
-  Wire change of the link (`docs/evolution/crate_layers.md`).
-- ✅ **TR-19 Byte-stream transport** · `v0.5` — client and server over any futures-io `AsyncRead + AsyncWrite`
-  (`docs/transport/byte_streams.md`, `docs/advanced/service_listeners.md#byte-streams`), crate `ww_byte_stream`: the local
-  socket's preamble and length-prefixed messages, or WebSocket framing (`ws`). Clients: `ClientConfig::tcp`,
-  `command` (a command's stdin and stdout, `ssh host svc --stdio`) and `stream` (`StreamOpener`, a stream the program
-  opens, an iroh bi-stream). Servers: `byte_stream::listen(source, framing, clock)` on `TcpIncoming`, `stdio()`,
-  `LocalSocketIncoming` or `handed_in` (`StreamSender::serve_stream(stream, peer)`), with `PreambleFraming` or
-  `WsFraming` (the URL path names the API). A `Service(name)` preamble target and `StreamListener::service` serve
-  several APIs on one listener; an unknown service is refused with a status. `ww_device::ws::IoSocket` (feature
-  `futures-io`) serves a WebSocket device on any futures-io source. Resync and a checksum for lossy streams are not
-  built (P2401#3nov-0645d). `tests/host_server` (`byte_streams`, `tests/stdio.rs`), `wire_weaver_client`
-  `byte_stream::tests`.
-- ✅ **TR-21 Simulated UDP** · `v0.5` — `in_process::udp_device` (`docs/transport/udp.md#simulated-udp-in-tests`):
-  UDP datagrams without the kernel, with the host's UDP framing and `ww_device::udp` on the device (`UdpPort`, a new
-  host address per connection), so tests on tokio's paused clock drive the accumulation windows and link setup
-  retries exactly. `tests/dfu_scenarios` runs its UDP scenarios on it: their transcripts no longer depend on how
-  loaded the machine is (a burst split across datagrams, a link setup retry shifting every frame counter after a
-  reboot). `in_process::tests::host_and_device_talk_over_simulated_udp`, `ww_tap::Medium::InProcessUdp`.
-- ✅ **TR-22 Simulated WebSocket** · `v0.5` — `in_process::ws_device` (features `in_process` and `ws`,
-  `docs/transport/websocket.md#simulated-websocket-in-tests`): the `ws` transport's own client and `ww_device::ws` over
-  an in-memory pipe (`WsPort`), so tests on tokio's paused clock decide the order of both ends' frames.
-  `tests/dfu_scenarios` runs its WebSocket scenarios on it, and their transcripts no longer swap a host frame and a
-  device frame on a loaded machine. `in_process::tests::host_and_device_talk_over_simulated_ws`,
-  `ww_tap::Medium::InProcessWebSocket`.
-- ✅ **TR-23 USB vendor descriptor constants, embassy-free** · `v0.5` — moved from `wire_weaver_usb_embassy` into
-  `ww_link`, next to the other USB framing constants, so a USB stack without embassy (`bedrock_usb`,
-  embedded_bedrock P2401) writes the same bytes: `CUSTOM_DESCRIPTOR_TYPE_VENDOR_SPECIFIC_SELF_ID_VERSION` /
-  `_USER_CRATE` / `_USER_VERSION` (0x40-0x42), `USB_DEVICE_CLASS_GUID`
-  (`{4987DAA6-F852-4B79-A4C8-8C0E0648C845}`), and `const fn`s `usb_self_id_version_descriptor` /
-  `usb_version_descriptor` encoding their payloads (a 4-byte crate tag plus major.minor.patch, each saturated to
-  `u8::MAX`). `wire_weaver_usb_embassy` uses them, descriptor bytes unchanged.
-- ✅ **TR-32 WebSocket servers announce themselves over DNS-SD** · `v0.5` — crate `ww_dns_sd`
-  (`docs/transport/websocket.md#announcing-on-the-lan`): service type `_wireweaver._tcp`, the caller's instance name,
-  port and addresses (each only on the interface whose subnet holds it), host `ww-<id>.local`, TXT `path`, `api`,
-  `wire`, `id`, all checked against DNS limits. `Advertiser` publishes while there are addresses, follows
-  `set_addresses`, withdraws on drop. Responders: in-process `MdnsResponder` (`mdns-sd` on its own thread, feature
-  `mdns`, default) and `AvahiResponder` over D-Bus (feature `avahi`); `start_responder(Auto)` falls back to Avahi.
-  Tests `tests/dns_sd`: a browser on loopback sees a record appear, change address and go; a fake Avahi over
-  peer-to-peer D-Bus sees the calls. Example `blinky_ws_device`, checked with `avahi-browse` on a LAN PC with both
-  responders. Announces to the whole LAN: no peer authentication until TR-24 (planned). Client-side discovery is
-  CLT-82.
-- 💡 **TR-5 USB CDC-NCM extras** — test on Windows, macOS, iOS and Android; serve files from an SD card over HTTP;
+- ✅ **TR-14 Link tap** · `v0.5` — It records what crosses a link at the transport edge: session, link events, frames
+  and messages each way, and the client map, as streams of the `LinkTap` trait. Every `wire_weaver_client`
+  transport takes a `Tap` per link (`ClientConfig::tap(TapSource)`, none by default), and so do `ww_device`'s
+  `FramedTx` / `FramedRx` (`with_tap`); with `NoTap` a G0 firmware is the same size. `TraceEvent` / `RegisterTracer`
+  are fed by the same hook, and `ww_framer::pieces(frame)` shares `FramedRx`'s head code, so the framer needs no
+  callbacks. Losses are counted in `LinkEvent::Lost`. The decoder, `ww_tap_decoder` in ww_tools,
+  links frames and messages, gives framer and link statistics and pairs requests with replies by seq for the TOOL-9
+  explain code. A link's identity (medium and peer, `LinkKey`) is a dimension of its tracks, so two devices of one
+  API share each stream's key, keep their ids across captures and reconnects, and a reader picks one by its `peer`
+  (`Decoder::find_link`). This repository has no `ww_tape` dependency: `ww_tap` is `no_std` and holds the hook and
+  the record types, and the decoder defines the `ww_tape` tracks and the tap clock. A capture tool implements `Tap`
+  itself (P2555 eventfull tap), since the `Recorder` went with TOOL-14. Tested end to end over simulated USB in
+  ww_tools: shared packets, split replies, a lost packet, stats, captures replayed identically. See
+  `docs/transport/tap.md`. Open: the tap of a ww server's clients (`ClientMap` records are defined, nothing writes
+  them yet).
+- ✅ **TR-15 Frame prefix and link setup token** · `v0.5` — Stale frames after a reconnect are removed at the cause:
+  the host puts a random 64-bit token into link setup, the device echoes it and starts its reply in a fresh framer
+  session, and the host drops everything before it (`previous_session_leftovers_are_dropped`). Each medium gets the
+  checks it needs through `ww_link::Framing`. USB has no checksum and no prefix (`SeqPrefix` as a diagnostic,
+  `wire_weaver_usb_embassy` feature `seq-prefix`, told by the interface protocol). UDP has `SeqPrefix` (a 4-bit
+  frame counter and 2-bit epoch that report and count lost, duplicate, late and stale frames) and a CRC-32
+  (`ww_block`'s) on every message. Fuzz target `framer-lossy`; the tap decoder's statistics show the prefix. It is
+  a wire change of the link (`docs/evolution/crate_layers.md`). See `docs/transport/ww_link.md#setup-token`,
+  `docs/transport/ww_framer.md#frame-prefix`.
+- ✅ **TR-19 Byte-stream transport** · `v0.5` — Client and server run over any futures-io `AsyncRead + AsyncWrite`
+  (crate `ww_byte_stream`), with the local socket's preamble and length-prefixed messages, or WebSocket framing
+  (`ws`). Clients connect by `ClientConfig::tcp`, `command` (a command's stdin and stdout, `ssh host svc --stdio`) or
+  `stream` (a stream the program opens, such as an iroh bi-stream). Servers `byte_stream::listen` on TCP, stdio, a
+  local socket or streams handed in, and a `Service(name)` preamble target serves several APIs on one listener; an
+  unknown service is refused with a status. `ww_device::ws::IoSocket` (feature `futures-io`) serves a WebSocket
+  device on any futures-io source. Resync and a checksum for lossy streams are not built (P2401#3nov-0645d). See
+  `docs/transport/byte_streams.md`, `docs/advanced/service_listeners.md#byte-streams`; tests `tests/host_server`
+  (`byte_streams`, `tests/stdio.rs`), `wire_weaver_client` `byte_stream::tests`.
+- ✅ **TR-21 Simulated UDP** · `v0.5` — `in_process::udp_device` carries UDP datagrams without the kernel, with the
+  host's UDP framing and `ww_device::udp` on the device (`UdpPort`, a new host address per connection). Tests on
+  tokio's paused clock drive the accumulation windows and link setup retries exactly, so the UDP scenarios of
+  `tests/dfu_scenarios` don't depend on the machine's load. See `docs/transport/udp.md#simulated-udp-in-tests`,
+  `in_process::tests::host_and_device_talk_over_simulated_udp`, `ww_tap::Medium::InProcessUdp`.
+- ✅ **TR-22 Simulated WebSocket** · `v0.5` — `in_process::ws_device` (features `in_process` and `ws`) runs the `ws`
+  transport's own client and `ww_device::ws` over an in-memory pipe (`WsPort`). Tests on tokio's paused clock decide
+  the order of both ends' frames, so the WebSocket scenarios of `tests/dfu_scenarios` don't depend on the machine's
+  load. See `docs/transport/websocket.md#simulated-websocket-in-tests`,
+  `in_process::tests::host_and_device_talk_over_simulated_ws`, `ww_tap::Medium::InProcessWebSocket`.
+- ✅ **TR-23 USB vendor descriptor constants without embassy** · `v0.5` — `ww_link` holds the USB vendor descriptor
+  constants next to the other USB framing constants, so a USB stack without embassy (`bedrock_usb`, embedded_bedrock
+  P2401) writes the same bytes. They are `CUSTOM_DESCRIPTOR_TYPE_VENDOR_SPECIFIC_SELF_ID_VERSION` / `_USER_CRATE` /
+  `_USER_VERSION` (0x40-0x42), `USB_DEVICE_CLASS_GUID` (`{4987DAA6-F852-4B79-A4C8-8C0E0648C845}`), and the
+  `const fn`s `usb_self_id_version_descriptor` / `usb_version_descriptor`. Their payload is a 4-byte crate tag plus
+  major.minor.patch, each saturated to `u8::MAX`. `wire_weaver_usb_embassy` uses them with unchanged bytes.
+- ✅ **TR-32 DNS-SD announcement of WebSocket servers** · `v0.5` — Crate `ww_dns_sd` announces a server as
+  `_wireweaver._tcp` with the caller's instance name, port and addresses (each only on the interface whose subnet
+  holds it), host `ww-<id>.local` and TXT `path`, `api`, `wire`, `id`, all checked against DNS limits. `Advertiser`
+  publishes while there are addresses, follows `set_addresses` and withdraws on drop. The responder is the
+  in-process `MdnsResponder` (`mdns-sd` on its own thread, feature `mdns`, default) or `AvahiResponder` over D-Bus
+  (feature `avahi`); `start_responder(Auto)` falls back to Avahi. Tests `tests/dns_sd` (a browser on loopback; a fake
+  Avahi over peer-to-peer D-Bus) and example `blinky_ws_device`, checked with `avahi-browse` on a LAN with both
+  responders. It announces to the whole LAN with no peer authentication until TR-24 (planned). Client-side discovery
+  is CLT-82. See `docs/transport/websocket.md#announcing-on-the-lan`.
+- 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;
   mass storage with a README.
 - 📋 **TR-6 CAN** · `v0.5.x` — `ww_client_server` on Data0 to one node of a CAN or CAN FD bus by its node id, over
-  the bus link (TR-26..28): source, destination, priority and the framer head in the 29-bit CAN ID, CRC-16 on split
-  messages, a host transport over SocketCAN and gs_usb with one event loop per node. Not CANopen, which maps poorly
-  onto typed traits (Roman, 13 Nov 2026).
+  the bus link (TR-26..28). Source, destination, priority and the framer head go in the 29-bit CAN ID, split
+  messages get a CRC-16, and the host transport runs over SocketCAN and gs_usb with one event loop per node. Not
+  CANopen, which maps poorly onto typed traits.
 - 📋 **TR-7 UART** · `v0.5.x`.
 - 💡 **TR-8 IP / WireGuard** · `v0.5.x`.
 - 💡 **TR-9 EtherCAT**.
-- 🐛 **TR-33 UDP frame counter aliases a datagram held back by 9 or more** — `SeqPrefix` has a 4-bit counter: a
-  datagram that arrives after 9 to 15 later ones looks ahead, is taken as new and delivered out of order, and up to 8
-  datagrams in order after it are dropped as late. A wider counter on UDP (a second prefix byte, or the epoch's 2
-  spare bits) is a link wire change. Seen with `tests/totals` `reordering_past_the_link_window_settles` (running totals
-  step back, then settle). Real Wi-Fi rarely reorders that deep: its block-ack reorder buffer hands frames up in order.
+- 🐛 **TR-33 UDP frame counter aliasing on a datagram held back by 9 or more** — `SeqPrefix` has a 4-bit counter. A
+  datagram that arrives after 9 to 15 later ones looks ahead, so it is taken as new and delivered out of order, and
+  up to 8 datagrams in order after it are dropped as late. `tests/totals` `reordering_past_the_link_window_settles`
+  hits it: the running totals step back, then settle. A fix is a wider counter on UDP (a second prefix byte, or the
+  epoch's 2 spare bits), which is a link wire change. Real Wi-Fi rarely reorders that deep, because its block-ack
+  reorder buffer hands frames up in order.
 - 📋 **TR-26 Reassembly per sender in `ww_framer`** — `FramedRx` has one assembly state and `SeqRx` one sender's
-  counter, so on a shared medium a Start from a second sender drops the first one's partial message. A small pool of
-  assembly slots keyed by an address the medium supplies (CAN source id and priority, UDP peer), sized by the
-  firmware, with `SeqRx` per key; fuzzed. Needed by every bus medium (TR-6, TR-30, CBUS-1).
-- 📋 **TR-27 Head out of band, priority on the message** — on classic CAN 1-2 of 8 bytes go to the U2Head while
-  the 29-bit CAN ID could carry its message kind and user kind (the DLC gives the length). A `Head` whose bits are read
-  from and written to the medium's metadata. With it, the request priority (today a nibble inside the bytes) is handed
-  to the link and the transport with the message, so CAN puts it in the ID and USB and UDP send queues can order by it.
-- 📋 **TR-28 Bus link: one ww_link session per peer** — `DeviceLink` holds one host, a second hello takes the link
-  over (`DownReason::NewSession`), `PacketSource` returns no source address and UDP serves one host at a time. Sessions
-  keyed by the peer's address on one medium, the peer named in `CallContext` (today `Peer::Unknown` on devices), a
-  hello that goes split through the framer on 8-byte frames. First user: two hosts on one UDP device; then CAN node ids
-  (TR-6) and the Chorus bus (CBUS-1).
-- 📋 **TR-29 Simulated CAN bus** — in-process, like TR-21's simulated UDP: arbitration by ID, a bit-time clock,
-  error frames, double reception (an error in the last EOF bit), RX overflow, bus-off and TX mailbox reordering, so the
-  bus link, TR-6 and Chorus are tested without hardware.
-- 📋 **TR-30 RS-485 and UDP multicast as bus media** — a bus prefix with source and destination where the medium has
-  no ID field, RS-485 replies in time slots by rank (half-duplex, no arbitration), one UDP multicast group per bus
-  with replies unicast to the requester.
-- ✅ **TR-13 RTT server panicked on the first request** — since TR-12 the async `Server::handle` checked for a waiting
-  request with `embassy_futures::poll_once(rx.wait_message())`, a no-op waker; the RTT medium waits on an
-  `embassy_time::Timer` while no data is there, and embassy-time panics on a waker not from its executor ("Found
-  waker not created by the Embassy executor"). Every RTT device reset on its first request, the host saw no
-  `LinkSetup` (`examples_mcu/nucleo_g0b1re` `ww_rtt` and an embedded_bedrock template firmware on Portwright, 16 Oct
-  2026). Fixed: the check polls once with the calling task's waker (`ww_device` `server.rs` `poll_once_here`);
-  checked on Portwright over RTT through a J-Link. USB was not affected (no timer in its read).
-- 🧪 **TR-16 Local socket transport** · `v0.5.x` — client feature `local_socket`: a device served by another process
-  on the same PC (`ClientConfig::ipc_path`), over a Unix socket (Linux, macOS) or a named pipe (Windows) through
-  `interprocess` (crate `ww_local_socket`): user-only (0700 runtime dir, 0600 socket, owner-only pipe DACL, the peer's
-  user checked on both ends), the frozen `WWHB` preamble that picks the hub or a device, then `len | kind | payload`
-  messages. Device side `local_socket::device::device_medium()` for `ww_device::Server`
-  (`docs/transport/hub.md`). Tested on Linux, end to end with the device e2e suite; check open on macOS and Windows
-  (compiles for both).
-- ✅ **TR-17 USB VID:PID** · `v0.5.x` — `wire_weaver_usb_embassy::usb_init`'s `config_mut` closure couldn't set
-  `Config::vendor_id`/`product_id` (`pub(crate)` in embassy-usb 0.6), so every device shared the `0xc0de:0xcafe`
-  test ID; its doc wrongly said to set them there. `UsbIds { vid, pid }` (`Default` = `0xc0de:0xcafe`) plus
-  additive `usb_init_with_ids()` / `usb_init_with_endpoints_with_ids()` let a caller pass its own assigned VID:PID;
-  `usb_init()` / `usb_init_with_endpoints()` keep working unchanged, forwarding `UsbIds::default()`. Needed by
-  embedded_bedrock's board presets (`[usb] vid/pid`, `gen-board-hw`).
-- 💡 **TR-10 One-shot connect** — no link setup at all: the host sends the API hash and its requests in one go; when
-  the hash matches, the device runs them right away, else it answers with its hash and drops them and the normal setup
-  follows. With message aggregation both arrive in one packet or frame, so a request over LoRa or LTE-M costs no extra
-  round trip (introspection skipped by hash, CLT-7). Open: replayed and duplicate packets (CLT-17), which requests may
-  run unannounced, how the hash is versioned. Needed by `ww_dfu` updates over slow links.
-- 📋 **TR-20 TLS** — TR-19 over rustls: a server certificate, the client verifying by CA or pinned key, optional
+  counter, so on a shared medium a Start from a second sender drops the first one's partial message. Done means a
+  small pool of assembly slots keyed by an address the medium supplies (CAN source id and priority, UDP peer), sized
+  by the firmware, with a `SeqRx` per key, and fuzzed. Every bus medium needs it (TR-6, TR-30, CBUS-1).
+- 📋 **TR-27 Head out of band, priority on the message** — On classic CAN, 1-2 of 8 bytes go to the U2Head, while
+  the 29-bit CAN ID could carry its message kind and user kind and the DLC gives the length. Done means a `Head`
+  whose bits are read from and written to the medium's metadata. Then the request priority, today a nibble inside
+  the bytes, is handed to the link and the transport with the message: CAN puts it in the ID, and USB and UDP send
+  queues can order by it.
+- 📋 **TR-28 Bus link: one ww_link session per peer** — `DeviceLink` holds one host, and a second hello takes the
+  link over (`DownReason::NewSession`); `PacketSource` returns no source address, and UDP serves one host at a time.
+  Done means sessions keyed by the peer's address on one medium, the peer named in `CallContext` (today
+  `Peer::Unknown` on devices), and a hello that goes split through the framer on 8-byte frames. First user: two
+  hosts on one UDP device; then CAN node ids (TR-6) and the Chorus bus (CBUS-1).
+- 📋 **TR-29 Simulated CAN bus** — An in-process bus like TR-21's simulated UDP, with arbitration by ID, a bit-time
+  clock, error frames, double reception (an error in the last EOF bit), RX overflow, bus-off and TX mailbox
+  reordering. It lets the bus link, TR-6 and Chorus be tested without hardware.
+- 📋 **TR-30 RS-485 and UDP multicast as bus media** — A bus prefix with source and destination where the medium has
+  no ID field. RS-485 replies come in time slots by rank (half-duplex, no arbitration); UDP uses one multicast group
+  per bus, with replies unicast to the requester.
+- ✅ **TR-13 RTT server panic on the first request** — The async `Server::handle` checks for a waiting request by
+  polling once with the calling task's waker (`ww_device` `server.rs` `poll_once_here`). With a no-op waker
+  (`embassy_futures::poll_once(rx.wait_message())`, from TR-12), embassy-time panicked ("Found waker not created by
+  the Embassy executor"), because the RTT medium waits on an `embassy_time::Timer` while no data is there. Every RTT
+  device then reset on its first request, and the host saw no `LinkSetup` (`examples_mcu/nucleo_g0b1re` `ww_rtt`, an
+  embedded_bedrock template firmware on Portwright). Checked on Portwright over RTT through a J-Link. USB was not
+  affected, because its read has no timer.
+- 🧪 **TR-16 Local socket transport** · `v0.5.x` — Client feature `local_socket` reaches a device served by another
+  process on the same PC (`ClientConfig::ipc_path`), over a Unix socket (Linux, macOS) or a named pipe (Windows)
+  through `interprocess` (crate `ww_local_socket`). It is user-only: a 0700 runtime directory, a 0600 socket, an
+  owner-only pipe DACL, and the peer's user checked on both ends. The frozen `WWHB` preamble picks the hub or a
+  device, then `len | kind | payload` messages follow. The device side is `local_socket::device::device_medium()`
+  for `ww_device::Server` (`docs/transport/hub.md`). Tested on Linux, end to end with the device e2e suite. Open: a
+  check on macOS and Windows (it compiles for both).
+- ✅ **TR-17 USB VID:PID** · `v0.5.x` — `UsbIds { vid, pid }` with `usb_init_with_ids()` /
+  `usb_init_with_endpoints_with_ids()` let a firmware pass its own assigned VID:PID to `wire_weaver_usb_embassy`.
+  `usb_init()` / `usb_init_with_endpoints()` keep working and use `UsbIds::default()`, the `0xc0de:0xcafe` test ID.
+  The `config_mut` closure can't set them, because `Config::vendor_id`/`product_id` are `pub(crate)` in
+  embassy-usb 0.6. embedded_bedrock's board presets need it (`[usb] vid/pid`, `gen-board-hw`).
+- 💡 **TR-10 One-shot connect** — No link setup at all: the host sends the API hash and its requests in one go. When
+  the hash matches, the device runs them right away; else it answers with its hash and drops them, and the normal
+  setup follows. With message aggregation both arrive in one packet or frame, so a request over LoRa or LTE-M costs
+  no extra round trip (introspection skipped by hash, CLT-7). Open: replayed and duplicate packets (CLT-17), which
+  requests may run unannounced, how the hash is versioned. `ww_dfu` updates over slow links need it.
+- 📋 **TR-20 TLS** — TR-19 over rustls: a server certificate, the client verifying by CA or pinned key, and optional
   client certificates as the peer's key (SRV-46).
-- 💡 **TR-11 MQTT / store-and-forward transport** — devices offline most of the time pick up a retained message on
-  wake (an update plan, config), replies queued on the broker. Look at MQTT-SN and LwM2M first.
-- 🚧 **TR-12 USB throughput on small MCUs** — measured with `ww usb-loopback` on Portwright (STM32G0B1, Cortex-M0+
-  64 MHz, USB FS behind the board's HS hub, 15 Oct 2026). Done: U2Head encodes and decodes whole bytes in u32
-  instead of bit by bit (`ww_framer` `framed.rs`, was ~15% of the device's CPU per packet); the async device server
-  flushed replies at once when no other request waited (`ww_device` `Server::handle`), removed again for request
-  priority (CLT-50, SRV-42: a reply goes out at once only when its request is urgent). `WireWeaverClass::with_endpoints()` lets
-  firmware allocate the endpoints, e.g. double-buffered bulk ones (Portwright, embassy-rs/embassy#7275: raw bulk 500 ->
-  950 kB/s OUT on the G0); `usb_init_with_endpoints()` offers the same choice to callers of the single-function
-  `usb_init()` convenience, who can't reach into its private `UsbBuffers`. Next: CRC through a pluggable checksum
-  so MCUs can use their CRC unit (~13% of the CPU per packet on the M0+). The lone request and reply flushes once
-  planned here are superseded by request priority (CLT-50).
+- 💡 **TR-11 MQTT / store-and-forward transport** — Devices offline most of the time pick up a retained message on
+  wake (an update plan, config), and replies wait on the broker. Look at MQTT-SN and LwM2M first.
+- 🚧 **TR-12 USB throughput on small MCUs** — Measured with `ww usb-loopback` on Portwright (STM32G0B1, Cortex-M0+
+  at 64 MHz, USB FS behind the board's HS hub). Done: U2Head encodes and decodes whole bytes in a u32 instead of bit
+  by bit (`ww_framer` `framed.rs`), which took about 15% of the device's CPU per packet.
+  `WireWeaverClass::with_endpoints()` lets firmware allocate the endpoints, such as double-buffered bulk ones: raw
+  bulk OUT on the G0 goes from 500 to 950 kB/s (Portwright, embassy-rs/embassy#7275). `usb_init_with_endpoints()`
+  offers the same choice to callers of the single-function `usb_init()`, who can't reach its private `UsbBuffers`.
+  Reply flushing belongs to request priority (CLT-50, SRV-42): a reply goes out at once only when its request is
+  urgent, which supersedes the lone request and reply flushes. Next: CRC through a pluggable checksum, so MCUs can
+  use their CRC unit (about 13% of the CPU per packet on the M0+).
 
 ## Bus API (`ww_chorus`, `CBUS`)
 

@@ -14,7 +14,7 @@ use std::fs;
 use std::path::Path;
 use ww_self::ApiBundleOwned;
 use ww_self::snapshot;
-use ww_version::{FullVersionOwned, VersionOwned, VersionTriplet};
+use ww_version::{FullVersionOwned, VersionOwned, VersionTriplet, WireVersion};
 
 /// Extension of a snapshot file.
 pub const EXTENSION: &str = "ron";
@@ -224,6 +224,51 @@ fn format_triplet(v: &VersionTriplet) -> String {
 /// `0.3.0` of a version.
 pub fn triplet(v: &VersionOwned) -> String {
     format!("{}.{}.{}", v.major.0, v.minor.0, v.patch.0)
+}
+
+/// File name of the snapshot of the API root `root` (`wire_v2::Thermo`) of crate version `version` at wire version
+/// `wire`: `multi_root_api_0_1_0.wire_v2.Thermo@w2.1.ron`. A crate version saves a root's file only when the root
+/// changed since its previous one, and a saved file of an older crate version is never written again.
+pub fn root_file_name(version: &FullVersionOwned, root: &str, wire: WireVersion) -> String {
+    format!(
+        "{}.{}@{wire}.ron",
+        version.filename_friendly(),
+        root.replace("::", ".")
+    )
+}
+
+/// What a per-root snapshot file is named after ([root_file_name]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RootFileName {
+    pub crate_id: String,
+    /// The crate version, `(major, minor, patch)`.
+    pub version: (u32, u32, u32),
+    /// `wire_v2::Thermo`.
+    pub root: String,
+    pub wire: WireVersion,
+}
+
+/// The crate version, root and wire version a per-root snapshot file is named after ([root_file_name]); `None` for
+/// any other file, a whole-crate one too.
+pub fn root_of_file_name(file_name: &str) -> Option<RootFileName> {
+    let stem = file_name.strip_suffix(".ron")?;
+    let (path, wire) = stem.rsplit_once('@')?;
+    let wire = wire.parse().ok()?;
+    let (crate_version, root) = path.split_once('.')?;
+    let mut parts = crate_version.rsplitn(4, '_');
+    let patch = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let major = parts.next()?.parse().ok()?;
+    let crate_id = parts.next()?;
+    if crate_id.is_empty() || root.is_empty() {
+        return None;
+    }
+    Some(RootFileName {
+        crate_id: crate_id.to_string(),
+        version: (major, minor, patch),
+        root: root.replace('.', "::"),
+        wire,
+    })
 }
 
 /// The text of a snapshot file as `ww api save` writes it: two comment lines naming the crate and version, the

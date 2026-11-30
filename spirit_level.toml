@@ -778,149 +778,43 @@ level = "allow"
 reason = "the crates the map marks unsafe copy the workspace lints, which lack the Clippy set; P2401#20nov-1155 (the Clippy set) adds it to the workspace and these copies"
 expires = "2026-12-15"
 
-# --- book prose: P2401#20nov-1155i removes these ---
-
-[[exceptions]]
-lint = "abbreviation-first-use"
-paths = [
-    "README.md",
-    "docs/**",
-    "examples/README.md",
-    "wire_weaver_core/README.md",
-    "wire_weaver_py/README.md",
-    "ww_dns_sd/README.md",
-]
-level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "code-block-language"
-paths = ["docs/**"]
-level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "emoji"
-paths = ["docs/**"]
-level = "allow"
-reason = "emoji; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "filler-phrases"
-paths = ["docs/**", "examples_mcu/README.md"]
-level = "allow"
-reason = "filler phrases; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
+# --- book prose left after the read-through: each goes with the task it names ---
 
 [[exceptions]]
 lint = "glossary-terms"
 paths = ["docs/**"]
 level = "allow"
-reason = "pages written before docs/glossary.toml mark no terms; each book piece of P2401#20nov-1155i marks its pages' terms"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "heading-words"
-paths = ["docs/**"]
-level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "narration"
-paths = ["docs/**"]
-level = "allow"
-reason = "narration on a page; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "orphan-pages"
-paths = ["docs/**"]
-level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "page-headings"
-paths = ["docs/**"]
-level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+reason = "terms used but not marked in a section: 241 findings on 116 pages; P2401#30nov-2052 marks them"
 expires = "2027-01-31"
 
 [[exceptions]]
 lint = "page-reading-time"
-paths = ["docs/**"]
-level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "page-title"
-paths = ["docs/**"]
-level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "paragraph-sentences"
 paths = [
-    "README.md",
-    "docs/**",
-    "examples/README.md",
-    "wire_weaver_cli/README.md",
-    "wire_weaver_py/README.md",
-    "ww_book/README.md",
-    "ww_dns_sd/README.md",
-    "ww_snapshots/README.md",
+    "docs/articles/series.md",
+    "docs/nomicon/series_bits_and_cycles.md",
+    "docs/serdes/code_size_bytes.md",
+    "docs/serdes/conformance.md",
+    "docs/serdes/derive_reference.md",
+    "docs/std_library/ww_i2c.md",
+    "docs/std_library/ww_timebase.md",
 ]
 level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "passive-voice"
-paths = ["docs/**", "wire_weaver_cli/README.md", "wire_weaver_py/README.md"]
-level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "prose-run-words"
-paths = ["docs/**"]
-level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+reason = "pages longer than one sitting; P2401#30nov-1958 splits them"
 expires = "2027-01-31"
 
 [[exceptions]]
 lint = "sentence-words"
 paths = [
     "README.md",
-    "docs/**",
-    "wire_weaver_cli/README.md",
+    "docs/assets/src/README.md",
+    "docs/std_library/ww_i2c.md",
+    "docs/std_library/ww_i2c_hl.md",
     "wire_weaver_py/README.md",
-    "ww_api/README.md",
     "ww_book/README.md",
     "ww_snapshots/README.md",
 ]
 level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "term-before-definition"
-paths = ["docs/**"]
-level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
-expires = "2027-01-31"
-
-[[exceptions]]
-lint = "term-synonyms"
-paths = ["docs/**"]
-level = "allow"
-reason = "the book's and READMEs' prose; P2401#20nov-1155i (book prose) removes them"
+reason = "long sentences on pages the read-through did not reach; P2401#30nov-2052b rewrites them"
 expires = "2027-01-31"
 
 # --- lint false positives: each goes with the spl fix it names ---

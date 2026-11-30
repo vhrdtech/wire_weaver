@@ -4,8 +4,8 @@ level: nomicon
 
 # Walking the model
 
-The model is data, so tools read it. With the `std` feature, `ww_self` gives each type an owned form
-(`TypeOwned`, `ValueOwned`, `ApiBundleOwned`, ...) and methods that walk it without generated code. A visitor
+The model is data, so tools read it. With the `std` feature, `ww_self` gives each type an [[owned]] form
+(`TypeOwned`, `ValueOwned`, `ApiBundleOwned`, ...) and [[methods]] that walk it without generated code. A visitor
 trait goes over every node when a method of that kind is not enough.
 
 ## Helpers on the owned types
@@ -24,21 +24,20 @@ The type name of the thermometer's `gain` in [the first page](model_bundle.md) c
 
 ## Error lists
 
-`ww_self::errors` reads the per-method `#[errors(..)]` lists: `error_list`, `error_list_docs` (one doc line per entry),
+`ww_self::errors` reads the per-[[method]] `#[errors(..)]` lists: `error_list`, `error_list_docs` (one doc line per entry),
 `error_list_contains` (whether a returned error value matches the list) and `error_list_allows_common`. A
-[[common error]] is not a type of the model: tools read it from the protocol's error event.
+[[common error]] is not a type of the model: tools read it from the protocol's error [[event]].
 
 ## Visitors
 
 `ww_self::visit::Visit` (read-only) and `ww_self::visit_mut::VisitMut` (mutable) are visitor traits over every node
 kind of the model. One `define_visitor!` macro generates both. Each has a method per node (`visit_type`,
-`visit_api_item_kind`, ...) that by default visits the node's children, and leaf methods (`visit_ident`,
+`visit_api_item_kind`, ...) that by default visits the node's children, and leaf [[methods]] (`visit_ident`,
 `visit_docs`) that do nothing.
 
 Override the nodes you care about and call the matching free function, such as `visit::visit_api_bundle`, to keep
-descending. The signature computation (`Canonical`) and the remapping pass of `inline` are both built this way: they
-override a few methods to rewrite the handful of index fields (`type_idx`, `trait_idx`, `crate_idx`) that need
-renumbering.
+descending. The signature computation (`Canonical`) and the remapping pass of `inline` both work this way. They override a
+few methods to rewrite the index fields that need renumbering: `type_idx`, `trait_idx` and `crate_idx`.
 
 ## Who uses the model
 

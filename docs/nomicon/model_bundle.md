@@ -4,9 +4,9 @@ level: nomicon
 
 # The API model
 
-`ww_self` is WireWeaver's own description of an API: its traits, methods, properties and streams, and the data
-types they use. It is a set of ordinary wire types, serialized with `shrink_wrap` like any other. This chapter walks
-through it: the bundle and its levels here, then the [types and values](model_types.md), the
+`ww_self` is WireWeaver's own description of an API: its traits, [[methods]], [[properties]] and [[streams]], and the data
+types they use. It is a set of ordinary wire types, serialized with `shrink_wrap` like any other. This page covers the
+bundle and its levels. The chapter goes on to the [types and values](model_types.md), the
 [helpers that walk it](model_walking.md), the [signatures](model_signatures.md) that match definitions, and the
 [definition cache](model_cache.md).
 
@@ -15,10 +15,10 @@ The model has four uses:
 - The codegen builds one from a `#[ww_trait]` or `#[ww_api_root]` definition at compile time.
 - A device can send its own as [[introspection]] data.
 - The [[dynamic client]], the `ww` command line and the Python bindings walk it to call methods, decode values and
-  show an API without any generated code for it.
+  show an API. They need no generated code for that API.
 - A [[snapshot]] is a model saved to disk, and the [[evolution checker]] compares snapshots.
 
-`ww_self` lives in this repository, not in ww_stdlib, and is versioned and published like an API crate. Its own
+`ww_self` lives in this repository, not in ww_stdlib, and is versioned and published like an [[API crate]]. Its own
 format version, `ww_self::VERSION`, is in every bundle.
 
 ## What a device sends
@@ -32,9 +32,9 @@ A device sends one `ApiBundle`:
 - `magic` and `ww_self_version` tell a reader what it holds and which format version it was written in.
 - `root` is the entry point, an `ApiLevel`.
 - `types`, `traits` and `ext_crates` are arrays of everything the levels refer to. A level names a type or a trait
-  by its index in one of them, so a type used a hundred times is stored once, and a recursive type is possible.
+  by its index in one of them. A type used a hundred times is then stored once, and a recursive type is possible.
 - `root_omitted` lists the root's [optional items](../api/optional_items.md) this device leaves out.
-- `wire` and `ext_wire` hold the wire version of the bundle's own crate and of each external crate, which every
+- `wire` and `ext_wire` hold the [[wire version]] of the bundle's own crate and of each external crate, which every
   `#[since]` of that crate names.
 
 The thermometer's bundle, as the device sends it:
@@ -53,7 +53,7 @@ One trait's worth of API is an `ApiLevel`. A [[trait level]] lists its items:
 --8<-- "ww_self/src/lib.rs:api_level"
 ```
 
-`compact_id` is the trait's number in the `ww_global` registry, which the server answers
+`compact_id` is the trait's number in the `ww_global` registry, which the [[server]] answers
 [global paths](addressing_paths.md) with. `meta` holds attributes that do not change the wire contract, such as
 `#[claim(..)]`.
 
@@ -63,8 +63,8 @@ Each item of a level is an `ApiItem`:
 --8<-- "ww_self/src/lib.rs:api_item"
 ```
 
-`id` is the item's resource index, assigned in declaration order, and the index a request's path carries. `since` is
-the wire version it was added in. `optional` marks an item a device may leave out, and `identity` keeps the name an
+`id` is the item's [[resource]] index, assigned in declaration order, and the index a [[request]]'s path carries. `since` is
+the [[wire version]] it was added in. `optional` marks an item a device may leave out, and `identity` keeps the name an
 item had before a rename, so recordings of it keep their ids.
 
 An item is flat, or one of an array of resources:
@@ -77,7 +77,7 @@ For an array, `index_type_idx` points at the type of its index.
 
 ## What an item can be
 
-`ApiItemKind` has one variant for each kind of resource:
+`ApiItemKind` has one variant for each kind of [[resource]]:
 
 ```rust title="sketch: ApiItemKind, fields shortened"
 pub enum ApiItemKind<'i> {
@@ -103,10 +103,10 @@ pub enum ApiItemKind<'i> {
 | `Keys` | The key companion of a keyed array: a client addresses its elements by a key. |
 | `Mount` | A [[mount slot]], whose API is known only at run time. |
 
-The kinds are numbered in a nibble and none can be left out by a reader: every enum of the model is
-`no_future_version`. A reader of a newer model fails instead of silently skipping what it doesn't know, which is
-the right thing for a tool that must show the whole API. The tolerance for newer models is handled one level up, by
-the version a bundle names and the negotiation at connect.
+The kinds are numbered in a nibble, and a reader can't leave any of them out: every enum of the model is
+`no_future_version`. A reader of a newer model fails instead of silently skipping what it doesn't know. That is the
+right thing for a tool that must show the whole API. Newer models are tolerated one level up, by the version a
+bundle names and the negotiation at connect.
 
 ## Types are shared, definitions may be left out
 

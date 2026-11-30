@@ -1492,7 +1492,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **EVO-80 Snapshots resolved by crate name and version** · `v0.5` — Every crate keeps its own `api_snapshots/`, and
   `ww_snapshots::Resolver` finds a snapshot by crate name and version: in sets embedded at build time, directories the
   caller names, the cache `~/.wire_weaver/snapshots/`, Cargo's sources on disk, and last a fetch from crates.io or the
-  crate's repository (hosts only, `WW_OFFLINE=1` turns it off). Every file is checked and bounded, and a definition is
+  crate's repository (hosts only, `WW_OFFLINE=1` turns it off; `wire_weaver_client`'s `snapshot_fetch` feature, off by
+  default). Every file is checked and bounded, and a definition is
   put back only when its shape signature matches what the device sent; a value with no definition anywhere is
   `ww_self::Value::Opaque`, printed by `ww` with a hint and refused when sent. `just save-snapshots` saves `ww_global`,
   `ww_tap` and `ww_stdlib/*` in place; exact_units keeps its snapshot in its own repository. Docs

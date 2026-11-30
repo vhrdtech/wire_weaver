@@ -2,6 +2,7 @@
 
 ### ⚠️ Breaking
 
+- The snapshot fetch is the `snapshot_fetch` feature, off by default: enable it to fetch from crates.io or a repository (EVO-80).
 - The `quantity` module moved to the new crate `ww_quantity`: depend on it and write `ww_quantity::DynQuantity` for `wire_weaver_client::quantity::DynQuantity` (CLT-31).
 - `tap::decode`, `tap::stats`, `tap::Decoder` and the other decoder types moved to `ww_tap_decoder` (vhrdtech/ww_tools); `tap` keeps `Tap` and `TapSource` (TR-14).
 - The `ww_tape` and `ww_tape_fs` re-exports are removed: depend on them directly.

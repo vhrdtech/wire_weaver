@@ -11,7 +11,6 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- Breaking: the client builds the boot ROM flashers only with `picoboot` / `stm32_dfu` (CLT-21, CLT-34); see `wire_weaver_client`.
 - Book: the ww_stdlib crate pages and the derive reference include compiled code (DOC-17); see their changelogs.
 - `own_snapshot!()` embeds a types crate's own saved snapshot as bundle bytes and API hash (EVO-86); see `wire_weaver_derive`.
 - Breaking: `ww api save` keeps a preliminary snapshot on w0, and a stale one fails the check (EVO-41); see `wire_weaver_evolution`.

@@ -2,9 +2,6 @@
 
 ### ⚠️ Breaking
 
-- `ww_picoboot` and `ww_stm32_dfu` are optional dependencies: enable `picoboot` or `stm32_dfu` to use their re-exports (CLT-21, CLT-34).
-- `follow::rp2_update_with` and `FollowError::Picoboot` need `picoboot`; `FollowError` is `#[non_exhaustive]`, add a `_` arm (CLT-21).
-- `follow::stm32_dfu_update_with`, `open_retrying`, `stm32_serial` and `FollowError::Stm32Dfu` need `stm32_dfu` (CLT-34).
 - The `quantity` module moved to the new crate `ww_quantity`: depend on it and write `ww_quantity::DynQuantity` for `wire_weaver_client::quantity::DynQuantity` (CLT-31).
 - `tap::decode`, `tap::stats`, `tap::Decoder` and the other decoder types moved to `ww_tap_decoder` (vhrdtech/ww_tools); `tap` keeps `Tap` and `TapSource` (TR-14).
 - The `ww_tape` and `ww_tape_fs` re-exports are removed: depend on them directly.

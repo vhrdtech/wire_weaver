@@ -56,8 +56,7 @@ Then one call follows the board through the update:
 
 `rp2_update_with` takes the bus to watch and the opener of the PICOBOOT interface, here the simulated ones. On real
 USB, `follow::rp2_update(&serial, &image, &mut progress)` does the same. Both need the `picoboot` feature of
-`wire_weaver_client`, which is off by default: most hosts never flash a boot ROM, and without the feature
-`picoboot_host` isn't built. `follow::Follow` and `follow::Found` recognise a boot ROM in every build.
+`wire_weaver_client`, which is off by default: most hosts never flash a boot ROM.
 
 The call waits up to 10 s for the board in BOOTSEL mode with the serial number, then erases, writes and verifies the
 image. It boots the image as `picotool load -x` does, and waits up to 10 s for a WireWeaver device with the same
@@ -73,8 +72,8 @@ The image comes from a UF2 file, from an ELF file straight from `cargo build`, o
 |---|---|
 | `follow::Follow` | Waits on a bus for a serial number: `gone()` until the board left, `back_in_bootsel()`, `back_in_wire_weaver()`. |
 | `follow::UsbBus` | The bus of real USB devices. |
-| `follow::Found` | What came back: `WireWeaver`, `RpBootsel`, `Stm32Dfu` or `Other`. |
-| `wire_weaver_client::ww_picoboot` | The PICOBOOT host alone: `flash`, `read`, `write`, `chip_id`, `reboot2` (feature `picoboot`). |
+| `follow::Found` | What came back: `WireWeaver`, `RpBootsel` or `Other`. |
+| `wire_weaver_client::ww_picoboot` | The PICOBOOT host alone: `flash`, `read`, `write`, `chip_id`, `reboot2`. |
 
 `gone()` matters when a board reboots into the same kind of firmware: the host must see it leave before it can tell
 the new run from the old one. `ww_picoboot` is the crate [picoboot_host](https://github.com/vhrdtech/picoboot_host),
@@ -105,8 +104,8 @@ a backup register, checked first thing after reset. The bootloader enumerates as
 DfuSe extension; it doesn't work under read protection level 1.
 
 The firmware reports the serial number the bootloader forms from the chip's unique id.
-`follow::stm32_serial([uid0, uid1, uid2])` (feature `stm32_dfu`) makes that string on the host; it has not been
-compared with a real H72x yet, and `ww dfu stm32 list` shows the real one.
+`follow::stm32_serial([uid0, uid1, uid2])` makes that string on the host; it has not been compared with a real H72x
+yet, and `ww dfu stm32 list` shows the real one.
 
 On the host, `follow::stm32_dfu_update(&serial, &image, None, &mut progress)` follows the board, with the `stm32_dfu`
 feature of `wire_weaver_client`. `ww dfu stm32` has the same commands as `ww dfu rp`, and `read` and `erase` besides.

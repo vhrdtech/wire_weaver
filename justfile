@@ -190,10 +190,6 @@ check: check-core check-mcu check-wasm check-examples-mcu
 check-core:
     # Checking core
     @cargo check
-    # the client without the boot ROM flashers and with each alone (the workspace's build unifies both on)
-    @cargo check -p wire_weaver_client --lib
-    @cargo check -p wire_weaver_client --lib --features picoboot
-    @cargo check -p wire_weaver_client --lib --features stm32_dfu
     # check ww_device with features used on embedded targets
     @cargo check -p ww_device --features=defmt,embassy-time
     @cargo check -p ww_device --features=defmt,embassy-net,ws,udp

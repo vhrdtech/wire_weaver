@@ -4,6 +4,7 @@ license = "MIT"
 version = "0.1.0"
 edition = "2024"
 publish = false
+default-run = "ecc_flash_g0b1"
 
 [dependencies]
 cortex-m = { version = "0.7", features = ["critical-section-single-core"] }

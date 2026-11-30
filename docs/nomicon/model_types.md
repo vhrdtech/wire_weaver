@@ -5,12 +5,12 @@ level: nomicon
 # Types and values in the model
 
 Besides the API's structure, the model describes the data types that cross the wire, and it can hold a value of
-such a type. A dynamic client decodes wire bytes into a `Value` by walking a `Type`, without any Rust type for the API
+such a type. A [[dynamic client]] decodes wire bytes into a `Value` by walking a `Type`, without any Rust type for the API
 at hand.
 
 ## Type
 
-`Type` has every shape a value on the wire can have. It is written with a `unib32` discriminant.
+`Type` has every shape a value on the wire can have. It is written with a `unib32` [[discriminant]].
 
 ```rust title="sketch: Type, docs left out"
 pub enum Type<'i> {
@@ -66,8 +66,8 @@ The two `#[flag]` lines are how the model itself uses the technique it describes
 and `default` sit next to each other, as `ww_version::Version` does.
 
 An `ItemEnum` also says what a reader does with a variant it doesn't know, in `future_version`: a catch-all variant,
-`Unknown` by default, or `Off` for `no_future_version`. The evolution checker lets a variant be appended only to an
-enum with the catch-all, and the dynamic decoder reads a newer variant as `<unknown N>` where there is one and
+`Unknown` by default, or `Off` for `no_future_version`. The [[evolution checker]] lets you append a variant only to an
+enum with the catch-all. The dynamic decoder reads a newer variant as `<unknown N>` where there is a catch-all, and
 fails where there is not.
 
 ## Value

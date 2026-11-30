@@ -4,21 +4,22 @@ level: nomicon
 
 # Trait attachments
 
-Host code written for a reusable trait, such as a `ww_gpio::Bank` or a `ww_dfu::BootControl`, should not need to know
-which device it talks to, under which path the trait sits there, or how the device is connected. An attachment is
+Host code written for a reusable trait, such as a `ww_gpio::Bank` or a `ww_dfu::BootControl`, should not depend on
+the device. It should not need to know which device it talks to, where the trait sits there, or how the device is
+connected. An [[attachment]] is
 what such code takes instead of a device.
 
 ## What an attachment holds
 
-Every generated client struct has an `.attachment()` method, at every level of the API tree: the root struct, and the
-struct returned for a nested or array trait, whether the trait is global or project-local. It returns a
+Every generated [[client]] struct has an `.attachment()` [[method]], at every level of the API tree. That is the root
+struct, and the struct returned for a nested or array trait, whether the trait is global or project-local. It returns a
 `wire_weaver_client::Attachment`, a self-contained handle that bundles:
 
-- the `Commander`, already pointing at that exact resource path on that exact device;
+- the `Commander`, already pointing at that exact [[resource]] path on that exact device;
 - the source crate's name and version, and the trait's name, of whatever trait lives there.
 
-Because it carries this identity, an attachment can go to code that has never heard of the device or of its top-level
-API trait, as long as that code knows the global trait underneath.
+Because it carries this identity, an [[attachment]] can go to code that has never heard of the device or of its
+top-level [[API trait]]. That code needs to know only the global trait underneath.
 
 ## Using one
 
@@ -42,7 +43,7 @@ for pin in &mut pins {
 ```
 
 `BankBlocking::new` never sees `AllGpio` or `AllGpioApi`. It checks `trait_name()` and `source_crate()` of the
-attachment and returns `Error::IncompatibleTrait` when they don't match. That runtime check makes it safe to accept an
+[[attachment]] and returns `Error::IncompatibleTrait` when they don't match. That runtime check makes it safe to accept an
 attachment from the API of any device.
 
 ## The driver's side

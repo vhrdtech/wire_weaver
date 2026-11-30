@@ -5,12 +5,14 @@ level: nomicon
 # Smaller dispatcher arms
 
 An arm of the [[dispatcher]] is repeated for every resource of an API, so each byte in it counts many times.
-Two changes made the arms small: only what differs between resources stays in them, and errors are written
+Two changes made the arms small: only what differs between [[resources]] stays in them, and errors are written
 where they happen. The tables compare the builds before and after each change.
 
 ## Dispatcher arms: only what differs (SRV-51)
 
-Every call, read and write arm of the generated dispatcher used to carry the whole reply inline: the event kind builder, a `map_err` per fallible step, the `seq != 0` check, the serializer call and the full `RpcResult` / `GetResult` / `SetResult` match. In a `no_alloc` server an arm now keeps only what differs per resource: it decodes the arguments or the value (`ww_client_server::dispatch::des`), calls the handler and hands its whole result to a shared reply path in `ww_client_server::dispatch`. The paths are `#[inline(never)]` and generic over the value and user error types, so a firmware has one copy per type, not one per resource, and every error site of a level goes through one cold constructor (`dispatch::err`). The reply bytes are the same (TEST-31), and so are the handler signatures.
+Every call, read and write arm of the generated [[dispatcher]] used to carry the whole reply inline. That was the [[event]] kind builder, a `map_err` per fallible step, the `seq != 0` check, the serializer call and the full `RpcResult` / `GetResult` / `SetResult` match. In a `no_alloc` [[server]] an arm now keeps only what differs per [[resource]]. It decodes the arguments or the value (`ww_client_server::dispatch::des`) and calls the [[handler]].
+
+Then it hands the handler's whole result to a shared reply path in `ww_client_server::dispatch`. The paths are `#[inline(never)]` and generic over the value and user error types, so a firmware has one copy per type, not one per resource. Every error site of a level goes through one cold constructor, `dispatch::err`. The reply bytes are the same (TEST-31), and so are the handler signatures.
 
 What each kind of resource generates:
 
@@ -28,7 +30,7 @@ What each kind of resource generates:
 | stream or sink sideband             | call the sideband handler                                            | `reply_sideband`                             |
 | sink write                          | decode, call                                                         | `reply_ok`                                   |
 
-A variant the handler's type allows but its model doesn't expect still has its old answer, in the shared path: an `immediate` method that returns `Deferred` sends nothing now, a stream function that defers is refused. A `no_alloc = false` server (a host) keeps the inline arms: its replies grow into a buffer of their own (CLT-55).
+A variant that the handler's type allows but its model doesn't expect keeps its old answer, now in the shared path. An `immediate` [[method]] that returns `Deferred` sends nothing, and a [[stream]] function that defers is refused. A `no_alloc = false` server (a host) keeps the inline arms: its replies grow into a buffer of their own (CLT-55).
 
 Measured 3 Nov 2026, before (master c440491e plus the harness) and after, both built in the same worktree, bytes:
 
@@ -43,11 +45,11 @@ Measured 3 Nov 2026, before (master c440491e plus the harness) and after, both b
 | call with types of its own         |   300 |    96 |    64 |    96 |   136 |    60 |    96 |    96 |
 | mean of the four shared-type kinds |   238 |    86 |   106 |    87 |   210 |    94 |   112 |    97 |
 
-The per-resource cells include the handlers' own bodies (a property's getter and setter are 48 B of the 110). The floor grows by the shared paths a one-method server now links (270-590 B), so a server with more than a few resources is smaller; at `fw-3` the 8-resource server is still 380-520 B larger, as each shared path inlines its serializers there. Every cell is steadier than before: the arms no longer decide whether LLVM inlines a level into its caller.
+The per-resource cells include the handlers' own bodies: a [[property]]'s getter and setter are 48 B of the 110. The floor grows by 270-590 B, the shared paths that a one-method server now links. A server with more than a few resources is smaller. At `fw-3` the 8-resource server is still 380-520 B larger, as each shared path inlines its serializers there. Every cell is steadier than before: the arms no longer decide whether LLVM inlines a level into its caller.
 
-The first step alone, the cold error constructor without the shared reply paths, was measured too and isn't worth it on its own: the 8-resource server lost 16-492 B, but the floor grew 220-460 B and the per-resource cells got worse (a stream 484 → 786 B at `z`, sync), as the arms still built their replies inline around the calls.
+The first step alone, the cold error constructor without the shared reply paths, isn't worth it on its own. Measured by itself, it made the 8-resource server 16-492 B smaller, but the floor grew 220-460 B. The per-resource cells got worse too, such as a stream from 484 to 786 B at `z`, sync. The arms still built their replies inline around the calls.
 
-Instructions per request, `just dispatch-budget` (Cortex-M3 under QEMU), warm run:
+Instructions per [[request]], `just dispatch-budget` (Cortex-M3 under QEMU), warm run:
 
 | request                         | z, sync before | after | z, async before | after | 3, sync before | after | 3, async before | after |
 |---------------------------------|------:|------:|------:|------:|------:|------:|------:|------:|
@@ -64,7 +66,11 @@ The replies are the same bytes. Nearly all of the increase is `compiler_builtins
 
 ## Errors written in place (SRV-52)
 
-Every level of the dispatcher returned `Result<WrAction, Error>` and passed it up with `?`, and the root wrote the error. That `Result` is 16-20 B, so each level copied it into its caller's, and LLVM spent `Try::branch`, `map_err` and the copies on every error site and every return. Now a level gets a small context, `ww_client_server::dispatch::Dispatch` (the request, the path, the writer's state where the reply starts, whether it is an element of a multi request), and returns a one or two byte `WrAction`. An error is written where it happens by one cold function, `dispatch::err`, that rewinds the writer to where the reply starts and writes the `Error` there; the level returns `WrAction::WrittenErr`. A level no longer carries the event kind builder up either: the root knows where the reply starts and fills in the kind's nibble there. In a multi request each element's errors are written where the element starts. Only when not even the error fits does the root return `WrAction::Failed`'s `shrink_wrap::Error`, as it did before. The reply bytes are the same (TEST-31).
+Every level of the [[dispatcher]] returned `Result<WrAction, Error>` and passed it up with `?`, and the root wrote the error. That `Result` is 16-20 B, so each level copied it into its caller's. LLVM spent `Try::branch`, `map_err` and the copies on every error site and every return.
+
+Now a level gets a small context, `ww_client_server::dispatch::Dispatch`, and returns a one or two byte `WrAction`. The context holds the [[request]], the path, the writer's state where the reply starts, and whether the request is an element of a multi request. One cold function, `dispatch::err`, writes an error where it happens: it rewinds the writer to where the reply starts and writes the `Error` there. The level then returns `WrAction::WrittenErr`.
+
+A level no longer carries the [[event]] kind builder up either: the root knows where the reply starts and fills in the kind's nibble there. In a multi request each element's errors are written where the element starts. Only when not even the error fits does the root return `WrAction::Failed`'s `shrink_wrap::Error`, as before. The reply bytes are the same (TEST-31).
 
 Measured 3 Nov 2026 against SRV-51 (commit `6059e1a8`) and the SRV-51 baseline above, in the same worktree, bytes:
 
@@ -74,7 +80,7 @@ Measured 3 Nov 2026 against SRV-51 (commit `6059e1a8`) and the SRV-51 baseline a
 | 8 resources, two of each kind      | 17686 | 17370 | 18758 | 18258 | 24054 | 23694 | 25198 | 24598 |
 | mean of the four shared-type kinds |    86 |    86 |    87 |    88 |    94 |   104 |    97 |    96 |
 
-Against the baseline before SRV-51, the 8-resource server is now 1068 B smaller at `z` sync and 840 B async, and the same size at `fw-3` (+24 B sync, −76 B async). The saving grows with the number of levels a request passes: these servers have two.
+Against the baseline before SRV-51, the 8-[[resource]] server is now 1068 B smaller at `z` sync and 840 B smaller async. At `fw-3` it is the same size: +24 B sync, −76 B async. The saving grows with the number of levels a request passes: these [[servers]] have two.
 
 Instructions per request, `just dispatch-budget` (Cortex-M3 under QEMU), warm run, before SRV-51 → after SRV-52:
 
@@ -91,7 +97,9 @@ Instructions per request, `just dispatch-budget` (Cortex-M3 under QEMU), warm ru
 
 At `z` the answers take 6-8 % fewer instructions than before SRV-51, the error paths 0.4-0.6 % more; at `fw-3` everything is within 3 %. The future of `process_request_bytes` in the `use_async` server is 528 B, 16 B more than before (512 B): the context the root keeps across its await.
 
-One kind got dearer through SRV-51 and SRV-52, measured on master with SW-72's `MaxLenBounds` kind: a `MaxLen<&str, N>` property with a different `N` each costs 309 B at `z` sync (236 B before), 316 B async (206 B), 526 B at `fw-3` sync (324 B) and 516 B async (292 B). The shared paths are generic over the value type, so every distinct type gets its own `des`, `reply_value` and `reply_get_unit_err`: 164 B per type at `z`, 360 B at `fw-3`, where `des` inlines the whole `&str` decoder. Calls with types of their own got cheaper all the same (300 → 96 B at `z`), as their serdes is per type anyway. Making the value paths take erased serializers is [SRV-55](flash_reply_paths.md#reply-paths-without-a-copy-per-type-srv-55); making `des` a plain `#[inline]` was tried and is no fix (`MaxLen` 526 → 478 B at `fw-3`, but a call with its own types 107 → 196 B).
+One kind got dearer through SRV-51 and SRV-52, measured with SW-72's `MaxLenBounds` kind. A `MaxLen<&str, N>` [[property]] with a different `N` each costs 309 B at `z` sync, against 236 B before. It costs 316 B async (206 B before), 526 B at `fw-3` sync (324 B) and 516 B async (292 B). The shared paths are generic over the value type, so every distinct type gets its own `des`, `reply_value` and `reply_get_unit_err`. That is 164 B per type at `z`, and 360 B at `fw-3`, where `des` inlines the whole `&str` decoder.
+
+Calls with types of their own got cheaper all the same, from 300 to 96 B at `z`, as their [[serdes]] is per type anyway. Making the value paths take erased serializers is [SRV-55](flash_reply_paths.md#reply-paths-without-a-copy-per-type-srv-55). Making `des` a plain `#[inline]` is no fix: `MaxLen` goes from 526 to 478 B at `fw-3`, but a call with its own types from 107 to 196 B.
 
 ## Where to go next
 

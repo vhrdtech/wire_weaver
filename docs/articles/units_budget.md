@@ -11,8 +11,8 @@ chapter measures the claim with a program you can run again whenever [[Fixed]] c
 ## Two twins
 
 The program is `examples_mcu/mcu_qemu/src/unit_budget.rs`. Every case has a plain twin and a `Fixed` twin that write
-and read the same bytes. A hash of the written buffer and the values read back must be equal for the pair, so any
-difference comes from the type and not from the wire format. The types of the struct and [[property]] cases are:
+and read the same bytes. The hash of the written buffer and the values read back must be equal for the pair. Any
+difference therefore comes from the type and not from the [[wire format]]. The types of the struct and [[property]] cases are:
 
 ```rust
 --8<-- "examples_mcu/mcu_qemu/src/unit_budget.rs:types"
@@ -82,8 +82,8 @@ just units-budget --cycles --no-qemu ...   # the board alone, on a PC without QE
 
 ## Cycles on the board
 
-The same cases ran on an STM32H725IG (Cortex-M7 at 540 MHz, instruction and data caches on) and were counted with the
-cycle counter, on 29 November 2026, at both levels. Warm run first, cold run in brackets. The bytes and hashes match
+The same cases ran on an STM32H725IG (Cortex-M7 at 540 MHz, instruction and data caches on), at both levels. The
+cycle counter counted them on 29 November 2026. Warm run first, cold run in brackets. The bytes and hashes match
 the QEMU run.
 
 ```console
@@ -101,8 +101,8 @@ the QEMU run.
 - These cycles were counted before the struct encoder lost its `memcpy` call and the `Series` decoder its second
   walk (see [Since the first baseline](#since-the-first-baseline)). They match the 264.8 and 660.8 instructions of
   that build, not the ones above.
-- A cycle is not an instruction: at `fw-z` the struct encoder took 297 to 299 cycles for 265 instructions, the
-  `Series` decoder 682 to 704 for 661, the range check 8.8 for 10.2. Only the range check, a few register
+- A cycle is not an instruction. At `fw-z` the struct encoder took 297 to 299 cycles for 265 instructions. The
+  `Series` decoder took 682 to 704 for 661, and the range check 8.8 for 10.2. Only the range check, a few register
   instructions, runs faster than one instruction a cycle.
 - `fw-3` takes 0.5 to 0.8 times the cycles of `fw-z` for the struct and `Series` cases.
 
@@ -118,8 +118,8 @@ The first measurement, on 27 October 2026, gave these instructions per operation
 | `Series` decode | 424.0 | 424.0 | 324.0 | 324.0 |
 | range check | 10.2 | 10.2 | 6.5 | 6.5 |
 
-Flash of the whole image was 13 714 bytes with the plain cases only and 13 714 with the `Fixed` cases only at `fw-z`
-(+0), and 20 150 and 20 218 at `fw-3` (+68). Stack frames were equal in every pair (72, 80, 136 and 256 bytes at
+At `fw-z` the whole image took 13 714 bytes of flash with the plain cases only, and 13 714 with the `Fixed` cases
+only (+0). At `fw-3` it took 20 150 and 20 218 bytes (+68). Stack frames were equal in every pair (72, 80, 136 and 256 bytes at
 `fw-z`), and the range check's frame was 16 bytes at `fw-z`. No wide arithmetic was linked for the `u64` field:
 `Fixed` has its own storage trait and doesn't turn on `ww_numeric`'s `u64`.
 
@@ -129,17 +129,22 @@ grew since, for plain integers and `Fixed` alike:
 - Decoding a `Series` went from 424.0 to 464.2 instructions per item at `fw-z`, and from 324.0 to 329.2 at `fw-3`.
   SW-87 in `shrink_wrap` stopped keeping column cursors in a decoded `Series`, and `iter()` then walked every column
   again to find them. On 29 November 2026 that took 660.8 instructions per item at `fw-z` and 477.6 at `fw-3`, against
-  450.9 and 323.9 one commit before. Now `iter()` doesn't check the columns a second time and doesn't walk the last
-  one. The loops per item are the same instructions as before SW-87. The 13.3 and 5.3 instructions per item left are
-  a cost per `Series`, spread over its 32 items: the column header is read again and the cursors are built. The plain
-  decoder's stack frame is 224 bytes at `fw-z` (256 before SW-87) and 192 at `fw-3` (280). The whole image is 272
-  bytes larger at `fw-z` than before SW-87 and 128 at `fw-3`.
+  450.9 and 323.9 one commit before.
+
+  Now `iter()` doesn't check the columns a second time and doesn't walk the last one. The loops per item are the
+  same instructions as before SW-87. The 13.3 and 5.3 instructions per item left are a cost per `Series`, spread over
+  its 32 items. The decoder reads the column header again and builds the cursors.
+
+  The plain decoder's stack frame is 224 bytes at `fw-z` (256 before SW-87) and 192 at `fw-3` (280). The whole image
+  is 272 bytes larger at `fw-z` than before SW-87 and 128 at `fw-3`.
 - Encoding the struct went from 212.8 to 264.8 instructions at `fw-z` on 18 November 2026, and is 185.8 since
   29 November. SW-83 in `shrink_wrap` added calls of `copy_from_slice` to `BufWriter`. With more call sites, LLVM
-  stopped inlining it at `opt-level = "z"`, so the 8 bytes of the `u64` field went through a call of `memcpy`: 52
-  more instructions per message. Since `shrink_wrap` 0f25992 the 8- and 16-byte numbers are a store of their width,
-  whatever the inliner decides. That took the struct encoder below the first baseline, to 185.8 at `fw-z` and
-  128.1 at `fw-3`, and the whole image 296 bytes smaller at `fw-z` and 92 at `fw-3`. Stack frames didn't change.
+  stopped inlining it at `opt-level = "z"`. The 8 bytes of the `u64` field then went through a call of `memcpy`: 52
+  more instructions per message.
+
+  Since `shrink_wrap` 0f25992 the 8- and 16-byte numbers are a store of their width, whatever the inliner decides.
+  That took the struct encoder below the first baseline, to 185.8 at `fw-z` and 128.1 at `fw-3`. The whole image got
+  296 bytes smaller at `fw-z` and 92 at `fw-3`. Stack frames didn't change.
 
 ## Not measured yet
 

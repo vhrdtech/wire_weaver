@@ -6,7 +6,7 @@ level: basic
 
 An instrument is tested the way it is used: set it up, switch it on, measure, and check the answer. A test bench
 does that for every case, every time the firmware changes. This chapter builds such a bench for the bench supply with
-pytest, the usual Python test runner, against the simulated device. No board is needed, so the bench runs on any PC
+pytest, the usual Python test runner, against the [[simulated device]]. No board is needed, so the bench runs on any PC
 and in continuous integration.
 
 The bench is [`examples/bench_supply_py/tests/test_bench_supply.py`]. The `wire_weaver` Python module of
@@ -25,13 +25,13 @@ Each test then connects to it, sets up what it needs, and checks the answers.
 
 The device process is `bench_supply_hub_device`, in [`examples/bench_supply/src/bin/hub_device.rs`]. It holds the
 simulated bench supply and the [[hub]] together. The hub is the program that shares devices between the programs of
-one user: every client connects to it through a socket, and it passes the calls on to the device. Several tests, a
+one user. Every [[client]] connects to the hub through a socket, and the hub passes the calls on to the device. Several tests, a
 script and a GUI can then talk to one device at the same time.
 
 ## Starting the device
 
 A pytest [fixture](https://docs.pytest.org/en/stable/how-to/fixtures.html) is a function that sets something up for
-the tests that name it. `hub_device` builds and starts the device process, waits until the hub's socket appears, and
+the tests that name it. `hub_device` builds and starts the device process, waits until the [[hub]]'s socket appears, and
 stops the process after the last test:
 
 ```python
@@ -43,8 +43,8 @@ fresh temporary directory, so the bench never meets a hub or a device of another
 
 ## A fresh device for each test
 
-The fixture `dev` connects to the device through the hub, and closes the connection when the test ends. The device
-key `inproc:bench-supply` names the simulated device inside the hub's process:
+The fixture `dev` connects to the device through the [[hub]], and closes the [[connection]] when the test ends. The
+[[device key]] `inproc:bench-supply` names the [[simulated device]] inside the hub's process:
 
 ```python
 --8<-- "examples/bench_supply_py/tests/test_bench_supply.py:dev"
@@ -78,7 +78,7 @@ A measurement is a dictionary of its fields, and each field is a quantity whose 
 and milliamperes, as `Fixed<Volt, Milli, u16, ..>` says. The test compares those integers, so no rounding of a
 float can make it flaky.
 
-A common error is checked through `common`, as in [Errors](errors.md#from-python). The limits refuse a change while
+A [[common error]] is checked through `common`, as in [Errors](errors.md#from-python). The limits refuse a change while
 the output is on, and the old limit stays:
 
 ```python
@@ -107,12 +107,12 @@ values on both sides, and the device's answer.
 
 ## Against a board
 
-The tests only use `dev`, so the same tests check a board when `dev` connects to one. A board needs no hub process
-of the bench's own: `ww.connect` with a USB filter, such as a serial number, reaches it as in
-[From Python](python.md#connecting), and `hub_device` is then left out. The bench supply has no firmware, so its
-bench always runs against the simulated device.
+The tests only use `dev`, so the same tests check a board when `dev` connects to one. A board needs no [[hub]] process
+of the bench's own. `ww.connect` with a USB filter, such as a serial number, reaches it as in
+[From Python](python.md#connecting), and the call then leaves `hub_device` out. The bench supply has no firmware, so its
+bench always runs against the [[simulated device]].
 
 ## Where to go next
 
 - [Settings that survive a reboot](settings.md) keeps a device's settings in flash.
-- [Python](../python.md) covers the module in full: every type's Python value, streams and the interactive console.
+- [Python](../python.md) covers the module in full: every type's Python value, [[streams]] and the interactive console.

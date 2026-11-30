@@ -5,8 +5,8 @@ level: basic
 # Your own project
 
 The examples in this book are small projects of their own, and your device can take the same shape. This chapter
-shows that shape on the thermometer: which crates a project has, what each one depends on, and how the API crate is
-named and versioned. It then starts a project from a template for your board and writes its handlers with
+shows that shape on the thermometer. It shows which crates a project has, what each one depends on, and how to name
+and version the [[API crate]]. It then starts a project from a template for your board and writes its [[handlers]] with
 `ww api scaffold`.
 
 ## The crates of a project
@@ -29,7 +29,7 @@ firmware of two boards:
 | firmware, one per board | the board's pins and transport, around `thermometer_device` | the board's chip |
 
 The firmware crates hold little code of their own: [`examples_mcu/nucleo_g0b1re/src/bin/thermometer.rs`] and
-[`examples_mcu/rp2/src/bin/thermometer.rs`] give the same server a board and a USB transport. The simulated device in
+[`examples_mcu/rp2/src/bin/thermometer.rs`] give the same [[server]] a board and a USB [[transport]]. The [[simulated device]] in
 [`examples/thermometer/src/lib.rs`] gives it a board that exists only in software. So the code you test on your PC
 is the code that runs on the board.
 
@@ -38,14 +38,14 @@ is the code that runs on the board.
 
 ## What each crate depends on
 
-The API crate depends on `ww_api` and nothing from the runtime. `ww_api` holds what an API needs to compile: the
-macros, the wire format and the common error types. The thermometer also takes `ww_si` for its numbers with units:
+The [[API crate]] depends on `ww_api` and nothing from the runtime. `ww_api` holds what an API needs to compile: the
+macros, the [[wire format]] and the [[common error]] types. The thermometer also takes `ww_si` for its numbers with units:
 
 ```toml
 --8<-- "examples/thermometer_api/Cargo.toml:dependencies"
 ```
 
-The device crate adds `wire_weaver`, which generates the server code, and `ww_device`, which runs it over a
+The device crate adds `wire_weaver`, which generates the [[server]] code, and `ww_device`, which runs it over a
 [[transport]]:
 
 ```toml
@@ -53,7 +53,7 @@ The device crate adds `wire_weaver`, which generates the server code, and `ww_de
 ```
 
 The host crate takes the API with its `std` feature and `wire_weaver_client` with the transports it uses. The
-thermometer's host crate also depends on the device crate, for the simulated device:
+thermometer's host crate also depends on the device crate, for the [[simulated device]]:
 
 ```toml
 --8<-- "examples/thermometer/Cargo.toml:dependencies"
@@ -61,12 +61,12 @@ thermometer's host crate also depends on the device crate, for the simulated dev
 
 ## The API crate's name and versions
 
-The name of the API crate identifies the API worldwide. It goes into the API's identity that a device reports when
+The name of the [[API crate]] identifies the API worldwide. It goes into the API's identity that a device reports when
 a host connects, so two different APIs must not share a name. Publish the crate on crates.io for an open project,
 or pick a name unique enough for internal use.
 
 The crate carries two versions, as [Changing your API](changing_your_api.md) explains: the crate version for Rust
-code and the [[wire version]] for devices and hosts. A new API starts on `w0.0`, the design line, where any change is
+code and the [[wire version]] for devices and hosts. A new API starts on `w0.0`, the [[design line]], where any change is
 allowed and the [[snapshots]] it keeps are preliminary. Its first release moves to `w1.0`, as the thermometer's has. From then on,
 the [[evolution checker]] watches every change.
 
@@ -87,15 +87,15 @@ The Nucleo-G0B1RE template needs nothing but the board and its USB cable. Starti
 3. Give the project your own name with `just rename my_board`. It renames the crates, the directories and the
    command line.
 4. Run `just run` with the board plugged in. It builds and flashes the firmware and shows its log.
-5. Change the API crate, and write the handlers of what you added, as the next section shows.
+5. Change the [[API crate]], and write the [[handlers]] of what you added, as the next section shows.
 
 The template's own README describes each step and the commands it adds for the board.
 
 ## Handlers from the API
 
-Each method and property of the API needs a [[handler]] in the device crate. Their names and signatures depend on the
-options of the `ww_codegen!` call, so don't write them by hand. `ww api scaffold` reads the API crate and prints the
-server struct, a stub for each handler and the `ww_codegen!` call that matches them. For blinky's API, with async
+Each [[method]] and [[property]] of the API needs a [[handler]] in the device crate. Their names and signatures depend on the
+options of the `ww_codegen!` call, so don't write them by hand. `ww api scaffold` reads the [[API crate]] and prints the
+[[server]] struct, a stub for each handler and the `ww_codegen!` call that matches them. For blinky's API, with async
 handlers as the book's devices use:
 
 ```sh
@@ -115,6 +115,6 @@ handlers. New items need new handlers, and the compiler names any signature that
 
 ## Where to go next
 
-- [Python in full](python_in_full.md) drives the thermometer from Python: values, units, streams and errors.
+- [Python in full](python_in_full.md) drives the thermometer from Python: values, units, [[streams]] and errors.
 - [Changing your API](changing_your_api.md) keeps your API working as it changes.
-- [Handlers](../api/handlers.md) covers sync, async and shared handlers and the other options of `ww_codegen!`.
+- [Handlers](../api/handlers.md) covers sync, async and shared [[handlers]] and the other options of `ww_codegen!`.

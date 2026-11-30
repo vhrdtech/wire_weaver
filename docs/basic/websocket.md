@@ -4,10 +4,10 @@ level: basic
 
 # WebSocket
 
-WebSocket carries a device's messages over a TCP connection, so any device on a network that runs TCP can be a
+WebSocket carries a device's messages over a TCP [[connection]], so any device on a network that runs TCP can be a
 WireWeaver device. Examples are a Linux board, a gateway in front of devices on other media, and a simulator on your
 PC. TCP resends
-what the network loses, so no message goes missing while the connection holds. This is the transport of the simulated
+what the network loses, so no message goes missing while the connection holds. This is the [[transport]] of the simulated
 thermometer in the earlier chapters.
 
 This chapter serves the thermometer over WebSocket and connects to it from Rust, the command line and Python. It then
@@ -16,7 +16,7 @@ shows how a device announces itself on the local network, so that hosts find it 
 ## Serving over WebSocket
 
 The simulated thermometer serves WebSocket on port 8080 of the loopback address. The `thermometer_sim` example
-listens on a TCP port and hands each client's stream to the device:
+listens on a TCP port and hands each [[client]]'s [[stream]] to the device:
 
 ```sh
 cargo run -p thermometer --example thermometer_sim
@@ -28,8 +28,8 @@ The device side is the function `simulated()` in [`examples/thermometer/src/lib.
 --8<-- "examples/thermometer/src/lib.rs:simulated"
 ```
 
-`IoSocket` takes a stream of clients, here the connections that a TCP listener accepts. `WsConnection` accepts one
-client at a time, and `ws_server()` builds the server that the thermometer's event loop runs, exactly as it does over
+`IoSocket` takes a stream of clients, here the [[connections]] that a TCP listener accepts. `WsConnection` accepts one
+client at a time, and `ws_server()` builds the [[server]] that the thermometer's [[event loop]] runs, exactly as it does over
 USB. On a board, an `EmbassyNetSocket` on an `embassy-net` TCP stack takes the place of `IoSocket`.
 
 ## Connecting
@@ -40,8 +40,8 @@ A WebSocket device is selected by its URL:
 --8<-- "examples/thermometer/examples/connect.rs:websocket"
 ```
 
-Only plain `ws://` URLs work; there is no `wss://` yet. The examples serve the path `/ww`. The client doesn't check
-a serial number or a label before connecting, because it knows nothing about the device until it connects. Link setup
+Only plain `ws://` URLs work; there is no `wss://` yet. The examples serve the path `/ww`. The [[client]] doesn't check
+a serial number or a [[label]] before connecting, because it knows nothing about the device until it connects. Link setup
 still checks the API.
 
 The `ww` tool takes the URL with `--websocket`, as the [Properties](properties.md) chapter shows:
@@ -56,8 +56,8 @@ The Python module takes it as `websocket_url`:
 --8<-- "examples/thermometer_py/properties.py:connect"
 ```
 
-The same function reaches the other transports. `ww.connect()` without arguments looks for a USB device, and
-`ww.connect(rtt="STM32G0B1RETx")` reaches a board through a debug probe.
+The same function reaches the other [[transports]]. `ww.connect()` without arguments looks for a USB device, and
+`ww.connect(rtt="STM32G0B1RETx")` reaches a board through a [[debug probe]].
 
 When a device has more than one address, a LAN address and a VPN one for example, `websocket_urls([..])` takes all
 of them. The client opens them at once, and the first that answers wins.
@@ -74,7 +74,7 @@ every program on the same network segment can read.
 found at a new address is reached there.</figcaption>
 </figure>
 
-The `ww_dns_sd` crate announces a record for any server. The example `blinky_ws_device`
+The `ww_dns_sd` crate announces a record for any [[server]]. The example `blinky_ws_device`
 ([`examples/blinky/examples/ws_device.rs`]) serves the blinky API over WebSocket from a PC and announces it:
 
 ```rust
@@ -82,7 +82,7 @@ The `ww_dns_sd` crate announces a record for any server. The example `blinky_ws_
 ```
 
 The record has the instance name that people see, the port, and the path of the WebSocket. It also has the API's
-identity and wire version. An id that the device keeps for good means that a rename doesn't make it a different
+identity and [[wire version]]. An id that the device keeps for good means that a rename doesn't make it a different
 device. While the `Advertiser` lives, the record is on the network; dropping it withdraws the record. On Linux,
 `avahi-browse -r -t _wireweaver._tcp` lists what is announced.
 
@@ -93,7 +93,7 @@ device. While the `Advertiser` lives, the record is on the network; dropping it 
 
 ## Finding a device on the network
 
-The host side is `Discovery`. It browses for `_wireweaver._tcp` on a thread of its own and keeps the list of servers
+The host side is `Discovery`. It browses for `_wireweaver._tcp` on a thread of its own and keeps the list of [[servers]]
 current as they come, change address and go. The example [`examples/blinky/examples/discover.rs`] prints the list:
 
 ```rust
@@ -122,5 +122,7 @@ cargo run -p blinky --features dns_sd --example blinky_discover       # the host
 
 ## Where to go next
 
-[WebSocket in depth](../transport/websocket.md) covers the wire format, the limits of the device side, and the two
+[WebSocket in depth](../transport/websocket.md) covers the [[wire format]], the limits of the device side, and the two
 responders that announce records.
+
+The next chapter, [RTT](rtt.md), connects a board through its [[debug probe]].

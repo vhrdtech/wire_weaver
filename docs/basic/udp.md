@@ -4,7 +4,7 @@ level: basic
 
 # UDP
 
-UDP sends each message as a [[datagram]]: a packet that is sent without a connection and without a promise that it
+UDP sends each message as a [[datagram]]: a packet that is sent without a [[connection]] and without a promise that it
 arrives. It has less overhead than a TCP connection, and a stalled network never delays the datagrams behind it. This
 suits a device that sends many readings, where a missing one matters less than a late one.
 
@@ -27,7 +27,7 @@ It prints `thermometer at udp://127.0.0.1:9000`. The serving code is `simulated_
 ```
 
 The function takes any `DatagramSocket`, a socket that receives from anyone and sends to an address. The device runs
-the same event loop as over every other medium, with `udp_server()` in place of `ws_server()`. A
+the same [[event loop]] as over every other [[medium]], with `udp_server()` in place of `ws_server()`. A
 `UdpConnection` is the table of hosts that talk to the socket; this one holds one host. On a board, an
 `EmbassyNetUdpSocket` on an `embassy-net` stack is the socket, as the [UDP in depth](../transport/udp.md) page shows.
 
@@ -49,17 +49,17 @@ sample of the earlier chapter:
 
 [Choosing a transport](transports.md) runs the same program over WebSocket and gets the same line.
 
-Everything above the medium is the same as over USB or WebSocket: link setup, the version check, introspection, pings
+Everything above the [[medium]] is the same as over USB or WebSocket: link setup, the version check, [[introspection]], pings
 and timeouts. Two things differ.
 
-- UDP has no way to list devices, so the host has to know the address. A config can't filter by serial number or label
+- UDP has no way to list devices, so the host has to know the address. A config can't filter by serial number or [[label]]
   before connecting.
-- The host's socket is connected to the device address. The operating system therefore drops datagrams from anyone
+- The host's socket is connected to the device address. The operating system therefore drops [[datagrams]] from anyone
   else, and reports at once when nothing listens on the port.
 
 ## What a lost datagram costs
 
-A network drops datagrams now and then, and UDP doesn't resend them. What a drop costs depends on what it carried.
+A network drops [[datagrams]] now and then, and UDP doesn't resend them. What a drop costs depends on what it carried.
 
 <figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/udp_loss.svg"
@@ -67,13 +67,15 @@ A network drops datagrams now and then, and UDP doesn't resend them. What a drop
 resends it.</figcaption>
 </figure>
 
-- A lost request or reply makes the call fail with a timeout. The program decides whether to call again.
-- A lost event of a stream is gone. The host sees the events before and after it, and nothing resends the missing one.
+- A lost [[request]] or reply makes the call fail with a timeout. The program decides whether to call again.
+- A lost event of a [[stream]] is gone. The host sees the [[events]] before and after it, and nothing resends the missing one.
 
-If a lost event is not acceptable, use a transport that resends, such as [WebSocket](websocket.md). A
+If a lost event is not acceptable, use a [[transport]] that resends, such as [WebSocket](websocket.md). A
 [counted stream](../advanced/lossless.md) is the other choice: it tells the host what it missed.
 
 ## Where to go next
 
-[UDP in depth](../transport/udp.md) lets several hosts share one device port, and shows how the tests drop datagrams on
+[UDP in depth](../transport/udp.md) lets several hosts share one device port, and shows how the tests drop [[datagrams]] on
 purpose.
+
+The next chapter, [WebSocket](websocket.md), connects a device over a link that resends what it loses.

@@ -14,10 +14,10 @@ them.
 A [[borrowed]] type points into the bytes it was read from. Reading one copies nothing and allocates nothing, so it
 works in firmware without a heap. The price is the lifetime: the value lives only as long as the buffer it borrows.
 `Reading<'i>` of the [previous chapter](types_on_the_wire.md) is borrowed, and its `station: &'i str` points into the
-frame.
+[[frame]].
 
-An [[owned]] type copies its data out of the buffer into memory of its own: a `String` instead of a `&str`, a `Vec`
-instead of a list in the buffer. It needs an allocator, and in exchange it lives as long as you like. The frame's
+An [[owned]] type copies its data out of the buffer into memory of its own. It holds a `String` instead of a `&str`,
+and a `Vec` instead of a list in the buffer. It needs an allocator, and in exchange it lives as long as you like. The frame's
 buffer can take the next message while the value stays.
 
 <figure class="vz-figure" markdown="0">
@@ -31,14 +31,14 @@ an owned one.
 
 ## Getting the owned twin
 
-You don't write the owned type by hand. The directive `owned` in the attribute makes the derive generate it next to
-the type you wrote, with `Owned` added to its name. Here is the reading again:
+You don't write the [[owned]] type by hand. The directive `owned` in the attribute makes the derive generate it next to
+the type you wrote, with `Owned` added to its name. The reading again, now with `owned` in its attribute:
 
 ```rust
 --8<-- "examples/sensor_packet/src/lib.rs:reading"
 ```
 
-The derive generates `ReadingOwned`, with the same fields and the same derives. Each borrowed field type becomes its
+The derive generates `ReadingOwned`, with the same fields and the same derives. Each [[borrowed]] field type becomes its
 owned counterpart, and every other field stays as it is:
 
 | Field in `Reading<'i>`       | Field in `ReadingOwned` |
@@ -66,13 +66,13 @@ default on and gets both. One definition serves both ends, so the two can't drif
 
 ## Keeping a reading
 
-The gateway reads each frame into a `ReadingOwned` and keeps it in a log:
+The gateway reads each [[frame]] into a `ReadingOwned` and keeps it in a log:
 
 ```rust
 --8<-- "examples/sensor_packet/src/radio.rs:keep"
 ```
 
-`from_ww_bytes_owned` is the owned counterpart of `from_ww_bytes`, and `to_ww_bytes_owned` writes an owned value into
+`from_ww_bytes_owned` is the [[owned]] counterpart of `from_ww_bytes`, and `to_ww_bytes_owned` writes an owned value into
 a new `Vec<u8>`. The example clears the frame after the read, then prints the kept reading and writes it again:
 
 ```text
@@ -83,7 +83,7 @@ The kept reading survived the cleared frame, and it writes the same nine bytes t
 
 ## Which types the derive makes
 
-The derive looks at the fields to tell whether the type you wrote is borrowed or owned:
+The derive looks at the fields to tell whether the type you wrote is [[borrowed]] or [[owned]]:
 
 | You write                                                | It is    | `borrowed` and `owned` add            |
 |----------------------------------------------------------|----------|---------------------------------------|
@@ -109,5 +109,5 @@ both `Reading` and `ReadingOwned`.
 
 ## Where to go next
 
-- [Built-in types](built_in_types.md) lists the types a field can have, borrowed and owned, with their bytes.
+- [Built-in types](built_in_types.md) lists the types a field can have, [[borrowed]] and [[owned]], with their bytes.
 - The [derive reference](../serdes/derive_reference.md) lists every directive of `#[derive_shrink_wrap]`.

@@ -4,8 +4,8 @@ level: basic
 
 # A first look
 
-This chapter runs a small device on your PC and calls it three ways: from a Rust program, from the `ww` command
-line tool and from Python. It takes about five minutes and needs no board. Nothing is explained in depth here; the
+This chapter runs a small device on your PC and calls it in three ways: from a Rust program, from the `ww` tool and
+from Python. It takes about five minutes and needs no board. Nothing is explained in depth here; the
 Basic part builds the same device step by step, starting with [A device on your PC](../basic/first_device.md).
 
 The device is blinky, an LED that a host turns on and off. On your PC, the LED is a line of text that the device
@@ -32,7 +32,7 @@ shows for one call.
 the simulated device prints <code>LED on</code> when one of them calls <code>led_on</code>.</figcaption>
 </figure>
 
-Start the simulated device in the first terminal, and leave it running:
+Start the [[simulated device]] in the first terminal, and leave it running:
 
 ```sh
 cargo run -p blinky --example blinky_sim
@@ -43,7 +43,7 @@ the hosts connect to.
 
 ## The API
 
-Blinky's API is a Rust trait in [`examples/blinky_api/src/lib.rs`]. Each `fn` is a method that a host calls and
+Blinky's API is a Rust trait in [`examples/blinky_api/src/lib.rs`]. Each `fn` is a [[method]] that a host calls and
 the device answers:
 
 ```rust
@@ -57,12 +57,12 @@ two that switch the LED:
 --8<-- "examples/blinky_device/src/lib.rs:handlers"
 ```
 
-Everything between the trait and the handlers, the decoding of requests and the encoding of replies, is generated
+Everything between the trait and the handlers, the decoding of [[requests]] and the encoding of replies, is generated
 by WireWeaver.
 
 ## From a Rust program
 
-The host program in [`examples/blinky/examples/host.rs`] calls the methods through a generated [[client]]. A call
+The host program in [`examples/blinky/examples/host.rs`] calls the [[methods]] through a generated [[client]]. A call
 is prepared, then sent with `.call()`, and `.await` waits for the answer:
 
 ```rust
@@ -91,7 +91,7 @@ device tells `ww` its API, so `introspect` prints the trait you saw above, with 
 --8<-- "docs/generated/blinky/introspect.txt"
 ```
 
-`call` calls a method by name, with its arguments in parentheses:
+`call` calls a [[method]] by name, with its arguments in parentheses:
 
 ```ww
 --8<-- "docs/generated/blinky/call.txt"
@@ -104,7 +104,7 @@ its unit, `item`, because the API declares it as a count of items rather than a 
 
 The Python module also learns the API from the device, so a script calls any device without a build step. Building
 the module takes a few minutes the first time; [From Python](../basic/python.md) has the steps. The script
-[`examples/blinky_dyn_py/blinky.py`] connects to the simulated device and calls its methods as Python methods:
+[`examples/blinky_dyn_py/blinky.py`] connects to the [[simulated device]] and calls its [[methods]] as Python methods:
 
 ```python
 --8<-- "examples/blinky_dyn_py/blinky.py:calls"
@@ -121,7 +121,7 @@ The last line is a call that never left your PC. `set_led` takes a `bool`, so th
 
 ## What you saw
 
-- One Rust trait described the device. The device code and the Rust client were generated from it.
+- One Rust trait described the device. The device code and the Rust [[client]] were generated from it.
 - The same device answered a Rust program, a command line tool and a Python script, and the last two needed no code
   for it.
 - Types travelled with the API: the count kept its unit, and a wrong argument was refused on the host.

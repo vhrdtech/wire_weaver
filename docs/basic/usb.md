@@ -4,19 +4,19 @@ level: basic
 
 # USB
 
-USB is the transport to start with when a board has a USB port. A WireWeaver device uses a vendor-specific interface
+USB is the [[transport]] to start with when a board has a USB port. A WireWeaver device uses a vendor-specific interface
 with plain bulk endpoints, so Windows, macOS and Linux need no driver for it. The host side is the pure-Rust
 [nusb](https://github.com/kevinmehall/nusb) library, so there is no libusb to install either.
 
 This chapter connects a host program to a thermometer on a board. It also shows the firmware that makes the board
-reachable. The thermometer's firmware runs on two boards, the Pico 2 and the Nucleo G0B1RE. It uses the handlers and the event
-loop of the simulated device from the earlier chapters, so only the board code differs.
+reachable. The thermometer's firmware runs on two boards, the Pico 2 and the Nucleo G0B1RE. It uses the [[handlers]] and the [[event loop]]
+of the [[simulated device]] from the earlier chapters, so only the board code differs.
 
 ## Finding a device
 
 A USB device describes itself in [[string descriptors]], short texts that the operating system reads when the device is
 plugged in. WireWeaver puts the API into one of them, so a host knows what a device does without opening it. Each
-filter of a client config looks at one descriptor, as the figure shows.
+filter of a [[client]] config looks at one descriptor, as the figure shows.
 
 <figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/usb_filters.svg"
@@ -34,7 +34,7 @@ the first one, or to the one whose serial number it is given:
 
 [`examples/thermometer/examples/connect.rs`] is the whole program. With a board plugged in, run it with
 `cargo run -p thermometer --example thermometer_connect -- usb`, and add `--serial` when several boards are plugged
-in. It prints the same line as the other transports, `input 1:` and the chip's temperature.
+in. It prints the same line as the other [[transports]], `input 1:` and the chip's temperature.
 
 ## Listing the devices
 
@@ -55,9 +55,9 @@ table; the API column is the API id that the device put into its descriptor.
 
 ## Serving over USB
 
-On the device, `wire_weaver_usb_embassy` puts the generated server on top of any
+On the device, `wire_weaver_usb_embassy` puts the generated [[server]] on top of any
 [embassy-usb](https://docs.rs/embassy-usb) driver. `usb_init()` returns two things that each run in a task of their
-own. The USB device talks to the host controller, and the server runs your handlers. The Nucleo's
+own. The USB device talks to the host controller, and the server runs your [[handlers]]. The Nucleo's
 firmware, [`examples_mcu/nucleo_g0b1re/src/bin/thermometer.rs`], starts both:
 
 ```rust
@@ -71,7 +71,7 @@ The arguments of `usb_init()` in order:
    message the device accepts.
 3. `UsbTimings` sets how long the device collects small messages into one packet. The `fs_higher_speed()` value is
    1 ms for a full-speed bus.
-4. `Thermometer::link_config()` is what the link layer tells the host during setup: the API's identity and version.
+4. `Thermometer::link_config()` is what the [[link layer]] tells the host during setup: the API's identity and version.
 5. `Thermometer::API_ID` is the text of the interface descriptor that `ww list` shows in its API column.
 6. The closure fills in the descriptors that you choose, here the product name and the chip's unique id as the serial
    number.
@@ -84,7 +84,7 @@ Then run the host program above.
 
 - **Hot-plug.** A device that disappears fails the calls in flight, and the program can connect again without
   restarting. [When the device goes away](connection_loss.md) shows how to do that automatically.
-- **Many messages per packet.** Small requests and events share one USB packet, so throughput is limited by the bus
+- **Many messages per packet.** Small [[requests]] and [[events]] share one USB packet, so throughput is limited by the bus
   and not by the packet rate.
 - **Full duplex.** Sending and receiving never block each other, so a busy device can't stall the host.
 - **An identity check.** Link setup compares the API and its version before any application data flows. A host
@@ -102,3 +102,5 @@ Then run the host program above.
 [USB in depth](../transport/usb.md) covers a driver that `usb_init()` doesn't know, your own VID and PID, and the
 accumulation window. [How USB works inside](../advanced/usb_inside.md) lists the descriptors and the framing, for
 anyone who writes a device without `wire_weaver_usb_embassy`.
+
+The next chapter, [UDP](udp.md), connects the same device over a network.

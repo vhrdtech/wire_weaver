@@ -4,9 +4,9 @@ level: basic
 
 # Structs and enums
 
-Your own types go on the wire the same way as the built-in ones: put `#[derive_shrink_wrap]` on a struct or an enum,
-and it can be a field of another type. This chapter shows what a struct and an enum cost on the wire, and how an enum
-picks the size of the number that tells its variants apart.
+Your own types go on the wire the same way as the built-in ones. Put `#[derive_shrink_wrap]` on a struct or an enum,
+and it can be a field of another type. This chapter shows what a struct and an enum cost on the wire. It also shows
+how an enum picks the size of the number that tells its variants apart.
 
 The sensor node of the example sends more than readings. After power-up it says hello with its number and its
 firmware version, and before its battery runs out it says goodbye. Each of these is a message, and an enum holds all
@@ -72,8 +72,8 @@ The figure shows the same bytes laid out by what they hold:
 come last.</figcaption>
 </figure>
 
-Each message starts with its discriminant in the first nibble: 0 for `Hello`, 1 for `Reading`, 2 for `Goodbye`.
-`Goodbye` has no fields, so it is that nibble and four bits of padding. `Hello` has the node's number, `07`, and the
+Each message starts with its [[discriminant]] in the first nibble: 0 for `Hello`, 1 for `Reading`, 2 for `Goodbye`.
+`Goodbye` has no fields, so it is that nibble and four bits of [[padding]]. `Hello` has the node's number, `07`, and the
 firmware version, `31 2e 30` for `"1.0"`. Its last byte holds two lengths, a nibble each: 1 byte for the node's
 number and 3 for the version.
 
@@ -83,8 +83,8 @@ reading's own length, 9, follows at the back. It takes two nibbles, `19`, becaus
 ## A variant the reader doesn't know
 
 A gateway with older software can get a message from a newer node with a variant it has never heard of. The derive
-prepares every enum for this: it adds a variant `Unknown(u32)` after the ones you declare, which holds the
-discriminant of a variant the reader doesn't know. The older gateway then gets `Message::Unknown(3)` instead of an
+prepares every enum for this: it adds a variant `Unknown(u32)` after the ones you declare. That variant holds the
+[[discriminant]] of a variant the reader doesn't know. The older gateway then gets `Message::Unknown(3)` instead of an
 error, and can log it and go on.
 
 `Unknown` takes no number of its own, and it doesn't change the bytes of any other variant.

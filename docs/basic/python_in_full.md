@@ -5,8 +5,8 @@ level: basic
 # Python in full
 
 The earlier chapters used Python for a line or two at a time. This chapter goes through the rest of the `wire_weaver`
-Python module on the thermometer: how to look around a device's API, how values and units look in Python, how to
-read a [[stream]] and feed a [[sink]], and where each kind of error comes from. It ends with the interactive console and
+Python module on the thermometer. It shows how to look around a device's API and how values and units look in
+Python. It then reads a [[stream]], feeds a [[sink]], and shows where each kind of error comes from. It ends with the interactive console and
 the device's log files.
 
 The module needs no code generated for your API. It reads the API from the device when it connects, through
@@ -180,8 +180,8 @@ device connected as `dev`. From a checkout of [vhrdtech/ww_tools](https://github
 just py --serial 0123
 ```
 
-`just py --help` lists the other ways to pick a device: by its [[label]], its USB vendor and product IDs, its [[debug probe]],
-or the API's source for a device without [[introspection]]. With `--no-connect` the prompt only imports the module, and
+`just py --help` lists the other ways to pick a device. You can pick a device by its [[label]], its USB vendor and
+product IDs or its [[debug probe]]. For a device without [[introspection]], you give the API's source. With `--no-connect` the prompt only imports the module, and
 `dev = ww.connect(websocket_url="ws://127.0.0.1:8080/ww")` reaches the simulated thermometer from there.
 
 ## Log files
@@ -194,6 +194,6 @@ example into pandas. The [logring](../logring.md) page links to logring's own bo
 
 - [Python: streams that lose nothing](../advanced/python_streams.md) reads counted and [[reliable streams]], and resumes
   them from a [[cursor]].
-- [Python: observing every sample](../advanced/python_observing.md) observes a group of [[properties]], sample by sample.
+- [Python: observing every sample](../advanced/python_observing.md) [[observes]] a group of [[properties]], sample by sample.
 - [Python: working without a device](../advanced/python_offline.md) reads an API from its source and rescales numbers.
 - [Python](../python.md) lists every argument of `ww.connect()` and every value conversion.

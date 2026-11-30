@@ -5,8 +5,8 @@ level: basic
 # Your own project
 
 The examples in this book are small projects of their own, and your device can take the same shape. This chapter
-shows that shape on the thermometer: which crates a project has, what each one depends on, and how the [[API crate]] is
-named and versioned. It then starts a project from a template for your board and writes its [[handlers]] with
+shows that shape on the thermometer. It shows which crates a project has, what each one depends on, and how to name
+and version the [[API crate]]. It then starts a project from a template for your board and writes its [[handlers]] with
 `ww api scaffold`.
 
 ## The crates of a project
@@ -117,4 +117,4 @@ handlers. New items need new handlers, and the compiler names any signature that
 
 - [Python in full](python_in_full.md) drives the thermometer from Python: values, units, [[streams]] and errors.
 - [Changing your API](changing_your_api.md) keeps your API working as it changes.
-- [Handlers](../api/handlers.md) covers sync, async and shared handlers and the other options of `ww_codegen!`.
+- [Handlers](../api/handlers.md) covers sync, async and shared [[handlers]] and the other options of `ww_codegen!`.

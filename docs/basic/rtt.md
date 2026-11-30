@@ -14,7 +14,7 @@ chip before the transport hardware exists. This chapter shows both ends: the dev
 
 ## How RTT carries messages
 
-A [[ring buffer]] is a [[fixed]] region of memory that one side writes and the other reads, wrapping around at the end. RTT
+A [[ring buffer]] is a fixed region of memory that one side writes and the other reads, wrapping around at the end. RTT
 calls a buffer that the device writes an *up channel*, and one that the device reads a *down channel*.
 
 <figure class="vz-figure" markdown="0">
@@ -30,7 +30,7 @@ mostly on the probe and the clock of its debug wires, not on the device.
 ## Serving over RTT
 
 The firmware creates the channels first. `rtt_init!` makes them in RAM and gives their names, sizes and what happens
-when a channel is full. The names `ww_up` and `ww_down` are what the host looks for, so they are [[fixed]]:
+when a channel is full. The names `ww_up` and `ww_down` are what the host looks for, so they are fixed:
 
 ```rust
 --8<-- "examples_mcu/nucleo_g0b1re/src/bin/ww_rtt.rs:channels"

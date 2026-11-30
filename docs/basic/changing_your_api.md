@@ -27,8 +27,8 @@ shows byte by byte. This chapter avoids both.
 
 ## Add, don't change
 
-The safe way to change an API is to add things, and to say in which version each one arrived. Here is the blinky
-API after the change:
+The safe way to change an API is to add things, and to say in which version each one arrived. After the change, the
+blinky API reads:
 
 ```rust
 --8<-- "examples/blinky_api_evolved/src/lib.rs:root"
@@ -38,8 +38,8 @@ API after the change:
 [[wire version]] that adds it: line 1, revision 1. The host reads this attribute to decide whether a device has the
 method before it calls it.
 
-Most changes you will want are additions like this one. You can add a method, a [[property]], a [[stream]], a type, a field
-at the end of a struct with a default, or a variant at the end of an enum. Removing, reordering or renaming something
+Most changes you will want are additions like this one. You can add a method, a [[property]], a [[stream]] or a type. You
+can also add a field with a default at the end of a struct, or a variant at the end of an enum. Removing, reordering or renaming something
 that is already deployed is a break, and so is changing its type.
 [What can change](../evolution/rules.md) lists every case.
 
@@ -60,9 +60,10 @@ The [[wire version]] sits in the crate's WireWeaver metadata:
 
 `w1.1` reads "line 1, revision 1". A device and a host on the same [[wire line]] always connect, whatever their
 revisions. An addition such as `led_toggle` bumps the revision, from `w1.0` to `w1.1`. A change that breaks the
-wire starts a new line, `w2.0`, and a device and a host on different lines refuse each other with a clear message.
+wire starts a new line, `w2.0`. A device and a host on different lines refuse each other with a clear message.
+
 A new API starts on `w0.0`, the [design line](../evolution/versions.md#w0-the-design-line), where every change is
-allowed and its [[snapshot]] is replaced on each save; its first release moves to `w1.0`.
+allowed. Each save there replaces the API's [[snapshot]], and the first release moves the API to `w1.0`.
 
 The crate version moves by Cargo's rules. An addition bumps the compatible position, here the patch: 0.1.0 becomes
 0.1.1. A change that breaks Rust code bumps the breaking position, which is the minor before 1.0.
@@ -154,5 +155,5 @@ With the test in place, each new version of the API follows the same routine:
   talk, and how one crate holds several lines.
 - [What can change](../evolution/rules.md) covers every kind of change to types and APIs.
 - [The evolution checker](../evolution/checker_tool.md) covers `ww api check`, `save` and `diff`, hooks and CI.
-- [A host for several wire lines](../evolution/multi_line_host.md) tells the thermometer's later life: three wire
-  lines, and one host for all of them.
+- [A host for several wire lines](../evolution/multi_line_host.md) tells the thermometer's later life:
+  three [[wire lines]], and one host for all of them.

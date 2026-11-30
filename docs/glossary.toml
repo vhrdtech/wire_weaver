@@ -113,6 +113,11 @@ short = "A stream whose items carry positions, so that the host learns exactly h
 chapter = "../advanced/lossless/"
 
 [[term]]
+name = "crate walker"
+short = "The part of the code generator that reads the source of an API crate and of every crate it takes types from, to find the types an API uses."
+chapter = "../advanced/types_from_crates/"
+
+[[term]]
 name = "credit sink"
 forms = ["credit sinks"]
 short = "A sink with flow control: the device grants credit, and the host sends no more than the credit allows."

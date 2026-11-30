@@ -55,7 +55,7 @@ It is `None` as soon as anything can grow without a limit: a plain `Vec`, `RefVe
 compressed sequence.
 
 `MaxSize::buffer_len_of(T::MAX_SIZE)` is a buffer length that any value of `T` serializes into. It is an upper bound
-and not the exact worst case. Every length counts as at least four nibbles, and every alignment as needed. Owned types
+and not the exact worst case. Every length counts as at least four nibbles, and every alignment as needed. [[Owned]] types
 don't have `MAX_SIZE` yet.
 
 A generated `no_alloc` [[server]] also gets two [[constants]] for each [[method]]: `<METHOD>_REQUEST_MAX_LEN` and
@@ -69,7 +69,10 @@ enough:
 
 ## Numbers in a range
 
-A number can have bounds too. A `Fixed` has a bounds parameter, such as `Range<0, 100>`, and the bounds are checked
+A number can have [[bounds]] too. A `Fixed` has a bounds parameter, such as `Range<0, 100>`, and the bounds are checked
 when the number is decoded. A value that is out of range is refused before the [[handler]] runs, and a [[client]] refuses to
 send it. The page [Numbers are typed](../std_library/units_in_the_model.md) shows the types. For other checks on the
 fields of a struct, use [`validate`](../serdes/derive_reference.md#validate-path).
+
+A bound caps how deep a list goes, but not how deep a type nests in itself. The next page,
+[Recursive types](recursive_types.md), covers types that contain themselves.

@@ -5,7 +5,7 @@ level: advanced
 # Recursive types
 
 A type that contains itself, such as a tree or an expression, needs an indirection. `RefBox<'i, T>` gives it without
-an allocator. A value that was read from a buffer points into it and is decoded when you call `read()`. The owned
+an allocator. A value that was read from a buffer points into it and is decoded when you call `read()`. The [[owned]]
 counterpart is a `Box<T>`.
 
 On the wire, a `RefBox` is the value plus its size, so a reader can jump over it. [Borrowing and patching](../serdes/showcase_borrow.md#types-that-contain-themselves)
@@ -45,5 +45,8 @@ through a `RefBox` or a list.
 
 !!! warning "Recursive types in firmware"
     Generated [[server]] code reads arguments with a limit of 128 levels, which the stack of a small microcontroller may
-    not hold. A host can send a value that deep. Until the server takes a lower limit, keep recursive types out of the
-    arguments of [[methods]] and [[properties]] that a device serves, or give its task a stack for 128 levels.
+    not hold. A host can send a value that deep. Keep recursive types out of the arguments of [[methods]] and
+    [[properties]] that a device serves, or give its task a stack for 128 levels.
+
+The types so far live in the [[API crate]]. The next page, [Types from other crates](types_from_crates.md), takes
+them from other modules and crates.

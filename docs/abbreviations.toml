@@ -2,9 +2,11 @@
 # page's prose shows its long form on hover, so prose writes the abbreviation alone. Abbreviations every reader knows
 # (API, CPU, USB, JSON, ...) stay plain and are not listed. Feature ids (SW-3, EVO-12) are not abbreviations: an area
 # whose name is also an id prefix stays out of this file.
+ABI = "application binary interface"
 ADC = "analog-to-digital converter"
 ALP = "Adaptive Lossless floating-Point compression"
 CAN = "Controller Area Network"
+COFF = "Common Object File Format"
 CRC = "cyclic redundancy check"
 DAC = "digital-to-analog converter"
 DFU = "device firmware update"
@@ -19,6 +21,7 @@ FOC = "field-oriented control"
 GPIO = "general-purpose input and output"
 GUI = "graphical user interface"
 I2C = "Inter-Integrated Circuit bus"
+IEEE = "Institute of Electrical and Electronics Engineers"
 IRIG-B = "Inter-Range Instrumentation Group time code B"
 LAN = "local area network"
 LSB = "least significant bit"

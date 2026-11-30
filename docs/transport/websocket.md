@@ -48,7 +48,7 @@ server.run(&mut state).await;
 ```
 
 - No allocation and no extra copies: the device receives and unmasks [[frames|frame]] in place. It collects replies
-  in the transmit buffer until the event loop flushes. `WsBuffers<MAX_MESSAGE_LEN>` holds all of it. The
+  in the transmit buffer until the [[event loop]] flushes. `WsBuffers<MAX_MESSAGE_LEN>` holds all of it. The
   client's HTTP upgrade [[request]] must fit into the receive buffer too (a few hundred bytes).
 - `wait_message()` and `wait_connected()` are cancel-safe: `WsRx` keeps the handshake and partly received frames. A
   `select` can therefore wait on `server.wait()` together with anything else.
@@ -232,7 +232,7 @@ form for good: kind `04` and its payload ([the frozen hello](../advanced/link_se
 
 WebSocket has its own framing on top of TCP, a reliable [[byte stream]]. WireWeaver therefore doesn't use
 [ww_framer](../advanced/framer.md): it never splits messages or packs them together, and there is nothing to
-re-synchronize on. Small messages still share TCP segments. The host buffers them until the event loop flushes
+re-synchronize on. Small messages still share TCP segments. The host buffers them until the [[event loop]] flushes
 (after the accumulation time) and writes them out in one go.
 
 The host's socket has `TCP_NODELAY` set. Without it, Nagle's algorithm would hold back a flush while an earlier

@@ -187,6 +187,12 @@ short = "Metadata on a method or property that says what calling it does to the 
 chapter = "../basic/effects/"
 
 [[term]]
+name = "event loop"
+forms = ["event loops"]
+short = "The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: `run()` of a device's server or the firmware's own loop, or the client's tasks on a host."
+chapter = "../advanced/link_sessions/"
+
+[[term]]
 name = "evolvable"
 short = "A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type."
 chapter = "../basic/types_that_change/"

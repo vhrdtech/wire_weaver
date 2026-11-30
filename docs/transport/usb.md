@@ -76,7 +76,7 @@ spawner.spawn(unwrap!(ww_server_task(server, state))); // server.run(&mut state)
 ```
 
 `examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs` is the complete firmware, `examples/blinky` the host side.
-`server.run()` is the whole event loop; to wait on other things next to it (UART data, timers), use
+`server.run()` is the whole [[event loop]]; to wait on other things next to it (UART data, timers), use
 `server.wait()` / `server.handle()` in your own loop, see [link layer](../advanced/link_sessions.md#how-the-device-runs-a-session).
 
 Some drivers have endpoint kinds that `usb_init()` doesn't name, such as embassy-stm32's double-buffered bulk

@@ -66,6 +66,6 @@ The [framer](../advanced/framer.md) packs messages from the generated code into 
 messages share one USB packet or UDP [[datagram]], and the [[framer]] splits a big one across several.
 
 The [link layer](../advanced/link_layer.md) on top of the framer sets up the session (versions, buffer sizes). It
-keeps the session alive with pings and ends it with a reason. It also runs the device's event loop. WebSocket and in-process
+keeps the session alive with pings and ends it with a reason. It also runs the device's [[event loop]]. WebSocket and in-process
 [[connections|connection]] carry whole messages and skip the framer. The simulated USB device of
 `in_process::usb_device` keeps the framer, to test exactly what goes over USB.

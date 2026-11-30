@@ -115,7 +115,7 @@ loop {
 ```
 
 The `std` feature adds `StdUdpSocket` for such a program: a `DatagramSocket` on Rust's `std::net::UdpSocket`, on
-any event loop. The socket is nonblocking. The event loop says when it is readable through `Readiness` (calloop's
+any [[event loop]]. The socket is nonblocking. The event loop says when it is readable through `Readiness` (calloop's
 `Async`, tokio's `readable()`, `async-io`), usually on a clone of the socket (`UdpSocket::try_clone`). Sends never
 wait: the socket drops a datagram the kernel has no room for, as the network may drop it.
 
@@ -221,7 +221,7 @@ Each [[datagram]] is one [[frame]] of the [[framer]] ([ww_framer](../advanced/fr
    message head and the message.
 3. `UdpTail`, which is empty.
 
-As over USB, small messages that the event loop collected share a datagram, and the framer splits big ones across
+As over USB, small messages that the [[event loop]] collected share a datagram, and the framer splits big ones across
 several. [The framer on the wire](../nomicon/framer_prefix.md#a-crc-32-on-every-message) shows the bytes. The hello is
 the one datagram outside the framer: it has no frame prefix, has its own CRC, and doesn't count
 ([the frozen hello](../advanced/link_sessions.md#the-hello)).

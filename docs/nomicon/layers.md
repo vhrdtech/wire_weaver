@@ -4,14 +4,16 @@ level: nomicon
 
 # The layers
 
-WireWeaver is split over several repositories and many crates. The split follows one rule: a crate depends only on
-its own layer and the layers below it. This page names the layers and shows how the rule is checked. Read it before
-you add a crate, move code between crates, or look for the place where a piece of the framework lives.
+WireWeaver is split over several repositories and many crates. A **layer** is a group of crates with the same place
+in the stack. The stack runs from the [[wire format]] at the bottom to the shipped tools at the top. The split
+follows one rule: a crate depends only on its own layer and the layers below it.
+
+This page names the layers and shows how the rule is checked. Read it before you add a crate, move code between
+crates, or look for the place where a piece of the framework lives.
 
 ## Eight layers
 
-A **layer** is a group of crates with the same place in the stack. The stack has eight numbered layers, from the wire
-format at the bottom to the shipped tools at the top:
+The stack has eight numbered layers:
 
 | Layer | Name             | Holds                                                                          | Repository |
 |-------|------------------|--------------------------------------------------------------------------------|------------|
@@ -42,9 +44,11 @@ so nothing here depends on them. A framework test that needs a GPIO-like trait u
 [`layers.toml`] maps every crate of this repository
 to its layer. Two checks read it:
 
-- `tests/layers_lint` fails a crate that depends on a layer above its own. It also fails an API crate whose
+- `tests/layers_lint` fails a crate that depends on a layer above its own. It also fails an [[API crate]] whose
   dependencies reach the runtime.
 - spirit_level fails a crate that the map does not list.
 
 How each layer is versioned, and why a change at the bottom travels through everything above it, is explained in
 [Crate layers](../evolution/crate_layers.md).
+
+[The next page](repositories.md) says which repository holds each layer.

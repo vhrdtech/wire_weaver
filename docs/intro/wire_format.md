@@ -101,7 +101,7 @@ on the messages and their values, so measure your own: the messages are plain Ru
 
 ASN.1 UPER (extensible) scores 1.09, [[ShrinkWrap]] (plain) 1.29, and both let a later revision add fields. That
 comparison is not like with like. The ASN.1 types declare the value range of each number and the size of each
-list. The tuned ShrinkWrap types declare the same with layout directives. ShrinkWrap (tuned) scores 1.00, and it
+list, as the tuned ShrinkWrap types do with layout directives. ShrinkWrap (tuned) scores 1.00, and it
 is smaller than or as small as ASN.1 UPER on every message. The plain types declare no ranges at all.
 
 An extension marker, `...` in an ASN.1 type, reserves room for fields that a later revision appends. An old decoder

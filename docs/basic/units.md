@@ -6,8 +6,8 @@ level: basic
 
 The thermometer has three kinds of numbers: a sampling rate in hertz, an amplifier gain without a unit, and
 temperatures. A plain `u16` named `rate_hz` keeps the unit in its name, where no compiler, tool or script can read
-it. WireWeaver puts the unit into the type instead. This chapter shows such a type on the thermometer's rate, how to
-make values of it, why it costs nothing on the wire, and how tools and Python use it.
+it. WireWeaver puts the unit into the type instead. This chapter shows such a type on the thermometer's rate and how to
+make values of it. It also shows why the type costs nothing on the wire, and how tools and Python use it.
 
 The chapter uses the thermometer example from [Properties](properties.md). Its first part needs no device; the
 Python part at the end needs the [[simulated device]] running in a terminal of its own:

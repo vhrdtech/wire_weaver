@@ -54,7 +54,7 @@ The operators follow the figure:
 The conversion is exact or nothing. It returns `None` when the result is not a whole number of the new steps:
 296.9 K is no whole number of kelvin, so `to::<AbsoluteZero, One, u16>()` fails.
 
-## A sample: a temperature, an input and a number
+## A sample: temperature, input and sequence number
 
 The thermometer sends its temperatures as samples. A `Sample` holds the temperature and two other numbers:
 
@@ -79,7 +79,7 @@ than half the range apart: here, 32 768 samples.
 
 ## When a sample was taken
 
-A sample of the thermometer carries no time. It doesn't need one: in `Continuous` mode the device samples at a [[fixed]]
+A sample of the thermometer carries no time. It doesn't need one: in `Continuous` mode the device samples at a fixed
 rate, so the [[sequence number]] tells when a sample was taken. Sample 12 at 5 Hz was taken 12 periods of 200 ms after
 sample 0, that is 2.4 s later.
 

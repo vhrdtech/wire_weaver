@@ -6,8 +6,8 @@ level: basic
 
 A program that sends a value over a radio link, a serial line or USB turns it into bytes. The program at the other
 end turns the bytes back into a value. The rules for those bytes are a [[wire format]], and WireWeaver's wire format
-is [[ShrinkWrap]]. It packs values down to single bits and works on a microcontroller without an allocator. Old and
-new versions of a type read each other's bytes. This chapter puts one struct on the wire with ShrinkWrap
+is [[ShrinkWrap]]. It packs values down to single bits and works on a microcontroller without an allocator, and old
+and new versions of a type read each other's bytes. This chapter puts one struct on the wire with ShrinkWrap
 alone, without an API or any other part of WireWeaver.
 
 The chapters of "Your data on the wire" use the sensor packet example. A weather station has a sensor node on its

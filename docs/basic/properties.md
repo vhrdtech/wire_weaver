@@ -23,7 +23,7 @@ It prints `thermometer at ws://127.0.0.1:8080/ww`, the address the host programs
 ## Declaring a property
 
 A [[property]] is one line of an [[API trait]]: `property!(ACCESS name: Type)`. The access says what a host may do with
-the value. Here is the thermometer's root trait, `Thermo`, with `mode` and `gain` in the middle:
+the value. The thermometer's root trait, `Thermo`, has `mode` and `gain` in the middle:
 
 ```rust
 --8<-- "examples/thermometer_api/src/lib.rs:root"
@@ -127,7 +127,7 @@ sent, here with `.await`:
 ```
 
 `Gain::bounded(8)` is for a value written in the source. In `const` code a value outside 1 to 16 fails the build,
-and elsewhere it panics. `Gain::try_new(20)` is for a value that arrives at run time, from a user or a file: it
+and elsewhere it panics. `Gain::try_new(20)` is for a value that arrives at run time, from a user or a file. It
 returns an error instead, so a bad gain never reaches the wire. Run the program in a second terminal, while the
 [[simulated device]] runs in the first:
 

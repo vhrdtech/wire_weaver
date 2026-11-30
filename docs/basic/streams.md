@@ -20,7 +20,7 @@ cargo run -p thermometer --example thermometer_sim
 The thermometer's root trait, shown in [Properties](properties.md#declaring-a-property), has one [[stream]] and one [[sink]]:
 `stream!(samples: Sample)` and `sink!(commands: Command)`. The names are from the device's point of view: a stream
 goes out of the device, a sink goes into it. The item type is any type the [[wire format]] supports. `Sample` is the
-struct from [Temperatures and timestamps](temperatures.md#a-sample-a-temperature-an-input-and-a-number), and
+struct from [Temperatures and timestamps](temperatures.md#a-sample-temperature-input-and-sequence-number), and
 `Command` is an enum:
 
 ```rust
@@ -117,7 +117,9 @@ order they were sent, so the `Mark` takes effect before the second `Trigger`.
 
 A [[stream]] or [[sink]] of this plain kind doesn't slow down the side that sends. The device sends samples as fast as it
 takes them. The host keeps up to 4 MiB of a stream's items that the program hasn't read yet, and drops what comes
-after that. The host's writes to a sink go through a queue of limited size in the [[client]], so a program can't send
+after that.
+
+The host's writes to a sink go through a queue of limited size in the [[client]]. A program therefore can't send
 faster than its link carries. Nothing tells the host, however, whether the device keeps up with them.
 
 For most sensors this is the right choice: the newest data matters most, and nothing waits for a value that was
@@ -150,5 +152,5 @@ The whole script is [`examples/thermometer_py/streams.py`]. With the [[simulated
 
 - [Channels](channels.md) serves the thermometer's four inputs as an [[array]], each with a [[property]] and a [[method]] of its
   own.
-- [Streams in depth](../api/streams.md) covers streams with arguments, streams that count or resend their values,
+- [Streams in depth](../api/streams.md) covers [[streams]] with arguments, streams that count or resend their values,
   [[sinks]] with flow control, and arrays of streams.

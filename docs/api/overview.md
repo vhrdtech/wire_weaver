@@ -81,8 +81,10 @@ a reason: a raw protocol field or a truly dimensionless scale.
 
 Choose the number type as the smallest that holds the largest value at the device's real resolution. Use integers
 unless the value has no fixed resolution. Give [[bounds]] whenever the device can't take every value: every read
-from the wire checks them. A value whose resolution each device picks is a [`ww_si::Quantity`](../std_library/ww_si.md).
-Positions and sequence numbers are on [Indices](../std_library/indices.md), temperatures and other readings against a
-zero on [Points](../std_library/points.md). An instant against a named epoch, such as Unix or GPS time, has no
-type yet (STD-65). Until it has one, it is a `Micros<u64>` with the epoch in its doc comment. `ww api check` points at plain integers whose names
-end in a unit (`_ms`, `_us`, `_hz`, `_bytes`, ...).
+from the wire checks them. `ww api check` points at plain integers whose names end in a unit (`_ms`, `_us`, `_hz`,
+`_bytes`, ...).
+
+A value whose resolution each device picks is a [`ww_si::Quantity`](../std_library/ww_si.md). Positions and
+sequence numbers are on [Indices](../std_library/indices.md), temperatures and other readings against a zero on
+[Points](../std_library/points.md). An instant against a named epoch, such as Unix or GPS time, has no type yet
+(STD-65). Until it has one, it is a `Micros<u64>` with the epoch in its doc comment.

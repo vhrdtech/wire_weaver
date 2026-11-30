@@ -4,11 +4,13 @@ level: basic
 
 # Channels
 
-The thermometer has up to four temperature inputs, and each has the same two things: a switch that says whether the
-sampler reads it, and the last sample taken on it. Writing `enabled_1` to `enabled_4` into the root trait would work
-for one board, but a board with two inputs or eight would need another API. WireWeaver instead groups the items of
-one input into a trait of their own, and serves that trait as an [[array]] whose length the device decides. This
-chapter shows the thermometer's channels and its status LED, both such groups, from the API to Rust and Python.
+The thermometer has up to four temperature inputs, and each has the same two things. One is a switch that says
+whether the sampler reads it, and the other is the last sample taken on it. Writing `enabled_1` to `enabled_4` into
+the root trait would work for one board, but a board with two inputs or eight would need another API. WireWeaver
+instead groups the items of one input into a trait of their own. It serves that trait as an [[array]] whose length
+the device decides.
+
+This chapter shows the thermometer's channels and its status LED, both such groups, from the API to Rust and Python.
 
 Start the [[simulated device]] in a terminal of its own, and leave it running while you read:
 
@@ -140,5 +142,5 @@ The whole script is [`examples/thermometer_py/channels.py`]. With the [[simulate
   ones.
 - [Traits in depth](../api/traits.md) covers [[sub-traits]] from other crates, sub-traits a firmware leaves out, and how
   a trait shows up in rustdoc.
-- [Arrays](../api/arrays.md) covers arrays of [[properties]] and [[streams]], and arrays addressed by a [[key]] instead of an
+- [Arrays](../api/arrays.md) covers [[arrays]] of [[properties]] and [[streams]], and arrays addressed by a [[key]] instead of an
   index.

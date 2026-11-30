@@ -5,9 +5,11 @@ level: basic
 # On a real board
 
 This chapter runs blinky on a microcontroller. The board is a Nucleo G0B1RE, a development board with an STM32G0B1RE
-from ST. The chip is an Arm Cortex-M0+ with 512 KiB of flash and 144 KiB of RAM. The firmware serves the same API as the
-[[simulated device]] over USB, with the same [[handlers]]. Only the LED and the [[transport]] change. If you have a Raspberry Pi
-Pico 2 instead, read [On a Pico 2](pico2.md).
+from ST. The chip is an Arm Cortex-M0+ with 512 KiB of flash and 144 KiB of RAM. If you have a Raspberry Pi Pico 2
+instead, read [On a Pico 2](pico2.md).
+
+The firmware serves the same API as the [[simulated device]] over USB, with the same [[handlers]]. Only the LED and
+the [[transport]] change.
 
 ## What you need
 

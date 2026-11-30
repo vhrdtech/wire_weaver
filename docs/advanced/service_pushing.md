@@ -6,7 +6,7 @@ level: advanced
 
 A service also sends on its own: [[stream]] items when something happens, and the values of [[observed]] [[properties]] when
 they change. A device does this in its main loop, between [[requests]]. A service on the PC sends stream items through
-pumps, which run whatever else runs, and everything else in the functions of the `Backend` trait. This page shows both
+[[pumps]], which run whatever else runs, and everything else in the functions of the `Backend` trait. This page shows both
 with the job queue's `printed` stream and `paused` property.
 
 ## Streams are pumps
@@ -67,7 +67,7 @@ Every backend subscribes to it when it is made, and the backend's turn marks the
 ```
 
 [Observing values](../basic/observing.md) explains `ObserveState`, `mark_changed_<name>` and `poll_properties`. A
-`Subscription` is also a `Stream`, so a [[stream]] that every listening client follows is a pump over one, as `printed`
+`Subscription` is also a `Stream`, so a [[stream]] that every listening client follows is a [[pump]] over one, as `printed`
 is.
 
 ## When a connection ends
@@ -81,7 +81,7 @@ ended the connection: the client left, its link timed out, or the [[server]] shu
 `end`, since its link is gone already.
 
 The server gives `end` at most `shutdown_grace` and then drops it. A backend that waits on something that never
-comes therefore can't hold up the server. `end` doesn't run when the connection's future itself is dropped before it finished:
+comes therefore can't hold up the server. `end` doesn't run when the connection's future itself is dropped before it finished. That happens
 when the program drops the future of `serve`, or aborts a task that [`accepting`](pc_service.md#connections-as-tasks)
 handed out.
 

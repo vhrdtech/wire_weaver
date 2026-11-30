@@ -47,8 +47,8 @@ pub trait Settings {
   compile error naming it.
 - On a trait definition (after `#[ww_trait]`) the attribute is the default for that trait's items; one on an item
   wins. It doesn't reach the items of traits nested with `ww_impl!`, and it can't go on a `ww_impl!`.
-- Reads by their kind need none: a property read, a `ro` or `const` property, a [[stream]] open (`stream!`, a stream
-  function) are `read`. On a property, `#[effect]` describes its write. A stream whose opening does more (powers a
+- Reads by their kind need none: a property read, a `ro` or `const` property, a [[stream]] open (`stream!`, a
+[[stream function]]) are `read`. On a property, `#[effect]` describes its write. A stream whose opening does more (powers a
   sensor) may say so: `#[effect(actuate)] stream!(..)`. A `ro` property or a const can't have one.
 - `read` is the API author's promise, and nothing checks it. A FIFO that a read empties is no `read`: make it a method
   with `edit`, or claim it with `#[claim(observe)]`.
@@ -56,7 +56,7 @@ pub trait Settings {
 Who reads them:
 
 - The [[hub]] treats a call of a `read` method as a read. Like a property read, it stays open under another
-  program's exclusive or shared [[claim]]. With per-peer rights (SRV-37), a peer with only the right to [[observe]] may call such
+  program's exclusive or shared [[claim]]. With per-peer rights (SRV-37), a [[peer]] with only the right to [[observe]] may call such
   methods.
 - An `Authorize` hook gets each item's [[effects]] and metadata in `Resource::items`, a read by kind included
   (`resource.effects()` for the item itself). A [[server]]'s hook runs for every [[request]], and `Authorized`'s for
@@ -88,7 +88,7 @@ should.
 the attributes that come later are new fields there, such as device-level metadata (API-57).
 
 `Effects` is a set of bits, one per [[effect]] in the table's order, with `read` as bit 0. The codegen stores on each
-item its own effects or its trait's, and nothing for a read by kind. [[Introspection]] data therefore grows only where
+item its own effects or its trait's, and nothing for a read by kind. The [[introspection]] data therefore grows only where
 an item changes something. A new effect takes the next bit. A reader keeps a bit it doesn't know
 (`Effects::unknown`) and treats the item as the most restrictive case.
 

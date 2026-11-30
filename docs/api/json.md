@@ -209,7 +209,7 @@ streamer.audio.window: `3 V`: expected a quantity in Second (s), e.g. `1 s` or w
 - `item_schemas(item, bundle)` for one API item: the arguments of a [[method]] as an object, its result, the value of a [[property]], the item of a [[stream]];
 - `type_schema` and `args_schema` for any type or argument list.
 
-Each schema is a complete document with the `$defs` it refers to, and doc comments become `description`s. A test validates every value the codec writes for the [[conformance corpus]] against the schema of its type.
+Each schema is a complete document with the `$defs` it refers to, and doc comments become its `description` fields. A test validates every value the codec writes for the [[conformance corpus]] against the schema of its type.
 
 A struct is an object with `properties` in the order of the definition and `additionalProperties: false`. Its `required` lists the fields without a default that are not `Option`. An enum is a `oneOf`: `{"const": "Unit"}` or `{"Variant": fields}`. A quantity is a string that names its unit and [[bounds]]:
 
@@ -242,4 +242,4 @@ The schema is never looser than the codec: it names the forms the codec writes. 
 
 ## Where to go next
 
-[Streams in depth](streams.md), the next page, starts the chapter on streams and observing.
+[Streams in depth](streams.md), the next page, starts the chapter on [[streams]] and [[observing]].

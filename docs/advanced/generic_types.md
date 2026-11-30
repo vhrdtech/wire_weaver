@@ -49,11 +49,11 @@ A `type` alias stands for what it names, in every position of an API:
 --8<-- "tests/generics_api/src/lib.rs:aliases"
 ```
 
-The code generator finds aliases as it finds structs and enums: in `lib.rs`, in modules, through `use` imports, renamed ones
-too, and through globs, also in other crates. A generic alias puts its arguments where its parameters are, and a const parameter works
-too, as in `type Buf<const N: usize> = Window<N>`.
+The code generator finds aliases as it finds structs and enums. It looks in `lib.rs` and in modules, and follows `use`
+imports, renamed ones too, and globs, also into other crates. A generic alias puts its arguments where its parameters
+are. A const parameter works too, as in `type Buf<const N: usize> = Window<N>`.
 
-The API model has no entry for the alias itself. The `voltage` property is a `Quantity<Volt>` there, with the
+The API model has no entry for the alias itself. The `voltage` [[property]] is a `Quantity<Volt>` there, with the
 [[unit marker]] `units::Volt`, and `ww`, the [[dynamic client]] and Python show it that way. A `PhantomData<U>` field
 takes no bits on the wire. The model leaves it out of the definition of a struct, and `U` becomes a parameter that no
 field uses.

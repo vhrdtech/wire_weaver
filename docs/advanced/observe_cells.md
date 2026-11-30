@@ -7,8 +7,10 @@ level: advanced
 A power converter computes its inductor current and its voltages once per switching period. It does so in an
 interrupt that runs hundreds of thousands of times a second. `sample(t, values)` from [Every sample](every_sample.md)
 takes the whole row as one value. The interrupt first builds the row on its stack, and the sampler then copies it into
-the [[batch]]. For a level sampled in an interrupt, [[observe cells]] avoid that copy. The interrupt writes each value
-into a ring of atomics where it computes it, and `poll_properties` reads the ring later, in the event loop.
+the [[batch]].
+
+For a level sampled in an interrupt, [[observe cells]] avoid that copy. The interrupt writes each value
+into a ring of atomics where it computes it, and `poll_properties` reads the ring later, in the [[event]] loop.
 
 The API and the wire don't change. Cells are the firmware's choice per level, and a host can't tell which one a
 device uses. This chapter shows the cells of a buck converter's power stage, and then a firmware that takes no
@@ -102,7 +104,7 @@ through cells takes fewer cycles and much less stack than a row through `sample(
 | `sample()` | 412 cycles | 419 cycles | 108-116 B |
 | cells | 354 cycles | 328 cycles | 44-52 B |
 
-The copy moves into `poll_properties`, so the total CPU is about the same. What the interrupt saves, the event loop
+The copy moves into `poll_properties`, so the total CPU is about the same. What the interrupt saves, the [[event]] loop
 spends copying the ring: about 440 cycles a row at `opt-level = 3` with all 21 values [[observed]]. Both send the same
 bytes and take the same RAM, 8 656 bytes for this level. [Inside
 batching](batching_inside.md#observe-cells-measured) has the full table.

@@ -12,7 +12,7 @@ service.
 
 ## The server
 
-A [[server]] of a trait is a struct with the shared service and the [[connection]]'s pumps. It implements `Serves`, which
+A [[server]] of a trait is a struct with the shared service and the [[connection]]'s [[pumps]]. It implements `Serves`, which
 hands out both, and the `ww_codegen!` call names the trait with `serve_trait`:
 
 ```rust
@@ -47,7 +47,7 @@ The rules that follow from it:
 - **Order.** Calls and reads take `&self`, so the [[requests]] of one [[connection]] run side by side, started in the order
   they came. Writes and [[stream]] opens run alone, after the requests before them finished ([The order of
   requests](service_requests.md#the-order-of-requests)). A write followed by a read is never reordered.
-- **Who asked.** `cx.call()` is the request's `CallContext`: the peer the [[transport]] saw, the connection, the caller's
+- **Who asked.** `cx.call()` is the request's `CallContext`: the [[peer]] the [[transport]] saw, the connection, the caller's
   trace and what is left of its deadline. The implementation decides by it as it does in the same process. The door
   lock's `unlock` therefore refuses a [[client]] on an IP address ([Deciding by the
   caller](call_context.md#deciding-by-the-caller)).
@@ -57,7 +57,7 @@ The rules that follow from it:
   kind: `Denied`, `DeadlineExceeded`, `Cancelled`, `Overloaded`, `Unimplemented`, or the [[common error]] the
   implementation returned. `Unavailable`, `MessageTooBig` and `Internal` are answered as `Internal`. A client of an
   older `ww_client_server` sees the kinds it doesn't know as an unknown error.
-- **Indices.** An index outside `<array>_valid_indices`, or one the accessor refuses, is answered `BadIndex`. The pump
+- **Indices.** An index outside `<array>_valid_indices`, or one the accessor refuses, is answered `BadIndex`. The [[pump]]
   of an [[array]]'s stream is named by the stream and the element's indices, so two elements' streams run side by side.
 - **Streams.** Every connection gets its own `ItemStream`. Sharing items between clients is the implementation's
   business: the door lock uses a `broadcast` channel. The pump ends at the stream's end or its first error and closes

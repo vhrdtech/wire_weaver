@@ -4,8 +4,8 @@ level: advanced
 
 # UDP and other event loops
 
-The listeners of [Where clients come from](service_listeners.md) run on tokio. This page adds two cases. The first is
-hosts that reach the service on UDP. The second is a program whose event loop is calloop rather than tokio, such as a
+The [[listeners]] of [Where clients come from](service_listeners.md) run on tokio. This page adds two cases. The first is
+hosts that reach the service on UDP. The second is a program whose [[event]] loop is calloop rather than tokio, such as a
 Wayland compositor or a GUI. The calloop example comes from `tests/calloop_server`, which serves a small counter API.
 
 ## Hosts on UDP
@@ -19,9 +19,9 @@ network:
 ```
 
 `PEERS`, 8 here, is how many hosts are served at once. A host gets a connection when it starts link setup, and keeps
-it until its link goes down. The link goes down when the host leaves, or goes quiet for the link's peer timeout. With every slot taken, a new host
+it until its link goes down. The link goes down when the host leaves, or goes quiet for the link's [[peer]] timeout. With every slot taken, a new host
 ends the connection heard from least recently and is served from its next hello. Messages longer than a [[datagram]] are
-split across several, up to the listener's longest message.
+split across several, up to the [[listener]]'s longest message.
 
 The peer of a connection is `Peer::Addr` with the host's address. An address proves nothing about who the host is:
 anyone who can reach the port is served. The job queue's policy therefore lets a peer on the network only read
@@ -32,7 +32,7 @@ connections go on until they end ([Moving to another address](#moving-to-another
 host, such as an ICMP error of an earlier send, is skipped; an error of the socket itself ends `serve`.
 
 Connections are `Send` when the socket is `Sync`, so they can run on any thread of a multi-threaded runtime
-([Connections as tasks](pc_service.md#connections-as-tasks)). On another event loop, `UdpListener::new` takes a
+([Connections as tasks](pc_service.md#connections-as-tasks)). On another [[event]] loop, `UdpListener::new` takes a
 `ww_device::udp::StdUdpSocket` with that loop's readiness, or any `DatagramSocket`. On calloop, `ww_calloop::bind_udp`
 does it.
 
@@ -42,7 +42,7 @@ A program built on [calloop](https://crates.io/crates/calloop) serves through `w
 what comes from the loop:
 
 - `LoopClock`: timers on the loop's timers;
-- `TcpIncoming`: TCP [[clients]] for a byte-stream listener;
+- `TcpIncoming`: TCP [[clients]] for a byte-stream [[listener]];
 - `bind_udp`: a `UdpListener` whose socket the loop watches.
 
 The test sets up a loop, its executor, a WebSocket listener and a UDP listener on the same port number:
@@ -59,12 +59,12 @@ The test sets up a loop, its executor, a WebSocket listener and a UDP listener o
 ```
 
 WebSocket clients (`ClientConfig::websocket_url`) and UDP clients (`udp_addr`) then reach the same API on one port
-number, each connection with its client's address as the peer. The listener drops a client whose TCP stream fails its setup
+number, each connection with its client's address as the [[peer]]. The listener drops a client whose TCP stream fails its setup
 on the loop, in `set_nodelay` or because the loop can't watch the stream. It goes on with the others.
 
 ## Moving to another address
 
-A program whose address changes while it runs, for example a setting the user edits, stops the old listeners and
+A program whose address changes while it runs, for example a setting the user edits, stops the old [[listeners]] and
 serves new ones beside them. Each listener has a stop handle for this, which you take before the listener goes to
 `serve`, as the test above does with `tcp_stop` and `udp_stop`. A callback of the loop then stops both:
 
@@ -82,5 +82,5 @@ connection of a [[server]].
 
 ## Where to go next
 
-- [Who may call](service_access.md): peers, listener policies and an authorization hook.
+- [Who may call](service_access.md): [[peers]], [[listener]] policies and an [[authorization hook]].
 - [Requests, limits and shutdown](service_requests.md): what runs when, and what a [[server]] holds at most.

@@ -59,7 +59,9 @@ The host saw these [[events]]:
 ```
 
 The first [[gap]] is the lost datagram. The edges after it start at 7, not at 3, and nothing in front of them
-explains the jump. The host therefore reports 4 units lost on the link. The second gap is the device's. Four edges were over the
+explains the jump. The host therefore reports 4 units lost on the link.
+
+The second gap is the device's. Four edges were over the
 burst limit, and four more came while no host had the stream open. The device counted all eight, and its first item
 after the resume said so.
 

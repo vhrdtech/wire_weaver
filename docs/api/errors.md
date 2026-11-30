@@ -4,7 +4,7 @@ level: advanced
 
 # Errors in depth
 
-[Errors](../basic/errors.md) declares an API's own error enum, returns it and a common error from a [[handler]], and
+[Errors](../basic/errors.md) declares an API's own error enum, returns it and a [[common error]] from a [[handler]], and
 handles both on the host. [Common errors](../std_library/ww_error.md) lists the errors every device shares. This page
 covers the rest:
 
@@ -28,7 +28,7 @@ Use **one error enum per crate**, or one per group of traits when a crate's trai
 wire, the device's [[handlers]] and the [[client]] all use the same type. Device code can then share helpers and `?`
 them anywhere, and a driver crate converts it into its own error with a single `#[from]`. `api_error!` lets a handler
 `?` the enum into `wire_weaver::Error<'_, E>`, the type every handler of a `Result` method returns (see
-[Common errors](#common-errors)). A method that can only fail with common errors needs no `Result` at all.
+[Common errors](#common-errors)). A method that can only fail with [[common errors]] needs no `Result` at all.
 
 ### Which errors a method returns
 
@@ -53,7 +53,7 @@ A method without `#[errors]` may return any variant of its error enum and any co
 [[Stream]] functions and [[properties]] take the same list, with the same outputs. They take it also when they have no
 error type of their own, and then the list names only common errors.
 
-- On a stream function (`#[stream(..)] fn`, API-31), the list covers the `Err` of its `Result` and the common errors
+- On a [[stream function]] (`#[stream(..)] fn`, API-31), the list covers the `Err` of its `Result` and the common errors
   the open answers with. The client checks the open's result.
 - Above a `property!` with an error type (`property!(rw mode: Mode, ModeError)`), the list covers that type. A
   property has one error type for reading and writing, so one list covers both. The generated client checks writes,
@@ -170,13 +170,13 @@ The numbers are the same in every server, defined in `ww_client_server::err_seq`
 | 48..63 | request | before or around the path: 48 global trait not found, 49 path too deep, 50..53 multi requests, 54..58 observe requests, 59 introspection, 60 answer over the link's message limit, 61 a request kind this firmware doesn't serve (`RequestKind::Unknown`: newer, or left out with the `multi` / `streams` features), 62 a request the shared entry doesn't take ([shared handlers](shared_handlers.md)), 63 a request a [service on the PC](../advanced/service_requests.md#limits) refused for its load (`Overloaded`), 64 a request a host server dropped at its [deadline](../advanced/service_requests.md#deadline-and-cancel) (`DeadlineExceeded`), 65 one it dropped for the client's cancel (`Cancelled`), 66 one its policy refused (`Denied`) |
 | `u32::MAX` | generic | `ww_device` couldn't get any answer out of the server |
 
-The item kind, the request kind and the error kind tell apart what shares a number. A decode failure of a
-[[method]]'s arguments and one of a [[property]]'s value are both 1. The first comes with `ArgsDesFailed` on a call,
+The item kind, the request kind and the error kind tell apart what shares a number. Number 1 stands for both a decode failure of a
+[[method]]'s arguments and one of a [[property]]'s value. The first comes with `ArgsDesFailed` on a call,
 the other with `PropertyDesFailed` on a write. Since the same step of every item has the same number, the firmware's
 error arms are shared code.
 
 On the Portwright firmware, that saves 1.5 KiB of flash at `opt-level = "z"` against one
-number per site, and 1.7 KiB at 3. `Error::site()` sorts a number into its range.
+number per site. At optimization level 3 it saves 1.7 KiB. `Error::site()` sorts a number into its range.
 
 ## Devices and hosts of different versions
 

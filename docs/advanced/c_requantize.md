@@ -12,7 +12,8 @@ reader and writer, and nothing from libc beyond `<stdint.h>`, `<stdbool.h>` and 
 The factor is the source scale over the target scale. The host works it out, as typed Rust does at compile time,
 and the C code takes it as constants. An exact ratio is `num / den`, with two 64-bit halves each. A factor that isn't a
 fraction of integers (π, a half exponent) is the fixed point `m * 2^shift` of `Magnitude::fixed_point()`.
-`shrink_wrap_c::requantize::CFactor::of(&magnitude)` computes these constants and `c_initializer()` writes them as C.
+
+`shrink_wrap_c::requantize::CFactor::of(&magnitude)` computes these constants. `c_initializer()` writes them as C.
 This example converts millivolts in an `int16_t` to decivolts in an `int8_t`, rounded to the nearest with ties to
 even:
 
@@ -47,4 +48,4 @@ The C conversion decides the policy at run time. For a hot path on a small MCU, 
 therefore cheaper: it fixes the constants and the policy at compile time.
 
 This ends the types chapter. The next chapter, The API in depth, starts with [methods](../api/methods.md): what a
-call carries, and the ways a handler can answer it.
+call carries, and the ways a [[handler]] can answer it.

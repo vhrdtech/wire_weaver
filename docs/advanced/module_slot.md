@@ -36,7 +36,9 @@ A server linked into the firmware implements it in a few lines. The `qemu-mount-
 
 A `static` of `ModuleSlot::new()` works too, but the linker places it in `.data`, so its whole size also takes flash. The padding bytes between its fields keep it out of `.bss`.
 
-`load(module)` puts a module into the slot and returns the one loaded before, and `unload()` takes it out. At `load`, the slot reads the crate, version and [[wire version]] from the model once, and hashes the model itself. That hash is the [[server]]'s own `API_HASH_NO_DOCS`. A generated [[client]] of the module's API therefore takes the slot's API as known. A client that sees a new hash after a reload learns this slot's API again, and only this slot's. The parent's hash and the other slots stay as they were.
+`load(module)` puts a module into the slot and returns the one loaded before, and `unload()` takes it out. At `load`, the slot reads the crate, version and [[wire version]] from the model once, and hashes the model itself. That hash is the [[server]]'s own `API_HASH_NO_DOCS`.
+
+A generated [[client]] of the module's API therefore takes the slot's API as known. A client that sees a new hash after a reload learns this slot's API again, and only this slot's. The parent's hash and the other slots stay as they were.
 
 ## The parent's handlers
 
@@ -46,7 +48,7 @@ The parent answers the slot's `presence` from the slot, and hands each [[request
 --8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:handlers"
 ```
 
-A blocking parent calls `forward_blocking` and `poll_blocking` instead. The parent's event loop gives the slot its turn, and marks the slot's `presence` changed when `take_changed()` says so:
+A blocking parent calls `forward_blocking` and `poll_blocking` instead. The parent's [[event]] loop gives the slot its turn, and marks the slot's `presence` changed when `take_changed()` says so:
 
 ```rust
 --8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:turn"
@@ -72,4 +74,4 @@ The parent's backend rewrites such a [[request]] in `global_into_mount`, before 
 
 ## Where to go next
 
-- [What the slot checks](module_checks.md): what the slot checks, counts and refuses, since a mount module is untrusted code.
+- [What the slot checks](module_checks.md): what the slot checks, counts and refuses, since a [[mount module]] is untrusted code.

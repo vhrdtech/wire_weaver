@@ -67,4 +67,4 @@ The `numbers` test of `examples/wasm_slot` prints these from the board.
 
 ## Where to go next
 
-This page ends the chapter on serving an API in a process, a service and a slot. The next chapter, [Units in depth](../std_library/units_in_the_model.md), turns to the numbers an API carries: how units, points and indices appear in the API model.
+This page ends the chapter on serving an API in a process, a service and a slot. The next chapter, [Units in depth](../std_library/units_in_the_model.md), turns to the numbers an API carries: how units, [[points]] and indices appear in the API model.

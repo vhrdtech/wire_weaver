@@ -5,7 +5,9 @@ level: advanced
 # Batching streams
 
 A [[stream]] sends each item in an [[event]] of its own. For a few items a second that is fine. For thousands of small
-items, the event [[heads]] cost more than the items: a reading of four bytes with a head of several more. A batched
+items, the event [[heads]] cost more than the items: a reading of four bytes with a head of several more.
+
+A batched
 stream collects its items on the device and sends a [[batch]] of them in one event, as one compressed
 [`Series`](../serdes/series.md). The head is paid once per batch. The series stores each item as its change from
 the one before, which is often a few bits.
@@ -30,9 +32,8 @@ device and host are in [`tests/streams_batched/src/lib.rs`].
 By default a batched stream is [[timed]]: each item gets the device's time when it was pushed, and the item travels as a
 `Timed<Sample>`. The time is a `DeviceMicros<u32>`, microseconds since the device started, which wraps every 71.6
 minutes. `batched(untimed)` leaves the time out, for an item that carries its own position, such as a frame number.
-`batched(time = ..)` picks another [time point](../std_library/time_points.md#which-time-point). `slow` above is timed
-in milliseconds in a `u16`. That suits a stream with another resolution, or one that is quiet for longer than half the
-wrap.
+`batched(time = ..)` picks another [time point](../std_library/time_points.md#which-time-point). `slow` above is timed in milliseconds in a `u16`, which suits a stream with another resolution, or one that is quiet
+for longer than half the wrap.
 
 The item type needs `series` in its `#[derive_shrink_wrap(..)]`, so that its items can be stored and encoded column
 by column. A type without a bound on its size, such as a string or a byte list, can't be batched. The derive refuses
@@ -65,7 +66,7 @@ The device pushes items through the stream's serializer. `<name>_push(stream, it
 A push copies the item's fields and does two atomic operations. It takes no lock, so an interrupt can push. It
 returns a `Seal`: whether this push sealed a batch, and whether an item was lost.
 
-The event loop sends sealed batches with `poll_streams`. A batched server calls it with one more argument, a
+The [[event]] loop sends sealed batches with `poll_streams`. A batched server calls it with one more argument, a
 `Scratch` where `poll_streams` rebuilds a batch while it encodes it:
 
 ```rust

@@ -47,7 +47,7 @@ The host test of the wasm slot example shows it on the board. The module's `trap
 
 ## Effects
 
-All [[effects]] of a module pass: the slot doesn't check what a module may do. Per-module effect caps come with peer authentication (`TR-24` in `FEATURES.md`). `ModuleSlot::forward` will check them, before the module sees the [[request]].
+All [[effects]] of a module pass: the slot doesn't check what a module may do. Per-module effect caps come with [[peer]] authentication (`TR-24` in `FEATURES.md`). `ModuleSlot::forward` will check them, before the module sees the [[request]].
 
 ## Where to go next
 

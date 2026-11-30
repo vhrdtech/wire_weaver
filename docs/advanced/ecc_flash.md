@@ -6,7 +6,9 @@ level: advanced
 
 A store in a microcontroller's own flash is written for power cuts. A record cut in the middle fails its CRC and is
 skipped, and a half-erased page is erased again. On STM32 parts whose flash has ECC, a power cut has one more
-outcome. It stops a device from booting unless the flash driver handles it. This page explains that outcome and the
+outcome. It stops a device from booting unless the flash driver handles it.
+
+This page explains that outcome and the
 driver that handles it, `ww_ecc_flash`. The settings firmware of the Nucleo G0B1RE,
 [`examples_mcu/nucleo_g0b1re/src/bin/settings.rs`], uses it.
 
@@ -14,8 +16,10 @@ driver that handles it, `ww_ecc_flash`. The settings firmware of the Nucleo G0B1
 
 Flash with ECC stores a few check bits next to every [[flash word]]. When it reads the word, it corrects a single
 wrong bit. The word is 8 bytes on the STM32G0, G4 and L4. It is 32 bytes on the STM32H74x, H75x, H72x and H73x, and
-16 bytes on the H7A3 and H7B0. A power cut while a word is programmed, or while its page is erased, can leave a word
-whose data and check bits differ in more than one bit. That is an [[uncorrectable ECC error]], and a read of such a word
+16 bytes on the H7A3 and H7B0.
+
+A power cut can strike while a word is programmed or while its page is erased. It can then leave a word whose data
+and check bits differ in more than one bit. That is an [[uncorrectable ECC error]], and a read of such a word
 doesn't return data:
 
 | Family | What a read of the word does | What follows with a plain driver |
@@ -76,7 +80,7 @@ imprecise bus error.
 
 ## Strict reads for bootloaders
 
-Zeros are right for a store, but not for code that checks or boots a [[firmware image]]. An image with a torn word must
+Zeros are right for a store, but not for code that checks or boots a [[firmware image]]. An image with a [[torn word]] must
 count as unreadable, not as an image with zeros in it. The hash check would fail anyway, but a bootloader could not
 tell a torn word from a wrong image. A progress flag of zeros also looks set.
 

@@ -13,7 +13,8 @@ from it needs to know exactly where a piece is missing, or it decodes garbage.
 
 WireWeaver has two more kinds of stream for such data. A [[counted stream]] numbers everything it sends, so the
 host learns exactly what it missed, where, and on which side. A [[reliable stream]] does that too. The device also
-keeps what it sent until the host confirms it, so a loss on the link or a host that goes away loses nothing.
+keeps what it sent until the host confirms it. A loss on the link or a host that goes away then loses nothing.
+
 This chapter shows both from Rust. It shows how to declare them, what the device does, what the host reads, and how a
 host picks up where it left off.
 
@@ -69,10 +70,10 @@ Choose by what a missing piece costs:
 
 - A plain stream fits when only the newest value matters: a motor controller's state at 1 kHz, where an old value
   is worthless.
-- A counted stream fits when a [[gap]] is acceptable but must show where it is: measured data, telemetry over UDP,
+- A [[counted stream]] fits when a [[gap]] is acceptable but must show where it is: measured data, telemetry over UDP,
   the edges of an input.
-- A reliable stream fits when every item must arrive: logs, recordings whose decoders can't recover from a gap, and
-  data loggers that record with no host connected.
+- A reliable stream fits when every item must arrive: logs, and recordings whose decoders can't recover from a gap.
+  It also fits data loggers that record with no host connected.
 
 How much a [[reliable stream]] keeps, and where, is the device's choice, not the API's. One device keeps 8 KiB in RAM,
 another days of data on an SD card, behind the same API.

@@ -4,7 +4,9 @@ level: advanced
 
 # Who calls through a slot
 
-A call through a slot passes two [[servers]], so two hooks check it. The front's authorization hook sees it before the front sends it on, and the [[backend]]'s hook sees it before it runs. The front is the server with the slot. Each side decides with what it knows: the front knows its [[client]], the backend knows its own items. This page shows what each hook sees, and how the backend learns which client of the front called. [Who may call](service_access.md) explains the hook itself.
+A call through a slot passes two [[servers]], so two hooks check it. The front's [[authorization hook]] sees it before the front sends it on, and the [[backend]]'s hook sees it before it runs. The front is the server with the slot. Each side decides with what it knows: the front knows its [[client]], the backend knows its own items.
+
+This page shows what each hook sees, and how the backend learns which client of the front called. [Who may call](service_access.md) explains the hook itself.
 
 ## The front's hook
 
@@ -24,7 +26,7 @@ The front trusts the backend's word on its effects. A hostile backend can missta
 
 ## The backend learns who called
 
-The [[backend]] sees a [[connection]] from the front, not from the [[client]]. To let the backend decide by the client, the [[forwarder]] names the client in each [[request]]'s context, in `RequestContext::forwarded_for`. It names the peer that the front's [[transport]] saw, `cx.call().peer`: a unix user, a key, an address, or `Unknown`. It replaces whatever the client put there. A call from the front's own process names nobody.
+The [[backend]] sees a [[connection]] from the front, not from the [[client]]. To let the backend decide by the client, the [[forwarder]] names the client in each [[request]]'s context, in `RequestContext::forwarded_for`. It names the [[peer]] that the front's [[transport]] saw, `cx.call().peer`: a unix user, a key, an address, or `Unknown`. It replaces whatever the client put there. A call from the front's own process names nobody.
 
 The backend takes that word only from a peer it trusts to forward. The home hub's socket lets in only its own user, and the box runs as that user. The home hub therefore trusts every unix peer:
 
@@ -43,8 +45,8 @@ A trusted peer may name any client for any request, so trust only the forwarder.
 | Front | its mount table, and the peer listening on the backend's socket | (backend) misstate the effects of its own items; it reaches nothing of the front's own tree |
 | Backend | the forwarders that `trust_forwarders` admits | (trusted forwarder) name any client for any request; (any other peer) nothing: its names are ignored |
 
-Every [[effect]] passes a slot: the front limits a mounted API's calls through its hook. Network peers are known by their address only, until peer authentication lands (`TR-24` in `FEATURES.md`).
+Every [[effect]] passes a slot: the front limits a [[mounted]] API's calls through its hook. Network [[peers]] are known by their address only, until peer authentication lands (`TR-24` in `FEATURES.md`).
 
 ## Where to go next
 
-- [Clients of a slot](mount_clients.md): views of a mounted API, generated clients on a view, and walking into mounts with `ww`.
+- [Clients of a slot](mount_clients.md): views of a [[mounted]] API, generated [[clients]] on a view, and walking into mounts with `ww`.

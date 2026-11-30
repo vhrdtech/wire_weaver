@@ -6,7 +6,7 @@ level: advanced
 
 A counted or [[reliable stream]] keeps state on the device. That state is the counters that number its units, and,
 for a reliable [[stream]], a store of what the host hasn't confirmed yet. This page shows where that state lives, how
-the analyzer sends into each kind of stream, and what its event loop adds. The code is the simulated analyzer,
+the analyzer sends into each kind of stream, and what its [[event]] loop adds. The code is the simulated analyzer,
 [`examples/capture/src/device.rs`].
 
 ## The streams feature
@@ -77,7 +77,7 @@ A synchronous [[server]] sends with `<name>_send_blocking` instead.
 ## Pushing into a reliable stream
 
 A [[reliable stream]]'s producer never waits for the link. `<name>_push` serializes the item into the store, and the
-event loop sends it from there. The analyzer pushes each block of a burst:
+[[event]] loop sends it from there. The analyzer pushes each block of a burst:
 
 ```rust
 --8<-- "examples/capture/src/device.rs:record"
@@ -94,7 +94,7 @@ survives reboots, `continue_stored_session()` goes on with the session the store
 
 ## The event loop
 
-The generated `poll_streams` sends what the stores hold. The analyzer calls it from its event loop, with the time
+The generated `poll_streams` sends what the stores hold. The analyzer calls it from its [[event]] loop, with the time
 now, room for the largest item, and a budget of bytes per turn:
 
 ```rust

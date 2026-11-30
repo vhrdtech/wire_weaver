@@ -133,4 +133,4 @@ board variant read from EEPROM, stays a capability the device reports. It may al
 
 ## Where to go next
 
-[Errors in depth](errors.md), the next page, declares a method's errors and tells them apart on the host.
+[Errors in depth](errors.md), the next page, declares a [[method]]'s errors and tells them apart on the host.

@@ -95,4 +95,4 @@ Clients built before INT-16 don't check the magic: they fail to decode compresse
 
 ## Where to go next
 
-[The dynamic client](dynamic_client.md), the next page, calls a device through this data, without its API crate.
+[The dynamic client](dynamic_client.md), the next page, calls a device through this data, without its [[API crate]].

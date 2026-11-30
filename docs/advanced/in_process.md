@@ -10,8 +10,9 @@ that answers runs in the same program.
 
 Some APIs are worth having both ways. A library may run inside the program when it can, and in another process or on
 another machine when it must. For such an API, WireWeaver generates a [[local trait]]: a plain async Rust trait with
-one function per item of the API. The generated client implements it, and so does a struct of yours. A call site
-written once against the trait then works with either. The local case is a direct function call: no server, no
+one function per item of the API. The generated client implements it, and so does a struct of yours.
+
+A call site written once against the trait then works with either. The local case is a direct function call: no server, no
 serialization, no channel.
 
 This page uses the door lock example in two crates. `door_lock_api` holds the API and its local trait in
@@ -93,7 +94,7 @@ Its functions are `async fn`s. A door implements the level's trait, `Door`, and 
 ```
 
 A [[stream]] is any stream of `Result<T, Error>`, boxed by [`item_stream`]. The door lock turns its `broadcast` receiver
-into one. A listener that falls too far behind gets `Overloaded`, the same error a [[client]] gets when a stream's queue
+into one. A [[listener]] that falls too far behind gets `Overloaded`, the same error a [[client]] gets when a stream's queue
 on the host is full:
 
 ```rust

@@ -10,7 +10,7 @@ The box runs as one process with a [[connection]] per client. The mount table is
 
 ## The handlers
 
-`ww api scaffold` prints the [[handlers]] of a slot, as it does for every other item. For `mount!(hub)` there are two: a getter of `presence`, and `hub_request`, which receives every [[request]] below the slot's `api`. The box answers both from its mount table and its [[forwarder]]:
+`ww api scaffold` prints the [[handlers]] of a slot, as it does for every other item. For `mount!(hub)` there are two: a getter of `presence`, and `hub_request`, which receives every [[request]] below the slot's `api`. The box answers both from its [[mount table]] and its [[forwarder]]:
 
 ```rust
 --8<-- "examples/media_box/src/tv.rs:hub"
@@ -19,7 +19,7 @@ The box runs as one process with a [[connection]] per client. The mount table is
 - `presence` is always a getter, whatever the `property_model`. It is observable, and the box calls `mark_changed_hub_presence()` when a [[backend]] comes or goes.
 - `hub_request` gets a `MountRequest`: the request as it arrived, and `path`, the part below `api`. The forwarder sends it on and returns `MountAnswer::Forwarded`. The backend's reply then reaches the [[client]] under the request's own seq.
 - `MountAnswer::Unavailable` answers the request at once with `ErrorKind::Unavailable`, the answer a client sees from an empty slot.
-- A request in a multi request below a slot is refused with `OperationNotSupported` before the handler runs.
+- A request in a [[multi request]] below a slot is refused with `OperationNotSupported` before the handler runs.
 
 The elements of `mounts!(apps)` take an `index_chain`, like any [[array]]. The array adds the handlers of its [[key]] companion: the valid indices, `apps_index_of` to find a slot by name, and `get_apps_key` for a slot's name.
 
@@ -49,7 +49,7 @@ Each [[client]] [[connection]] gets its own [[backend]]: a `MediaBox` with a clo
 --8<-- "examples/media_box/src/tv.rs:state"
 ```
 
-`Server::mounts(routes)` gives the [[server]] the table's routes. A [[request]] whose [[global trait path]] reaches into a [[mounted]] API is then rewritten to the slot's path as it arrives. The rewrite comes before the authorization hook sees the request ([Forwarding](forwarding.md#global-paths-into-a-mount) explains global paths):
+`Server::mounts(routes)` gives the [[server]] the table's routes. A [[request]] whose [[global trait path]] reaches into a [[mounted]] API is then rewritten to the slot's path as it arrives. The rewrite comes before the [[authorization hook]] sees the request ([Forwarding](forwarding.md#global-paths-into-a-mount) explains global paths):
 
 ```rust
 --8<-- "examples/media_box/src/tv.rs:connection"
@@ -67,14 +67,14 @@ A [[request]] is not the only time a slot needs the box. The [[backend]] may sen
 
 - `wait` completes when the forwarder has something from a backend, or when another connection changed the box's own settings.
 - `next_wake` is the earliest of the forwarder's timers and the box's observed [[properties]].
-- `poll` sends the backends' replies and events with the slot's path in front, and returns the `MountEvent`s: a slot mounted, its presence changed, or unmounted. The box marks the slot's `presence` changed for each, and `poll_properties` sends the updates to observing [[clients]].
+- `poll` sends the backends' replies and events with the slot's path in front, and returns the `MountEvent`s: a slot [[mounted]], its presence changed, or unmounted. The box marks the slot's `presence` changed for each, and `poll_properties` sends the updates to observing [[clients]].
 - `cancel` passes a client's cancel on to the backend, and `end` closes the connection's links.
 
 Leave out `poll_properties`, and a client that observes a slot's `presence` never hears that the backend went away.
 
 ## The backend process
 
-The hub is an ordinary host [[server]] with no slot of its own. Nothing in it knows that it is mounted. It sees the box as one more [[client]], and each of the box's client [[connections]] as a connection of its own. Its [[handlers]] are the same as on any server:
+The home hub is an ordinary host [[server]] with no slot of its own. Nothing in it knows that it is [[mounted]]. It sees the box as one more [[client]], and each of the box's client [[connections]] as a connection of its own. Its [[handlers]] are the same as on any server:
 
 ```rust
 --8<-- "examples/media_box/src/hub.rs:handlers"
@@ -90,4 +90,4 @@ A slot holds what the [[backend]] serves, whatever that is. The two slots above 
 
 ## Where to go next
 
-- [Forwarding](forwarding.md): what crosses a slot, how paths are rewritten, and what happens when a backend goes.
+- [Forwarding](forwarding.md): what crosses a slot, how paths are rewritten, and what happens when a [[backend]] goes.

@@ -126,7 +126,7 @@ The open and close handlers are where the device records whether a host listens.
 
 ## Host side
 
-Generated [[clients]] have one function per [[stream]]. A stream function prepares the open; `.call().await` (or
+Generated [[clients]] have one function per [[stream]]. A [[stream function]] prepares the open; `.call().await` (or
 `.blocking_call()`) sends it and returns the stream handle, together with the function's result when it has one:
 
 ```rust
@@ -245,11 +245,11 @@ An `ro` or `rw` property sends its changes as [[stream]] data on its own path:
 ## More on streams
 
 - [Streams that lose nothing](../advanced/lossless.md): device state, producers, `PositionedStream`, resuming.
-- [Where stream data gets lost](../nomicon/stream_loss.md): what each [[medium]] loses and what a stream repairs.
+- [Where stream data gets lost](../nomicon/stream_loss.md): what each [[medium]] loses and what a [[stream]] repairs.
 - [Timestamps of stream events](../nomicon/stream_timestamps.md): the device's time in each [[head]].
 - [Stream stores](../nomicon/stream_stores.md): where a [[reliable stream]] keeps its data (RAM, SD card, flash).
 - [Credit sinks and sideband](../nomicon/sink_credit.md): flow control into the device, the [[sideband]] channel.
 - [Running totals](../advanced/totals.md): pointer, scroll or jog dial changes over a lossy link, without resends.
 - [Stream protocol](../nomicon/stream_open.md): the bytes on the wire, acknowledgements, the `ww_stream` crate.
 - [Batching](../advanced/batched_streams.md): a plain, counted or reliable stream of a `series` type can opt into sending samples in
-  `Series` [[batches]] instead of one item per event.
+  `Series` [[batches]] instead of one item per [[event]].

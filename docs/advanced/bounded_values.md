@@ -35,11 +35,11 @@ The bound is checked in these ways:
   send it.
 - **Same bytes as the unbounded type.** The bound exists only in the code of both ends. A bound can therefore be
   added, raised, lowered or removed without a new [[wire format]]. The
-  [evolution rules](../evolution/rules.md#maximum-lengths) say which of these old peers accept.
+  [evolution rules](../evolution/rules.md#maximum-lengths) say which of these old [[peers]] accept.
 - **Visible in [[introspection]].** `ww_self` describes it as `Type::MaxLen { max_len, ty }`, so the [[dynamic client]] and
   the Python module check the bound too. Python raises `ValueError`.
 
-`MaxLen` bounds the length of one value. The number of [[resources]] in a resource array, such as `stream!(adc[]: u16)`,
+`MaxLen` bounds the length of one value. The number of [[resources]] in a resource [[array]], such as `stream!(adc[]: u16)`,
 is a different thing, see [arrays](../api/arrays.md).
 
 ## Worst-case size at compile time

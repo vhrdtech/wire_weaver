@@ -37,8 +37,8 @@ types, in generated code, in API [[snapshots]] and in [[introspection]] data. `w
 ## Types from crates that aren't API crates
 
 An API can use types of any crate, also one that has no `wire_weaver` dependency and no `#[ww_trait]`. Such a crate has
-data types with `#[derive_shrink_wrap]` and `shrink_wrap` as a dependency. The [[crate walker]], the part of the code
-generator that finds the types an API uses, reads its source like the source of an [[API crate]]. `ww api save`
+data types with `#[derive_shrink_wrap]` and `shrink_wrap` as a dependency. The [[crate walker]] is the part of the code
+generator that finds the types an API uses. It reads such a crate's source like the source of an [[API crate]]. `ww api save`
 snapshots its types and [[unit markers]].
 
 Such a crate usually keeps `shrink_wrap` optional, so that users who don't need the [[wire format]] don't build it. The

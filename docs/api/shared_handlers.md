@@ -46,10 +46,10 @@ request with `seq` 0. The shared entry answers anything else with `OperationNotS
 `err_seq::REQUEST_NOT_SHARED`.
 
 The two entries share the code of the level tree, so either one answers a shared request with the same bytes. A
-deferred method can be shared: it keeps its `ReplyTo` behind a lock and answers later with `<method>_send_return`.
+[[deferred method]] can be shared: it keeps its `ReplyTo` behind a lock and answers later with `<method>_send_return`.
 
 `process_request_from` and `process_shared_from` take the [[connection]]'s `origin: &CallContext` before the bytes: its
-peer and connection id. Handlers read it from `cx.call()`, with the request's own `seq` and `priority`. The plain
+[[peer]] and connection id. Handlers read it from `cx.call()`, with the request's own `seq` and `priority`. The plain
 entries pass a peer that the [[transport]] doesn't identify. A host runtime calls them through
 `wire_weaver::WireWeaverSharedApiBackend` ([host server](../advanced/pc_service.md#the-backends-entries)).
 
@@ -69,7 +69,7 @@ error[E0596]: cannot borrow data in a `&` reference as mutable
 
 `ww api scaffold <api_crate> --receiver-model "<model>"` writes `&self` where the model needs it and passes the model
 on to the `ww_codegen!` call. `tests/shared_handlers` has a blocking `no_alloc` server and an async one. They cover every path shape: levels,
-arrays, a keyed array, multi requests, a deferred method and a global trait path.
+arrays, a keyed array, [[multi requests]], a deferred method and a global trait path.
 
 ## Where to go next
 

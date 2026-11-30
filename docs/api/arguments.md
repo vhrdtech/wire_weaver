@@ -26,8 +26,7 @@ missing field with its default.
 
 ## Adding an argument with a default
 
-`reset` turns a channel's output off. A later version of the API adds `clear_limits`, which also sets both limits back
-to 0. The attribute `#[default = false]` says what the device assumes when a caller leaves the argument out:
+`reset` turns a channel's output off. A later version of the API adds `clear_limits`, which also clears both limits. The attribute `#[default = false]` says what the device assumes when a caller leaves the argument out:
 
 ```rust
 --8<-- "examples/bench_supply_api/src/lib.rs:reset"

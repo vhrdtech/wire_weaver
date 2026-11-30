@@ -12,7 +12,7 @@ them.
 ## What the hardware checks show
 
 - **A store survives resets on an STM32G0B1.** `examples_mcu/ecc_flash_g0b1` runs a `sequential-storage` map
-  on `EccSafeFlash` in bank 2. A SysTick interrupt resets the chip at a random time while it stores. Over 3000 boots,
+  on `EccSafeFlash` in the second bank. A SysTick interrupt resets the chip at a random time while it stores. Over 3000 boots,
   every value committed before a reset loaded, and nothing was corrupted.
 - **A reset doesn't tear a word on the STM32G0.** `src/bin/reset_cut.rs` in the same crate resets the chip in the
   middle of programs and erases. A system reset waits for the flash. Erases cut 1 to 20 ms into their 22 ms still left
@@ -21,9 +21,9 @@ them.
   (TEST-21 in [`FEATURES.md`](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md)).
 - **The settings store on an STM32G0B1.** The Nucleo G0B1RE settings firmware loads and writes its `ww_settings`
   store through `EccSafeFlash`, as [Settings that survive a reboot](../basic/settings.md#on-a-board) runs it. That
-  checks the read path of a working chip, not a torn word.
-- **Both read modes on a simulated flash.** `just test-ecc-flash` checks reads at any offset and length, and a torn word
-  read as zeros or as `Error::Ecc` with its offset. It also checks an erase that heals the word, words of 8, 16 and 32
+  checks the read path of a working chip, not a [[torn word]].
+- **Both read modes on a simulated flash.** `just test-ecc-flash` checks reads at any offset and length.
+  It reads a torn word as zeros or as `Error::Ecc` with its offset. It also checks an erase that heals the word, words of 8, 16 and 32
   bytes, and both blocking and async drivers.
 - **Real ECC errors on an STM32H7.** `examples_mcu/ecc_flash_h7` makes them on purpose, as described below. It is
   built in every check of the repository, and has not been run on a board yet.
@@ -57,5 +57,5 @@ firmware.
 
 ## Where to go next
 
-This page ends the settings chapter. [The same API in process](in_process.md) starts the next one: it serves an API
-trait from another part of the same program, with no device and no link.
+This page ends the settings chapter. [The same API in process](in_process.md) starts the next one. It serves an
+[[API trait]] from another part of the same program, with no device and no link.

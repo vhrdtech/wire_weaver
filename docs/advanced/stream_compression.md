@@ -6,7 +6,9 @@ level: advanced
 
 A UART that carries a shell or a TUI to a host moves text, and text repeats itself. The same prompt, the same
 column headers and the same words come back in every line of a log. A device may forward such a byte [[stream]] over a
-link slower than the UART. It then runs out of link long before it runs out of CPU. This chapter makes a [[counted stream]] send its
+link slower than the UART. It then runs out of link long before it runs out of CPU.
+
+This chapter makes a [[counted stream]] send its
 items compressed, so the same link carries three to four times as much text. The API stays as it is: the device
 chooses per stream, and the host decodes what it gets.
 
@@ -54,7 +56,9 @@ the items as they are.
 
 With the `lz4` feature of `ww_stream`, the codec is [`ww_lz4::Encoder`]. Its two parameters size its RAM. `HASH`
 is the number of entries of a hash table, 2 bytes each. `BUF` is the size of a buffer that holds the [[history]] and
-the item being compressed. When the buffer is full it slides, and only the newest `KEEP` bytes of history survive. The console
+the item being compressed.
+
+When the buffer is full it slides, and only the newest `KEEP` bytes of history survive. The console
 takes 20 KiB:
 
 ```rust
@@ -92,8 +96,8 @@ The host does nothing to get compressed items. When the device names a codec at 
 [[event]] before its item reaches the [[stream]]'s queue. Generated [[clients]], the [[dynamic client]] and Python get the same
 items as from a stream that doesn't compress.
 
-A host can still ask for the items as they are. It may want to look at the raw events while debugging, or to spare a
-busy device's CPU on a link that is fast enough anyway. [`ClientConfig::stream_compression`] with `false` asks for
+A host can still ask for the items as they are. It may want to look at the raw events while debugging, or
+to spare a busy device's CPU on a link that is fast enough anyway. [`ClientConfig::stream_compression`] with `false` asks for
 that on every stream the client opens. `compression(false)` on one open asks for it on that stream alone. The
 console's example opens `output` both ways and reads all that `run` prints:
 
@@ -114,8 +118,8 @@ The boot log takes 3.7 times fewer bytes on the link in 512-byte chunks, and sti
 `top` compresses less, because each frame changes its numbers, but its repeated layout still saves more than half. The
 counts are of event data only: each event also carries a [[head]] of a few bytes, raw or compressed.
 
-On an STM32G0 at 64 MHz, compression costs 38 to 50 cycles per byte with the encoder in RAM, and 57 to 75 cycles
-from flash. A UART at 6 Mbaud delivers 600 kB/s. The encoder then takes 36 to 47 % of that CPU, and the link needs
+On an STM32G0 at 64 MHz, compression costs 38 to 50 cycles per byte with the encoder in RAM. From flash it costs 57
+to 75 cycles per byte. A UART at 6 Mbaud delivers 600 kB/s. The encoder then takes 36 to 47 % of that CPU, and the link needs
 only 120 to 170 kB/s.
 
 ## Staying in step
@@ -159,8 +163,9 @@ Compression adds one bit to the open, one field to its answer and one mark to th
 Each event's data is one [LZ4 block](https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md), with no frame
 and no checksum, because the link checks its own messages. It decodes with the bytes of the items before it as the
 dictionary. `LZ4_decompress_safe_usingDict` of the C library and `decompress_into_with_dict` of `lz4_flex` decode it
-that way. An
-item that doesn't shrink goes as a block of literals only, a few bytes longer than the item. An event therefore needs
+that way.
+
+An item that doesn't shrink goes as a block of literals only, a few bytes longer than the item. An event therefore needs
 no flag that says whether it is compressed. After 1 KiB of items that didn't shrink, such as random or already
 compressed data, the encoder stops trying and retries every 4 KiB.
 
@@ -174,7 +179,7 @@ A new codec is a new variant of `StreamCodec`. A host built before it reads the 
 `StreamCodec::Unknown`. It closes the [[stream]] and opens it again with `raw`, so it gets the items as they are
 instead of failing the open.
 
-`StreamCodec` is a final structure, and the device writes it before the result of the stream function. A host
+`StreamCodec` is a final structure, and the device writes it before the result of the [[stream function]]. A host
 therefore can't skip the fields of a codec it doesn't know. The rest of that first answer is lost to an older host. It
 doesn't need it, because the answer to the `raw` open carries the result again.
 

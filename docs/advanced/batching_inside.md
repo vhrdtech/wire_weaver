@@ -5,12 +5,12 @@ level: advanced
 # Inside batching
 
 A batched [[stream]] and a batched [[observed]] level share one mechanism on the device. A [[batcher]] collects items,
-seals a [[batch]], and hands it to the event loop to encode. This chapter explains when a batch is sealed, how it is
+seals a [[batch]], and hands it to the [[event]] loop to encode. This chapter explains when a batch is sealed, how it is
 stored, and what each step costs on a microcontroller. With these numbers you can pick rates a device can afford.
 
 ## Two stores and a seal
 
-A batcher holds two stores of `N` items: one filling, one spare. Sealing a [[batch]] swaps them. The filling store
+A [[batcher]] holds two stores of `N` items: one filling, one spare. Sealing a [[batch]] swaps them. The filling store
 becomes the sealed batch, and the spare, now empty, starts filling. The swap is one atomic word, so a push stays
 quick and safe in an interrupt; the module documentation of `ww_stream::batch` gives the bit layout.
 
@@ -23,7 +23,7 @@ A batch is sealed for one of four reasons, `ww_stream::batch::Cause`:
 | `Age` | the batch's first item is as old as the host allows (`max_age`) |
 | `Flush` | the device's code asked for it, for example when the stream closes |
 
-A push decides `Full` and `Budget` itself. The event loop's next poll decides `Age` and `Flush`.
+A push decides `Full` and `Budget` itself. The [[event]] loop's next poll decides `Age` and `Flush`.
 
 When a batch should seal but the spare is still being encoded, the batch's items are lost instead, and the store
 starts over. The push returns `Seal::Lost`, and the next batch reports the count: a [[stream]] as its `missed`, an
@@ -31,11 +31,13 @@ starts over. The push returns `Seal::Lost`, and the next batch reports the count
 
 ## Keeping a batch within one event
 
-The event loop gives the batcher a byte budget per [[event]], and the push seals at the most items that fit it.
+The event loop gives the [[batcher]] a byte budget per [[event]], and the push seals at the most items that fit it.
 Before anything was encoded, the batcher uses the worst case. That is the most bytes a series of that many items can
 take, from the type's [size bounds](../serdes/series_sizes.md#the-most-a-batch-can-take). It is always safe but far
-from what real data takes. After the first [[batch]], the batcher uses the measured bytes per item of the last batch, with a margin that aims at 80 % of the
-budget. Real data is almost always much smaller than the worst case, so the measured limit soon lets a batch hold
+from what real data takes.
+
+After the first [[batch]], the batcher uses the measured bytes per item of the last batch. Its margin aims at 80 % of
+the budget. Real data is almost always much smaller than the worst case, so the measured limit soon lets a batch hold
 its whole `N` items.
 
 A sealed batch may still turn out bigger than its room. Then the batcher splits it: the largest part that fits goes
@@ -47,7 +49,7 @@ counted as missed.
 
 ## The store
 
-A batcher's stores keep their items as a struct of [[arrays]]: one array per field of the item, with no padding between
+A [[batcher]]'s stores keep their items as a struct of [[arrays]]: one array per field of the item, with no padding between
 items. That is usually less RAM than two arrays of whole items, and encoding reads each column straight from its
 array. The [`SeriesStore` section](../serdes/series_store.md) of the `Series` page
 has the size per item.
@@ -78,7 +80,7 @@ compare-and-swap, and there a short critical section takes its place.
 
 Encoding is where the cost grows with the batch. [CPU and flash on an MCU](../serdes/series_cost.md)
 on the `Series` page has the measured table per codec and core. The `DeltaPacked` codec is the default without `std`. On a Cortex-M3 it costs about 341 instructions per item at
-32 items, and links about 15 KB of flash. The batcher's
+32 items, and links about 15 KB of flash. The [[batcher]]'s
 own work, rebuilding a batch into the scratch, is a small part of the encode.
 
 ## Which rates fit an MCU
@@ -88,8 +90,8 @@ item with its own time. That costs about 341 instructions per item on a Cortex-M
 STM32H725.
 
 The `+batched` properties of one [[observed]] level share one time column, which halves that. The measurement takes
-the motor demo's 21 `foc` values with `DeltaPacked` at 32 rows. A level [[batch]] then takes about 213 instructions
-per sample on a Cortex-M3 or M4F under QEMU, and about 380 cycles per sample on the STM32H725. With a time column per property it
+the motor demo's 21 `foc` values with `DeltaPacked` at 32 rows. A level [[batch]] then takes about 213 instructions per sample on a Cortex-M3 or M4F under QEMU. On the STM32H725 it
+takes about 380 cycles per sample. With a time column per property it
 was 395 instructions and 786 cycles, and 36 % more bytes:
 
 | Observed, one level | Samples/s | Cortex-M3/M4F, instructions/s | STM32H725 at 540 MHz, cycles/s | Fits |

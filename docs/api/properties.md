@@ -4,7 +4,7 @@ level: advanced
 
 # Properties in depth
 
-[Properties](../basic/properties.md) declares a property, serves it with `get_set` [[handlers]] and reads and writes it
+[Properties](../basic/properties.md) declares a [[property]], serves it with `get_set` [[handlers]] and reads and writes it
 from a host. This page covers the rest. It shows a property with its own error type, a property served as a plain
 field, and the host's options for each read and write. The example trait below has one property of each
 access, and one with an error type:
@@ -23,13 +23,13 @@ trait MyDevice {
 }
 ```
 
-`+observe` lets hosts observe a property, see [Observing changes](#observing-changes).
+`+observe` lets hosts [[observe]] a property, see [Observing changes](#observing-changes).
 
-Any type the [[SerDes]] system supports can be a property. A second type after the value's, `property!(rw mode: u8,
-ModeError)`, is the property's error type: reads and writes may fail with it. `#[errors(..)]` above such a property
-lists the variants it returns, as on [[methods]] (see [Errors](errors.md#which-errors-a-method-returns)). With
-`#[optional]` or `#[optional(group)]`, a device may leave a property out (see [Optional items](optional_items.md)). A
-property can also be an [[array]], `property!(rw gain[]: f32)`, as [Arrays](arrays.md) shows.
+Any type the [[SerDes]] system supports can be a property. A property may also name an error type after the value's:
+in `property!(rw mode: u8, ModeError)`, reads and writes may fail with `ModeError`. `#[errors(..)]` above such a property
+lists the variants it returns, as on [[methods]]; [Errors](errors.md#which-errors-a-method-returns) has the details.
+With `#[optional]` or `#[optional(group)]`, a device may leave a property out, as [Optional items](optional_items.md)
+shows. A property can also be an [[array]], `property!(rw gain[]: f32)`, as [Arrays](arrays.md) shows.
 
 ## Device side
 
@@ -83,10 +83,10 @@ impl Server {
 
 - `GetResult<T, E>`: `Value(v)` answers the read with `v`; `GetError(e)` answers with the error; `Unimplemented`
   answers `ErrorKind::Unimplemented`.
-- `SetResult<E>`: `Set` acknowledges the write; `SetError(e)` answers with the error, and the value stays as it was
-  unless the [[handler]] changed it; `Unimplemented` answers `ErrorKind::Unimplemented`.
+- `SetResult<E>`: `Set` acknowledges the write; `SetError(e)` answers with the error. The value then stays as it was
+  unless the [[handler]] changed it. `Unimplemented` answers `ErrorKind::Unimplemented`.
 - Both have `Failed(failure)` too (`std`): a host [[server]]'s own answer, such as `Denied`, from a call through the API's
-  [local trait](../advanced/serve_trait.md); `RpcResult` of a [[method]] has it as well.
+  [local trait](../advanced/serve_trait.md). `RpcResult` of a [[method]] has it as well.
 - `E` is the [[property]]'s error type, `()` without one. The error goes to the host as bytes, in
   `ErrorKind::UserBytes`.
 
@@ -175,8 +175,8 @@ The dynamic client and Python have the same per property: `dev.speed.read()`, `d
 A generated [[client]] [[observes]] [[properties]] with `observe(cfg)` per [[trait level]] and `observe_<name>(mode)`
 per property. `.subscribe()` returns an `Observer` with a cache of the latest values, and it resumes after a
 reconnect. [Observing properties: the host side](../advanced/observe_levels.md) has the full API. It also shows the
-same from the dynamic client, the `ww` tool and Python, with no generated code at all.
+same from the [[dynamic client]], the `ww` tool and Python, with no generated code at all.
 
 ## Where to go next
 
-[Traits in depth](traits.md), the next page, groups properties, methods and streams into traits inside traits.
+[Traits in depth](traits.md), the next page, groups [[properties]], [[methods]] and [[streams]] into traits inside traits.

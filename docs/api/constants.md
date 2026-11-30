@@ -105,6 +105,6 @@ A new connection reads the value again, because a device may have restarted with
 
 ## Where to go next
 
-- [Properties in depth](properties.md), the next page, covers values that a client reads, writes and observes.
+- [Properties in depth](properties.md), the next page, covers values that a [[client]] reads, writes and [[observes]].
 - [Keyed arrays](keyed_arrays.md) addresses the entries of a list by a [[key]] instead of a position.
 - [Rules for APIs](../evolution/rules.md) covers what adding or changing a [[resource]] means for old programs.

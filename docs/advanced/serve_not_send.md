@@ -51,7 +51,7 @@ instead of `Pumps`, with the same `add`, `add_ending` and `remove`:
 --8<-- "tests/serve_trait/src/not_send.rs:server"
 ```
 
-The factory says which pumps a [[connection]] gets. A closure of `&Connection` gives `Pumps`. One of `&LocalConnection`,
+The factory says which [[pumps]] a [[connection]] gets. A closure of `&Connection` gives `Pumps`. One of `&LocalConnection`,
 wrapped in `Local`, gives `LocalPumps`. A `MakeBackend` of your own names them as its `type Pumps`.
 
 ```rust

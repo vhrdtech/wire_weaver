@@ -10,7 +10,7 @@ changes a value by itself. This chapter looks at each of them more closely: what
 shows how a value changed in an interrupt or another task reaches [[observers]].
 
 The chapter uses two devices. The motor controller of [Observing a whole level](observe_levels.md) runs in
-[`examples/motor_demo/src/device.rs`], and the thermometer's event loop in
+[`examples/motor_demo/src/device.rs`], and the thermometer's [[event]] loop in
 [`examples/thermometer_device/src/lib.rs`] shows a device that sleeps between its deadlines.
 
 ## The state

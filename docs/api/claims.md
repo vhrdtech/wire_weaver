@@ -25,7 +25,7 @@ What a [[claim]] takes depends on the mode the API gives the [[resource]]:
 | `#[claim(observe)]` | one client at a time | refused | refused too: for a resource where reading has an effect (a FIFO that a read empties, a capture another client would restart) |
 
 - On a trait definition, after `#[ww_trait]`, every `ww_impl!` of that trait anywhere in an API is claimable in that
-  mode. The macros read it from the source like the rest of the trait. The standard library marks its bus and pin
+  mode. The macros read it from the source like the rest of the trait. The [[standard library]] marks its bus and pin
   traits this way, all `exclusive`. They are `ww_can_bus` (`Can`, `CanGroup`, `CanTimeTriggered`, `CanXl`), `ww_uart::Uart`,
   `ww_i2c::I2c`, `ww_spi::Spi`, `ww_gpio::Bank`, `ww_dfu` (`BootControl`, `Stage`, `StageBulk`) and
   `ww_pin_diag::PinDiag`.
@@ -37,7 +37,7 @@ What a [[claim]] takes depends on the mode the API gives the [[resource]]:
 - [[Methods]], [[properties]], [[streams]] and consts can't be marked, because a claim is on a resource. Put the
   attribute on the `ww_impl!`, or the trait, they belong to.
 
-A program connected to a device directly, without the hub, holds the whole device anyway, so claims only matter through the hub.
+A program connected to a device directly, without the [[hub]], holds the whole device anyway, so claims only matter through the hub.
 
 ## `#[shares(..)]`: pins and peripherals a resource uses
 
@@ -63,4 +63,4 @@ takes one.
 
 ## Where to go next
 
-[Tracks](tracks.md), the next page, says how a recorder lays out each stream.
+[Tracks](tracks.md), the next page, says how a [[recorder]] lays out each [[stream]].

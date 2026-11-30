@@ -5,9 +5,9 @@ level: advanced
 # Methods in depth
 
 [Methods](../basic/methods.md) declares a method with arguments and a return value, writes its [[handler]] and calls it
-from a host. This page covers the rest. It explains arguments that a later version adds, the [[server]]'s steps and its
-two flavours, answers sent later, the handler's context, and the [[client]]'s errors. The example trait below has
-methods of several shapes:
+from a host. This page covers the rest. It explains arguments that a later version adds, and the [[server]]'s steps and its
+two flavours. It also covers answers sent later, the handler's context, and the [[client]]'s errors. The example trait below has
+[[methods]] of several shapes:
 
 ```rust
 #[ww_trait]
@@ -158,7 +158,7 @@ keeps `cx.reply_to()`. The generated `ServerState::move_motor_send_return(out, r
 The reply to an urgent [[request]] goes out at once. Other replies wait for the accumulation window like every message
 (see [latency and priority](../advanced/framer.md#latency)).
 
-A deferred method on a nested level (`ww_impl!(plug: Plug)`) uses the prefixed name everywhere, like its handler:
+A [[deferred method]] on a nested level (`ww_impl!(plug: Plug)`) uses the prefixed name everywhere, like its handler:
 `method_model = "plug_vbus_cycle=deferred, _=immediate"` and `ServerState::plug_vbus_cycle_send_return(..)`. On a
 [[resource]] [[array]] level the handler gets the index chain, but the helper does not need it: `reply_to` identifies
 the call. A deferred call that is never answered times out on the [[client]].
@@ -213,7 +213,7 @@ See [Errors](errors.md) for declaring errors, [[common errors]] and errors of ne
 A [[client]] can call several [[methods]] in one [[request]] and its reply, each answered on its own:
 `(client.inc(), client.dec()).multi_call().await`. It can also call the same method across a whole [[array]] with
 `call_array(..)`. [[Properties]] share this machinery for reads and writes. [Multi requests](multi_requests.md) shows
-the full picture: the [[server]]'s `multi_req = true` option, `MultiIndex`, the generated, array and dynamic client
+the full picture: the [[server]]'s `multi_req = true` option, `MultiIndex`, the generated, array and [[dynamic client]]
 calls, the errors and the limits.
 
 ### Error lists

@@ -19,8 +19,8 @@ hub](hub_sharing.md) uses these sockets too.
 --8<-- "examples/job_queue/src/serve.rs:local_socket"
 ```
 
-`ww_local_socket::listen` makes a socket that only its owner can reach, and the listener checks the user of every
-client again when it accepts it. On Unix the peer of a [[connection]] is `Peer::Unix` with the client's user, group and
+`ww_local_socket::listen` makes a socket that only its owner can reach, and the [[listener]] checks the user of every
+client again when it accepts it. On Unix the [[peer]] of a [[connection]] is `Peer::Unix` with the client's user, group and
 process id. On Windows the pipe's client is checked the same way, but `Peer` has no variant for a Windows user yet
 (SRV-71), so [[handlers]] see `Peer::Unknown` there. Any device name reaches the API of this [[server]], and a client that
 asks for the [[hub]]'s own API is refused.
@@ -28,7 +28,7 @@ asks for the [[hub]]'s own API is refused.
 ## Letting in other users
 
 `ww_local_socket::listen_with` takes a `PeerPolicy`. The policy sets the modes of the socket file and of its
-directory (`dir_with`), and the listener checks it again for every [[connection]] it accepts:
+directory (`dir_with`), and the [[listener]] checks it again for every [[connection]] it accepts:
 
 | Policy | Socket file | Directory | Accepted |
 |---|---|---|---|
@@ -42,7 +42,7 @@ The job queue serves every member of a group, such as `lp`, on a socket in a dir
 --8<-- "examples/job_queue/src/serve.rs:group"
 ```
 
-The kernel checks group membership, supplementary groups included, when a [[client]] opens the socket file. The peer
+The kernel checks group membership, supplementary groups included, when a [[client]] opens the socket file. The [[peer]]
 credentials carry only the effective group, so the listener can't check it. The socket is bound at 0600 and gets its
 group before its mode is widened, so it is never open to the wrong group. Nothing is world-writable unless the policy
 is `Any`.
@@ -59,7 +59,7 @@ stderr:
 --8<-- "examples/job_queue/src/serve.rs:stdio"
 ```
 
-The client starts it with `ClientConfig::command("ssh", ["host", "job-queue", "--stdio"])`. The peer is `Peer::Unix`
+The client starts it with `ClientConfig::command("ssh", ["host", "job-queue", "--stdio"])`. The [[peer]] is `Peer::Unix`
 with the server's own user, since whoever could start the program is that user. The server ends when its client
 leaves.
 
@@ -99,4 +99,4 @@ and the programs that the service starts don't inherit it.
 ## Where to go next
 
 - [UDP and other event loops](service_udp_calloop.md): hosts on the network, and a [[server]] on a calloop loop.
-- [Who may call](service_access.md): the peer of each listener, and a hook that decides each [[request]].
+- [Who may call](service_access.md): the [[peer]] of each [[listener]], and a hook that decides each [[request]].

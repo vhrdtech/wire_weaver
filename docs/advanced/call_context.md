@@ -48,7 +48,7 @@ every other error up:
 | `deadline`   | what is left of the caller's time budget, `Option<Millis<u32>>`                                   |
 | `connection` | the connection the call came on, to tell the callers of one server apart                          |
 
-A caller in the same process passes `CallContext::local()`: the peer is `Local`, and there is no deadline and no
+A caller in the same process passes `CallContext::local()`: the [[peer]] is `Local`, and there is no deadline and no
 trace. A caller with other terms changes a copy. The door lock's `lock_now` asks for an urgent call that gives up
 after 200 ms:
 
@@ -73,9 +73,9 @@ The same rule holds when the lock is served. A [[server]] fills the context from
 address then gets `Denied`, and a program in the same process unlocks as before.
 
 A policy that covers many functions, or that needs a person's approval, doesn't belong in every function. It is an
-authorization hook in front of the implementation ([Who may call](service_access.md)).
+[[authorization hook]] in front of the implementation ([Who may call](service_access.md)).
 
 ## Where to go next
 
 - [Levels and arrays in process](in_process_levels.md): the doors, by index and by name.
-- [A service on the PC](pc_service.md): where the peer of a remote call comes from.
+- [A service on the PC](pc_service.md): where the [[peer]] of a remote call comes from.

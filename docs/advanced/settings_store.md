@@ -22,7 +22,7 @@ cargo nextest run -p settings
 ## What a store has to solve
 
 Writing a struct's bytes to a fixed place in flash looks like enough, but it fails in three ways. The power can
-fail in the middle of a write, and the next boot then reads half of the old value and half of the new one. A firmware
+fail in the middle of a write. The next boot then reads half of the old value and half of the new one. A firmware
 update can add or remove a field, and the new firmware then misreads what the old one wrote. And flash wears out: a
 page survives about ten thousand erases, and an erase takes milliseconds to seconds.
 
@@ -94,8 +94,9 @@ are written](settings_writes.md) explains both.
 
 Two types hold a group. [`ww_settings::Settings`]`<G, N>` holds one group `G`: its value in RAM, its stored record
 of up to `N` bytes, and whether the value changed since the last write. [`ww_settings::Store`]`<F, B, K>` holds the flash `F` and a
-buffer of `B` bytes. It also tracks where in flash the current record of each of up to `K` keys sits. A device has one store and
-one `Settings` per group. The [[simulated device]] of the example keeps them next to its fields:
+buffer of `B` bytes. It also tracks where in flash the current record of each of up to `K` keys sits.
+
+A device has one store and one `Settings` per group. The [[simulated device]] of the example keeps them next to its fields:
 
 ```rust
 --8<-- "examples/settings/src/lib.rs:device"

@@ -75,7 +75,7 @@ A program that keeps running while its [[connection]] drops doesn't need to save
 
 ## Where to go next
 
-- [The motor controller](../examples/motor_demo.md), the next page, shows the whole demo that this part's observing
+- [The motor controller](../examples/motor_demo.md), the next page, shows the whole demo that this part's [[observing]]
   chapters measured.
 - [Python: streams that lose nothing](python_streams.md) records and resumes the same analyzer from Python.
 - [Stream stores](../nomicon/stream_stores.md) explains what a device keeps for a resume in its [[stream stores]].

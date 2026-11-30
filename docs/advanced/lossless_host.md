@@ -38,8 +38,8 @@ cargo run -p capture --example capture_record
 --8<-- "docs/generated/capture/record.txt"
 ```
 
-The analyzer records at 8 MHz, the nearest rate below the 10 MHz asked for that its 24 MHz clock divides to. The
-blocks are 64 samples apart in position. They are 8 µs apart in device time, 64 samples at 8 MHz. Each sample reads as a
+The analyzer records at 8 MHz. Its 24 MHz clock divides to that rate, the nearest below the 10 MHz asked for. The
+blocks are 64 samples apart in position. At 8 MHz, 64 samples take 8 µs of device time. Each sample reads as a
 counter of the samples, so the first byte of each block is its position modulo 256. `Live` is the block's run, which
 matters only for a resume ([Resuming a stream](lossless_resume.md)).
 
@@ -76,7 +76,7 @@ first the analyzer numbered, and all 300 samples arrived.
 ## A gap in a counted stream
 
 [`examples/capture/examples/edges.rs`] reads the `edges` [[stream]]. Input 0 changes at every sample, so a burst of 100
-samples has 99 edges, and the analyzer sends only the first 8 of a burst:
+samples has 99 edges. The analyzer sends only the first 8 edges of a burst:
 
 ```rust
 --8<-- "examples/capture/examples/edges.rs:edges"
@@ -93,7 +93,7 @@ A `StreamEvent::Gap` names the position where the loss starts, the units missing
 ```
 
 The 91 edges past the limit still took positions 8 to 98 on the device. The host learns of them with the next item,
-the first edge of the next burst, at position 99. A [[counted stream]] keeps no store, so they can't be fetched again.
+the first edge of the next burst, at position 99 on the host. A [[counted stream]] keeps no store, so they can't be fetched again.
 Still, the program knows exactly which part of the burst is missing.
 
 A counted stream's host side holds a queue of items the program hasn't read. When it is full, the [[client]] drops what
@@ -101,7 +101,7 @@ comes and reports it as a [[gap]] of cause `Host`.
 
 ## More on the handle
 
-- `split()` gives one handle per run, each in order: a dashboard reads the live run, a [[recorder]] both.
+- `split()` gives one handle per run, each in order: a dashboard reads the [[live run]], a [[recorder]] both.
 - `close()`, or dropping the last handle, closes the [[stream]] on the device.
 - `<name>_status()` reads whether the stream is open, its session and positions and how full its store is.
 - The [[dynamic client]] opens these streams with `DynResource::positioned_stream`, Python with `open()` on the stream

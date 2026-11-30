@@ -6,7 +6,7 @@ level: advanced
 
 A multi [[request]] (CLT-15) answers several [[resources]] in one request and one reply, instead of one round trip per resource. It reads or writes several different [[properties]] or [[methods]] at the same level, or the same property or method across a whole [[array]]. The device answers each index on its own, so one bad index never fails the others.
 
-Use a multi request to cut round trips on a slow link or one with a high latency. It reads a dashboard's worth of properties, sets every channel of an instrument, or backs up and restores a whole array. For a single resource, a plain read, write or call is simpler and is already one round trip.
+Use a [[multi request]] to cut round trips on a slow link or one with a high latency. It reads a dashboard's worth of properties, sets every channel of an instrument, or backs up and restores a whole array. For a single resource, a plain read, write or call is simpler and is already one round trip.
 
 The example is the [bench supply](../basic/errors.md#the-bench-supply). The program `bench_supply_multi` sends three requests. It sets the voltage limit of both channels in one, reads both back in another, and reads two different properties in a third. Start the [[simulated device]] with `cargo run -p bench_supply --example bench_supply_sim` first, then run the program:
 
@@ -34,7 +34,7 @@ so. A firmware built without it doesn't link the decoders of `MultiIndex` and `M
 that saves about 1600 bytes at `opt-level = "z"` on a Cortex-M0+, and about 12 % of the instructions per plain request
 ([the tables](../serdes/code_size_hot_paths.md#request-kinds-a-firmware-leaves-out-multi-and-streams)).
 
-Such a firmware reads a multi request as `RequestKind::Unknown`. The [[discriminants]] are fixed, so it misreads nothing past
+Such a firmware reads a [[multi request]] as `RequestKind::Unknown`. The [[discriminants]] are fixed, so it misreads nothing past
 them. It answers with `OperationNotSupported`, at the error site `err_seq::REQUEST_KIND_UNKNOWN` (61).
 
 Without `multi_req = true`, a server refuses the request. With it, the [[dispatcher]] gets one more arm. That arm
@@ -125,7 +125,7 @@ such as the same [[property]] across two [[array]] elements:
 --8<-- "examples/bench_supply/examples/multi.rs:tuple"
 ```
 
-Each item comes back as `Result<T, ErrorOwned>`, in the order of the tuple. The client compares the serialized bytes
+Each item comes back as `Result<T, ErrorOwned>`, in the order of the tuple. The [[client]] compares the serialized bytes
 of the items and picks `MultiArgs::Same` or `MultiArgs::Different`: one argument or value for every index, or one
 each.
 
@@ -217,7 +217,7 @@ Most problems land on the one index they belong to and leave the rest answered:
 - one entry of `MultiArgs::Different` that doesn't deserialize (`ArgsDesFailed`);
 - a write whose value doesn't fit its property (`PropertyDesFailed`).
 
-A deferred method called inside a multi [[request]] answers `OperationNotSupported` in its slot instead of running (see
+A [[deferred method]] called inside a multi [[request]] answers `OperationNotSupported` in its slot instead of running (see
 [Limits](#limits)). The rest of the request still goes through.
 
 The whole request fails, with no `EitherAnyVec` at all, only for something that isn't about one index:
@@ -234,7 +234,7 @@ indices.
 - Depth: the [[request]]'s own path, the varying element and an optional `in_each_array_id` must stay within
   `MAX_DEPTH`. It is 16 for every API; [API-12](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md)
   would compute it per API. A path one level over fails the whole request with `BadPath`.
-- A deferred method inside a multi request gets `OperationNotSupported`, even one that defers although its
+- A [[deferred method]] inside a [[multi request]] gets `OperationNotSupported`, even one that defers although its
   `method_model` says `immediate`. A [deferred](methods.md#deferred) reply is tied to one request's `seq`, which a
   shared slot can't carry.
 - A [[trait level]] itself, not a leaf [[resource]], answers `OperationNotSupported` inside a multi request. So does a
@@ -243,5 +243,5 @@ indices.
 
 ## Where to go next
 
-[Effects and the API model](metadata.md), the next page, says what calling a method or writing a property does to the
+[Effects and the API model](metadata.md), the next page, says what calling a [[method]] or writing a [[property]] does to the
 device.

@@ -13,7 +13,7 @@ server and each connection hold at most, and how a server shuts down.
 The [[requests]] of one [[connection]] start in the order they arrive. How they run depends on the item, as the
 `receiver_model` of the [[server]] says ([Sync, async and shared handlers](../api/handlers.md)):
 
-- Shared calls and reads run side by side through their `&self` handlers. A quick call is answered while a slow
+- Shared calls and reads run side by side through their `&self` [[handlers]]. A quick call is answered while a slow
   one still runs, and replies come back in the order the calls finish.
 - Everything else runs alone: [[property]] writes, [[stream]] opens and closes, [[sinks]], [[observing]], and every item that the
   model leaves exclusive. Such a request waits until the shared requests before it have finished, and the requests
@@ -86,7 +86,7 @@ bound the work of all connections together. A request that would go over that bo
 On the client the error is `call::ErrorKind::Overloaded`, the same kind as a handler's [[common error]] `Busy`. A
 handler's `Busy` speaks about a [[resource]] it guards, and `Overloaded` about the server as a whole.
 
-The longest message is not a limit of the server. It comes from the listener's [[medium]] and from the client, and link
+The longest message is not a limit of the server. It comes from the [[listener]]'s [[medium]] and from the client, and link
 setup agrees on the smaller of the two ([Large messages](../api/large_messages.md)). A reply over it is answered with
 an error that names both sides' limits.
 

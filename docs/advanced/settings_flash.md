@@ -19,10 +19,11 @@ The current records of all keys, plus the one being written, must fit into one p
 wastes its space until its page is erased, and must not fill the page.
 
 More pages spread the erases. With `p` pages, `n` items per page and an endurance of `E` erase cycles per page, the
-flash lasts about `p · n · E` writes. The STM32 parts below promise 10 000 cycles. Take the STM32G0 with 4 pages and
+flash lasts about `p · n · E` writes. The STM32 parts below promise 10 000 cycles.
+
+Take the STM32G0 with 4 pages and
 the user group of the example fully set, which fits 84 items per page. That is 4 · 84 · 10 000, about 3.4 million
-writes. With
-the [[debounce]] of [When settings are written](settings_writes.md), that is plenty.
+writes. With the [[debounce]] of [When settings are written](settings_writes.md), that is plenty.
 
 On the STM32G0B1, 4 pages of 2 KiB at the end of the second bank are a good choice. 2 pages would work, but 4 halve
 the wear and leave room for records to grow. The Nucleo firmware keeps them out of the code's reach in its linker
@@ -53,13 +54,17 @@ times:
 | W25Q128JV SPI NOR | 4 KiB sector | 45 / 400 ms | 256 bytes: 0.4 / 3 ms | separate chip: no stall |
 
 On a single bank, a stall has three effects. USB keeps answering NAK in hardware, so the host sees a pause and not a
-disconnect. Still, a [[request]] whose timeout is shorter than the erase fails. A watchdog must allow more than the longest
+disconnect. Still, a [[request]] whose timeout is shorter than the erase fails.
+
+A watchdog must allow more than the longest
 erase. Anything with a deadline, such as a control loop or a UART without DMA, misses it. A 25 ms page erase on the
 STM32G0 is a hiccup; a 128 KiB sector at 1 to 4 s is not.
 
 `Store::maintain()` moves the stall to a time the device picks. It erases the page the next [[compaction]] will move to,
 if that page needs it. The write that starts a new page then doesn't erase. `Store::erase_pending()` says whether
-such an erase is due. A device can call `maintain` right after a write, as the Nucleo firmware does. It can also call it when the host is
+such an erase is due.
+
+A device can call `maintain` right after a write, as the Nucleo firmware does. It can also call it when the host is
 idle, or at boot, and answer requests with a busy error meanwhile.
 
 ## Parts with big sectors
@@ -75,9 +80,9 @@ to four seconds. The choices, best first:
    `0x0800_C000`, and the code starts after them. With `cortex-m-rt`, the linker script sets `_stext` to
    `0x0800_C000`. The vector table stays where it is, and the rest of sector 0 stays empty or holds a bootloader.
    An erase still stalls the CPU for 250 to 500 ms, so use `maintain()`.
-3. **External SPI or QSPI NOR flash.** Its 4 KiB sectors erase in about 45 ms without touching the CPU, since the
-   flash is on a bus of its own. They last 100 000 cycles. Any driver that implements `embedded-storage-async`'s
-   `NorFlash` works. This doesn't hold for a QSPI flash the code runs from (XIP), which stalls like internal flash.
+3. **External SPI or QSPI NOR flash.** Its 4 KiB sectors erase in about 45 ms. The flash is on
+   a bus of its own, so an erase doesn't touch the CPU. They last 100 000 cycles. Any driver that implements `embedded-storage-async`'s
+   `NorFlash` works. A QSPI flash the code runs from (XIP) is the exception: it stalls like internal flash.
 4. **Two big sectors with `maintain()`.** A single-bank STM32H723 or H733 has eight sectors of 128 KiB. Nothing there
    avoids a stall of about 2 s per erase. With 64-byte items, one comes every 2000 writes or so, and `maintain()` puts
    it where it hurts least.

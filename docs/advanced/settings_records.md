@@ -31,8 +31,8 @@ nibbles. With nothing set, the header is the whole record. With `meter_window` s
 the bytes `fa 00`, a `u16` in little-endian order. The bytes around it say which slot holds it and how long it is.
 
 The slots are an [OptionAnyVec](../serdes/sparse_slots.md). Each of its
-entries is a blob: a length, then the field's bytes. The length is what lets a firmware step over a slot it doesn't
-know, copy it unchanged into its next record, and drop a retired one. A plain
+entries is a blob: a length, then the field's bytes. The length lets a firmware step over a slot it doesn't
+know and copy it unchanged into its next record, or drop a retired one. A plain
 [`sparse`](../serdes/sparse.md) struct can't do that, because its values carry no
 length. The price is a length of one or two nibbles and a byte boundary per stored field.
 
@@ -66,10 +66,11 @@ small words.
 
 The store appends items to the current page. The current record of a key is its valid item with the highest
 [[sequence number]], wherever that item is. When the next item doesn't fit the current page any more, the store moves on
-to the next page, which it erases first if it must. Before it writes there, it looks at the page after the new one.
-It copies the current records on that page into the new page, so that page holds no current record any more and can be
-erased later. This
-copying is [[compaction]].
+to the next page. It erases that page first if it must.
+
+Before it writes there, the store looks at the page after the new one. It copies the current records on that page
+into the new page. That page then holds no current record any more, so it can be erased later. This copying is
+[[compaction]].
 
 The figure shows a store of three 2 KiB pages after the factory group was written once and the user group many
 times. It is drawn from the flash of a test, as a dump of the chip would show it:

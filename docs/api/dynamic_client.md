@@ -6,7 +6,7 @@ level: advanced
 
 A device sends a description of its own API when you ask for it, as [introspection data](introspection.md). A program that reads this description needs no [[API crate]] of the device. It can explore a device it has never seen, read each of its [[properties]] and print them. `ww`, the Python module and the [[hub]] work this way, and so can a script of yours.
 
-This page builds such a program in a few lines. The [[client]] that does the work is the *[[dynamic client]]*, `DynClient`. It speaks the same protocol as a generated client. It takes the types of every [[request]] and reply from the introspection data at run time, instead of from generated code.
+This page builds such a program in a few lines. The [[client]] that does the work is the *[[dynamic client]]*, `DynClient`. It speaks the same protocol as a generated client. It takes the types of every [[request]] and reply from the [[introspection]] data at run time, instead of from generated code.
 
 The example reads the [bench supply](../basic/errors.md#the-bench-supply), but nothing in the program names it. Start the [[simulated device]] in a terminal of its own:
 

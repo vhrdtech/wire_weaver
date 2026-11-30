@@ -179,5 +179,5 @@ be `pub`.
 
 ## Where to go next
 
-- [Arrays](arrays.md), the next page, serves a trait or a property once per index.
+- [Arrays](arrays.md), the next page, serves a trait or a [[property]] once per index.
 - [Trait attachments](../nomicon/attachments.md) shows host code for a reusable trait on any device.

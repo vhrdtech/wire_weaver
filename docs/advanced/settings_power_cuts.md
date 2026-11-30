@@ -63,12 +63,12 @@ flash](ecc_flash.md) is that driver.
 ## Why a store of its own
 
 `sequential-storage`, an existing store for NOR flash, fails the same tests. Its `map` can end permanently
-corrupted, or return an older value. That happens when an erase is cut while the marker at the end of a page already
-reads erased but the marker at its start doesn't. The crate assumes that the start of a page clears first, which a
+corrupted, or return an older value. That happens when a cut stops an erase at a bad moment. The marker at the end of the
+page then already reads erased, but the marker at its start doesn't. The crate assumes that the start of a page clears first, which a
 sector erase doesn't promise.
 
 ## Where to go next
 
-- [ECC-safe flash](ecc_flash.md): the driver that turns a torn word into zeros.
+- [ECC-safe flash](ecc_flash.md): the driver that turns a [[torn word]] into zeros.
 - [The rules for settings stored on a device](../evolution/rules_settings.md): how a group may
   change between firmware versions.

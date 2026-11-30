@@ -5,7 +5,7 @@ level: advanced
 # Where clients come from
 
 A service of [A service on the PC](pc_service.md) gets its [[clients]] from a [[listener]]. A `Listener` yields
-[[connections]], each a pair of message halves together with the peer. The halves are `ww_device::MessageTx` and
+[[connections]], each a pair of message halves together with the [[peer]]. The halves are `ww_device::MessageTx` and
 `MessageRx`, the traits every device [[medium]] implements. This page shows the listeners for clients in the same
 process and on byte [[streams]]. [Programs on the same computer](service_local_socket.md) covers [[local sockets]], and [UDP
 and other event loops](service_udp_calloop.md) the rest.
@@ -16,7 +16,7 @@ once its connections have ended. `accepting` then gives `None`.
 ## Clients in the same process
 
 `InProcessListener` (feature `in_process`) accepts [[clients]] of the same process, which connect with
-`ClientConfig::in_process_path`. It exists for tests and simulators. It lets you choose the peer that every
+`ClientConfig::in_process_path`. It exists for tests and simulators. It lets you choose the [[peer]] that every
 [[connection]] reports. A test can then check what the service does for a peer it can't easily become. The job queue's
 tests serve one queue to two users this way:
 
@@ -24,12 +24,12 @@ tests serve one queue to two users this way:
 --8<-- "examples/job_queue/src/tests.rs:two_users"
 ```
 
-The tests' `serve_as` gives each listener its peer with `InProcessListener::new(path, MESSAGE_LEN_MAX).with_peer(..)`.
+The tests' `serve_as` gives each [[listener]] its peer with `InProcessListener::new(path, MESSAGE_LEN_MAX).with_peer(..)`.
 
 ## Byte streams
 
 Every other [[transport]] is a byte stream. It may be a TCP [[connection]], a [[local socket]], the process's own stdin
-and stdout, or a stream the program accepted itself. `byte_stream::listen` makes a listener from a source of such [[streams]] and a
+and stdout, or a stream the program accepted itself. `byte_stream::listen` makes a [[listener]] from a source of such [[streams]] and a
 framing. The framing says how a connection opens and how its messages are cut ([Byte
 streams](../basic/byte_streams.md)). The job queue serves on TCP this way, twice, as the next section explains:
 
@@ -51,12 +51,12 @@ streams](../basic/byte_streams.md)). The job queue serves on TCP this way, twice
 
 The listener reads up to `HANDSHAKES_MAX` openings side by side, each within `OPENING_TIMEOUT` (two seconds). A
 [[client]] that connects and sends nothing therefore delays nobody else. A source can be any `Stream` of `(stream,
-peer)` results with futures-io streams; tokio streams are wrapped with `tokio_util::compat`. The peer comes from the
+peer)` results with futures-io streams; tokio streams are wrapped with `tokio_util::compat`. The [[peer]] comes from the
 source, never from what the client says about itself.
 
 ## Several APIs on one source
 
-`listen` returns the listener of the default API: preamble [[clients]] that ask for a device, and WebSocket clients on
+`listen` returns the [[listener]] of the default API: preamble [[clients]] that ask for a device, and WebSocket clients on
 `/`. `StreamListener::service(name)` makes another listener on the same source, for the clients that ask for the
 service `name`: `ClientConfig::service(name)`, or the path `/name`. Each listener goes to a [[server]] of its own, with
 its own link setup, version check and authorization.
@@ -72,7 +72,7 @@ taken yet, the next client is refused as busy.
 
 A program may accept its [[clients]] itself. It may want to log each one or to read an address it trusts. The stream
 may also come from a library of its own, such as an iroh stream. `handed_in` makes a source of such [[streams]]. The program passes
-each stream with its peer to `StreamSender::serve_stream`, and the listener on the other end serves it like any
+each stream with its [[peer]] to `StreamSender::serve_stream`, and the [[listener]] on the other end serves it like any
 other:
 
 ```rust
@@ -85,14 +85,14 @@ stream back, once the listener is gone. The source ends when every sender is dro
 
 ## Connections the program opened
 
-A program that answers each [[client]]'s opening itself, because it serves several things on one socket, hands
-[[connections]] of one API to a [[server]] through `opened`. Such a connection is open already, so the server starts it with
+Some programs answer each [[client]]'s opening themselves, because they serve several things on one socket. Such a
+program hands [[connections]] of one API to a [[server]] through `opened`. Such a connection is open already, so the server starts it with
 link setup. The [ww hub](hub_sharing.md#the-hubs-api) works this way. Its preamble picks the [[hub]]'s own API or a tunnel
 to a device, and only the API's connections go to the server.
 
 `opened(16)` gives an `OpenedSender` and an `OpenedListener`. The program calls `sender.serve(tx, rx, peer)` with the
 message halves of each connection, for example from `wire_weaver_client::local_socket::device::connection_medium`.
-`serve` waits while the listener holds 16 connections that its server hasn't taken yet, and fails with `Closed` once
+`serve` waits while the [[listener]] holds 16 connections that its server hasn't taken yet, and fails with `Closed` once
 the listener is gone. The server ends after its connections once every sender is dropped.
 
 ## Where to go next

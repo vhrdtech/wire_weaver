@@ -15,8 +15,8 @@ has one way in:
   returns 0, or -1 with an empty view (`p` is `NULL`, `len` is 0) when the bytes are too short or malformed.
 - Every reader takes a view, never a pointer: a field can't be read without the check. `v.len` (`v->len`) is the
   length of the value, so the next one of a stream starts at `buf + v.len`.
-- Readers stay inside the view. An index past an array or a list reads 0. A part that may be missing has an `int`
-  reader with an out parameter that returns -1. These parts are the payload of an `Option` or `Result`, an enum's
+- Readers stay inside the view. An index past an array or a list reads zero. A part that may be missing has an `int`
+  reader with an out parameter, which returns -1 on failure. These parts are the payload of an `Option` or `Result`, an enum's
   variant (`<enum>_as_<variant>`) and an item of a list of fixed-layout types. Such an item is checked when it is
   read, like Rust's `List`.
 - The view functions and the `int` readers are `SW_NODISCARD`: with gcc and clang a dropped result is a warning,

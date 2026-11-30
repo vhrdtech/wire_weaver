@@ -41,7 +41,9 @@ still reach the flash. The Nucleo firmware checks every 50 ms:
 
 `persist_if_due` returns `Ok(None)` while nothing is due. When a write was due, it returns what the write did.
 `Persisted::Written` comes with counts of what the record holds. `Persisted::Unchanged` means that the record would be
-the same bytes as the stored one, so nothing was written. After a write, the firmware also calls `Store::maintain()`,
+the same bytes as the stored one, so nothing was written.
+
+After a write, the firmware also calls `Store::maintain()`,
 which erases ahead of time the page the store will need next. [Flash for the store](settings_flash.md#what-an-erase-stalls)
 explains why.
 
@@ -55,8 +57,8 @@ the name survives a power cut from then on. `Settings::persist` writes at once, 
 returns `Ok`, the value is in flash. On an error the value stays changed in RAM and the stored record is the one
 before.
 
-`persist` waits for the flash, so it belongs in an `async` [[handler]], or in a [[method]] that answers later (a deferred
-method, as in [Methods in depth](../api/methods.md)). The factory reset of the example is such a write.
+`persist` waits for the flash, so it belongs in an `async` [[handler]], or in a [[method]] that answers later (a
+[[deferred method]], as in [Methods in depth](../api/methods.md)). The factory reset of the example is such a write.
 
 ## A factory reset
 

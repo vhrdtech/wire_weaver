@@ -6,8 +6,10 @@ level: advanced
 
 A device serves one host at a time, so its [[server]] has one link and one [[backend]]. A service on a computer is
 different. A daemon, a simulator or a tool with an API of its own has many [[clients]] at once. Each client connects, works
-and leaves on its own schedule. `wire_weaver_server` is the runtime for that case. It takes [[connections]] from a
-listener and serves each of them with the same generated server a device uses.
+and leaves on its own schedule.
+
+`wire_weaver_server` is the runtime for that case. It takes [[connections]] from a
+[[listener]] and serves each of them with the same generated server a device uses.
 
 Nothing changes in the [[API crate]] or in the generated code. A service is built from `ww_codegen!(.., server = true,
 ..)` exactly as a firmware is, and its clients are the usual generated clients.
@@ -100,7 +102,7 @@ trait](serve_trait.md)).
 
 ## Who asked
 
-`Connection::origin()` is the [[connection]]'s `CallContext`: its peer and its id. The connection passes it with every
+`Connection::origin()` is the [[connection]]'s `CallContext`: its [[peer]] and its id. The connection passes it with every
 [[request]]. A [[handler]] reads it from `cx.call()`, together with the request's own `seq`, priority, trace and the rest of
 its deadline ([Errors and who asked](call_context.md#who-asked-callcontext)).
 
@@ -115,7 +117,7 @@ peer, which the [[transport]] fills in:
 --8<-- "examples/job_queue/src/backend.rs:submit"
 ```
 
-A test serves one queue on two in-process listeners, one for each of two users. The second user then tries to cancel
+A test serves one queue on two in-process [[listeners]], one for each of two users. The second user then tries to cancel
 the first user's job:
 
 ```rust
@@ -135,7 +137,7 @@ your program already has:
 --8<-- "examples/job_queue/src/serve.rs:serve"
 ```
 
-`serve` takes four arguments: the description of the API for link setup, the listener, the factory, and a future
+`serve` takes four arguments: the description of the API for link setup, the [[listener]], the factory, and a future
 that completes when the [[server]] should stop. The description comes from the generated code:
 
 ```rust
@@ -144,7 +146,7 @@ that completes when the [[server]] should stop. The description comes from the g
 
 The crate contains no async runtime. Time comes from a `ww_device::Clock`, the same trait a firmware implements, and
 the shutdown signal is any future. All connections run inside the `serve` future, so the server needs no spawner and
-accepts [[backends]] that are not `Send`. It therefore runs on a single-threaded event loop as well as on a
+accepts [[backends]] that are not `Send`. It therefore runs on a single-threaded [[event]] loop as well as on a
 multi-threaded runtime: the future is `Send` whenever its parts are.
 
 ## Connections as tasks
@@ -159,15 +161,15 @@ as a future, which you start as a task:
 
 The limits and the shutdown work as in `serve`. `next` gives no connection while `connections_max` of them run, and
 it returns `None` once the shutdown was asked for and every connection has ended. A connection is `Send` when the
-clock, the listener's message halves and the [[backend]] are, so the compiler checks this where you spawn.
+clock, the [[listener]]'s message halves and the [[backend]] are, so the compiler checks this where you spawn.
 
 The loop is the server's spawner. If the server spawned the connections itself, it would have to require them to be `Send`
 for any listener and backend. Rust can't state that bound for the futures that traits like `MessageTx`
-return, so the server hands the connections to the code that knows the concrete types.
+return. The server therefore hands the connections to the code that knows the concrete types.
 
 ## Where to go next
 
-- [Where clients come from](service_listeners.md): listeners for [[clients]] in the same process, on TCP and on byte
+- [Where clients come from](service_listeners.md): [[listeners]] for [[clients]] in the same process, on TCP and on byte
   [[streams]] the program accepted.
-- [Who may call](service_access.md): peers, listener policies and an authorization hook.
+- [Who may call](service_access.md): [[peers]], listener policies and an [[authorization hook]].
 - [Sending without being asked](service_pushing.md): streams, [[observed]] [[properties]] and what a client leaves behind.

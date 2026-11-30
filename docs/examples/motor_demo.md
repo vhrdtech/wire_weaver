@@ -97,10 +97,9 @@ and an injected current offset names one of the inverter's three legs:
 The device's clock is simulated time, one PWM period of 40 µs per step. Simulated time follows real time times
 `sim.time_scale`. In every step:
 
-1. The controller runs on the sensor readings. It measures current offsets in the first 0.1 s. Then it runs the
+1. The controller runs on the sensor readings. In the first 0.1 s it measures current offsets. Then it runs the
    Clarke and Park transforms, a flux [[observer]] with a phase-locked loop, the current loops and space vector
-   modulation. The speed
-   loop runs every 25th step and the counters every 500th. The motor model then steps with the duties it gives.
+   modulation. The speed loop runs every 25th step and the counters every 500th. The motor model then steps with the duties it gives.
 2. Every value of a tier that ran and changed is marked, `mark_changed_<name>()`, so that `change:` observers get
    it. Every sample also goes to the [[batches]] a `samples:` observer gets. `foc` writes its 21 values into its
    [[observe cells]] and commits the row, as a current loop
@@ -183,18 +182,18 @@ factor it reaches in `telemetry.real_time_factor`:
 cargo run --release -p motor_demo -- observe --time-scale 200 --prop telemetry.real_time_factor
 ```
 
-A release build on an Apple M1 Max reaches a factor of about 25. Asking for more than the PC reaches costs only the
+A release build on an Apple M1 Max reaches a factor of about 25 over real time. Asking for more than the PC reaches costs only the
 difference: the device falls behind and says so.
 
 ## Tests
 
 `cargo nextest run -p motor_demo` runs:
 
-- `tests/it/controller.rs`: the controller against the motor model without WireWeaver. Current, speed and duty
-  control, the [[observer]] tracking the angle and running without the encoder, a start from standstill, every motor,
-  the counters against the model's energy.
-- `tests/it/observe.rs`: through the generated [[client]] on a paused clock. Each tier at its rate, a budget below what
-  is asked for, slow motion and fast forward, every sample in [[batches]], an injected fault, UDP.
+- `tests/it/controller.rs`: the controller against the motor model without WireWeaver. It checks current, speed and duty
+  control, and the [[observer]] tracking the angle without the encoder. It also checks a start from standstill, every
+  motor, and the counters against the model's energy.
+- `tests/it/observe.rs`: through the generated [[client]] on a paused clock. It checks each tier at its rate, a budget below what
+  is asked for, and slow motion and fast forward. It also checks every sample in [[batches]], an injected fault and UDP.
 - `tests/it/cli.rs`: the command as a person runs it.
 - `tests/it/book.rs`: the outputs this page includes.
 
@@ -211,5 +210,5 @@ difference: the device falls behind and says so.
 
 ## Where to go next
 
-The next chapter, [Settings and flash](../advanced/settings_store.md), leaves streams behind and keeps a device's settings
+The next chapter, [Settings and flash](../advanced/settings_store.md), leaves [[streams]] behind and keeps a device's settings
 in its flash across a reboot.

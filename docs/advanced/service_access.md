@@ -12,7 +12,7 @@ connect at all, and an [[authorization hook]] decides each [[request]].
 ## The peer of each listener
 
 Who called is the [[transport]]'s word, never the [[client]]'s own. `ClientMeta` (program, user, host) is a label for logs.
-The peer each listener gives its [[connections]]:
+The [[peer]] each [[listener]] gives its [[connections]]:
 
 | Listener | `Peer` |
 |---|---|
@@ -36,7 +36,7 @@ before the request starts. A request the hook denies is answered `ErrorKind::Den
 request the server can't place, because it is malformed or of a kind this build doesn't know, is denied without
 asking. Link setup and pings are not [[requests]], and the hook isn't asked about them.
 
-The job queue's hook reads the peer and the item's [effects](../basic/effects.md). A caller on the network may only
+The job queue's hook reads the [[peer]] and the item's [effects](../basic/effects.md). A caller on the network may only
 read. A caller on this computer may do anything, but a destructive call waits for the person at the PC:
 
 ```rust
@@ -54,7 +54,7 @@ The server gets the hook together with the API's model, which gives the hook eac
 - `access`: `Call`, `Write`, `Read`, `Stream`, `Observe` or `Introspect`.
 - `place`: the path as the request names it, absolute or a trait wherever it sits (`TraitRef`).
 - `path`: the path from the root, [[array]] indices included, also of a global path when the server has the API's model.
-- `multi`: whether this is a multi request, which reaches [[resources]] under `path`.
+- `multi`: whether this is a [[multi request]], which reaches [[resources]] under `path`.
 - `items`: a `Step` per item on the way, from the root's level down to the item. A step has the item's name, id,
   array index, [effects](../api/metadata.md) and `ww_self` metadata (`#[claim]`, `#[label]`, `#[shares]`). A
   [[property]]'s effects describe its write. A [[keyed array]]'s `index_of`, `key` and `keys` are a step after the array's
@@ -92,7 +92,7 @@ The [[server]] waits for the answer as part of the [[request]]:
 - An approval starts the handler, and a refusal answers `Denied`.
 - A request without a deadline waits as long as the answer takes, and holds one of `Limits::requests_max` meanwhile.
   A hook that asks a person therefore bounds its own future, with a timeout that answers `Err(Denied)`, and limits the
-  open questions per peer.
+  open questions per [[peer]].
 
 Nothing changes on the wire. The client sees a slower answer, then the result, `Denied` or `DeadlineExceeded`. A
 client that may wait for a person gives that call a longer timeout.
@@ -125,7 +125,7 @@ too. What the hook sees for a call through `Authorized`:
 | `api` | `None`: the steps come from constants the code generation wrote, no model is decoded |
 
 The `CallContext` is the caller's. `CallContext::local()` gives `Peer::Local`, and a server forwarding to the wrapper
-passes `cx.call()` with the remote peer. A server asks the hook about the same call with the same access, path and
+passes `cx.call()` with the remote [[peer]]. A server asks the hook about the same call with the same access, path and
 steps, so one policy covers both; `tests/serve_trait` checks this in `authorized_calls_ask_what_a_server_asks`.
 
 - **Levels.** An accessor asks nothing. It hands out the level wrapped with the same hook. Every function of a
@@ -143,5 +143,5 @@ steps, so one policy covers both; `tests/serve_trait` checks this in `authorized
 
 ## Where to go next
 
-- [Requests, limits and shutdown](service_requests.md): the order of requests, deadlines and what a [[server]] holds.
+- [Requests, limits and shutdown](service_requests.md): the order of [[requests]], deadlines and what a [[server]] holds.
 - [Serving a trait](serve_trait.md): the door lock served with every [[handler]] generated.

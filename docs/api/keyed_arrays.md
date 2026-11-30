@@ -145,4 +145,4 @@ dev.flow.key_type           # "FlowKey"
 
 - [Sync and async handlers](handlers.md), the next page, picks the kind of [[handler]] functions a [[server]] gets.
 - [Optional items](optional_items.md) covers items a server may leave out.
-- [Multi requests](multi_requests.md) reads all [[keys]] of an [[array]] in one request.
+- [Multi requests](multi_requests.md) reads all [[keys]] of an [[array]] in one [[request]].

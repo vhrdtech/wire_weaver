@@ -4,7 +4,9 @@ level: advanced
 
 # Forwarding
 
-A [[forwarder]] carries what crosses a slot to the [[backend]] and back, without knowing the [[mounted]] API. It needs no model of the home hub's lamp to forward `lamp.toggle()`. It rewrites the envelope of each message and copies the rest as bytes. This keeps the parent small and lets any backend be mounted. The previous page used the host's forwarder, `Forwarder`. This page shows what it does, so that you can trust its limits or write one of your own.
+A [[forwarder]] carries what crosses a slot to the [[backend]] and back, without knowing the [[mounted]] API. It needs no model of the home hub's lamp to forward `lamp.toggle()`. It rewrites the envelope of each message and copies the rest as bytes. This keeps the parent small and lets any backend be mounted.
+
+The previous page used the host's forwarder, `Forwarder`. This page shows what it does, so that you can trust its limits or write one of your own.
 
 ## What is rewritten
 
@@ -52,7 +54,7 @@ The `sample_times` case adds the validation of that `Series`, most of it the ser
 
 ## Global paths into a mount
 
-A [[global trait path]] names a trait wherever it sits in a device's tree, as `GlobalFull` or `GlobalCompact`. A [[server]] knows the traits of a mounted API only from the [[backend]]'s [[introspection]] data, learned when the slot comes up. `MountedTraits` in `wire_weaver_server::mount` holds them, and the mount table fills it.
+A [[global trait path]] names a trait wherever it sits in a device's tree, as `GlobalFull` or `GlobalCompact`. A [[server]] knows the traits of a mounted API only from the [[backend]]'s [[introspection]] data, learned when the slot comes up. `MountedTraits` in `wire_weaver_server::mount` holds them, and the [[mount table]] fills it.
 
 When a [[request]]'s global path reaches into a [[mounted]] API, the server rewrites it to the absolute path into the slot. The generated dispatch then routes it to the slot's [[handler]], as any other request below the slot. The order of the search is fixed:
 
@@ -77,7 +79,7 @@ A client that cancels a forwarded request reaches the backend through `Backend::
 
 ## What is trusted
 
-The front trusts its mount table, which is its own configuration, and whoever listens on a [[backend]]'s socket. `LocalSocket` refuses a process of another user. The backend's messages are not trusted:
+The front trusts its [[mount table]], which is its own configuration, and whoever listens on a [[backend]]'s socket. `LocalSocket` refuses a process of another user. The backend's messages are not trusted:
 
 - only their envelope is decoded;
 - a reply passes only under a seq sent on that link;

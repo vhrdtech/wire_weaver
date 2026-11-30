@@ -493,7 +493,10 @@ nav = [
                     "std_library/ww_can_bus_reference.md",
                     "std_library/ww_user_info.md",
                     "std_library/ww_log.md",
-                    "std_library/ww_indication.md"
+                    "std_library/ww_indication.md",
+                    "std_library/ww_counters_reference.md",
+                    "std_library/ww_dfu_reference.md",
+                    "std_library/ww_recorder_reference.md"
                 ]
             },
             { "Examples and templates" = [

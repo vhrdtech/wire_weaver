@@ -9,7 +9,7 @@ and description, is [`CRATES.md`]; the groups below say what each crate is for.
 
 ## Layer 4: API description
 
-These crates describe an API without running it. An API crate depends on `ww_api` only, so it builds for any target
+These crates describe an API without running it. An [[API crate]] depends on `ww_api` only, so it builds for any target
 and pulls in no runtime.
 
 | Crate | What it does |
@@ -40,7 +40,7 @@ These crates run in firmware: `no_std`, no allocator, and big state in a `static
 
 ## Layer 5: links and transports
 
-These crates carry messages between a client and a server. Generated code does no IO, so the same API runs over any
+These crates carry messages between a [[client]] and a [[server]]. Generated code does no IO, so the same API runs over any
 of them.
 
 | Crate | What it does |
@@ -54,7 +54,7 @@ of them.
 
 ## Layer 5: the host side
 
-These crates run on a computer. A host can be a client of a device, a server with an API of its own, or both.
+These crates run on a computer. A host can be a [[client]] of a device, a [[server]] with an API of its own, or both.
 
 | Crate | What it does |
 |-------|--------------|
@@ -82,3 +82,5 @@ These crates run on a computer. A host can be a client of a device, a server wit
 | `fuzz/` | The fuzz targets of the framer, the link, introspection and series. |
 | `ww_book` | Assembles this book: it copies the pages of the sibling repositories into `docs/`. |
 | `wire_weaver_client_benchmarks` | Measures where a connection's time goes. |
+
+The next chapter, [Inside shrink_wrap](../serdes/wire_format.md), starts at layer 0: how values are laid out in bytes.

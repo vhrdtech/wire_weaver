@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 🚀 Features
+
+- `complete::SerialSource`: a command's crate registers more `-s` serial candidates with `inventory::submit!` (CLT-21).
+
 ### 📚 Documentation
 
 - A README.

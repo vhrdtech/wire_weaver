@@ -6142,6 +6142,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "console 0.16.4",
+ "inventory",
  "semver",
  "tokio",
  "toml",

@@ -12,7 +12,7 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::path::Path;
 pub use ww_plugin::complete::{
-    apis, candidates, device_keys, labels, manufacturers, probes, products, rtt_chips, serials,
+    SerialSource, apis, candidates, device_keys, labels, manufacturers, probes, products, rtt_chips, serials,
     serials_and_labels, usb_paths, vid_pids,
 };
 

@@ -31,7 +31,7 @@ level: nomicon
 <!-- Generated from tests/conformance/corpus.json by `just conformance-update`, do not edit. -->
 
 The [conformance corpus](conformance.md) is a set of values with their golden bytes. Several implementations of the
-wire format run it, and this page shows what each of them does with each case. A cell holds one of four marks:
+[[wire format]] run it, and this page shows what each of them does with each case. A cell holds one of four marks:
 
 | Mark | Meaning |
 |---|---|
@@ -97,9 +97,9 @@ pub fn render(corpus: &Corpus) -> String {
     if !corpus.requantize.is_empty() {
         let _ = writeln!(
             out,
-            "\n## Requantize\n\nA stored number converted to another scale and storage with a named rounding and \
-             overflow policy (STD-63, [Rounding and overflow](../std_library/rounding.md)): every consumer gives the result, \
-             `none` for no value.\n\n| Case | Conversion | Value | Rounding | Overflow | Result | {} |\n|---|---|---|---|---|---|{}",
+            "\n## Requantize\n\nA requantize case converts a stored number to another scale and storage, with a \
+             named rounding and overflow policy (STD-63, [Rounding and overflow](../std_library/rounding.md)). Every \
+             consumer gives the result, or `none` for no value.\n\n| Case | Conversion | Value | Rounding | Overflow | Result | {} |\n|---|---|---|---|---|---|{}",
             REQUANTIZE_CONSUMERS.join(" | "),
             "---|".repeat(REQUANTIZE_CONSUMERS.len())
         );
@@ -131,9 +131,9 @@ pub fn render(corpus: &Corpus) -> String {
     if !corpus.signatures.is_empty() {
         let _ = writeln!(
             out,
-            "\n## Signatures\n\nThe shape signature and the signature with docs of a definition (EVO-69), by which a \
-             device leaves it out of its introspection data and a host or snapshot finds it again. Only `ww_self` \
-             calculates them.\n\n| Case | Definition | Shape | With docs |\n|---|---|---|---|"
+            "\n## Signatures\n\nA signature case gives the [[shape signature]] of a definition and its signature \
+             with docs (EVO-69). By them a device leaves the definition out of its [[introspection]] data, and a \
+             host or a [[snapshot]] finds it again. Only `ww_self` calculates them.\n\n| Case | Definition | Shape | With docs |\n|---|---|---|---|"
         );
         for case in &corpus.signatures {
             let _ = writeln!(
@@ -158,13 +158,15 @@ pub fn render(corpus: &Corpus) -> String {
                 .push(name);
         }
     }
-    let _ = writeln!(out, "\n## Gaps\n");
+    let _ = writeln!(
+        out,
+        "\n## Gaps\n\nEach row is one reason that a consumer gives for its gap marks, with the cases that carry \
+         it.\n\n| Consumer | Reason | Cases |\n|---|---|---|"
+    );
     for ((consumer, reason), names) in reasons {
         let _ = writeln!(
             out,
-            "- **{consumer}**: {reason}. {} case{}: {}.",
-            names.len(),
-            if names.len() == 1 { "" } else { "s" },
+            "| {consumer} | {reason} | {} |",
             names
                 .iter()
                 .map(|n| format!("`{n}`"))
@@ -180,11 +182,11 @@ pub fn render(corpus: &Corpus) -> String {
     if !wire_changes.is_empty() {
         let _ = writeln!(
             out,
-            "\n## Wire changes\n\nAccepted by the frozen golden bytes guard (TEST-24) as a deliberate break, each \
-             with its EVO item and a `**Breaking:**` CHANGELOG entry:\n"
+            "\n## Wire changes\n\nThe frozen golden bytes guard (TEST-24) accepts these cases as deliberate breaks. \
+             Each one has its `EVO-n` item and a `**Breaking:**` CHANGELOG entry.\n\n| Case | Change |\n|---|---|"
         );
         for (name, reason) in wire_changes {
-            let _ = writeln!(out, "- `{name}`: {reason}.");
+            let _ = writeln!(out, "| `{name}` | {reason} |");
         }
     }
     out

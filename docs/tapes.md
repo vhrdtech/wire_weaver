@@ -19,7 +19,7 @@ A tape also carries the API bundles of the devices it records. A reader on anoth
 therefore name every track and decode every item without the device.
 
 For example, a capture of a link's tap is a tape. Later, the tap's decoder reads that file on any computer and
-explains its [[request|requests]] and replies.
+explains its [[requests|request]] and replies.
 
 The format is built for four goals:
 

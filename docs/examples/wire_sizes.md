@@ -102,7 +102,7 @@ of two global forms), a [[request]] kind with optional bytes and a [[sequence nu
 bytes and two short strings follow. It is the one message here designed around `shrink_wrap`'s strengths: small
 enums, nibble-sized numbers and flags packed into bits.
 
-The tuned type uses `ww_repr = nib` [[discriminant|discriminants]], `UNib32` path elements and `#[flag]` to move the
+The tuned type uses `ww_repr = nib` [[discriminants|discriminant]], `UNib32` path elements and `#[flag]` to move the
 three presence bits next to the five flags. The plain type uses byte discriminants and `u32` path elements.
 
 ```text
@@ -232,7 +232,7 @@ The first 48 bytes of each encoding:
 A report made almost entirely of enums. It holds a mode with five values and a link state with a payload in two of
 its three variants. A list of two faults out of eight, a battery percentage, a charging flag and an uptime follow.
 
-The tuned types use [[discriminant|discriminants]] of 2 and 3 bits (`ww_repr = u2`, `u3`), a 7-bit percentage
+The tuned types use [[discriminants|discriminant]] of 2 and 3 bits (`ww_repr = u2`, `u3`), a 7-bit percentage
 (`U7`), and a `UNib32` uptime and link speed. The mode and the faults are `sized` enums, and the link state is
 `self_describing`, so none of them stores a size.
 

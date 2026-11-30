@@ -10,7 +10,7 @@ WireWeaver.
 
 ## What logring keeps
 
-Firmware writes many tracks of [[ShrinkWrap|shrink_wrap]] items into one fixed-size ring on an SD card or a
+Firmware writes many tracks of [[shrink_wrap|ShrinkWrap]] items into one fixed-size ring on an SD card or a
 flash chip. When the ring is full, the newest data overwrites the oldest.
 
 A device that logs for months therefore always holds its most recent hours or days. A power cut costs at most the data

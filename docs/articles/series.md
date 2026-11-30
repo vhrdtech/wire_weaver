@@ -94,7 +94,7 @@ one by one, each with its own time, or a whole batch when it prefers.
 The API names no batch size. The device owns it, and the host picks only how long a batch may wait. See [Batching
 streams](../advanced/batched_streams.md).
 
-[[observe|Observing]] a [[property]] sends its current value at the rate a host asks for. A value that changes
+[[Observing|observe]] a [[property]] sends its current value at the rate a host asks for. A value that changes
 faster, such as a current sampled in a 25 kHz control loop, loses everything in between. A property marked `+batched`
 can send every sample instead. A host may observe just a part of a level, and only those properties are encoded and
 sent. See [Every sample](../advanced/every_sample.md).
@@ -133,7 +133,7 @@ two units. A switch costs about 6 B, worked out from the layout.
 
 The motor demo's simulated `foc` level shows what that means in practice. It has 21 values at 25 kHz, 7 of them
 currents, and the table stores the currents three ways. The setup was an early prototype of batched
-[[observe|observing]], with a time column per [[property]].
+[[observing|observe]], with a time column per [[property]].
 
 | Currents                             | Bytes of the level per second | Prefix switches per second |
 |--------------------------------------|-------------------------------|----------------------------|
@@ -178,7 +178,7 @@ encoded when the next batch seals, that batch is lost and counted. The producer 
 A batch is sealed when one of four things happens:
 
 - it is full;
-- one more item could pass the [[event|event's]] byte budget;
+- one more item could pass the [[event's|event]] byte budget;
 - it gets as old as the host allows;
 - the code flushes it.
 
@@ -187,8 +187,8 @@ The worst case of a series, every column at its longest code, is far from real d
 the last batch, with a margin that aims at 80 % of the budget. A batch that
 still turns out too big is split, so nothing is lost or sent twice.
 
-The [[batched property|batched properties]] of an observe level are sampled together, so they share their times. A
-level batch is one series per [[observe|observed]] [[property]] and one series of times. With that, the motor demo's
+The [[batched properties|batched property]] of an observe level are sampled together, so they share their times. A
+level batch is one series per [[observed|observe]] [[property]] and one series of times. With that, the motor demo's
 `control` level went from 238 updates a second, sealed out of step property by property, to 48. With the smallest
 codec, which already wrote each regular clock almost for free, it still saved 17 % of the `foc` bytes and 26 % of the
 `control` bytes. A property that needs sample times of its own belongs in a level of its own; levels are the rate
@@ -201,7 +201,7 @@ tiers.
 
 ## A few properties of a level
 
-[[observe|Observing]] only some [[property|properties]] of a level is the usual case. A host asks for three currents
+[[Observing|observe]] only some [[properties|property]] of a level is the usual case. A host asks for three currents
 and leaves the other 18 values alone. The encoding follows what is observed: 3 of the 21 values take 4 times fewer
 cycles and 5 times fewer bytes ([table](../nomicon/series_bits_and_cycles.md#a-few-properties-of-a-level)). The
 capture does not: the interrupt takes a whole row, whether a host watches 3 values or 21. To make unobserved values
@@ -219,9 +219,9 @@ type](../serdes/series.md#reading-it-without-the-type)).
 ## What it costs a microcontroller
 
 Pushing a value is cheap and flat. Encoding is where the CPU goes, and it grows with samples per second:
-[[property|properties]] times rate. With a fixed codec, a [[Timed|timed]] [[stream]] item costs about 341
+[[properties|property]] times rate. With a fixed codec, a [[timed|Timed]] [[stream]] item costs about 341
 instructions on a Cortex-M3. On an STM32H725 at 540 MHz it costs about 790 cycles. A sample of an
-[[observe|observed]] level costs about half, because of the shared clock.
+[[observed|observe]] level costs about half, because of the shared clock.
 
 Encoding the 21 values of the motor demo's `foc` level at 25 kHz takes 5.3 % of that chip at `opt-level = 3`. The
 whole poll that sends them, with the capture of the rows, takes about 13 %. Build firmware that encodes at that rate
@@ -240,15 +240,15 @@ the tables.
 
 ## When not to batch
 
-- **The latest value is enough.** If the host only wants to see a value, the plain [[observe mode|observe modes]] are
+- **The latest value is enough.** If the host only wants to see a value, the plain [[observe modes|observe mode]] are
   smaller and simpler. Batch what you would plot or analyze.
 - **One value at a time.** A batch of one costs a byte more than the plain value. Batching pays from two items on, and
   most of the gain is there at 16 to 32.
 - **Latency matters more than bytes.** A batch waits up to its maximum age before it goes. An [[event]] that must
-  arrive now is a plain [[stream]] item or a [[method|method's]] answer.
-- **Strings, byte lists and opaque fields.** A `Series<T>` carries them, as runs, in a [[method|method's]] answer or
+  arrive now is a plain [[stream]] item or a [[method's|method]] answer.
+- **Strings, byte lists and opaque fields.** A `Series<T>` carries them, as runs, in a [[method's|method]] answer or
   a [[property]]. A batched stream or a `+batched` property does not take them, because the batcher needs the worst
-  case of an item, and a string has none. [[observe cells|Observe cells]] need a cell of a fixed size per value. A
+  case of an item, and a string has none. [[Observe cells|observe cells]] need a cell of a fixed size per value. A
   fixed-size array has both, at a column per byte.
 - **The CPU cannot keep up.** Take every nth sample, or [[observe]] fewer properties.
 
@@ -275,10 +275,10 @@ What that CPU buys:
   Python and a [[dynamic client]] therefore show `4980 mA` without a hand-kept list of offsets and scale factors.
 - **True time and counted losses.** Every sample carries its device time, and a sample that could not be sent is
   counted. A buffer read by a debugger can tear a row or skip samples without telling anyone.
-- **Mixed rates.** Each [[trait level]] is [[observe|observed]] at its own rate and budget, a 25 kHz tier next to a 1
+- **Mixed rates.** Each [[trait level]] is [[observed|observe]] at its own rate and budget, a 25 kHz tier next to a 1
   kHz one.
 - **Autoranging.** A value may change its prefix from sample to sample, at almost no cost.
-- **An API that evolves.** Fields and [[property|properties]] can be added without breaking older hosts or devices.
+- **An API that evolves.** Fields and [[properties|property]] can be added without breaking older hosts or devices.
 - **Tooling.** `ww observe --samples`, and numpy columns in Python.
 
 It also costs RAM and flash: at 32 samples, the two batches of the `foc` level take 8.4 to 8.6 KB. A ring and one

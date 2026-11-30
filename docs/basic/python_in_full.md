@@ -197,3 +197,5 @@ example into pandas. The [logring](../logring.md) page links to logring's own bo
 - [Python: observing every sample](../advanced/python_observing.md) [[observes]] a group of [[properties]], sample by sample.
 - [Python: working without a device](../advanced/python_offline.md) reads an API from its source and rescales numbers.
 - [Python](../python.md) lists every argument of `ww.connect()` and every value conversion.
+
+The [Advanced part](../advanced/index.md) comes next. It covers every option behind the defaults of this part.

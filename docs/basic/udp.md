@@ -77,3 +77,5 @@ If a lost event is not acceptable, use a [[transport]] that resends, such as [We
 
 [UDP in depth](../transport/udp.md) lets several hosts share one device port, and shows how the tests drop [[datagrams]] on
 purpose.
+
+The next chapter, [WebSocket](websocket.md), connects a device over a link that resends what it loses.

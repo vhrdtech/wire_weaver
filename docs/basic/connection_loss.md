@@ -119,3 +119,5 @@ client ends everything.
 
 [Keep-trying connections in depth](../transport/keep_trying.md) covers several addresses per attempt, a device that
 comes back with another revision of its API, and [[connections]] through the [[hub]].
+
+The next chapter, [Numbers with units](../std_library/ww_si.md), starts the chapters on numbers and dates.

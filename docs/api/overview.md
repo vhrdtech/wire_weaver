@@ -88,3 +88,5 @@ A value whose resolution each device picks is a [`ww_si::Quantity`](../std_libra
 sequence numbers are on [Indices](../std_library/indices.md), temperatures and other readings against a zero on
 [Points](../std_library/points.md). An instant against a named epoch, such as Unix or GPS time, has no type yet
 (STD-65). Until it has one, it is a `Micros<u64>` with the epoch in its doc comment.
+
+The next chapter, [Folder structure](folder_structure.md), lays out the crates of a device project.

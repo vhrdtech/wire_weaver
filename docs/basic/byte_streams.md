@@ -84,3 +84,5 @@ with `command()`.
 
 [Byte streams in depth](../transport/byte_streams.md) covers the framing options of the listener and what a [[handler]]
 learns about its peer.
+
+The next chapter, [When the device goes away](connection_loss.md), keeps a host connected through a reset.

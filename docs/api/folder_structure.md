@@ -52,3 +52,5 @@ release moves it to `w1.0`.
 
 What counts as a breaking change for each is in the [evolution rules](../evolution/rules.md); `ww api check` says
 which bumps a change needs. More in [Versions and `#[since]`](../evolution/versions.md).
+
+The next chapter, [Python](../python.md), covers the Python module in full.

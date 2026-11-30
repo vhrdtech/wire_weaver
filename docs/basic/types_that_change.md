@@ -94,7 +94,7 @@ Renaming a field or a variant leaves the bytes as they are, because names never 
 
 ## Where to go next
 
-- [A device on your PC](../api/overview.md) puts these types into an API: [[methods]], [[properties]] and [[streams]] of a
-  device.
+- [A device on your PC](first_device.md), the next chapter, puts types into an API. It declares a trait with
+  [[methods]], serves it from a device and calls it from a host.
 - [Size assumptions](../serdes/size_assumptions.md) shows how a type that will never change can drop its length and
   save a nibble or two.

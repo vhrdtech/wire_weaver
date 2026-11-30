@@ -94,3 +94,6 @@ attaching takes tens of milliseconds instead.
 
 [RTT in depth](../transport/rtt.md) covers the framing in [[stream]] mode, the cost in flash and instructions, and the
 timing settings.
+
+The next chapter, [Serial lines and other byte streams](byte_streams.md), carries messages over any stream of
+bytes.

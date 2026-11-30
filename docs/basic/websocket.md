@@ -124,3 +124,5 @@ cargo run -p blinky --features dns_sd --example blinky_discover       # the host
 
 [WebSocket in depth](../transport/websocket.md) covers the [[wire format]], the limits of the device side, and the two
 responders that announce records.
+
+The next chapter, [RTT](rtt.md), connects a board through its [[debug probe]].

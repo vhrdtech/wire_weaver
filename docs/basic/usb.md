@@ -102,3 +102,5 @@ Then run the host program above.
 [USB in depth](../transport/usb.md) covers a driver that `usb_init()` doesn't know, your own VID and PID, and the
 accumulation window. [How USB works inside](../advanced/usb_inside.md) lists the descriptors and the framing, for
 anyone who writes a device without `wire_weaver_usb_embassy`.
+
+The next chapter, [UDP](udp.md), connects the same device over a network.

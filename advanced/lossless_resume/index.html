@@ -14413,7 +14413,7 @@ stream's device keeps recording into its store meanwhile. Resuming opens the str
 and the device sends what it kept since. This page closes the recording after its first block, records more, and
 resumes.</p>
 <h2 id="saving-the-cursor-and-closing">Saving the cursor and closing<a class="headerlink" href="#saving-the-cursor-and-closing" title="Permanent link">&para;</a></h2>
-<p><a aria-describedby="vz-card-file-examples-capture-examples-resume-rs-438b8d" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-examples-resume-rs-438b8d" href="https://github.com/vhrdtech/wire_weaver/blob/663c5338a1ce359a1e961e59938db5520ed400bd/examples/capture/examples/resume.rs"><code>examples/capture/examples/resume.rs</code></a> opens the recording with explicit acknowledgements, receives the first block
+<p><a aria-describedby="vz-card-file-examples-capture-examples-resume-rs-438b8d" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-capture-examples-resume-rs-438b8d" href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/examples/resume.rs"><code>examples/capture/examples/resume.rs</code></a> opens the recording with explicit acknowledgements, receives the first block
 of a burst and saves the cursor:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">samples</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">samples</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
@@ -14506,7 +14506,7 @@ exactly which part of its recording the device could no longer give.</p>
 <li><a href="../../nomicon/stream_stores/">Stream stores</a> explains what a device keeps for a resume, and
   <a href="../../nomicon/stream_loss/">where stream data gets lost</a> why a resend is per stream.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-examples-resume-rs-438b8d" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/663c5338a1ce359a1e961e59938db5520ed400bd/examples/capture/examples/resume.rs">examples/capture/examples/resume.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Closes a recording after its first block and resumes it from the saved cursor: the blocks the device kept in</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-capture-examples-resume-rs-438b8d" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/examples/resume.rs">examples/capture/examples/resume.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Closes a recording after its first block and resumes it from the saved cursor: the blocks the device kept in</span>
 <span class="sd">//! its store meanwhile arrive, the newest first.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p capture --example capture_resume` against `capture_sim` on this PC, or `-- ws://ADDRESS:8082/ww`</span>
@@ -14522,7 +14522,7 @@ exactly which part of its recording the device could no longer give.</p>
 
 <span class="cp">#[tokio::main]</span>
 <span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">67 more lines in the source</div><div class="vz-card-where">examples/capture/examples/resume.rs:1-83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/663c5338a1ce359a1e961e59938db5520ed400bd/examples/capture/examples/resume.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-backfill-424122" role="tooltip"><strong>backfill</strong>: The items a resumed reliable stream sends from its store, from the host's cursor up to where its newest items started; they arrive beside the live ones.</div></div>
+</code></pre></div></div><div class="vz-card-more">67 more lines in the source</div><div class="vz-card-where">examples/capture/examples/resume.rs:1-83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/7909726dbb8781ba3cfe11c30a5730972187d200/examples/capture/examples/resume.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-backfill-424122" role="tooltip"><strong>backfill</strong>: The items a resumed reliable stream sends from its store, from the host's cursor up to where its newest items started; they arrive beside the live ones.</div></div>
 
 
 
@@ -14615,7 +14615,7 @@ exactly which part of its recording the device could no longer give.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796042407">wire_weaver 0.6.0 · 663c533 · built 2026-11-30 12:40 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

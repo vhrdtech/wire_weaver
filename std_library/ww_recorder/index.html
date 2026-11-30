@@ -14608,7 +14608,7 @@ device may continue a recording after a power cut. If it does not, the recording
 </span></code></pre></div>
 <p>The recorder writes a marker into track 0, the system track, at once and does not wait for the next write. A marker has
 a kind, a label of up to 64 bytes and an optional number. The kinds <code>Api</code>, <code>Button</code> and <code>Trigger</code> are fixed, and
-<code>User { code }</code> is for your application. <a aria-describedby="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" href="https://github.com/vhrdtech/ww_stdlib/blob/954a05178246e47843b68c4fe7059b48c3d13693/ww_recorder/src/recording.rs"><code>ww_recorder/src/recording.rs</code></a> defines the byte that the log stores for each
+<code>User { code }</code> is for your application. <a aria-describedby="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" href="https://github.com/vhrdtech/ww_stdlib/blob/3828732dc9b67a4d8c8e472f35b25c3314931ef1/ww_recorder/src/recording.rs"><code>ww_recorder/src/recording.rs</code></a> defines the byte that the log stores for each
 kind.</p>
 <h2 id="writing-data-out-before-a-power-cut">Writing data out before a power cut<a class="headerlink" href="#writing-data-out-before-a-power-cut" title="Permanent link">&para;</a></h2>
 <p>The recorder collects data in memory and writes it to the card in larger blocks, because that is faster. A power cut
@@ -14628,7 +14628,7 @@ loses what is still in memory. Call <code>sync</code> before a planned power-off
 <li><a href="../../api/metadata/#track-how-a-stream-is-recorded">Metadata</a> explains how an API marks the layout of a recorded
   stream.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-recording-5df7b5" role="tooltip"><strong>recording</strong>: A labelled span of the log of a recorder.</div><div class="vz-card vz-card-term" id="vz-card-term-marker-64d98f" role="tooltip"><strong>marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press.</div><div class="vz-card vz-card-file" id="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/ww_stdlib/blob/954a05178246e47843b68c4fe7059b48c3d13693/ww_recorder/src/recording.rs">ww_recorder/src/recording.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-recording-5df7b5" role="tooltip"><strong>recording</strong>: A labelled span of the log of a recorder.</div><div class="vz-card vz-card-term" id="vz-card-term-marker-64d98f" role="tooltip"><strong>marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press.</div><div class="vz-card vz-card-file" id="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/ww_stdlib/blob/3828732dc9b67a4d8c8e472f35b25c3314931ef1/ww_recorder/src/recording.rs">ww_recorder/src/recording.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Bytes</span><span class="p">,</span><span class="w"> </span><span class="n">Second</span><span class="p">};</span>
 
 <span class="c1">// --8&lt;-- [start:types]</span>
@@ -14644,7 +14644,7 @@ loses what is still in memory. Call <code>sync</code> before a planned power-off
 
 <span class="sd">/// Id of a recording, counting up for the life of the card, see [RecordingInfo::id].</span>
 <span class="cp">#[derive_shrink_wrap(</span>
-</code></pre></div></div><div class="vz-card-more">120 more lines in the source</div><div class="vz-card-where">ww_recorder/src/recording.rs:1-136</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/ww_stdlib/blob/954a05178246e47843b68c4fe7059b48c3d13693/ww_recorder/src/recording.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">120 more lines in the source</div><div class="vz-card-where">ww_recorder/src/recording.rs:1-136</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/ww_stdlib/blob/3828732dc9b67a4d8c8e472f35b25c3314931ef1/ww_recorder/src/recording.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -14737,7 +14737,7 @@ loses what is still in memory. Call <code>sync</code> before a planned power-off
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796042407">wire_weaver 0.6.0 · 663c533 · built 2026-11-30 12:40 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796051056">wire_weaver 0.6.0 · 7909726 · built 2026-11-30 15:04 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

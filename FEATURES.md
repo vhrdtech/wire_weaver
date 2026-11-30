@@ -3215,9 +3215,9 @@ Unicast Data0 to one node over the same bus is TR-6.
 
 ## Dropped and superseded
 
-- **DOC-9 Features page for newcomers** — retired: the book's Introduction chapter "What WireWeaver does" (`docs/intro/what_it_does.md`, DOC-17) replaces the generated `docs/features_today.md`; `tests/features_page` and its `entries.md` are gone.
-- **TEST-39 The features page requires no edit for another repository's landing** — retired with DOC-9's generated page.
-- **TOOL-14 `ww monitor`, `ww stats`, `ww capture`, `ww explain FILE`** — removed with the `Recorder`: nobody used them; the tap hook (TR-14) and its decoder stay.
+- **DOC-9 Features page for newcomers** — retired: the Introduction chapter "What WireWeaver does" (`docs/intro/what_it_does.md`, DOC-17) replaces the generated `docs/features_today.md`.
+- **TEST-39 No features-page edit for another repository's landing** — retired with DOC-9's generated page.
+- **TOOL-14 `ww monitor`, `ww stats`, `ww capture`, `ww explain FILE`** — removed with the unused `Recorder`; the tap hook (TR-14) and its decoder stay.
 - **SW-1 Structs, plain enums and data enums** — moved to shrink_wrap's own repository with its id: [romixlab/shrink_wrap FEATURES.md](https://github.com/romixlab/shrink_wrap/blob/main/FEATURES.md).
 - **SW-2 `Option` and `Result`** — moved to shrink_wrap's own repository with its id: [romixlab/shrink_wrap FEATURES.md](https://github.com/romixlab/shrink_wrap/blob/main/FEATURES.md).
 - **SW-3 `String` and `Vec<T>`** — moved to shrink_wrap's own repository with its id: [romixlab/shrink_wrap FEATURES.md](https://github.com/romixlab/shrink_wrap/blob/main/FEATURES.md).
@@ -3410,42 +3410,31 @@ Unicast Data0 to one node over the same bus is TR-6.
 - **STD-114 `ww_can_bus` typed numbers** — moved to ww_stdlib's own repository with its id: [vhrdtech/ww_stdlib FEATURES.md](https://github.com/vhrdtech/ww_stdlib/blob/main/FEATURES.md).
   its `.crate` archive on crates.io, or from the crate's repository.
 - **STD-9 Stubs, for later: `ww_spi`** — moved to ww_stdlib's own repository with its id: [vhrdtech/ww_stdlib FEATURES.md](https://github.com/vhrdtech/ww_stdlib/blob/main/FEATURES.md).
-- **SRV-50 Server call gate** — removed before any release (user, 3 Nov 2026): a board with a rework its firmware
-  doesn't know no longer runs guarded but refuses to boot (STD-101), so nothing is left to gate. It was
-  `ww_codegen!(.., call_gate = true)`, a `CallGate::admit` question per trait level (and per item where named) before
-  dispatch, the refusal `ErrorKind::Refused(reason)` at error site 10; 32-60 instructions per request and 636 B of
-  flash on a Cortex-M3, 6.2 KB on usb_io_fw. Its conformance case `client_server.error.refused` is withdrawn.
-- **CLT-37 No millisecond per request from the accumulation window** — superseded by request priority (CLT-50)
-  and the fine window timer (CLT-53) (user, 27 Oct 2026). CLT-37 flushed whatever accumulated as soon as the tx
-  task had nothing else waiting, for windows under 1 ms (`TxInput::Idle`, `TxCore::wants_idle_flush`, removed), so
-  a request's latency depended on what else happened to be queued. Now default traffic waits for the window, never
-  longer, and a request that must not wait says so with `.urgent()`. Its measurement (B135 rev B, USB HS, 21 Oct
-  2026): a property-like call 1.3 ms → 0.17 ms median, a 4 KB SD read 4.5 ms → 1.8 ms, CAN frames through a credit
-  sink 3.8k → 7.2k/s.
-- **API-25 Refactor codegen to use an IR** — decided against (18 Oct 2026). There are two wire-layout engines by
-  design: `shrink_wrap_derive` keeps its own AST, as `ww_self`'s own types are encoded with `#[derive_shrink_wrap]`
-  and the derive can't depend on `ww_self` (a bootstrapping cycle); the dynamic path (`ww_self` to the dynamic
-  client, Python, the CLI and GUI) computes the layout again from the introspection model, and generated C (API-26)
-  is one more consumer of that model. Instead of an IR, the conformance matrix (TEST-23), one corpus of cases run
-  through every consumer, is the contract that keeps them byte-identical; `ww_self` is the shared model for
-  everything outside the derive. Fallback if drift ever bites: a dependency-free crate holding only the layout rules
-  (bit offsets, flags, nibble alignment), called by both `shrink_wrap_derive` and `ww_self`, breaks no cycle.
+- **SRV-50 Server call gate** — removed before any release: a board with a rework its firmware doesn't know refuses to
+  boot (STD-101), so nothing is left to gate. It was `ww_codegen!(.., call_gate = true)` with the refusal
+  `ErrorKind::Refused(reason)` at error site 10; its conformance case `client_server.error.refused` is withdrawn.
+- **CLT-37 No millisecond per request from the accumulation window** — superseded by request priority (CLT-50) and the
+  fine window timer (CLT-53): default traffic waits for the window, never longer, and a request that must not wait says
+  so with `.urgent()`.
+- **API-25 Refactor codegen to use an IR** — decided against: the conformance matrix (TEST-23) keeps the two wire-layout
+  engines byte-identical instead. `shrink_wrap_derive` can't depend on `ww_self` (a bootstrapping cycle), and the
+  dynamic path and generated C (API-26) compute the layout from the introspection model. If they drift, a
+  dependency-free crate of layout rules called by both breaks no cycle.
 - **STD-30 `ww_gpio` port access** — moved to ww_stdlib's own repository with its id: [vhrdtech/ww_stdlib FEATURES.md](https://github.com/vhrdtech/ww_stdlib/blob/main/FEATURES.md).
-- **EVO-32 Conversions between unchanged types of two versions** — superseded by EVO-37: the lines of one API
-  live in one crate and share unchanged types from one module, one Rust type, nothing to convert (Roman, 9 Nov 2026).
+- **EVO-32 Conversions between unchanged types of two versions** — superseded by EVO-37: the lines of one API live in
+  one crate and share unchanged types from one module, so nothing needs converting.
 - **API-15 Return streams from functions** — superseded by API-31 stream functions: `#[stream(T)] fn name(args)`
   opens a stream with typed arguments and result.
-- **Document things** (old notes) — superseded by `docs/serdes/shrink_wrap.md` and `docs/evolution/rules.md`;
-  the notes described an earlier format (field ids, `vlu16n_rev`). Remaining ideas moved to their areas.
+- **Document things** (old notes) — superseded by `docs/serdes/shrink_wrap.md` and `docs/evolution/rules.md`; the notes
+  described an earlier format (field ids, `vlu16n_rev`), and their remaining ideas moved to their areas.
 - **LEB numbers** — superseded by `UNib32` and `UVlq32` (`ULeb128` is still in the derive AST, unimplemented).
-- **Field ids** — decided against for now: fields are identified by position, which works well, and ids would
-  add confusion together with flag relocation. The `id` leftovers in `shrink_wrap_derive/src/transform/` can
-  go.
+- **Field ids** — decided against: fields are identified by position, and ids would add confusion next to flag
+  relocation. The `id` leftovers in `shrink_wrap_derive/src/transform/` can go.
 - **Option and Result taking two id numbers** — dropped with field ids; flags are separate fields.
 - **Put length in front into a specified field** — done as `UVlq32Backfill`.
 - **CLI common blocks AST generation** and **excluding common blocks from the AST** — done as API snapshots.
 - **Compatibility check using AST signatures on connect** — done.
 - **Introspect as a trait, removed from `ww_client_server`** — won't do.
-- **WebUSB descriptors** — only some browsers support WebUSB and it needs separate host support; NCM is more
-  appealing, especially with pre-programmed unique IPs.
-- **API-56 care-marker Care marker on switching writes** — folded into API-58 effects-of-api-items as the `actuate` effect.
+- **WebUSB descriptors** — dropped: only some browsers support WebUSB, and it needs separate host support; NCM is the
+  better path, especially with pre-programmed unique IPs.
+- **API-56 Care marker on switching writes** — folded into API-58 as the `actuate` effect.

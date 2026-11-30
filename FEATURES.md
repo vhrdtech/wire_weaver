@@ -36,306 +36,194 @@ planned, for humans and AI agents alike. No other tracker keeps status.
 
 ## Wire format (`shrink_wrap`, `SW`)
 
-shrink_wrap, its derive macro (`DER`) and its size bench (TEST-17) have their own repository and feature tracker
-([romixlab/shrink_wrap](https://github.com/romixlab/shrink_wrap/blob/main/FEATURES.md)); their items keep their ids
-there, with a pointer each under [Dropped and superseded](#dropped-and-superseded). Left here: the C runtime
+shrink_wrap, its derive macro (`DER`) and its size bench (TEST-17) are tracked in their own repository
+([romixlab/shrink_wrap](https://github.com/romixlab/shrink_wrap/blob/main/FEATURES.md)). Their items keep their ids
+there, each with a pointer under [Dropped and superseded](#dropped-and-superseded). This area holds the C runtime
 (`shrink_wrap_c`), the conformance corpus and the API model.
 
-- ✅ **SW-43 C99 runtime** (first step of API-26): `shrink_wrap_c/shrink_wrap.{h,c}`, the `BufReader` / `BufWriter`
-  of the Rust crate for C: bits, nibbles, `un8`..`un64`, LE integers, floats, `UNib32`, `UVlq32` / `UVlq64`, bytes
-  and strings as borrowed views, `split`, lengths at the back and `finish`, `Unsized` values. No `malloc`, the first
-  error kept as in SW-41 (a failing call moves nothing), octets through accessors so 16-bit `char` (TI C2000) works.
-  Checked against the Rust crate with golden vectors and a proptest cross-check in both directions, also on
-  truncated and corrupted input (`shrink_wrap_c/tests`, part of `just test`; `just lint` builds the C with
-  `-std=c99 -pedantic -Werror`). How to use it: `docs/c.md`. `TailSize`, the series types and the `_latch` /
-  `finish_no_lens` code size tricks are not ported.
-- 📋 **SW-66 128-bit numbers in the C runtime** — `shrink_wrap_c` reads and writes up to 64-bit numbers;
-  `u128` / `i128` (two `u64` halves in C) are missing. Conformance cases `int.u128.max`, `int.i128.min`.
-- 📋 **SW-67 `no_future_version` and `#[series(opaque)]` have no conformance case** — found by the coverage guard
-  (TEST-25): no case turns off the `Unknown(u32)` catch-all (SW-47) and then feeds an out-of-range discriminant
-  (needs hand-written reject bytes, no valid Rust value produces them), and no `Series<T>` (SW-60) case has a
-  field marked `#[series(opaque)]`, so its own column form is untested.
-- 💡 **SW-75 `INib32` in the C runtime** — `shrink_wrap_c`'s `Op` enum, FFI decls and `shrink_wrap.{h,c}` have no
-  signed-nibble-varint codec (only `UNib32`'s). A new `Op::INib32`, its zigzag+nibble encode/decode in C, and
-  golden/cross tests against the Rust type (SW-43's style) — closes the C gap of SW-24's conformance cases
-  (`inib32.one_nibble`, `inib32.two_nibbles`, `inib32.min`, `inib32.max`).
+- ✅ **SW-43 C99 runtime** (first step of API-26) — `shrink_wrap_c/shrink_wrap.{h,c}` reads and writes the wire format
+  from C99 without `malloc`, also with a 16-bit `char` (TI C2000), and keeps the first error as in SW-41. It is checked
+  against the Rust crate with golden vectors and a two-way proptest, also on truncated and corrupted input
+  (`shrink_wrap_c/tests`). Not ported: `TailSize`, the series types, the `_latch` / `finish_no_lens` code size tricks.
+  Docs `docs/c.md`.
+- 📋 **SW-66 128-bit numbers in the C runtime** — `shrink_wrap_c` stops at 64 bits; `u128` / `i128` (two `u64` halves in
+  C) are missing. Done: the conformance cases `int.u128.max` and `int.i128.min` pass in C.
+- 📋 **SW-67 Conformance cases for `no_future_version` and `#[series(opaque)]`** — No case turns off the `Unknown(u32)`
+  catch-all (SW-47) and then feeds an out-of-range discriminant; that case needs hand-written reject bytes. No
+  `Series<T>` (SW-60) case has a field marked `#[series(opaque)]`, so its column form is untested (TEST-25 lists both).
+- 💡 **SW-75 `INib32` in the C runtime** — `shrink_wrap_c` has no signed nibble varint codec (its `Op` enum, FFI
+  declarations and `shrink_wrap.{h,c}` know only `UNib32`). Done: `Op::INib32`, its zigzag-and-nibble encode and decode
+  in C, and golden and cross tests as for SW-43. This closes the C gap of SW-24's cases `inib32.one_nibble`,
+  `inib32.two_nibbles`, `inib32.min` and `inib32.max`.
 
 - ✅ **API-1 Methods, properties, streams and sinks**, nested traits (`docs/api/overview.md`).
 - ✅ **API-2 Arrays of resources** with `ValidIndices` and a built-in array size getter returning a range or list.
 - ✅ **API-3 Global traits** from `ww_stdlib` (`impl Trait`) and trait attachments (`examples/all_gpio`).
-- ✅ **API-4 Results**: methods return `RpcResult` (`Ready`, `Defer`, `Unimplemented`), properties return
+- ✅ **API-4 Results** — Methods return `RpcResult` (`Ready`, `Defer`, `Unimplemented`); properties return
   `GetResult`/`SetResult`, with user errors and property errors.
-- ✅ **API-5 Request `Context` in every handler**: seq, medium, event out, deferred replies.
+- ✅ **API-5 Request `Context` in every handler** — seq, medium, event out, deferred replies.
 - ✅ **API-6 Event, `EventKind` and error builders**.
 - ✅ **API-7 `match` on index slices**, the base of multi-read support.
 - ✅ **API-8 `build.rs` codegen** via `gen_server`/`gen_client`, as an alternative to the proc macro.
-- ✅ **API-9 Full name chains** in generated names (fixed the `event_sideband` collision).
-- ✅ **API-10 Type paths from Cargo**: trait source path, external types in API crates as full paths.
+- ✅ **API-9 Full name chains** in generated names, so nested items don't collide (`event_sideband`).
+- ✅ **API-10 Type paths from Cargo** — the trait source path, and external types in API crates as full paths.
 - ✅ **API-11 Sync and async servers, async / blocking / promise clients** from the same trait.
-- ✅ **API-28 Credit-based flow control for sinks** — `#[credit] sink!(..)`: the device grants credit in bytes of
-  items (the serialized value of each write, never split; the grant of an `Ack` since API-34), so a receive
-  buffer holds as many items as fit whatever their sizes; the host waits when out of credit (async, blocking,
-  `try_send`), writes carry the byte position of their first byte so a lossy medium resumes with go-back-N from `have`
-  (`Resend`, `Query`), `flush()` waits for the final ack. No deadlock: generated `<SINK>_MAX_ITEM_BYTES` (from
-  `MAX_SIZE`, `MaxLen` bounds included) and `SinkCredit::sized_for()` check at compile time that the buffer holds the
-  largest item and cap the re-grant threshold, the host fails an item bigger than the buffer with
-  `StreamError::ItemTooBig`. Device state in `ww_stream::sink::SinkCredit` (API-34), dynamic and Python clients too.
-  Used by `ww_dfu` `StageBulk::plan`. For bulk transfers (chunky OTA plans over LTE-M/LoRa/UDP), UART bridges, CAN
-  tx. See also CLT-18 backpressure (`docs/nomicon/sink_credit.md`, `tests/credit_sink`).
-- ✅ **API-42 Credit-sink positions without a session limit** · `v0.5` — host (`SinkTx`) and device (`SinkCredit`)
-  count positions in `u64`, the wire carries them modulo 2^28 (`ww_stream::sink::POS_MODULUS`, at most 4 bytes as a
-  `UVlq32`), the receiver extends them from the position it expects (serial number arithmetic). The
-  buffer is at most `MAX_WINDOW` (64 MiB, a quarter of the modulus), checked at compile time by `sized_for`, and the
-  host never has more in flight; one fixed modulus on every link, nothing negotiated at the open. Tested over a seeded
-  lossy link (loss, duplicates, reordering, reconnects) with sessions starting near the wrap and far past 4 GiB
-  (`docs/nomicon/sink_positions.md`).
-- ✅ **API-43 Generic types in APIs** · `v0.5` — generic structs and enums (DER-14, `Timed<Ampere>`, `Window<4>`,
-  `Reading<i16>`, `Tagged<'i, T>`) as method arguments and return values, properties, stream items and fields. The API
-  model (`ww_self` 0.3) has generics: each definition once with its type and const parameters (`Type::Param`,
-  `Length::Param`), each use a `Type::Instance` with its arguments (types, integer/bool values, a const parameter
-  passed on, defaults filled in by codegen); generic definitions are in crate snapshots, so `ww_si::Timed` is left
-  out of introspection data like any known type. Generated code uses the types as written. Hosts check untrusted
-  introspection data and instantiate it (`ww_self::generics::prepare`: indices, argument count and kinds, no
-  cycles through generic definitions, nesting depth, number and size of instances bounded; dynamic decoding bounded
-  by a value budget), so the
-  dynamic client, `ww` and Python see concrete types; the evolution check compares parameters by position and kind
-  (`docs/advanced/generic_types.md#generic-types-in-an-api`, `docs/evolution/rules.md#generic-types`; tests `tests/generics`,
-  `ww_self` unit tests, `fuzz` target `introspection`). Breaks the introspection format: hosts and devices must be
-  built with the same `ww_self`. Generic traits (`#[ww_trait] trait T<X>`) are not supported.
-- ✅ **API-44 Self-referential types in APIs** · `v0.5` — types that contain themselves through `RefBox` or a list
-  (`enum Expr<'i> { Neg(RefBox<'i, Expr<'i>>), Lit(i32) }`, `struct Tree<'i> { children: RefVec<'i, Tree<'i>> }`),
-  directly or through other types, as method arguments and return values, properties, stream items and fields. Codegen
-  puts each definition into the API model once, referring to its own index; a cycle through a generic definition is
-  an error. Hosts check untrusted introspection data (`ww_self::generics::validate`: cycles found with Tarjan's
-  algorithm, only through `Box`/`Vec`, never through a generic definition, depth bounded by the sum of a cycle's
-  definitions), and every walk over types stops at a definition it is already in (layout, compatibility check, names,
-  definitions, default values: the first enum variant that doesn't contain the enum); values decode as deep as the
-  reader allows (`MAX_DECODE_DEPTH`, ~90 levels on a 2 MiB stack in a debug build), Python objects are depth bounded
-  (`docs/advanced/recursive_types.md`; tests `tests/recursive`, `ww_self`/`wire_weaver_core`/
-  `wire_weaver_client` unit tests, `fuzz` target `introspection`). `ww_si::SIExpr` is one (STD-37).
-- ✅ **API-45 Type aliases in APIs** · `v0.5` — `pub type Volt = Quantity<VoltUnit>;` and generic aliases
-  (`type Reading<T> = Timed<Quantity<T>>`, const parameters too) in every API position, found like structs and enums
-  (lib.rs, modules, `use` imports, globs, other crates); the right-hand side is converted in the alias' crate with each
-  parameter replaced by its argument. The API model has no alias definitions (what an alias names is used directly,
-  ww_si generic D2 a); alias definitions in `ww_self` are an idea for later. `PhantomData` fields (DER-15) are left
-  out of a struct's definition, the parameter stays in its generics (`ww_self::generics::prepare` accepts that). Tests
-  `tests/generics` (property, method argument, inside `Timed`, a `PhantomData` marker, dynamic client),
-  `wire_weaver_core` unit tests, `ww api tree` (`docs/advanced/generic_types.md#type-aliases`). `use .. as ..` renames are followed
-  (API-46).
-- ✅ **API-47 Resend and resume from inside a multi-unit event** · `v0.5` — an event of several units (a block, a
-  batch, API-41) may be asked for again from a position inside it: a `Resend` there, or a resume from a cursor
-  user code confirmed in the middle of it (`AckMode::Explicit`). The device sends the event that holds the position
-  whole (`StreamStore::read` returns it for every store), the host's `Receiver` takes it with
-  `Verdict::Accept { skip }` (also for ranges it had before a resume), `PositionedStream` gives the new units. Fixed
-  with it: `Resend` no longer counts as an acknowledgement on the device (the store kept less than an explicit
-  host had confirmed), acknowledgements and resends are valid up to the highest position sent (a late `Resend`
-  on a reordering link stalled a backfill), the store is released when the backfill run ends in `next_event`. Tests
-  `ww_stream` `tests/sim.rs` (batches of 1..64 units, a resend from every position inside, a resume cursor inside a
-  batch, chaos with acks inside batches), `wire_weaver_client` `stream_e2e_tests`
-  (`docs/nomicon/stream_acks.md#positions-inside-an-event`).
-- ✅ **API-46 Codegen names types by their module path** · `v0.5` — each struct and enum records the path other crates
-  name it by (`ItemStruct::path` / `ItemEnum::path` in `ww_self`, `None` at the crate root): the shortest one through
-  `pub mod`s and `pub use` re-exports (by name, renamed, glob); a type re-exported under another name is named that
-  way, a type no other crate can reach is an error naming it. Its identity in its crate is path and name
-  (`units::Volt` and a root `Volt` are two definitions): generated code names types by it (a type in a `pub mod`
-  needs no root re-export, the ww_si 0.2 layout of a marker `units::Volt` next to the alias `Volt` works), snapshots
-  take `#[derive_shrink_wrap]` types and unit marker structs from `pub mod`s too, and `SkippedFullVersion::type_name`,
-  signature resolution, `inline_skipped` and the definition cache look definitions up by it. Part of signatures, so
-  introspection data and API hashes changed (snapshots saved again). The walker follows `use .. as ..` imports, and
-  converts the arguments of `a::b::Ty<Arg>` where they are written. Tests `tests/module_paths` (pub module, lifetime
-  two modules deep, rename, root re-export, re-export under another name, two equal `Point`s,
-  `Quantity<units::Volt>` next to a root `Volt`), `tests/generics` (ww_si layout as property, method argument,
-  inside `Timed`), `wire_weaver_core` unit tests (a snapshot with `units::Volt` and a root `Volt` saved through RON
-  and put back in an API) (`docs/advanced/types_from_crates.md#types-in-modules`).
-- ✅ **API-31 Stream functions** — `#[stream(T, counted)] fn name(args) -> Result<A, E>` and `#[counted]` /
-  `#[reliable] stream!(name: T)`: every stream (plain ones too) is opened by calling it (`RequestKind::StreamOpen`),
-  with typed arguments and result; the device's handler named like the stream decides, `Ok` starts a session,
-  `close_<name>` closes it. Counted and reliable streams keep their state in what `stream_<name>()` returns
-  (`ww_stream::tx::Counted` / `Reliable`), resume by cursor (`name_resume(cursor)`), answer a read with their
-  `StreamStatus` (`name_status()`), send with `stream_data_ser().<name>_send` (counted) or push into the store with
-  `<name>_push` (reliable), which the generated `poll_streams` sends by priority between requests and resends on the
-  host's `Resend`; `ww api scaffold`, introspection (`ApiItemKind::StreamFn`), compatibility check and API diff
-  know them. Includes API-15. Not yet: reliable streams in resource arrays (`poll_streams` refuses them), the open
-  arguments in `StreamStatus`, stream functions in the dynamic client and Python (CLT-23), streams that detach by
-  themselves when the link goes down (a resume re-attaches) (`docs/api/stream_reliability.md`,
-  `tests/streams_reliable`).
-- ✅ **API-16 Optional items** — `#[optional]` / `#[optional(group)]` on a trait's methods, properties and streams;
-  a server leaves them out with `ww_codegen!(.., omit = ["i2c.pullups"])` or `omit_if(<cfg>) = [..]` (the user
-  crate's features), pays no dispatch arm and writes no handler (about 100 bytes of flash per item on Cortex-M). Only
-  optional items can be left out (compile error otherwise). A call answers `Unimplemented` from the level's fallback
-  arm (`id < ITEM_COUNT`), the device's model lists the omitted items (`ww_self` `omitted`, `root_omitted`), so the
-  generated and dynamic clients and Python fail locally with `NotImplementedByDevice`; `ww api scaffold --omit`, CLI
-  tree and Python show them (`docs/api/optional_items.md`, `tests/traits`). Whole traits: API-54. Not yet: the GUI
-  (`wire_weaver_tool`).
-- ✅ **API-54 Optional traits** — `#[optional]` / `#[optional(group)]` on a `ww_impl!` (a single trait or an array),
-  left out with `omit` / `omit_if` like API-16 items: no dispatch below it and none of its handlers (cfg-gated with
-  `omit_if`), its consts out of (or cfg-gated in) the consts trait, its streams not sent by `poll_streams` (one per
-  `omit_if` combination, same signature), the device's model marks it left out so clients fail every call below it
-  locally; `ww api scaffold` and `ww api tree` show it, `ww api check` classifies `#[optional]` changes
-  (`docs/api/optional_items.md#optional-traits`, `docs/evolution/rules_api.md#optional-items`, `tests/traits`,
-  `tests/streams_batched`). Not yet: `+observe` properties of a trait left out with `omit_if` aren't observed in
-  either build.
-- ✅ **API-32 Per-method error lists** — `#[errors(CommonError(InUse), Nack, ..)]` on a trait method, a stream function
-  (the open's `Result` error) or above a `property!` with an error type (its reads and writes): checked against the
-  error enum when the trait is parsed (a compile error on a wrong name), in the API model (`ww_self` `Method`,
-  `StreamFn` and `Property` `errors`), generated client and rustdoc `# Errors` with each variant's doc line, `ww api
-  tree`, Python `help()`, `ww api check` (compatible); the generated and dynamic clients warn when a device returns a
-  variant outside the list, tests fail (`tests_common`). Nothing on the device (`docs/api/methods.md#error-lists`,
-  `tests/methods`, `tests/properties`, `tests/streams_reliable`). Not yet: the generated client's property reads
-  (their errors are raw bytes, so only the dynamic client checks them); the GUI (`wire_weaver_tool`).
-- ✅ **API-58 Effects of API items** · `v0.5.x` — `#[effect(read | edit | persist | destructive | permanent |
-    outbound | actuate | reset | job)]` on a method, writable property or sink, or on its trait as the default of
-    its items: what using it does. Required on every effectful item (a compile error names the one without); `read`
-    stands alone; property reads, `ro`/`const` properties and stream opens are `read` by kind. Carried in
-    introspection as `ww_self::Effects`, a bitset in `Meta` (unknown bits kept, read as the most restrictive case),
-    stored only where an item changes something; model format 0.5.0, whose readers still read 0.4.0 snapshots.
-    The hub lets a call of a `read` method through another program's exclusive or shared claim, as a read (the
-    `observe` right of SRV-37 takes the same rule); `Authorize` sees the effects in `Resource::items`;
-    `ww info --effects` lists effectful items by effect, `ww api tree` and rustdoc show them;
-    `docs/api/metadata.md` maps them to MCP tool annotations. Absorbs API-56 (`actuate`). Every API in the
-    repository and in ww_stdlib is annotated. Tests: `wire_weaver_core` (`effects_*`), `tests/hub`
-    (`claimed_bus_refuses_others_calls_and_writes`), `wire_weaver_cli` (`effects_list_what_changes_something`).
-- ✅ **API-71 Track attribute on streams** · `v0.5.x` — `#[track(points | spans | series, dims(..), flags)]` on a
-    `stream!` or a stream function, or on its trait as the default of its streams: how a recorder lays the stream
-    out on a tape. Carried in introspection as `ww_self::Track` in `Meta` (`TrackLayout`, dimension names, flags),
-    stored on each stream with one; model format 0.6.0, whose readers still read 0.4.0 and 0.5.0 snapshots (one
-    whose metas grew by its body). Refused on any other item and on a `ww_impl!`; a `series` item must be numbers
-    (`ApiBundleOwned::series_shape` counts its channels), `flags` only on points and spans. `ww api check`:
-    another layout or flags word, or a dimension dropped, breaks (rule `Track`, the wire keeps); a dimension added
-    is compatible. `ww_tap`'s `LinkTap` streams are points with the link's dimensions. Recorders: `ww_tape_bundle`
-    reads the layout beside the name path, `ww_tap_decoder` lays tap tracks out by it (vhrdtech/ww_tools).
-    Docs: `docs/api/tracks.md`. Tests: `tests/track`, `wire_weaver_core`
-    (`transform::track`), `wire_weaver_evolution` (`track_changes`), `ww_snapshots`
-    (`an_older_format_with_metas_reads_by_its_body`).
-- 📋 **API-12 Calculate max path depth in server codegen** · `v0.5` — `MAX_DEPTH` is hardcoded to 16 in
-  `wire_weaver_core/src/codegen/api_server.rs`.
-- 📋 **API-13 Error system, remove `unwrap`s from codegen** · `v0.5` — report errors with spans instead of panicking.
-- 📋 **API-57 device-metadata Device-level metadata** — typed attributes on the API root or in a stdlib trait for what
-    a device is: product, board revision, connectors (with the resources behind each, so a label like "J4" points at
-    pins and buses), supported clock sync (`ww_timebase` host sync and its sources); in introspection next to
-    SRV-34's per-item `Meta`, shown by `ww info`, the hub's registry and GUIs. Design first: which part is fixed in
-    the API (connectors, sync support) and which is per unit at run time (`ww_board_info`, serial, revision).
-- 💡 **API-33 Narrow error types per method** — generated per-method error enums with the crate enum's
-  discriminants, as server handler return types only (`narrow_errors = true`), for a compile-time contract on the
-  device. Explored and not recommended for clients: friction in every driver crate.
-- ✅ **API-35 Stream functions with a borrowed error type** · `v0.5` — a stream function whose `Result` error has a
-  lifetime (`#[stream(I2cRecord<'i>, counted)] fn records(..) -> Result<(), I2cError>`, every IO family error
-  since it holds `CommonError<'i>`) compiles on the server with the handler signature `ww api scaffold` prints
-  (`RpcResult<Result<(), I2cError>>`, an error borrowed from the server), for plain, counted and reliable
-  streams, sync and async servers: the generated dispatch takes the `Ok` value out of the result before it opens
-  the stream's state (`tests/streams_borrowed_error`). An `Ok` value that borrows from the server still can't.
-- ✅ **API-36 Const items served from a value** · `v0.5` — a `const NAME: T;` of a `#[ww_trait]` is served without a
-  `get_<name>` handler: the server struct implements the generated `<RootTrait>Consts` with `const NAME: T = ..;`
-  (a Rust const) or, picked with `const_model = "NAME=fn"`, `fn name(&self) -> T` for a value fixed at boot or link
-  time (OTP, chip id, build id); names carry the trait item chain prefix (`BOARD_BOARD` / `board_board`).
-  `ww api scaffold --const-model` prints the impl. Clients read a const once per connection, then answer from a
-  cache (generated, dynamic and Python clients, promises too); `ww introspect` shows const values
-  (`tests/consts`, `docs/api/constants.md`). `ww_firmware_info`, `ww_board_info`, `ww_uid`
-  and `ww_user_info` servers use it.
-- ✅ **API-38 Observe requests** · `v0.5.x` — `RequestKind::Observe` on a trait level: per property `Off`, `OnChange`,
-  `Periodic` or `OnChangeOrBeat` and a byte budget, the device answers with what it granted; updates arrive as one
-  `EventKind::PropertyUpdate` per level carrying any subset of its properties (SW-55). Only `+observe` properties
-  can be observed. Protocol `ww_client_server::observe` (`docs/std_library/ww_client_server.md`), device side SRV-18,
-  host side CLT-28 (`docs/api/observing.md`, `tests/observe`).
-- ✅ **API-63 Observing levels under resource arrays** · `v0.5.x` — a trait level reached through resource arrays
-  (`browsers[i].state`, `media.players[j].playback.title`) is observed per element, by the element's own path: a
-  client observing `browsers(2)` gets the updates of element 2 only. Device: a fixed pool of element tables per such
-  level (`ww_stream::observe::ElementTable`, `observe_elements = K` in `ww_codegen!`, default 4), taken by the first
-  `Observe` of an element and freed when it turns everything off; the index is checked with the array's
-  `valid_indices` (`BadIndex`), a level with all tables in use answers `OperationNotSupported` at `OBSERVE_ARRAY`;
-  `mark_changed_<name>(index_chain)` per element, SRV-57's mark on a host write too; elements come and go:
-  `element_removed_<array>(index_chain)` ends what hosts observe of an element and under it, told to them with a
-  `StreamSideband::Close` at the level's path. Host: `observe(cfg)` and `observe_<name>(mode)` on element clients,
-  shared sub-level clients without their `const OBSERVE` (CLT-68), observers end with `ObserveEvent::Ended`, then
-  `Closed`; the dynamic client too. No wire change. Not yet: SRV-59 (marks from other tasks), API-64 (samples).
-  `docs/api/observing.md#levels-under-resource-arrays`, `tests/observe_arrays`, `ww_stream/src/observe/tests.rs`.
-- ✅ **API-68 `ww_api`, the API crate prelude** · `v0.5` — an API crate depends on `ww_api`, never on the
-  `wire_weaver` runtime: `use ww_api::prelude::*` gives `#[ww_trait]`, `#[ww_api_root]`, `ww_impl!`, `ww_codegen!`,
-  `full_version!`, `compact_version!`, the `shrink_wrap` prelude, `CommonError`, `Error` and `FullVersion`;
-  `ww_api::api_doc` holds the rustdoc markers. `wire_weaver` re-exports `ww_api` and its prelude includes
-  `ww_api::prelude`, so servers and clients keep `use wire_weaver::prelude::*`; the derives find `shrink_wrap` and
-  `ww_error` through `ww_api` or `wire_weaver`, `#[ww_trait]` emits `ww_api` paths. The deprecated `ww_api!` macro is
-  gone. Every API crate of the repo (`ww_stdlib/*`, `ww_hub_api`, `tests/*_api`, `examples/*_api`) is switched;
-  `tests/layers_lint` fails one whose normal dependencies reach the runtime (`layers.toml` `[api] crates`, TEST-36).
+- ✅ **API-28 Credit-based flow control for sinks** — `#[credit] sink!(..)` lets the device grant credit in bytes of
+  items, so its receive buffer holds as many items as fit and the host waits when out of credit. Writes carry their byte
+  position, so a lossy medium resumes with go-back-N, and a compile-time check that the buffer holds the largest item
+  rules out a deadlock. Device state `ww_stream::sink::SinkCredit` (API-34); the dynamic and Python clients and `ww_dfu`
+  `StageBulk::plan` use it; see also CLT-18 backpressure. Docs `docs/nomicon/sink_credit.md`, test `tests/credit_sink`.
+- ✅ **API-42 Credit-sink positions without a session limit** · `v0.5` — Sink positions count in `u64` on both ends and
+  cross the wire modulo 2^28 (at most 4 bytes), so a session can run far past 4 GiB. The buffer is at most `MAX_WINDOW`
+  (64 MiB), checked at compile time; the modulus is fixed on every link. Docs `docs/nomicon/sink_positions.md`.
+- ✅ **API-43 Generic types in APIs** · `v0.5` — Generic structs and enums (DER-14, `Timed<Ampere>`, `Window<4>`,
+  `Tagged<'i, T>`) work in every API position, and the dynamic client, `ww` and Python see concrete types. Hosts
+  validate untrusted introspection data before they instantiate it (`ww_self::generics::prepare`), and the evolution
+  check compares parameters by position and kind. Generics changed the introspection format: hosts and devices must be
+  built with the same `ww_self`. Generic traits (`#[ww_trait] trait T<X>`) are not supported. Docs
+  `docs/advanced/generic_types.md#generic-types-in-an-api`, `docs/evolution/rules.md#generic-types`; tests
+  `tests/generics`, `ww_self` unit tests, `fuzz` target `introspection`.
+- ✅ **API-44 Self-referential types in APIs** · `v0.5` — Types that contain themselves through `RefBox` or a list,
+  directly or through other types, work in every API position (`ww_si::SIExpr` is one, STD-37). Hosts validate the
+  cycles in untrusted introspection data, and values decode up to the reader's depth limit (`MAX_DECODE_DEPTH`, about 90
+  levels on a 2 MiB stack in a debug build); Python objects are depth bounded. Docs `docs/advanced/recursive_types.md`;
+  tests `tests/recursive`, `ww_self`/`wire_weaver_core`/`wire_weaver_client` unit tests, `fuzz` target `introspection`.
+- ✅ **API-45 Type aliases in APIs** · `v0.5` — Plain and generic type aliases (`pub type Volt = Quantity<VoltUnit>;`,
+  `type Reading<T> = Timed<Quantity<T>>`) work in every API position, found in any module or crate and through renames
+  (API-46). The API model has no alias definitions: what an alias names is used directly (ww_si generic D2 a); alias
+  definitions in `ww_self` are an idea for later. Tests `tests/generics`, `wire_weaver_core` unit tests, `ww api tree`;
+  docs `docs/advanced/generic_types.md#type-aliases`.
+- ✅ **API-47 Resend and resume from inside a multi-unit event** · `v0.5` — A host may ask again for an event of several
+  units (a block, a batch, API-41) from a position inside it, with a `Resend` or a resume from a cursor user code
+  confirmed (`AckMode::Explicit`). The device sends the whole event again, and the host gives only the new units. Tests
+  `ww_stream` `tests/sim.rs`, `wire_weaver_client` `stream_e2e_tests`; docs
+  `docs/nomicon/stream_acks.md#positions-inside-an-event`.
+- ✅ **API-46 Codegen names types by their module path** · `v0.5` — A type in a `pub mod` is named by the path other
+  crates use (through `pub use` re-exports and renames) and needs no root re-export; `units::Volt` and a root `Volt` are
+  two definitions. A type no other crate can reach is an error naming it. The path is part of signatures, so it changes
+  introspection data and API hashes. Tests `tests/module_paths`, `tests/generics`, `wire_weaver_core` unit tests; docs
+  `docs/advanced/types_from_crates.md#types-in-modules`.
+- ✅ **API-31 Stream functions** — `#[stream(T, counted)] fn name(args) -> Result<A, E>` and `#[counted]` / `#[reliable]
+  stream!(name: T)`: every stream is opened by a call with typed arguments and result, which the device's handler
+  accepts or refuses. Counted and reliable streams resume by cursor and report a `StreamStatus`; reliable ones resend on
+  the host's `Resend`. `ww api scaffold`, introspection, the compatibility check and API diff know them. Includes
+  API-15. Not yet: reliable streams in resource arrays (`poll_streams` refuses them), the open arguments in
+  `StreamStatus`, stream functions in the dynamic client and Python (CLT-23), streams that detach by themselves when the
+  link goes down (a resume re-attaches). Docs `docs/advanced/lossless.md`, test `tests/streams_reliable`.
+- ✅ **API-16 Optional items** — `#[optional]` / `#[optional(group)]` marks methods, properties and streams a server may
+  leave out with `ww_codegen!(.., omit = [..])` or `omit_if(<cfg>) = [..]`, saving about 100 bytes of flash per item on
+  Cortex-M. The device's model lists them, so clients and Python fail locally with `NotImplementedByDevice`. Whole
+  traits: API-54. Not yet: the GUI (`wire_weaver_tool`). Docs `docs/api/optional_items.md`, test `tests/traits`.
+- ✅ **API-54 Optional traits** — `#[optional]` on a `ww_impl!` (a single trait or an array) lets a server leave a whole
+  trait out with `omit` / `omit_if`, as for API-16, and clients fail every call below it locally. `ww api scaffold` and
+  `ww api tree` show it; `ww api check` classifies `#[optional]` changes. Not yet: `+observe` properties of a trait left
+  out with `omit_if` aren't observed in either build. Docs `docs/api/optional_items.md#optional-traits`,
+  `docs/evolution/rules_api.md#optional-items`; tests `tests/traits`, `tests/streams_batched`.
+- ✅ **API-32 Per-method error lists** — `#[errors(CommonError(InUse), Nack, ..)]` lists the errors a method, stream open
+  or property can return, checked against the error enum at compile time. The list is in the API model, rustdoc, `ww api
+  tree` and Python `help()`, and clients warn when a device returns a variant outside it. Not yet: the generated
+  client's property reads (only the dynamic client checks them), the GUI (`wire_weaver_tool`). Docs
+  `docs/api/methods.md#error-lists`; tests `tests/methods`, `tests/properties`, `tests/streams_reliable`.
+- ✅ **API-58 Effects of API items** · `v0.5.x` — `#[effect(read | edit | persist | destructive | permanent | outbound |
+  actuate | reset | job)]` says what using a method, writable property or sink does, and every effectful item needs one.
+  Introspection carries it (`ww_self::Effects`, model format 0.5.0), so the hub lets `read` calls through another
+  program's claim (SRV-37), `ww info --effects` lists effectful items, and MCP tool annotations follow from it. Absorbs
+  API-56 (`actuate`). Every API here and in ww_stdlib is annotated. Docs `docs/api/metadata.md`; tests
+  `wire_weaver_core` (`effects_*`), `tests/hub` (`claimed_bus_refuses_others_calls_and_writes`), `wire_weaver_cli`
+  (`effects_list_what_changes_something`).
+- ✅ **API-71 Track attribute on streams** · `v0.5.x` — `#[track(points | spans | series, dims(..), flags)]` on a stream
+  says how a recorder lays it out on a tape; introspection carries it (`ww_self::Track`, model format 0.6.0). `ww api
+  check` breaks on another layout or flags word or a dropped dimension, and accepts an added one. `ww_tap`'s `LinkTap`
+  streams are points; `ww_tape_bundle` and `ww_tap_decoder` (vhrdtech/ww_tools) read the layout. Docs
+  `docs/api/tracks.md`; tests `tests/track`, `wire_weaver_core` (`transform::track`), `wire_weaver_evolution`
+  (`track_changes`), `ww_snapshots` (`an_older_format_with_metas_reads_by_its_body`).
+- 📋 **API-12 Max path depth computed by server codegen** · `v0.5` — `MAX_DEPTH` is hardcoded to 16 in
+  `wire_weaver_core/src/codegen/api_server.rs`. Done: codegen derives it from the API.
+- 📋 **API-13 Error system without `unwrap`s in codegen** · `v0.5` — Codegen panics on bad input. Done: it reports errors
+  with spans.
+- 📋 **API-57 Device-level metadata** — Typed attributes on the API root or in a stdlib trait for what a device is:
+  product, board revision, connectors with the resources behind each (so a label like "J4" points at pins and buses),
+  supported clock sync (`ww_timebase` host sync and its sources). They go into introspection next to SRV-34's per-item
+  `Meta`, shown by `ww info`, the hub's registry and GUIs. Design first: which part is fixed in the API (connectors,
+  sync support) and which is per unit at run time (`ww_board_info`, serial, revision).
+- 💡 **API-33 Narrow error types per method** — Generated per-method error enums with the crate enum's discriminants, as
+  server handler return types only (`narrow_errors = true`), for a compile-time contract on the device. Not recommended
+  for clients: friction in every driver crate.
+- ✅ **API-35 Stream functions with a borrowed error type** · `v0.5` — A stream function whose error type has a lifetime,
+  such as every IO family error holding `CommonError<'i>`, compiles on the server with the handler `ww api scaffold`
+  prints. An `Ok` value that borrows from the server still can't. Test `tests/streams_borrowed_error`.
+- ✅ **API-36 Const items served from a value** · `v0.5` — A `const NAME: T;` of a `#[ww_trait]` is served from a Rust
+  const or, with `const_model = "NAME=fn"`, from a value fixed at boot (OTP, chip id, build id), with no `get_<name>`
+  handler. Clients read it once per connection and cache it; `ww introspect` shows the values. The `ww_firmware_info`,
+  `ww_board_info`, `ww_uid` and `ww_user_info` servers use it. Docs `docs/api/constants.md`, test `tests/consts`.
+- ✅ **API-38 Observe requests** · `v0.5.x` — A client asks a trait level to send updates of its `+observe` properties on
+  change, periodically or both, within a byte budget, and the device answers with what it granted. Updates of one level
+  arrive together in one event (SW-55). Protocol `ww_client_server::observe` (`docs/nomicon/wire_stream_events.md`),
+  device side SRV-18, host side CLT-28. Docs `docs/advanced/observe_levels.md`, test `tests/observe`.
+- ✅ **API-63 Observing levels under resource arrays** · `v0.5.x` — A trait level under resource arrays
+  (`browsers[i].state`) is observed per element: a client observing `browsers(2)` gets element 2's updates only. The
+  device keeps a fixed pool of element tables per level (`observe_elements = K`, default 4) and ends observers when an
+  element goes away; there is no wire change. Not yet: SRV-59 (marks from other tasks), API-64 (samples). Docs
+  `docs/advanced/observe_arrays.md`; tests `tests/observe_arrays`, `ww_stream/src/observe/tests.rs`.
+- ✅ **API-68 `ww_api`, the API crate prelude** · `v0.5` — An API crate depends on `ww_api` and writes `use
+  ww_api::prelude::*`, never on the `wire_weaver` runtime; servers and clients keep `use wire_weaver::prelude::*`, which
+  includes it. `tests/layers_lint` fails an API crate whose normal dependencies reach the runtime (TEST-36). Docs
   `docs/api/folder_structure.md`, `docs/evolution/crate_layers.md`.
-- ✅ **API-70 Running totals over a plain sink** · `v0.5` — `ww_api::Totals<T>` (`final_structure`: a `u16`
-  `TotalsSession`, then `T`) carries the sum of every change of a sender's session, so a lost write loses nothing on
-  a lossy link and nothing waits: a pointer, a scroll wheel, a jog dial over UDP. `Accumulate` (wrapping add and
-  difference) for the integers, `Fixed` over an integer without bounds, arrays, and user structs field by field.
-  `ww_stream::totals` (`no_std`, no allocation): `TotalsTx` adds up and gives the next write, a session's first only
-  sets where the totals start, `repeat` for a lost last write; `TotalsRx` gives the change since the last write
-  applied, a new session starts anew (a restarted host, a second program through `ww_hub`). Stats on both ends:
-  changes merged into one write, unsent, repeats, writes, sessions. `wire_weaver_client::TotalsSender` adds from any
-  thread and sends the latest totals over a `Sink`, a session per connect, repeats after 50 ms of quiet. No sequence
-  number: the links drop duplicates and late writes; the one gap is TR-33. Codegen names a type of `ww_api` itself
-  through `wire_weaver::ww_api`. Conformance case `api.totals.item`. `docs/api/totals.md`, `tests/totals` (simulated
-  UDP dropping and reordering datagrams, WebSocket, a second sender).
-- ✅ **API-72 Keyed arrays with a key that borrows** · `v0.5` — `keyed!(detector by DetectorName<'i>)` with
-  `pub struct DetectorName<'i>(pub &'i str)`: the doc trait declares the key's lifetime; a `no_alloc` server takes
-  and gives `DetectorName<'_>`, a server with an allocator, the client's key cache, the local trait and `serve_trait`
-  the owned `DetectorNameOwned`. A key type with a lifetime and no `owned` in its `derive_shrink_wrap` is refused
-  with that hint. Both forms write the same bytes, the input of a tape's `Segment::Key`. `tests/keyed` (both
-  servers, the client, the local trait, a `serve_trait` server forwarding to a client, the scaffold, pinned key
-  bytes), [docs](docs/api/keyed_arrays.md#keys-that-borrow).
-- ✅ **API-73 The model of an API root in a program** · `v0.5.x` — `ww_codegen!(crate :: Settings, bundle =
-  "no_docs" | "with_docs")` emits `pub const SETTINGS_BUNDLE: [u8; N]`, the root's `ApiBundleOwned` in shrink_wrap
-  bytes with every dependency type inline, so a program decodes it with no source or snapshot at hand (`ww_json`'s
-  TOML codec over settings files in an installed binary). No server or client needed; works in the API crate itself,
-  which stays free of the runtime. `wire_weaver_core::codegen::bundle`, `ww_json` test
-  `compiled_bundle_reads_levels_as_the_loaded_one`, [docs](docs/api/json.md#the-model-in-a-program).
-- 📋 **API-69 Streams ending with a common error** — a stream that stops because the device refused to go on
-  (`Busy`, `NoPower`, `Fault`) ends today with the stream's `Close` sideband or an error of the API's own item type;
-  the common error (STD-16) has no place in a running stream's items yet. Filed with SRV-63, not built: a `Common`
-  end of a stream in `ww_client_server::stream`, the client's stream handle ending with `Error::common()`.
-- 📋 **API-64 Every sample of an element of a resource array** — `+batched` properties of a level under resource
-  arrays are observed in the other modes; `Samples` is refused with `ModeNotSupported`, as a level's batcher, outbox
-  and sampler are one per level, not per element (API-63). Needs a sampler that takes the element's chain and a
+- ✅ **API-70 Running totals over a plain sink** · `v0.5` — `ww_api::Totals<T>` sends the running sum of a sender's
+  changes, so a lost write on a lossy link loses nothing and nothing waits: a pointer, a scroll wheel, a jog dial over
+  UDP. `ww_stream::totals` (`no_std`) and `wire_weaver_client::TotalsSender` do the adding; the one gap is TR-33.
+  Conformance case `api.totals.item`. Docs `docs/advanced/totals.md`, test `tests/totals`.
+- ✅ **API-72 Keyed arrays with a key that borrows** · `v0.5` — `keyed!(detector by DetectorName<'i>)` takes a borrowed
+  key on a `no_alloc` server and its owned form elsewhere; both write the same bytes, the input of a tape's
+  `Segment::Key`. Test `tests/keyed`; [docs](docs/api/keyed_arrays.md#keys-that-borrow).
+- ✅ **API-73 The model of an API root in a program** · `v0.5.x` — `ww_codegen!(crate :: Settings, bundle = "no_docs" |
+  "with_docs")` embeds the root's API model as a const, so a program decodes values with no source or snapshot at hand,
+  such as `ww_json`'s TOML codec over settings files. It needs no server or client and works in the API crate itself.
+  Code `wire_weaver_core::codegen::bundle`; `ww_json` test `compiled_bundle_reads_levels_as_the_loaded_one`;
+  [docs](docs/api/json.md#the-model-in-a-program).
+- 📋 **API-69 Streams ending with a common error** — A stream the device stops (`Busy`, `NoPower`, `Fault`) ends with its
+  `Close` sideband or an error of the API's own item type; the common error (STD-16) has no place in a running stream.
+  Done: a `Common` end of a stream in `ww_client_server::stream`, and the client's stream handle ending with
+  `Error::common()`. Filed with SRV-63.
+- 📋 **API-64 Every sample of an element of a resource array** — `+batched` properties of a level under resource arrays
+  can be observed in the other modes, but `Samples` is refused with `ModeNotSupported`: a level's batcher, outbox and
+  sampler exist once per level, not per element (API-63). Done needs a sampler that takes the element's chain, and a
   batcher per element table.
-- 📋 **API-62 `Transfer<Q, C>` as a codec in an API** — exact_units' generic curve-over-quantizer codec (LVL-9,
-  STD-111) isn't collected by the walker: its `Codec::DEF` sets `curve: Some(C::DEF)` over `..Q::DEF` by
-  struct-update syntax, reading `Q`'s and `C`'s own associated consts, not a literal the walker can resolve without
-  generics. `Pq`, `Hlg` and `Bt709` (exact_units' transfer curves) are only reachable through `Transfer`, so none
-  of them has a walkable `CodecDef` yet either. Using `Coded<Transfer<Narrow10, Pq>, ..>` in an API fails with "not
-  a codec" instead of walking. Needs generic-marker resolution like `Per<A, B>`/`Pow10<E>`'s `BUILT_IN` table and
-  `generics::prepare` (API-43), not the attribute-literal mechanism STD-111 extended.
-- ✅ **API-65 Parameter defaults through an associated type** · `v0.5` — a generic type whose parameter default names another parameter's associated type, `Niched<V, N, T = <V as RawValue>::Raw>` (exact_units), `Coded<C, V = <C as Codec>::Linear, T = <C as Codec>::Raw>`, can be used with that parameter left out. The walker converts a default with the arguments before it in scope and resolves `<X as Trait>::Assoc` and the shorthand `V::Assoc` (`Clipped`'s `type Raw = V::Raw`, the trait taken from `V`'s bounds) by finding the `impl Trait for X` in the trait's crate or `X`'s, in any module (an index of a crate's trait impls, built when a projection first asks), matching the impl's self type against `X` to bind its parameters. A projection of a parameter of the generic definition being converted, or one no impl answers, is an error naming it. Tests in `wire_weaver_core` (`transform/projection.rs`) and `tests/generics` (`default_through_an_associated_type`, the dynamic client). `docs/advanced/generic_types.md#generic-types-in-an-api`.
-- 💡 **API-37 Const values in the introspection blob** — a codegen option putting the values of `const` items into
-  the device's introspection data, so `ww info` gets them with the link setup and no extra reads. Costs flash per
-  device, so not a default.
-- ✅ **API-41 Batched streams and properties on `Series`** — a stream or property opts into batching
-- ✅ **API-61 A time point per batched stream** · `v0.5` — `#[stream(T, batched(time = Tm))]` and `#[batched(time = Tm)]` next to `stream!`: a timed batched stream's item is `Timed<T, Tm>` (`DeviceMicros<u32>` without it), `Tm` any `ww_si::TimePoint` the API crate can name; it is the second argument of the `Timed` instance in the model's `batch_item_ty` (`ww_self::StreamFnRef::batch_time_ty`), defaults filled in. Generated `<name>_push(to, value, t: Tm)` and `<name>_push_many(to, t0: Tm, dt: TimeStep<Tm>, values) -> (Seal, usize)`. Tests in `wire_weaver_core` (`transform/util.rs`) and `tests/streams_batched` (`slow_stream_in_millis`, typed and dynamic). [Docs](docs/api/batching.md).
-  (`+batched`/`batched`, no size in the API: the device owns the batch size through its own config, default 32,
-  the host picks latency) and sends `Series<Timed<T>>` (SW-60) batches instead of one item per event (device-side
-  `Batcher`, reliable streams storing encoded batches so a resend costs no re-encoding); the same mechanism under
-  API-39's batched property samples and a batched observe slot. Designed, with motor-demo numbers backing it
-  (integer storage over floats, default batch 32, autoranging cost cheap); the batch store and size bounds are in
-  (SW-62). In: the device side, `ww_stream::batch` (`Batcher` with two stores handed between a producer, also an
-  interrupt, and the event loop through one atomic word, sealing on size, age and budget, encoding in the event
-  loop; `Outbox` for observe; `Batched` reliable and counted streams), and batched streams end to end: `batched` /
-  `batched(untimed)` in `#[stream(..)]` and `#[batched]` on `stream!` for plain, counted and reliable streams,
-  `StreamOpen { max_age_us }`, generated `<name>_push` (O(1), interrupt-safe) and `poll_streams` encoding sealed
-  batches, typed clients giving items one by one with their own time or whole batches (`recv_batch`),
-  `tests/streams_batched`; the dynamic client giving the same (`DynPositionedStream`/`DynStream`, no generated
-  code, `ApiItemKind::StreamFn::batch_item_ty`), `ww stream <path> [--batches]` and Python's
-  `recv_batch()` (numpy columns, `ww_self::SeriesColumn::from_items`) (piece 6, no-arg streams only); batched observe is
-  API-39. Docs: `docs/api/batching.md` (how-to, sealing, budgets, the motor demo's numbers). Motor demo
-  (`motor_sim` repo): every `Foc` property and `Control`'s 13 measured values are `+observe+batched`.
-- 🧪 **API-55 Compressed counted streams** · `v0.5` — a counted stream's events carry their serialized item as
-  one LZ4 block that copies from the items before it (history kept across events, SRV-27 `ww_lz4`), so a byte
-  stream of text (a UART at 6 Mbaud of shell or TUI output, 3-5x) fits a slower link. The device declares the codec
-  at open, `StreamOpened { codec }` (`StreamCodec::Lz4 { history }`), and the host decodes it; `StreamOpen { raw }`
-  asks for the events as they are, and a host that reads a codec of a newer version (`StreamCodec::Unknown`) opens
-  the stream again with `raw` (EVO-73); an item that doesn't shrink goes as a block of literals.
-  `HeadExt::codec_restart` marks where the history starts over: at open and resume, after an event the device
-  couldn't send, and every 32 KiB, so a link loss heals; the host drops what it can't decode until then and reports
-  it as a link gap (`StreamStats::lost_codec`, `codec_bytes_in` / `_out`). The API doesn't change: the device opts
-  in per stream with its state, `ww_stream::codec::Compressed` (feature `lz4`) instead of `Counted`, through
-  `ww_stream::codec::CountedState`; `ClientConfig::stream_compression(false)` sets `raw`. Typed and
-  dynamic clients and Python decode alike (`docs/advanced/stream_compression.md`, example `examples/console`; tests `ww_stream` `tests::codec`,
-  `wire_weaver_client` `compressed_stream_decodes_and_heals` and `unknown_codec_reopens_raw`, `tests/io_uart`
-  `rx_compressed`). To check on
-  hardware: Portwright's UART rx at 6 Mbaud (portwright FW-42). Not yet: a restart the host asks for, batched and
-  reliable streams, sinks (host -> device).
+- 📋 **API-62 `Transfer<Q, C>` as a codec in an API** — `Coded<Transfer<Narrow10, Pq>, ..>` in an API fails with "not a
+  codec": the walker can't collect exact_units' generic curve-over-quantizer codec (LVL-9, STD-111). Its `Codec::DEF`
+  builds `curve: Some(C::DEF)` over `..Q::DEF` from `Q`'s and `C`'s associated consts, not a literal the walker resolves
+  without generics. The transfer curves `Pq`, `Hlg` and `Bt709` are only reachable through `Transfer`, so none has a
+  walkable `CodecDef` either. Done needs generic-marker resolution like the `BUILT_IN` table of `Per<A, B>`/`Pow10<E>`
+  and `generics::prepare` (API-43), not the attribute-literal mechanism STD-111 extended.
+- ✅ **API-65 Parameter defaults through an associated type** · `v0.5` — A generic type whose parameter default names
+  another parameter's associated type, such as `Niched<V, N, T = <V as RawValue>::Raw>` (exact_units), can be used with
+  that parameter left out. A projection no impl answers is an error naming it. Tests `wire_weaver_core`
+  (`transform/projection.rs`), `tests/generics` (`default_through_an_associated_type`); docs
+  `docs/advanced/generic_types.md#generic-types-in-an-api`.
+- 💡 **API-37 Const values in the introspection blob** — A codegen option to put `const` values into the device's
+  introspection data, so `ww info` gets them with the link setup and no extra reads. It costs flash per device, so not a
+  default.
+- ✅ **API-41 Batched streams and properties on `Series`** — A stream or property marked `+batched`/`batched` sends
+  `Series<Timed<T>>` (SW-60) batches instead of one item per event; the device owns the batch size (default 32) and the
+  host picks the latency. Pushing an item is O(1) and interrupt-safe, and a resend of a reliable batched stream costs no
+  re-encoding. Typed and dynamic clients, `ww stream <path> [--batches]` and Python's `recv_batch()` (numpy columns)
+  give items one by one or whole batches; Python and `ww` only for streams without arguments. The same mechanism serves
+  API-39's batched observe; batch store and size bounds are SW-62. In the motor demo (`motor_sim`), every `Foc` property
+  and `Control`'s 13 measured values are `+observe+batched`. Docs `docs/advanced/batched_streams.md`, test
+  `tests/streams_batched`.
+- ✅ **API-61 A time point per batched stream** · `v0.5` — `#[stream(T, batched(time = Tm))]` or `#[batched(time = Tm)]`
+  stamps a batched stream's items with any `ww_si::TimePoint` the API crate can name, instead of `DeviceMicros<u32>`.
+  Tests `wire_weaver_core` (`transform/util.rs`), `tests/streams_batched` (`slow_stream_in_millis`);
+  [docs](docs/advanced/batched_streams.md).
+- 🧪 **API-55 Compressed counted streams** · `v0.5` — A counted stream's events carry their item as LZ4 that copies from
+  the items before it (SRV-27 `ww_lz4`), so a text stream such as a 6 Mbaud UART of shell or TUI output shrinks 3-5x and
+  fits a slower link. The device opts in per stream with `ww_stream::codec::Compressed` (feature `lz4`); the API is
+  unchanged, a host that doesn't know the codec reopens the stream raw (EVO-73), and the history restarts often enough
+  that a link loss heals. Typed and dynamic clients and Python decode alike; `ClientConfig::stream_compression(false)`
+  turns it off. Docs `docs/advanced/stream_compression.md`; example `examples/console`; tests `ww_stream`
+  `tests::codec`, `wire_weaver_client` `compressed_stream_decodes_and_heals` and `unknown_codec_reopens_raw`,
+  `tests/io_uart` `rx_compressed`. To check on hardware: Portwright's UART rx at 6 Mbaud (portwright FW-42). Not yet: a
+  restart the host asks for, batched and reliable streams, sinks (host -> device).
 
 ## Server / device side (`SRV`)
 

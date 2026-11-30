@@ -96,7 +96,7 @@ pub(crate) fn find(
     let missing = || {
         format!(
             "no snapshot of {} {}{} in {}: save one with `ww api save {}` and commit {SNAPSHOTS_DIR}/ \
-             (docs/evolution/snapshots.md#embedding-a-crates-own-snapshot)",
+             (docs/evolution/snapshots.md#embedding-a-crate-s-own-snapshot)",
             version.crate_id,
             file::triplet(&version.version),
             root.map_or(String::new(), |root| format!(", API root `{root}`,")),

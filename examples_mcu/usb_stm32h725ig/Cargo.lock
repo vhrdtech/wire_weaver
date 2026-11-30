@@ -2089,6 +2089,7 @@ dependencies = [
  "syn 3.0.3",
  "wire_weaver_core 0.6.0",
  "ww_global",
+ "ww_snapshots 0.6.0",
 ]
 
 [[package]]

@@ -644,6 +644,7 @@ dependencies = [
  "syn",
  "wire_weaver_core",
  "ww_global",
+ "ww_snapshots",
 ]
 
 [[package]]

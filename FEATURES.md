@@ -2374,6 +2374,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
     - Nomicon 3.21, Series: the bits and the cycles (`docs/nomicon/series_bits_and_cycles.md`): the encoder speedup,
       shared clock, observe cells and SW-68 bit writer material from `articles/series.md` not already covered by
       `wire_format_encodings.md` or shrink_wrap's `series_cost.md`.
+    - Reference R.1 to R.8: the derive reference, a command page per group with help text written by golden tests
+      (`wire_weaver_cli`, ww_stdlib's `ww_std_cli`), the conformance matrix, the standard library's crate pages with
+      reference pages for `ww_counters`, `ww_dfu` and `ww_recorder`, the examples pages generated from
+      `docs/examples/catalogue.toml` and checked by `tests/book_examples`, the glossary, `for_writers.md` with the
+      writing style, and `feature_trackers.md`.
+    - Articles: `articles/series.md` is an essay that links the chapters; its measurements with no other page are in
+      `nomicon/series_bits_and_cycles.md`.
 
 ## Testing, CI and performance (`TEST`)
 

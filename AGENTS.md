@@ -329,6 +329,8 @@ is 9 bits in 2 bytes): for byte counts, run a real `to_ww_bytes()`.
   sees when running an example comes from a test calling `book_outputs::check` (name it `book_output_*`) into
   `docs/generated/`; `just book-outputs` writes them again.
   Firmware budgets (`docs/generated/measured/`) come from `just book-budgets`, run on committed sources.
+- A directory added to or removed from `examples/` or `examples_mcu/` changes its entry in
+  `docs/examples/catalogue.toml` (`tests/book_examples` checks it and writes the examples pages).
 - Figures (`docs/reference/for_writers.md` "Figures"): inlined SVGs in `<figure class="vz-figure" markdown="0">`
   with a caption, classes of the kit's `vz-figures.css` only; hand-drawn ones in `docs/figures/`, generated ones
   drawn with `book_outputs::svg::Svg`. `[figure_waivers]` in `book_checks.toml` only shrinks.

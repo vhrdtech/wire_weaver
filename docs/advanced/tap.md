@@ -31,13 +31,13 @@ One read of `gain` from the simulated thermometer records this:
 ```
 
 The host reaches the thermometer here over an in-process WebSocket, which has no [[framer]]. There are therefore no
-[[frame|frames]]: each link message is one WebSocket message. Over USB or UDP, a `frame` record comes with every packet
+[[frames|frame]]: each link message is one WebSocket message. Over USB or UDP, a `frame` record comes with every packet
 or [[datagram]].
 [Link sessions](link_sessions.md) explains the messages of link setup.
 
 ## What the tap costs
 
-The tap only copies bytes. Linking [[frame|frames]] to messages, statistics and decoding happen in whoever reads the
+The tap only copies bytes. Linking [[frames|frame]] to messages, statistics and decoding happen in whoever reads the
 records.
 
 - **Host.** A [[client]] without a tap copies nothing. The client drops a tap that panics, and its link goes on;
@@ -50,7 +50,7 @@ around them otherwise.
 
 ## Records
 
-The records are WireWeaver types, the [[stream|streams]] of the trait `ww_tap::LinkTap`:
+The records are WireWeaver types, the [[streams|stream]] of the trait `ww_tap::LinkTap`:
 
 | Stream | Holds |
 |---|---|
@@ -79,7 +79,7 @@ The decoder of ww_tools takes the records of a live link or the blocks of a capt
   knows the frames it came in, and a lost frame shows as the message it broke.
 - **A cross-check.** The decoder compares each message it reassembles with the message the [[transport]] recorded;
   a difference is a framer bug.
-- **The API.** The decoder reads data messages as [[request|requests]] and replies of the device's API, and pairs
+- **The API.** The decoder reads data messages as [[requests|request]] and replies of the device's API, and pairs
   each reply with its request.
 - **Statistics.** Per link and direction: frames, their fill, messages per frame, split messages, missing frames,
   latency, and per [[method]] its calls and reply times.

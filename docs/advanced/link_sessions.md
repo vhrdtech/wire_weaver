@@ -42,7 +42,7 @@ and its `LinkSetup`. The device echoes it in its hello, its `DeviceInfo` and its
 - The host drops everything before the device's hello with its token, and a `DeviceInfo` or `LinkReady` with
   another one.
 - The device takes `LinkSetup` only with the token of the last hello, and only when the
-  [[generation|generations]] matched.
+  [[generations|generation]] matched.
 - On a hello, the device starts a new session in its transmit [[framer]]. It drops a half-sent message, and the
   answer starts in a fresh [[frame]].
 
@@ -51,7 +51,7 @@ and cuts off other programs that use it.
 
 ## The hello
 
-Everything after the hello can change between versions, since [[ShrinkWrap|shrink_wrap]] writes it and the
+Everything after the hello can change between versions, since [[shrink_wrap|ShrinkWrap]] writes it and the
 [[framer]] packs it. A break in one of those layers would make the version exchange itself unreadable. The hello is therefore
 plain bytes at fixed positions that never change, read before anything else.
 
@@ -113,7 +113,7 @@ With a task that always reads, the device always gets its answer out, so the hos
 writes always finish. A slow device only makes the sending task wait, and with it the program's calls.
 
 Both halves do no IO themselves: they take messages and the time, and return what to send. The same protocol code
-therefore runs over USB, UDP and the simulated [[transport|transports]] of the tests.
+therefore runs over USB, UDP and the simulated [[transports|transport]] of the tests.
 
 ## How the device runs a session
 
@@ -126,7 +126,7 @@ thermometer of the Basic chapters serves its API this way:
 ```
 
 `wait_until` only waits: for a message, for the server's next deadline, or for the time given. It can be cancelled
-without losing a message. `handle` then runs to completion: link setup, your [[handler|handlers]], the replies. A hello while the
+without losing a message. `handle` then runs to completion: link setup, your [[handlers|handler]], the replies. A hello while the
 link is up means the host program started again without disconnecting: the old session ends and a new one starts.
 
 A firmware without an async runtime uses `ww_device::blocking::Server` instead. Received packets go in with
@@ -134,5 +134,5 @@ A firmware without an async runtime uses `ww_device::blocking::Server` instead. 
 
 ## Where to go next
 
-- [The framer](framer.md) explains the [[frame|frames]] the link messages travel in.
+- [The framer](framer.md) explains the [[frames|frame]] the link messages travel in.
 - [Following a reboot](follow_reboot.md) keeps a host connected while the device starts again.

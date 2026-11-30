@@ -21,7 +21,7 @@ Generated [[server]] and [[client]] code does no IO of its own. The same API run
 | [UDP](udp.md)               | devices on a network, telemetry where a lost event beats a stall                    | `udp`        | `ww_device`, `udp` feature            |
 | in-process                  | tests and simulators: the device runs in the same process                           | `in_process` | `ww_device::Server` on channels       |
 
-CAN bus, I2C and UART as [[transport|transports]] are planned (the `can`, `i2c` and `uart` features of `wire_weaver_client` are
+CAN bus, I2C and UART as [[transports|transport]] are planned (the `can`, `i2c` and `uart` features of `wire_weaver_client` are
 placeholders without code yet).
 
 ## Connecting
@@ -38,7 +38,7 @@ let blinky = Blinky::config(|c| c.in_process_path("sim/blinky".into())).connect(
 ```
 
 `connect_blocking()` does the same without an async runtime of your own. After connecting, every [[transport]] behaves
-the same: link setup with a version check, [[introspection]], pings and timeouts, [[stream|streams]].
+the same: link setup with a version check, [[introspection]], pings and timeouts, [[streams|stream]].
 
 ## Where a connect's time goes
 
@@ -62,10 +62,10 @@ each process is a cold connect, and later rounds are warm.
 
 ## How the layers fit
 
-The [framer](../advanced/framer.md) packs messages from the generated code into [[frame|frames]]. Many small
+The [framer](../advanced/framer.md) packs messages from the generated code into [[frames|frame]]. Many small
 messages share one USB packet or UDP [[datagram]], and the [[framer]] splits a big one across several.
 
 The [link layer](../advanced/link_layer.md) on top of the framer sets up the session (versions, buffer sizes). It
 keeps the session alive with pings and ends it with a reason. It also runs the device's event loop. WebSocket and in-process
-[[connection|connections]] carry whole messages and skip the framer. The simulated USB device of
+[[connections|connection]] carry whole messages and skip the framer. The simulated USB device of
 `in_process::usb_device` keeps the framer, to test exactly what goes over USB.

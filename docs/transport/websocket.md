@@ -22,8 +22,8 @@ let blinky = Blinky::config(|c| c.websocket_url("ws://192.168.1.10:8080/ww"))
 ```
 
 Everything above the [[medium]] is the same as with [USB](usb.md) or [RTT](rtt.md): [link setup](../advanced/link_layer.md),
-the version check, [[introspection]], pings, timeouts and [[stream|streams]]. The [[client]] takes a URL and doesn't
-browse for announced [[server|servers]] ([Announcing on the LAN](#announcing-on-the-lan)) yet. Device filters, such as
+the version check, [[introspection]], pings, timeouts and [[streams|stream]]. The [[client]] takes a URL and doesn't
+browse for announced [[servers|server]] ([Announcing on the LAN](#announcing-on-the-lan)) yet. Device filters, such as
 the serial number, therefore don't apply before connecting. The client supports only plain `ws://`, no `wss://`.
 
 `websocket_urls([..])` gives several URLs, which the client opens at once; the first to answer wins (CLT-80).
@@ -47,7 +47,7 @@ let mut server = ws_server(link_config, conn, EmbassyClock, WS_BUFFERS.init(WsBu
 server.run(&mut state).await;
 ```
 
-- No allocation and no extra copies: the device receives and unmasks [[frame|frames]] in place. It collects replies
+- No allocation and no extra copies: the device receives and unmasks [[frames|frame]] in place. It collects replies
   in the transmit buffer until the event loop flushes. `WsBuffers<MAX_MESSAGE_LEN>` holds all of it. The
   client's HTTP upgrade [[request]] must fit into the receive buffer too (a few hundred bytes).
 - `wait_message()` and `wait_connected()` are cancel-safe: `WsRx` keeps the handshake and partly received frames. A
@@ -83,7 +83,7 @@ side. It serves the blinky API at `ws://192.168.7.1:8080/ww`. Run it with `just 
 
 ## Announcing on the LAN
 
-A WebSocket [[server]] on a LAN can announce itself over DNS-SD (multicast DNS). [[client|Clients]] and people then
+A WebSocket [[server]] on a LAN can announce itself over DNS-SD (multicast DNS). [[Clients|client]] and people then
 find it without a typed address: `avahi-browse -r _wireweaver._tcp` on Linux, `dns-sd -B _wireweaver._tcp` on macOS.
 The `ww_dns_sd` crate announces any server, on any async runtime or none. Its calls block for a moment (a message to
 the responder's thread or a D-Bus round trip) and return.
@@ -163,7 +163,7 @@ in 255 bytes, and a record has at most 16 addresses.
 ## Finding servers on the LAN
 
 `ww_dns_sd::Discovery` (feature `mdns`) browses the LAN for `_wireweaver._tcp` (CLT-82). It keeps the list of
-[[server|servers]] current as they come, change address and go. It runs on a thread of its own, without an async
+[[servers|server]] current as they come, change address and go. It runs on a thread of its own, without an async
 runtime.
 Each `FoundServer` has its instance name, port, path, TXT `api`, `wire` and `id`, and its addresses, IPv4 first.
 
@@ -214,7 +214,7 @@ handshake and one binary message per link message. The device serves the returne
 `WsRx`, as it would a TCP listener.
 
 Nothing waits in a kernel, so a test on tokio's paused clock (`start_paused`) drives both ends exactly. The order of
-the host's and the device's [[frame|frames]] is the same on every run. ww_stdlib's `tests/dfu_scenarios` pins its
+the host's and the device's [[frames|frame]] is the same on every run. ww_stdlib's `tests/dfu_scenarios` pins its
 WebSocket transcripts this way (`1L-UPD-BULK`, `2R-APP-STEP`). It keeps one run over a real TCP socket, which checks
 that the update gets through. The same holds for UDP, see [Simulated UDP in tests](udp.md#simulated-udp-in-tests).
 

@@ -4,9 +4,9 @@ level: advanced
 
 # The link layer
 
-Every [[transport]] of WireWeaver carries the same messages: [[request|requests]] and replies of your API, and a
+Every [[transport]] of WireWeaver carries the same messages: [[requests|request]] and replies of your API, and a
 few messages that keep the [[connection]] itself going. The [[link layer]], the crate `ww_link`, defines those
-messages and how they go into [[frame|frames]]. This chapter shows them by hand, with no device, on one PC. Read it
+messages and how they go into [[frames|frame]]. This chapter shows them by hand, with no device, on one PC. Read it
 to write a transport of your own, or to read the bytes of a link that a tap recorded.
 
 The chapter uses the example `link_tour`, in [`examples/link_tour/src/lib.rs`]. Run it to see everything this chapter
@@ -92,7 +92,7 @@ goes on. A kind that is not known gives [`ww_link::Error::UnknownKind`], and a p
 ## Framing per medium
 
 Each [[medium]] has one framing: the [[framer]]'s [[message head]], checksum, tail and [[frame prefix]] for it. The
-framing adds a checksum where the medium doesn't check [[frame|frames]] itself. It adds a frame prefix where frames can
+framing adds a checksum where the medium doesn't check [[frames|frame]] itself. It adds a frame prefix where frames can
 be lost or come twice.
 
 | Medium | Framing | Checksum | Frame prefix |
@@ -121,11 +121,11 @@ A device that is busy for a few seconds, erasing flash for example, therefore ke
 
 `ww_link` is `no_std` without an allocator. Its `std` feature adds [[owned]] forms of [`ww_link::DeviceInfo`] and
 [`ww_link::LinkSetup`], which the host's [[client]] uses. `defmt` formats its types for firmware logs. The
-[[framer]]'s [[message head|message heads]] can describe messages of up to 16 MiB. The largest message of a link is what both sides
+[[framer]]'s [[message heads|message head]] can describe messages of up to 16 MiB. The largest message of a link is what both sides
 say in link setup.
 
 ## Where to go next
 
 - [Link sessions](link_sessions.md) opens a link: the hello, the versions it checks, and how the host and the device
   run the link.
-- [The framer](framer.md) explains the [[message head|message heads]], checksums and [[frame prefix]] of the [[frame|frames]] above.
+- [The framer](framer.md) explains the [[message heads|message head]], checksums and [[frame prefix]] of the [[frames|frame]] above.

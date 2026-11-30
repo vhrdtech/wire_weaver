@@ -52,7 +52,7 @@ such as a UART or a radio link, needs a framing with resynchronization and a che
 the byte stream, a [[medium]] beside this one, not built yet.
 
 On the [[server]], the framing is a parameter of the listener (`Framing`). `PreambleFraming` serves the
-[[client|clients]] above, and `WsFraming` serves [WebSocket](websocket.md) clients on the same kind of source. Under WebSocket framing the URL's path
+[[clients|client]] above, and `WsFraming` serves [WebSocket](websocket.md) clients on the same kind of source. Under WebSocket framing the URL's path
 names the API: `/` the default one, `/journal` the service `journal`.
 
 ## Security
@@ -61,6 +61,6 @@ A [[server]] on a [[byte stream]] takes anyone who can reach the byte stream. On
 user can. TCP has no authentication or encryption yet (TLS is TR-20). Bind a TCP listener to a trusted network only,
 or reach the server through ssh with `command`.
 
-[[handler|Handlers]] see who connected in `cx.call().peer`. It holds the TCP address, the local socket's process, or
+[[Handlers|handler]] see who connected in `cx.call().peer`. It holds the TCP address, the local socket's process, or
 the peer the program passed with a byte stream it accepted itself. A host server decides who may
 do what with [listener policies and an authorization hook](../advanced/service_access.md).

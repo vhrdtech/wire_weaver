@@ -7,8 +7,8 @@ level: advanced
 [RTT](../basic/rtt.md) serves a device over a [[debug probe]] and connects to it. This page adds the framing on a
 [[byte stream]], the cost in flash and instructions, and the timing settings.
 
-RTT turns the debug probe that is already attached to a dev board into a [[transport]]. Two [[ring buffer|ring
-buffers]] in the device's RAM carry the data: an _up_ channel (device → host) and a _down_ channel (host → device).
+RTT turns the debug probe that is already attached to a dev board into a [[transport]]. Two [[ring
+buffers|ring buffer]] in the device's RAM carry the data: an _up_ channel (device → host) and a _down_ channel (host → device).
 The probe reads and writes them over SWD or JTAG. RTT needs no USB peripheral and no UART wiring, and it works next to
 `defmt` logging, which uses another RTT channel.
 
@@ -129,7 +129,7 @@ writes (`Tx::write_full`). The receiver cuts messages out of the byte stream by 
 `ww_device`).
 
 The configuration is `RttHead` / `RttChecksum` / `RttTail` from `ww_link`: `U2Head`, no checksum and no tail. The
-[[ring buffer|ring buffers]] are in RAM and can't corrupt bytes. `NoBlockSkip` writes are atomic, so nothing is lost
+[[ring buffers|ring buffer]] are in RAM and can't corrupt bytes. `NoBlockSkip` writes are atomic, so nothing is lost
 mid-message either.
 
 The device reports its `MAX_MESSAGE_LEN` during link setup, and a host never sends more than that. The framer still
@@ -158,7 +158,7 @@ Such a hello is 19 bytes in a set pattern: the [[message head]], magic, role, [[
 
 On the device, the false hello drops the message it was assembling and starts a new host session. A link that was up
 goes down (`LinkEvent::Down(NewSession)`), and the device answers with its own hello. The host drops that hello,
-because its token is not this session's. The host's [[request|requests]] then time out, and it sets the link up again.
+because its token is not this session's. The host's [[requests|request]] then time out, and it sets the link up again.
 Only data that carries WireWeaver hellos does this.
 
 ## Limitations
@@ -172,5 +172,5 @@ Only data that carries WireWeaver hellos does this.
 ## See also
 
 - [ww_link](../advanced/link_layer.md) — session lifecycle, messages, how the device runs it
-- [ww_framer](../advanced/framer.md) — the layout of a [[message head]], `write_full` for [[byte stream|byte streams]]
+- [ww_framer](../advanced/framer.md) — the layout of a [[message head]], `write_full` for [[byte streams|byte stream]]
 - [USB](usb.md) — the primary [[transport]]

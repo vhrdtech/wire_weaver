@@ -24,7 +24,7 @@ let blinky = Blinky::config(|c| c.usb_vid_pid(0xC0DE, 0xCAFE).serial_eq(serial))
 
 A filter selects devices by VID:PID or by physical port (`usb_port_chain`, survives re-enumeration). It can also
 select by serial string, by the name a user gave the device (`user_label_eq`), by API (`implements_api`), or just "any
-WireWeaver device" (`.usb()`). The host reads all of these from [[string descriptor|string descriptors]], so it doesn't have to
+WireWeaver device" (`.usb()`). The host reads all of these from [[string descriptors|string descriptor]], so it doesn't have to
 open a device to know what it is.
 
 `ww list` shows every connected device with its API (install the CLI with

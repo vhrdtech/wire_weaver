@@ -134,7 +134,7 @@ example, is therefore not cut off.
 ## Disconnecting
 
 When a [[connection]] ends, the host sends a disconnect message if it still can. It waits a few milliseconds for the
-transfer to leave and releases the interface. [[request|Requests]] still waiting for a reply fail with
+transfer to leave and releases the interface. [[Requests|request]] still waiting for a reply fail with
 [`wire_weaver_client::Error::Disconnected`]. A program that calls `disconnect().keep_streams()` keeps its
 [[stream]] subscriptions, and they resume on the next connection. That connection may be to another device, or over
 another [[transport]].
@@ -143,5 +143,5 @@ another [[transport]].
 
 - [RTT in depth](../transport/rtt.md) is the next [[medium]]: a [[debug probe]] instead of USB.
 - [The link layer](link_layer.md) explains the messages the [[framer]] carries and the link setup that checks the API.
-- [The framer](framer.md) explains [[message head|message heads]], checksums and the latency of packing.
+- [The framer](framer.md) explains [[message heads|message head]], checksums and the latency of packing.
 - [Capturing traffic](tap.md) records what crosses the link, the [[frame]] counter's statistics included.

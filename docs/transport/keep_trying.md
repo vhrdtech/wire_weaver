@@ -57,7 +57,7 @@ When link setup fails on the winner, the other addresses race again within the s
 `reconnect()` race the same way; `connect_blocking()` races too, without the second race. The winner is the
 `address` of `Connected` and `ConnectionState::Connected`. When all fail, the error names each.
 
-**[[backoff|Backoff]].** Between attempts the client waits `KeepTrying::backoff`. It waits `first` after the first
+**[[Backoff|backoff]].** Between attempts the client waits `KeepTrying::backoff`. It waits `first` after the first
 failed attempt, and doubles the wait after each further one up to `max` (`Backoff::NETWORK`: 100 ms up to 5 s). Each
 new outage starts from `first` again.
 
@@ -68,12 +68,12 @@ device before the link went, and calls aren't idempotent in general.
 **Streams and observers.** After each reconnect, the client restores what was open, the same way as
 [`disconnect().keep_streams()` and `Commander::resume_streams()`](../advanced/lossless_resume.md):
 
-- [[counted stream|Counted]] and [[reliable stream|reliable streams]] resume from their [[cursor]].
-- It subscribes [[observe|observed]] [[trait level|trait levels]] again (`ObserveEvent::Resumed`).
-- It registers [[sink|sinks]] again.
+- [[Counted|counted stream]] and [[reliable streams|reliable stream]] resume from their [[cursor]].
+- It subscribes [[observed|observe]] [[trait levels|trait level]] again (`ObserveEvent::Resumed`).
+- It registers [[sinks|sink]] again.
 
-Plain [[stream|streams]] end with the link; open them again after `Reconnected`. Streams and
-[[observer|observers]] open only while connected, so open them after `Connected`.
+Plain [[streams|stream]] end with the link; open them again after `Reconnected`. Streams and
+[[observers|observer]] open only while connected, so open them after `Connected`.
 
 **Stopping.** `disconnect()` stops trying, and dropping the last handle ends everything. `KeepTrying::give_up`
 (`None` by default: never) stops after that long without a link, the first connect included. The waiting streams then
@@ -120,7 +120,7 @@ state rather than following every change, and it can't miss the first ones. The 
 ## The device's API
 
 Until the first connect, the [[client]] assumes the device runs the client's own API. A client that speaks several
-[[wire line|wire lines]] ([EVO-28](../evolution/multi_line_host.md)) assumes its first one. The first connect learns
+[[wire lines|wire line]] ([EVO-28](../evolution/multi_line_host.md)) assumes its first one. The first connect learns
 the device's API as `connect()` does. It runs link setup, fetches [[introspection]] data when the device's API
 differs from the client's, and checks each [[resource]]. Every clone of the handle sees the result.
 
@@ -134,23 +134,23 @@ A device may come back with another API hash on the same [[wire line]]: other fi
 type changed. The [[client]] learns its API again, exactly as on a first connect (CLT-81):
 
 1. It fetches the device's [[introspection]] data, unless the client has it.
-2. It resolves the [[global trait path|global trait paths]].
+2. It resolves the [[global trait paths|global trait path]].
 3. It checks each [[resource]] against the client's API.
 4. It refuses the device when its introspection data names another [[wire version]] than its hello
    (`Error::HelloWireMismatch`).
 
 Every clone of the handle sees the new device from then on (`device_api_info()`, `device_introspect()`). The client
 checks calls against its API: a call whose resource changed fails with `Error::IncompatibleResource` before anything
-is sent. The client forgets the values of `const` items it read before, and the [[key|keys]] of
-[[keyed array|keyed arrays]].
+is sent. The client forgets the values of `const` items it read before, and the [[keys|key]] of
+[[keyed arrays|keyed array]].
 
-Kept [[stream|streams]], [[observe|observed]] levels and [[sink|sinks]] resume only where their resource still holds
+Kept [[streams|stream]], [[observed|observe]] levels and [[sinks|sink]] resume only where their resource still holds
 on the new device. Otherwise they end with a warning. A resource holds when both of these are true:
 
 - The client's API still matches the device's at the resource's path, the same check a call makes.
 - The device's resource at that path is compatible with the one it had before. A resource that moved to another id
   therefore never resumes onto whatever took its place. An observed level holds when each of its
-  [[property|properties]] does.
+  [[properties|property]] does.
 
 When the device's API before or now is unknown (introspection off and nothing cached), the client can't tell a moved
 resource apart, and nothing resumes. A sink addressed by a trait path resumes: the device finds the trait itself, in

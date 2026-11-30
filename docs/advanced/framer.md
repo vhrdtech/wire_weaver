@@ -4,7 +4,7 @@ level: advanced
 
 # The framer
 
-A [[medium]] moves [[frame|frames]] up to a largest size: a 64 byte USB packet, an 8 byte CAN frame, a UDP
+A [[medium]] moves [[frames|frame]] up to a largest size: a 64 byte USB packet, an 8 byte CAN frame, a UDP
 [[datagram]]. Messages rarely have that size. The [[framer]], the crate `ww_framer`, packs small
 messages into one frame and splits a large one over several. It is `no_std` and needs no allocator.
 
@@ -58,12 +58,12 @@ splits a message: every message is `Full`, and the receiver cuts them out by len
 
 ## Latency
 
-The [[framer]] only fills [[frame|frames]]. The host's [[client]] and the device's [[server]] decide when a frame
+The [[framer]] only fills [[frames|frame]]. The host's [[client]] and the device's [[server]] decide when a frame
 goes out, by the same rules on both sides:
 
 - **Default traffic** goes out when the frame is full or the accumulation window is over, whichever comes first. The
   device sets the window, 1 ms for full-speed USB with `UsbTimings::fs_higher_speed()`, and sends it to the host in
-  link setup. [[request|Requests]] made close together therefore share a packet.
+  link setup. [[Requests|request]] made close together therefore share a packet.
 - **Never later than the window.** The host's timer is accurate to tens of microseconds, so a window of 1 ms costs at
   most 1 ms.
 - **Urgent requests** go out at once, with what was already waiting. Every request has a priority from 0 to 7, 2 by
@@ -99,7 +99,7 @@ The CAN and UART cases as framer types:
 ```
 
 `CrcChecksum<A, FULL>` takes the algorithm and, with `FULL`, checks whole messages too. The transcript below shows
-three cases. A 20 byte message goes over 8 byte CAN [[frame|frames]], received whole and then with frame 2 lost. Then
+three cases. A 20 byte message goes over 8 byte CAN [[frames|frame]], received whole and then with frame 2 lost. Then
 a message goes over the UART framing, and a split message with its own CRC-8:
 
 ```text
@@ -140,7 +140,7 @@ needn't be computed piece by piece. The `header` is the frame prefix followed by
 ## Frame prefix
 
 A [[frame prefix]] is a byte or more at the start of every [[frame]], before the first [[message head]]. `SeqPrefix`
-is one byte. It holds a frame counter modulo 16 and the session's epoch modulo 4. UDP uses it, since [[datagram|datagrams]] can be
+is one byte. It holds a frame counter modulo 16 and the session's epoch modulo 4. UDP uses it, since [[datagrams|datagram]] can be
 lost, repeated and reordered.
 `Tx` counts the frames and moves the epoch on with `new_session`.
 
@@ -202,7 +202,7 @@ calls `LinkTx` and `LinkRx`:
 | `reset()` | Drops a half-assembled message, on a reconnect for example. |
 
 With the `std` feature, `TxOwned` and `FramedRxOwned` own a `Vec` and have the same methods; the host's
-[[transport|transports]] use them. The `defmt` feature formats the frame prefix types for firmware logs.
+[[transports|transport]] use them. The `defmt` feature formats the frame prefix types for firmware logs.
 
 ## Testing
 

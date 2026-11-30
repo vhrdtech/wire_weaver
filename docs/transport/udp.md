@@ -26,17 +26,17 @@ The [[client]] resolves a host name when connecting (`my-device.local:9000`) and
 
 Everything above the [[medium]] is the same as with [USB](usb.md) or [WebSocket](websocket.md):
 [link setup](../advanced/link_layer.md), the version check, [[introspection]], pings, timeouts and
-[[stream|streams]]. There is no discovery, so device filters, such as the serial number, don't apply before
+[[streams|stream]]. There is no discovery, so device filters, such as the serial number, don't apply before
 connecting.
 
-The host socket is connected to the device address, so the operating system drops [[datagram|datagrams]] from anyone
+The host socket is connected to the device address, so the operating system drops [[datagrams|datagram]] from anyone
 else. If nothing listens on the device port, the ICMP error fails the [[connection]] right away on Linux and macOS.
 It doesn't wait for the link setup retries.
 
 ## Device side
 
 The `udp` feature of `ww_device` is the device end. `ww_device::udp::UdpSink` / `UdpSource` send and receive
-[[datagram|datagrams]] on any `DatagramSocket`, which receives from anyone and sends to an address. `FramedTx` /
+[[datagrams|datagram]] on any `DatagramSocket`, which receives from anyone and sends to an address. `FramedTx` /
 `FramedRx` do the framing on top, as over USB. They run the same [[server]] loop
 ([how the device runs a session](../advanced/link_sessions.md#how-the-device-runs-a-session)). The `embassy-net`
 feature adds `EmbassyNetUdpSocket` on an `embassy-net` UDP socket, and `udp_server()` puts it all together:
@@ -51,7 +51,7 @@ server.run(&mut state).await;
 
 ### Several hosts on one port
 
-UDP itself has no [[connection|connections]], so the device tells hosts (peers) apart by their address. It serves
+UDP itself has no [[connections|connection]], so the device tells hosts (peers) apart by their address. It serves
 each host from a slot of a `UdpPeers<Socket, PEERS>`: one socket for up to `PEERS` hosts, a number chosen at build
 time. `UdpConnection` is the table for one host. Each slot has its own `UdpSink` / `UdpSource`, a [[framer]] for
 each direction and a [[server]]. Each host therefore has a link of its own, with its own pings, peer timeout and `LinkEvent`s.
@@ -89,7 +89,7 @@ host.) A host that starts link setup waits in its slot until that slot's server 
 same time therefore don't push each other out.
 
 A program on a computer instead takes a connection per host, with its own state, as a WebSocket server accepts
-[[client|clients]]. `wire_weaver_server`'s `UdpListener` (feature `udp`) does it all; see
+[[clients|client]]. `wire_weaver_server`'s `UdpListener` (feature `udp`) does it all; see
 [Hosts on UDP](../advanced/service_udp_calloop.md#hosts-on-udp).
 
 To do it by hand, call `peers.accept(&mut buf)`,
@@ -160,7 +160,7 @@ use a medium with access control.
 
 ## Simulated UDP in tests
 
-`wire_weaver_client::in_process::udp_device(path)` registers a device that speaks UDP [[datagram|datagrams]]
+`wire_weaver_client::in_process::udp_device(path)` registers a device that speaks UDP [[datagrams|datagram]]
 without the kernel (TR-21). The host connects with `ClientConfig::in_process_path(path)` and packs messages exactly as
 the `udp` [[transport]] does. It writes a [[frame]] counter and a CRC-32 on every message, in datagrams of at most
 `UDP_MAX_DATAGRAM_LEN`. The device serves the returned `UdpPort` with `UdpConnection`, `UdpSink` and `UdpSource`

@@ -7,14 +7,14 @@ level: advanced
 [USB](../basic/usb.md) connects a host program to a board and shows the firmware that serves it. This page adds the
 device filters in full, a driver that `usb_init()` doesn't name, your own VID and PID, and the limits.
 
-USB is the primary transport for embedded devices: fast, always available on a dev board, and — because
-WireWeaver uses a vendor-specific interface with plain bulk or interrupt endpoints — it needs **no drivers** on
-Windows, macOS or Linux. The host side is [nusb](https://github.com/kevinmehall/nusb), a pure-Rust USB library, so
+USB is the primary [[transport]] for embedded devices: it is fast and always available on a dev board. WireWeaver
+uses a vendor-specific interface with plain bulk or interrupt endpoints, so it needs **no drivers** on Windows, macOS
+or Linux. The host side is [nusb](https://github.com/kevinmehall/nusb), a pure-Rust USB library, so
 there is no libusb to ship either.
 
 ## Host side
 
-USB is the default feature of `wire_weaver_client`. A generated client connects to the first device that matches its
+USB is the default feature of `wire_weaver_client`. A generated [[client]] connects to the first device that matches its
 default filter, or to the one picked with a config closure:
 
 ```rust
@@ -22,14 +22,15 @@ let blinky = Blinky::new().connect().await?;                       // default co
 let blinky = Blinky::config(|c| c.usb_vid_pid(0xC0DE, 0xCAFE).serial_eq(serial)).connect().await?;
 ```
 
-Devices can be selected by VID:PID, by physical port (`usb_port_chain`, survives re-enumeration), by serial string,
-user label or API (`user_label_eq`, `implements_api`), or just "any WireWeaver device" (`.usb()`). All of these are
-read from string descriptors, so the host doesn't have to open a device to know what it is.
+A filter selects devices by VID:PID or by physical port (`usb_port_chain`, survives re-enumeration). It can also
+select by serial string, by the name a user gave the device (`user_label_eq`), by API (`implements_api`), or just "any
+WireWeaver device" (`.usb()`). The host reads all of these from [[string descriptors|string descriptor]], so it doesn't have to
+open a device to know what it is.
 
 `ww list` shows every connected device with its API (install the CLI with
 `cargo install --git https://github.com/vhrdtech/ww_tools ww`):
 
-```
+```text
 $ ww list
 LOCATION             PRODUCT               SERIAL                    API               HASH              LABEL
 usb 003-1 c0de:cafe  Nucleo G0B1RE blinky  21002200175036344B333720  blinky_api@0.1.0  042c28cc0c9da99b  Nucleo on the desk
@@ -43,7 +44,7 @@ list.
 
 ## Device side
 
-`wire_weaver_usb_embassy` (in the `mcu/` workspace) puts the generated server on top of any
+`wire_weaver_usb_embassy` (in the `mcu/` workspace) puts the generated [[server]] on top of any
 [embassy-usb](https://docs.rs/embassy-usb) driver. `usb_init()` returns the USB device to run and the server, each
 runs in its own task:
 
@@ -75,21 +76,21 @@ spawner.spawn(unwrap!(ww_server_task(server, state))); // server.run(&mut state)
 ```
 
 `examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs` is the complete firmware, `examples/blinky` the host side.
-`server.run()` is the whole event loop; to wait on other things next to it (UART data, timers), use
+`server.run()` is the whole [[event loop]]; to wait on other things next to it (UART data, timers), use
 `server.wait()` / `server.handle()` in your own loop, see [link layer](../advanced/link_sessions.md#how-the-device-runs-a-session).
 
-A driver with endpoint kinds `usb_init()` doesn't name (e.g. embassy-stm32's double-buffered bulk endpoints on USB
-v4 parts) can use `usb_init_with_endpoints()` instead: same as `usb_init()`, with a closure allocating the OUT and
-IN endpoints.
+Some drivers have endpoint kinds that `usb_init()` doesn't name, such as embassy-stm32's double-buffered bulk
+endpoints on USB v4 parts. Such a driver uses `usb_init_with_endpoints()` instead. It works like `usb_init()` and
+takes a closure that allocates the endpoints of both directions.
 
 VID:PID defaults to the shared test ID `0xc0de:0xcafe` seen above and can't be changed from the `config_mut`
 closure (embassy-usb keeps `Config::vendor_id`/`product_id` crate-private). Pass your own assigned VID:PID with
 `usb_init_with_ids()` / `usb_init_with_endpoints_with_ids()` instead, which take a `UsbIds { vid, pid }` argument
 right before the closure.
 
-`UsbTimings` also sets the accumulation window the host and device batch messages in (1 ms for
-`fs_higher_speed()`): a request or reply waits for it at most, an urgent one (`.urgent()` on the host) not at all,
-see [latency and priority](../advanced/framer.md#latency).
+`UsbTimings` also sets the accumulation window in which the host and device collect messages into one packet
+(1 ms for `fs_higher_speed()`). A [[request]] or reply waits for it at most, and an urgent one (`.urgent()` on the
+host) not at all; see [latency and priority](../advanced/framer.md#latency).
 
 ## Supported MCUs
 
@@ -98,10 +99,10 @@ ULPI PHY (High Speed, 480 Mbit/s) and RP2350, see the [firmware examples](../exa
 
 ## Limitations and notes
 
-- Endpoint addresses (`0x01`/`0x81`) and interface `0` are currently fixed.
+- Endpoint addresses (`0x01`/`0x81`) and interface `0` can't be changed yet.
 - Isochronous endpoints are not supported (nor needed).
-- On Linux no udev rule is required for enumeration, but opening the device needs read/write access to
-  `/dev/bus/usb/...` — a rule granting that to your user is the usual setup.
+- On Linux, enumeration needs no udev rule, but opening the device needs read/write access to `/dev/bus/usb/...`.
+  The usual setup is a rule that grants that access to your user.
 
 More: [how USB works inside](../advanced/usb_inside.md) — device layout, identity strings, framing, transfer queues,
 reconnection.

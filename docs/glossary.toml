@@ -77,6 +77,12 @@ short = "A hash of the linked firmware that the linker stores in the image; a ho
 chapter = "../std_library/ww_counters/"
 
 [[term]]
+name = "byte stream"
+forms = ["byte streams"]
+short = "A medium that delivers bytes in order but keeps no message boundaries, such as a serial line, a pipe or RTT; the framer cuts messages out of it by their lengths."
+chapter = "../basic/byte_streams/"
+
+[[term]]
 name = "chunk"
 forms = ["chunks"]
 short = "The fixed-size unit of a firmware image that one step of an update plan reads or writes."
@@ -211,6 +217,12 @@ name = "effect"
 forms = ["effects"]
 short = "Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on."
 chapter = "../basic/effects/"
+
+[[term]]
+name = "event loop"
+forms = ["event loops"]
+short = "The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: `run()` of a device's server or the firmware's own loop, or the client's tasks on a host."
+chapter = "../advanced/link_sessions/"
 
 [[term]]
 name = "evolvable"
@@ -363,6 +375,12 @@ chapter = "../advanced/in_process/"
 name = "medium"
 short = "The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams."
 chapter = "../basic/transports/"
+
+[[term]]
+name = "message head"
+forms = ["message heads"]
+short = "The bytes the framer writes before each message, or each piece of a split one: whether the piece is whole or split, the user kind and the length."
+chapter = "../advanced/framer/"
 
 [[term]]
 name = "method"
@@ -641,7 +659,7 @@ chapter = "../basic/streams/"
 
 [[term]]
 name = "stream head"
-forms = ["head", "heads"]
+forms = ["stream heads"]
 short = "The part of a counted or reliable stream's event that says where its units sit in the session, how many were dropped before it and when it was made."
 chapter = "../nomicon/stream_open/"
 

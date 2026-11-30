@@ -4,9 +4,10 @@ level: advanced
 
 # Capturing traffic
 
-The link tap sees everything that crosses a link: each frame as it crossed the medium, each link message on its way to
-the framer or back, and the events the bytes don't show, such as connected and disconnected. A capture tool
-implements the tap and stores what it gets. WireWeaver has no recorder of its own; it only calls the tap.
+The link tap sees everything that crosses a link. It sees each [[frame]] as it crossed the [[medium]], and each link
+message on its way to the [[framer]] or back. It also sees what the bytes don't show, such as connected and
+disconnected. A capture tool implements the tap and stores what it gets. WireWeaver itself stores nothing; it only
+calls the tap.
 
 ## A tap of your own
 
@@ -16,7 +17,7 @@ A tap is the trait [`ww_tap::Tap`] of the crate `ww_tap`, `no_std`. This one wri
 --8<-- "examples/thermometer/tests/it/tap.rs:tap"
 ```
 
-The host's client takes a [`wire_weaver_client::tap::TapSource`] in its config and makes a tap for each link it opens:
+The host's [[client]] takes a [`wire_weaver_client::tap::TapSource`] in its config and makes a tap for each link it opens:
 
 ```rust
 --8<-- "examples/thermometer/tests/it/tap.rs:config"
@@ -29,25 +30,27 @@ One read of `gain` from the simulated thermometer records this:
 --8<-- "docs/generated/thermometer/tap.txt"
 ```
 
-The thermometer here is reached over an in-process WebSocket, which has no framer, so there are no frames: each link
-message is one WebSocket message. Over USB or UDP, a `frame` record comes with every packet or datagram.
+The host reaches the thermometer here over an in-process WebSocket, which has no [[framer]]. There are therefore no
+[[frames|frame]]: each link message is one WebSocket message. Over USB or UDP, a `frame` record comes with every packet
+or [[datagram]].
 [Link sessions](link_sessions.md) explains the messages of link setup.
 
 ## What the tap costs
 
-The tap only copies bytes. Linking frames to messages, statistics and decoding happen in whoever reads the records.
+The tap only copies bytes. Linking [[frames|frame]] to messages, statistics and decoding happen in whoever reads the
+records.
 
-- **Host.** A client without a tap copies nothing. A tap that panics is dropped, and its link goes on;
+- **Host.** A [[client]] without a tap copies nothing. The client drops a tap that panics, and its link goes on;
   `TapSource::on_lost` hears of it.
 - **Device.** `ww_device`'s framed transmitter and receiver take a tap with `with_tap`. The default, `NoTap`, has
   empty inline calls, so a firmware without a tap is the same size.
 
-`wants_frames` and `wants_messages` say whether a tap wants frames and messages at all, so a transport skips the work
+`wants_frames` and `wants_messages` say whether a tap wants frames and messages at all, so a [[transport]] skips the work
 around them otherwise.
 
 ## Records
 
-The records are WireWeaver types, the streams of the trait `ww_tap::LinkTap`:
+The records are WireWeaver types, the [[streams|stream]] of the trait `ww_tap::LinkTap`:
 
 | Stream | Holds |
 |---|---|
@@ -57,8 +60,8 @@ The records are WireWeaver types, the streams of the trait `ww_tap::LinkTap`:
 | `tx_messages`, `rx_messages` | Link messages each way. |
 | `client_map` | On a server, which client sent a request. |
 
-Every frame and message has a number, so a reader sees a missing one. A producer that couldn't keep records says so
-with `LinkEvent::Lost`, so a gap is never silent. A closed link records `LinkEvent::Closed`.
+Every [[frame]] and message has a number, so a reader sees a missing one. A producer that couldn't keep records says
+so with `LinkEvent::Lost`, so no loss is silent. A closed link records `LinkEvent::Closed`.
 
 The session's peer names the device: a USB serial number or an address. Two devices of one API recorded into one
 capture therefore stay apart, and one device is the same in every capture and after a reconnect.
@@ -67,20 +70,25 @@ capture therefore stay apart, and one device is the same in every capture and af
 
 A capture file is made of tape blocks, written and read by the crates of
 [ww_tools](https://github.com/vhrdtech/ww_tools). The tape format has its own book at
-[tape.vhrd.tech](https://tape.vhrd.tech/). The capture holds the device's API bundle, so it can be explained on any
-PC, without the device.
+[tape.vhrd.tech](https://tape.vhrd.tech/). The capture holds the device's API bundle, so any PC can explain it,
+without the device.
 
 The decoder of ww_tools takes the records of a live link or the blocks of a capture, and gives:
 
-- **Linkage.** Every frame is cut into its pieces with the framer's own code, so each message knows the frames it
-  came in, and a lost frame shows as the message it broke.
-- **A cross-check.** Each message the decoder reassembles is compared with the message the transport recorded; a
-  difference is a framer bug.
-- **The API.** Data messages are read as requests and replies of the device's API, and a reply is paired with its
-  request.
-- **Statistics.** Per link and direction: frames, their fill, messages per frame, split messages, gaps, latency, and
-  per method its calls and reply times.
+- **Linkage.** The decoder cuts every [[frame]] into its pieces with the [[framer]]'s own code. Each message then
+  knows the frames it came in, and a lost frame shows as the message it broke.
+- **A cross-check.** The decoder compares each message it reassembles with the message the [[transport]] recorded;
+  a difference is a framer bug.
+- **The API.** The decoder reads data messages as [[requests|request]] and replies of the device's API, and pairs
+  each reply with its request.
+- **Statistics.** Per link and direction: frames, their fill, messages per frame, split messages, missing frames,
+  latency, and per [[method]] its calls and reply times.
 
 Live records and saved blocks go through the same code, so a capture decodes exactly as the live session did. On USB,
 the frame counter of [USB inside](usb_inside.md#a-frame-counter-for-diagnostics) adds lost and repeated packets to the
 statistics.
+
+## Where to go next
+
+- [Sharing a device](hub_sharing.md) lets several programs on one PC use one device through the [[hub]]. The hub can
+  also record a device's traffic.

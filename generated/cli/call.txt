@@ -1,0 +1,20 @@
+Call a method, read a property or write one, from the device's introspection data (TOOL-41)
+
+Usage: ww call [OPTIONS] <WHAT>
+
+Arguments:
+  <WHAT>
+          What to do, as a Rust expression: a method call (`'set_led(true)'`, or `led_on` without arguments), a property
+          read (`motor.limit`) or a property write (`'motor.limit = 3'`); quote it for the shell
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+--config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

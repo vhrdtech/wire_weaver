@@ -1,0 +1,13 @@
+The ELF directory: firmware ELFs stored by build id, for counters, log and crash decoding
+
+Usage: ww elf <COMMAND>
+
+Commands:
+  add   Add ELFs to the ELF directory (~/.cache/ww/elf), stored by build id: single ELFs, or a firmware release's ELF
+        archive (`<firmware>-<version>-elf.tar.zst`, or .tar)
+  id    Print the build id of an ELF, and whether it is in the ELF directory
+  help  Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

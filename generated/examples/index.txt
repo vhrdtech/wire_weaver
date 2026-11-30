@@ -1,0 +1,32 @@
+| Example | What it shows |
+|---|---|
+| [Wire sizes compared](basic.md#wire-sizes-compared) | Eight typical messages encoded with ShrinkWrap and eight other pure-Rust formats, and their sizes in bytes. |
+| [Sensor packet](basic.md#sensor-packet) | A weather station's reading on a radio link with ShrinkWrap alone, with no API and no framework, and the next firmware that adds a field. |
+| [Two values on the wire](basic.md#two-values-on-the-wire) | A `bool` and a `u8` written by hand with ShrinkWrap, and the bytes that result. |
+| [Blinky](basic.md#blinky) | The smallest device: an LED that a host turns on and off. One server serves a simulated device on a PC and the firmware of every board, reached over WebSocket, USB, UDP, RTT or a byte stream, from Rust and from Python. |
+| [Blinky after a change](basic.md#blinky-after-a-change) | The blinky API with one method more: old hosts and old firmware keep working, and `ww api check` says why. |
+| [Thermometer](basic.md#thermometer) | A sensor board: temperatures with units, a property, an observed value, a stream of samples, a sink of commands and channels. One server serves the simulated device and the firmware, and Rust and Python hosts talk to it. |
+| [Bench supply](basic.md#bench-supply) | A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, and a pytest bench through the ww hub. |
+| [Settings across a reboot](basic.md#settings-across-a-reboot) | Two properties kept in flash by `ww_settings`, on a simulated flash: the device writes a change once it settles and serves it again after a reboot. |
+| [GPIO expander](basic.md#gpio-expander) | Every pin of a board as a `ww_gpio` trait in an array, simulated on a PC and on a board. |
+| [UART bridge](basic.md#uart-bridge) | A serial port reached through USB, Ethernet or CAN: streams and sinks in both directions, with the standard library's `ww_uart`. |
+| [A device that tells about itself](basic.md#a-device-that-tells-about-itself) | Firmware version, board information, unique ID and the `defmt` log, as every device offers them. |
+| [Motor controller](advanced.md#motor-controller) | A field oriented controller on a simulated motor: about 50 properties observed in three rate tiers while it runs, and what each costs on the link. |
+| [Observing at a converter's switching rate](advanced.md#observing-at-a-converter-s-switching-rate) | A few values captured in an interrupt at the switching rate without missing one, and the instructions each capture costs on a Cortex-M. |
+| [Logic analyzer](advanced.md#logic-analyzer) | A recording that arrives complete and in order, counted edges that say what was missed, and a supply voltage observed sample by sample. |
+| [Compressed console](advanced.md#compressed-console) | A shell's text output sent as a compressed counted stream, read compressed and raw, with the bytes each took. |
+| [Door lock in process](advanced.md#door-lock-in-process) | One API used through a device with the generated client and, in the same process, by a plain struct, with one call site. |
+| [Print queue service](advanced.md#print-queue-service) | A service on a PC with no device behind it, used by many programs at once, with access rules per connection. |
+| [Media box](advanced.md#media-box) | A TV box whose home hub and apps are mounted from other processes at run time. |
+| [Calculator in a wasm slot](advanced.md#calculator-in-a-wasm-slot) | A module compiled to WebAssembly, loaded into a firmware's mount slot at run time, called, and reloaded after a change of its API. |
+| [Shared bench device](advanced.md#shared-bench-device) | A test fixture used by several programs at once through the ww hub: a bit rate sweep claims one bus while a viewer and a Python monitor run beside it. |
+| [Packet dissector](advanced.md#packet-dissector) | Arrays whose elements a host addresses by a key, the flow's protocol and endpoints, instead of an index. |
+| [Link layer and framer by hand](advanced.md#link-layer-and-framer-by-hand) | Link messages packed into packets and read back, the hello of each medium and the UDP frame prefix, with no device. |
+| [Nucleo G0B1RE](boards.md#nucleo-g0b1re) | Blinky and the thermometer over USB, blinky over RTT, and settings kept in the flash of an STM32G0B1. |
+| [Raspberry Pi Pico 2](boards.md#raspberry-pi-pico-2) | Blinky and the thermometer on the RP2350 over USB, RTT, and UDP or WebSocket on a network over USB. |
+| [Nucleo H743ZI2](boards.md#nucleo-h743zi2) | Blinky over USB, a variant without introspection data, and settings in flash on an STM32H743. |
+| [STM32H725IG with high-speed USB](boards.md#stm32h725ig-with-high-speed-usb) | Blinky over USB high speed with an external PHY, the wasm slot firmware, and cycle counts measured on the chip. |
+| [ECC flash on STM32G0B1](boards.md#ecc-flash-on-stm32g0b1) | A store in flash that survives resets in the middle of programming and erasing, on `ww_ecc_flash`. |
+| [ECC errors on STM32H7](boards.md#ecc-errors-on-stm32h7) | Real uncorrectable ECC errors read through `ww_ecc_flash` in both of its modes. |
+| [Firmware under QEMU](boards.md#firmware-under-qemu) | Benchmarks and checks of generated servers on emulated Cortex-M3 and Cortex-M4F, with no board. |
+| [Firmware budgets](boards.md#firmware-budgets) | The flash, stack, instructions and cycles of servers and unit types, measured by the runners behind the Nomicon's cost chapters. |

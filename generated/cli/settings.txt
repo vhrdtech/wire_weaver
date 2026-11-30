@@ -1,0 +1,12 @@
+Tools around ww_settings::Store, device flash dumps included
+
+Usage: ww settings <COMMAND>
+
+Commands:
+  dump  Decode a ww_settings::Store flash dump: pages, every item (valid, cut or garbage) and the current record of each
+        key, cross-checked against a real Store over the same bytes
+  help  Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

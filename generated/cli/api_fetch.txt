@@ -1,0 +1,21 @@
+Fetch the API snapshot of a crate version into this user's cache
+
+Looks through what this host has first (snapshots embedded in ww, the cache, Cargo's sources on this machine), then
+crates.io and the GitHub repository `~/.wire_weaver/sources.toml` names for the crate. A miss remembered from an earlier
+fetch is forgotten first. WW_OFFLINE=1, or `offline = true` in sources.toml, turns the fetch off.
+
+Usage: ww api fetch <CRATE> <VERSION>
+
+Arguments:
+  <CRATE>
+          The crate: `ww_adc`
+
+  <VERSION>
+          Its version: `0.3.0`
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

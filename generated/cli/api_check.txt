@@ -1,0 +1,30 @@
+Check that the crate version is bumped enough for the changes made since the latest saved snapshot
+
+Traits and types defined in the crate are compared with the newest snapshot in `<path>/api_snapshots/` that is not newer
+than the crate version (see docs/evolution/versions.md). Breaking changes require a bump of the breaking position (minor
+before 1.0, major after), any other change, doc comments included, a bump of the compatible position (patch before 1.0,
+minor after).
+
+Usage: ww api check [OPTIONS] <PATH>
+
+Arguments:
+  <PATH>
+          Path to crate which defines ww_trait's and/or data types, or to a snapshot, which is then compared with the
+          previous snapshot in the same directory
+
+Options:
+      --against <AGAINST>
+          Compare with this snapshot instead of the latest one saved in the crate
+
+      --strict
+          Fail if there is no snapshot to compare with, instead of passing unchecked
+
+      --require-current
+          Require the snapshot of the crate's current version and the source to match it, and check the bump from the
+          previous version's snapshot to it (implies --strict)
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

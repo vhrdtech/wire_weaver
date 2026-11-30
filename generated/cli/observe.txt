@@ -1,0 +1,30 @@
+Observe a trait level's `+observe` properties, from introspection alone (TOOL-11)
+
+Prints each update's present values, the update rate and the link bytes/s it costs, until Ctrl+C.
+
+Usage: ww observe [OPTIONS] [PATH]
+
+Arguments:
+  [PATH]
+          Path to a trait level, e.g. "motor", "bank\[0\]" or by key "flow\[FlowKey { .. }\]"; empty observes the API
+          root
+
+          [default: ""]
+
+Options:
+      --rate <MS>
+          Observe every property of the level periodically at this rate instead of on every change
+
+      --samples <MS>
+          Observe every sample of the level's `+batched` properties, sent in batches at most this old
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+--config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

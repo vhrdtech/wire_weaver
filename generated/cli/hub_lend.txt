@@ -1,0 +1,21 @@
+Lend a device to a program that isn't a WireWeaver one (probe-rs, dfu-util, a serial terminal): the hub closes it
+(programs reaching it through the hub see their connection end and wait), runs the command, and opens it again after.
+Ctrl+C goes to the command. Exits with the command's exit code
+
+Without a running hub the command just runs. Example: ww hub lend 0B135A01 -- probe-rs reset --chip STM32H725
+
+Usage: ww hub lend <DEVICE> -- <COMMAND>...
+
+Arguments:
+  <DEVICE>
+          Device key as the hub lists it (usb:VID:PID:SERIAL), or the serial number of a WireWeaver USB device
+
+  <COMMAND>...
+          The command and its arguments, after `--`
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

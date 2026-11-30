@@ -1,0 +1,54 @@
+WireWeaver command line tool
+
+Usage: ww [OPTIONS] <COMMAND>
+
+Commands:
+  list          List connected devices implementing a WireWeaver API, without opening them
+  usb-loopback  Test the link to a device: round trips, then host → device and device → host speed
+  api           API-related tools
+  introspect    Print the resource tree of the selected device's API, using its introspection data
+  call          Call a method, read a property or write one, from the device's introspection data (TOOL-41)
+  explain       Which bits of a buffer hold which value: every field with its bits, raw and decoded (TOOL-9)
+  observe       Observe a trait level's `+observe` properties, from introspection alone (TOOL-11)
+  stream        Stream a plain, counted or reliable stream, from introspection alone (API-41)
+  sync          Keep several devices' clocks on the host's UTC and show how well they follow (TOOL-16)
+  hub           The ww hub: one process per user that holds devices and serves every program (SRV-13)
+  info          What the device is: firmware, board, ids, label and last reset, whatever its API and version
+  elf           The ELF directory: firmware ELFs stored by build id, for counters, log and crash decoding
+  config        Show or save device selection in a project ww.toml
+  settings      Tools around ww_settings::Store, device flash dumps included
+  udev          Print udev rule to the stdout, run 'ww udev --help' for more information
+  help          Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+
+Device selection (flags > env variables > ww.toml):
+  -s, --serial <SERIAL>              Serial number or its part (case-insensitive) [env: WW_SERIAL]
+  -l, --label <LABEL>                User label (case-insensitive) [env: WW_LABEL]
+  -p, --product <PRODUCT>            Product description containing this substring (case-insensitive) [env: WW_PRODUCT]
+      --manufacturer <MANUFACTURER>  Manufacturer containing this substring (case-insensitive) [env: WW_MANUFACTURER]
+      --api <NAME[@REQ]>             Implemented API, optionally with a version requirement: name or name@req, e.g.
+                                     blinky_api@^0.1 [env: WW_API]
+      --vid-pid <VID:PID>            USB vendor and product id in hex, e.g. c0de:cafe [env: WW_VID_PID]
+      --usb-path <BUS-PORTS>         USB bus and port chain as shown by 'ww list', e.g. 3-1.2 [env: WW_USB_PATH]
+      --rtt <CHIP>                   Connect over RTT through a debug probe instead of USB: the probe-rs chip name, e.g.
+                                     STM32G0B1RETx [env: WW_RTT]
+      --websocket <URL>              Connect over WebSocket instead of USB: the device's URL, e.g.
+                                     ws://127.0.0.1:8080/ww [env: WW_WEBSOCKET]
+      --probe <SERIAL|VID:PID>       Debug probe to use with --rtt, when there are several: its serial number or a part
+                                     of it, VID:PID in hex or VID:PID:SERIAL [env: WW_PROBE]
+      --elf <ELF>                    Firmware ELF file: with --rtt the RTT control block address is taken from it
+                                     instead of scanning RAM (~1.5 s on an ST-LINK; RAM is still scanned if the running
+                                     firmware doesn't match it); `counters` and `report` decode with it when given here
+                                     on the command line [env: WW_ELF]
+      --probe-speed-khz <KHZ>        SWD clock with --rtt in kHz (the probe's default if not given) [env:
+                                     WW_PROBE_SPEED_KHZ]
+      --timeout-ms <MS>              Request timeout in milliseconds [env: WW_TIMEOUT_MS]
+      --link-setup-timeout-ms <MS>   How long to wait for the device to answer when connecting, in milliseconds (default
+                                     depends on the transport: 1000 for USB), raise it if connecting fails with
+                                     "LinkSetup was not received" [env: WW_LINK_SETUP_TIMEOUT_MS]
+      --config <PATH>                Project config file to use instead of ww.toml in the current directory or its
+                                     closest parent [env: WW_CONFIG]
+      --no-config                    Do not load ww.toml [env: WW_NO_CONFIG]

@@ -1,0 +1,29 @@
+List connected devices implementing a WireWeaver API, without opening them
+
+Only devices matching the device selection (flags, env variables and ww.toml) are shown.
+
+Usage: ww list [OPTIONS]
+
+Options:
+  -a, --all
+          Also list USB devices not reporting a WireWeaver API id
+
+      --plain
+          One device per line, without table formatting
+
+      --direct
+          Enumerate USB here even when a hub runs (which lists from its own cache and shows who holds what)
+
+      --probes
+          List debug probes for --rtt (also when --rtt is given), with who holds each
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+--config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

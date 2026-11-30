@@ -1,0 +1,12 @@
+Add ELFs to the ELF directory (~/.cache/ww/elf), stored by build id: single ELFs, or a firmware release's ELF archive
+(`<firmware>-<version>-elf.tar.zst`, or .tar)
+
+Usage: ww elf add [OPTIONS] <PATHS>...
+
+Arguments:
+  <PATHS>...  ELF files or release archives
+
+Options:
+      --dir <DIR>  Directory to add them to instead (e.g. one listed in WW_ELF_PATH)
+  -h, --help       Print help
+  -V, --version    Print version

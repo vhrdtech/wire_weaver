@@ -19,7 +19,7 @@
         <link rel="prev" href="../serdes/derive_reference/">
       
       
-        <link rel="next" href="../serdes/conformance_matrix/">
+        <link rel="next" href="../reference/cli/devices/">
       
       
         
@@ -30,7 +30,7 @@
     
     
       
-        <title>CLI reference - WireWeaver</title>
+        <title>Commands - WireWeaver</title>
       
     
     
@@ -127,7 +127,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              CLI reference
+              Commands
             
           </span>
         </div>
@@ -11989,6 +11989,96 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CLI reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_5_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  CLI reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+    
+  
+  
+  
     <li class="md-nav__item md-nav__item--active">
       
       
@@ -12004,7 +12094,7 @@
   <span class="md-ellipsis">
     
   
-  CLI reference
+  Commands
 
     
   </span>
@@ -12021,7 +12111,7 @@
   <span class="md-ellipsis">
     
   
-  CLI reference
+  Commands
 
     
   </span>
@@ -12058,10 +12148,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#commands-at-a-glance" class="md-nav__link">
+  <a href="#the-generic-commands" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Commands at a glance
+        The generic commands
       </span>
     </span>
   </a>
@@ -12069,10 +12159,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ww-list" class="md-nav__link">
+  <a href="#the-standard-librarys-commands" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>ww list</code>
+        The standard library's commands
       </span>
     </span>
   </a>
@@ -12080,315 +12170,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ww-introspect" class="md-nav__link">
+  <a href="#commands-from-other-repositories" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>ww introspect</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-api" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww api</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-observe" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww observe</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-call" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww call</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-explain" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww explain</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-usb-loopback" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww usb-loopback</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-dfu" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww dfu</code>
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="ww dfu">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#ww-dfu-flash" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww dfu flash</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#ww-dfu-rp" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww dfu rp</code>
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="ww dfu rp">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#checking-the-boards-reworks" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Checking the board's reworks
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#ww-dfu-stm32" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww dfu stm32</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-counters" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww counters</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-sync" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww sync</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-hub" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww hub</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-info" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww info</code>
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="ww info">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#ww-info-in-the-boot-rom" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww info</code> in the boot ROM
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-report" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww report</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-board" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww board</code>
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="ww board">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#ww-board-rework-allow-disallow" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww board rework allow</code> / <code>disallow</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-pins" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww pins</code>
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="ww pins">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#ww-pins-tui" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww pins tui</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-elf" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww elf</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-settings" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww settings</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-udev" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww udev</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-config" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww config</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#plugins" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Plugins
+        Commands from other repositories
       </span>
     </span>
   </a>
@@ -12409,6 +12194,420 @@
     </ul>
   
 </nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/devices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww list, ww introspect and ww call
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/watching/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww observe and ww stream
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/explain/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww explain
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww sync
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/hub/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/info/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww info
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/usb_loopback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww usb-loopback
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww config, ww elf, ww settings and ww udev
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/plugins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Plugins
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../std_library/cli_dfu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww dfu
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../std_library/cli_counters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww counters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../std_library/cli_report/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww report
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../std_library/cli_board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww board
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../std_library/cli_pins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww pins
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
@@ -12450,6 +12649,12 @@
   
     
     
+      
+        
+      
+        
+      
+        
       
         
       
@@ -13252,6 +13457,87 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../std_library/ww_counters_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_counters reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../std_library/ww_dfu_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_dfu reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../std_library/ww_recorder_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_recorder reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -13267,62 +13553,14 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../glossary/" class="md-nav__link">
+    
+    
+      
         
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Glossary
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../reference/for_writers/" class="md-nav__link">
+      
         
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  For writers
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    
-    
+      
+        
       
         
       
@@ -13346,10 +13584,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_7" >
         
           
-          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5_7" id="__nav_5_7_label" tabindex="">
             
   
   
@@ -13367,8 +13605,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_9">
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -13391,7 +13629,88 @@
   <span class="md-ellipsis">
     
   
-  Examples and Templates
+  All examples
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/basic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Basic examples
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/advanced/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Advanced examples
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/boards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Boards and benchmarks
 
     
   </span>
@@ -13473,6 +13792,87 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/for_writers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For writers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/feature_trackers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Feature trackers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
     
     
       
@@ -13496,10 +13896,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
         
           
-          <label class="md-nav__link" for="__nav_5_10" id="__nav_5_10_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="">
             
   
   
@@ -13517,8 +13917,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_10_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_10">
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_11">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -13569,216 +13969,6 @@
     
   
   logring
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
-        
-          
-          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Feature trackers
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_11">
-              <span class="md-nav__icon md-icon"></span>
-              
-  
-  Feature trackers
-
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  WireWeaver
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/romixlab/shrink_wrap/blob/main/FEATURES.md" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  shrink_wrap
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/vhrdtech/ww_base/blob/main/FEATURES.md" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_base
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/vhrdtech/ww_stdlib/blob/main/FEATURES.md" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_stdlib
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/vhrdtech/ww_tape/blob/main/FEATURES.md" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  ww_tape
 
     
   </span>
@@ -13950,10 +14140,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#commands-at-a-glance" class="md-nav__link">
+  <a href="#the-generic-commands" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Commands at a glance
+        The generic commands
       </span>
     </span>
   </a>
@@ -13961,10 +14151,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ww-list" class="md-nav__link">
+  <a href="#the-standard-librarys-commands" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>ww list</code>
+        The standard library's commands
       </span>
     </span>
   </a>
@@ -13972,315 +14162,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ww-introspect" class="md-nav__link">
+  <a href="#commands-from-other-repositories" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>ww introspect</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-api" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww api</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-observe" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww observe</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-call" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww call</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-explain" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww explain</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-usb-loopback" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww usb-loopback</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-dfu" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww dfu</code>
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="ww dfu">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#ww-dfu-flash" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww dfu flash</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#ww-dfu-rp" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww dfu rp</code>
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="ww dfu rp">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#checking-the-boards-reworks" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Checking the board's reworks
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#ww-dfu-stm32" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww dfu stm32</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-counters" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww counters</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-sync" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww sync</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-hub" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww hub</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-info" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww info</code>
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="ww info">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#ww-info-in-the-boot-rom" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww info</code> in the boot ROM
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-report" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww report</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-board" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww board</code>
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="ww board">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#ww-board-rework-allow-disallow" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww board rework allow</code> / <code>disallow</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-pins" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww pins</code>
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="ww pins">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#ww-pins-tui" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww pins tui</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-elf" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww elf</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-settings" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww settings</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-udev" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww udev</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#ww-config" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>ww config</code>
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#plugins" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Plugins
+        Commands from other repositories
       </span>
     </span>
   </a>
@@ -14314,6 +14199,117 @@
 
 
 
+  <nav class="md-path" aria-label="Navigation" >
+    <ol class="md-path__list">
+      
+      
+        
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-path__item">
+        <a href="../reference/" class="md-path__link">
+          
+  
+  <span class="md-ellipsis">
+    Reference
+  </span>
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-path__item">
+        <a href="././" class="md-path__link">
+          
+  
+  <span class="md-ellipsis">
+    CLI reference
+  </span>
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ol>
+  </nav>
+
               
               <article class="md-content__inner md-typeset">
                 <a id="__skip" tabindex="-1"></a>
@@ -14341,10 +14337,12 @@
   
 
 
-<h1 id="command-reference">Command reference<a class="headerlink" href="#command-reference" title="Permanent link">&para;</a></h1>
-<p>Every <code>ww</code> command with its options. <a href="../basic/command_line/">From the command line</a> installs <code>ww</code> and runs its
-first commands, and <a href="../advanced/choosing_a_device/">Choosing a device</a> describes the flags that the commands share.
-<code>ww help &lt;command&gt;</code> or <code>ww &lt;command&gt; --help</code> prints the options of the installed version.</p>
+<h1 id="command-line-reference">Command line reference<a class="headerlink" href="#command-line-reference" title="Permanent link">&para;</a></h1>
+<p><code>ww</code> is WireWeaver's command line tool. This reference has a page for each group of its commands.
+<a href="../basic/command_line/">From the command line</a> installs <code>ww</code> and runs its first commands, and
+<a href="../advanced/choosing_a_device/">Choosing a device</a> describes the flags that the commands share. <code>ww help
+&lt;command&gt;</code> or <code>ww &lt;command&gt; --help</code> prints the options of the version that you installed. The help on these pages is
+generated from the source code by a test, so it matches the commands of the repository.</p>
 <h2 id="where-ww-comes-from">Where <code>ww</code> comes from<a class="headerlink" href="#where-ww-comes-from" title="Permanent link">&para;</a></h2>
 <p>The <code>ww</code> program lives in the <a href="https://github.com/vhrdtech/ww_tools">vhrdtech/ww_tools</a> repository, with its recipes.
 It links the generic commands, the commands of the standard library (<code>ww_std_cli</code>), <code>ww logring</code> and <code>ww chunky</code>.
@@ -14355,1526 +14353,186 @@ The wire_weaver repository holds the library of the generic commands, <code>wire
 <p>Listing devices works without any setup. Opening one, as <code>introspect</code> or <code>info</code> does, needs read and write access
 to its file under <code>/dev/bus/usb</code>, usually granted to your user with a udev rule. See <a href="../basic/usb/#limits">USB</a>.</p>
 </div>
-<h2 id="commands-at-a-glance">Commands at a glance<a class="headerlink" href="#commands-at-a-glance" title="Permanent link">&para;</a></h2>
+<h2 id="the-generic-commands">The generic commands<a class="headerlink" href="#the-generic-commands" title="Permanent link">&para;</a></h2>
+<p>These commands are part of <code>wire_weaver_cli</code> and work with any WireWeaver device, or need no device at all.</p>
 <table>
 <thead>
 <tr>
 <th>Command</th>
-<th>Needs a device</th>
 <th>What it does</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><a href="#ww-list"><code>ww list</code></a></td>
-<td>no (not opened)</td>
-<td>Lists the connected devices that fit the device selection</td>
+<td><span id="ww-list"></span><a href="../reference/cli/devices/#ww-list"><code>ww list</code></a></td>
+<td>List connected devices implementing a WireWeaver API, without opening them</td>
 </tr>
 <tr>
-<td><a href="#ww-introspect"><code>ww introspect</code></a></td>
-<td>yes</td>
-<td>Prints the device's resource tree from its introspection data</td>
+<td><span id="ww-usb-loopback"></span><a href="../reference/cli/usb_loopback/"><code>ww usb-loopback</code></a></td>
+<td>Test the link to a device: round trips, then host → device and device → host speed</td>
 </tr>
 <tr>
-<td><a href="#ww-call"><code>ww call</code></a></td>
-<td>yes</td>
-<td>Calls a method, reads a property or writes one</td>
+<td><span id="ww-api"></span><a href="../reference/cli/api/"><code>ww api</code></a></td>
+<td>API-related tools</td>
 </tr>
 <tr>
-<td><a href="#ww-api"><code>ww api</code></a></td>
-<td>no</td>
-<td>Works from an API crate's source: tree, AST, server scaffold, snapshots</td>
+<td><span id="ww-introspect"></span><a href="../reference/cli/devices/#ww-introspect"><code>ww introspect</code></a></td>
+<td>Print the resource tree of the selected device's API, using its introspection data</td>
 </tr>
 <tr>
-<td><a href="#ww-observe"><code>ww observe</code></a></td>
-<td>yes</td>
-<td>Observes the <code>+observe</code> properties of a trait level</td>
+<td><span id="ww-call"></span><a href="../reference/cli/devices/#ww-call"><code>ww call</code></a></td>
+<td>Call a method, read a property or write one, from the device's introspection data (TOOL-41)</td>
 </tr>
 <tr>
-<td><a href="#ww-explain"><code>ww explain</code></a></td>
-<td>no</td>
-<td>Shows which bits of a buffer hold which value</td>
+<td><span id="ww-explain"></span><a href="../reference/cli/explain/"><code>ww explain</code></a></td>
+<td>Which bits of a buffer hold which value: every field with its bits, raw and decoded (TOOL-9)</td>
 </tr>
 <tr>
-<td><a href="#ww-usb-loopback"><code>ww usb-loopback</code></a></td>
-<td>yes, any API</td>
-<td>Runs link loopback and throughput tests</td>
+<td><span id="ww-observe"></span><a href="../reference/cli/watching/#ww-observe"><code>ww observe</code></a></td>
+<td>Observe a trait level's <code>+observe</code> properties, from introspection alone (TOOL-11)</td>
 </tr>
 <tr>
-<td><a href="#ww-dfu"><code>ww dfu</code></a></td>
-<td>yes, any API</td>
-<td>Updates firmware through the <code>ww_dfu</code> traits</td>
+<td><span id="ww-stream"></span><a href="../reference/cli/watching/#ww-stream"><code>ww stream</code></a></td>
+<td>Stream a plain, counted or reliable stream, from introspection alone (API-41)</td>
 </tr>
 <tr>
-<td><a href="#ww-dfu-rp"><code>ww dfu rp</code></a></td>
-<td>a boot <abbr title="read-only memory">ROM</abbr></td>
-<td>RP2040 and RP2350 in BOOTSEL mode: list, flash, reboot</td>
+<td><span id="ww-sync"></span><a href="../reference/cli/sync/"><code>ww sync</code></a></td>
+<td>Keep several devices' clocks on the host's <abbr title="Coordinated Universal Time">UTC</abbr> and show how well they follow (TOOL-16)</td>
 </tr>
 <tr>
-<td><a href="#ww-dfu-stm32"><code>ww dfu stm32</code></a></td>
-<td>a boot <abbr title="read-only memory">ROM</abbr></td>
-<td>The STM32 system bootloader: list, layout, flash, read, erase</td>
+<td><span id="ww-hub"></span><a href="../reference/cli/hub/"><code>ww hub</code></a></td>
+<td>The ww hub: one process per user that holds devices and serves every program (SRV-13)</td>
 </tr>
 <tr>
-<td><a href="#ww-counters"><code>ww counters</code></a></td>
-<td>yes, any API</td>
-<td>Reads, watches and resets the device's counters</td>
+<td><span id="ww-info"></span><a href="../reference/cli/info/"><code>ww info</code></a></td>
+<td>What the device is: firmware, board, ids, label and last reset, whatever its API and version</td>
 </tr>
 <tr>
-<td><a href="#ww-sync"><code>ww sync</code></a></td>
-<td>yes, with <code>Clock</code></td>
-<td>Keeps the clocks of several devices on the host's time</td>
+<td><span id="ww-elf"></span><a href="../reference/cli/files/#ww-elf"><code>ww elf</code></a></td>
+<td>The <abbr title="Executable and Linkable Format">ELF</abbr> directory: firmware ELFs stored by build id, for counters, log and crash decoding</td>
 </tr>
 <tr>
-<td><a href="#ww-hub"><code>ww hub</code></a></td>
-<td>no</td>
-<td>Shows and steers the hub, and says who holds a device</td>
+<td><span id="ww-config"></span><a href="../reference/cli/files/#ww-config"><code>ww config</code></a></td>
+<td>Show or save device selection in a project ww.toml</td>
 </tr>
 <tr>
-<td><a href="#ww-info"><code>ww info</code></a></td>
-<td>yes, any API</td>
-<td>Shows what the device is: firmware, board, ids, label, last reset</td>
+<td><span id="ww-settings"></span><a href="../reference/cli/files/#ww-settings"><code>ww settings</code></a></td>
+<td>Tools around ww_settings::Store, device flash dumps included</td>
 </tr>
 <tr>
-<td><a href="#ww-report"><code>ww report</code></a></td>
-<td>yes, any API</td>
-<td>Writes a bug report: information, counters, stored log, crash</td>
-</tr>
-<tr>
-<td><a href="#ww-board"><code>ww board</code></a></td>
-<td>yes, with <code>BoardInfo</code></td>
-<td>Records the rework done on a board</td>
-</tr>
-<tr>
-<td><a href="#ww-pins"><code>ww pins</code></a></td>
-<td>yes, with <code>PinDiag</code></td>
-<td>Tests pins for shorts and pulls</td>
-</tr>
-<tr>
-<td><a href="#ww-elf"><code>ww elf</code></a></td>
-<td>no</td>
-<td>Keeps the directory of firmware <abbr title="Executable and Linkable Format">ELF</abbr> files</td>
-</tr>
-<tr>
-<td><a href="#ww-settings"><code>ww settings</code></a></td>
-<td>no</td>
-<td>Decodes a flash dump of a settings store</td>
-</tr>
-<tr>
-<td><a href="#ww-config"><code>ww config</code></a></td>
-<td>no</td>
-<td>Shows or saves the device selection of a project's <code>ww.toml</code></td>
+<td><span id="ww-udev"></span><a href="../reference/cli/files/#ww-udev"><code>ww udev</code></a></td>
+<td>Print udev rule to the stdout, run 'ww udev --help' for more information</td>
 </tr>
 </tbody>
 </table>
-<h2 id="ww-list"><code>ww list</code><a class="headerlink" href="#ww-list" title="Permanent link">&para;</a></h2>
-<p>Lists devices reporting a WireWeaver API id, without opening them: the information comes from USB string
-descriptors (see <a href="../transport/usb/">USB</a>), so it works even while another application is connected to the device.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>$ ww list
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>LOCATION             PRODUCT             SERIAL                    API                 HASH              LABEL
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>usb 003-1 c0de:cafe  WireWeaver Generic  09000F000251313438333634  all_gpio_api@0.1.0  5ff989a95162d4d7
+<div class="language-text highlight"><span class="filename">ww --help</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>WireWeaver command line tool
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>Usage: ww [OPTIONS] &lt;COMMAND&gt;
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>Commands:
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>  list          List connected devices implementing a WireWeaver API, without opening them
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  usb-loopback  Test the link to a device: round trips, then host → device and device → host speed
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>  api           API-related tools
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  introspect    Print the resource tree of the selected device&#39;s API, using its introspection data
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>  call          Call a method, read a property or write one, from the device&#39;s introspection data (TOOL-41)
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>  explain       Which bits of a buffer hold which value: every field with its bits, raw and decoded (TOOL-9)
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>  observe       Observe a trait level&#39;s `+observe` properties, from introspection alone (TOOL-11)
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>  stream        Stream a plain, counted or reliable stream, from introspection alone (API-41)
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>  sync          Keep several devices&#39; clocks on the host&#39;s UTC and show how well they follow (TOOL-16)
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>  hub           The ww hub: one process per user that holds devices and serves every program (SRV-13)
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>  info          What the device is: firmware, board, ids, label and last reset, whatever its API and version
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>  elf           The ELF directory: firmware ELFs stored by build id, for counters, log and crash decoding
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>  config        Show or save device selection in a project ww.toml
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>  settings      Tools around ww_settings::Store, device flash dumps included
+</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>  udev          Print udev rule to the stdout, run &#39;ww udev --help&#39; for more information
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>  help          Print this message or the help of the given subcommand(s)
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>
+</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>Options:
+</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>  -h, --help     Print help
+</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>  -V, --version  Print version
+</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>
+</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>Device selection (flags &gt; env variables &gt; ww.toml):
+</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>  -s, --serial &lt;SERIAL&gt;              Serial number or its part (case-insensitive) [env: WW_SERIAL]
+</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>  -l, --label &lt;LABEL&gt;                User label (case-insensitive) [env: WW_LABEL]
+</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>  -p, --product &lt;PRODUCT&gt;            Product description containing this substring (case-insensitive) [env: WW_PRODUCT]
+</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>      --manufacturer &lt;MANUFACTURER&gt;  Manufacturer containing this substring (case-insensitive) [env: WW_MANUFACTURER]
+</span><span id="__span-0-32"><a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>      --api &lt;NAME[@REQ]&gt;             Implemented API, optionally with a version requirement: name or name@req, e.g.
+</span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>                                     blinky_api@^0.1 [env: WW_API]
+</span><span id="__span-0-34"><a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>      --vid-pid &lt;VID:PID&gt;            USB vendor and product id in hex, e.g. c0de:cafe [env: WW_VID_PID]
+</span><span id="__span-0-35"><a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a>      --usb-path &lt;BUS-PORTS&gt;         USB bus and port chain as shown by &#39;ww list&#39;, e.g. 3-1.2 [env: WW_USB_PATH]
+</span><span id="__span-0-36"><a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a>      --rtt &lt;CHIP&gt;                   Connect over RTT through a debug probe instead of USB: the probe-rs chip name, e.g.
+</span><span id="__span-0-37"><a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a>                                     STM32G0B1RETx [env: WW_RTT]
+</span><span id="__span-0-38"><a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a>      --websocket &lt;URL&gt;              Connect over WebSocket instead of USB: the device&#39;s URL, e.g.
+</span><span id="__span-0-39"><a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a>                                     ws://127.0.0.1:8080/ww [env: WW_WEBSOCKET]
+</span><span id="__span-0-40"><a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a>      --probe &lt;SERIAL|VID:PID&gt;       Debug probe to use with --rtt, when there are several: its serial number or a part
+</span><span id="__span-0-41"><a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a>                                     of it, VID:PID in hex or VID:PID:SERIAL [env: WW_PROBE]
+</span><span id="__span-0-42"><a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>      --elf &lt;ELF&gt;                    Firmware ELF file: with --rtt the RTT control block address is taken from it
+</span><span id="__span-0-43"><a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a>                                     instead of scanning RAM (~1.5 s on an ST-LINK; RAM is still scanned if the running
+</span><span id="__span-0-44"><a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a>                                     firmware doesn&#39;t match it); `counters` and `report` decode with it when given here
+</span><span id="__span-0-45"><a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a>                                     on the command line [env: WW_ELF]
+</span><span id="__span-0-46"><a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a>      --probe-speed-khz &lt;KHZ&gt;        SWD clock with --rtt in kHz (the probe&#39;s default if not given) [env:
+</span><span id="__span-0-47"><a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a>                                     WW_PROBE_SPEED_KHZ]
+</span><span id="__span-0-48"><a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>      --timeout-ms &lt;MS&gt;              Request timeout in milliseconds [env: WW_TIMEOUT_MS]
+</span><span id="__span-0-49"><a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a>      --link-setup-timeout-ms &lt;MS&gt;   How long to wait for the device to answer when connecting, in milliseconds (default
+</span><span id="__span-0-50"><a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a>                                     depends on the transport: 1000 for USB), raise it if connecting fails with
+</span><span id="__span-0-51"><a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>                                     &quot;LinkSetup was not received&quot; [env: WW_LINK_SETUP_TIMEOUT_MS]
+</span><span id="__span-0-52"><a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>      --config &lt;PATH&gt;                Project config file to use instead of ww.toml in the current directory or its
+</span><span id="__span-0-53"><a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>                                     closest parent [env: WW_CONFIG]
+</span><span id="__span-0-54"><a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>      --no-config                    Do not load ww.toml [env: WW_NO_CONFIG]
 </span></code></pre></div>
-<ul>
-<li><code>LOCATION</code>: transport, bus and port chain, <abbr title="vendor ID">VID</abbr>:<abbr title="product ID">PID</abbr>. The <code>003-1</code> part is what <code>--usb-path</code> expects.</li>
-<li><code>API</code>: name and crate version of the API the firmware implements, from its USB string descriptor, <code>HASH</code>: its
-  signature. The wire version (<a href="../std_library/ww_version/"><code>w2.3</code></a>) isn't in that descriptor, so <code>ww list</code> can't
-  show it without connecting; <code>ww info</code> does, once the link is set up.</li>
-<li><code>LABEL</code>: user label set by the firmware, if any.</li>
-</ul>
-<p>Only devices matching the <a href="../advanced/choosing_a_device/#the-filters">device selection</a> are shown, so <code>ww list</code> is also the way to check
-what a set of filters (or a <code>ww.toml</code>) selects. When some of the filters come from <code>ww.toml</code>, a note saying so is
-printed to stderr.</p>
-<table>
-<thead>
-<tr>
-<th>Option</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>-a</code>, <code>--all</code></td>
-<td>Also list USB devices not reporting a WireWeaver API id</td>
-</tr>
-<tr>
-<td><code>--plain</code></td>
-<td>One device per line with <code>key=value</code> fields, without table formatting</td>
-</tr>
-<tr>
-<td><code>--probes</code></td>
-<td>List debug probes for <a href="../advanced/other_connections/#through-a-debug-probe"><code>--rtt</code></a> instead, with who holds each (also when <code>--rtt</code> is given)</td>
-</tr>
-</tbody>
-</table>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>$ ww list --plain
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>usb 003-1 c0de:cafe &quot;VHRD&quot; &quot;WireWeaver Generic&quot; serial=09000F000251313438333634 api=all_gpio_api@0.1.0 hash=5ff989a95162d4d7
-</span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>$ ww list --probes
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>PROBE        VID:PID    SERIAL                    STATE
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>STLink V2-1  0483:374b  066DFF485671664867023837  held by g0b1re (pid 4242) for STM32G0B1RETx
-</span></code></pre></div>
-<p>The device behind a probe isn't known before connecting, so this table has no API column; <code>ww --rtt CHIP info</code>
-shows it.</p>
-<h2 id="ww-introspect"><code>ww introspect</code><a class="headerlink" href="#ww-introspect" title="Permanent link">&para;</a></h2>
-<p>Connects to the selected device, downloads its introspection data (see <a href="../nomicon/model_bundle/">ww_self</a>) and
-prints the API as a resource tree: resource ids, methods with their signatures, properties with their access mode,
-streams and sinks, nested traits, arrays of resources and doc comments. A summary follows: resource, trait and type
-counts, size of the full API bundle and of the introspection data the device sent, referenced crates and the API
-hash. Traits and types a device leaves out of its introspection data because they are known from
-<a href="#ww-api">snapshots</a> are put back first, any that could not be put back are counted as not included.</p>
-<p>The tree looks the same as the one printed by <a href="#ww-api"><code>ww api tree</code></a> from source. Here with docs hidden:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>$ ww introspect -d
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>trait AllGpioApi all_gpio_api@0.1.0
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>└─ 0 impl port[]: ww_gpio::Bank
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>   ├─ 0 impl pin[]: ww_gpio::Pin
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>   │  ├─ 0 fn set_output_level(level: Level)
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>   │  ├─ 1 fn toggle()
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>   │  ├─ 2 fn output_level() -&gt; Level
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>   │  ├─ 3 fn input_level() -&gt; Level
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>   │  ├─ 7 stream event: IoPinEvent
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>   │  ├─ 8 fn set_mode(mode: Mode, initial: Option&lt;Level&gt;) -&gt; Result&lt;(), Error&gt;
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>   │  ├─ 9 fn mode() -&gt; Mode
-</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>   │  ├─ 10 rw property pull: Pull, write error: Error
-</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>   │  ├─ 11 rw property speed: Speed, write error: Error
-</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>   │  └─ 12 fn configure_events(enabled: IoPinEnabledEvents) -&gt; Result&lt;(), Error&gt;
-</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>   ├─ 8 fn capabilities() -&gt; BankCapabilities
-</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>   ├─ 9 rw property reference_voltage: Volt, write error: Error
-</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>   └─ 10 fn name() -&gt; String
-</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>
-</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>15 resources, 2 traits, 11 types, 4362 bytes full, 72 bytes sent
-</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a>crates: all_gpio_api@0.1.0, ww_gpio@0.1.0, ww_si@0.1.0, ww_numeric@0.2.0
-</span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>api hash: 6e87e4113afd0168
-</span></code></pre></div>
-<p><code>impl name[]: crate::Trait</code> is a nested trait (<code>[]</code> marking an array of them), properties show their access
-(<code>const</code>, <code>ro</code>, <code>rw</code>, <code>wo</code>) and whether they are observable, <code>stream</code> is device-to-host and <code>sink</code> host-to-device.
-The values of <a href="../api/constants/"><code>const</code> items</a> outside of arrays of traits are read from the device
-and shown after their type, <code>const property SERIAL: String = "E661A410"</code> (byte vectors as hex, struct and enum names
-left out); <code>--no-values</code> skips the reads.</p>
-<p>An <a href="../std_library/units_in_tools/#a-fixed-in-ww"><code>exact_units::Fixed</code></a> shows what its numbers are in
-and its bounds after the type, <code>rw property window: Fixed&lt;Second, Milli, u16, Range&lt;1, 5000&gt;&gt; [ms, 1..=5000]</code>, and its
-values with their unit, exactly as stored (<code>1730000000000000 µs</code>, <code>4 KiB</code>); indices and sequence numbers show what they
-count (<code>#3 (Sample)</code>, <code>seq 41 (Frame)</code>). <code>ww observe</code>, <code>ww stream</code> and <code>ww explain</code> print values the same way.</p>
-<p>With <code>-t</code>, all types the API refers to are listed after the tree, by their index in the bundle: structs with their
-fields, enums with their variants and discriminants, and each type's size kind (<code>unsized</code>, <code>final structure</code>,
-<code>self-describing</code>, <code>sized</code>) and enum repr:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>$ ww introspect -d -t
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>...
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>types
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>├─ 0 enum ww_gpio::Level sized, repr u1
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>│  ├─ 0 Low
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>│  └─ 1 High
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>├─ 1 enum ww_gpio::IoPinEvent sized, repr u2
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>│  ├─ 0 RisingEdge
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>│  ├─ 1 FallingEdge
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>│  └─ 2 Custom(u8)
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>...
-</span></code></pre></div>
-<table>
-<thead>
-<tr>
-<th>Option</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>-d</code>, <code>--skip-docs</code></td>
-<td>Do not print doc comments</td>
-</tr>
-<tr>
-<td><code>-t</code>, <code>--types</code></td>
-<td>Also print all types the API refers to</td>
-</tr>
-<tr>
-<td><code>--raw</code></td>
-<td>Print raw introspection data (Rust debug format) instead of the tree</td>
-</tr>
-<tr>
-<td><code>--raw-as-sent</code></td>
-<td>Same as <code>--raw</code>, but as the device sent it: traits and types known from snapshots are left out</td>
-</tr>
-<tr>
-<td><code>--no-values</code></td>
-<td>Do not read the values of <code>const</code> items</td>
-</tr>
-</tbody>
-</table>
-<p>Fails with an error if the device did not provide introspection data.</p>
-<h2 id="ww-api"><code>ww api</code><a class="headerlink" href="#ww-api" title="Permanent link">&para;</a></h2>
-<p>Works on API crate sources instead of a device: the crate is parsed the same way <code>ww_codegen!</code> does it, so no
-device and no build are needed.</p>
-<p><code>ww api tree &lt;path&gt;</code> prints the same resource tree as <code>ww introspect</code>, for the <code>#[ww_trait]</code> defined in the crate
-at <code>&lt;path&gt;</code>:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>$ ww api tree examples/blinky_api
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>trait BlinkyApi blinky_api@0.1.0
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>├─ 0 fn led_on()
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>└─ 1 fn led_off()
-</span></code></pre></div>
-<p><code>ww api ast &lt;path&gt;</code> prints the parsed API bundle in <a href="https://github.com/ron-rs/ron">RON</a> format, useful when
-debugging codegen or introspection.</p>
-<p>Both take <code>--name &lt;Trait&gt;</code> to pick the trait when the crate defines more than one, and <code>tree</code> also takes
-<code>-d</code>/<code>--skip-docs</code> and <code>-t</code>/<code>--types</code>.</p>
-<p><code>ww api scaffold &lt;path&gt;</code> prints the server side of an API: a server struct, a stub for every handler with its
-exact signature (methods and property getters/setters answer <code>Unimplemented</code>, stream and on-changed handlers do
-nothing, no array index is valid) and the matching <code>ww_codegen!</code> call. The output compiles as is, so a new firmware
-answers every request right away and the stubs are filled in one by one. Handler signatures depend on the codegen
-options, so pass the same ones the <code>ww_codegen!</code> call uses:</p>
-<table>
-<thead>
-<tr>
-<th>Option</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>--root &lt;Trait&gt;</code></td>
-<td></td>
-<td>The API root to scaffold: a trait name, or <code>module::Trait</code> in a crate with several roots (<code>wire_v2::Thermo</code>, EVO-37); required when the crate defines more than one</td>
-</tr>
-<tr>
-<td><code>--server &lt;Struct&gt;</code></td>
-<td><code>Server</code></td>
-<td>Name of the server struct</td>
-</tr>
-<tr>
-<td><code>--use-async</code></td>
-<td></td>
-<td>Async handlers</td>
-</tr>
-<tr>
-<td><code>--handler-model &lt;M&gt;</code></td>
-<td></td>
-<td>With <code>--use-async</code>: which handlers are <code>async fn</code>, the rest plain <code>fn</code>, see <a href="../api/handlers/">sync and async handlers</a></td>
-</tr>
-<tr>
-<td><code>--receiver-model &lt;M&gt;</code></td>
-<td></td>
-<td>Which items run side by side through <code>&amp;self</code> handlers, the rest <code>&amp;mut self</code>, see <a href="../api/shared_handlers/">shared and exclusive handlers</a></td>
-</tr>
-<tr>
-<td><code>--alloc</code></td>
-<td></td>
-<td>Handlers for <code>no_alloc = false</code>, taking and returning owned types (<code>String</code> instead of <code>&amp;str</code>, see <a href="../advanced/hub_sharing/#servers-on-a-pc">the ww hub</a>)</td>
-</tr>
-<tr>
-<td><code>--method-model &lt;M&gt;</code></td>
-<td><code>_=immediate</code></td>
-<td>As <code>method_model</code> in <code>ww_codegen!</code>, see <a href="../api/methods/">methods</a></td>
-</tr>
-<tr>
-<td><code>--property-model &lt;M&gt;</code></td>
-<td><code>_=get_set</code></td>
-<td>As <code>property_model</code>, see <a href="../api/properties/">properties</a></td>
-</tr>
-<tr>
-<td><code>--const-model &lt;M&gt;</code></td>
-<td></td>
-<td><code>BOARD=fn</code> and the like: <code>const</code> items fixed at boot or link time, see <a href="../api/constants/">constants</a></td>
-</tr>
-<tr>
-<td><code>--medium &lt;Type&gt;</code></td>
-<td><code>()</code></td>
-<td>Medium type handlers get in their <code>Context</code></td>
-</tr>
-<tr>
-<td><code>--omit &lt;items&gt;</code></td>
-<td></td>
-<td><a href="../api/optional_items/">Optional items</a> to leave out, e.g. <code>i2c.pullups,reset</code></td>
-</tr>
-<tr>
-<td><code>-o</code>, <code>--output &lt;file&gt;</code></td>
-<td>stdout</td>
-<td>Write to a file; an existing file is not overwritten</td>
-</tr>
-</tbody>
-</table>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>ww<span class="w"> </span>api<span class="w"> </span>scaffold<span class="w"> </span>examples/blinky_api<span class="w"> </span>--use-async<span class="w"> </span>-o<span class="w"> </span>firmware/src/server.rs
-</span></code></pre></div>
-<p>In a crate with several roots (EVO-37), <code>--root</code> takes the module path, and the printed <code>ww_codegen!</code> call and the
-scaffold's own comments name the root by it too, so the output compiles as is:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>ww<span class="w"> </span>api<span class="w"> </span>scaffold<span class="w"> </span>tests/multi_root_api<span class="w"> </span>--root<span class="w"> </span>wire_v2::Thermo
-</span></code></pre></div>
-<p><code>ww api line new &lt;path&gt;</code> starts the next wire line of a crate with several roots (TOOL-33): it copies the module of the
-root on the highest line (or <code>--from wire_v2</code>) to <code>src/wire_v3.rs</code> (<code>--module</code> names it), declares it in <code>src/lib.rs</code>
-and lists <code>"wire_v3::Thermo" = "w3.0"</code> in <code>[package.metadata.wire_weaver.roots]</code>, keeping the manifest's comments.
-Then make the line's breaking change in the new module. <code>ww api line retire &lt;path&gt; wire_v1</code> removes a line no device
-runs any more: its <code>roots</code> entry, and puts <code>pub mod</code> behind <code>#[cfg(feature = "retired_wire_v1")]</code> with a new <code>retired_wire_v1 = []</code> feature nothing enables (its wire version moves to <code>[package.metadata.wire_weaver.retired_roots]</code>, which only lets the module compile with the feature on: <code>cargo build --features retired_wire_v1</code>; the checker doesn't read it), so the module file stays in the source (<code>--delete</code> removes the file instead, refused unless git tracks it unchanged, <code>--force</code> skips that), with the breaking crate bump of the
-last version that saved the root (<code>--no-bump</code> leaves the version alone, a root never saved needs none). <code>ww api save</code>
-then records the removal. Only roots in single-file top-level modules are handled.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>ww<span class="w"> </span>api<span class="w"> </span>line<span class="w"> </span>new<span class="w"> </span>tests/multi_root_api
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>ww<span class="w"> </span>api<span class="w"> </span>line<span class="w"> </span>retire<span class="w"> </span>tests/multi_root_api<span class="w"> </span>wire_v1
-</span></code></pre></div>
-<p><code>ww api keep-superseded OLD.ron --current CUR.ron --into DIR</code> keeps the definitions an earlier snapshot of a crate
-version had and its current snapshot of the same version no longer has, in <code>DIR</code> (the crate's
-<code>api_snapshots/superseded/</code>), as <code>ww api save</code> does by itself when it refreshes a snapshot in place: for a refresh
-that happened before, with the earlier snapshot taken from git history. See
-<a href="../nomicon/checker_dependency_changes/#superseded-definitions-evo-68">superseded definitions</a>.</p>
-<p><code>ww api cache PATH...</code> copies the snapshots of every crate under a path (a checkout of <code>ww_stdlib</code>, a product's API
-crates, or an <code>api_snapshots/</code> directory itself) into this user's cache, <code>~/.wire_weaver/snapshots/</code>, each checked
-first. <code>ww api fetch CRATE VERSION</code> finds one crate version's snapshot through everything this host has (the
-snapshots embedded in <code>ww</code>, the cache, Cargo's sources), then crates.io and the GitHub repository
-<code>~/.wire_weaver/sources.toml</code> names for the crate, and says where it found it; <code>WW_OFFLINE=1</code> turns the fetch off.
-See <a href="../evolution/snapshots/">finding snapshots</a>.</p>
-<p><code>ww api refresh-pins CRATE [--snapshot FILE] [--accept-breaking] [--dry-run]</code> rewrites the pinned references of the
-snapshot of a crate's current version (the signatures of other crates' definitions it leaves out, and those crates'
-versions) to what the source gives, keeping every other byte, for a frozen fixture that follows its dependencies by
-path; refused on a wire break unless <code>--accept-breaking</code>. See
-<a href="../nomicon/checker_older_snapshots/#a-snapshot-saved-by-an-older-wire_weaver-evo-70">a snapshot saved by an older wire_weaver</a>.</p>
-<p><code>ww api save &lt;path&gt;</code> saves every <code>#[ww_trait]</code>/<code>#[ww_api_root]</code> trait defined in the crate's <code>src/lib.rs</code>, and every
-<code>#[derive_shrink_wrap]</code> type and unit marker struct (<code>pub struct Volt;</code>) defined there, in a <code>pub mod</code> at any depth,
-or re-exported from a module with <code>pub use</code> (each known by its path and name, <code>units::Volt</code>) into <code>&lt;path&gt;/api_snapshots/&lt;crate&gt;_&lt;major&gt;_&lt;minor&gt;_&lt;patch&gt;.ron</code>, for example
-<code>ww_gpio/api_snapshots/ww_gpio_0_1_0.ron</code> (in ww_stdlib). Commit the snapshot and never change it afterward.
-A crate with several API roots (a <code>[package.metadata.wire_weaver.roots]</code> table, <a href="../evolution/multi_line_host/#several-lines-in-one-crate">several lines in one
-crate</a>) gets a snapshot per root instead,
-<code>&lt;path&gt;/api_snapshots/&lt;crate&gt;_&lt;major&gt;_&lt;minor&gt;_&lt;patch&gt;.&lt;module path&gt;.&lt;Trait&gt;@w&lt;line&gt;.&lt;revision&gt;.ron</code>
-(<code>multi_root_api_0_1_0.wire_v2.Thermo@w2.1.ron</code>): the root and what it reaches, saved only when the root changed
-(<a href="../evolution/checking_every_commit/#a-crate-with-several-roots">Several API roots in one crate</a>).
-It is a regular API bundle in RON: the root is named after the crate and has one nested trait resource per trait,
-definitions from this crate are included, and traits and types from other crates are only referenced by crate
-version, path and name, and signature. Save a snapshot of each of those crates too.</p>
-<p>A signature is a hash of the full definition with docs, including everything it refers to, calculated as if nothing
-was skipped (<code>ww_self::signature</code>). A definition restored from another crate's snapshot can then be checked to be
-exactly the one that was left out, which catches a crate changed without bumping its version. The client does the same
-when it compares its API with a device's: a skipped trait or type with the same crate version but a different
-signature makes the resources using it incompatible.</p>
-<p>A device leaves traits and types known from the snapshots of the crates it uses out of its introspection data,
-referring to them by crate version, name and signature, which makes it much smaller (e.g. ww_stdlib's <code>examples/all_gpio_api</code>
-goes from 4363 to 72 bytes). Codegen leaves a definition out only when the dependency's own <code>api_snapshots/</code> (in its
-source directory, found through <code>Cargo.lock</code>) has exactly the same one: an unpublished crate version that changed
-after its snapshot was saved stays in-line. The API hash is calculated over the data as sent. Generated clients embed
-their own API in the same form. A host puts the left-out definitions back after download or loading from cache,
-checking signatures, through <code>ww_snapshots</code> (<a href="../evolution/snapshots/">finding snapshots</a>): the snapshots embedded in
-<code>ww</code> and the Python wheel, the cache <code>~/.wire_weaver/snapshots/</code>, Cargo's sources on the machine, then crates.io or
-the crate's repository. One found nowhere stays skipped: its resources are checked by crate version and signature
-only, and a value of it is opaque. In this repo, <code>just save-snapshots</code> saves the snapshots of <code>ww_tap</code>, <code>ww_timebase</code>,
-<code>ww_link</code>, <code>ww_client_server</code> and the tests' fixtures into their own <code>api_snapshots/</code> (ww_base and ww_stdlib save
-theirs in their own repositories); a test (<code>wire_weaver_core</code>, <code>stdlib_evolution</code>) fails if any is out of date. A snapshot is RON for people to read, its
-header holds the <abbr title="Secure Hash Algorithm">SHA</abbr>-256 of the shrink_wrap bytes it stands for (<code>// shrink_wrap sha256: ..</code>); every reader encodes the RON and refuses a mismatch, and <code>ww</code> embeds only the bytes.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>$ ww api save ww_uart
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>saved ww_uart/api_snapshots/ww_uart_0_1_0.ron, 12 resources, 1 traits, 11 types (0 traits and 2 types not included)
-</span></code></pre></div>
-<p>Running it again does nothing if nothing changed. Only the snapshot of the version in <code>Cargo.toml</code> is written: when the
-source changed since it was saved, it is refreshed, which is only right for a version that was never published. A
-released version's snapshot never changes, including for doc comments only: bump the crate version instead (see
-<a href="../evolution/versions/#doc-comments">evolution rules</a>, doc-only changes bump the compatible position, so that tools can
-tell that improved docs are available) and save the new version's snapshot. A snapshot is only saved if the version is
-bumped enough since the previous version's snapshot (<code>--force</code> saves anyway), see below.</p>
-<p><code>ww api check &lt;path&gt;</code> is the <a href="../evolution/checker_tool/">evolution checker</a>: it compares the crate with its latest
-snapshot and fails if the version is not bumped enough for what changed (breaking position for breaking changes,
-compatible position for anything else, doc comments included), naming the rule each breaking change breaks; with
-<code>--strict</code> a crate without a snapshot fails too. A crate with several API roots is checked root by root, each
-against its own latest snapshot, and <code>ww api save</code> records a root removed from the <code>roots</code> table (<a href="../evolution/checking_every_commit/#a-crate-with-several-roots">checking each
-root</a>). An API crate runs the same check from its own test, see
-<a href="../evolution/checking_every_commit/">checking at every commit</a>. <code>ww api diff &lt;path&gt;</code> compares the same versions and
-lists every change, doc comments included, see <a href="../evolution/checker_tool/#listing-every-change">listing all changes</a>.</p>
-<p>Current limitations, same as for codegen: traits are only found in <code>src/lib.rs</code>, a dependency reached through another
-crate's re-export is only resolved for the ones <code>wire_weaver</code> re-exports (<code>ww_version</code>, <code>shrink_wrap</code>), and crates
-with a workspace-inherited version can't be loaded.</p>
-<h2 id="ww-observe"><code>ww observe</code><a class="headerlink" href="#ww-observe" title="Permanent link">&para;</a></h2>
-<p>Observes a trait level's <code>+observe</code> properties (<a href="../advanced/observe_levels/">Observing properties</a>) from introspection
-alone, no generated code needed (TOOL-11, the same dynamic client <a href="../advanced/python_observing/">Python</a> uses):</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>$ ww observe motor --rate 10
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>observing motor (3 properties): speed, current, position
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>budget: 20.0 kB/s
-</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>Ctrl+C to stop
-</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>{speed: 1500, current: 3, position: 1024}  rate 98.2/s  link 982/s
-</span></code></pre></div>
-<p><code>&lt;path&gt;</code> is dotted/indexed (<code>motor</code>, <code>bank[0]</code>), empty for the API root. Without <code>--rate</code> every observable property
-is asked for on-change; with it, all of them periodically at that rate (milliseconds). Prints each update's present
-values, the measured update rate and the link bytes/s it costs, until Ctrl+C. See
-<a href="../advanced/observe_levels/">Observing properties</a> for the host-side model this reuses.</p>
-<p><code>--samples MS</code> observes every sample of the level's <code>+batched</code> properties, in batches at most <code>MS</code> old
-(<a href="../advanced/every_sample/">Every sample</a>): one line per sample with its device time in seconds, the
-other properties as before.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>$ ww observe foc --samples 5
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>  4294.966696 i_a: 1250 mA
-</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>  4294.966736 i_a: 1262 mA
-</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>  ..
-</span></code></pre></div>
-<h2 id="ww-call"><code>ww call</code><a class="headerlink" href="#ww-call" title="Permanent link">&para;</a></h2>
-<p>Calls a method, reads a property or writes one, on any device, from its introspection data alone (TOOL-41). The
-argument is a Rust expression, the same one <a href="#ww-explain"><code>ww explain</code></a> reads: a method call, a method without
-arguments by its name, a property by its path, or a property write. Quote it when it holds parentheses or spaces.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>ww<span class="w"> </span>call<span class="w"> </span>led_on<span class="w">                     </span><span class="c1"># a method without arguments</span>
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>ww<span class="w"> </span>call<span class="w"> </span><span class="s1">&#39;set_led(true)&#39;</span><span class="w">            </span><span class="c1"># a method with an argument</span>
-</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>ww<span class="w"> </span>call<span class="w"> </span>gain<span class="w">                       </span><span class="c1"># a property read</span>
-</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>ww<span class="w"> </span>call<span class="w"> </span><span class="s1">&#39;gain = 8&#39;</span><span class="w">                 </span><span class="c1"># a property write</span>
-</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>ww<span class="w"> </span>call<span class="w"> </span><span class="s1">&#39;channel[1].enabled&#39;</span><span class="w">       </span><span class="c1"># a property in an array of traits</span>
-</span></code></pre></div>
-<p><code>ww call</code> prints the return value or the value read, or <code>()</code> for a method that returns nothing and for a write.
-Numbers with a unit print with it. A value outside its type's bounds is refused before anything is sent, and a
-method's <code>Err</code> is printed as an error with exit code 1.</p>
-<h2 id="ww-explain"><code>ww explain</code><a class="headerlink" href="#ww-explain" title="Permanent link">&para;</a></h2>
-<p>Shows which bits of a buffer hold which value (TOOL-9): every field with its place in the buffer, its raw bits, its
-type and its decoded value, the lengths, enum discriminants, <code>Option</code> flags and padding in between, and a hex map
-coloured by field. Useful to check what a device really sends, to read a captured frame, or to learn the
-<a href="../serdes/derive/">wire format</a> on your own types.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>$ ww explain --crate api &#39;sub_byte(I2cAddress::Ten(0x2A5), 100, -300)&#39;
-</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>sub_byte arguments · 4 bytes
-</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
-</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>0000  d4 b9 2d 40 
-</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>
-</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>bits             raw                  field                      type         value
-</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>0‥10                                  addr                       I2cAddress   Ten
-</span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>0                1                      discriminant             u32          1
-</span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>1‥10             1010 1001 01           0                        ub10         677  0x2a5
-</span><span id="__span-13-10"><a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a>11‥17            1100 100             a                          ub7          100
-</span><span id="__span-13-11"><a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a>18‥27            1011 0101 00         b                          ib10         -300  0x2d4
-</span><span id="__span-13-12"><a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a>
-</span><span id="__span-13-13"><a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a>28 bits in values, 4 padding or unread
-</span></code></pre></div>
-<p><code>&lt;what&gt;</code> is a type of the API (<code>Config</code>), or a resource path: a method's arguments (<code>motor.set_speed</code>, <code>--return</code> for
-its return value), a property's value, a stream's item. The bytes come in hex (<code>0a1b2c</code>, <code>0a 1b 2c</code>, <code>0x0a,0x1b</code>),
-from <code>--file</code>, or as a value written as a Rust expression, which is encoded first:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>$ ww explain Config --value &#39;Config { mode: Mode::Fast, gains: [1.0, 2.5], name: &quot;x&quot;, limit: None }&#39;
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>$ ww explain &#39;motor.set_speed(1.5, Dir::Cw)&#39;     # a call: its arguments
-</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>$ ww explain &#39;motor.limit = 3&#39;                   # a property write
-</span></code></pre></div>
-<p>Literals take the type of their field: <code>5</code> is a <code>u16</code>, a <code>ub3</code> or an <code>f32</code> as the field says, and a value out of
-range is an error naming the field (<code>argument a: 200 is out of range for ub7</code>). Struct literals (<code>Name { a: 1 }</code>,
-<code>..Default::default()</code> for the rest), enum variants (<code>Mode::Fast</code> or <code>Fast</code>), <code>Some</code>/<code>None</code>, <code>Ok</code>/<code>Err</code>, tuples,
-arrays (<code>[0; 4]</code>, <code>vec![..]</code>, <code>b"bytes"</code>, <code>0xa102</code> for bytes), ranges and negative numbers work. The values <code>ww</code>
-prints (<code>ww introspect</code>, <code>ww observe</code>) are written the same way and can be pasted back; quantities go in <code>q!(..)</code>: <code>q!(3300 mV)</code>, <code>q!(1.2e-4 N*m/(rad/s))</code> (<code>*</code> for <code>·</code>, <code>u</code> for <code>µ</code>, a string for other symbols: <code>q!("20 °C")</code>), and a plain number is in the unit itself. Into an <a href="../std_library/units_in_tools/#a-fixed-in-ww"><code>exact_units::Fixed</code></a> a quantity converts exactly into its scale and number type (<code>q!(5 ms)</code> into <code>Fixed&lt;Second, Micro, u64&gt;</code> is 5000) or is an error naming the type (<code>not a whole number of µs</code>, <code>70000 is out of range for u16</code>, <code>6000 is out of 1..=5000</code>); a plain number there is the stored number, as are an index's and a sequence number's (an <code>IndexFrom1</code> refuses 0).</p>
-<p>A whole message as it goes over the link, envelope and payload: <code>ww explain request HEX</code> for a request,
-<code>ww explain event HEX</code> for an event (<code>--for PATH</code> names the method or property it answers; a stream's data names its
-stream itself), and <code>--request</code> to see the request a call, a property write or a read is on the wire:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>$ ww explain --crate api &#39;add(7, -2)&#39; --request
-</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>Request Call add · 10 bytes
-</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>
-</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>0000  01 01 00 07 00 00 00 fe  ff 01 
-</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>
-</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>bits             raw                  field                      type         value
-</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>0‥79                                  ·                          Request      
-</span><span id="__span-15-8"><a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>0‥7              0000 0001              seq                      uvlq32       1
-</span><span id="__span-15-9"><a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a>8‥15 ↩9l         0000 0001 ↩0001        path                     PathKind::Absolute [1]  (add)
-</span><span id="__span-15-10"><a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a>16‥71                                   kind                     RequestKind  Call
-</span><span id="__span-15-11"><a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a>16‥19            0000                     discriminant           nib          0
-</span><span id="__span-15-12"><a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a>24‥71                                     args                   TailBytes    
-</span><span id="__span-15-13"><a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a>24‥55            07000000                   a                    u32          7
-</span><span id="__span-15-14"><a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a>56‥71            1111 1110 1111 1111        b                    i16          -2  0xfffe
-</span><span id="__span-15-15"><a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a>
-</span><span id="__span-15-16"><a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a>72 bits in values, 8 padding or unread
-</span></code></pre></div>
-<p>The envelope (sequence number, path, request or event kind) is read with the <code>ww_client_server</code> types, the payload
-inside it by the resource the path names. A path through a global trait id is shown but its payload is not
-explained yet, nor are the multi requests and a level's property updates.</p>
-<p>Front bits are counted from bit 7 of byte 0. Lengths and sizes are nibbles read from the back of the buffer (or of
-the unsized value they are in), shown as <code>↩</code> with the byte and its half: <code>↩97h</code> is bits 7:4 of byte 97, <code>↩97l</code> bits
-3:0. The API comes from the device, or without one from the crate defining it (<code>--crate PATH</code>, <code>--trait NAME</code> when
-it has more than one) or a saved bundle (<code>--bundle FILE</code>, see <a href="#ww-api"><code>ww api save</code></a>). When the bytes don't decode,
-the tree shows how far it got and where it stopped.</p>
-<h2 id="ww-usb-loopback"><code>ww usb-loopback</code><a class="headerlink" href="#ww-usb-loopback" title="Permanent link">&para;</a></h2>
-<p>Checks the link to the selected device in three stages, each with a progress bar, then prints a summary table:</p>
-<ol>
-<li><code>loopback</code>: one message at a time to the device and back, counting round trips per second, lost echoes (none
-   within <code>--echo-timeout-ms</code>) and corrupted ones (each message carries data that checks itself).</li>
-<li><code>tx_speed</code>: host → device, the device discards the messages. An echoed marker every 32 messages (at most 2 in
-   flight) keeps the host from running ahead of a slow device.</li>
-<li><code>rx_speed</code>: device → host, the device answers each request with 64 messages (at most 2 requests in
-   flight); gaps in their numbering are lost.</li>
-</ol>
-<p>The device's link layer answers (<code>Loopback</code> in <a href="../advanced/link_layer/">ww_link</a>), so this works with any device,
-whatever its API, without downloading its introspection. The command exits with an error when anything was lost or
-corrupted, or when the device stopped answering (3 timeouts in a row). The numbers above are defaults of the tuning
-options in the table below (<code>--help</code> lists them under "Test tuning"), e.g. for a slow transport or a device with
-small buffers.</p>
-<table>
-<thead>
-<tr>
-<th>Option</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>--duration-sec &lt;N&gt;</code></td>
-<td><code>10</code></td>
-<td>How long to run each stage</td>
-</tr>
-<tr>
-<td><code>--packet-size &lt;N&gt;</code></td>
-<td><code>max</code></td>
-<td>Size of each link message (8 bytes of header and data), capped to what both sides accept</td>
-</tr>
-<tr>
-<td><code>--echo-timeout-ms &lt;MS&gt;</code></td>
-<td><code>500</code></td>
-<td>An echo (round trip, marker or device → host reply) missing for this long is lost</td>
-</tr>
-<tr>
-<td><code>--timeouts-in-a-row &lt;N&gt;</code></td>
-<td><code>3</code></td>
-<td>Give up after this many echo timeouts in a row</td>
-</tr>
-<tr>
-<td><code>--marker-every &lt;N&gt;</code></td>
-<td><code>32</code></td>
-<td>Host → device: messages between two echoed markers</td>
-</tr>
-<tr>
-<td><code>--markers-in-flight &lt;N&gt;</code></td>
-<td><code>2</code></td>
-<td>Host → device: markers in flight at most, the host waits for their echoes beyond that</td>
-</tr>
-<tr>
-<td><code>--rx-batch &lt;N&gt;</code></td>
-<td><code>64</code></td>
-<td>Device → host: messages the device sends for one request (at least 2)</td>
-</tr>
-<tr>
-<td><code>--batches-in-flight &lt;N&gt;</code></td>
-<td><code>2</code></td>
-<td>Device → host: requests in flight at most</td>
-</tr>
-</tbody>
-</table>
-<p>Lost or corrupted packets usually point at the hardware rather than the software: a bad cable, a malfunctioning
-hub, a powered hub used without power, or power problems on an externally powered device.</p>
-<h2 id="ww-dfu"><code>ww dfu</code><a class="headerlink" href="#ww-dfu" title="Permanent link">&para;</a></h2>
-<p>Firmware update steps through the <a href="../std_library/ww_dfu/"><code>ww_dfu</code></a> traits. These work with any device that
-implements the trait somewhere in its API, whatever the API and its version: <code>ww dfu</code> connects without the user API
-check and calls the trait through a <a href="../nomicon/addressing_paths/">global trait path</a>, which the device resolves itself. So a
-<code>ww</code> built today can still reboot a device whose firmware is years older.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>$ ww dfu reboot --serial 4B333720
-</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>blinky_api@0.1.0 reboots into the updater
-</span></code></pre></div>
-<table>
-<thead>
-<tr>
-<th>Command / option</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>reboot</code></td>
-<td></td>
-<td><code>ww_dfu::BootControl::reboot</code>, then exits without waiting for the device</td>
-</tr>
-<tr>
-<td><code>reboot --into &lt;TARGET&gt;</code></td>
-<td><code>updater</code></td>
-<td><code>updater</code> (bootloader with a transport or recovery app) or <code>app</code> (normal reset, applies a staged update)</td>
-</tr>
-<tr>
-<td><code>flash &lt;FILE&gt;</code></td>
-<td></td>
-<td>A whole update of a <a href="https://github.com/romixlab/chunky_mcu_updater">chunky</a> device: delta, trial, confirm, <code>ww chunky flash</code> (below)</td>
-</tr>
-<tr>
-<td><code>status</code></td>
-<td></td>
-<td><code>UpdateNode::node</code>: role, profile, product, layout, version, floor, seal, boot state, last update; <code>Stage</code> limits</td>
-</tr>
-<tr>
-<td><code>confirm</code></td>
-<td></td>
-<td><code>BootControl::confirm</code>: keep the trial image (the firmware normally does this itself after its self-test)</td>
-</tr>
-<tr>
-<td><code>revert</code></td>
-<td></td>
-<td><code>BootControl::revert</code>: give up the trial image (the old one runs after the next reset), or withdraw a staged one</td>
-</tr>
-</tbody>
-</table>
-<p>When a <a href="../advanced/hub_sharing/">ww hub</a> serves the device to other programs too, <code>reboot</code>, <code>flash</code>, <code>confirm</code> and <code>revert</code>
-take it whole while they run (<a href="../advanced/hub_claims/#the-whole-device">exclusive access</a>):
-other programs' calls and writes are refused naming <code>ww dfu</code>, and the hub doesn't steer the device's clock. <code>flash</code>
-keeps it across the device's reset into the trial.</p>
-<p>A device without <code>ww_dfu::BootControl</code>, or with an incompatible version of <code>ww_dfu</code>, answers that it doesn't implement
-the trait. On an RP2350 whose updater is the boot <abbr title="read-only memory">ROM</abbr>, <a href="#ww-dfu-rp"><code>ww dfu rp flash --wait --follow</code></a> then
-writes the new image and waits for the app to come back; a single command that follows any device through its
-updater is not done yet (CLT-21). An A/B device whose app takes updates itself has no updater of its own: <code>reboot
---into updater</code> there goes to the chip's boot <abbr title="read-only memory">ROM</abbr> (the B135's STM32 <abbr title="read-only memory">ROM</abbr> <abbr title="device firmware update">DFU</abbr>), and <code>ww dfu reboot</code> says so.</p>
-<h3 id="ww-dfu-flash"><code>ww dfu flash</code><a class="headerlink" href="#ww-dfu-flash" title="Permanent link">&para;</a></h3>
-<p>Runs <code>ww chunky flash</code> (chunky_mcu_updater's <code>chunky_ww_cli</code>, part of <code>ww</code>) with the arguments after <code>flash</code> and your
-device selection, flags typed before <code>dfu</code> or after <code>flash</code> alike; <code>ww dfu flash --help</code> is its help. A <code>ww</code> built
-without it runs the <code>ww-chunky</code> <a href="#plugins">plugin</a> from PATH instead, and says so when there is none. It updates a device whose app serves
-<code>ww_dfu</code> with chunky's <code>chunky_ww</code> (scenario <code>2C-APP-STEP</code>), with the host library <code>chunky_ww_host</code>: reads what the device holds (<code>Inventory::chunks</code>), plans a delta against it (chunks the device has
-are copied on the device, only the rest goes over the wire), sends the steps with as many in flight as the device
-takes and a progress bar, has the device verify and stage the image, reboots it into a trial, follows it by serial
-number and waits until the new firmware confirms itself, or the device reverts to the old image.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>$ ww dfu flash target/thumbv7em-none-eabihf/release/b135_fw -s 0B135A01   # abridged
-</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>note no --fw-version: sealed as 66052 (1.2.4), the running version + 1
-</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>plan 61 steps: 124 chunks copied on the device, 3 sent, 1 kept, 2 blocks erased
-</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>✔ staged in 1.9s: 7 KB over the wire for a 256 KB image
-</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>back running 66052 (1.2.4), Trial
-</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>✔ 66052 (1.2.4) runs and confirmed itself, 14.2s in all
-</span></code></pre></div>
-<p>The file is an <abbr title="Executable and Linkable Format">ELF</abbr> (detected by its magic bytes; its load segments must lie in the device's ACTIVE slot), an image
-already sealed for the device (as long as ACTIVE, with its descriptor), or a raw binary payload. An <abbr title="Executable and Linkable Format">ELF</abbr> or a binary
-is sealed for the device first: its product id and its seal scheme from <code>UpdateNode::node</code>, an image for another
-product or scheme is refused before anything is sent.</p>
-<table>
-<thead>
-<tr>
-<th>Option</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>--fw-version &lt;V&gt;</code></td>
-<td>the running version + 1</td>
-<td>Release version, a number or <code>x.y.z</code> (packed <code>major &lt;&lt; 16 \| minor &lt;&lt; 8 \| patch</code>)</td>
-</tr>
-<tr>
-<td><code>--product &lt;ID&gt;</code></td>
-<td>the device's</td>
-<td>Product id; another one than the device's is refused</td>
-</tr>
-<tr>
-<td><code>--counter &lt;N&gt;</code></td>
-<td>the device's floor</td>
-<td>Anti-rollback counter</td>
-</tr>
-<tr>
-<td><code>--key &lt;FILE&gt;</code></td>
-<td></td>
-<td>Release key (<code>chunky keygen</code>) for a device that checks Ed25519 signatures</td>
-</tr>
-<tr>
-<td><code>--unsigned</code></td>
-<td>for an <code>unsigned</code> device</td>
-<td>Seal without a signature; a device that checks signatures refuses it</td>
-</tr>
-<tr>
-<td><code>--chip &lt;NAME&gt;</code></td>
-<td>by the device's layout id</td>
-<td>chunky chip preset, for a layout this <code>ww</code> doesn't know</td>
-</tr>
-<tr>
-<td><code>--in-flight &lt;N&gt;</code></td>
-<td>the device's</td>
-<td>Steps outstanding at most</td>
-</tr>
-<tr>
-<td><code>--no-reboot</code></td>
-<td></td>
-<td>Stop after staging; <code>ww dfu reboot --into app</code> starts the trial</td>
-</tr>
-</tbody>
-</table>
-<p>Each ERASE step waits for the slowest erase of one block of the part (an STM32H7 128 KB sector: up to 4 s, while a
-single-bank part doesn't answer), the reboot for the bootloader's swap. When the device finds <abbr title="device firmware update">DFU</abbr> changed under the
-plan (<code>Error::Custom(1)</code>, chunky's <code>CUSTOM_NOT_BLANK</code>), the host reads it again and plans again; a lost reply is
-resumed from <code>Stage::progress</code>.</p>
-<h3 id="ww-dfu-rp"><code>ww dfu rp</code><a class="headerlink" href="#ww-dfu-rp" title="Permanent link">&para;</a></h3>
-<p>RP2040 and RP2350 boot ROMs in BOOTSEL mode, over PICOBOOT: no WireWeaver on the device, no picotool or libusb on
-the host. Used to flash an RP2350 whose app rebooted itself into the boot <abbr title="read-only memory">ROM</abbr> (<code>ww_dfu::BootControl::reboot</code>, see
-<a href="#ww-dfu"><code>ww dfu reboot</code></a>), and to follow it back into the new firmware.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>ww<span class="w"> </span>dfu<span class="w"> </span>rp<span class="w"> </span>list<span class="w">                                   </span><span class="c1"># boot ROMs in BOOTSEL mode with their serial numbers</span>
-</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>ww<span class="w"> </span>dfu<span class="w"> </span>rp<span class="w"> </span>info<span class="w"> </span>-s<span class="w"> </span>E661<span class="w">                           </span><span class="c1"># chip id (RP2350)</span>
-</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>ww<span class="w"> </span>dfu<span class="w"> </span>rp<span class="w"> </span>flash<span class="w"> </span>app.uf2<span class="w"> </span>-s<span class="w"> </span>E661<span class="w">                  </span><span class="c1"># erase, write, verify, reboot into the new image</span>
-</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>ww<span class="w"> </span>dfu<span class="w"> </span>rp<span class="w"> </span>flash<span class="w"> </span>target/thumbv8m.main-none-eabihf/release/app<span class="w"> </span>-s<span class="w"> </span>E661<span class="w">  </span><span class="c1"># an ELF works too, no objcopy needed</span>
-</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>ww<span class="w"> </span>dfu<span class="w"> </span>rp<span class="w"> </span>flash<span class="w"> </span>app.uf2<span class="w"> </span>-s<span class="w"> </span>E661640843522C2F<span class="w"> </span>--wait<span class="w"> </span><span class="m">10</span><span class="w"> </span>--follow
-</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>ww<span class="w"> </span>dfu<span class="w"> </span>rp<span class="w"> </span>flash<span class="w"> </span>app.elf<span class="w"> </span>-s<span class="w"> </span>E661<span class="w"> </span>--follow<span class="w">          </span><span class="c1"># a running device: rebooted into BOOTSEL, reworks checked, written</span>
-</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>ww<span class="w"> </span>dfu<span class="w"> </span>rp<span class="w"> </span>reboot<span class="w"> </span>-s<span class="w"> </span>E661<span class="w"> </span><span class="o">[</span>--bootsel<span class="o">]</span><span class="w">             </span><span class="c1"># reboot (RP2350), into BOOTSEL again with --bootsel</span>
-</span></code></pre></div>
-<table>
-<thead>
-<tr>
-<th><code>flash</code> option</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>--addr &lt;ADDR&gt;</code></td>
-<td><code>0x10000000</code></td>
-<td>Flash address of a raw binary (any file that isn't <code>.uf2</code> or an <abbr title="Executable and Linkable Format">ELF</abbr>)</td>
-</tr>
-<tr>
-<td><code>--family &lt;F&gt;</code></td>
-<td><code>rp2350</code></td>
-<td>UF2 family to take blocks of: <code>rp2350</code>, <code>rp2040</code> or <code>any</code></td>
-</tr>
-<tr>
-<td><code>--wait &lt;SECONDS&gt;</code></td>
-<td>10 after <code>ww</code> rebooted the device</td>
-<td>Wait this long for the BOOTSEL device with the <code>--serial</code> to appear</td>
-</tr>
-<tr>
-<td><code>--follow</code></td>
-<td></td>
-<td>After the reboot, wait for a WireWeaver device with the same serial and show it</td>
-</tr>
-<tr>
-<td><code>--no-reboot</code></td>
-<td></td>
-<td>Don't reboot after writing</td>
-</tr>
-<tr>
-<td><code>--allow-unknown-reworks &lt;N,..&gt;</code></td>
-<td></td>
-<td>Let the image run the board with exactly these reworks it doesn't know, without asking (<a href="#checking-the-boards-reworks">rework check</a>)</td>
-</tr>
-<tr>
-<td><code>--yes</code></td>
-<td></td>
-<td>Write an image for another board, from before the rework guard, or that refuses to boot, without asking</td>
-</tr>
-<tr>
-<td><code>--board &lt;NAME&gt;</code></td>
-<td></td>
-<td>The board's name, when neither the image in flash nor the new one names exactly one</td>
-</tr>
-</tbody>
-</table>
-<p>The file is a UF2 (by extension), an <abbr title="Executable and Linkable Format">ELF</abbr> (by its magic bytes, whatever the extension — <code>target/.../release/app</code>
-works straight from <code>cargo build</code>, no <code>objcopy</code>/<code>elf2uf2</code>), or otherwise a raw binary written at <code>--addr</code>. An <abbr title="Executable and Linkable Format">ELF</abbr>
-is taken by its <code>PT_LOAD</code> segments' physical (flash) address; a segment that isn't in flash (a RAM-only image) is
-an error.</p>
-<p><code>--serial</code> selects the device as for other commands; part of it is enough when only one matches, <code>--wait</code> and
-<code>--follow</code> need the full one. See <a href="../advanced/follow_reboot/">following a reboot</a>.</p>
-<h4 id="checking-the-boards-reworks">Checking the board's reworks<a class="headerlink" href="#checking-the-boards-reworks" title="Permanent link">&para;</a></h4>
-<p>A firmware never runs a board with a rework it doesn't know: it refuses to boot, blinks an error code and goes back
-to its <abbr title="read-only memory">ROM</abbr> bootloader (<a href="../std_library/ww_board_info/#the-rework-guard">the rework guard</a>, STD-101). So <code>ww dfu rp
-flash</code> and <code>ww dfu stm32 flash</code> check before they write (TOOL-29), with the chip in its <abbr title="read-only memory">ROM</abbr> bootloader:</p>
-<ol>
-<li>Given the serial of a running WireWeaver device (part of it is enough), reboot it into the boot <abbr title="read-only memory">ROM</abbr>
-   (<code>ww_dfu::BootControl::reboot(Updater)</code>) and wait for it (<code>--wait</code>, 10 s by default). A device already there is
-   checked as it is.</li>
-<li>Read the reworks the new image knows from the image itself (its rework table), where its board record is, and its
-   build id.</li>
-<li>Read the board through the <abbr title="read-only memory">ROM</abbr>: the table of the image in flash (the board's name), then the bench record and the
-   allowance from the settings store (PICOBOOT read on the RP2350, <abbr title="device firmware update">DFU</abbr> upload on an STM32).</li>
-<li>Compare. When the image lacks an applied rework, show the list and ask. Only if you agree (or
-   <code>--allow-unknown-reworks</code> names exactly those numbers) is the allowance stored for the new image's build id,
-   through the <abbr title="read-only memory">ROM</abbr>. Otherwise a stored allowance is cleared.</li>
-<li>Write the image.</li>
-</ol>
-<p>The guard is checked again at the device's own next boot: if the new image still lacks a rework the board has
-applied (an allowance that didn't cover it, say), <code>--follow</code> sees it blink the error code and land back in the <abbr title="read-only memory">ROM</abbr>
-within about 12 s instead of coming up as WireWeaver, and says so; <a href="#ww-info"><code>ww info</code></a> and
-<a href="#ww-board"><code>ww board rework allow</code></a> fix it from there (TOOL-30).</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>$ ww dfu rp flash target/thumbv8m.main-none-eabihf/release/app -s E661 --follow
-</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>image 182304 bytes in 1 segment(s) from 0x10000000
-</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>✔ rebooting into BOOTSEL
-</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>found E661640843522C2F BOOTSEL
-</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>board B200 A, reworks 1, 5, 9, allowance none
-</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>warning the image doesn&#39;t know rework(s) 9 applied on the board: it refuses to boot unless they are allowed for image 5e5e5e5e5e5e5e5e
-</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a>  rework 9: SD level shifter bypass
-</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a>allow rework(s) 9 for this image and write it? [y/N] y
-</span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a>✔ rework(s) 9 allowed for image 5e5e5e5e5e5e5e5e
-</span></code></pre></div>
-<p>The titles come from the running firmware when the flash starts from one; a board already in the <abbr title="read-only memory">ROM</abbr> shows the
-numbers. The check also warns about an image for another board, an image without a rework table (built before the
-guard: it would run the board as built, ignoring its reworks) and a table it can't read; <code>--yes</code> writes those
-without asking. Without a terminal, every question is refused: a script passes <code>--allow-unknown-reworks</code> or
-<code>--yes</code>. When neither image names exactly one board, <code>--board</code> names it.</p>
-<p>An STM32 with readout protection doesn't let the bootloader read its flash: the board can't be checked, and the
-image is written only with <code>--yes</code>. It still refuses to boot on a rework it doesn't know. A device whose updater is
-its own (not A/B) is refused: it updates with <a href="#ww-dfu-flash"><code>ww dfu flash</code></a>.</p>
-<h3 id="ww-dfu-stm32"><code>ww dfu stm32</code><a class="headerlink" href="#ww-dfu-stm32" title="Permanent link">&para;</a></h3>
-<p>The STM32 system bootloader in <abbr title="device firmware update">DFU</abbr> mode (<abbr title="read-only memory">ROM</abbr> <abbr title="device firmware update">DFU</abbr> with the DfuSe extension, <code>0483:df11</code>), from <code>stm32_dfu_host</code>: no
-WireWeaver on the device, no dfu-util on the host. Used to flash an STM32 whose app rebooted itself into the <abbr title="read-only memory">ROM</abbr>
-bootloader, and to follow it back into the new firmware.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>ww<span class="w"> </span>dfu<span class="w"> </span>stm32<span class="w"> </span>list<span class="w">                                 </span><span class="c1"># bootloaders in DFU mode with their serial numbers</span>
-</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>ww<span class="w"> </span>dfu<span class="w"> </span>stm32<span class="w"> </span>info<span class="w"> </span>-s<span class="w"> </span>3A0B<span class="w">                         </span><span class="c1"># the alt settings and their memory layout</span>
-</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>ww<span class="w"> </span>dfu<span class="w"> </span>stm32<span class="w"> </span>flash<span class="w"> </span>bootloader.elf<span class="w"> </span>-s<span class="w"> </span>3A0B<span class="w">         </span><span class="c1"># erase, write, verify, jump to the start of flash</span>
-</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>ww<span class="w"> </span>dfu<span class="w"> </span>stm32<span class="w"> </span>flash<span class="w"> </span>bootloader.elf<span class="w"> </span>-s<span class="w"> </span>3A0B1C2D4E5F<span class="w"> </span>--wait<span class="w"> </span><span class="m">10</span><span class="w"> </span>--follow
-</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a>ww<span class="w"> </span>dfu<span class="w"> </span>stm32<span class="w"> </span>flash<span class="w"> </span>app.elf<span class="w"> </span>-s<span class="w"> </span>3A0B<span class="w"> </span>--follow<span class="w">       </span><span class="c1"># a running device: rebooted into the bootloader, reworks checked</span>
-</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a>ww<span class="w"> </span>dfu<span class="w"> </span>stm32<span class="w"> </span><span class="nb">read</span><span class="w"> </span>0x08060000<span class="w"> </span>0x80<span class="w"> </span>-s<span class="w"> </span>3A0B<span class="w">         </span><span class="c1"># hexdump; -o FILE writes the raw bytes</span>
-</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a>ww<span class="w"> </span>dfu<span class="w"> </span>stm32<span class="w"> </span>erase<span class="w"> </span>--sectors<span class="w"> </span><span class="m">3</span>..<span class="o">=</span><span class="m">5</span><span class="w"> </span>-s<span class="w"> </span>3A0B<span class="w">        </span><span class="c1"># sectors by index (A..B excludes B, A..=B includes it)</span>
-</span></code></pre></div>
-<p>All options, and what the firmware does before the reboot:
-<a href="../advanced/follow_reboot/#stm32-system-bootloader">STM32 system bootloader</a>. <code>flash</code> checks the board's
-reworks against the image in the bootloader first, with the same <code>--allow-unknown-reworks</code>, <code>--yes</code> and <code>--board</code> as
-<a href="#checking-the-boards-reworks"><code>ww dfu rp flash</code></a>.</p>
-<h2 id="ww-counters"><code>ww counters</code><a class="headerlink" href="#ww-counters" title="Permanent link">&para;</a></h2>
-<p>The <code>cnt</code> counters of any device implementing <a href="../std_library/ww_counters/"><code>ww_counters::Counters</code></a> anywhere in its
-API (a global trait, like <code>ww dfu</code>), decoded with the firmware's <abbr title="Executable and Linkable Format">ELF</abbr> found by the build id the device reports, and
-shown with the same views as <code>cnt</code> over a debug probe.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>$ ww counters --serial 4B333720
-</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>Using ELF target/thumbv8m.main-none-eabihf/release/usb_io_fw
-</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>📍 RAM counters at 0x20000000, 64 B
-</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a>INFO  boots         3
-</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>...
-</span></code></pre></div>
-<table>
-<thead>
-<tr>
-<th>Command / option</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>read</code></td>
-<td>yes</td>
-<td>All counters once</td>
-</tr>
-<tr>
-<td><code>watch [--interval MS]</code></td>
-<td>100</td>
-<td>All counters, then each change until <code>q</code> or Ctrl+C (<code>reset</code> / <code>decrease</code> marked)</td>
-</tr>
-<tr>
-<td><code>tui</code></td>
-<td></td>
-<td>Terminal UI, a table per buffer; <code>r</code> / <code>R</code> reset RAM / backup counters</td>
-</tr>
-<tr>
-<td><code>reset [--bkp]</code></td>
-<td></td>
-<td>Zero the RAM counters, with <code>--bkp</code> the backup ones too</td>
-</tr>
-<tr>
-<td><code>info</code></td>
-<td></td>
-<td>Buffers, <code>cnt</code> format, build id, and the <abbr title="Executable and Linkable Format">ELF</abbr> that matches</td>
-</tr>
-<tr>
-<td><code>--elf PATH</code></td>
-<td></td>
-<td>The <abbr title="Executable and Linkable Format">ELF</abbr> to use; refused if its build id differs from the device's</td>
-</tr>
-<tr>
-<td><code>--force</code></td>
-<td></td>
-<td>Use the <abbr title="Executable and Linkable Format">ELF</abbr> anyway, or the newest under <code>target/</code> when no <abbr title="Executable and Linkable Format">ELF</abbr> matches</td>
-</tr>
-<tr>
-<td><code>--format FORMAT</code></td>
-<td><code>text</code></td>
-<td><code>json</code> (one document) or <code>jsonl</code> (one object per counter, <code>watch</code> events)</td>
-</tr>
-</tbody>
-</table>
-<p>Without <code>--elf</code>, the <abbr title="Executable and Linkable Format">ELF</abbr> comes from <code>WW_ELF_PATH</code>, the <abbr title="Executable and Linkable Format">ELF</abbr> directory <code>~/.cache/ww/elf</code> (filled by <code>ww elf add</code> or <code>cnt elf add</code>)
-or <code>target/</code> of the cargo project in the current directory. See <a href="../std_library/ww_counters/#on-the-host">ww_counters</a>.</p>
-<h2 id="ww-sync"><code>ww sync</code><a class="headerlink" href="#ww-sync" title="Permanent link">&para;</a></h2>
-<p>Keeps several devices' clocks on the host's <abbr title="Coordinated Universal Time">UTC</abbr> at once (TOOL-16), with <code>wire_weaver_client::clock_sync</code>: each device's
-<code>ww_timebase::Clock::now()</code> is read a few times a second, fitted against the host's monotonic clock (offset and
-rate, from the readings with the shortest round trips) and steered with <code>Clock::steer</code>, ten times a second while the
-device is acquiring and once a second once it says locked, see
-<a href="../std_library/ww_timebase/#host-sync-std-49">host sync</a> and its <a href="../std_library/ww_timebase/#states">states</a>. Works
-with any device serving <code>Clock</code> with the <code>host_sync</code> group anywhere in its API; a device locked to a sync line only
-takes note (source <code>line</code>). Devices with a shared clock align their animations to <abbr title="Coordinated Universal Time">UTC</abbr>, so they run in
-phase (<a href="../std_library/ww_indication/#animations-in-phase-std-50"><code>ww_indication</code></a>). What it looks like (the values are
-for illustration, not a measurement):</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>$ ww sync --mode normal
-</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>Steered by ww sync (no ww hub runs): they go on in holdover once it stops
-</span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>DEVICE                STATE   SOURCE  STEERED BY      RESIDUAL          ERROR    RATE            SLEW     RTT     SAMPLES  NOTE
-</span><span id="__span-22-4"><a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>B135 USB-FDCAN 3445   locked  host    ww pid 81234    -31 µs ±75 µs     95 µs    +4.612 ppm      +0 µs    150 µs  240
-</span><span id="__span-22-5"><a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>rePort bench-2        locked  host    ww pid 81234    +84 µs ±400 µs    480 µs   +12.880 ppm     +3 µs    800 µs  240
-</span><span id="__span-22-6"><a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>Portwright A1B2C3        locked  host    ww pid 81234    -620 µs ±700 µs   1.10 ms  -2003.204 ppm   -41 µs   1.40 ms 240
-</span><span id="__span-22-7"><a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a>✓ all 3 within 2.00 ms for 4.1 s
-</span><span id="__span-22-8"><a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a>Phase: 704 µs apart across 3 devices (±700 µs)
-</span><span id="__span-22-9"><a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a>q or Ctrl+C to stop
-</span></code></pre></div>
-<p>On a terminal this one view is all there is, from the start, redrawn every second: who steers the devices, the table,
-how far they converged (<code>2 of 3 within 2.00 ms, waiting for Portwright A1B2C3</code> until all are within, then since when)
-and the phase spread. Into a pipe it prints lines instead (no colour): who steers, a line each time a device converges
-or falls out and when all of them are within, and the table once at the end:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>✓ B135 USB-FDCAN 3445 converged after 1.2 s: locked, residual -31 µs (within 2.00 ms)
-</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>✓ all 3 within 2.00 ms after 6.3 s, phase 704 µs apart (±700 µs)
-</span></code></pre></div>
-<p>Until <code>q</code>, Ctrl+C or <code>--duration</code>; the last view stays on screen. Without a hub nothing steers the devices after
-that: they go on in holdover from their last steer point (<code>ww sync</code> says so when it starts and when it stops).</p>
-<p>With a <a href="../advanced/hub_clock_sync/">ww hub</a> running, the hub is the steerer: <code>ww sync</code> opens each
-device through the hub (which then steers it), shows the hub's steering from its <code>sync().stats()</code> stream, and never
-steers itself, so there is never a second steerer on the PC. <code>--poll-ms</code> and <code>--steer-ms</code> are then the hub's own
-pace; after Ctrl+C the hub keeps steering the devices for its sync linger (30 min). Without a hub, or with
-<code>WW_HUB=off</code>, <code>ww sync</code> steers directly as above. Either way it starts from the
-<a href="../std_library/ww_timebase/#the-rate-cache">rate cache</a>, so a device this PC has seen before is steered after its
-first reading.</p>
-<p>Every other <code>ww</code> command that holds a device directly steers it too while it runs, as any program's connection does
-(<a href="../std_library/ww_timebase/#steering-in-every-direct-connection">steering in every direct connection</a>, CLT-46;
-<code>WW_CLOCK_SYNC=off</code> to leave the clock alone); <code>ww sync</code> is for watching it and for keeping devices steered.</p>
-<table>
-<thead>
-<tr>
-<th>Column</th>
-<th>What it is</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>STATE</code></td>
-<td>the device's own <code>sync_status</code>: <code>acquiring</code> until it is within its lock tolerance, then <code>locked</code></td>
-</tr>
-<tr>
-<td><code>RESIDUAL</code></td>
-<td>the device's shared time minus the host's <abbr title="Coordinated Universal Time">UTC</abbr> at the middle of a <code>shared_now()</code> round trip, ± half that round trip: what the sync achieves, and the device's lead on <abbr title="Coordinated Universal Time">UTC</abbr></td>
-</tr>
-<tr>
-<td><code>ERROR</code></td>
-<td>the device's own error bound: the host's error estimate in the last point, plus slew left and holdover</td>
-</tr>
-<tr>
-<td><code>RATE</code></td>
-<td>how much faster shared time runs than the device's clock (an HSI running 1 % fast is about -9900 ppm)</td>
-</tr>
-<tr>
-<td><code>SLEW</code></td>
-<td>offset the device still slews in (5 % of its clock while acquiring, 1 % once locked)</td>
-</tr>
-<tr>
-<td><code>RTT</code></td>
-<td>the shortest round trip of the fit</td>
-</tr>
-<tr>
-<td><code>STEERED BY</code></td>
-<td>whose steer points the device follows, by its own word (program, pid, and host when another PC); <code>NOTE</code> names a second steerer it only notes</td>
-</tr>
-</tbody>
-</table>
-<p>A device has converged once it says <code>locked</code> and its residual is within <code>--within-us</code>; all have converged once every
-device that serves a clock has. A check whose half round trip is beyond <code>--within-us</code> (a USB hiccup) can't tell
-either way and changes nothing. The phase is the spread of the residuals: anything the devices start on <abbr title="Coordinated Universal Time">UTC</abbr> multiples of a
-period (an animation, a sample, a frame) is apart by the difference of their residuals.</p>
-<table>
-<thead>
-<tr>
-<th>Option / argument</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>DEVICE...</code></td>
-<td>all</td>
-<td>Serial numbers or user labels, or parts of them, each matching exactly one device</td>
-</tr>
-<tr>
-<td><code>--mode MODE</code></td>
-<td></td>
-<td>Also write the indication mode: <code>all-off</code>, <code>only-essential</code>, <code>normal</code></td>
-</tr>
-<tr>
-<td><code>--duration S</code></td>
-<td><code>q</code>, Ctrl+C</td>
-<td>Stop after this many seconds</td>
-</tr>
-<tr>
-<td><code>--poll-ms MS</code></td>
-<td><code>200</code></td>
-<td>Time between two readings of each device's clock once locked (100 ms before)</td>
-</tr>
-<tr>
-<td><code>--steer-ms MS</code></td>
-<td><code>1000</code></td>
-<td>Time between two steer points once locked (100 ms before)</td>
-</tr>
-<tr>
-<td><code>--within-us US</code></td>
-<td><code>2000</code></td>
-<td>Residual within which a locked device counts as converged</td>
-</tr>
-</tbody>
-</table>
-<p>The device selection flags (<code>--product</code>, <code>--api</code>, ...) narrow which devices <code>DEVICE...</code> is matched against.</p>
-<h2 id="ww-hub"><code>ww hub</code><a class="headerlink" href="#ww-hub" title="Permanent link">&para;</a></h2>
-<p>Looks at and steers the per-user <a href="../advanced/hub_reaching/#the-ww-hub-command">ww hub</a> (TOOL-17): the process that
-holds devices and serves every program, and the question "who has my device?" for any device, hub or not.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>$ ww hub status
-</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>ww hub 0.5.0 running
-</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>built with wire_weaver 0.5.0
-</span><span id="__span-24-4"><a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a>pid        4711
-</span><span id="__span-24-5"><a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a>exe        /home/me/.cargo/bin/ww
-</span><span id="__span-24-6"><a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a>socket     /run/user/1000/ww/hub.sock
-</span><span id="__span-24-7"><a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a>started by pw (pid 4690), up 12m 31s
-</span><span id="__span-24-8"><a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a>clients    2 programs, 2 connections
-</span><span id="__span-24-9"><a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a>devices    3 known, 1 open through the hub
-</span><span id="__span-24-10"><a id="__codelineno-24-10" name="__codelineno-24-10" href="#__codelineno-24-10"></a>idle exit  after 5m 00s without connections, counted from the last program leaving
-</span><span id="__span-24-11"><a id="__codelineno-24-11" name="__codelineno-24-11" href="#__codelineno-24-11"></a>
-</span><span id="__span-24-12"><a id="__codelineno-24-12" name="__codelineno-24-12" href="#__codelineno-24-12"></a>KEY                             PRODUCT         STATE        CONNECTIONS
-</span><span id="__span-24-13"><a id="__codelineno-24-13" name="__codelineno-24-13" href="#__codelineno-24-13"></a>usb:c0de:cafe:18AC50C211FFB7C1  b200_usb_io     open (hub)   1
-</span><span id="__span-24-14"><a id="__codelineno-24-14" name="__codelineno-24-14" href="#__codelineno-24-14"></a>usb:c0de:cafe:204B319B5431      portwright         free         0
-</span><span id="__span-24-15"><a id="__codelineno-24-15" name="__codelineno-24-15" href="#__codelineno-24-15"></a>usb:c0de:cafe:344533413431      B135 USB-FDCAN  held by pw (pid 4690, direct)  0
-</span></code></pre></div>
+<h2 id="the-standard-librarys-commands">The standard library's commands<a class="headerlink" href="#the-standard-librarys-commands" title="Permanent link">&para;</a></h2>
+<p>The commands for the standard library's APIs live in <a href="https://github.com/vhrdtech/ww_stdlib">ww_stdlib</a>. They need a
+device that serves the trait that they use, anywhere in its API.</p>
 <table>
 <thead>
 <tr>
 <th>Command</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>serve [--idle-exit S]</code></td>
-<td>Run the hub in the foreground (its log on stderr) until idle or stopped, for watching or debugging; exits at once if a hub runs already</td>
-</tr>
-<tr>
-<td><code>status</code></td>
-<td>Version, process, who started it, uptime, programs, devices, idle timers; exit code 1 when no hub runs</td>
-</tr>
-<tr>
-<td><code>stop</code></td>
-<td>Stop the hub and wait until it is gone; says so when none runs</td>
-</tr>
-<tr>
-<td><code>who [DEVICE]</code></td>
-<td>Every device and who holds it: the hub, a ww program using it directly (from its lock file), or on Linux any other program (from <code>/proc</code>); <code>DEVICE</code> is a key, serial, label or product. With a hub running, the programs connected to it follow</td>
-</tr>
-<tr>
-<td><code>keep [DURATION]</code></td>
-<td>Keep the hub up without programs, for a bench: <code>30m</code>, <code>2h</code>, <code>1d</code>, plain seconds, <code>forever</code> (the default) or <code>off</code> for the idle timeout again; needs a running hub</td>
-</tr>
-<tr>
-<td><code>lend DEVICE -- CMD</code></td>
-<td>Lend the device to a program that isn't a WireWeaver one (probe-rs, dfu-util): the hub closes it, runs <code>CMD</code>, opens it again after; Ctrl+C reaches <code>CMD</code>, its exit code is <code>ww</code>'s. Without a hub <code>CMD</code> just runs (<a href="../advanced/hub_claims/#lending-to-another-program">more</a>)</td>
-</tr>
-</tbody>
-</table>
-<p><code>ww list</code> asks a running hub instead of USB: the same columns plus <code>STATE</code> (<code>free</code>, <code>open (hub)</code>, <code>held by &lt;program&gt;
-(pid ..)</code>), so a device somebody holds shows up too. <code>--direct</code> enumerates USB anyway; device selection flags and
-<code>--all</code> always do.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>$ ww hub lend 0B135A01 -- probe-rs reset --chip STM32H725
-</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>ww hub usb:c0de:cafe:0B135A01 lent to `probe-rs reset --chip STM32H725`, the hub opens it again after
-</span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>...
-</span><span id="__span-25-4"><a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a>ww hub usb:c0de:cafe:0B135A01 returned to the hub
-</span></code></pre></div>
-<p>Colour is off when the output isn't a terminal or <code>NO_COLOR</code> is set. Shell completion gives the subcommands, the
-<code>keep</code> durations and, for <code>who</code>, the keys of the plugged-in devices, each with its product and label as help text.</p>
-<h2 id="ww-info"><code>ww info</code><a class="headerlink" href="#ww-info" title="Permanent link">&para;</a></h2>
-<p>Firmware, board, ids, user label and last reset of any device, through the <a href="../std_library/device_contract/">device
-contract</a> traits (global trait paths, like <code>ww dfu</code>: whatever the device's API and
-version, no <abbr title="Executable and Linkable Format">ELF</abbr> needed).</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>$ ww info --serial 4B333720
-</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>API        usb_io_api@0.5.0 (wire w2.3)
-</span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>Hello      framer=1 link=1 shrink_wrap=1 api_model=1
-</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>Firmware   b200_usb_io 0.5.0 (a1b2c3d-dirty, built 2026-10-03 18:20), release
-</span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>Build id   28a4e144e867138da2cccccd14e3e6baa2c78fbc
-</span><span id="__span-26-6"><a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a>Board      rePort rev B (strap 2), BOM std, serial RP-0042
-</span><span id="__span-26-7"><a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a>Ids        chip e6613871235b1c2d (internal, primary)
-</span><span id="__span-26-8"><a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a>Label      &quot;bench 2&quot; (kept over power cycles)
-</span><span id="__span-26-9"><a id="__codelineno-26-9" name="__codelineno-26-9" href="#__codelineno-26-9"></a>Last reset Panic, crash data 2 boots old, boot 3 since cleared, ran 2.5 s
-</span></code></pre></div>
-<p><code>API</code>'s crate version is for display; <code>wire w2.3</code> (<a href="../std_library/ww_version/"><code>WireVersion</code></a>) is what link setup and <code>#[since]</code> decide on. <code>Hello</code> is the per-layer generations (<a href="../advanced/link_sessions/#the-hello">framer, link, shrink_wrap,
-API model</a>) this connection agreed on; a device without a wire version omits
-the <code>(wire ..)</code> part.</p>
-<table>
-<thead>
-<tr>
-<th>Option</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>--format FORMAT</code></td>
-<td><code>text</code></td>
-<td><code>json</code> for scripts; each part says <code>value</code>, <code>not_implemented</code> or <code>error</code></td>
-</tr>
-</tbody>
-</table>
-<p>A part the device doesn't implement says so, the rest is still shown.</p>
-<h3 id="ww-info-in-the-boot-rom"><code>ww info</code> in the boot <abbr title="read-only memory">ROM</abbr><a class="headerlink" href="#ww-info-in-the-boot-rom" title="Permanent link">&para;</a></h3>
-<p>On a board already sitting in BOOTSEL or the STM32 bootloader (it refused to boot on a rework it doesn't know,
-STD-101), <code>ww info</code> reads the image in flash and the bench record through the <abbr title="read-only memory">ROM</abbr> instead, the same way <a href="#checking-the-boards-reworks">the
-flashers' rework check</a> does (TOOL-30):</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>$ ww info -s E661
-</span><span id="__span-27-2"><a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>Image      build id 5e5e5e5e5e5e5e5e, boards B200 A, B200 B
-</span><span id="__span-27-3"><a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a>Board      B200 A rev A, reworks applied 1, 5, 9
-</span><span id="__span-27-4"><a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a>Allowance  none
-</span><span id="__span-27-5"><a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a>Verdict    refuses to boot: unknown rework(s) 9 (blink code 1); flash a firmware that knows it, or `ww board rework allow 9`
-</span></code></pre></div>
-<p><a href="#ww-board"><code>ww board rework allow</code></a> fixes it from here, without a reboot.</p>
-<h2 id="ww-report"><code>ww report</code><a class="headerlink" href="#ww-report" title="Permanent link">&para;</a></h2>
-<p><code>ww info</code> plus the counters, the device's stored <code>defmt</code> log and the last reset's call chain as <code>file:line</code> frames
-(<a href="../std_library/device_contract/#crash-call-chain">crash call chain</a>), decoded with the <abbr title="Executable and Linkable Format">ELF</abbr>, as one text a tester
-sends with a bug report. The <abbr title="Executable and Linkable Format">ELF</abbr> is found by the build id the device reports
-(<a href="../std_library/device_contract/#where-ww-looks-for-the-elf">where</a>); a part whose <abbr title="Executable and Linkable Format">ELF</abbr> isn't found says so and
-names the places searched.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>ww<span class="w"> </span>report<span class="w"> </span>--serial<span class="w"> </span>4B333720<span class="w"> </span>-o<span class="w"> </span>report.md
-</span></code></pre></div>
-<table>
-<thead>
-<tr>
-<th>Option</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>-o</code>, <code>--output F</code></td>
-<td>stdout</td>
-<td>Write the report to a file</td>
-</tr>
-<tr>
-<td><code>--elf PATH</code></td>
-<td></td>
-<td>The <abbr title="Executable and Linkable Format">ELF</abbr> to use for everything; refused if its build id differs from the device's</td>
-</tr>
-<tr>
-<td><code>--force</code></td>
-<td></td>
-<td>Use the <abbr title="Executable and Linkable Format">ELF</abbr> anyway</td>
-</tr>
-<tr>
-<td><code>--format FORMAT</code></td>
-<td><code>text</code></td>
-<td><code>json</code> for scripts</td>
-</tr>
-</tbody>
-</table>
-<p>Reading the log does not empty the device's store.</p>
-<h2 id="ww-board"><code>ww board</code><a class="headerlink" href="#ww-board" title="Permanent link">&para;</a></h2>
-<p>Tools around <a href="../std_library/ww_board_info/"><code>ww_board_info::BoardInfo</code></a>, wherever in the device's API, through a
-global trait attachment: works whatever the device's API and version, like <code>ww info</code>. <code>ww board rework set</code> /
-<code>clear</code> <a href="../std_library/ww_board_info/#recording-a-rework">record a rework</a> done on the bench:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>$ ww board rework set 7
-</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>✔ applied rework(s) 7; the board runs on it from the next boot
-</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a>
-</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a>$ ww board rework set 9
-</span><span id="__span-29-5"><a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a>Error: unknown rework 9: this firmware knows 1-5, 7, 8; update firmware first
-</span><span id="__span-29-6"><a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a>
-</span><span id="__span-29-7"><a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a>$ ww board rework clear 5,8 --dry-run
-</span><span id="__span-29-8"><a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a>? would undo rework(s) 5, 8 (dry run, nothing written)
-</span></code></pre></div>
-<table>
-<thead>
-<tr>
-<th>Option</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>--dry-run</code></td>
-<td></td>
-<td>Check without writing: every number is checked, nothing is stored</td>
-</tr>
-</tbody>
-</table>
-<p>Numbers are comma separated (<code>7</code> or <code>1,3,5</code>); all of them or none, as <code>set_reworks</code> has it. <code>ww info</code> shows the
-record <code>set</code> and <code>clear</code> leave, as the board boots on it (read once per connection).</p>
-<h3 id="ww-board-rework-allow-disallow"><code>ww board rework allow</code> / <code>disallow</code><a class="headerlink" href="#ww-board-rework-allow-disallow" title="Permanent link">&para;</a></h3>
-<p>On a board already in its boot <abbr title="read-only memory">ROM</abbr> (BOOTSEL / the STM32 bootloader), stores or clears the allowance that lets the
-installed image run with reworks it doesn't know (STD-101), the post-flash fallback to the flashers'
-<a href="#checking-the-boards-reworks"><code>--allow-unknown-reworks</code></a> (TOOL-30):</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>$ ww info -s E661
-</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>...
-</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a>Verdict    refuses to boot: unknown rework(s) 9 (blink code 1); flash a firmware that knows it, or `ww board rework allow 9`
-</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a>
-</span><span id="__span-30-5"><a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a>$ ww board rework allow 9 -s E661
-</span><span id="__span-30-6"><a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a>✔ rework(s) 9 allowed for image 5e5e5e5e5e5e5e5e
-</span><span id="__span-30-7"><a id="__codelineno-30-7" name="__codelineno-30-7" href="#__codelineno-30-7"></a>
-</span><span id="__span-30-8"><a id="__codelineno-30-8" name="__codelineno-30-8" href="#__codelineno-30-8"></a>$ ww board rework disallow -s E661
-</span><span id="__span-30-9"><a id="__codelineno-30-9" name="__codelineno-30-9" href="#__codelineno-30-9"></a>✔ the stored allowance is cleared
-</span></code></pre></div>
-<table>
-<thead>
-<tr>
-<th>Option</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>--dry-run</code></td>
-<td></td>
-<td>Check without writing</td>
-</tr>
-</tbody>
-</table>
-<p><code>allow</code>'s numbers must cover every rework <code>ww info</code> lists as unknown there (covering more is fine); giving fewer is
-refused, naming what is left out. The allowance is bound to the installed image's build id, read from its GNU build
-id note (refused without one): a different image flashed later ignores it, and the next <code>ww</code> flashing that needs
-none clears it. <code>ww info</code> only shows the new verdict after a reboot into the image (<code>ww dfu rp reboot -s SERIAL</code>
-on an RP2350, a power cycle or reset on an STM32): the guard is decided once, at boot.</p>
-<h2 id="ww-pins"><code>ww pins</code><a class="headerlink" href="#ww-pins" title="Permanent link">&para;</a></h2>
-<p>Pin tests on any device serving <a href="../std_library/ww_pin_diag/"><code>ww_pin_diag::PinDiag</code></a>, wherever in its API: found
-through the device's introspection data (<code>--at diag.pins</code> picks one when there are several). <code>ww pins list</code> shows
-the points and what each can do, <code>ww pins test</code> tests them:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>$ ww pins test GPIO0..=GPIO2,DET,LED --plan b200a.toml
-</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>ID  NAME   GROUP  PULLS                    GND          SUPPLY       SHORTED TO  NOTES
-</span><span id="__span-31-3"><a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a>P0  GPIO0  mcu    floating ✗ want pull-up  ok           ok           GPIO1
-</span><span id="__span-31-4"><a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a>P1  GPIO1  mcu    floating                 ok           ok           GPIO0
-</span><span id="__span-31-5"><a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a>P2  GPIO2  mcu    held low                 SHORT        ok           ok
-</span><span id="__span-31-6"><a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a>P3  DET    mcu    not checked              not checked  not checked  ok          no internal pulls; can&#39;t drive high; can&#39;t drive low
-</span><span id="__span-31-7"><a id="__codelineno-31-7" name="__codelineno-31-7" href="#__codelineno-31-7"></a>P4  LED    mcu    refused                  refused      refused      refused     in use by indication
-</span><span id="__span-31-8"><a id="__codelineno-31-8" name="__codelineno-31-8" href="#__codelineno-31-8"></a>5 points: 1 short(s) to GND or the supply, 1 short(s) between points, 1 expectation(s) not met
-</span></code></pre></div>
-<p>Per point, only with what its caps allow: <strong>pulls</strong> (input with the pull-up, then the pull-down, each after driving
-the opposite level: external pull-up, pull-down, floating, or held high / low when the point also is shorted to that
-rail), <strong>GND</strong> (drive high weakly, read back: low is a short), <strong>supply</strong> (drive low weakly, read back: high is a
-short), then <strong>shorted to</strong>: each point driven low alone with the others on pull-up, then high alone with the others
-on pull-down; who follows is connected to it. Outputs that can't be read (shift register outputs) are sources only,
-so <code>ww pins test 'chain.*,mcu.*'</code> shows which <abbr title="microcontroller unit">MCU</abbr> pins each output reaches. A check a point can't do says <em>not
-checked</em>, a refusal of the firmware (<code>not capable</code>, <code>in use by ...</code>, <code>refused: &lt;rule&gt;</code>) says <em>refused</em>, with the
-reason in NOTES; neither stops the test. Every point is given back with <code>release_all</code> at the end, also on Ctrl-C and
-errors. The exit code is 0 when nothing is shorted and, with a plan, every expectation is met, 1 otherwise.</p>
-<table>
-<thead>
-<tr>
-<th>Command / option</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>list [--format json]</code></td>
-<td>Points with id, name, group and caps (<code>read</code>, <code>pull_up</code>, <code>pull_down</code>, <code>drive_low</code>, <code>drive_high</code>, <code>weak_drive</code>)</td>
-</tr>
-<tr>
-<td><code>test POINTS</code></td>
-<td>Points to test, comma separated: names (<code>GPIO0</code>), ids (<code>P8</code>), ranges (<code>GPIO2..=GPIO7</code>, <code>GPIO2..GPIO8</code> without the end, <code>P2..=P7</code>), globs on names (<code>GPIO1*</code>) and on groups with names (<code>'chain.*'</code>). A name wins over an id (a point named <code>P8</code> is that point); a part that matches nothing is an error. Without points: the plan's (also with <code>--watch</code>), without a plan all (with only <code>--watch</code>: none, the watched points are just read)</td>
-</tr>
-<tr>
-<td><code>--watch POINTS</code></td>
-<td>Points only read, never set: their level, and whether they follow the tested points</td>
-</tr>
-<tr>
-<td><code>--plan FILE</code></td>
-<td>Expectations, narrower allow lists and nets, see below; its <code>target</code> is the default for <code>--at</code></td>
-</tr>
-<tr>
-<td><code>--save FILE</code></td>
-<td>Write the pull class each tested point shows into <code>expect</code> of FILE (created if missing)</td>
-</tr>
-<tr>
-<td><code>--at PATH</code></td>
-<td>Where <code>PinDiag</code> is in the device's API, by item names (<code>diag.pins</code>), when it has more than one</td>
-</tr>
-</tbody>
-</table>
-<p>A plan file lives in the firmware repo, one per board revision:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;diag.pins&quot;</span>
-</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>
-</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="k">[[point]]</span>
-</span><span id="__span-32-4"><a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="n">names</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;GPIO3..=GPIO7&quot;</span><span class="p">]</span><span class="w">      </span><span class="c1"># names, ids, ranges and globs, as on the command line</span>
-</span><span id="__span-32-5"><a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a><span class="n">expect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;pull_up&quot;</span><span class="w">             </span><span class="c1"># pull_up, pull_down, floating, held_high, held_low</span>
-</span><span id="__span-32-6"><a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a><span class="k">[[point]]</span>
-</span><span id="__span-32-7"><a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;GPIO2&quot;</span>
-</span><span id="__span-32-8"><a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a><span class="n">expect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;floating&quot;</span>
-</span><span id="__span-32-9"><a id="__codelineno-32-9" name="__codelineno-32-9" href="#__codelineno-32-9"></a><span class="k">[[point]]</span>
-</span><span id="__span-32-10"><a id="__codelineno-32-10" name="__codelineno-32-10" href="#__codelineno-32-10"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;GPIO0&quot;</span>
-</span><span id="__span-32-11"><a id="__codelineno-32-11" name="__codelineno-32-11" href="#__codelineno-32-11"></a><span class="n">allow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;read&quot;</span><span class="p">]</span><span class="w">               </span><span class="c1"># read, pull_up, pull_down, drive_low, drive_high: only narrows</span>
-</span><span id="__span-32-12"><a id="__codelineno-32-12" name="__codelineno-32-12" href="#__codelineno-32-12"></a>
-</span><span id="__span-32-13"><a id="__codelineno-32-13" name="__codelineno-32-13" href="#__codelineno-32-13"></a><span class="k">[shorts]</span>
-</span><span id="__span-32-14"><a id="__codelineno-32-14" name="__codelineno-32-14" href="#__codelineno-32-14"></a><span class="n">among</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;GPIO0..=GPIO8&quot;</span><span class="p">]</span><span class="w">      </span><span class="c1"># the points tested against each other (default: all tested points)</span>
-</span><span id="__span-32-15"><a id="__codelineno-32-15" name="__codelineno-32-15" href="#__codelineno-32-15"></a><span class="n">same_net</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[[</span><span class="s2">&quot;GPIO26&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;GPIO34&quot;</span><span class="p">]]</span><span class="w">  </span><span class="c1"># one net: connected is right, not connected is a fault</span>
-</span></code></pre></div>
-<p>An entry naming a point exactly wins over a range or glob for <code>expect</code>, a later entry over an earlier one; the
-<code>allow</code> lists of all matching entries apply. <code>--save</code> on a known good board fills <code>expect</code> (an existing file keeps
-its comments and order; a point is taken out of a <code>names</code> list whose <code>expect</code> differs, into its own entry), after
-which <code>ww pins test --plan FILE</code> is the pass/fail test. Connections between points are not saved: put real nets into
-<code>same_net</code> by hand.</p>
-<p>Point names complete live from the device (selected by env variables and <code>ww.toml</code>). Names a firmware sends as
-string ids (<a href="../std_library/ww_pin_diag/#ww_interned"><code>ww_interned</code></a>) show as <code>#17</code> and are selected that way; looking
-them up in the firmware's <abbr title="Executable and Linkable Format">ELF</abbr> is pending (STD-48).</p>
-<h3 id="ww-pins-tui"><code>ww pins tui</code><a class="headerlink" href="#ww-pins-tui" title="Permanent link">&para;</a></h3>
-<p>Every point of the device live, laid out per connector of a board preset: each pad shows the level read
-(<code>●</code> high, <code>○</code> low, <code>×</code> refused) and what was set on it (<code>▲</code> <code>▼</code> driving high or low, <code>↑</code> <code>↓</code> pull-up or pull-down,
-<code>→</code> input). All points are read every <code>--interval-ms</code> (250 by default); the line at the bottom tells the pad, its
-alias and board role, the point, its level, state and caps, and what the last key did or why the firmware refused.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>PinDiag at (root) · NUCLEO-G0B1RE · 6 points · read every 250 ms · 1 set, x releases
-</span><span id="__span-33-2"><a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>┌─ CN7 ST morpho ──────────────────────┐ ┌─ CN11 SWD out ─┐ ┌─ CN6 power ─┐ ...
-</span><span id="__span-33-3"><a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a>│        PC10  1  ○  ●▲  2 PC11        │ │   1 VDD_TARGET │ │   1 NC      │
-</span><span id="__span-33-4"><a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a>│        PC12  3  ●      4 PD2         │ │   2 SWCLK      │ │   2 3V3     │
-</span><span id="__span-33-5"><a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a>│         VDD  5         6 E5V         │ │   3 GND        │ │   3 PF2     │
-</span></code></pre></div>
-<table>
-<thead>
-<tr>
-<th>Key</th>
+<th>Needs a device with</th>
 <th>What it does</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>arrows, <code>h</code> <code>j</code> <code>k</code> <code>l</code></td>
-<td>Move; across a connector's edge into the next one on the board</td>
+<td><a href="../std_library/cli_dfu/"><code>ww dfu</code></a></td>
+<td><code>ww_dfu</code>, or a boot <abbr title="read-only memory">ROM</abbr></td>
+<td>Updates firmware, and flashes RP2040, RP2350 and STM32 boot ROMs.</td>
 </tr>
 <tr>
-<td><code>Tab</code>, <code>Shift+Tab</code></td>
-<td>Next / previous connector</td>
+<td><a href="../std_library/cli_counters/"><code>ww counters</code></a></td>
+<td><code>Counters</code></td>
+<td>Reads, watches and resets the counters of the device.</td>
 </tr>
 <tr>
-<td><code>1</code>, <code>0</code></td>
-<td>Drive high / low (weakly after <code>w</code>)</td>
+<td><a href="../std_library/cli_report/"><code>ww report</code></a></td>
+<td>any API</td>
+<td>Writes a bug report: information, counters, stored log, crash.</td>
 </tr>
 <tr>
-<td><code>t</code>, space</td>
-<td>Toggle: drive the opposite of what it drives or reads</td>
+<td><a href="../std_library/cli_board/"><code>ww board</code></a></td>
+<td><code>BoardInfo</code></td>
+<td>Records the rework done on a board.</td>
 </tr>
 <tr>
-<td><code>u</code>, <code>d</code>, <code>n</code></td>
-<td>Input with pull-up, pull-down, no pull</td>
-</tr>
-<tr>
-<td><code>w</code></td>
-<td>Weak drive on / off for the drives that follow</td>
-</tr>
-<tr>
-<td><code>r</code></td>
-<td>Read all now</td>
-</tr>
-<tr>
-<td><code>x</code></td>
-<td>Release all: every point back to its function</td>
-</tr>
-<tr>
-<td><code>p</code></td>
-<td>Pause / resume reading</td>
-</tr>
-<tr>
-<td><code>q</code>, <code>Esc</code>, <code>Ctrl+C</code></td>
-<td>Quit; every point is released, also on a signal or an error</td>
+<td><a href="../std_library/cli_pins/"><code>ww pins</code></a></td>
+<td><code>PinDiag</code> or <code>ww_gpio</code></td>
+<td>Tests pins for shorts and pulls.</td>
 </tr>
 </tbody>
 </table>
-<table>
-<thead>
-<tr>
-<th>Option</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>--board FILE</code></td>
-<td></td>
-<td>Board preset, see below (a board's own lives in its firmware repo, e.g. <code>docs/board/nucleo_g0b1re.toml</code> of the NUCLEO-G0B1RE template); without one a panel per group of points</td>
-</tr>
-<tr>
-<td><code>--at PATH</code></td>
-<td></td>
-<td>Where <code>PinDiag</code> is in the device's API, when it has more than one</td>
-</tr>
-<tr>
-<td><code>--interval-ms N</code></td>
-<td><code>250</code></td>
-<td>How often all points are read</td>
-</tr>
-<tr>
-<td><code>--gpio</code></td>
-<td></td>
-<td>The pins of the device's <code>ww_gpio</code> banks, also when it serves <code>PinDiag</code></td>
-</tr>
-</tbody>
-</table>
-<p>A device without <code>PinDiag</code> but with <a href="../std_library/ww_gpio/"><code>ww_gpio</code></a> banks is shown through them: every pin of
-every bank (arrays by their valid indices) is a point, named as its capabilities name it or by bank and index
-(<code>PA3</code>), with the bank as its group. A pin's mode and pull are saved when it is first set and put back on release;
-the device's <abbr title="general-purpose input and output">GPIO</abbr> has no board rules, so nothing stops a drive the board can't take: that is what <code>PinDiag</code> is for.
-Both work over whatever link <code>ww</code> connects through: USB, UDP, WebSocket, or <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> through a debug probe (<a href="../advanced/other_connections/#through-a-debug-probe"><code>--rtt CHIP</code></a>), as on the Nucleo-64 boards, whose only USB is the ST-LINK.</p>
-<p>The preset is a board description of boardmap (embedded_bedrock's <code>bedrock_board</code>), read as it is: from it <code>ww</code>
-takes <code>[board] name</code> and <code>geometry</code>, the connectors of <code>[[view.connector]]</code> (<code>ref</code>, <code>label</code>), <code>[aliases]</code> and
-<code>[pins]</code> (<code>role</code> free, shared, taken or function; <code>short</code>; <code>note</code>), and leaves the rest to boardmap. The pads, their
-numbers, positions and nets come from the geometry JSON next to it, so each connector is drawn as it sits on the
-board, connectors one above the other in one column; a fitted solder bridge (an <code>SB*</code> footprint whose value says
-<code>ON</code>) joins two nets, so a header pin on <code>NetCN7_38</code> is <code>PB12</code> with SB3 on. A pad shows the device's point named like
-its net (or a joined net), else like the net's alias or its first word (<code>D13</code> for <code>PA5 = "D13 SCK"</code>); points on no
-pad are listed in a panel of their own. Pins the preset marks taken or function are drawn red, shared yellow,
-pads without a point dim.</p>
-<p>A preset for <code>ww</code> alone may leave the geometry out and list each connector's nets by pin number:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="k">[board]</span>
-</span><span id="__span-34-2"><a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my board&quot;</span>
-</span><span id="__span-34-3"><a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a>
-</span><span id="__span-34-4"><a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a><span class="k">[[view.connector]]</span>
-</span><span id="__span-34-5"><a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a><span class="n">ref</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;J1&quot;</span>
-</span><span id="__span-34-6"><a id="__codelineno-34-6" name="__codelineno-34-6" href="#__codelineno-34-6"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;J1 expansion&quot;</span>
-</span><span id="__span-34-7"><a id="__codelineno-34-7" name="__codelineno-34-7" href="#__codelineno-34-7"></a><span class="n">columns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="w">                     </span><span class="c1"># pads per row, pin 1 top left</span>
-</span><span id="__span-34-8"><a id="__codelineno-34-8" name="__codelineno-34-8" href="#__codelineno-34-8"></a><span class="n">nets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;PA0&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;PA1&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;GND&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;3V3&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;PB5&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;&quot;</span><span class="p">]</span><span class="w">   </span><span class="c1"># &quot;&quot; for a pad without a net</span>
-</span><span id="__span-34-9"><a id="__codelineno-34-9" name="__codelineno-34-9" href="#__codelineno-34-9"></a>
-</span><span id="__span-34-10"><a id="__codelineno-34-10" name="__codelineno-34-10" href="#__codelineno-34-10"></a><span class="k">[aliases]</span>
-</span><span id="__span-34-11"><a id="__codelineno-34-11" name="__codelineno-34-11" href="#__codelineno-34-11"></a><span class="n">PB5</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;LED&quot;</span>
-</span><span id="__span-34-12"><a id="__codelineno-34-12" name="__codelineno-34-12" href="#__codelineno-34-12"></a>
-</span><span id="__span-34-13"><a id="__codelineno-34-13" name="__codelineno-34-13" href="#__codelineno-34-13"></a><span class="k">[pins]</span>
-</span><span id="__span-34-14"><a id="__codelineno-34-14" name="__codelineno-34-14" href="#__codelineno-34-14"></a><span class="n">PA0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">role</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;shared&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">short</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;BTN&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">note</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;Button to GND, 10k pull-up&quot;</span><span class="w"> </span><span class="p">}</span>
-</span></code></pre></div>
-<h2 id="ww-elf"><code>ww elf</code><a class="headerlink" href="#ww-elf" title="Permanent link">&para;</a></h2>
-<p>The <abbr title="Executable and Linkable Format">ELF</abbr> directory (<code>~/.cache/ww/elf</code>, or the ones in <code>WW_ELF_PATH</code>), where firmware ELFs are found by build id for
-<code>ww counters</code>, <code>ww report</code> and <code>cnt</code>.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>ww<span class="w"> </span>elf<span class="w"> </span>add<span class="w"> </span>usb_io_fw-0.5.0-elf.tar.zst<span class="w">   </span><span class="c1"># every ELF of a release, stored as &lt;build id&gt;.elf</span>
-</span><span id="__span-35-2"><a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>ww<span class="w"> </span>elf<span class="w"> </span>add<span class="w"> </span>target/release/usb_io_fw<span class="w">      </span><span class="c1"># one ELF</span>
-</span><span id="__span-35-3"><a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a>ww<span class="w"> </span>elf<span class="w"> </span>id<span class="w"> </span>target/release/usb_io_fw<span class="w">       </span><span class="c1"># its build id, and whether it is in the directory</span>
-</span></code></pre></div>
-<p><code>--dir DIR</code> adds to another directory. A file without a build id is listed as skipped. See the <a href="../std_library/device_contract/#the-release-archive">release
-archive</a>.</p>
-<h2 id="ww-settings"><code>ww settings</code><a class="headerlink" href="#ww-settings" title="Permanent link">&para;</a></h2>
-<p><code>ww settings dump</code> decodes a <code>ww_settings::Store</code> flash dump: no device needed, just the raw bytes of the store's
-flash range (read off the chip, from a <code>.bin</code> or a debug probe dump). The word and page size aren't in the dump
-itself, so they are given on the command line (completion suggests the sizes <code>Store</code> supports, with a chip example
-each):</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>$ ww settings dump settings.bin --word-size 8 --page-size 2048 --base 0x08078000
-</span><span id="__span-36-2"><a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>2 pages, word 8 bytes, page 2048 bytes, base 0x08078000
-</span><span id="__span-36-3"><a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a>page 0 @ 0x08078000: page_seq 1
-</span><span id="__span-36-4"><a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a>  0x08078010 +48     valid, stale key 0 seq 1 len 30
-</span><span id="__span-36-5"><a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a>  ...
-</span><span id="__span-36-6"><a id="__codelineno-36-6" name="__codelineno-36-6" href="#__codelineno-36-6"></a>  0x080787f0 +16     erased
-</span><span id="__span-36-7"><a id="__codelineno-36-7" name="__codelineno-36-7" href="#__codelineno-36-7"></a>page 1 @ 0x08078800: page_seq 2 (current)
-</span><span id="__span-36-8"><a id="__codelineno-36-8" name="__codelineno-36-8" href="#__codelineno-36-8"></a>  0x08078810 +24     valid, stale key 1 seq 28 len 10
-</span><span id="__span-36-9"><a id="__codelineno-36-9" name="__codelineno-36-9" href="#__codelineno-36-9"></a>  ...
-</span><span id="__span-36-10"><a id="__codelineno-36-10" name="__codelineno-36-10" href="#__codelineno-36-10"></a>  0x08078b40 +48     valid, current key 0 seq 40 len 30
-</span><span id="__span-36-11"><a id="__codelineno-36-11" name="__codelineno-36-11" href="#__codelineno-36-11"></a>  0x08078b70 +24     valid, current key 1 seq 40 len 10
-</span><span id="__span-36-12"><a id="__codelineno-36-12" name="__codelineno-36-12" href="#__codelineno-36-12"></a>  0x08078b88 +1144   erased
-</span><span id="__span-36-13"><a id="__codelineno-36-13" name="__codelineno-36-13" href="#__codelineno-36-13"></a>
-</span><span id="__span-36-14"><a id="__codelineno-36-14" name="__codelineno-36-14" href="#__codelineno-36-14"></a>current record per key:
-</span><span id="__span-36-15"><a id="__codelineno-36-15" name="__codelineno-36-15" href="#__codelineno-36-15"></a>  key 0 @ 0x08078b40 (page 1), seq 40, 30 bytes: 27272727...
-</span><span id="__span-36-16"><a id="__codelineno-36-16" name="__codelineno-36-16" href="#__codelineno-36-16"></a>  key 1 @ 0x08078b70 (page 1), seq 40, 10 bytes: d8d8d8d8...
-</span></code></pre></div>
-<p>Every item slot is shown, valid or not (<code>cut</code>: a write a power loss interrupted; <code>garbage</code>: neither a valid item
-nor erased), including on a page whose header is itself invalid, which a device's own <code>Store</code> never looks at. The
-"current record per key" section is cross-checked against a real <code>Store</code> run over the same bytes, so it is exactly
-what the device would read; a mismatch is a bug in the decoder, not a sign of a bad dump, and is reported as an
-error. <code>--format json</code> gives the same information as JSON instead.</p>
-<h2 id="ww-udev"><code>ww udev</code><a class="headerlink" href="#ww-udev" title="Permanent link">&para;</a></h2>
-<p>Linux only. Meant to print a udev rule giving your user access to WireWeaver USB devices
-(<code>ww udev | sudo tee /etc/udev/rules.d/70-ww_device.rules</code>), but not implemented yet (TOOL-37): the command stops
-with an error saying so. Until then write the rule by hand, see <a href="../transport/usb/">USB</a>.</p>
-<h2 id="ww-config"><code>ww config</code><a class="headerlink" href="#ww-config" title="Permanent link">&para;</a></h2>
-<p>Manages the <a href="../advanced/ww_toml/">project config file</a>:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>ww<span class="w"> </span>config<span class="w"> </span>save<span class="w"> </span>--api<span class="w"> </span>blinky_api@^0.1<span class="w"> </span>--serial<span class="w"> </span>4B333720<span class="w">  </span><span class="c1"># write flags into ww.toml (comments are kept)</span>
-</span><span id="__span-37-2"><a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a>ww<span class="w"> </span>config<span class="w"> </span>show<span class="w">                                         </span><span class="c1"># resolved selection and where each setting comes from</span>
-</span><span id="__span-37-3"><a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a>ww<span class="w"> </span>config<span class="w"> </span><span class="nb">unset</span><span class="w"> </span>serial<span class="w">                                 </span><span class="c1"># remove settings from ww.toml</span>
-</span></code></pre></div>
-<p><code>ww config save</code> writes into the <code>--config</code> file if given, otherwise into the <code>ww.toml</code> found in the current
-directory or its closest parent, otherwise creates <code>ww.toml</code> in the current directory. Only flags from the command
-line are saved, never environment variables, so a <code>WW_*</code> variable exported in a shell profile does not end up in
-project files.</p>
-<h2 id="plugins">Plugins<a class="headerlink" href="#plugins" title="Permanent link">&para;</a></h2>
-<p><code>ww NAME ARGS..</code> runs the program <code>ww-NAME ARGS..</code> found on <code>PATH</code>, the way <code>cargo</code> does for <code>cargo-NAME</code>: for a command
-that needs more than <code>ww</code> should carry (updates of chunky devices, <code>ww-chunky</code>). The device selection given before
-<code>NAME</code> reaches the plugin as the <code>WW_*</code> environment variables (<code>ww --serial 4B33 chunky status</code> runs
-<code>WW_SERIAL=4B33 ww-chunky status</code>; <a href="#ww-config"><code>ww.toml</code></a> is found by the plugin itself), the plugin's exit code is
-<code>ww</code>'s. A name that is no built-in command and not on <code>PATH</code> is an error naming <code>ww-NAME</code>. The commands of the
-repositories built on WireWeaver (<code>ww logring</code>, <code>ww chunky</code>) are part of <code>ww</code> and need no plugin; plugins are for
-other tools.</p>
-<p>The shell completion lists the plugins found on <code>PATH</code> and asks them for the words after their name: <code>ww foo &lt;TAB&gt;</code>
-gives what <code>ww-foo</code> completes, with live values (a plugin completes its device
-selection like <code>ww</code> does). A <code>ww-*</code> program is run with the typed words only after it answered the probe
-<code>ww-NAME --ww-plugin</code> with the line <code>ww-plugin 1</code> (remembered per path and modification time, in
-<code>~/.cache/ww/plugins</code>); any other program called <code>ww-something</code> is listed and never run by the completion. Plugins also complete on their own (<code>ww-chunky --help</code>, <code>COMPLETE=fish ww-chunky</code>).</p>
-<p>A command can forward a subcommand to another command (<code>registry::Forward</code>): <code>ww dfu flash ARGS..</code> is <code>ww chunky
-flash ARGS..</code>. When the binary links that command, it runs in the same process, with the device flags typed before
-and after it, and the completion uses it; otherwise the plugin of that name runs, as above.</p>
-<p>Writing one: depend on the <code>wire_weaver_cli</code> library crate; <code>wire_weaver_cli::plugin</code> is the public plugin API.
-Flatten <code>DeviceArgs</code> into the command line, resolve it with <code>Selection::resolve(&amp;matches, false)</code> and connect with
-<code>selection.client_config()</code>, as every <code>ww</code> command does (same flags, environment variables, <code>ww.toml</code>); claim a
-device from the hub for the plugin alone with <code>take_exclusive</code>, or <code>connect</code>, which does both; show every string a
-device or the hub hands over through <code>Untrusted</code> or <code>escape</code>; and call <code>plugin::complete_if_requested(Cli::command)</code>
-first in <code>main</code>, which answers <code>ww</code>'s completion requests and the probe <code>--ww-plugin</code> with <code>ww-plugin 1</code> (the <code>1</code> is
-the version of this handshake). <code>ww_chunky</code> in chunky_mcu_updater is the example. A program that links
-<code>wire_weaver_cli</code> and <code>ww_std_cli</code> and registers its own commands (<code>wire_weaver_cli::registry::CommandDef</code>) is a
-whole <code>ww</code> with more commands, instead of a plugin.</p>
+<h2 id="commands-from-other-repositories">Commands from other repositories<a class="headerlink" href="#commands-from-other-repositories" title="Permanent link">&para;</a></h2>
+<p><code>ww logring</code> reads the logs of <a href="../logring/">logring</a>, and <code>ww chunky</code> updates devices that use
+<a href="https://github.com/romixlab/chunky_mcu_updater">chunky</a>. Both are linked into the <code>ww</code> of ww_tools, and their own
+repositories document them. Any other program named <code>ww-NAME</code> on your <code>PATH</code> becomes the command <code>ww NAME</code>, as
+<a href="../reference/cli/plugins/">Plugins</a> describes.</p>
 <h2 id="untrusted-device-and-hub-strings">Untrusted device and hub strings<a class="headerlink" href="#untrusted-device-and-hub-strings" title="Permanent link">&para;</a></h2>
-<p>A connected device, or another program through the hub, can put anything in a string it hands over: a USB
-product/manufacturer/serial descriptor, an introspection doc line or resource name, a <code>UserStr</code> error, a pin name,
-or a holder's program/label/user/host. <code>ww</code> shows every such string with its control characters made visible (TOOL-19):
-a C0 control (including ESC), DEL, a C1 control, or a Unicode bidi override/isolate comes out as a <code>\u{..}</code> escape
-(<code>\n</code>, <code>\r</code> and <code>\t</code> as their short two-character form), so a device can no longer move the cursor, start a colour
-or title-change escape sequence, or make a line read back out of order. Printable text, ASCII or not, is shown as
-is. <code>--json</code> output is not affected: JSON's own string escaping already covers control characters.</p>
+<p>A connected device, or another program through the hub, can put anything in a string it hands over. Such strings
+include a USB product, manufacturer or serial descriptor, an introspection doc line or resource name, a <code>UserStr</code>
+error, a pin name, and a holder's program, label, user or host.</p>
+<p><code>ww</code> shows every such string with its control characters made visible (TOOL-19). A C0 control (including ESC), DEL, a
+C1 control, or a Unicode bidirectional override or isolate appears as a <code>\u{..}</code> escape, and <code>\n</code>, <code>\r</code> and <code>\t</code>
+appear as their short two-character forms. A device therefore cannot move the cursor, start a colour or title-change
+escape sequence, or make a line read back out of order. Printable text, ASCII or not, is shown as it is. The output of
+<code>--json</code> is not affected, because the string escaping of JSON already covers control characters.</p>
 
 
 
@@ -15935,13 +14593,13 @@ is. <code>--json</code> output is not affected: JSON's own string escaping alrea
         
         
           
-          <a href="../serdes/conformance_matrix/" class="md-footer__link md-footer__link--next" aria-label="Next: Conformance matrix">
+          <a href="../reference/cli/devices/" class="md-footer__link md-footer__link--next" aria-label="Next: ww list, ww introspect and ww call">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Conformance matrix
+                ww list, ww introspect and ww call
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -15967,7 +14625,7 @@ is. <code>--json</code> output is not affected: JSON's own string escaping alrea
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1795960388">wire_weaver 0.6.0 · 02b8b0a · built 2026-11-29 13:53 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796033901">wire_weaver 0.6.0 · 72a6c55 · built 2026-11-30 10:18 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

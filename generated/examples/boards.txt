@@ -1,0 +1,113 @@
+## Nucleo G0B1RE
+
+Blinky and the thermometer over USB, blinky over RTT, and settings kept in the flash of an STM32G0B1.
+
+Code: [`examples_mcu/nucleo_g0b1re`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/nucleo_g0b1re).
+
+Run it, from the repository root:
+
+```sh
+cd examples_mcu/nucleo_g0b1re && cargo run --release --bin nucleo-g0b1re-usb-blinky --features usb
+```
+
+Used in: [A device on your PC](../basic/first_device.md), [On a real board](../basic/board.md), [Settings that survive a reboot](../basic/settings.md), [USB](../basic/usb.md), [RTT](../basic/rtt.md), [Your own project](../basic/your_own_project.md), [The settings store](../advanced/settings_store.md), [When settings are written](../advanced/settings_writes.md), [Flash for the store](../advanced/settings_flash.md), [ECC-safe flash](../advanced/ecc_flash.md), [USB in depth](../transport/usb.md), [USB inside](../advanced/usb_inside.md), [RTT in depth](../transport/rtt.md).
+
+## Raspberry Pi Pico 2
+
+Blinky and the thermometer on the RP2350 over USB, RTT, and UDP or WebSocket on a network over USB.
+
+Code: [`examples_mcu/rp2`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/rp2).
+
+Run it, from the repository root:
+
+```sh
+cd examples_mcu/rp2 && cargo run --release --bin rp2_usb_blinky --features usb
+```
+
+Used in: [On a Pico 2](../basic/pico2.md), [USB](../basic/usb.md), [Your own project](../basic/your_own_project.md), [RTT in depth](../transport/rtt.md), [WebSocket in depth](../transport/websocket.md), [UDP in depth](../transport/udp.md), [Code a server leaves out](../nomicon/flash_left_out.md).
+
+## Nucleo H743ZI2
+
+Blinky over USB, a variant without introspection data, and settings in flash on an STM32H743.
+
+Code: [`examples_mcu/nucleo_h743zi2`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/nucleo_h743zi2).
+
+Run it, from the repository root:
+
+```sh
+cd examples_mcu/nucleo_h743zi2 && cargo run --release --bin nucleo-h743zi2-blinky
+```
+
+No chapter uses it.
+
+## STM32H725IG with high-speed USB
+
+Blinky over USB high speed with an external PHY, the wasm slot firmware, and cycle counts measured on the chip.
+
+Code: [`examples_mcu/usb_stm32h725ig`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/usb_stm32h725ig).
+
+Run it, from the repository root:
+
+```sh
+cd examples_mcu/usb_stm32h725ig && cargo run --release --bin stm32h725ig-blinky
+```
+
+Used in: [Wasm modules](../advanced/modules.md), [A module slot](../advanced/module_slot.md), [Wasm in a slot](../advanced/wasm_slot.md).
+
+## ECC flash on STM32G0B1
+
+A store in flash that survives resets in the middle of programming and erasing, on `ww_ecc_flash`.
+
+Code: [`examples_mcu/ecc_flash_g0b1`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/ecc_flash_g0b1).
+
+Run it, from the repository root:
+
+```sh
+cd examples_mcu/ecc_flash_g0b1 && cargo run --release
+```
+
+Used in: [ECC flash on real hardware](../advanced/ecc_flash_hardware.md).
+
+## ECC errors on STM32H7
+
+Real uncorrectable ECC errors read through `ww_ecc_flash` in both of its modes.
+
+Code: [`examples_mcu/ecc_flash_h7`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/ecc_flash_h7).
+
+Run it, from the repository root:
+
+```sh
+just hw-ecc-flash-h7
+```
+
+Used in: [ECC-safe flash](../advanced/ecc_flash.md), [ECC flash on real hardware](../advanced/ecc_flash_hardware.md).
+
+## Firmware under QEMU
+
+Benchmarks and checks of generated servers on emulated Cortex-M3 and Cortex-M4F, with no board.
+
+Code: [`examples_mcu/mcu_qemu`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/mcu_qemu), [`examples_mcu/mcu_qemu_m4f`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/mcu_qemu_m4f).
+
+Run it, from the repository root:
+
+```sh
+cd examples_mcu/mcu_qemu && cargo run --release --bin qemu-bounded
+```
+
+Used in: [Sampling in an interrupt](../advanced/observe_cells.md), [Forwarding](../advanced/forwarding.md), [A module slot](../advanced/module_slot.md), [Limits and cost](../advanced/module_cost.md), [How flash is measured](../nomicon/flash_harness.md), [What `Fixed` costs on a microcontroller](../articles/units_budget.md), [Compact global paths](../nomicon/addressing_global_compact.md).
+
+## Firmware budgets
+
+The flash, stack, instructions and cycles of servers and unit types, measured by the runners behind the Nomicon's cost chapters.
+
+Code: [`examples_mcu/fw_budget`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/fw_budget), [`examples_mcu/qemu_icount`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/qemu_icount), [`examples_mcu/size_bench_reply`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/size_bench_reply).
+
+Run it, from the repository root:
+
+```sh
+just units-budget
+just flash-budget
+just size-bench-reply
+```
+
+Used in: [Proving `Fixed` free from the binaries](../nomicon/fixed_proof.md).

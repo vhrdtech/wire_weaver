@@ -436,6 +436,15 @@
         <loc>https://ww.vhrd.tech/evolution/versions/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/examples/advanced/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/examples/basic/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/examples/boards/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/examples/examples/</loc>
       </url>
       <url>
@@ -443,9 +452,6 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/examples/wire_sizes/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/features/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/generated/motor_demo/budget/</loc>
@@ -670,6 +676,39 @@
         <loc>https://ww.vhrd.tech/reference/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/reference/cli/api/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/reference/cli/devices/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/reference/cli/explain/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/reference/cli/files/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/reference/cli/hub/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/reference/cli/info/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/reference/cli/plugins/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/reference/cli/sync/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/reference/cli/usb_loopback/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/reference/cli/watching/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/reference/feature_trackers/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/reference/for_writers/</loc>
       </url>
       <url>
@@ -698,9 +737,6 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/serdes/derive_reference/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/serdes/features/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/serdes/fixed_layout/</loc>
@@ -781,6 +817,21 @@
         <loc>https://ww.vhrd.tech/std_library/bus_slave/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/std_library/cli_board/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/std_library/cli_counters/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/std_library/cli_dfu/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/std_library/cli_pins/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/std_library/cli_report/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/std_library/coded_numbers/</loc>
       </url>
       <url>
@@ -806,9 +857,6 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/std_library/exact_units/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/std_library/features/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/std_library/gpio_expander/</loc>
@@ -863,9 +911,6 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/std_library/runtime_units/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/std_library/stdlib_features/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/std_library/time_points/</loc>
@@ -928,6 +973,9 @@
         <loc>https://ww.vhrd.tech/std_library/ww_counters/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/std_library/ww_counters_reference/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/std_library/ww_date_time/</loc>
       </url>
       <url>
@@ -944,6 +992,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/std_library/ww_dfu_one_slot/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/std_library/ww_dfu_reference/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/std_library/ww_dfu_transcripts/</loc>
@@ -994,6 +1045,9 @@
         <loc>https://ww.vhrd.tech/std_library/ww_recorder/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/std_library/ww_recorder_reference/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/std_library/ww_recorder_tracks/</loc>
       </url>
       <url>
@@ -1025,9 +1079,6 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/std_library/ww_version/</loc>
-      </url>
-      <url>
-        <loc>https://ww.vhrd.tech/tape/features/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/tapes/</loc>

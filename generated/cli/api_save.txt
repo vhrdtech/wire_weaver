@@ -1,0 +1,37 @@
+Save all traits and types defined in a crate into `<path>/api_snapshots/<crate>_<major>_<minor>_<patch>.ron`
+
+A crate with several API roots (`[package.metadata.wire_weaver.roots]`) gets one snapshot per root and wire version
+instead, `<crate>_<major>_<minor>_<patch>.<module path>.<Trait>@w<line>.<revision>.ron`: the root and what it reaches,
+checked against the root's previous snapshot. A root that didn't change since keeps that one.
+
+Snapshots are meant to be committed and kept unchanged, so that API bundles (e.g., device introspection data) can refer
+to these traits and types by crate name and version only, instead of carrying their definitions. Traits and types from
+other crates are only referenced, save a snapshot of each of those crates as well.
+
+Only the snapshot of the crate's current version is written: saved, or refreshed when the source changed since (a no-op
+if nothing changed). A released version's snapshot never changes: bump the crate version instead (compatible position
+for doc-only changes). The version is compared with the previous version's snapshot as `ww api check` does, and is only
+saved if bumped enough.
+
+Usage: ww api save [OPTIONS] <PATH>
+
+Arguments:
+  <PATH>
+          Path to crate which defines ww_trait's and/or data types
+
+Options:
+      --force
+          Save even if traits or types changed without a sufficient version bump
+
+      --dep <CRATE>
+          Save the snapshot of this dependency of the crate at `path`, from the source Cargo builds it from (a git or
+          registry dependency too): for a crate kept in another repository
+
+      --snapshots-dir <SNAPSHOTS_DIR>
+          Save into this directory instead of the crate's `api_snapshots/`
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

@@ -1,0 +1,12 @@
+Start or end a wire line of a crate with several API roots (TOOL-33, EVO-37)
+
+Usage: ww api line <COMMAND>
+
+Commands:
+  new     Start the next wire line: copy a root's module to a new one at `w(N+1).0` and list it in `roots`
+  retire  Remove a wire line no device runs any more
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

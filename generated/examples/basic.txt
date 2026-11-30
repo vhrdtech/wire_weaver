@@ -1,0 +1,163 @@
+## Wire sizes compared
+
+Eight typical messages encoded with ShrinkWrap and eight other pure-Rust formats, and their sizes in bytes.
+
+Code: [`examples/compare_wire_formats`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/compare_wire_formats).
+
+Run it, from the repository root:
+
+```sh
+just test-wire-sizes
+```
+
+Used in: [Why a wire format of its own](../intro/wire_format.md).
+
+## Sensor packet
+
+A weather station's reading on a radio link with ShrinkWrap alone, with no API and no framework, and the next firmware that adds a field.
+
+Code: [`examples/sensor_packet`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/sensor_packet).
+
+Run it, from the repository root:
+
+```sh
+cargo run -p sensor_packet --example sensor_packet_radio
+```
+
+Used in: [Your types on the wire](../basic/types_on_the_wire.md), [Borrowed and owned](../basic/borrowed_and_owned.md), [Built-in types](../basic/built_in_types.md), [Structs and enums](../basic/structs_and_enums.md), [Types that change](../basic/types_that_change.md).
+
+## Two values on the wire
+
+A `bool` and a `u8` written by hand with ShrinkWrap, and the bytes that result.
+
+Code: [`examples/minimal_shrink_wrap`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/minimal_shrink_wrap).
+
+Run it, from the repository root:
+
+```sh
+cargo run -p minimal_shrink_wrap
+```
+
+No chapter uses it.
+
+## Blinky
+
+The smallest device: an LED that a host turns on and off. One server serves a simulated device on a PC and the firmware of every board, reached over WebSocket, USB, UDP, RTT or a byte stream, from Rust and from Python.
+
+Code: [`examples/blinky_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/blinky_api), [`examples/blinky_device`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/blinky_device), [`examples/blinky`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/blinky), [`examples/blinky_py`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/blinky_py), [`examples/blinky_dyn_py`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/blinky_dyn_py).
+
+Run it, from the repository root:
+
+```sh
+cargo run -p blinky --example blinky_sim
+cargo run -p blinky --example blinky_host
+just test-blinky-py
+```
+
+Used in: [A first look](../intro/first_look.md), [A device on your PC](../basic/first_device.md), [Methods](../basic/methods.md), [On a real board](../basic/board.md), [On a Pico 2](../basic/pico2.md), [From the command line](../basic/command_line.md), [From Python](../basic/python.md), [Folder structure](../api/folder_structure.md), [Python](../python.md), [WebSocket](../basic/websocket.md), [RTT](../basic/rtt.md), [Serial lines and other byte streams](../basic/byte_streams.md), [Changing your API](../basic/changing_your_api.md), [Your own project](../basic/your_own_project.md), [Versions and `#[since]`](../evolution/versions.md), [Checking every commit](../evolution/checking_every_commit.md), [USB in depth](../transport/usb.md), [RTT in depth](../transport/rtt.md), [WebSocket in depth](../transport/websocket.md).
+
+## Blinky after a change
+
+The blinky API with one method more: old hosts and old firmware keep working, and `ww api check` says why.
+
+Code: [`examples/blinky_api_evolved`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/blinky_api_evolved), [`examples/blinky_evolved`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/blinky_evolved).
+
+Run it, from the repository root:
+
+```sh
+cargo nextest run -p blinky_evolved
+cargo run -p blinky_evolved --example old_firmware
+```
+
+Used in: [From Python](../basic/python.md), [Changing your API](../basic/changing_your_api.md).
+
+## Thermometer
+
+A sensor board: temperatures with units, a property, an observed value, a stream of samples, a sink of commands and channels. One server serves the simulated device and the firmware, and Rust and Python hosts talk to it.
+
+Code: [`examples/thermometer_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/thermometer_api), [`examples/thermometer_device`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/thermometer_device), [`examples/thermometer`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/thermometer), [`examples/thermometer_py`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/thermometer_py).
+
+Run it, from the repository root:
+
+```sh
+cargo run -p thermometer --example thermometer_sim
+cargo run -p thermometer --example thermometer_read
+just test-thermometer-py
+```
+
+Used in: [Numbers that know their unit](../basic/units.md), [Temperatures and timestamps](../basic/temperatures.md), [Properties](../basic/properties.md), [Watching a value](../basic/observing.md), [Streams and sinks](../basic/streams.md), [Channels](../basic/channels.md), [Choosing a transport](../basic/transports.md), [USB](../basic/usb.md), [UDP](../basic/udp.md), [WebSocket](../basic/websocket.md), [When the device goes away](../basic/connection_loss.md), [Your own project](../basic/your_own_project.md), [Python in full](../basic/python_in_full.md), [The device's side of observing](../advanced/observe_device.md), [Versions and `#[since]`](../evolution/versions.md), [Link sessions](../advanced/link_sessions.md), [Capturing traffic](../advanced/tap.md), [A project's `ww.toml`](../advanced/ww_toml.md), [Devices that are not on USB](../advanced/other_connections.md), [The API model](../nomicon/model_bundle.md).
+
+## Bench supply
+
+A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, and a pytest bench through the ww hub.
+
+Code: [`examples/bench_supply_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/bench_supply_api), [`examples/bench_supply`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/bench_supply), [`examples/bench_supply_py`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/bench_supply_py).
+
+Run it, from the repository root:
+
+```sh
+cargo run -p bench_supply --example bench_supply_sim
+cargo run -p bench_supply --example bench_supply_bench
+just test-bench-supply-py
+```
+
+Used in: [Errors](../basic/errors.md), [What a call does](../basic/effects.md), [A test bench in Python](../basic/test_bench.md), [Python in full](../basic/python_in_full.md), [Arguments that evolve](../api/arguments.md), [Constants](../api/constants.md), [Errors in depth](../api/errors.md), [Multi requests](../api/multi_requests.md), [Claims, pins and labels](../api/claims.md), [A tool that knows no API](../api/dynamic_client.md), [JSON and TOML for any API](../api/json.md).
+
+## Settings across a reboot
+
+Two properties kept in flash by `ww_settings`, on a simulated flash: the device writes a change once it settles and serves it again after a reboot.
+
+Code: [`examples/settings_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/settings_api), [`examples/settings`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/settings).
+
+Run it, from the repository root:
+
+```sh
+cargo run -p settings --example settings_reboot
+```
+
+Used in: [Settings that survive a reboot](../basic/settings.md), [The settings store](../advanced/settings_store.md), [When settings are written](../advanced/settings_writes.md), [What the store writes](../advanced/settings_records.md), [Rules for stored settings](../evolution/rules_settings.md).
+
+## GPIO expander
+
+Every pin of a board as a `ww_gpio` trait in an array, simulated on a PC and on a board.
+
+Code: [`examples/all_gpio_api`](https://github.com/vhrdtech/ww_stdlib/tree/main/examples/all_gpio_api), [`examples/all_gpio_device`](https://github.com/vhrdtech/ww_stdlib/tree/main/examples/all_gpio_device), [`examples/all_gpio`](https://github.com/vhrdtech/ww_stdlib/tree/main/examples/all_gpio).
+
+Run it, in a checkout of `ww_stdlib`:
+
+```sh
+cargo run -p all_gpio --example all_gpio_sim
+cargo run -p all_gpio --example all_gpio_blink
+```
+
+Used in: [A GPIO expander](../std_library/gpio_expander.md), [Traits in depth](../api/traits.md), [Snapshots](../evolution/snapshots.md), [Trait attachments](../nomicon/attachments.md).
+
+## UART bridge
+
+A serial port reached through USB, Ethernet or CAN: streams and sinks in both directions, with the standard library's `ww_uart`.
+
+Code: [`examples/uart_api`](https://github.com/vhrdtech/ww_stdlib/tree/main/examples/uart_api), [`examples/uart_device`](https://github.com/vhrdtech/ww_stdlib/tree/main/examples/uart_device), [`examples/uart`](https://github.com/vhrdtech/ww_stdlib/tree/main/examples/uart).
+
+Run it, in a checkout of `ww_stdlib`:
+
+```sh
+cargo run -p uart --example uart_sim
+cargo run -p uart --example uart_bridge
+```
+
+Used in: [A UART bridge](../std_library/uart_bridge.md).
+
+## A device that tells about itself
+
+Firmware version, board information, unique ID and the `defmt` log, as every device offers them.
+
+Code: [`examples/node_api`](https://github.com/vhrdtech/ww_stdlib/tree/main/examples/node_api), [`examples/node_device`](https://github.com/vhrdtech/ww_stdlib/tree/main/examples/node_device), [`examples/node`](https://github.com/vhrdtech/ww_stdlib/tree/main/examples/node), [`examples/defmt_log_api`](https://github.com/vhrdtech/ww_stdlib/tree/main/examples/defmt_log_api), [`examples/defmt_log`](https://github.com/vhrdtech/ww_stdlib/tree/main/examples/defmt_log).
+
+Run it, in a checkout of `ww_stdlib`:
+
+```sh
+cargo run -p node --example node_sim
+cargo run -p node --example node_about
+```
+
+Used in: [A device that tells about itself](../std_library/device_info.md).

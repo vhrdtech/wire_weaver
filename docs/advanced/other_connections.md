@@ -10,7 +10,7 @@ connects, and both can be kept in [`ww.toml`](ww_toml.md).
 
 ## Over WebSocket
 
-`--websocket` connects to one `ws://` address. The simulated devices of this book listen on one:
+`--websocket` connects to one `ws://` address. The [[simulated devices]] of this book listen on one:
 
 ```sh
 ww --websocket ws://127.0.0.1:8080/ww info
@@ -25,7 +25,7 @@ it has connected:
 
 ## Through a debug probe
 
-A board without its own USB connector is reached over RTT through the debug probe, with
+A board without its own USB connector is reached over RTT through the [[debug probe]], with
 [probe-rs](https://probe.rs). `--rtt` takes the name of the chip. The firmware serves the API as
 [RTT](../basic/rtt.md) shows, and `ww` attaches to it as it runs, without a reset.
 
@@ -37,7 +37,7 @@ ww list --probes                                     # the probes, and which pro
 
 Three settings go with `--rtt`:
 
-| Flag                | Environment variable | `ww.toml` key     | What it sets                                           |
+| Flag                | Environment variable | `ww.toml` setting | What it sets                                           |
 |---------------------|----------------------|-------------------|--------------------------------------------------------|
 | `--probe`           | `WW_PROBE`           | `probe`           | the probe: a part of its serial number, `VID:PID` or `VID:PID:SERIAL` |
 | `--elf`             | `WW_ELF`             | `elf`             | the firmware's ELF file                                |
@@ -77,7 +77,7 @@ behind a probe or at an address has none of these. What `ww` does with such a fi
 
 | The filter comes from                                  | Example                                  | Result                  |
 |--------------------------------------------------------|------------------------------------------|-------------------------|
-| a weaker place than `--rtt` or `--websocket`           | a label in `ww.toml`, `--rtt` on the command line | left out, and `ww` names it in its messages |
+| a weaker place than `--rtt` or `--websocket`           | a `label` filter in `ww.toml`, `--rtt` on the command line | left out, and `ww` names it in its messages |
 | the same place, or a stronger one                      | both on the command line                 | refused                 |
 
 A refused filter looks like this:
@@ -90,5 +90,6 @@ For the same reason, `--rtt` and `--websocket` together are refused.
 
 ## Where to go next
 
-- [RTT](../basic/rtt.md) shows the firmware side of a probe connection.
+- [RTT](../basic/rtt.md) shows how the firmware serves the API over RTT.
 - [Choosing a device](choosing_a_device.md) lists the filters.
+- [Python: streams that lose nothing](python_streams.md) reads a [[stream]] from Python, complete and in order.

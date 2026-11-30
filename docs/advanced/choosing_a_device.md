@@ -23,21 +23,21 @@ command acts on a device.
 
 ## The filters
 
-Each filter has a flag, an environment variable and a key in the project file that
+Each filter has a flag, an environment variable and a setting in the project file that
 [A project's `ww.toml`](ww_toml.md) describes. All three mean the same.
 
-| Flag             | Environment variable | `ww.toml` key  | A device fits if                                          |
-|------------------|----------------------|----------------|-----------------------------------------------------------|
-| `-s`, `--serial` | `WW_SERIAL`          | `serial`       | its serial number contains the value                      |
-| `-l`, `--label`  | `WW_LABEL`           | `label`        | its user label is the value                               |
-| `-p`, `--product`| `WW_PRODUCT`         | `product`      | its product description contains the value                |
-| `--manufacturer` | `WW_MANUFACTURER`    | `manufacturer` | its manufacturer name contains the value                  |
-| `--api`          | `WW_API`             | `api`          | it serves this API: `name` or `name@requirement`          |
-| `--vid-pid`      | `WW_VID_PID`         | `vid_pid`      | its USB vendor and product ID match, such as `c0de:cafe`  |
-| `--usb-path`     | `WW_USB_PATH`        | `usb_path`     | it sits on this USB bus and port chain, such as `003-1.2` |
+| Flag             | Environment variable | `ww.toml` setting | A device fits if                                          |
+|------------------|----------------------|-------------------|-----------------------------------------------------------|
+| `-s`, `--serial` | `WW_SERIAL`          | `serial`          | its serial number contains the value                      |
+| `-l`, `--label`  | `WW_LABEL`           | `label`           | its device label is the value                             |
+| `-p`, `--product`| `WW_PRODUCT`         | `product`         | its product description contains the value                |
+| `--manufacturer` | `WW_MANUFACTURER`    | `manufacturer`    | its manufacturer name contains the value                  |
+| `--api`          | `WW_API`             | `api`             | it serves this API: `name` or `name@requirement`          |
+| `--vid-pid`      | `WW_VID_PID`         | `vid_pid`         | its USB vendor and product ID match, such as `c0de:cafe`  |
+| `--usb-path`     | `WW_USB_PATH`        | `usb_path`        | it sits on this USB bus and port chain, such as `003-1.2` |
 
-Matching the serial number, the label, the product and the manufacturer ignores case. The API name is matched as
-written.
+Matching the serial number, the [[device label]], the product and the manufacturer ignores case.
+The API name is matched as written.
 
 The requirement in `--api` uses Cargo's
 [version syntax](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#version-requirement-syntax).
@@ -58,7 +58,7 @@ The flags work before or after the command: `ww --serial 2100 list` and `ww list
 
 ## Timeouts
 
-Two settings look like filters but choose no device. They work as flags, environment variables and `ww.toml` keys,
+Two settings look like filters but choose no device. They work as flags, environment variables and `ww.toml` settings,
 like the filters.
 
 | Flag                      | What it sets                                               | Default                                              |
@@ -72,7 +72,7 @@ Raise the second one if connecting fails with `LinkSetup was not received from d
 
 `ww` completes its own commands and flags in the shell, so the completions always match the installed version. It
 also completes the values of the filters from the devices connected right now. Each suggestion shows the product and
-label of its device.
+[[device label]] of its device.
 
 Register the completions once, in the startup file of your shell:
 
@@ -89,5 +89,5 @@ spaces or quotes is inserted in quotes. Values complete after `@` and `:` too, a
 ## Where to go next
 
 - [A project's `ww.toml`](ww_toml.md) saves a selection, so that you type no flags.
-- [Devices that are not on USB](other_connections.md) connects through a debug probe or over WebSocket.
+- [Devices that are not on USB](other_connections.md) connects through a [[debug probe]] or over WebSocket.
 - The [command reference](../cli_reference.md) shows how to install `ww`, and lists every command.

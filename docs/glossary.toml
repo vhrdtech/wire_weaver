@@ -188,6 +188,12 @@ short = "The standard traits every device should offer: firmware and board infor
 chapter = "../std_library/device_info/"
 
 [[term]]
+name = "device label"
+forms = ["device labels"]
+short = "A name the user gives one device, such as where it sits, shown by `ww list` and matched by `--label`."
+chapter = "../advanced/choosing_a_device/"
+
+[[term]]
 name = "design line"
 short = "Wire line 0, `w0`, where an API lives before its first release: breaks need no new line, and its snapshot is preliminary."
 chapter = "../evolution/versions/"

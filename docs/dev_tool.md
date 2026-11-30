@@ -4,34 +4,35 @@ level: advanced
 
 # Dev GUI tool
 
-`wire_weaver_tool` is an [egui](https://github.com/emilk/egui) app (native, or in the browser through Trunk) for
-looking at what WireWeaver makes of an API definition: the parsed AST and the generated code side by side.
+`wire_weaver_tool` is an [egui](https://github.com/emilk/egui) app that shows what WireWeaver makes of an API
+definition. It shows the parsed AST and the generated code side by side, natively or in the browser through Trunk.
 
 !!! warning "Out of date"
-    The tool was last updated in June 2025 and does not build against the current `wire_weaver_core` (it uses
-    modules that have since been reorganized, such as `wire_weaver_core::ast`). It lives outside the repository's
-    Cargo workspace, so CI doesn't build it either. Status and plans: TOOL-6 in the
+    The tool does not build against the current `wire_weaver_core`, because it uses paths that have moved, such as
+    `wire_weaver_core::ast`. It lives outside the repository's Cargo workspace, so CI does not build it either. Its
+    status and plans are TOOL-6 in the
     [feature tracker](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md).
 
-For the same jobs today:
+Other tools do the same jobs today:
 
-- `ww api tree <path>` and `ww api ast <path>` print an API crate's resource tree and parsed bundle, see
-  [`ww api`](reference/cli/api.md).
-- `debug_to_file = "../../target/some_name.rs"` in a `ww_codegen!` / `ww_impl!` call writes the generated code to a
+- `ww api tree <path>` and `ww api ast <path>` print the [[resource]] tree and the parsed bundle of an [[API crate]],
+  as [`ww api`](reference/cli/api.md) describes.
+- `debug_to_file = "../../target/some_name.rs"` in a `ww_codegen!` or `ww_impl!` call writes the generated code to a
   file.
-- `ww introspect` and the [Python module](python.md) show and call a connected device's API.
+- `ww introspect` and the [Python module](python.md) show the API of a connected device and call it.
 
-## What it did
+## What it shows
 
-- Load and parse a source file with type and API definitions, reload or reparse it
-- Show the internal AST and parser warnings and errors
-- Show the generated serdes code of each struct, enum and const
-- Show the generated server dispatcher and client code
-- A `no_alloc` switch to compare embedded and host code
+- It loads and parses a source file with type and API definitions, and reloads or parses it again when asked.
+- It shows the internal AST, and the parser's warnings and errors.
+- It shows the generated [[serdes]] code of each struct, enum and `const`.
+- It shows the generated [[server]] [[dispatcher]] and the [[client]] code.
+- A `no_alloc` switch compares the code for embedded targets with the code for hosts.
 
 ## Planned
 
-- Input and output widgets for the types (numbers with SI units as spinner, dial or slider, strings, colors, ...)
-- Documentation-like UI that can call a live server
-- Server mockup UI answering with user input, recorded answers or examples
-- Loading types and API from bytecode, and compiling sources to bytecode (through Rust FFI or a backend service)
+- Input and output widgets for the types, such as numbers with SI units as a spinner, a dial or a slider, and strings
+  and colors.
+- A UI like the documentation of an API, which calls a live [[server]].
+- A mock server UI, which answers with user input, recorded answers or examples.
+- Types and APIs loaded from bytecode, and sources compiled to bytecode, through a Rust FFI or a service on the PC.

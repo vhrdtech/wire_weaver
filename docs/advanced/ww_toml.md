@@ -9,14 +9,15 @@ A project usually talks to the same device every day. Instead of typing the same
 
 ## What the file holds
 
-The file has one table, `[device]`. Its keys are the names in the [table of filters](choosing_a_device.md#the-filters)
-and the two timeouts. The thermometer example has this one:
+The file has one table, `[device]`. Its settings are the filters of the
+[table of filters](choosing_a_device.md#the-filters) and the two timeouts, under the same names. This is the file of
+the thermometer example:
 
 ```toml
 --8<-- "examples/thermometer/book/ww.toml:device"
 ```
 
-The timeouts are numbers and every other value is a string. `ww` reports an unknown key or a value of the wrong type
+The timeouts are numbers and every other value is a string. `ww` reports an unknown setting or a value of the wrong type
 as an error, so a typo never passes silently.
 
 ## Where `ww` looks for it
@@ -50,7 +51,8 @@ environment variable that would set it. Run in `examples/thermometer`, with the 
 --8<-- "docs/generated/thermometer/config_show.txt"
 ```
 
-The serial number comes from the command line. The label, the API and the request timeout come from the file.
+The serial number comes from the command line. The [[device label]], the API and the [[request]] timeout come from the
+file.
 
 ## Changing the file
 
@@ -63,7 +65,7 @@ ww config save --api thermometer_api@^1.0 --label "Rack 3"
 It writes to the file given with `--config`, or else to the `ww.toml` it finds. If there is none, it creates one in
 the current directory. It saves only flags, never environment variables, and it keeps the comments in the file.
 
-`ww config unset` removes settings by their keys:
+`ww config unset` removes settings by their names:
 
 ```sh
 ww config unset label
@@ -71,5 +73,5 @@ ww config unset label
 
 ## Where to go next
 
-- [Devices that are not on USB](other_connections.md) shows a `ww.toml` for a board behind a debug probe.
+- [Devices that are not on USB](other_connections.md) shows a `ww.toml` for a board behind a [[debug probe]].
 - [`ww config`](../reference/cli/files.md#ww-config) in the command reference.

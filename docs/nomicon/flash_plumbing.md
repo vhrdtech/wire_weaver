@@ -100,4 +100,4 @@ Forcing the check out of line with `#[inline(never)]` only adds the call's own o
 
 ## Where to go next
 
-- [What `Fixed` costs on a microcontroller](../articles/units_budget.md): the same [[method]] for typed numbers.
+- [What `Fixed` costs on a microcontroller](../articles/units_budget.md): the same question for typed numbers.

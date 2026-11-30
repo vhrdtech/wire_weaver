@@ -4,15 +4,18 @@ level: nomicon
 
 # Credit sinks
 
-A plain sink, see [Streams](../api/streams.md#sinks), sends what the host writes and hopes the device keeps up. A
+A plain [[sink]], see [Streams](../api/streams.md#sinks), sends what the host writes and hopes the device keeps up. A
 [[credit sink]] lets the device say how much it can take, and resends what a lossy link lost. It is for bulk
-transfers into a device over slow or lossy links: a firmware update plan streamed into a single-bank MCU that stalls on
-every flash write, bytes for a UART bridge, frames for a CAN transmitter.
+transfers into a device over slow or lossy links, such as:
+
+- a firmware [[update plan]] streamed into a single-bank MCU that stalls on every flash write;
+- bytes for a UART bridge;
+- frames for a CAN transmitter.
 
 ## Declaring one
 
-A sink marked `#[credit]` gets flow control and acknowledgements built in. The test API has a bulk byte sink, typed
-values, an array of credit sinks, a plain sink for comparison, and bounded chunks:
+A [[sink]] marked `#[credit]` gets flow control and acknowledgements built in. The test API has a bulk byte sink, typed
+values, an array of [[credit sinks]], a plain sink for comparison, and bounded chunks:
 
 ```rust
 --8<-- "tests/credit_sink_api/src/lib.rs:sinks"
@@ -22,7 +25,7 @@ Turning a plain sink into a credit sink is an API break: its writes change.
 
 ## Credit is in bytes
 
-The device grants the host credit in bytes: the bytes of the sink's items, one item being the serialized value of one
+The device grants the host credit in bytes: the bytes of the [[sink]]'s items. One item is the serialized value of one
 write, as sent. The host sends an item only when all of it fits into the credit left, and never splits one. Out of
 credit, `send()` waits, `send_blocking()` blocks and `try_send()` returns `Ok(false)`. The host never outruns the
 device's receive buffer, however slow the device or fast the link.
@@ -38,10 +41,11 @@ segments. Credit stays in bytes, positions in units.
 
 ## The host names the session
 
-Every open is a `StreamOpen` with the host's session and position: a new random session at 0 for `open()` and the
-first `send()`, or one that user code picks with `open_session(session)`, from a hash of the data say. The device keeps
-a session it is in. An open of the same session, a repeated or late one or a reconnect, changes nothing and answers
-where the device is. Any other session starts at 0.
+Every open is a `StreamOpen` with the host's session and position. `open()` and the first `send()` take a new random
+session at 0. User code can instead pick one with `open_session(session)`, from a hash of the data for example.
+
+The device keeps a session it is in. An open of the same session, a repeated or late one or a reconnect, changes
+nothing and answers where the device is. Any other session starts at 0.
 
 ## Why bytes and not values
 
@@ -51,11 +55,11 @@ sixteen 20-byte ones. Counting bytes, the same buffer holds as many items as fit
 
 ## The largest item
 
-Items are never split, so there is one rule: the device must always be able to grant at least its largest item, or the
-host could never send it. Three things keep a transfer from getting stuck.
+The host never splits an item, so there is one rule. The device must always be able to grant at least its largest item,
+or the host could never send it. Three things keep a transfer from getting stuck.
 
-1. **The buffer holds the largest item.** The generated `<SINK>_MAX_ITEM_BYTES: Option<u32>` on the level's stream
-   serializer is the largest item, from the type's `MAX_SIZE`: `MaxLen<RefVec<'i, u8>, N>` gives `N`, and a type
+1. **The buffer holds the largest item.** The generated `<SINK>_MAX_ITEM_BYTES: Option<u32>` on the level's [[stream]]
+   serializer is the largest item, from the type's `MAX_SIZE`. `MaxLen<RefVec<'i, u8>, N>` gives `N`, and a type
    without an upper bound (`[u8]`) gives `None`. [`SinkCredit::sized_for`] checks it as a compile error in a `const`,
    and `try_sized_for()` returns an error for a size known at run time. For an unbounded type the host checks: a value
    bigger than the device's buffer fails `send()` with `StreamError::ItemTooBig` instead of waiting forever.
@@ -63,8 +67,8 @@ host could never send it. Three things keep a transfer from getting stuck.
    default. `sized_for` caps the threshold at `buffer - largest item + 1`, so a host waiting for room for a big item
    gets it with the next grant. With an unbounded type, set the threshold that way yourself with `with_threshold`, or a
    waiting host learns of the room only from its next `Query`.
-3. **The device consumes without waiting for more.** A device that collects data before writing it out, a flash page
-   say, has to write it once less room than the largest item is left: the host can't send the next item before that.
+3. **The device consumes without waiting for more.** A device that fills a flash page writes it out once the largest
+   item no longer fits. The host can't send the next item before that.
 
 ## The window
 

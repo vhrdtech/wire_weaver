@@ -1988,8 +1988,9 @@ Unicast Data0 to one node over the same bus is TR-6.
   unpublished crate still connects: codegen keeps every definition it leaves out of introspection data in
   `~/.wire_weaver/definitions/`, and a host that lacks one in its snapshots takes it from there and compares it by the
   evolution rules, with a warning. A definition found nowhere is an error that names both signatures and the fix, in the
-  Rust client, `ww` and Python. `#[cfg]` enum variants don't change signatures. Docs `docs/std_library/ww_self.md`;
-  tests `wire_weaver_client` `compat::tests::other_revision`, `tests/cfg_variants`.
+  Rust client, `ww` and Python. `#[cfg]` enum variants don't change signatures. Docs
+  `docs/nomicon/model_cache.md#what-a-host-does-with-it`; tests `wire_weaver_client` `compat::tests::other_revision`,
+  `tests/cfg_variants`.
 - ✅ **EVO-11 Evolution check at commit time** — An API crate runs the checker from its own `tests/evolution.rs`
   (`Check::new(env!("CARGO_MANIFEST_DIR")).strict(true).assert()`), so `cargo test`, CI and a pre-commit hook check with
   the checker its lock file pins. The checker, `wire_weaver_evolution`, is a light crate that parses the API from
@@ -2024,7 +2025,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   properties) moves by -60..+72 B. Conformance cases of `Request` carry `"wire_change": "EVO-76 / ..."`; tests
   `wire_weaver` `priority::tests::eight_levels_upper_half_urgent`, `ww_device` `replies_flushed_by_priority`,
   `wire_weaver_client` `flush_e2e_tests`, `core::tests::urgent_request_flushes_at_once`; docs [latency and
-  priority](docs/transport/ww_framer.md#latency-and-priority). No device or host uses the format.
+  priority](docs/advanced/framer.md#latency). No device or host uses the format.
 - ✅ **EVO-81 One byte less for an empty multi-request argument list** · `v0.5` — A wire change of `ww_client_server`'s
   `Request`, not a break: the borrowed writer leaves out the padding byte of an empty `MultiArgs` list (SW-81), as the
   owned writer does. `MultiArgs` is size-delimited, so every reader reads both forms as the same request; the line stays
@@ -2092,10 +2093,10 @@ Unicast Data0 to one node over the same bus is TR-6.
   58 (3) more per read (8 against 64 byte reads); and 21 (z) and 18 (3) per byte in a run of `0x30`.
   `nucleo-g0b1re-ww-rtt` (thumbv6m, release at `z`) grows against master 6e73b6c by 1824 B of flash (`.text` +1624,
   `.rodata` +200) and 72 B of RAM, with a stack of 136 B on the usual path and 248 B after a kept tail; `Scanner` is 33
-  B. On M0 each word read is a `__aeabi_uread4` call, not counted yet. Docs
-  `docs/transport/ww_link.md#the-frozen-hello`, `docs/transport/hub.md#version-skew-and-handover-srv-30`; tests
-  `ww_link` `hello::tests`, `ww_device` `hello_of_other_generations`, `hello_outside_the_framer` (USB, UDP, stream),
-  `frozen_hello_both_ways` (WebSocket), `wire_weaver_client` `device_with_a_framer_of_another_generation`,
+  B. On M0 each word read is a `__aeabi_uread4` call, not counted yet. Docs `docs/advanced/link_sessions.md#the-hello`,
+  `docs/advanced/hub_handover.md#version-skew`; tests `ww_link` `hello::tests`, `ww_device`
+  `hello_of_other_generations`, `hello_outside_the_framer` (USB, UDP, stream), `frozen_hello_both_ways` (WebSocket),
+  `wire_weaver_client` `device_with_a_framer_of_another_generation`,
   `stale_hello_and_split_tail_before_this_sessions_hello` (USB and UDP), `stream::tests::hello_outside_the_framer`,
   `unknown_peer_format`, `ww_hub` `hub_serves_by_generation`.
 - ✅ **EVO-24 A wire version apart from the crate version** · `v0.5` — An API root declares a wire version apart from its
@@ -2271,7 +2272,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   quantities, and the dynamic client shows `Of<Q, U>` as `U`. Conformance case `model.marker_def.unit_kind` carries the
   mark, and `model.marker_def.of`, `.quantity` and `.quantity_kind` are new; tests `tests/quantities`
   (`quantities_of_the_model`). No device or host uses the format.
-  [Docs](docs/std_library/units_in_the_model.md#quantities).
+  [Docs](docs/std_library/quantities_in_the_model.md#quantities-of-the-tree).
 - ✅ **EVO-47 Systems of units in the model** · `v0.5` — The wire change of exact_units UNIT-9: a `Dim` names its system
   (`Si`, `Natural`, `Gaussian`) and has as many exponents as the system has bases, and systems are `MarkerDef::System`.
   The walker reads a system before a dimension's colon (`[Gaussian: g 1/2, cm -1/2, s -1]`), Python's `Quantity.system`
@@ -2279,7 +2280,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   `systems` feature (on with `std`). Conformance cases `stdlib.si.dim.*` and every case holding a `UnitDef` carry the
   mark; `stdlib.si.dim.gaussian_half`, `.gaussian.count.rejected`, `.gaussian.ratio.rejected` and
   `model.marker_def.system` are new; tests `tests/quantities` (`systems_of_the_model`). No device or host uses the
-  format. [Docs](docs/std_library/units_in_the_model.md#systems-of-units).
+  format. [Docs](docs/std_library/quantities_in_the_model.md#systems-of-units).
 - ✅ **EVO-48 References of origins in the model** · `v0.5` — The wire change of STD-108 (exact_units PT-4):
   `OriginDef::reference` is a `ReferenceDef { id, name, how }` instead of a `MarkerId`, and
   `MarkerDef::Reference(ReferenceDef)` is appended after `System`. Conformance case `model.marker_def.origin` carries
@@ -2302,30 +2303,29 @@ Unicast Data0 to one node over the same bus is TR-6.
   rules instead of reporting a wire break. A same-bytes change of `ww_error::CommonError` is compatible in every crate
   embedding it, for plain and generic types alike, and a doc-only change already matches by shape signature (EVO-69).
   STD-111's doc change to `exact_units::IndexFrom1` is the case it covers. Docs
-  `docs/evolution/nomicon/checker_dependency_changes.md#changed-without-a-version-bump-evo-67`; `wire_weaver_evolution`
-  tests `tests::in_place` (`generic_doc_only_change_in_place_is_compatible`,
+  `docs/nomicon/checker_dependency_changes.md#changed-without-a-version-bump-evo-67`; `wire_weaver_evolution` tests
+  `tests::in_place` (`generic_doc_only_change_in_place_is_compatible`,
   `generic_breaking_change_in_place_is_breaking_at_the_field`).
 - ✅ **EVO-68 Superseded definitions** · `v0.5` — EVO-67 for a dependency's trait after its snapshot was refreshed in
   place: `ww api save` keeps each own definition whose signature a refresh changes in `api_snapshots/superseded/`,
   `ww_snapshots` finds those files with the crate's snapshots (EVO-80), and the checker compares the trait resource by
   resource. Frozen snapshots that name a dependency's trait by an older signature, such as `tests/thermo_api`'s, then
-  don't ask for a new wire line. Docs
-  `docs/evolution/nomicon/checker_dependency_changes.md#superseded-definitions-evo-68`; `wire_weaver_evolution` tests
-  `tests::superseded`.
+  don't ask for a new wire line. Docs `docs/nomicon/checker_dependency_changes.md#superseded-definitions-evo-68`;
+  `wire_weaver_evolution` tests `tests::superseded`.
 - ✅ **EVO-69 Shape signature and docs signature** · `v0.5` — A definition has a shape signature, its identity without
   docs, and a signature with docs. Devices leave out and hosts put back definitions by shape, the client logs
   "documentation updated" for a device with the same API and other docs, and the checker reports a docs-only change of a
   dependency as a `note:` (an API's own docs still need the compatible bump). Frozen snapshots keep their saved bytes,
   with `ww api keep-superseded` keeping the definitions they name; the skipped references in introspection data and the
   API hashes change once, and no device or host uses the format. Docs
-  `docs/evolution/nomicon/checker_signatures.md#doc-comments-of-a-dependency-evo-69`, `docs/std_library/ww_self.md`;
-  tests `ww_self` `signature::tests`, `conformance` `signatures`.
+  `docs/nomicon/checker_signatures.md#doc-comments-of-a-dependency-evo-69`,
+  `docs/nomicon/model_signatures.md#two-signatures`; tests `ww_self` `signature::tests`, `conformance` `signatures`.
 - ✅ **EVO-70 Embedded definitions compared in old-format snapshots, and a pin refresh tool** · `v0.5` — Against a
   snapshot saved by an older wire_weaver (EVO-13), the checker compares the definitions two known signatures name
   (EVO-67/68) and names a break at the field. `ww api refresh-pins` rewrites a frozen snapshot's pinned references and
   dependency versions to the source's, refused on a wire break unless `--accept-breaking`; `just refresh-fixture-pins`
   runs it on the `nucleo_g0b1re_api` fixture, and `just save-snapshots` calls it, so no signature bytes are edited by
-  hand. Docs `docs/evolution/nomicon/checker_older_snapshots.md#a-snapshot-saved-by-an-older-wire_weaver-evo-70`;
+  hand. Docs `docs/nomicon/checker_older_snapshots.md#a-snapshot-saved-by-an-older-wire_weaver-evo-70`;
   `wire_weaver_evolution` tests `old_format_snapshot_passes_against_unchanged_source`,
   `compatible_stdlib_change_passes_the_fixture`, `breaking_stdlib_change_fails_the_fixture`, `tests/stdlib_evolution`
   `signatures_from_before_marker_definitions`.
@@ -2341,7 +2341,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   read from it at compile time (`shrink_wrap::generation_from_manifest!()`), so a layer's break is bumped in one place.
   `ww_client_server` and `ww_link` are snapshot-checked, so a break there asks for `w2.0` and the generation follows;
   `shrink_wrap`'s encoding and `ww_framer`'s frames are guarded by the conformance corpus and their byte tests. The
-  hello bytes are unchanged. Docs `docs/transport/ww_link.md#the-frozen-hello`; tests `shrink_wrap` `wire_line::tests`,
+  hello bytes are unchanged. Docs `docs/advanced/link_sessions.md#the-hello`; tests `shrink_wrap` `wire_line::tests`,
   `ww_link` `hello::tests::frozen_payload_bytes`, `stdlib_evolution` `ww_link`.
 - ✅ **EVO-63 Transfer curves on the wire** · `v0.5` — STD-112's model change: `MarkerDef::Curve(CurveDef)` and
   `MarkerDef::Transfer` are appended after `Finite` (a reader from before gets `Unknown`), and exact_units' snapshot is
@@ -2388,9 +2388,8 @@ Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **TOOL-18 The hub from Python and notebooks** · `v0.5.x` — The wheel serves and starts the hub (`python -m
   wire_weaver.hub`) as a Rust program does, `connect()` reaches a device through it (`hub_device`, `WW_HUB`,
   `WW_HUB_OPENS`), and `wire_weaver.hub()` talks to the hub's own API. A kernel restart reconnects well under a second
-  with the device still open and steered, and two Python processes share one device. Docs
-  `docs/transport/hub.md#python-and-notebooks-tool-18`; tests `wire_weaver_py/tests/test_hub.py` with
-  `tests/hub_pytest_device` (hub and in-process device in one binary).
+  with the device still open and steered, and two Python processes share one device. Docs `docs/advanced/hub_python.md`;
+  tests `wire_weaver_py/tests/test_hub.py` with `tests/hub_pytest_device` (hub and in-process device in one binary).
 - ✅ **TOOL-19 Escaped device strings in `ww` output** — `ww` shows control characters, DEL and Unicode bidi overrides in
   any device- or hub-supplied string as visible `\u{..}` escapes, so a device can't write terminal escape sequences
   through its USB strings, introspection data, `UserStr` text, pin names or hub fields. `--json` and the CLI's own
@@ -2426,8 +2425,8 @@ Unicast Data0 to one node over the same bus is TR-6.
   which doesn't compile when the crate is a renamed dependency, as in a host bundling two versions of it (EVO-28,
   `docs/evolution/multi_line_host.md`). Done: a `--dep NAME` option writes that name instead. This is apart from
   TOOL-32. The EVO-37 one-crate layout needs no renamed dependency for a crate that holds every line, but a host of an
-  API whose lines were published as versions of one crate, taken under renamed keys
-  (`docs/evolution/multi_line_host.md#every-line-in-one-api-crate`, the layout before EVO-42), still needs this option.
+  API whose lines were published as versions of one crate, taken under renamed keys (the layout before EVO-42, which
+  `docs/evolution/multi_line_host.md` no longer describes), still needs this option.
 - ✅ **TOOL-32 `ww api scaffold --root`** · `v0.5` — `--root <Trait>` names the API root to scaffold, `module::Trait` in
   a crate with several roots (`--root wire_v2::Thermo`, EVO-37), and the printed `ww_codegen!` call and comments name
   the root by that path, so they compile there. The wire-version note of such a root points at
@@ -2482,8 +2481,8 @@ Unicast Data0 to one node over the same bus is TR-6.
   generated from an API crate (see the `TODO` in `docs/api/folder_structure.md`).
 - 🚧 **TOOL-17 `ww hub`** · `v0.5.x` — `ww hub serve | status | stop | who | keep` and `lend DEVICE -- CMD` (SRV-32).
   `who` names the hub, direct ww programs and, on Linux, other programs per device, with or without a hub, and `ww list`
-  asks a running hub (`--direct` to enumerate USB anyway). Docs `docs/cli_reference.md#ww-hub`, `docs/transport/hub.md`.
-  Open: `ww list` asks a running hub but doesn't start one.
+  asks a running hub (`--direct` to enumerate USB anyway). Docs `docs/cli_reference.md#ww-hub`,
+  `docs/advanced/hub_reaching.md#the-ww-hub-command`. Open: `ww list` asks a running hub but doesn't start one.
 - 🧪 **TOOL-30 `ww info` and `ww board rework allow` in the ROM bootloader** · `v0.5` — On a board in BOOTSEL or the
   STM32 bootloader, `ww info` reads the installed image's rework table and the bench record through the ROM (TOOL-29)
   and prints the verdict a reboot would reach: `runs`, `runs ... allowed for it`, or `refuses to boot: unknown rework(s)
@@ -2491,7 +2490,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   allowance for the installed image (the numbers must cover every unknown rework), `disallow` clears it (STD-101), and
   both take `--dry-run`. `ww dfu rp flash --follow` and `ww dfu stm32 flash --follow` tell an image that refused to boot
   from one that runs. Docs `docs/cli_reference.md#ww-info-in-the-boot-rom`, `#ww-board-rework-allow-disallow`,
-  `docs/std_library/ww_board_info.md#ww-info-and-ww-board-rework-allow-disallow-in-the-boot-rom`; tests `ww_report`
+  `docs/std_library/ww_board_info.md#ww-info-and-ww-board-rework-allowdisallow-in-the-boot-rom`; tests `ww_report`
   `rework_check::tests` (`rom_info_text_states`, `scan_installed_image_without_a_table`), `wire_weaver_cli`
   `cmd::board::tests` (`covers_unknown_exactly_or_with_extra`). Hardware check open: a board that boots guarded (an
   unknown applied rework), `allow` then a reboot into `RunAllowed`, and `disallow` then a reboot back to `Refuse`
@@ -2538,8 +2537,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   refuse NaN for any other bound before sending and on receiving, the checker sees a change to NaN-free as a bound
   narrowed, and expressions write NaN and ±∞ as `f32::NAN`, `f32::INFINITY`, `-f64::INFINITY`. Conformance cases
   `stdlib.si.fixed.f32*`, `stdlib.si.fixed.maybe_nan.*`, `model.marker_def.maybe_nan`; tests `tests/quantities`
-  (`sense`, `raw_sense`), `wire_weaver_py/tests/test_offline.py`.
-  [Docs](docs/std_library/exact_units.md#in-ww-python-and-dynamic-clients).
+  (`sense`, `raw_sense`), `wire_weaver_py/tests/test_offline.py`. [Docs](docs/std_library/units_in_tools.md).
 - ✅ **STD-106 Unit identity in the model** · `v0.5` — The wire_weaver side of exact_units UNIT-7 (piece 3): a unit's
   definition in the model is the `exact_units::UnitDef` its `unit!` compiles, with a `MarkerId` (declaring crate and
   ident), names, dimension, kind, exact scale and provenance, and scales and origins carry ids too. The walker refuses
@@ -2553,7 +2551,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   device clock that needs a clock sync, a leap-second table between POSIX time and TAI) and finds a changed reference
   kind breaking; the dynamic client doesn't convert points between origins yet. `ww_si` re-exports the reference types.
   Wire change EVO-48; `Timed.t` on `DeviceBoot` is STD-110. Tests `tests/quantities` (`origins_of_the_model`, a crate's
-  `IndexPulse`). [Docs](docs/std_library/units_in_the_model.md#references).
+  `IndexPulse`). [Docs](docs/std_library/origins_in_the_model.md#references).
 - ✅ **STD-109 Non-linear codes in the model and the clients** · `v0.5` — The wire_weaver side of exact_units LVL-6: a
   codec marker (μ-law, A-law, tables, offset, mantissa-exponent) carries its definition in the model
   (`MarkerDef::Codec`, with exact_units NUM-8/LVL-10's `codes`, `nominal` and `curve`), read from source and checked
@@ -2561,7 +2559,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   quantity by its exact code, refusing a value between two codes with the nearest one named; Python's `ww.Quantity.code`
   is the code read. A `curve` and the generic `Transfer<Q, C>` are STD-112. Conformance cases `stdlib.si.coded.mu_law.*`
   (with the linear number each byte means) and `model.marker_def.codec`; tests `tests/quantities` (`coded_property`).
-  [Docs](docs/std_library/exact_units.md#non-linear-codes).
+  [Docs](docs/std_library/coded_numbers.md).
 - ✅ **STD-112 Transfer curves in the model and the clients** · `v0.5` — exact_units' `codec::Transfer<Q, C>`, a
   quantizer with a transfer curve (`Coded<Transfer<Narrow10, Pq>, NarrowSignal10, u16>`, a 10-bit PQ pixel), can be used
   in an API: the model holds the quantizer, the curve and the generic struct as three markers, and the walker reads a
@@ -2570,7 +2568,7 @@ Unicast Data0 to one node over the same bus is TR-6.
   definitions. Not yet: writing a value by its light (the signal is written), and a generic `impl<..> Codec` of another
   crate is still refused. Wire side EVO-63; conformance cases `stdlib.si.coded.pq.*` (with `light`),
   `model.marker_def.curve`, `.transfer`; tests `tests/quantities` (`transfer_curve_property`).
-  [Docs](docs/std_library/exact_units.md#transfer-curves).
+  [Docs](docs/std_library/transfer_curves.md).
 - ✅ **STD-115 Typed numbers in `ww_client_server`** · `v0.5` — The protocol's numbers say what they are (AGENTS.md
   "Numbers are typed"): observe periods and ages are `Micros<UNib32>`, budgets `Fixed<BytePerSecond, ..>`, resource
   indices and paths `ResourceIndex`, missed sends `Count<Event, UNib32>`, capacities and bytes in flight `Bytes<..>`,
@@ -2598,13 +2596,12 @@ Unicast Data0 to one node over the same bus is TR-6.
   (`exact_units_definitions_match_the_compiled_consts`). A `Fraction` is `±num/den · 10^exp` (exact_units NUM-33), four
   fields on the wire, canonical on decode in Rust only (SW-20); conformance cases `stdlib.si.fraction.exp`, `.negative`,
   `.third` and `.rejected` keep the walker's stand-in in step with the macro. No device or host uses the format yet.
-  [Docs](docs/std_library/exact_units.md#non-linear-codes).
+  [Docs](docs/std_library/coded_numbers.md).
 - ✅ **STD-104 `Finite` bound in the model** · `v0.5` — exact_units NUM-20's `Finite` (every finite float, neither ±∞ nor
   NaN, `ww_si::Finite`) in an API: the dynamic client, Python and `ww` refuse ±∞ before sending and on receiving, with
   their own message, and the checker sees `Unbounded` → `Finite` as a bound narrowed. Conformance cases
   `stdlib.si.fixed.finite`, `.finite.inf.rejected`, `.finite.nan.rejected`, `model.marker_def.finite`; test
-  `finite_is_two_values_fewer` in the evolution tests.
-  [Docs](docs/std_library/exact_units.md#in-ww-python-and-dynamic-clients).
+  `finite_is_two_values_fewer` in the evolution tests. [Docs](docs/std_library/units_in_tools.md).
 - ✅ **STD-101 The rework guard** · `v0.5` — A firmware never runs a board with a rework it doesn't know: first thing in
   `main` it reads the bench record and the allowance from flash, and with an unknown applied rework and no allowance for
   this very image it blinks code 1 (embedded_bedrock `bedrock_led::code`) and reboots into the ROM bootloader. An

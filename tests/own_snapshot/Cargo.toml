@@ -1,0 +1,17 @@
+[package]
+name = "own_snapshot"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests own_snapshot! (EVO-86): a crate's embedded snapshot equals what ww_snapshots encodes from its saved file."
+
+[dev-dependencies]
+own_snapshot_api = { workspace = true, features = ["std"] }
+ww_snapshots.workspace = true
+
+[lints]
+workspace = true

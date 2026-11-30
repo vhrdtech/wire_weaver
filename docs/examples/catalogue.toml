@@ -1,0 +1,309 @@
+# The examples catalogue: what each example shows and how to run it. `just test` (tests/book_examples) writes the
+# pages of "Examples" in the book's Reference from it into docs/generated/examples/, with the chapters that use each
+# example, and fails on a directory of examples/ or examples_mcu/ that no entry names, on a run command whose package,
+# target, feature or recipe does not exist, and on a stale page. `just book-outputs` writes the pages again.
+#
+# Keys of an entry:
+#   page       "basic", "advanced" or "boards": the page that shows it
+#   title      its heading
+#   shows      what it shows, in full sentences
+#   dirs       its directories, from the root of its repository
+#   repository the repository it lives in, "wire_weaver" when left out
+#   run        the commands that run it from the repository root, or after `cd DIR &&`
+#   outputs    directories of docs/generated/ whose files chapters include as this example's output
+#   chapters   pages of other repositories that use it, as { page = "<path under docs/>", title = "<its heading>" }
+
+[[example]]
+page = "basic"
+title = "Wire sizes compared"
+shows = "Eight typical messages encoded with ShrinkWrap and eight other pure-Rust formats, and their sizes in bytes."
+dirs = ["examples/compare_wire_formats"]
+run = ["just test-wire-sizes"]
+outputs = ["compare_wire_formats"]
+
+[[example]]
+page = "basic"
+title = "Sensor packet"
+shows = "A weather station's reading on a radio link with ShrinkWrap alone, with no API and no framework, and the next firmware that adds a field."
+dirs = ["examples/sensor_packet"]
+run = ["cargo run -p sensor_packet --example sensor_packet_radio"]
+outputs = ["sensor_packet"]
+
+[[example]]
+page = "basic"
+title = "Two values on the wire"
+shows = "A `bool` and a `u8` written by hand with ShrinkWrap, and the bytes that result."
+dirs = ["examples/minimal_shrink_wrap"]
+run = ["cargo run -p minimal_shrink_wrap"]
+outputs = ["minimal_shrink_wrap"]
+
+[[example]]
+page = "basic"
+title = "Blinky"
+shows = "The smallest device: an LED that a host turns on and off. One server serves a simulated device on a PC and the firmware of every board, reached over WebSocket, USB, UDP, RTT or a byte stream, from Rust and from Python."
+dirs = [
+    "examples/blinky_api",
+    "examples/blinky_device",
+    "examples/blinky",
+    "examples/blinky_py",
+    "examples/blinky_dyn_py",
+]
+run = [
+    "cargo run -p blinky --example blinky_sim",
+    "cargo run -p blinky --example blinky_host",
+    "just test-blinky-py",
+]
+outputs = ["blinky"]
+
+[[example]]
+page = "basic"
+title = "Blinky after a change"
+shows = "The blinky API with one method more: old hosts and old firmware keep working, and `ww api check` says why."
+dirs = ["examples/blinky_api_evolved", "examples/blinky_evolved"]
+run = [
+    "cargo nextest run -p blinky_evolved",
+    "cargo run -p blinky_evolved --example old_firmware",
+]
+outputs = ["blinky_evolved"]
+
+[[example]]
+page = "basic"
+title = "Thermometer"
+shows = "A sensor board: temperatures with units, a property, an observed value, a stream of samples, a sink of commands and channels. One server serves the simulated device and the firmware, and Rust and Python hosts talk to it."
+dirs = [
+    "examples/thermometer_api",
+    "examples/thermometer_device",
+    "examples/thermometer",
+    "examples/thermometer_py",
+]
+run = [
+    "cargo run -p thermometer --example thermometer_sim",
+    "cargo run -p thermometer --example thermometer_read",
+    "just test-thermometer-py",
+]
+outputs = ["thermometer"]
+
+[[example]]
+page = "basic"
+title = "Bench supply"
+shows = "A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, and a pytest bench through the ww hub."
+dirs = ["examples/bench_supply_api", "examples/bench_supply", "examples/bench_supply_py"]
+run = [
+    "cargo run -p bench_supply --example bench_supply_sim",
+    "cargo run -p bench_supply --example bench_supply_bench",
+    "just test-bench-supply-py",
+]
+outputs = ["bench_supply"]
+
+[[example]]
+page = "basic"
+title = "Settings across a reboot"
+shows = "Two properties kept in flash by `ww_settings`, on a simulated flash: the device writes a change once it settles and serves it again after a reboot."
+dirs = ["examples/settings_api", "examples/settings"]
+run = ["cargo run -p settings --example settings_reboot"]
+outputs = ["settings"]
+
+[[example]]
+page = "basic"
+title = "GPIO expander"
+shows = "Every pin of a board as a `ww_gpio` trait in an array, simulated on a PC and on a board."
+repository = "ww_stdlib"
+dirs = ["examples/all_gpio_api", "examples/all_gpio_device", "examples/all_gpio"]
+run = [
+    "cargo run -p all_gpio --example all_gpio_sim",
+    "cargo run -p all_gpio --example all_gpio_blink",
+]
+chapters = [{ page = "std_library/gpio_expander.md", title = "A GPIO expander" }]
+
+[[example]]
+page = "basic"
+title = "UART bridge"
+shows = "A serial port reached through USB, Ethernet or CAN: streams and sinks in both directions, with the standard library's `ww_uart`."
+repository = "ww_stdlib"
+dirs = ["examples/uart_api", "examples/uart_device", "examples/uart"]
+run = [
+    "cargo run -p uart --example uart_sim",
+    "cargo run -p uart --example uart_bridge",
+]
+chapters = [{ page = "std_library/uart_bridge.md", title = "A UART bridge" }]
+
+[[example]]
+page = "basic"
+title = "A device that tells about itself"
+shows = "Firmware version, board information, unique ID and the `defmt` log, as every device offers them."
+repository = "ww_stdlib"
+dirs = [
+    "examples/node_api",
+    "examples/node_device",
+    "examples/node",
+    "examples/defmt_log_api",
+    "examples/defmt_log",
+]
+run = [
+    "cargo run -p node --example node_sim",
+    "cargo run -p node --example node_about",
+]
+chapters = [{ page = "std_library/device_info.md", title = "A device that tells about itself" }]
+
+[[example]]
+page = "advanced"
+title = "Motor controller"
+shows = "A field oriented controller on a simulated motor: about 50 properties observed in three rate tiers while it runs, and what each costs on the link."
+dirs = ["examples/motor_demo_api", "examples/motor_demo"]
+run = ["cargo run --release -p motor_demo -- observe --compare"]
+outputs = ["motor_demo"]
+
+[[example]]
+page = "advanced"
+title = "Observing at a converter's switching rate"
+shows = "A few values captured in an interrupt at the switching rate without missing one, and the instructions each capture costs on a Cortex-M."
+dirs = ["examples/power_stage_api", "examples/foc_observe_api"]
+run = ["cd examples_mcu/mcu_qemu_m4f && cargo run --release --bin qemu-m4f-high-rate"]
+
+[[example]]
+page = "advanced"
+title = "Logic analyzer"
+shows = "A recording that arrives complete and in order, counted edges that say what was missed, and a supply voltage observed sample by sample."
+dirs = ["examples/capture_api", "examples/capture", "examples/capture_py"]
+run = [
+    "cargo run -p capture --example capture_sim",
+    "cargo run -p capture --example capture_record",
+    "just test-capture-py",
+]
+outputs = ["capture"]
+
+[[example]]
+page = "advanced"
+title = "Compressed console"
+shows = "A shell's text output sent as a compressed counted stream, read compressed and raw, with the bytes each took."
+dirs = ["examples/console_api", "examples/console"]
+run = ["cargo run -p console --example console_ratio"]
+outputs = ["console"]
+
+[[example]]
+page = "advanced"
+title = "Door lock in process"
+shows = "One API used through a device with the generated client and, in the same process, by a plain struct, with one call site."
+dirs = ["examples/door_lock_api", "examples/door_lock"]
+run = ["cargo nextest run -p door_lock"]
+outputs = ["door_lock"]
+
+[[example]]
+page = "advanced"
+title = "Print queue service"
+shows = "A service on a PC with no device behind it, used by many programs at once, with access rules per connection."
+dirs = ["examples/job_queue_api", "examples/job_queue"]
+run = ["cargo nextest run -p job_queue"]
+outputs = ["job_queue"]
+
+[[example]]
+page = "advanced"
+title = "Media box"
+shows = "A TV box whose home hub and apps are mounted from other processes at run time."
+dirs = ["examples/media_hub_api", "examples/media_box_api", "examples/media_box"]
+run = [
+    "cargo run -p media_box --example media_hub",
+    "cargo run -p media_box --example media_box",
+    "cargo run -p media_box --example media_box_client",
+]
+outputs = ["media_box"]
+
+[[example]]
+page = "advanced"
+title = "Calculator in a wasm slot"
+shows = "A module compiled to WebAssembly, loaded into a firmware's mount slot at run time, called, and reloaded after a change of its API."
+dirs = [
+    "examples/wasm_module_api",
+    "examples/wasm_module_api_evolved",
+    "examples/wasm_slot_api",
+    "examples/wasm_slot",
+    "examples_mcu/wasm_module",
+]
+run = ["just wasm-modules", "just flash-wasm-slot", "just hw-wasm-slot"]
+
+[[example]]
+page = "advanced"
+title = "Shared bench device"
+shows = "A test fixture used by several programs at once through the ww hub: a bit rate sweep claims one bus while a viewer and a Python monitor run beside it."
+dirs = ["examples/shared_bench_api", "examples/shared_bench", "examples/shared_bench_py"]
+run = [
+    "cargo run -p shared_bench --example shared_bench_sim",
+    "cargo run -p shared_bench --example shared_bench_viewer",
+    "just test-shared-bench-py",
+]
+outputs = ["shared_bench"]
+
+[[example]]
+page = "advanced"
+title = "Packet dissector"
+shows = "Arrays whose elements a host addresses by a key, the flow's protocol and endpoints, instead of an index."
+dirs = ["examples/dissector_api", "examples/dissector"]
+run = [
+    "cargo run -p dissector --example dissector_sim",
+    "cargo run -p dissector --example dissector_flows",
+]
+outputs = ["dissector"]
+
+[[example]]
+page = "advanced"
+title = "Link layer and framer by hand"
+shows = "Link messages packed into packets and read back, the hello of each medium and the UDP frame prefix, with no device."
+dirs = ["examples/link_tour"]
+run = ["cargo run -p link_tour --example link_tour"]
+outputs = ["link_tour", "framer_wire"]
+
+[[example]]
+page = "boards"
+title = "Nucleo G0B1RE"
+shows = "Blinky and the thermometer over USB, blinky over RTT, and settings kept in the flash of an STM32G0B1."
+dirs = ["examples_mcu/nucleo_g0b1re"]
+run = ["cd examples_mcu/nucleo_g0b1re && cargo run --release --bin nucleo-g0b1re-usb-blinky --features usb"]
+
+[[example]]
+page = "boards"
+title = "Raspberry Pi Pico 2"
+shows = "Blinky and the thermometer on the RP2350 over USB, RTT, and UDP or WebSocket on a network over USB."
+dirs = ["examples_mcu/rp2"]
+run = ["cd examples_mcu/rp2 && cargo run --release --bin rp2_usb_blinky --features usb"]
+
+[[example]]
+page = "boards"
+title = "Nucleo H743ZI2"
+shows = "Blinky over USB, a variant without introspection data, and settings in flash on an STM32H743."
+dirs = ["examples_mcu/nucleo_h743zi2"]
+run = ["cd examples_mcu/nucleo_h743zi2 && cargo run --release --bin nucleo-h743zi2-blinky"]
+
+[[example]]
+page = "boards"
+title = "STM32H725IG with high-speed USB"
+shows = "Blinky over USB high speed with an external PHY, the wasm slot firmware, and cycle counts measured on the chip."
+dirs = ["examples_mcu/usb_stm32h725ig"]
+run = ["cd examples_mcu/usb_stm32h725ig && cargo run --release --bin stm32h725ig-blinky"]
+
+[[example]]
+page = "boards"
+title = "ECC flash on STM32G0B1"
+shows = "A store in flash that survives resets in the middle of programming and erasing, on `ww_ecc_flash`."
+dirs = ["examples_mcu/ecc_flash_g0b1"]
+run = ["cd examples_mcu/ecc_flash_g0b1 && cargo run --release"]
+
+[[example]]
+page = "boards"
+title = "ECC errors on STM32H7"
+shows = "Real uncorrectable ECC errors read through `ww_ecc_flash` in both of its modes."
+dirs = ["examples_mcu/ecc_flash_h7"]
+run = ["just hw-ecc-flash-h7"]
+
+[[example]]
+page = "boards"
+title = "Firmware under QEMU"
+shows = "Benchmarks and checks of generated servers on emulated Cortex-M3 and Cortex-M4F, with no board."
+dirs = ["examples_mcu/mcu_qemu", "examples_mcu/mcu_qemu_m4f"]
+run = ["cd examples_mcu/mcu_qemu && cargo run --release --bin qemu-bounded"]
+
+[[example]]
+page = "boards"
+title = "Firmware budgets"
+shows = "The flash, stack, instructions and cycles of servers and unit types, measured by the runners behind the Nomicon's cost chapters."
+dirs = ["examples_mcu/fw_budget", "examples_mcu/qemu_icount", "examples_mcu/size_bench_reply"]
+run = ["just units-budget", "just flash-budget", "just size-bench-reply"]

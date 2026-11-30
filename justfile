@@ -322,7 +322,7 @@ pre-commit:
     cargo sort -w -g
     cargo clippy
 
-# Copy the pages and feature trackers of the repositories in book_sources.toml (shrink_wrap) into docs/, from the
+# Copy the pages of the repositories in book_sources.toml into docs/, from the
 # checkouts Cargo.lock pins; the copies are git-ignored (ww_book)
 [group('docs')]
 book-assemble:

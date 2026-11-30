@@ -64,6 +64,7 @@ blinky_dyn_py = { layer = "runtime" }
 blinky_evolved = { layer = "runtime" }
 blinky_py = { layer = "runtime" }
 bounded = { layer = "runtime" }
+book_examples = { layer = "runtime" }
 book_outputs = { layer = "runtime" }
 book_protocol = { layer = "runtime" }
 bounded_api = { layer = "runtime", no_std = true }

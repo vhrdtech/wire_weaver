@@ -14,6 +14,29 @@ the outputs and the figures on a page come from.
 page can't go stale silently.</figcaption>
 </figure>
 
+## Writing style
+
+Write for a competent engineer who is new to the topic, as a good technical book does.
+
+- Use full sentences with articles. Keep a sentence under 25 words and a paragraph at two to five sentences.
+- Define a term where you first use it, and keep one name for each concept.
+- Say why and what before how, and follow a new concept with an example.
+- Write in the active voice and the present tense. Address instructions to "you".
+- Use a numbered list for steps, bullets for parallel items and a table for a comparison. Reasoning stays in prose.
+- Write headings that name what the section answers, such as "Flashing over USB" rather than "Miscellaneous".
+- Describe the system as it is. Who decided what, and when, does not belong in a page.
+
+The linter of the repository, `spl`, reports long sentences, long runs of paragraphs and pages that explain a
+mechanism without a figure.
+
+## Adding a page
+
+1. Give the page a level in its front matter, and add it to the navigation in `zensical.toml`, in the part of that
+   level.
+2. Add the terms it defines to `docs/glossary.toml`, and its abbreviations to `docs/abbreviations.toml`.
+3. If it shows an example that is not in the book yet, add the example to `docs/examples/catalogue.toml`.
+4. Run `just book-check` and `just build-docs`.
+
 ## Levels and parts
 
 The badge above a page's title comes from its front matter and is drawn by [`overrides/partials/level.html`]. The
@@ -85,7 +108,8 @@ bytes 42 11 ..
 | `pad` | Padding. |
 
 The label starts at the first word that isn't only `0` and `1`, and it may hold `code`.
-[The column layout](../articles/series.md#the-column-layout) is a worked example. The fence is
+[The column layout, bit by bit](../nomicon/series_bits_and_cycles.md#the-column-layout-bit-by-bit) is a worked
+example. The fence is
 [`docs_ext/ww_docs_ext/bits.py`], with tests in `docs_ext/tests` that `just test` runs, and its colours are
 `.ww-bits` in [`docs/stylesheets/vhrd.css`].
 

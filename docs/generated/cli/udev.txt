@@ -1,0 +1,17 @@
+Print udev rule to the stdout, run 'ww udev --help' for more information
+
+Create udev rule:
+ww udev | sudo tee /etc/udev/rules.d/70-ww_device.rules
+
+Reload rules and trigger:
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+
+Usage: ww udev
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

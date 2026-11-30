@@ -1,0 +1,32 @@
+What the device is: firmware, board, ids, label and last reset, whatever its API and version
+
+Works with any device implementing the `ww_firmware_info`, `ww_board_info`, `ww_uid` and `ww_user_info` traits anywhere
+in its API; what it doesn't implement is said so. `--effects` adds what the API's items do, from the device's
+introspection data.
+
+Usage: ww info [OPTIONS]
+
+Options:
+      --format <FORMAT>
+          Output format
+
+          Possible values:
+          - text: For people
+          - json: For scripts
+
+          [default: text]
+
+      --effects
+          Also list what the API's items do (API-58): every item that changes something, by effect. Reads the device's
+          introspection data
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+--config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

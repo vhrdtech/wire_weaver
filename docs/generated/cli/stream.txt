@@ -1,0 +1,25 @@
+Stream a plain, counted or reliable stream, from introspection alone (API-41)
+
+Prints one item per line (`--batches`: whole batches of a batched stream instead), until Ctrl+C. A stream function with
+arguments isn't supported yet.
+
+Usage: ww stream [OPTIONS] <PATH>
+
+Arguments:
+  <PATH>
+          Path to a stream, e.g. "motor.position", "bank\[0\].samples" or by key "flow\[FlowKey { .. }\].packets"
+
+Options:
+      --batches
+          Print whole batches (API-41's batched streams) instead of one item per line
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+--config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

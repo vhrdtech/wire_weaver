@@ -11,6 +11,13 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Fix: `cargo run` in `examples_mcu/ecc_flash_g0b1` no longer asks for `--bin`: the package names its default binary.
+- Book Reference: the standard library list has pages for `ww_counters`, `ww_dfu` and `ww_recorder` (DOC-17); see ww_stdlib.
+- Book Articles: `Series` is an essay again; its measurements moved to the Nomicon's series page (DOC-17); see `docs/articles/series.md`.
+- Book Reference: a writing style section for writers, and the conformance matrix explains its marks in a table (DOC-17).
+- Book Reference: the examples pages are written from `docs/examples/catalogue.toml` with the chapters using each, and checked (DOC-17); see `tests/book_examples`.
+- Book Reference: the command line reference is a page per command group, with help text written by a golden test (DOC-17); see `wire_weaver_cli`.
+- Book Reference: the five feature trackers are one page of links, no longer copied into the book (DOC-17); see `ww_book`.
 - Book Nomicon: Inside shrink_wrap and code size split into eight pages (wire format internals and encodings,
   conformance, the code size bench, where the bytes went, hot paths and build settings, what is left) plus a new
   page on `Series`' CPU and flash story, with two generated figures (DOC-17); see `docs/nomicon/series_bits_and_cycles.md`.

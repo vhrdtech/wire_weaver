@@ -1,0 +1,9 @@
+Run the hub in the foreground until it is idle or stopped (programs start it by themselves when it pays off; this is for
+watching its log or debugging)
+
+Usage: ww hub serve [OPTIONS]
+
+Options:
+      --idle-exit <IDLE_EXIT>  Exit after this many seconds without connections (default 300, or WW_HUB_IDLE_EXIT)
+  -h, --help                   Print help
+  -V, --version                Print version

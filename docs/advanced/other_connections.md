@@ -68,7 +68,7 @@ connected probes.
 
 Only one program at a time can use a probe. If another WireWeaver program has it, the error names that program and its
 process ID. On Linux, the error also names other programs, such as `probe-rs run` or OpenOCD. The
-[[hub]] lets several programs share one probe: see [`ww hub take`](../cli_reference.md#ww-hub).
+[[hub]] lets several programs share one probe: see [`ww hub take`](../reference/cli/hub.md).
 
 ## What happens to the USB filters
 

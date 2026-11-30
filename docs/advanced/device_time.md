@@ -112,7 +112,7 @@ A device follows one steerer at a time. Each point carries the identity of its s
 
 ## Watching it with ww
 
-The command [`ww sync`](../cli_reference.md#ww-sync) keeps several devices steered and shows how well they follow, with the residual offset of each against the host. The residual is the device's shared time minus the host's UTC at the middle of a round trip. `ww sync` also shows who steers each device and whether a second steerer is only noted.
+The command [`ww sync`](../reference/cli/sync.md) keeps several devices steered and shows how well they follow, with the residual offset of each against the host. The residual is the device's shared time minus the host's UTC at the middle of a round trip. `ww sync` also shows who steers each device and whether a second steerer is only noted.
 
 ## The rate cache
 

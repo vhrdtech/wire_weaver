@@ -11,12 +11,12 @@ looking at what WireWeaver makes of an API definition: the parsed AST and the ge
     The tool was last updated in June 2025 and does not build against the current `wire_weaver_core` (it uses
     modules that have since been reorganized, such as `wire_weaver_core::ast`). It lives outside the repository's
     Cargo workspace, so CI doesn't build it either. Status and plans: TOOL-6 in the
-    [feature tracker](features.md).
+    [feature tracker](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md).
 
 For the same jobs today:
 
 - `ww api tree <path>` and `ww api ast <path>` print an API crate's resource tree and parsed bundle, see
-  [`ww api`](cli_reference.md#ww-api).
+  [`ww api`](reference/cli/api.md).
 - `debug_to_file = "../../target/some_name.rs"` in a `ww_codegen!` / `ww_impl!` call writes the generated code to a
   file.
 - `ww introspect` and the [Python module](python.md) show and call a connected device's API.

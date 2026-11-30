@@ -1,4 +1,4 @@
-//! `ww-book assemble`: copies the pages and feature trackers `book_sources.toml` lists into `docs/` (run from the
+//! `ww-book assemble`: copies the pages `book_sources.toml` lists into `docs/` (run from the
 //! repository root, as `just book-assemble` does). The book's frame is the kit's `vz check` (`just book-check`).
 
 use anyhow::{Result, bail};

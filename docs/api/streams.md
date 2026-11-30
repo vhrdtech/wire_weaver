@@ -78,7 +78,7 @@ streams document their **unit** (byte, sample set, transaction), the doc comment
 ## Device side
 
 `ww api scaffold <api_crate>` prints every handler and state field a server needs, with the right signatures for
-the `ww_codegen!` options (see [`ww api`](../cli_reference.md#ww-api)). For a stream named `samples` they are:
+the `ww_codegen!` options (see [`ww api`](../reference/cli/api.md)). For a stream named `samples` they are:
 
 | Handler | Plain | Counted | Reliable | Called |
 |---|---|---|---|---|

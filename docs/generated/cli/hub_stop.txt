@@ -1,0 +1,7 @@
+Stop the running hub: programs connected through it see their devices go, devices are released
+
+Usage: ww hub stop
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

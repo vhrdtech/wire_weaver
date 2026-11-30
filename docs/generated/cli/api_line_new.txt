@@ -1,0 +1,24 @@
+Start the next wire line: copy a root's module to a new one at `w(N+1).0` and list it in `roots`
+
+Copies `src/wire_vN.rs` to `src/wire_vN+1.rs`, adds `pub mod wire_vN+1;` next to the source's in `src/lib.rs` and
+`"wire_vN+1::Trait" = "w(N+1).0"` to `[package.metadata.wire_weaver.roots]` in `Cargo.toml`. Then change the new module:
+that is the line's breaking change. Run `ww api check` and `ww api save` afterwards.
+
+Usage: ww api line new [OPTIONS] <PATH>
+
+Arguments:
+  <PATH>
+          Path to the API crate
+
+Options:
+      --from <FROM>
+          The root to copy, `wire_v2::Thermo` or just `wire_v2`; absent: the root on the highest line
+
+      --module <MODULE>
+          Name of the new module; absent: the source's with its trailing number replaced by the new line (`wire_v3`)
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

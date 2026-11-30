@@ -51,5 +51,10 @@ ww_settings = { workspace = true, features = ["dump"] }
 ww_si = { workspace = true, features = ["std"] }
 ww_timebase = { workspace = true, features = ["std"] }
 
+[dev-dependencies]
+book_outputs.workspace = true
+# wraps the help the book shows at a fixed width (tests/it/book_help.rs)
+clap = { workspace = true, features = ["derive", "env", "wrap_help"] }
+
 [lints]
 workspace = true

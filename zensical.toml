@@ -447,7 +447,25 @@ nav = [
             "reference/index.md",
             { "ShrinkWrap crate" = "serdes/shrink_wrap.md" },
             "serdes/derive_reference.md",
-            { "CLI reference" = "cli_reference.md" },
+            { "CLI reference" = [
+                    { "Commands" = "cli_reference.md" },
+                    "reference/cli/devices.md",
+                    "reference/cli/watching.md",
+                    "reference/cli/explain.md",
+                    "reference/cli/api.md",
+                    "reference/cli/sync.md",
+                    "reference/cli/hub.md",
+                    "reference/cli/info.md",
+                    "reference/cli/usb_loopback.md",
+                    "reference/cli/files.md",
+                    "reference/cli/plugins.md",
+                    "std_library/cli_dfu.md",
+                    "std_library/cli_counters.md",
+                    "std_library/cli_report.md",
+                    "std_library/cli_board.md",
+                    "std_library/cli_pins.md"
+                ]
+            },
             "serdes/conformance_matrix.md",
             { "Standard library" = [
                     { "Crates" = "std_library/overview.md" },
@@ -475,31 +493,28 @@ nav = [
                     "std_library/ww_can_bus_reference.md",
                     "std_library/ww_user_info.md",
                     "std_library/ww_log.md",
-                    "std_library/ww_indication.md"
+                    "std_library/ww_indication.md",
+                    "std_library/ww_counters_reference.md",
+                    "std_library/ww_dfu_reference.md",
+                    "std_library/ww_recorder_reference.md"
                 ]
             },
-            "glossary.md",
-            "reference/for_writers.md",
             { "Examples and templates" = [
-                    "examples/examples.md",
+                    { "All examples" = "examples/examples.md" },
+                    "examples/basic.md",
+                    "examples/advanced.md",
+                    "examples/boards.md",
                     "examples/wire_sizes.md",
                     { "wire_weaver_template repo" = "https://github.com/vhrdtech/wire_weaver_template" }
                 ]
             },
+            "glossary.md",
+            "reference/for_writers.md",
+            "reference/feature_trackers.md",
             # Tapes and logring have books of their own; these pages say what each is and link there
             { "Other books" = [
                     "tapes.md",
                     "logring.md"
-                ]
-            },
-            # The trackers live in their repositories; the copies docs/features.md and the assembled ones stay
-            # built for the links into them, out of the nav
-            { "Feature trackers" = [
-                    { "WireWeaver" = "https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md" },
-                    { "shrink_wrap" = "https://github.com/romixlab/shrink_wrap/blob/main/FEATURES.md" },
-                    { "ww_base" = "https://github.com/vhrdtech/ww_base/blob/main/FEATURES.md" },
-                    { "ww_stdlib" = "https://github.com/vhrdtech/ww_stdlib/blob/main/FEATURES.md" },
-                    { "ww_tape" = "https://github.com/vhrdtech/ww_tape/blob/main/FEATURES.md" }
                 ]
             }
         ]

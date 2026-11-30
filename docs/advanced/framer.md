@@ -68,7 +68,7 @@ A request is made urgent with `.urgent()` or `.priority(Priority::HIGHEST)` on i
 with `default_priority` in its config. A handler reads the priority as `cx.priority()`. Firmware sends what waits at
 once with `server.sink().sink.flush()`. Serving queues in priority order is planned: CLT-52
 host-priority-queue, SRV-44 device-priority-queue and SRV-45 hub-priority-queue in
-[FEATURES.md](https://github.com/romixlab/wire_weaver/blob/main/FEATURES.md).
+[FEATURES.md](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md).
 
 ## Checksum and tail
 

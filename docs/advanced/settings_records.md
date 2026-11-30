@@ -89,7 +89,7 @@ evenly.
 A dump of the store's flash range holds everything the figure shows. `ww settings dump` decodes such a dump on a PC,
 with no device attached: every page and item, valid, cut or neither, and the current record of every key, checked
 against a real `Store` run over the same bytes. The word and page size are not in the dump, so the command takes
-them as arguments; [the command line reference](../cli_reference.md#ww-settings) shows an example.
+them as arguments; [the command line reference](../reference/cli/files.md#ww-settings) shows an example.
 
 ## Where to go next
 

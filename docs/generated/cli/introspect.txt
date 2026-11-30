@@ -1,0 +1,31 @@
+Print the resource tree of the selected device's API, using its introspection data
+
+Usage: ww introspect [OPTIONS]
+
+Options:
+      --raw
+          Print raw introspection data (Rust debug format) instead of the resource tree
+
+      --raw-as-sent
+          Print raw introspection data as the device sent it, before traits and types it left out (known from snapshots)
+          were put back
+
+  -t, --types
+          Also print all types the API refers to
+
+  -d, --skip-docs
+          Do not print documentation for each resource
+
+      --no-values
+          Do not read the values of `const` items from the device
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+--config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

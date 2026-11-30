@@ -2,9 +2,8 @@
 //! repository root names each one either by a package `Cargo.lock` pins, its pages relative to that package's
 //! directory, or by its git URL and branch, its pages relative to the repository's root in a checkout of that branch
 //! (no revision is pinned: the branch's latest commit, as for a git dependency); and the directory under `docs/` they
-//! go to. [assemble] copies them there with the repository's feature tracker as `features.md`, and writes a
-//! `.gitignore` naming the copies, so they never enter this repository. Files a page includes as snippets go to
-//! [SNIPPETS_DIR].
+//! go to. [assemble] copies them there and writes a `.gitignore` naming the copies, so they never enter this
+//! repository. Files a page includes as snippets go to [SNIPPETS_DIR].
 
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
@@ -38,24 +37,9 @@ pub struct Source {
     pub pages: PathBuf,
     /// Directory under `docs/` the pages go to
     pub into: PathBuf,
-    /// Its feature tracker, relative to the package's directory (the repository root for a git source)
-    pub features: Option<PathBuf>,
-    /// File name of the tracker's page under [Source::into]; [TRACKER_PAGE] when left out
-    pub features_page: Option<String>,
-    /// URL of the repository's own book, which builds its pages apart from this one: they are not copied, and the
-    /// tracker's links to them point into that book
-    pub book: Option<String>,
 }
 
-/// File name of a tracker's page when its source names none.
-pub const TRACKER_PAGE: &str = "features.md";
-
 impl Source {
-    /// File name of the tracker's page under [Source::into].
-    pub fn tracker_page(&self) -> &str {
-        self.features_page.as_deref().unwrap_or(TRACKER_PAGE)
-    }
-
     /// The repository's name as the book shows it.
     pub fn name(&self) -> &str {
         if let Some(name) = self.name.as_deref().or(self.package.as_deref()) {
@@ -100,15 +84,13 @@ pub struct Located {
     pub repository: Option<Repository>,
 }
 
-/// A source's repository at the commit the book takes, for the tracker's links to files that are not pages.
+/// A source's repository at the commit the book takes, for the book kit's code links.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Repository {
     /// The repository's address, `.git` and a trailing `/` dropped: `https://github.com/owner/repo`
     pub url: String,
     /// The full hash of the commit
     pub commit: String,
-    /// URL of the repository's files at the commit, a path to follow: `https://github.com/owner/repo/blob/<commit>`
-    pub files: String,
     /// The repository's root on disk
     pub root: PathBuf,
 }
@@ -121,7 +103,6 @@ impl Repository {
         Self {
             url: url.to_owned(),
             commit: commit.to_owned(),
-            files: format!("{url}/blob/{commit}"),
             root,
         }
     }
@@ -166,17 +147,6 @@ impl Located {
     /// The directory of its pages.
     pub fn pages_dir(&self) -> PathBuf {
         self.dir.join(&self.source.pages)
-    }
-
-    /// Its feature tracker's text, if it has one.
-    pub fn tracker(&self) -> Result<Option<String>> {
-        let Some(features) = &self.source.features else {
-            return Ok(None);
-        };
-        let path = self.dir.join(features);
-        fs::read_to_string(&path)
-            .with_context(|| format!("reading {}", path.display()))
-            .map(Some)
     }
 }
 
@@ -414,9 +384,9 @@ fn files(dir: &Path, keep: impl Fn(&str) -> bool) -> Result<Vec<String>> {
 pub const CODE_SOURCES_FILE: &str = "target/vz/sources.toml";
 
 /// Writes `root/`[CODE_SOURCES_FILE]: the repositories the book copied pages from, for the book kit's code links
-/// (a link on a copied page resolves against its repository). Lists the sources that have a repository and pages
-/// (the tracker's page counts), each page as a path under `docs/`; a package's source is `pinned`, as `Cargo.lock`
-/// pins its commit, so the book's frame check holds its pages' waived fence counts.
+/// (a link on a copied page resolves against its repository). Lists the sources that have a repository and pages,
+/// each page as a path under `docs/`; a package's source is `pinned`, as `Cargo.lock` pins its commit, so the
+/// book's frame check holds its pages' waived fence counts.
 pub fn write_sources_file(root: &Path, sources: &[Located]) -> Result<PathBuf> {
     let mut text = String::from(
         "# Written by ww-book assemble: the repositories the book copies pages from (vhrd_zensical sources file)\nformat = 1\n",
@@ -425,18 +395,11 @@ pub fn write_sources_file(root: &Path, sources: &[Located]) -> Result<PathBuf> {
         let Some(repository) = &located.repository else {
             continue;
         };
-        let mut pages = if located.source.book.is_some() {
-            vec![]
-        } else {
-            // the figures are no pages: the code links are on the pages only
-            self::pages(located)?
-                .into_iter()
-                .filter(|name| name.ends_with(".md"))
-                .collect()
-        };
-        if located.source.features.is_some() {
-            pages.push(located.source.tracker_page().to_owned());
-        }
+        // the figures are no pages: the code links are on the pages only
+        let pages: Vec<String> = self::pages(located)?
+            .into_iter()
+            .filter(|name| name.ends_with(".md"))
+            .collect();
         if pages.is_empty() {
             continue;
         }
@@ -480,8 +443,7 @@ const GITIGNORE: &str = ".gitignore";
 const GITIGNORE_HEAD: &str =
     "# Written by ww-book assemble: pages copied from other repositories (book_sources.toml)";
 
-/// Copies every source's pages into `root/docs/<into>/`, its tracker as `features.md` there, and writes the
-/// directory's `.gitignore`. Refuses a page this repository has itself, so a page lives in one place. Returns the
+/// Copies every source's pages into `root/docs/<into>/` and writes the directory's `.gitignore`. Refuses a page this repository has itself, so a page lives in one place. Returns the
 /// files written, relative to `root`.
 pub fn assemble(root: &Path, sources: &[Located]) -> Result<Vec<PathBuf>> {
     let mut written = vec![];
@@ -496,22 +458,7 @@ pub fn assemble(root: &Path, sources: &[Located]) -> Result<Vec<PathBuf>> {
         let into = root.join("docs").join(&located.source.into);
         fs::create_dir_all(&into).with_context(|| format!("creating {}", into.display()))?;
         let previous = copied_before(&into)?;
-        let mut names = if located.source.book.is_some() {
-            vec![]
-        } else {
-            pages(located)?
-        };
-        if located.source.features.is_some() {
-            let page = located.source.tracker_page();
-            ensure!(
-                page.ends_with(".md")
-                    && !page.contains(['/', '\\'])
-                    && !names.iter().any(|n| n == page),
-                "{SOURCES_FILE}: `features_page` of {} must be a file name ending in .md that is none of its pages",
-                located.source.name()
-            );
-            names.push(page.to_owned());
-        }
+        let names = pages(located)?;
         for name in &names {
             let target = into.join(name);
             ensure!(
@@ -530,16 +477,11 @@ pub fn assemble(root: &Path, sources: &[Located]) -> Result<Vec<PathBuf>> {
                 written.push(target.strip_prefix(root).unwrap_or(&target).to_path_buf());
                 continue;
             }
-            let text = if located.source.features.is_some() && name == located.source.tracker_page()
-            {
-                tracker_page(located)?
-            } else {
-                let from = located.pages_dir().join(name);
-                let text = fs::read_to_string(&from)
-                    .with_context(|| format!("reading {}", from.display()))?;
-                with_snippets(root, located, &text, &mut written)
-                    .with_context(|| format!("in {}", from.display()))?
-            };
+            let from = located.pages_dir().join(name);
+            let text =
+                fs::read_to_string(&from).with_context(|| format!("reading {}", from.display()))?;
+            let text = with_snippets(root, located, &text, &mut written)
+                .with_context(|| format!("in {}", from.display()))?;
             fs::write(&target, text).with_context(|| format!("writing {}", target.display()))?;
             written.push(target.strip_prefix(root).unwrap_or(&target).to_path_buf());
         }
@@ -670,134 +612,6 @@ fn copied_before(dir: &Path) -> Result<Vec<String>> {
         .collect())
 }
 
-/// A source's feature tracker as a page of the book. Its links into its own pages directory (`](docs/ww_si.md)` in a
-/// tracker next to `docs/`) point beside it, where the book has those pages; its links to other files of its
-/// repository (`](ww_tape_example/README.md)`) point to them in the repository on the web.
-fn tracker_page(located: &Located) -> Result<String> {
-    let tracker = located
-        .tracker()?
-        .context("tracker_page is only called for a source with a tracker")?;
-    let prefix = pages_from_tracker(&located.source);
-    let tracker = match (&located.repository, &located.source.features) {
-        (Some(repository), Some(features)) => {
-            let tracker_dir = located.dir.join(features);
-            let tracker_dir = tracker_dir.parent().unwrap_or(&located.dir);
-            links_into_repository(&tracker, prefix.as_deref(), tracker_dir, repository)
-        }
-        _ => tracker,
-    };
-    let tracker = match (prefix, &located.source.book) {
-        (Some(prefix), Some(book)) => links_into_book(&tracker, &prefix, book),
-        (Some(prefix), None) => tracker.replace(&format!("]({prefix}/"), "]("),
-        (None, _) => tracker,
-    };
-    Ok(format!(
-        "---\nicon: lucide/list-checks\nlevel: advanced\n---\n\n{tracker}"
-    ))
-}
-
-/// `tracker` with each link to a page under `prefix` (`[x](docs/wire.md#bits)`) pointing to that page in `book`, as
-/// the book's site serves it: `wire.md#bits` at `<book>/wire/#bits`, `index.md` at `<book>/`.
-fn links_into_book(tracker: &str, prefix: &str, book: &str) -> String {
-    let marker = format!("]({prefix}/");
-    let book = book.trim_end_matches('/');
-    let mut out = String::with_capacity(tracker.len());
-    let mut rest = tracker;
-    while let Some(at) = rest.find(&marker) {
-        let after = &rest[at + marker.len()..];
-        let Some(end) = after.find(')') else {
-            break;
-        };
-        let (page, anchor) = after[..end]
-            .split_once('#')
-            .map_or((&after[..end], None), |(page, anchor)| (page, Some(anchor)));
-        let page = page.strip_suffix(".md").unwrap_or(page);
-        let dir = match page.strip_suffix("index") {
-            Some(parent) if parent.is_empty() || parent.ends_with('/') => parent.to_owned(),
-            _ => format!("{page}/"),
-        };
-        out.push_str(&rest[..at]);
-        out.push_str(&format!("]({book}/{dir}"));
-        if let Some(anchor) = anchor {
-            out.push_str(&format!("#{anchor}"));
-        }
-        out.push(')');
-        rest = &after[end + 1..];
-    }
-    out.push_str(rest);
-    out
-}
-
-/// `tracker` with each relative link (`[x](ww_tape_example/README.md#run)`) that is not to a page under `prefix`
-/// pointing to that file in `repository`; `tracker_dir` is the tracker's directory on disk. A link that leaves the
-/// repository's root stays as it is.
-fn links_into_repository(
-    tracker: &str,
-    prefix: Option<&str>,
-    tracker_dir: &Path,
-    repository: &Repository,
-) -> String {
-    let root = lexical(&repository.root);
-    let tracker_dir = lexical(tracker_dir);
-    let mut out = String::with_capacity(tracker.len());
-    let mut rest = tracker;
-    while let Some(at) = rest.find("](") {
-        let after = &rest[at + 2..];
-        let Some(end) = after.find(')') else {
-            break;
-        };
-        let target = &after[..end];
-        let (path, anchor) = target
-            .split_once('#')
-            .map_or((target, None), |(path, anchor)| (path, Some(anchor)));
-        let is_page = prefix.is_some_and(|prefix| path.starts_with(&format!("{prefix}/")));
-        let is_relative = !path.is_empty()
-            && !path.contains("://")
-            && !path.starts_with('/')
-            && !path.starts_with("mailto:")
-            && !path.contains(char::is_whitespace);
-        let file = lexical(&tracker_dir.join(path));
-        out.push_str(&rest[..at + 2]);
-        match file.strip_prefix(&root) {
-            Ok(file) if is_relative && !is_page => {
-                out.push_str(&format!("{}/{}", repository.files, file.to_string_lossy()));
-                if let Some(anchor) = anchor {
-                    out.push_str(&format!("#{anchor}"));
-                }
-            }
-            _ => out.push_str(target),
-        }
-        out.push(')');
-        rest = &after[end + 1..];
-    }
-    out.push_str(rest);
-    out
-}
-
-/// `path` with its `.` and `..` components resolved without the file system.
-fn lexical(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for component in path.components() {
-        match component {
-            std::path::Component::CurDir => {}
-            std::path::Component::ParentDir => {
-                out.pop();
-            }
-            other => out.push(other),
-        }
-    }
-    out
-}
-
-/// The pages directory as the tracker's links write it, relative to the tracker's directory (`docs`), when it is
-/// below that directory.
-fn pages_from_tracker(source: &Source) -> Option<String> {
-    let tracker_dir = source.features.as_ref()?.parent()?;
-    let rest = source.pages.strip_prefix(tracker_dir).ok()?;
-    let prefix = rest.to_str()?.trim_end_matches('/');
-    (!prefix.is_empty()).then(|| prefix.to_owned())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -810,9 +624,6 @@ mod tests {
             return Some(own);
         }
         sources.iter().find_map(|located| {
-            if located.source.book.is_some() {
-                return None;
-            }
             let rest = page.strip_prefix(&located.source.into).ok()?;
             let path = located.pages_dir().join(rest);
             path.is_file().then_some(path)
@@ -835,9 +646,6 @@ mod tests {
                 name: None,
                 pages: "../docs".into(),
                 into: "serdes".into(),
-                features: Some("../FEATURES.md".into()),
-                features_page: None,
-                book: None,
             },
             dir: dir.join("fmt"),
             commit: None,
@@ -846,40 +654,25 @@ mod tests {
     }
 
     #[test]
-    fn copies_pages_and_tracker_and_ignores_them() {
+    fn copies_pages_and_ignores_them() {
         let dir = scratch("copies");
         fs::create_dir_all(dir.join("other/docs")).unwrap();
         fs::create_dir_all(dir.join("other/fmt")).unwrap();
         fs::write(dir.join("other/docs/wire.md"), "# Wire\n").unwrap();
         fs::write(dir.join("other/docs/notes.txt"), "not a page").unwrap();
-        fs::write(dir.join("other/FEATURES.md"), "# fmt features\n").unwrap();
         let root = dir.join("book");
         fs::create_dir_all(root.join("docs/serdes")).unwrap();
         fs::write(root.join("docs/serdes/own.md"), "# Own\n").unwrap();
         let sources = [located(&dir.join("other"))];
 
         let written = assemble(&root, &sources).unwrap();
-        assert_eq!(
-            written,
-            [
-                PathBuf::from("docs/serdes/wire.md"),
-                PathBuf::from("docs/serdes/features.md")
-            ]
-        );
+        assert_eq!(written, [PathBuf::from("docs/serdes/wire.md")]);
         assert_eq!(
             fs::read_to_string(root.join("docs/serdes/wire.md")).unwrap(),
             "# Wire\n"
         );
-        assert!(
-            fs::read_to_string(root.join("docs/serdes/features.md"))
-                .unwrap()
-                .ends_with("level: advanced\n---\n\n# fmt features\n")
-        );
         let ignore = fs::read_to_string(root.join("docs/serdes/.gitignore")).unwrap();
-        assert!(
-            ignore.ends_with("/.gitignore\n/wire.md\n/features.md\n"),
-            "{ignore}"
-        );
+        assert!(ignore.ends_with("/.gitignore\n/wire.md\n"), "{ignore}");
         // a second run replaces its own copies, and drops a page the source no longer has
         fs::remove_file(dir.join("other/docs/wire.md")).unwrap();
         assemble(&root, &sources).unwrap();
@@ -899,7 +692,6 @@ mod tests {
         fs::write(dir.join("other/docs/wire.md"), "![bits](assets/bits.svg)\n").unwrap();
         fs::write(dir.join("other/docs/assets/bits.svg"), "<svg/>").unwrap();
         fs::write(dir.join("other/docs/assets/bits.drawio"), "<mxfile/>").unwrap();
-        fs::write(dir.join("other/FEATURES.md"), "# fmt features\n").unwrap();
         let root = dir.join("book");
         fs::create_dir_all(root.join("docs/serdes")).unwrap();
         let sources = [located(&dir.join("other"))];
@@ -934,8 +726,7 @@ mod tests {
         .unwrap();
         let root = dir.join("book");
         fs::create_dir_all(root.join("docs")).unwrap();
-        let mut source = located(&dir.join("other"));
-        source.source.features = None;
+        let source = located(&dir.join("other"));
         let written = assemble(&root, std::slice::from_ref(&source)).unwrap();
         let page = fs::read_to_string(root.join("docs/serdes/wire.md")).unwrap();
         let copied = root.join(SNIPPETS_DIR).join("fmt/tests/t/run.md");
@@ -975,8 +766,7 @@ mod tests {
             "  --8<-- \"@book/tests/t/api.rs:api\"\n",
         )
         .unwrap();
-        let mut source = located(&dir.join("other"));
-        source.source.features = None;
+        let source = located(&dir.join("other"));
         let written = assemble(&root, std::slice::from_ref(&source)).unwrap();
         let page = fs::read_to_string(root.join("docs/serdes/wire.md")).unwrap();
         fs::write(
@@ -989,90 +779,6 @@ mod tests {
         assert_eq!(page, "  --8<-- \"tests/t/api.rs:api\"\n");
         assert_eq!(written, [PathBuf::from("docs/serdes/wire.md")]);
         assert!(format!("{:#}", missing.unwrap_err()).contains("has no file `tests/t/gone.rs`"));
-    }
-
-    #[test]
-    fn tracker_links_into_its_pages_point_beside_it() {
-        let dir = scratch("tracker_links");
-        fs::create_dir_all(dir.join("other/docs")).unwrap();
-        fs::create_dir_all(dir.join("other/fmt")).unwrap();
-        fs::write(dir.join("other/docs/wire.md"), "# Wire\n").unwrap();
-        fs::write(
-            dir.join("other/FEATURES.md"),
-            "[wire](docs/wire.md#bits), [site](https://x.org/docs/a)\n",
-        )
-        .unwrap();
-        let root = dir.join("book");
-        fs::create_dir_all(root.join("docs")).unwrap();
-        assemble(&root, &[located(&dir.join("other"))]).unwrap();
-        let page = fs::read_to_string(root.join("docs/serdes/features.md")).unwrap();
-        fs::remove_dir_all(&dir).unwrap();
-        assert!(
-            page.ends_with("[wire](wire.md#bits), [site](https://x.org/docs/a)\n"),
-            "{page}"
-        );
-    }
-
-    #[test]
-    fn a_source_with_a_book_of_its_own_brings_only_its_tracker() {
-        let dir = scratch("own_book");
-        fs::create_dir_all(dir.join("other/docs")).unwrap();
-        fs::create_dir_all(dir.join("other/fmt")).unwrap();
-        fs::write(dir.join("other/docs/wire.md"), "# Wire\n").unwrap();
-        fs::write(
-            dir.join("other/FEATURES.md"),
-            "[wire](docs/wire.md#bits), [home](docs/index.md), [it](docs/wire.md)\n",
-        )
-        .unwrap();
-        let root = dir.join("book");
-        fs::create_dir_all(root.join("docs")).unwrap();
-        let mut source = located(&dir.join("other"));
-        source.source.book = Some("https://fmt.example/book/".to_owned());
-        let sources = [source];
-        let written = assemble(&root, &sources).unwrap();
-        let page = fs::read_to_string(root.join("docs/serdes/features.md")).unwrap();
-        let found = find_page(&root, &sources, Path::new("serdes/wire.md"));
-        fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(written, [PathBuf::from("docs/serdes/features.md")]);
-        assert!(
-            page.ends_with(
-                "[wire](https://fmt.example/book/wire/#bits), [home](https://fmt.example/book/), \
-                 [it](https://fmt.example/book/wire/)\n"
-            ),
-            "{page}"
-        );
-        assert_eq!(found, None);
-    }
-
-    #[test]
-    fn tracker_links_to_other_files_point_into_the_repository() {
-        let dir = scratch("repository_links");
-        fs::create_dir_all(dir.join("other/docs")).unwrap();
-        fs::create_dir_all(dir.join("other/fmt")).unwrap();
-        fs::write(dir.join("other/.cargo-ok"), "").unwrap();
-        fs::write(dir.join("other/docs/wire.md"), "# Wire\n").unwrap();
-        fs::write(
-            dir.join("other/FEATURES.md"),
-            "[wire](docs/wire.md), [ex](example/README.md#run), [out](../x.md), [site](https://x.org/a)\n",
-        )
-        .unwrap();
-        let root = dir.join("book");
-        fs::create_dir_all(root.join("docs")).unwrap();
-        let mut source = located(&dir.join("other"));
-        source.repository = Repository::of_package(
-            "git+https://github.com/o/fmt?branch=main#abc123",
-            &source.dir,
-        );
-        assemble(&root, &[source]).unwrap();
-        let page = fs::read_to_string(root.join("docs/serdes/features.md")).unwrap();
-        fs::remove_dir_all(&dir).unwrap();
-        assert!(
-            page.ends_with(
-                "[wire](wire.md), [ex](https://github.com/o/fmt/blob/abc123/example/README.md#run), \
-                 [out](../x.md), [site](https://x.org/a)\n"
-            ),
-            "{page}"
-        );
     }
 
     #[test]
@@ -1200,7 +906,6 @@ mod tests {
         fs::create_dir_all(dir.join("other/docs")).unwrap();
         fs::create_dir_all(dir.join("other/fmt")).unwrap();
         fs::write(dir.join("other/docs/wire.md"), "# Wire\n").unwrap();
-        fs::write(dir.join("other/FEATURES.md"), "# fmt features\n").unwrap();
         let root = dir.join("book");
         fs::create_dir_all(root.join("docs/serdes")).unwrap();
         fs::write(root.join("docs/serdes/wire.md"), "# Ours\n").unwrap();
@@ -1235,7 +940,6 @@ mod tests {
         fs::create_dir_all(dir.join("other/fmt")).unwrap();
         fs::write(dir.join("other/.cargo-ok"), "").unwrap();
         fs::write(dir.join("other/docs/wire.md"), "# Wire\n").unwrap();
-        fs::write(dir.join("other/FEATURES.md"), "tracker\n").unwrap();
         let root = dir.join("book");
         fs::create_dir_all(root.join("docs")).unwrap();
         let mut source = located(&dir.join("other"));
@@ -1264,7 +968,7 @@ mod tests {
                 &format!("root = \"{}\"", checkout.display()),
                 "repository = \"https://github.com/o/fmt\"",
                 &format!("commit = \"{commit}\""),
-                "pages = [\"serdes/wire.md\", \"serdes/features.md\"]",
+                "pages = [\"serdes/wire.md\"]",
                 "pinned = true",
             ]
         );

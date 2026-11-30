@@ -1,0 +1,8 @@
+Show the running hub: version, process, who started it, uptime, devices, programs, idle timers. Exits with 1 when no hub
+runs
+
+Usage: ww hub status
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

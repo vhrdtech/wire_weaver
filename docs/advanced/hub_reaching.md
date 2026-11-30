@@ -101,7 +101,7 @@ the device through the hub from its first call. `DEVICE` is a key or a USB seria
 
 ## The `ww hub` command
 
-`ww hub` is a client of the hub's API, with five subcommands ([reference](../cli_reference.md#ww-hub)):
+`ww hub` is a client of the hub's API, with five subcommands ([reference](../reference/cli/hub.md)):
 
 | Subcommand | What it does |
 |---|---|

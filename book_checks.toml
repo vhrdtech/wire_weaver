@@ -43,7 +43,6 @@ level = "nomicon"
 "api/properties.md" = 6
 "api/streams.md" = 7
 "api/traits.md" = 6
-"articles/series.md" = 9
 "evolution/crate_layers.md" = 1
 "evolution/multi_line_host.md" = 7
 "evolution/snapshots.md" = 2

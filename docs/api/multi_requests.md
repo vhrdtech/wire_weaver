@@ -212,7 +212,7 @@ huge `Range` (e.g. `0..u32::MAX`) fails outright rather than running for billion
 ## Limits
 
 - **Depth**: the request's own path plus the varying element plus an optional `in_each_array_id` must stay within
-  `MAX_DEPTH` (16, hardcoded - [API-12](../features.md) would calculate it per API instead); a path one level over
+  `MAX_DEPTH` (16, hardcoded - [API-12](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md) would calculate it per API instead); a path one level over
   fails the whole request with `BadPath`.
 - **Deferred methods** are refused with `OperationNotSupported` inside a multi request, even one that defers
   although its `method_model` says `immediate` ([deferred methods](methods.md#deferred) need a reply tied to one

@@ -1,0 +1,23 @@
+The ww hub: one process per user that holds devices and serves every program (SRV-13)
+
+Usage: ww hub <COMMAND>
+
+Commands:
+  serve   Run the hub in the foreground until it is idle or stopped (programs start it by themselves when it pays off;
+          this is for watching its log or debugging)
+  take    Have the hub open a device now and keep it, so every program reaches it through the hub from its first call
+          (starts the hub if none runs)
+  status  Show the running hub: version, process, who started it, uptime, devices, programs, idle timers. Exits with 1
+          when no hub runs
+  stop    Stop the running hub: programs connected through it see their devices go, devices are released
+  who     Who holds each device: the hub, a ww program using it directly, or another program (Linux only, from /proc)
+  lend    Lend a device to a program that isn't a WireWeaver one (probe-rs, dfu-util, a serial terminal): the hub closes
+          it (programs reaching it through the hub see their connection end and wait), runs the command, and opens it
+          again after. Ctrl+C goes to the command. Exits with the command's exit code
+  keep    Keep the hub (and what it holds open) up without programs for a while, for a bench: `30m`, `2h`, `1d`, plain
+          seconds, `forever` until stopped, `off` back to the idle timeout
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

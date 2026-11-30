@@ -21,18 +21,33 @@ fn gap_id(reason: &str) -> Option<&str> {
         .map(|_| id)
 }
 
+/// The page's front matter, title and how to read its tables.
+const INTRO: &str = "---
+level: nomicon
+---
+
+# Conformance matrix
+
+<!-- Generated from tests/conformance/corpus.json by `just conformance-update`, do not edit. -->
+
+The [conformance corpus](conformance.md) is a set of values with their golden bytes. Several implementations of the
+wire format run it, and this page shows what each of them does with each case. A cell holds one of four marks:
+
+| Mark | Meaning |
+|---|---|
+| ✅ | The consumer does what the case's direction asks: it encodes to the golden bytes and decodes them back, or only decodes or rejects them. |
+| gap | The consumer can't run the case yet. The mark names the item of the feature tracker that closes the gap. |
+| reader only | The consumer decodes the case but can't encode it. |
+| by design | The consumer behaves differently on purpose. |
+
+The tests fail when a mark is missing, and when a consumer passes a case that carries a mark.
+
+";
+
 pub fn render(corpus: &Corpus) -> String {
     let mut out = String::new();
     let n = corpus.cases.len();
-    let _ = writeln!(
-        out,
-        "---\nlevel: nomicon\n---\n\n# Conformance matrix\n\n<!-- Generated from tests/conformance/corpus.json by \
-         `just conformance-update`, do not edit. -->\n\nEvery case of the [conformance corpus](conformance.md) and what \
-         each consumer does with it: ✅ encodes to the golden bytes and decodes them back to the value (or only \
-         decodes them, or rejects them, as the case's direction says); a gap names why the consumer can't run the case \
-         yet and the item that fixes it, *reader only* that it decodes but can't encode, *by design* that it \
-         behaves otherwise on purpose. The tests fail when a mark is missing or the consumer passes a marked case.\n"
-    );
+    out.push_str(INTRO);
     let _ = writeln!(out, "| Consumer | Cases run | Gaps |\n|---|---|---|");
     for consumer in CONSUMERS {
         let gaps = corpus

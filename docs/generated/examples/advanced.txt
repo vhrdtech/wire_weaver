@@ -1,0 +1,162 @@
+## Motor controller
+
+A field oriented controller on a simulated motor: about 50 properties observed in three rate tiers while it runs, and what each costs on the link.
+
+Code: [`examples/motor_demo_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/motor_demo_api), [`examples/motor_demo`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/motor_demo).
+
+Run it, from the repository root:
+
+```sh
+cargo run --release -p motor_demo -- observe --compare
+```
+
+Used in: [What WireWeaver does](../intro/what_it_does.md), [Observing a whole level](../advanced/observe_levels.md), [Budgets and missed updates](../advanced/observe_budget.md), [The device's side of observing](../advanced/observe_device.md), [Every sample](../advanced/every_sample.md), [Inside batching](../advanced/batching_inside.md), [The motor controller](../examples/motor_demo.md).
+
+## Observing at a converter's switching rate
+
+A few values captured in an interrupt at the switching rate without missing one, and the instructions each capture costs on a Cortex-M.
+
+Code: [`examples/power_stage_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/power_stage_api), [`examples/foc_observe_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/foc_observe_api).
+
+Run it, from the repository root:
+
+```sh
+cd examples_mcu/mcu_qemu_m4f && cargo run --release --bin qemu-m4f-high-rate
+```
+
+Used in: [Sampling in an interrupt](../advanced/observe_cells.md).
+
+## Logic analyzer
+
+A recording that arrives complete and in order, counted edges that say what was missed, and a supply voltage observed sample by sample.
+
+Code: [`examples/capture_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/capture_api), [`examples/capture`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/capture), [`examples/capture_py`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/capture_py).
+
+Run it, from the repository root:
+
+```sh
+cargo run -p capture --example capture_sim
+cargo run -p capture --example capture_record
+just test-capture-py
+```
+
+Used in: [Every sample](../advanced/every_sample.md), [Streams that lose nothing](../advanced/lossless.md), [Positions, gaps and cursors](../advanced/lossless_positions.md), [The device side](../advanced/lossless_device.md), [Reading on the host](../advanced/lossless_host.md), [Resuming a stream](../advanced/lossless_resume.md), [Python: streams that lose nothing](../advanced/python_streams.md), [Python: observing every sample](../advanced/python_observing.md), [Python: working without a device](../advanced/python_offline.md), [Stream stores](../nomicon/stream_stores.md), [RAM that survives a soft reset](../nomicon/stream_persistent_ram.md), [A log on an SD card or flash](../nomicon/stream_log_store.md).
+
+## Compressed console
+
+A shell's text output sent as a compressed counted stream, read compressed and raw, with the bytes each took.
+
+Code: [`examples/console_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/console_api), [`examples/console`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/console).
+
+Run it, from the repository root:
+
+```sh
+cargo run -p console --example console_ratio
+```
+
+Used in: [Stream compression](../advanced/stream_compression.md).
+
+## Door lock in process
+
+One API used through a device with the generated client and, in the same process, by a plain struct, with one call site.
+
+Code: [`examples/door_lock_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/door_lock_api), [`examples/door_lock`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/door_lock).
+
+Run it, from the repository root:
+
+```sh
+cargo nextest run -p door_lock
+```
+
+Used in: [The same API in process](../advanced/in_process.md), [Errors and who asked](../advanced/call_context.md), [Levels and arrays in process](../advanced/in_process_levels.md), [Who may call](../advanced/service_access.md), [Serving a trait](../advanced/serve_trait.md).
+
+## Print queue service
+
+A service on a PC with no device behind it, used by many programs at once, with access rules per connection.
+
+Code: [`examples/job_queue_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/job_queue_api), [`examples/job_queue`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/job_queue).
+
+Run it, from the repository root:
+
+```sh
+cargo nextest run -p job_queue
+```
+
+Used in: [A service on the PC](../advanced/pc_service.md), [Where clients come from](../advanced/service_listeners.md), [Programs on the same computer](../advanced/service_local_socket.md), [UDP and other event loops](../advanced/service_udp_calloop.md), [Who may call](../advanced/service_access.md), [Requests, limits and shutdown](../advanced/service_requests.md), [Sending without being asked](../advanced/service_pushing.md).
+
+## Media box
+
+A TV box whose home hub and apps are mounted from other processes at run time.
+
+Code: [`examples/media_hub_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/media_hub_api), [`examples/media_box_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/media_box_api), [`examples/media_box`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/media_box).
+
+Run it, from the repository root:
+
+```sh
+cargo run -p media_box --example media_hub
+cargo run -p media_box --example media_box
+cargo run -p media_box --example media_box_client
+```
+
+Used in: [Mounts](../advanced/mounts.md), [Serving a slot](../advanced/mount_server.md), [Who calls through a slot](../advanced/mount_access.md), [Clients of a slot](../advanced/mount_clients.md).
+
+## Calculator in a wasm slot
+
+A module compiled to WebAssembly, loaded into a firmware's mount slot at run time, called, and reloaded after a change of its API.
+
+Code: [`examples/wasm_module_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/wasm_module_api), [`examples/wasm_module_api_evolved`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/wasm_module_api_evolved), [`examples/wasm_slot_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/wasm_slot_api), [`examples/wasm_slot`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/wasm_slot), [`examples_mcu/wasm_module`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/wasm_module).
+
+Run it, from the repository root:
+
+```sh
+just wasm-modules
+just flash-wasm-slot
+just hw-wasm-slot
+```
+
+Used in: [Wasm modules](../advanced/modules.md), [What the slot checks](../advanced/module_checks.md), [Wasm in a slot](../advanced/wasm_slot.md), [Limits and cost](../advanced/module_cost.md).
+
+## Shared bench device
+
+A test fixture used by several programs at once through the ww hub: a bit rate sweep claims one bus while a viewer and a Python monitor run beside it.
+
+Code: [`examples/shared_bench_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/shared_bench_api), [`examples/shared_bench`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/shared_bench), [`examples/shared_bench_py`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/shared_bench_py).
+
+Run it, from the repository root:
+
+```sh
+cargo run -p shared_bench --example shared_bench_sim
+cargo run -p shared_bench --example shared_bench_viewer
+just test-shared-bench-py
+```
+
+Used in: [Sharing a device](../advanced/hub_sharing.md), [Reaching devices through the hub](../advanced/hub_reaching.md), [Python and notebooks](../advanced/hub_python.md), [Claims](../advanced/hub_claims.md), [Captures and who holds a device](../advanced/hub_captures.md).
+
+## Packet dissector
+
+Arrays whose elements a host addresses by a key, the flow's protocol and endpoints, instead of an index.
+
+Code: [`examples/dissector_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/dissector_api), [`examples/dissector`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/dissector).
+
+Run it, from the repository root:
+
+```sh
+cargo run -p dissector --example dissector_sim
+cargo run -p dissector --example dissector_flows
+```
+
+Used in: [Keyed arrays](../api/keyed_arrays.md).
+
+## Link layer and framer by hand
+
+Link messages packed into packets and read back, the hello of each medium and the UDP frame prefix, with no device.
+
+Code: [`examples/link_tour`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/link_tour).
+
+Run it, from the repository root:
+
+```sh
+cargo run -p link_tour --example link_tour
+```
+
+Used in: [The link layer](../advanced/link_layer.md), [Link sessions](../advanced/link_sessions.md), [The framer](../advanced/framer.md), [The framer's head](../nomicon/framer_head.md), [Small messages in one frame](../nomicon/framer_small.md), [A split message](../nomicon/framer_split.md), [Checksum and tail](../nomicon/framer_checksum.md), [The frame prefix](../nomicon/framer_prefix.md).

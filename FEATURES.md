@@ -1165,527 +1165,443 @@ there, with a pointer each under [Dropped and superseded](#dropped-and-supersede
 
 ## Client / host side (`CLT`)
 
-- ✅ **CLT-1 `std` client** with async, blocking and promise flavors, prepared call objects, no `root()` needed.
-- ✅ **CLT-2 Generic sans-IO event loop** over a `Transport`, independent TX and RX flows.
-- ✅ **CLT-3 USB transport** on nusb: endpoint addresses from descriptors, bulk with lower priority, vec recycling.
-- ✅ **CLT-4 RTT transport** over a debug probe, control block address from an ELF file.
+- ✅ **CLT-1 `std` client** — Async, blocking and promise flavors with prepared call objects; no `root()` call is
+  needed.
+- ✅ **CLT-2 Generic sans-IO event loop** — It runs over a `Transport`, with independent TX and RX flows.
+- ✅ **CLT-3 USB transport** — It runs on nusb, takes endpoint addresses from descriptors, gives bulk transfers a
+  lower priority and recycles vectors.
+- ✅ **CLT-4 RTT transport** — It talks over a debug probe and takes the control block address from an ELF file.
 - ✅ **CLT-5 WebSocket, UDP and in-process transports**.
-- ✅ **CLT-6 `DynClient`** and dynamic resources, for APIs known only at runtime.
-- ✅ **CLT-7 Introspection cache** keyed by API hash with and without docs, with a download timeout.
-- ✅ **CLT-8 Compatibility check on connect**: each resource is checked against device introspection when the API hash
-  differs.
-- ✅ **CLT-9 Connection selectors**, clear errors when no device is found, `disconnect()` releases the transport.
-- ✅ **CLT-24 One `?` per call** — a method returning `Result<T, E>` gives `Result<T, CallError<E>>`
-  (`Device(E)`, `Unimplemented { resource }` or `Client(Error)`) from `call`, `blocking_call` and promises, a property
-  with a user error type the same from `write` and `write_promise`, instead of `Result<Result<T, E>, Error>` and `??`;
-  `Error::is_unimplemented()` for items without an error type (`docs/api/methods.md#client-side`,
-  `tests/methods`).
-- ✅ **CLT-25 `ww info` and `ww report`** · `v0.5` — `ww info` shows firmware, board, ids, label and last reset of
-  any device by global trait path, whatever its API version; `ww report` adds the counters, the stored `defmt` log
-  and the crash's addresses named with the ELF, found by build id, as one file a tester sends; `ww elf add
-  <elf|archive>` fills the ELF directory from an ELF or a release's `<firmware>-<version>-elf.tar.zst` (shared with
-  `cnt elf add`, `cnt_core::elf`). Library crate `ww_report` (`Contract`, `collect_info`, `collect_report`),
-  `docs/std_library/device_contract.md`, `tests/device_report`. The stored log is a stream and streams open on the
-  absolute path only (CLT-23), so `ww report` reads the device's introspection data for the log's path; `ww info`
-  needs none. Not yet: fetching the release archive by itself.
-- ✅ **CLT-28 Observing properties on the host** · `v0.5.x` — generated std clients have `observe(cfg)` per trait
-  level with `+observe` properties (an `Observer` of the level's `<Trait>Update`) and `observe_<name>(mode)` per
-  property, fanned out from the level: one device subscription per level covering all its observers (merged modes,
-  biggest budget), sent again when an observer comes, changes (`configure`) or goes, `Off` after the last one;
-  `<Trait>Observe` typed settings and what was granted, `<Trait>Latest` latest-value cache with receive times;
-  subscriptions sent again by `resume_streams()` after a reconnect; `Error::Unsupported` for a device whose API model
-  predates API-38 (`wire_weaver_client::observe`, `docs/api/observing.md#the-host-side`, `tests/observe`,
-  `observe_e2e_tests`). Levels under resource arrays per element (API-63).
-- ✅ **CLT-29 `Series<T>` in introspection and dynamic clients** · `v0.5.x` — `ww_self::Type::Series` (and
-  `Field::series_opaque` for `#[series(opaque)]` fields) in the API model, emitted by codegen; a dynamic decoder in
-  `ww_self` reads a `Series` column by column from the type tree alone (`ValueOwned::des_shrink_wrap_dyn` gives the
-  items, `des_series_columns_dyn` the columns), with the typed decoder's rules (restarts after enum and `Option` tags,
-  evolvable structs both ways, declared defaults) and the decode budget bounding work and memory (a constant column
-  costs no bytes); `ww` shows the items, Python decodes the items or numpy columns (`decode_columns`, masked where an
-  item is in another variant or `None`). Dyn equals typed on the design's examples, on generated and on fuzzed series
-  (fuzz target `series-dynamic`, `tests/series`, `wire_weaver_py/tests/test_offline.py`,
-  `docs/serdes/series.md#reading-it-without-the-type`). Writing too: `ValueOwned::ser_shrink_wrap_dyn` (and
-  `ser_series_dyn` with a `CodecPolicy`) writes a `Series` from its items, the typed writer's bytes for the same
-  policy (codec choice, restarts, struct heads, generics), so a dynamic client and Python write `Series` arguments
-  and properties.
-- ✅ **CLT-31 Quantities in dynamic clients, `ww` and Python** · `v0.5.x` — a `ww_si::Quantity<U>` (ww_si 0.2 and
-  later) is recognized from introspection data alone: a concrete definition records the generic one and arguments it
-  was made from (`ww_self::ItemStruct::instance_of`, host-derived, rejected from devices, left out of signatures), the
-  unit comes from `ww_si::units::by_name`, the `Per` / `Times` tree, or a marker of the API's own crate by name and
-  docs. `ww_quantity` (`DynQuantity`: `3300 mV`, `{:#}` `3.3 V`, `to_si_f64`, `to_value`; `DynUnit`),
-  `ww introspect` const values and `ww observe` print with symbols, Python `ww.Quantity` (`value`, `prefix`,
-  `exponent`, `storage`, `symbol`, `unit`, `dim`, `docs`, `to_si()`; writes take a `Quantity` or a number in the unit)
-  (`docs/std_library/ww_si.md#in-ww-python-and-dynamic-clients`, `tests/quantities`, `wire_weaver_py/tests`). Types
-  are still named by their definitions (`Timed<Quantity<Ampere>>`), alias names need ww_self type aliases.
-- ✅ **CLT-66 Unit references through the API model** · `v0.5` — the dynamic client reads an `SIExpr` reference (`SIExpr::Ref`, exact_units UNIT-7) through the bundle, which is an `exact_units::UnitTable` of every unit the API uses (`ww_self`), then `ww_si::units::TABLE` (`quantity::units_of`): `DynUnit::from_si_expr(expr, table)`, a reference no table lists is `DynUnit::Ref`, shown by its name and written back as it came. A value the client writes into an `AnyQuantity` is compacted against the bundle, so the API's units go by reference. `ww` (`ww observe`), the tap decoder and Python read them the same way. Two API crates' `Rpm`s stay two units (`tests/quantities` `two_crates_rpm_by_reference`, `tests/fan_api`).
-- ✅ **CLT-30 Link setup budget per transport** · `v0.5.x` — the client re-sent `GetDeviceInfo` 5 times 50 ms apart (250 ms
-  for every transport), so connecting through a debug probe (~17 ms per RTT write through a J-Link) mostly failed with
-  `LinkSetup was not received`. Now a timeout per transport (USB, UDP, WebSocket 1 s, in-process 250 ms, RTT 10 s, one
-  place: `event_loop::transport::link_setup_timeout`), retries back off (first after 1/20 of it, doubling up to 1/4),
-  `ClientConfig::link_setup_timeout()` and `ww --link-setup-timeout-ms` / `WW_LINK_SETUP_TIMEOUT_MS` /
-  `link_setup_timeout_ms` in ww.toml override it (`wire_weaver_client/src/event_loop/transport.rs`, `event_loop/core.rs` tests). On a J-Link + STM32G0 over RTT the old 250 ms was not what failed in the test: connects succeeded with both budgets once TR-13 was fixed.
-- 🚧 **CLT-57 Local trait: one call site, local or remote** — `ww_codegen!(crate :: Api, local_trait = "Name")` emits the
-  API as an async Rust trait (`fn` returning `impl Future + Send`, owned types, every result a `Result` with the
-  errors of `wire_weaver::call`, SRV-48) and a `NameDyn` companion with boxed futures for trait objects
-  (`Box`/`Arc<dyn NameDyn>` implement the trait); `impl_local_trait = ".."` implements it on the std client, a plain struct implements it with
-  `async fn`s, so a generic call site runs against a direct local implementation (no server, no serialization) or a
-  remote one. Every function takes the caller's `cx: &CallContext` first (SRV-48 call-context), so a server
-  forwards who asked with `cx.call()`; the API crate's `local` feature needs `wire_weaver` with `std` only, no
-  `wire_weaver_client`. Methods, property reads and writes and plain streams (`ItemStream<T>`) are done, at every
-  nested level and in resource and keyed arrays (CLT-58)
-  (`examples/door_lock`, `tests/methods` `local_trait_on_the_client`, [The same API in process](docs/advanced/in_process.md)).
-  Missing, and how they could map:
-    - Observing (`+observe` properties), sinks, counted, reliable and batched streams: today only the client has
-      them. Observing could be an `ItemStream` of updates; sinks a `futures` `Sink`; counted and reliable streams
+- ✅ **CLT-6 `DynClient` and dynamic resources** — For APIs known only at run time.
+- ✅ **CLT-7 Introspection cache** — Keyed by the API hash, with and without docs; the download has a timeout.
+- ✅ **CLT-8 Compatibility check on connect** — When the API hash differs, each resource is checked against the
+  device's introspection data.
+- ✅ **CLT-9 Connection selectors** — Errors say clearly when no device is found, and `disconnect()` releases the
+  transport.
+- ✅ **CLT-24 One `?` per call** — A method returning `Result<T, E>` gives `Result<T, CallError<E>>` (`Device(E)`,
+  `Unimplemented { resource }` or `Client(Error)`) from `call`, `blocking_call` and promises, not a nested `Result`
+  with `??`. A property with a user error type answers the same from `write` and `write_promise`; items without an
+  error type have `Error::is_unimplemented()`. See `docs/api/methods.md#client-side`, `tests/methods`.
+- ✅ **CLT-25 `ww info` and `ww report`** · `v0.5` — `ww info` shows the firmware, board, ids, label and last reset of
+  any device by global trait path, whatever its API version, without introspection data. `ww report` adds the
+  counters, the stored `defmt` log and the crash's addresses named with the ELF (found by build id), as one file a
+  tester sends. It reads the device's introspection data, because the log is a stream and streams open on the
+  absolute path only (CLT-23). `ww elf add <elf|archive>` fills the ELF directory from an ELF or a release's
+  `<firmware>-<version>-elf.tar.zst`, shared with `cnt elf add` (`cnt_core::elf`). See the library crate `ww_report`,
+  `docs/std_library/device_contract.md`, `tests/device_report`. Not yet: fetching the release archive by itself.
+- ✅ **CLT-28 Observing properties on the host** · `v0.5.x` — Generated std clients observe `+observe` properties per
+  trait level (`observe(cfg)`, an `Observer` of `<Trait>Update`) or per property (`observe_<name>(mode)`), with
+  typed settings (`<Trait>Observe`) and a latest-value cache with receive times (`<Trait>Latest`). All observers of
+  a level share one device subscription with merged modes and the biggest budget; it follows them as they come,
+  change and go, ends with `Off`, and `resume_streams()` sends it again after a reconnect. A device whose API model
+  predates API-38 gives `Error::Unsupported`; levels under resource arrays are observed per element (API-63). See
+  `wire_weaver_client::observe`, `docs/api/observing.md#the-host-side`, `tests/observe`, `observe_e2e_tests`.
+- ✅ **CLT-29 `Series<T>` in introspection and dynamic clients** · `v0.5.x` — A dynamic client, `ww` and Python read
+  and write `Series<T>` from introspection data alone, with the typed codec's bytes and rules, under the decode
+  budget (a constant column costs no bytes). Python also decodes numpy columns (`decode_columns`, masked where an
+  item is in another variant or `None`). The API model carries `ww_self::Type::Series` and `Field::series_opaque`;
+  the codec is `ValueOwned::des_shrink_wrap_dyn` / `ser_shrink_wrap_dyn` with `des_series_columns_dyn` and
+  `ser_series_dyn`. Dynamic equals typed on the design's examples and on generated and fuzzed series. See fuzz
+  target `series-dynamic`, `tests/series`, `wire_weaver_py/tests/test_offline.py`,
+  `docs/serdes/series.md#reading-it-without-the-type`.
+- ✅ **CLT-31 Quantities in dynamic clients, `ww` and Python** · `v0.5.x` — A `ww_si::Quantity<U>` (ww_si 0.2 and
+  later) is recognized from introspection data alone. `ww introspect` and `ww observe` print it with symbols
+  (`3300 mV`), and Python gives a `ww.Quantity` (`value`, `prefix`, `unit`, `dim`, `to_si()`, ...) whose writes take
+  a `Quantity` or a number in the unit. A concrete definition records the generic one it was made from
+  (`ww_self::ItemStruct::instance_of`: host-derived, rejected from devices, left out of signatures); `ww_quantity`
+  holds `DynQuantity` and `DynUnit`. Types are still named by their definitions (`Timed<Quantity<Ampere>>`); alias
+  names need ww_self type aliases. See `docs/std_library/ww_si.md#in-ww-python-and-dynamic-clients`,
+  `tests/quantities`, `wire_weaver_py/tests`.
+- ✅ **CLT-66 Unit references through the API model** · `v0.5` — The dynamic client, `ww`, the tap decoder and Python
+  resolve a unit reference (`SIExpr::Ref`, exact_units UNIT-7) through the bundle's table of the API's units, then
+  `ww_si::units::TABLE` (`DynUnit::from_si_expr`). A reference no table lists stays `DynUnit::Ref`, shown by its name
+  and written back as it came. A value written into an `AnyQuantity` sends the API's units by reference, and the
+  `Rpm` units of two API crates stay two units. See `tests/quantities` `two_crates_rpm_by_reference`,
+  `tests/fan_api`.
+- ✅ **CLT-30 Link setup budget per transport** · `v0.5.x` — Each transport has its own link setup timeout, with
+  retries backing off from 1/20 of it up to 1/4: USB, UDP and WebSocket 1 s, in-process 250 ms, RTT 10 s
+  (`event_loop::transport::link_setup_timeout`). One RTT write through a J-Link takes about 17 ms, so a single
+  250 ms budget is too tight for a debug probe. `ClientConfig::link_setup_timeout()`, `ww --link-setup-timeout-ms`,
+  `WW_LINK_SETUP_TIMEOUT_MS` and `link_setup_timeout_ms` in ww.toml override it. On a J-Link with an STM32G0 over
+  RTT, connects succeed with either budget once TR-13 is fixed. See `wire_weaver_client/src/event_loop/transport.rs`
+  and its `event_loop/core.rs` tests.
+- 🚧 **CLT-57 Local trait: one call site, local or remote** — `ww_codegen!(crate :: Api, local_trait = "Name")`
+  emits the API as an async Rust trait with owned types, every result a `Result` with the errors of
+  `wire_weaver::call` (SRV-48), plus a `NameDyn` companion for trait objects. The std client implements it
+  (`impl_local_trait = ".."`), and so can a plain struct with `async fn`s, so one generic call site runs against a
+  local implementation (no server, no serialization) or a remote device. Every function takes the caller's
+  `cx: &CallContext` first (SRV-48 call-context), so a server forwards who asked with `cx.call()`. The API crate's
+  `local` feature needs `wire_weaver` with `std` only, not `wire_weaver_client`. Methods, property reads and writes
+  and plain streams (`ItemStream<T>`) are done at every nested level and in resource and keyed arrays (CLT-58). See
+  `examples/door_lock`, `tests/methods` `local_trait_on_the_client`,
+  [The same API in process](docs/advanced/in_process.md). Missing, with a possible mapping:
+    - Observing (`+observe` properties), sinks, and counted, reliable and batched streams exist only on the client.
+      Observing could be an `ItemStream` of updates and a sink a `futures` `Sink`. Counted and reliable streams
       need cursors in the trait (`resume(cursor)`), which a local implementation would have to keep.
-    - Server side: done by SRV-49, `serve_trait` generates the handlers of a std server forwarding to one
-      implementation. no_std/no_alloc servers keep their handlers: the trait's owned types and boxed futures don't
-      fit firmware.
-    - Naming: the `#[ww_trait]` name is taken by the doc-only trait rustdoc shows; with `std` the doc trait could
-      become this trait, so `impl DoorLockApi for LocalDoorLock` reads as the API itself.
+    - Server side: SRV-49's `serve_trait` generates the handlers of a std server that forward to one
+      implementation. no_std and no_alloc servers keep their handlers, because the trait's owned types and boxed
+      futures don't fit firmware.
+    - Naming: the doc-only trait rustdoc shows has the `#[ww_trait]` name. With `std`, the doc trait could become
+      this trait, so `impl DoorLockApi for LocalDoorLock` reads as the API itself.
 
     Follow-ups: SRV-48 (errors and the caller's context), SRV-49 (the forwarding server), CLT-58 (levels, arrays,
     observing), SRV-46 (peer identity).
 - ✅ **CLT-72 Client of a keyed array** · `v0.5` — `device.flow_by(&key)` gives an element's client by its key
-  (the index for an array of properties, streams or sinks), `flow_key(i)` and `flow_keys()`, sync and async (API-67).
-  A key cache per keyed array, shared by the connection's clones (`wire_weaver_client::Keyed`, at most 1024 keys),
-  learns from `index_of`, `key` reads and the `keys` stream and forgets on `Removed`, a `BadIndex` answer and a
-  reconnect. Keys in dynamic client and `ww` paths as a Rust expression of the key type
-  (`DynResource::walk_on`, `flow[FlowKey { .. }].packets`), in Python `dev.flow[key]`, `dev.flow.by(key)`. Tests in
-  `tests/keyed` (a device that met its flows in shuffled order) and `wire_weaver_py/tests/test_keyed.py`.
-  Partial keys are CLT-73. [Docs](docs/api/keyed_arrays.md#keyed-arrays-on-the-client).
-- ✅ **CLT-55 Large messages** — the client's message size limit from `ClientConfig` instead of a 16 KiB constant,
-  the agreed limit from link setup used by both sides with an error naming both, growable reply buffers for
-  `no_alloc = false` servers, and a documented idiom for result sets bigger than a message (a stream of rows, or
-  paging). Each connection's host API version and client app version are kept for skew checks.
-  See `docs/api/large_messages.md`, tests in `tests/large_messages`.
-- 📋 **CLT-71 `Scaled` as a quantity in the dynamic client** — a `ww_si::Scaled<U, T>` (STD-116) read as a `DynQuantity`: its unit from the type, its `RunScale` as the prefix, so `ww` and Python show `154112·1/15360 s` and convert it like a `Fixed`; writing one from a quantity picks the device's current scale or refuses. Today both show and take it as the struct `{ value, scale: { num, den, pow2 } }`.
-- 💡 **CLT-73 Partial keys in paths** — `flow[{proto: Tcp, ..}]` in `ww`, dynamic client and Python paths: the
-  elements whose key matches the given fields, from the `key[]` multi read or the `keys` stream, instead of one
-  full key (CLT-72). Needs a rule for several matches (all of them for `ww stream`, an error for one element).
+  (API-67); `flow_key(i)` and `flow_keys()` go the other way, sync and async. A key cache per keyed array (at most
+  1024 keys) is shared by the connection's clones and forgets on `Removed`, a `BadIndex` answer and a reconnect.
+  Dynamic client and `ww` paths write a key as a Rust expression of its type (`flow[FlowKey { .. }].packets`),
+  Python as `dev.flow[key]` or `dev.flow.by(key)`. Partial keys are CLT-73. Tests: `tests/keyed`,
+  `wire_weaver_py/tests/test_keyed.py`. [Docs](docs/api/keyed_arrays.md#keyed-arrays-on-the-client).
+- ✅ **CLT-55 Large messages** — The client's message size limit comes from `ClientConfig`, not a 16 KiB constant,
+  and both sides use the limit agreed at link setup; an error names both. `no_alloc = false` servers have growable
+  reply buffers, and a documented idiom covers result sets bigger than a message (a stream of rows, or paging). Each
+  connection keeps the host API version and the client app version for skew checks. See
+  `docs/api/large_messages.md`, `tests/large_messages`.
+- 📋 **CLT-71 `Scaled` as a quantity in the dynamic client** — `ww` and Python show and take a `ww_si::Scaled<U, T>`
+  (STD-116) as the struct `{ value, scale: { num, den, pow2 } }`. Done means it reads as a `DynQuantity`, with its
+  unit from the type and its `RunScale` as the prefix, so `ww` and Python show `154112·1/15360 s` and convert it
+  like a `Fixed`. Writing one from a quantity picks the device's current scale or refuses.
+- 💡 **CLT-73 Partial keys in paths** — `flow[{proto: Tcp, ..}]` in `ww`, dynamic client and Python paths would
+  select the elements whose key matches the given fields, found by the `key[]` multi read or the `keys` stream,
+  instead of one full key (CLT-72). It needs a rule for several matches: all of them for `ww stream`, an error where
+  one element is expected.
 - ✅ **CLT-74 Python module as a library and a wheel** · `v0.5` — `wire_weaver_py` is a library crate whose `init(m)`
-  fills the `wire_weaver._wire_weaver` module; the wheel is the `cdylib` crate `wire_weaver_wheel`
-  (in vhrdtech/ww_tools: `wire_weaver_wheel`, with `pyproject.toml`, the Python package, the tests and the console script).
+  fills the `wire_weaver._wire_weaver` module. The wheel is the `cdylib` crate `wire_weaver_wheel` in
+  vhrdtech/ww_tools, with `pyproject.toml`, the Python package, the tests and the console script.
   [Docs](docs/python.md#installation).
-- 🚧 **CLT-58 Local trait for nested levels and arrays** — one trait per nested level and resource arrays by index,
-  `+observe` properties as a stream of updates, on the client, plain implementations and SRV-49's server. Done:
-  a level names its trait with `#[ww_trait(local = "Name")]` and is reached by an accessor of its parent
-  (`type Unit<'a>: Unit + 'a; fn unit(&self, index) -> Result<Self::Unit<'_>, Error>` for an array, `&T` of an
-  implementor is one); a level from another crate keeps that crate's trait, re-exported next to its `#[ww_trait]`.
-  Arrays of properties and streams take the index first; every array has `<array>_valid_indices`; a typed index
-  converts through `TryFrom<u32>`, `call::ErrorKind::BadIndex` both ways. Keyed arrays have `<array>_index_of`,
-  `<array>_key`, `<array>_keys` and a provided `<array>_by`. The client implements every level (its property
-  arrays now take the index), and `serve_trait` forwards every item at every level (async valid indices, pumps
-  named by `PumpId::indexed`, the `keys` stream through handlers). `tests/serve_trait` (`levels`),
-  `examples/door_lock` (doors), [docs](docs/advanced/in_process_levels.md#nested-levels). Missing: `+observe` properties as
-  a stream of updates (observing under an array in a `serve_trait` server would also need async valid indices in
-  the observe codegen), and `impl_local_trait` on a client whose level is a shared client (CLT-68).
-- 🚧 **CLT-10 Trait calls that work on any device** · `v0.5` — serial, user label, a CLI that works with all devices.
-  `ww list` with filters and USB interface string metadata are done, and global trait calls on any device whatever
+- 🚧 **CLT-58 Local trait for nested levels and arrays** — One trait per nested level, resource arrays by index and
+  `+observe` properties as a stream of updates, on the client, in plain implementations and in SRV-49's server.
+  Done: a level names its trait with `#[ww_trait(local = "Name")]` and is reached by an accessor of its parent
+  (`fn unit(&self, index) -> Result<Self::Unit<'_>, Error>` for an array); a level from another crate keeps that
+  crate's trait. Arrays take the index first, have `<array>_valid_indices`, and convert a typed index through
+  `TryFrom<u32>` with `call::ErrorKind::BadIndex` both ways. Keyed arrays have `<array>_index_of`, `<array>_key`,
+  `<array>_keys` and a provided `<array>_by`. The client implements every level, and `serve_trait` forwards every
+  item at every level. See `tests/serve_trait` (`levels`), `examples/door_lock` (doors),
+  [docs](docs/advanced/in_process_levels.md#nested-levels). Missing: `+observe` properties as a stream of updates;
+  observing under an array in a `serve_trait` server also needs async valid indices in the observe codegen. Also
+  missing: `impl_local_trait` on a client whose level is a shared client (CLT-68).
+- 🚧 **CLT-10 Trait calls that work on any device** · `v0.5` — Serial, user label and a CLI that work with all
+  devices. Done: `ww list` with filters, USB interface string metadata, and global trait calls on any device whatever
   its API version: `ClientConfig::traits_only()`, `DynClient::global_attachment()` (served through API-20,
-  `tests/cross_version`), `ww dfu reboot`, `ww counters` (STD-25) and `ww info` / `ww report` (CLT-25).
-  Missing: CLI commands for the other `ww_stdlib` traits (GPIO, UART, ...).
-- 📋 **CLT-11 Typed property handles** · `v0.5` — `RwProperty`/`RoProperty`/`WoProperty` so that
-  `.prop_name().read()`, `.prepare_write(1).blocking()`, `.asynch().await` work.
-- 📋 **CLT-12 Stream receive timeout** · `v0.5` — and a beat timeout between updates.
-- 🔍 **CLT-13 Typed attachments with `TraitMarker`** · `v0.5` — trait attachments exist (`Attachment`,
-  `examples/all_gpio`); check whether a typed marker is still wanted.
-- 💡 **CLT-14 `no_std` client** (`client = "raw"`) — documented as not working in `ClientModel::Raw`, its test is
-  commented out in `tests/traits`. Its generated code serializes arguments into a fixed 128 byte scratch and
-  then calls `.to_vec()`, which isn't `no_std`; it should write into a caller-provided buffer instead. The std
-  clients (`std_client`, `trait_client`) already serialize with `to_ww_bytes_owned()` and have no size limit.
-  First users: nodes on a CAN bus that call each other (TR-6, TR-28).
-- ✅ **CLT-15 Multi read/write/call** · `v0.5.x` — servers with `multi_req = true` dispatch `MultiRead`, `MultiCall`
-  and `MultiWrite` (`Same` or `Different` args), each index answered on its own (`Either<Error, value>`), and answer
-  malformed multi requests with errors instead of panicking (`tests/multi_req`). Client side: generic `MultiRead`/
-  `MultiCall`/`MultiWrite` tuple traits (any arity 2..=8, any depth, not just root 2-tuples), `read_array`/
-  `call_array`/`write_array` for homogeneous requests across an array's indices (`List`/`Range`/`Mask32`, `Same` or
-  `Different` args chosen automatically), and a `DynResource` equivalent for the dynamic client
-  (`docs/api/multi_requests.md`, `tests/properties`, `tests/methods`, `tests/dynamic`). Deferred methods inside a multi request are refused with
-  `OperationNotSupported`.
-- 📋 **CLT-32 Generic definitions from another revision by the evolution rules** · `v0.5.x` — a definition a device
-  leaves out that differs from the host's snapshot (an unpublished crate changed without a bump) is found in the
-  definition cache and compared by the evolution rules, but only when it is not generic: for an instance of a generic
-  definition (`ww_si::Quantity<U>`, `Timed<T>`) `check_instances` compares identity and signature only, so a docs-only
-  change reads as incompatible. Compare the two generic definitions field by field with the arguments substituted.
-  Found by STD-38 (`wire_weaver_client` `compat::tests::other_revision` now use the marker `units::Volt`).
-- ✅ **CLT-34 stm32-rom-dfu: STM32 system bootloader (ROM DFU) as an updater** — `stm32_dfu_host` (`ww_stm32_dfu`), a
-  pure-Rust DfuSe host on nusb in a crate of its own (library first, to move to its own repo like `picoboot_host`):
-  lists `0483:DF11`, parses the alt setting's memory layout string (`@Internal Flash /0x08000000/08*128Kg`), erases
-  only the sectors an image touches, writes in flash words (32 B, padded with `0xFF`), reads back and compares,
-  leaves DFU by jumping to an address (the start of flash by default). ELF (`PT_LOAD` by physical address) and binary
-  at an address. `dfu-core` / `dfu-nusb` evaluated first and not used: they own the download loop, have no upload
-  (no read-back verify), no sans-IO boundary for a simulated device and no say over the seconds a 128 KB erase takes.
-  `follow::stm32_dfu_update()` / `stm32_dfu_update_with()` (`wire_weaver_client`, feature `stm32_dfu`, the `_with`
-  one needs neither it nor `usb`) wait for the bootloader under the app's serial number, flash, jump and wait for the
-  app, tested end to end on `SimStm32Dfu` (`tests/follow_reboot`); `ww dfu stm32 list/info/flash` with a progress bar,
-  `--wait`, `--follow`. Facts: AN2606 Rev 70 §59: H72x ROM DFU on PA11/PA12 USB FS, HSI48+CRS (no HSE), BL ID 0x93,
-  start 0x1FF09800; ES0491 2.2.5: USB DFU is dead under RDP level 1. On a real H725 (B135 rev B, 21 Oct 2026): the
-  ROM serial is `rom_serial` (UID 000F0009 34315102 34363338, serial 344533413431), the version byte at 0x1FF1E7FE
-  is 0x93 (V9.3, AN2606 Table 134: only V9.1/V9.2 lock PWR_CR3, `flash` says "unplug and replug" for them), "get
-  commands" answers 0x00 first (the command's code, no version), 220 KB erased, written and verified in 7.7 s.
-  "Leave" jumps to the firmware with the ROM's clocks and USB still on: the firmware must reset first (B135 does).
-  Missing: option bytes / OTP alt settings are listed but not written.
-- 📋 **CLT-16 Verify the hash of a cached API bundle** · `v0.5.x` (`wire_weaver_client/src/local_registry.rs`).
-- 📋 **CLT-17 Reliable requests over unreliable media** · `v0.5.x` — a second, non-increasing seq number to guard against
-  a lost reply for a request that was executed, when executing twice is not OK. Relevant for UDP.
-- 🔍 **CLT-18 Backpressure** — commands already go through a bounded channel (`ClientConfig::cmd_queue_size`), so
-  user code should block or yield when the queue is full; add tests for it. A request sent while every
-  request id is in flight waits for one. Flow control
-  towards the device for sinks: API-28 credit-sinks.
-- 📋 **CLT-19 Connection priority** in the client config (`TODO` in `config.rs`).
-- 📋 **CLT-20 Bound check of generated byte sink writes** · `v0.5.x` — a `sink!(x: MaxLen<RefVec<'i, u8>, N>)` write
-  from a generated client is sent as raw bytes without a length check, the device rejects a longer one
-  (`ArgsDesFailed`); the dynamic client and Python already check before sending.
-- 🚧 **CLT-21 Follow a device across a reboot into other firmware** — for DFU (`ww_dfu` `BootControl::reboot(Updater)`):
-  reconnect to the same device by serial number, whatever answers there, with a timeout. Done for USB:
-  `wire_weaver_client::follow` (`Follow`, `Bus`, `Found`), and the RP2350 / RP2040 boot ROM as the updater:
-  `ww_picoboot` (PICOBOOT host on nusb, `SimRp2350` for tests), `follow::rp2_update()`, `ww dfu rp`, tested end to end
-  on a simulated device (`tests/follow_reboot`, `docs/transport/follow_reboot.md`). The PICOBOOT host moved to its
-  own repo, [picoboot_host](https://github.com/vhrdtech/picoboot_host) (evaluated the crates.io `picoboot` 0.3.0
-  crate first: no sans-IO boundary to put `SimRp2350` behind, no `Image`/UF2 handling, no orchestrated flash+verify,
-  no `chip_id`/`GET_INFO` — adopting it would have meant donating most of `ww_picoboot` upstream anyway); WireWeaver
-  depends on it as `ww_picoboot` (a path dependency on `../picoboot_host` while its ELF support, IMG-4, is unlanded;
-  a git dependency on github.com/vhrdtech/picoboot_host once it lands, until it is on crates.io). `wire_weaver_client`'s
-  `picoboot` feature (off by default) gates `follow::rp2_update()` and the `ww_picoboot` re-export, so a host app
-  that only talks WireWeaver over USB doesn't pull in PICOBOOT; `ww dfu rp` turns it on, and `follow::rp2_update_with()`
-  (what `tests/follow_reboot` runs against a simulated device) needs neither it nor `usb`. `ww dfu rp flash` takes a
-  UF2, an ELF (detected by magic bytes, taken by its `PT_LOAD` segments' flash physical address — no `objcopy`/
-  `elf2uf2` needed) or a raw binary. Missing: a run against a Pico 2 / rePort; RTT (another control block: a second
-  ELF or a RAM scan) and UDP / WebSocket (the port may change); asking for the reboot from the CLI needs CLT-10.
-- 📋 **CLT-22 One `Sink::send` for borrowed and owned items** — owned types (`FooOwned`) implement only
-  `SerializeShrinkWrapOwned`, so they go through `send_owned`; one `send` for both (a sink item trait, or the derive
-  implementing both), then drop `send_owned`.
-- 🚧 **CLT-23 Stream positions, gaps and resume on the host** · `v0.5` — `Commander::prepare_stream_open` /
-  `prepare_stream_resume` (what generated code calls, `PreparedStreamOpen`, `StreamOpenResult`), `PositionedStream`
-  with `StreamEvent::Item` / `Gap` / `Resumed` / `BackfillDone` / `Disconnected`, live and backfill runs and
-  `split()`, `StreamStats`, `AckMode::OnReceive` / `Explicit`, cursors; every stream's queue is bounded
-  (`ClientConfig::stream_queue_bytes`, plain streams report `RawStreamEvent::Dropped`); after
-  `disconnect().keep_streams()` streams wait and `Commander::resume_streams()` resumes them; `DynPositionedStream`
-  and the Python `PositionedStream` (`docs/api/stream_reliability.md`, `docs/python.md`). Tested end to end against a hand-written device: S4 host
-  stuck, S6 host restart, resume after a reconnect (`wire_weaver_client/src/event_loop/stream_e2e_tests.rs`).
-  Generated clients open streams through it (`tests/streams_reliable`, API-31); the dynamic client and Python pass
-  the stream function's arguments and return its result. Missing: counted and reliable streams on trait paths
-  (events carry the absolute path), the reconnect itself (EX-10), lossy-medium scenarios (TEST-19).
-- ✅ **CLT-47 ww-plugins** · `v0.5.x` — `ww NAME ARGS..` runs `ww-NAME ARGS..` from PATH, as `cargo` does: the device
-  selection given before NAME reaches the plugin as the `WW_*` variables, its exit code is `ww`'s, an unknown NAME says
-  there is no `ww-NAME` on PATH. `ww dfu flash ARGS..` runs `ww-chunky flash ARGS..` (chunky_mcu_updater's `ww_chunky`;
-  the error without it names the install step), which cut the repository cycle: `wire_weaver_cli` no longer depends on
-  chunky_mcu_updater, so `cargo install --git https://github.com/vhrdtech/wire_weaver wire_weaver_cli --locked` works
-  on any PC. The completion lists plugins on PATH and asks them for the words after their name (`ww dfu flash --<TAB>`
-  gives the flags of `ww-chunky flash`). `wire_weaver_cli` is a library too: `wire_weaver_cli::plugin` is the plugin
-  API (`DeviceArgs`, `Selection`, `take_exclusive`, `complete_if_requested`, `escape`), so a plugin has the connection
-  options, the config file and the completion of `ww`. `just check-clean-clone` of vhrdtech/ww_tools builds `ww` from a fresh clone.
+  `tests/cross_version`), `ww dfu reboot`, `ww counters` (STD-25) and `ww info` / `ww report` (CLT-25). Missing: CLI
+  commands for the other `ww_stdlib` traits (GPIO, UART, ...).
+- 📋 **CLT-11 Typed property handles** · `v0.5` — `RwProperty`/`RoProperty`/`WoProperty`, so that
+  `.prop_name().read()`, `.prepare_write(1).blocking()` and `.asynch().await` work.
+- 📋 **CLT-12 Stream receive timeout** · `v0.5` — A receive timeout on a stream, and a beat timeout between updates.
+- 🔍 **CLT-13 Typed attachments with `TraitMarker`** · `v0.5` — Trait attachments exist (`Attachment`,
+  `examples/all_gpio`). Check whether a typed marker is still wanted.
+- 💡 **CLT-14 `no_std` client** (`client = "raw"`) — `ClientModel::Raw` is documented as not working, and its test in
+  `tests/traits` is commented out. Its generated code serializes arguments into a fixed 128-byte scratch and then
+  calls `.to_vec()`, which isn't `no_std`; done means it writes into a caller-provided buffer. The std clients
+  (`std_client`, `trait_client`) serialize with `to_ww_bytes_owned()` and have no size limit. First users: nodes on
+  a CAN bus that call each other (TR-6, TR-28).
+- ✅ **CLT-15 Multi read/write/call** · `v0.5.x` — Servers with `multi_req = true` answer `MultiRead`, `MultiCall`
+  and `MultiWrite` (`Same` or `Different` args) per index (`Either<Error, value>`), and a malformed one with an
+  error, not a panic (`tests/multi_req`). Clients send them as tuples of 2 to 8 items at any depth, or with
+  `read_array`/`call_array`/`write_array` across an array's indices (`List`/`Range`/`Mask32`); the dynamic client
+  has a `DynResource` equivalent. Deferred methods inside a multi request are refused with `OperationNotSupported`.
+  See `docs/api/multi_requests.md`, `tests/properties`, `tests/methods`, `tests/dynamic`.
+- 📋 **CLT-32 Generic definitions from another revision by the evolution rules** · `v0.5.x` — A definition a device
+  leaves out can differ from the host's snapshot when an unpublished crate changed without a bump. The client finds
+  it in the definition cache and compares it by the evolution rules, but only when it is not generic. For an
+  instance of a generic definition (`ww_si::Quantity<U>`, `Timed<T>`), `check_instances` compares identity and
+  signature only, so a docs-only change reads as incompatible. Done means the two generic definitions are compared
+  field by field with the arguments substituted. The `wire_weaver_client` tests `compat::tests::other_revision` use
+  the marker `units::Volt` (STD-38).
+- ✅ **CLT-34 STM32 system bootloader (ROM DFU) as an updater** — `stm32_dfu_host` (`ww_stm32_dfu`) is a pure-Rust
+  DfuSe host on nusb, in a crate of its own to move to its own repository like `picoboot_host`. It erases only the
+  sectors an image (ELF or binary) touches, writes in 32 B flash words padded with `0xFF`, reads back and compares,
+  and leaves DFU by jumping to an address, the start of flash by default. `follow::stm32_dfu_update()` in
+  `wire_weaver_client` (feature `stm32_dfu`; `stm32_dfu_update_with()` needs neither it nor `usb`) waits for the
+  bootloader under the app's serial number, flashes, jumps and waits for the app; `ww dfu stm32 list/info/flash`
+  drives it, with `--wait` and `--follow`. `dfu-core` / `dfu-nusb` don't fit: they own the download loop and have no
+  upload for a read-back verify, no sans-IO boundary for a simulated device and no say over the seconds a 128 KB
+  erase takes. Tested end to end on `SimStm32Dfu` (`tests/follow_reboot`). Chip facts: AN2606 Rev 70 §59 puts the
+  H72x ROM DFU on PA11/PA12 USB FS with HSI48+CRS (no HSE), BL ID 0x93, start 0x1FF09800; ES0491 2.2.5 says USB DFU
+  is dead under RDP level 1. A real H725 (B135 rev B) has the ROM serial `rom_serial` (UID 000F0009 34315102
+  34363338, serial 344533413431) and version byte 0x93 (V9.3) at 0x1FF1E7FE; only V9.1/V9.2 lock PWR_CR3 (AN2606
+  Table 134), and `flash` says "unplug and replug" for them. Its "get commands" answers 0x00 first (the command's
+  code, no version), and 220 KB are erased, written and verified in 7.7 s. "Leave" jumps to the firmware with the
+  ROM's clocks and USB still on, so the firmware must reset first (B135 does). Missing: option bytes / OTP alt
+  settings are listed but not written.
+- 📋 **CLT-16 Verify the hash of a cached API bundle** · `v0.5.x` — In `wire_weaver_client/src/local_registry.rs`.
+- 📋 **CLT-17 Reliable requests over unreliable media** · `v0.5.x` — A second, non-increasing seq number guards
+  against a lost reply for a request that was executed, where executing twice is not OK. It matters for UDP.
+- 🔍 **CLT-18 Backpressure** — Commands go through a bounded channel (`ClientConfig::cmd_queue_size`), so user code
+  should block or yield when the queue is full; tests for it are missing. A request sent while every request id is
+  in flight waits for one. Flow control towards the device for sinks is API-28 credit-sinks.
+- 📋 **CLT-19 Connection priority in the client config** — A `TODO` in `config.rs`.
+- 📋 **CLT-20 Bound check of generated byte sink writes** · `v0.5.x` — A generated client sends a
+  `sink!(x: MaxLen<RefVec<'i, u8>, N>)` write as raw bytes without a length check, and the device rejects a longer
+  one (`ArgsDesFailed`). Done means the generated client checks before sending, as the dynamic client and Python
+  already do.
+- 🚧 **CLT-21 Follow a device across a reboot into other firmware** — For DFU (`ww_dfu`
+  `BootControl::reboot(Updater)`), the client reconnects to the same device by serial number, whatever answers
+  there, with a timeout. Done for USB with the RP2350 / RP2040 boot ROM as the updater: `wire_weaver_client::follow`,
+  `follow::rp2_update()` and `ww dfu rp`, tested end to end on a simulated device (`SimRp2350`,
+  `tests/follow_reboot`, `docs/transport/follow_reboot.md`). The PICOBOOT host is its own repository,
+  [picoboot_host](https://github.com/vhrdtech/picoboot_host), taken by git (tag `v0.1.0`) as `ww_picoboot` until it
+  is on crates.io; the crates.io `picoboot` 0.3.0 crate has no sans-IO boundary, no UF2 handling, no flash and
+  verify and no `GET_INFO`. `wire_weaver_client`'s `picoboot` feature (off by default) gates `follow::rp2_update()`,
+  so a host app that only talks WireWeaver over USB doesn't pull in PICOBOOT; `follow::rp2_update_with()` needs
+  neither it nor `usb`. `ww dfu rp flash` takes a UF2, an ELF (by its `PT_LOAD` segments, no `objcopy`/`elf2uf2`
+  needed) or a raw binary. Missing: a run against a Pico 2 / rePort; RTT (another control block: a second ELF or a
+  RAM scan) and UDP / WebSocket (the port may change). Asking for the reboot from the CLI needs CLT-10.
+- 📋 **CLT-22 One `Sink::send` for borrowed and owned items** — Owned types (`FooOwned`) implement only
+  `SerializeShrinkWrapOwned`, so they go through `send_owned`. Done means one `send` for both (a sink item trait, or
+  the derive implementing both), with `send_owned` dropped.
+- 🚧 **CLT-23 Stream positions, gaps and resume on the host** · `v0.5` — Done: `PositionedStream` with
+  `StreamEvent::Item` / `Gap` / `Resumed` / `BackfillDone` / `Disconnected`, live and backfill runs, `split()`,
+  `StreamStats`, `AckMode::OnReceive` / `Explicit` and cursors, opened by `Commander::prepare_stream_open` /
+  `prepare_stream_resume`. Every stream's queue is bounded (`ClientConfig::stream_queue_bytes`); plain streams
+  report `RawStreamEvent::Dropped`. After `disconnect().keep_streams()` streams wait until
+  `Commander::resume_streams()`. Generated clients (`tests/streams_reliable`, API-31), `DynPositionedStream` and the
+  Python `PositionedStream` open streams through it with the stream function's arguments and result. Tested end to
+  end against a hand-written device: S4 host stuck, S6 host restart, resume after a reconnect
+  (`wire_weaver_client/src/event_loop/stream_e2e_tests.rs`). See `docs/api/stream_reliability.md`,
+  `docs/python.md`. Missing: counted and reliable streams on trait paths (events carry the absolute path), the
+  reconnect itself (EX-10), lossy-medium scenarios (TEST-19).
+- ✅ **CLT-47 `ww` plugins** · `v0.5.x` — `ww NAME ARGS..` runs `ww-NAME ARGS..` from PATH, as `cargo` does,
+  passing the device selection as `WW_*` variables and returning the plugin's exit code; completion asks plugins
+  for their words too. `ww dfu flash ARGS..` runs `ww-chunky flash ARGS..` (chunky_mcu_updater's `ww_chunky`), so
+  `wire_weaver_cli` doesn't depend on chunky_mcu_updater and
+  `cargo install --git https://github.com/vhrdtech/wire_weaver wire_weaver_cli --locked` works on any PC.
+  `wire_weaver_cli::plugin` gives a plugin the connection options, config file and completion of `ww`.
+  `just check-clean-clone` of vhrdtech/ww_tools builds `ww` from a fresh clone.
 - 🚧 **CLT-33 `ww dfu flash`: updates of a chunky device** — `ww dfu flash <ELF|sealed image|bin>`, `status`,
-  `confirm`, `revert` (`chunky_ww_cli/src/commands.rs` in chunky_mcu_updater; `ww dfu status | confirm | revert` also run in `wire_weaver_cli/src/cmd/dfu.rs`) on the host library `chunky_ww_host` of chunky_mcu_updater
-  (NET-2), now `ww chunky flash` of chunky_mcu_updater's `chunky_ww_cli`, linked into `ww` (TOOL-39), or the
-  `ww-chunky` plugin (CLT-47), that `ww dfu flash` runs: seals an ELF or a
-  binary for the device (product and seal scheme from `NodeInfo`, which carries `product_id` and `seal` for it,
-  STD-12), plans a delta, sends the steps pipelined up to `StageLimits::in_flight` (`PreparedCall::send` →
-  `PendingCall`: requests leave in send order, replies awaited later), a progress bar, reboots into the trial,
-  follows the device by serial number and waits for its confirm or revert. `reboot --into updater` on an A/B app
-  that takes updates itself says it goes to the boot ROM (`ww dfu stm32`, CLT-34). Tested end to end in
+  `confirm` and `revert` run on chunky_mcu_updater's host library `chunky_ww_host` (NET-2). They are
+  `ww chunky flash` of its `chunky_ww_cli` (`chunky_ww_cli/src/commands.rs`), linked into `ww` (TOOL-39) or run as
+  the `ww-chunky` plugin (CLT-47); `ww dfu status | confirm | revert` also run in `wire_weaver_cli/src/cmd/dfu.rs`.
+  `flash` seals the image for the device (product and seal scheme from `NodeInfo`, STD-12), plans a delta and sends
+  the steps pipelined up to `StageLimits::in_flight` (`PreparedCall::send` → `PendingCall`). It then reboots into
+  the trial, follows the device by serial number and waits for its confirm or revert. `reboot --into updater` on an
+  A/B app that takes updates itself says it goes to the boot ROM (`ww dfu stm32`, CLT-34). Tested end to end in
   chunky_mcu_updater (`chunky_ww_host/tests/e2e.rs`: simulated USB HS, delta, full image, lost reply, re-plan,
-  revert). Open: on hardware (B135, HW-5 there), the version from the ELF, a CLI-level test.
-- ✅ **CLT-41 client-metadata** · `v0.5.x` — who connects: `ww_link::ClientMeta` (program, app version, label, kind
-  `Cli|Gui|Notebook|Service|Hub|Test`, pid, user, host, purpose, random instance id) in an appended
-  `#[default = None]` field of `LinkSetup` (wire-compatible, conformance cases `link_setup.*`).
-  `ClientConfig::client_meta(ClientMeta)` overrides; defaults are found by the library (executable name, pid, login
-  and host name, kind `Cli` when the parent process is a shell; no new C dependencies: `/proc`, `libc` on macOS,
-  `windows-sys` Toolhelp on Windows), `no_client_meta()` sends nothing, a device that can't receive it gets a
-  shortened form or none. `DeviceLink::peer_meta()` on the device; `wire_weaver_py` sets `Notebook`. Docs:
-  `docs/transport/hub.md`. Tested on Linux; the macOS and Windows parent-process detection compiles by inspection
-  only (no such target here). Used by the hub (SRV-13) and the holder lock files (CLT-38).
-- 🧪 **CLT-50 Request priority** · `v0.5.x` — every request carries a 3-bit priority (`ww_client_server::Request`'s
-  `priority: U3` and a reserved bit beside it, `wire_weaver::Priority`: 0..=7 as CAN and Cyphal carry, `NORMAL` = 2
-  by default, `URGENT` = 4; wire changes EVO-14 and EVO-76).
-  Default traffic follows one plain rule on both ends: a frame goes out when it is full or when the device's
-  accumulation window is over, never later (CLT-53), also for a request or reply alone. An urgent request (4 and up)
-  is flushed at once by the host, and its reply, immediate or deferred (SRV-42), by the device. API:
-  `.priority(p)` / `.urgent()` on `PreparedCall`, `PreparedRead`, `PreparedWrite` and `PreparedStreamOpen`,
-  `Commander::set_default_priority`, `ClientConfig::default_priority`; a multi request (CLT-15) goes at the highest
-  priority of its items. Through the hub (SRV-29) the priority stays as the client sent it and the hub's link to the
-  device flushes an urgent request at once too (`tests/hub` `urgent_call_through_the_hub_goes_at_once`). Replaces
-  the lone request/reply fast paths (CLT-37, TR-12's reply flush), which made latency depend on what else happened
-  to be queued. Docs: `docs/transport/ww_framer.md#latency-and-priority`; tests
-  `wire_weaver_client` `flush_e2e_tests`, `core::tests::urgent_request_flushes_at_once`, `ww_device`
-  `async_server::replies_flushed_by_priority`. On hardware: re-measure the rePort B200A round trips (scratch fixes:
-  immediate call 2.69 → 0.54 ms p50, deferred `i2c_read` 5.3 → 2.3 ms).
-- 🧪 **CLT-53 An accumulation window never costs more than itself** · `v0.5.x` — the host waited for the window with
-  `tokio::time::sleep_until`, which rounds up to whole milliseconds: a 1 ms window (rePort B200A,
-  `UsbTimings::fs_higher_speed`) cost ~2.2 ms per request. The tx task now waits on a fine timer
-  (`event_loop/fine_timer.rs`: one thread per process for deadlines under 2 ms away, tokio's timer for the rest),
-  within tens of µs of the deadline. On hardware: part of CLT-50's re-measure.
-- ✅ **CLT-38 Who holds a device** · `v0.5.x` — `wire_weaver_client::holders` (`key_for`, `holder_of`, `list`),
-  always on, not gated by a feature: before claiming a USB interface or RTT probe, `claim()` takes an exclusive
-  `std::fs::File::try_lock` on `<runtime dir>/ww/holders/<key>.lock` (`$XDG_RUNTIME_DIR/ww` on Linux, `$TMPDIR/ww`
-  on macOS, `%LOCALAPPDATA%\ww\run` on Windows, created 0700 and refused if not owned by us) and writes `key = value`
-  lines (pid, program, exe, `mode = direct` for now, since, ww version; unknown keys ignored by the reader, so later
-  fields — CLT-41's client metadata — add without a format change). A crash releases the OS lock immediately, even
-  with stale content left on disk: `holder_of`/`list` only ever trust a lock file while its lock is actually held.
-  Device keys `usb:<vid>:<pid>:<serial>[:<iface>]`, `rtt:<probe serial>:<chip>`. A busy error from another
-  WireWeaver holder names it (`usb/connect.rs`'s `with_claim_hint`, `rtt/event_loop.rs`'s `with_claim_hint`): "held
-  by pw, pid 4711, direct, since 14:02:03 UTC"; without a lock file (a non-ww program: probe-rs CLI, minicom,
-  dfu-util), Linux scans `/proc/*/fd` for the device node and names the process, elsewhere it just says "another
-  program". Tested with a real second holder (a child process, killed to simulate a crash) and a released claim's
-  stale content never reported as held.
-- ✅ **CLT-36 A call on a link that went down fails at once** — after the device resets or the link goes (its event
-  loop exits), a call fails with `Error::Disconnected` until `Commander::reconnect` connects again, instead of waiting
-  in the command channel the residual keeps: a keeper task holds the channel between event loops and answers every
-  command that comes in (`prepared_connection.rs`'s `keep`). Tested in `tests/methods`
-  (`call_while_disconnected_fails_at_once`).
-- ✅ **CLT-80 A connect races a device's addresses** · `v0.5` — each connect opens all of the config's
-  `websocket_urls` (TCP and the WebSocket handshake) or registered `in_process_paths` at once, each within the link
-  setup timeout; the first to open goes on to link setup and the others still opening are dropped, an earlier address
-  winning a tie. When link setup fails on the winner, the rest race again within the same connect (`connect()`,
-  `reconnect()`, every attempt of `connect_keep_trying()`). `ConnectionState::Connected`, `ConnectionEvent::Connected`
-  and `DeviceInfo::location` name the winner; an error of a race names every address. A generic
-  `event_loop::transport::Race` over a transport and its `Candidates` handle; `ValidatedConfig::alternatives()`, one
-  config per address tried in turn, is gone. See `docs/transport/keep_trying.md`; tested in `tests/keep_trying`
-  (`the_first_address_to_open_wins`, `a_winner_that_fails_link_setup_leaves_the_others_to_race`,
-  `addresses_that_all_fail_fail_together`).
-- 🚧 **CLT-79 Where a connect's time goes** · `v0.5` — a connect opens a debug `tracing` span per step
-  (`wire_weaver_client::connect_spans`: validate, select, link, open, learn, introspect), and `just connect-bench`
-  (`wire_weaver_client_benchmarks`) times them for in-process devices or a blinky board on USB, async, blocking or
-  dynamic, one client or many at once, with an empty cache and a warm one. It found a dropped `Commander` blocking
-  its tokio worker for 50 ms (fixed, `commander_drop_on_a_worker_lets_the_loop_answer`). See
+  revert). Open: a run on hardware (B135, HW-5 there), the version from the ELF, a CLI-level test.
+- ✅ **CLT-41 Client metadata** · `v0.5.x` — The device learns who connects: `ww_link::ClientMeta` (program, app
+  version, label, kind `Cli|Gui|Notebook|Service|Hub|Test`, pid, user, host, purpose, random instance id) rides in a
+  wire-compatible `#[default = None]` field of `LinkSetup` (conformance cases `link_setup.*`). The library finds the
+  defaults without new C dependencies; `ClientConfig::client_meta` overrides them, `no_client_meta()` sends nothing,
+  and a device that can't receive it gets a shortened form or none. The device reads it with
+  `DeviceLink::peer_meta()`; `wire_weaver_py` sets `Notebook`, and the hub (SRV-13) and the holder lock files
+  (CLT-38) use it. Docs: `docs/transport/hub.md`. Tested on Linux; the macOS and Windows parent-process detection
+  compiles by inspection only.
+- 🧪 **CLT-50 Request priority** · `v0.5.x` — Every request carries a 3-bit priority (`wire_weaver::Priority` 0..=7
+  as CAN and Cyphal carry, `NORMAL` = 2 by default, `URGENT` = 4; wire changes EVO-14 and EVO-76). By default a frame
+  goes out when it is full or when the device's accumulation window is over (CLT-53), on both ends; an urgent
+  request (4 and up) and its reply, immediate or deferred (SRV-42), are flushed at once. This replaces the lone
+  request/reply fast paths (CLT-37, TR-12's reply flush), whose latency depended on what else was queued. Set it with
+  `.priority(p)` / `.urgent()` on prepared calls, reads, writes and stream opens, or `ClientConfig::default_priority`;
+  a multi request (CLT-15) takes its items' highest. Through the hub (SRV-29) the priority stays as sent, and the
+  hub flushes an urgent request at once too. Docs: `docs/transport/ww_framer.md#latency-and-priority`; tests
+  `wire_weaver_client` `flush_e2e_tests`, `ww_device` `async_server::replies_flushed_by_priority`, `tests/hub`
+  `urgent_call_through_the_hub_goes_at_once`. On hardware: re-measure the rePort B200A round trips; scratch fixes
+  took an immediate call from 2.69 to 0.54 ms p50 and a deferred `i2c_read` from 5.3 to 2.3 ms.
+- 🧪 **CLT-53 Accumulation window that costs no more than itself** · `v0.5.x` — The tx task waits for the window on
+  a fine timer (`event_loop/fine_timer.rs`), within tens of µs of the deadline. `tokio::time::sleep_until` rounds up
+  to whole milliseconds, so a 1 ms window (rePort B200A, `UsbTimings::fs_higher_speed`) costs about 2.2 ms per
+  request with it. On hardware: part of CLT-50's re-measure.
+- ✅ **CLT-38 Record of who holds a device** · `v0.5.x` — Before claiming a USB interface or RTT probe, the client
+  takes an exclusive OS lock on `<runtime dir>/ww/holders/<key>.lock` and writes who holds it
+  (`wire_weaver_client::holders`, always on). A crash releases the lock at once, and a file whose lock isn't held is
+  never trusted. A busy error names the holder ("held by pw, pid 4711, direct, since 14:02:03 UTC"); a non-ww
+  holder (probe-rs CLI, minicom, dfu-util) is named from `/proc/*/fd` on Linux and as "another program" elsewhere.
+  The reader ignores unknown keys, so fields such as CLT-41's client metadata add without a format change. Tested
+  with a real second holder, killed to simulate a crash.
+- ✅ **CLT-36 Immediate failure of a call on a link that went down** — After the device resets or the link goes, a
+  call fails with `Error::Disconnected` until `Commander::reconnect` connects again, instead of waiting in the
+  command channel. A keeper task holds the channel between event loops and answers every command
+  (`prepared_connection.rs`'s `keep`). Tested in `tests/methods` (`call_while_disconnected_fails_at_once`).
+- ✅ **CLT-80 Connect that races a device's addresses** · `v0.5` — Each connect opens all of the config's
+  `websocket_urls` or `in_process_paths` at once, each within the link setup timeout. The first to open (the earlier
+  address on a tie) goes on to link setup; when that fails, the rest race again within the same connect. This holds
+  for `connect()`, `reconnect()` and every keep-trying attempt. `DeviceInfo::location` and the connection state name
+  the winner, and an error names every address. See `docs/transport/keep_trying.md`; tested in `tests/keep_trying`.
+- 🚧 **CLT-79 Timing of a connect's steps** · `v0.5` — A connect opens a debug `tracing` span per step
+  (`wire_weaver_client::connect_spans`). `just connect-bench` (`wire_weaver_client_benchmarks`) times the steps for
+  in-process devices or a blinky board on USB: async, blocking or dynamic, one client or many, with an empty or a
+  warm cache. A dropped `Commander` no longer blocks its tokio worker for 50 ms
+  (`commander_drop_on_a_worker_lets_the_loop_answer`). See
   [Transport protocols](docs/transport/overview.md#where-a-connects-time-goes). Missing: the full-speed USB run
   (Nucleo G0B1RE).
-- 🚧 **CLT-82 Servers found on the LAN** · `v0.5` — `ww_dns_sd::Discovery` (feature `mdns`) browses for
-  `_wireweaver._tcp` (`Browser`, in-process `mdns-sd`) and keeps the found servers (`FoundServer`: name, id, API,
-  wire, path, port, addresses) as they come, move and go, at most `SERVERS_MAX`; `on_change()` tells the app.
-  `wire_weaver_client` re-exports it under feature `dns_sd`; `ClientConfig::websocket_urls_from(UrlSource)` asks for
-  the URLs at every connect and reconnect attempt, and `discovery::urls(&Discovery, Select, fallback)` is such a
-  source, so a keep-trying client follows a server to its new address. The feature needs no `usb`, so it builds
-  for Android without USB code. See `docs/transport/websocket.md#finding-servers-on-the-lan`;
-  tested in `tests/dns_sd` (browser on loopback) and `tests/keep_trying` (`discovery`: found, moved, reconnected,
-  gone). Missing: `ww discover` and a discovered name where `ww` commands take a URL.
-- ✅ **CLT-81 Reconnect onto another API revision** · `v0.5` — a reconnect (keep-trying, hub-supervised,
-  `Commander::reconnect`, `reconnect_as`) to a device with another API hash on the same wire line learns the device
-  again as a first connect does (introspection data, global paths, the resource check, `HelloWireMismatch`) instead of
-  refusing it. The device facts live in one cell every clone of the `Commander` reads, so handles made before see the
-  new device; `const` values and keyed-array keys are forgotten. Kept streams, sinks and observers resume only where
-  the client's API still matches and the device's resource at the same path is compatible with the one it had; the
-  rest end with a warning. Another wire line keeps CLT-63's handling. See `docs/transport/keep_trying.md`; tested in
-  `tests/reconnect_revision`. The clock steering (CLT-46) keeps what the first connect decided.
-- ✅ **CLT-84 Mount views** · `v0.5` — a client reaches an API mounted at a slot (SRV-76) through a
-  `MountView` (`MountSlot::view`, `view_for(&ClientLine)`): a `Commander` with the slot's `api` in front of every
-  path and its own device facts, learned through the slot (introspection data, hash, global trait paths, the resource
-  check). It follows the slot's `presence`: learns the API when a backend comes `Up`, again on another hash (CLT-81
-  per mount), resumes its streams, sinks and observers on the first `Up` after a link gap; `status()` tells the
-  program, apart from the link's state. Generated root clients get `on_mount(&view)`;
-  `DynResource::walk_mounted` walks the dynamic client into mounts (`hub.mute`, `ext.cast.mute`), and `ww observe`
-  and `ww stream` with it. A global trait path the view can't resolve is refused, never sent to the front's own tree.
-  See [Clients of a slot](docs/advanced/mount_clients.md); tested in `tests/mounts`. Not covered: a facade of several wire lines
-  on a view, `ww call` (vhrdtech/ww_tools).
+- 🚧 **CLT-82 Discovery of servers on the LAN** · `v0.5` — `ww_dns_sd::Discovery` (feature `mdns`; `dns_sd` in
+  `wire_weaver_client`) keeps the `_wireweaver._tcp` servers on the LAN (`FoundServer`, at most `SERVERS_MAX`) as
+  they come, move and go, and `on_change()` tells the app. `ClientConfig::websocket_urls_from(UrlSource)` asks for
+  the URLs at every connect attempt, and `discovery::urls(&Discovery, Select, fallback)` is such a source, so a
+  keep-trying client follows a server to its new address. It needs no `usb`, so it builds for Android. See
+  `docs/transport/websocket.md#finding-servers-on-the-lan`; tested in `tests/dns_sd` and `tests/keep_trying`
+  (`discovery`). Missing: `ww discover`, and a discovered name where `ww` commands take a URL.
+- ✅ **CLT-81 Reconnect onto another API revision** · `v0.5` — A reconnect of any kind to a device with another API
+  hash on the same wire line learns the device again as a first connect does, instead of refusing it. Every clone
+  of the `Commander` sees the new device; `const` values and keyed-array keys are forgotten. Kept streams, sinks and
+  observers resume only where the client's API still matches and the device's resource at the same path is
+  compatible; the rest end with a warning. Another wire line is CLT-63's; the clock steering (CLT-46) keeps what the
+  first connect decided. See `docs/transport/keep_trying.md`; tested in `tests/reconnect_revision`.
+- ✅ **CLT-84 Mount views** · `v0.5` — A client reaches an API mounted at a slot (SRV-76) through a `MountView`
+  (`MountSlot::view`), a `Commander` with the slot's path in front and its own device facts. It learns the API when
+  a backend comes `Up` and again on another hash (CLT-81 per mount), resumes its streams, sinks and observers after a
+  link gap, and reports `status()` apart from the link's state. Generated root clients get `on_mount(&view)`, and
+  `DynResource::walk_mounted` takes the dynamic client, `ww observe` and `ww stream` into mounts (`hub.mute`). A
+  global trait path the view can't resolve is refused, never sent to the front's own tree. See
+  [Clients of a slot](docs/advanced/mount_clients.md); tested in `tests/mounts`. Not covered: a facade of several
+  wire lines on a view, `ww call` (vhrdtech/ww_tools).
 - ✅ **CLT-85 `ww` and Python over WebSocket** · `v0.5` — `ww --websocket ws://HOST:PORT/PATH` (`WW_WEBSOCKET`,
   `websocket` in `ww.toml`) and Python's `connect(websocket_url=..)` reach a device at one WebSocket address, such as
-  a device simulated on the PC (`examples/thermometer`). The USB filters don't apply; `--api` is checked once
+  a device simulated on the PC (`examples/thermometer`). The USB filters don't apply, and `--api` is checked once
   connected, as over RTT. See `docs/advanced/choosing_a_device.md`, `docs/python.md#connecting`.
 - 🚧 **CLT-75 Keep-trying connections** · `v0.5` — `PreparedConnection::connect_keep_trying()` returns the client at
-  once and connects in the background, again whenever the link goes: each attempt races the config's addresses
-  (`ClientConfig::websocket_urls`, `in_process_paths`; `connect()` and `reconnect()` too, CLT-80), backoff and give-up
-  time from `ClientConfig::keep_trying` (`KeepTrying`, `Backoff`); calls fail with `Disconnected` while there is no
-  link, streams, observed levels and sinks resume after each reconnect (`resume_streams`);
-  `ConnectionEvent::Connecting` / `Connected` and `Commander::connection_state()` (`ConnectionState`) tell the app;
-  `Commander::retry_now()` and `TotalsSender::retry_now()` (`RetryNow`) hurry the next attempt, restart one under
-  way (cancel-safe: the event loop is stopped with `Command::StopAttempt` and the channel taken back) or ping a
-  running link.
-  The first connect learns the device's API and every clone of the handle sees it. A WebSocket address that doesn't
-  answer within the link setup timeout fails instead of holding the attempt for the OS's TCP connect timeout. The
-  keeper's times run on tokio's clock. See `docs/transport/keep_trying.md`; tested in `tests/keep_trying` on the simulated WebSocket
-  (TR-22, `tests_common::start_device_async_ws`) on the paused clock. Missing: tests over simulated UDP (TR-21) and
-  USB, a check with a real WebSocket over a LAN (a phone that loses Wi-Fi), and observers opened before the first
-  connect (they fail with `Disconnected` until then).
-- 🚧 **CLT-39 Hub routing in `connect`** · `v0.5.x` — direct by default, the hub when it pays off: a device the hub
-  holds is reached through it, and repeated short connections (N opens within T seconds, shell-launched calls weighted)
-  move a device into the hub, so a loop of `ww` calls doesn't re-open it every time. `HubMode` `Auto`, `Prefer`,
-  `Required`, `Direct` (`WW_HUB`); hub found or started (start lock, readiness, newest hub executable: `WW_HUB_EXE`,
-  the app itself, `ww`); user code doesn't change. Built (feature `hub` of `wire_weaver_client`, on in `ww`): the
-  mode (`ClientConfig::hub`, `WW_HUB`), the open counter in `<runtime>/ww/opens/<key>` (3 in 60 s,
-  `ClientConfig::hub_opens`, `WW_HUB_OPENS`; kind `Cli` counts 1, others 1/4), the registry asked whether the hub
-  holds the device, the tunnel opened before the event loop starts (so a refusal falls back to direct in `Auto` and
-  `Prefer`), `hub::ensure_running` (start lock, stale socket removal, the newest of `WW_HUB_EXE` / the app itself via
-  `ww_hub::main_if_hub()` / `ww` next to the exe / on `PATH` by `--hub-version`, started detached, readiness by
-  polling the socket with the preamble for 2 s), lock files with the holder's client metadata, busy errors that say
-  how to get a hub, `ww hub take` (`hub::take`). See `docs/transport/hub.md#reaching-devices-through-the-hub-clt-39`.
-  Tested on Linux (`tests/hub_routing`: two programs starting a hub at once get one, stale socket, no executable;
-  unit tests for the modes). Missing: the open counter counts USB only (RTT and `ipc_exclusive` local sockets go through the hub when it holds them,
-  their holder hands them over (CLT-43) or in `Prefer` / `Required`; the rest connect directly); a routed USB connection through the
-  SRV-29 tunnels is only tested on hardware (the routing picks USB devices only, which tests
-  can't fake); a check on macOS and Windows (compiles for both).
-- 🧪 **CLT-40 Reconnect after a hub restart** · `v0.5.x` — the client reconnects by itself, re-opens its streams and
-  observe subscriptions and tells the app (`Reconnected`); requests in flight fail, never replayed. Built
-  (`docs/transport/hub.md#reconnect-after-a-hub-restart-clt-40`): a connection through the hub that loses its link
-  (hub exited, crashed, killed, handed over, device lent) is reconnected by the keeper of its command channel
-  (CLT-36) with backoff, through a hub again (one started if none runs), and resumes counted and reliable streams,
-  observed levels and sinks (`resume_streams`); calls fail with `Disconnected` meanwhile; `ConnectionEvent` /
-  `GapReason` from `Commander::connection_events()`; `ClientConfig::hub_reconnect(give_up)` (60 s, lent time not
-  counted, no hub started while lent). Tested on Linux in `tests/hub_reconnect` (`restart.rs`; `kill.rs`: `SIGKILL`
-  twice under load, back in ~90 ms, stream resumed, nothing sent twice); check on macOS and Windows open. Plain
-  streams end with the link, as on an unplug.
-- 🧪 **CLT-46 Clock steering in every direct connection** · `v0.5.x` — a program that holds a device directly steers
-  its clock onto the PC's UTC without code of its own, as the hub does for the devices it holds (SRV-31): on by
-  default, `ClientConfig::clock_sync(false)` or `WW_CLOCK_SYNC=off` to turn it off, `clock_sync_options` for the pace;
-  `Phase::ThroughHub` (no steering) while the connection goes through a hub, again after a reconnect that reaches it
-  directly. The code of `ww_clock_sync` moved into `wire_weaver_client::clock_sync` (feature `clock_sync`, default;
-  `ww_clock_sync` re-exports it), `Clock` with `host_sync` found by introspection (`serves_host_sync`, `now()` tried
-  without introspection data), rate cache by the device's serial and the connection's `ClientMeta` as steerer, as in
-  SRV-31. The task holds a weak `Commander` for one round of calls at a time, so the connection closes with the
-  program's last `Commander`. `Commander::clock_sync()` (`ClockSteering`: phase, status, `set_paused`); `ww dfu`
-  pauses it while it holds the device directly, `ww sync` and the hub turn it off (they steer with their own sync).
-  `docs/std_library/ww_timebase.md#steering-in-every-direct-connection`; tests `tests/io_timebase`
-  (`a_direct_connection_steers_by_itself`, `own_steering_never_keeps_the_connection_open`), `tests/hub`
-  (`ThroughHub`). Hardware check open: a board (rePort, Portwright on one of our dev PCs) steered by a direct `ww` command or
-  app, `ww sync` with a hub showing it followed, no second steerer with the hub.
-- 🧪 **CLT-43 Polite handover to the hub** · `v0.5.x` — a direct holder that allows it (by default command-line tools,
-  notebooks and tests, not GUIs or services) hands its device to the hub when another program wants it, and goes on
-  through the hub after a short gap; one that doesn't is named in the other's error. Built
-  (`docs/transport/hub.md#polite-handover-from-a-direct-holder-clt-43`): `ClientConfig::allow_handover` (default by
-  client kind, only where the holder can reconnect through the hub); a direct holder listens on
-  `<runtime>/ww/holders/<key>.sock` (user-only, peer checked, named in its lock file as `handover = <path>`) for the
-  frozen `WWHO` request (`ww_local_socket::HandoverRequest` / `HandoverAnswer`, TLV trailer with the client metadata);
-  its event loop lets go of the device (`HandedToHub`, streams kept), the claim is shared by both link halves so
-  `Released` comes only once the medium is closed, and it reconnects through the hub on CLT-40's path
-  (`GapReason::HandedToHub`, `Reconnected`). `connect()` (USB, RTT, `ClientConfig::ipc_exclusive` local sockets) and
-  `ww hub take` ask a direct holder before opening when a hub runs or can start; a refusal fails with the holder's
-  name and kind. Release and reopen on every OS. Tested on Linux between two processes on a simulated device
-  (`tests/hub_reconnect` `polite_handover.rs`: a `Cli` holder hands over with a counted stream resumed, gap 4.6 ms
-  median; a `Gui` holder refuses and is named). Real USB (rePort, one of our dev PCs, `WW_LIVE_HANDOVER=off`): link gap 9.7 ms
-  median, the calls in flight and in the gap failing (104-2068 per run of 20 calls in flight). Open: an RTT probe's
-  gap; a check on macOS and Windows (compiles by inspection only).
-- 🧪 **CLT-44 Live link handover on Linux** · `v0.5.x` — the hub adopts a direct holder's live link (link, requests
+  once and connects in the background, again whenever the link goes, racing the config's addresses (CLT-80) with
+  backoff and a give-up time (`ClientConfig::keep_trying`). Calls fail with `Disconnected` while there is no link;
+  streams, observed levels and sinks resume after each reconnect. `ConnectionEvent` and
+  `Commander::connection_state()` tell the app, and `retry_now()` hurries, restarts (cancel-safe) or pings an
+  attempt. A WebSocket address that doesn't answer within the link setup timeout fails instead of holding the
+  attempt for the OS's TCP connect timeout. See `docs/transport/keep_trying.md`; tested in `tests/keep_trying` on the
+  simulated WebSocket (TR-22) on tokio's paused clock. Missing: tests over simulated UDP (TR-21) and USB; a check
+  with a real WebSocket over a LAN (a phone that loses Wi-Fi); observers opened before the first connect, which fail
+  with `Disconnected` until then.
+- 🚧 **CLT-39 Hub routing in `connect`** · `v0.5.x` — Direct by default, the hub when it pays off. A device the hub
+  holds is reached through it, and repeated short connections (N opens within T seconds, shell-launched calls
+  weighted) move a device into the hub, so a loop of `ww` calls doesn't reopen it every time. User code doesn't
+  change. Built in feature `hub` of `wire_weaver_client` (on in `ww`): the modes `Auto`, `Prefer`, `Required` and
+  `Direct` (`ClientConfig::hub`, `WW_HUB`); the open counter (3 in 60 s, `WW_HUB_OPENS`; kind `Cli` counts 1,
+  others 1/4); a fallback to direct in `Auto` and `Prefer` when the hub refuses; `hub::ensure_running`, which starts
+  the newest hub executable (`WW_HUB_EXE`, the app itself via `ww_hub::main_if_hub()`, `ww`) detached under a start
+  lock and waits up to 2 s for it; busy errors that say how to get a hub, and `ww hub take`. See
+  `docs/transport/hub.md#reaching-devices-through-the-hub-clt-39`; tested on Linux (`tests/hub_routing`: two
+  programs starting a hub at once get one, stale socket, no executable). Missing: the open counter counts USB only;
+  RTT and `ipc_exclusive` local sockets go through the hub only when it holds them, when their holder hands them
+  over (CLT-43), or in `Prefer` / `Required`. A routed USB connection through the SRV-29 tunnels is tested only on
+  hardware, because tests can't fake the USB devices the routing picks. A check on macOS and Windows is open (it
+  compiles for both).
+- 🧪 **CLT-40 Reconnect after a hub restart** · `v0.5.x` — A connection through the hub that loses its link (hub
+  exited, crashed, killed, handed over, device lent) reconnects by itself through a hub again, starting one if none
+  runs, and tells the app (`Reconnected`, `GapReason`). It resumes counted and reliable streams, observed levels and
+  sinks; requests in flight fail and are never replayed, and plain streams end with the link, as on an unplug.
+  `ClientConfig::hub_reconnect(give_up)` sets the give-up time: 60 s, lent time not counted, no hub started while
+  lent. See `docs/transport/hub.md#reconnect-after-a-hub-restart-clt-40`. Tested on Linux in `tests/hub_reconnect`
+  (`kill.rs`: `SIGKILL` twice under load, back in about 90 ms, nothing sent twice). Open: a check on macOS and
+  Windows.
+- 🧪 **CLT-46 Clock steering in every direct connection** · `v0.5.x` — A program that holds a device directly steers
+  its clock onto the PC's UTC without code of its own, as the hub does for the devices it holds (SRV-31). It is on by
+  default (`ClientConfig::clock_sync(false)` or `WW_CLOCK_SYNC=off` turns it off) and pauses as
+  `Phase::ThroughHub` while the connection goes through a hub. The code is `wire_weaver_client::clock_sync`
+  (feature `clock_sync`, default; `ww_clock_sync` re-exports it). It holds only a weak `Commander`, so the
+  connection closes with the program's last one. `Commander::clock_sync()` controls it; `ww dfu` pauses it, and
+  `ww sync` and the hub turn it off, because they steer with their own sync. See
+  `docs/std_library/ww_timebase.md#steering-in-every-direct-connection`; tests `tests/io_timebase`, `tests/hub`
+  (`ThroughHub`). Open on hardware: a board (rePort, Portwright) steered by a direct `ww` command or app, `ww sync`
+  with a hub showing it followed, and no second steerer with the hub.
+- 🧪 **CLT-43 Polite handover to the hub** · `v0.5.x` — A direct holder that allows it hands its device to the hub
+  when another program wants it, and goes on through the hub after a short gap; one that doesn't is named in the
+  other's error. `ClientConfig::allow_handover` defaults by client kind: command-line tools, notebooks and tests
+  allow it, GUIs and services don't. The holder listens on a user-only socket named in its lock file for the
+  frozen `WWHO` request (`ww_local_socket::HandoverRequest`), lets go of the device keeping its streams, and
+  reconnects through the hub on CLT-40's path (`GapReason::HandedToHub`). `connect()` and `ww hub take` ask a direct
+  holder before opening when a hub runs or can start. Release and reopen work on every OS. See
+  `docs/transport/hub.md#polite-handover-from-a-direct-holder-clt-43`. Tested on Linux between two processes on a
+  simulated device (`tests/hub_reconnect` `polite_handover.rs`): gap 4.6 ms median with a counted stream resumed;
+  a `Gui` holder refuses and is named. On real USB (rePort, `WW_LIVE_HANDOVER=off`) the link gap is 9.7 ms median,
+  and 104-2068 calls fail per run of 20 calls in flight. Open: an RTT probe's gap; a check on macOS and Windows (it
+  compiles by inspection only).
+- 🧪 **CLT-44 Live link handover on Linux** · `v0.5.x` — The hub adopts a direct holder's live link (link, requests
   in flight, streams and subscriptions), so the device never sees a reconnect and the holder goes on through the hub
-  without a gap; elsewhere CLT-43's release and reopen. Built (`docs/transport/hub.md#live-link-handover-clt-44`): the
-  holder pauses (OUT drained, IN cancelled and reaped into the framer), sends its residual
-  (`wire_weaver_client::adopt::HandoverOwned`: the link residual, the same on every medium, and a medium residual only
-  the taking medium decodes) to `ww_hub_api::Adopt::prepare`, releases the interface keeping the device open (no
-  bus traffic at alternate setting 0, toggles kept), `commit` has the hub open the device itself and go on with the
-  link (`PreparedConnection::adopt`), the holder's tunnel attaches by adoption id (`TAG_ADOPT`) and its event loop
-  puts the tunnel in its one transport slot (a relink from any medium to any other) keeping seqs and waiters. No fd passing: nusb 0.2 can't give one out, and a shared open
-  file's claim goes with the holder's `Interface`. Needs the same `wire_weaver_client` minor in the hub. Rollback when
-  the hub dies before it holds the device, cleanup after `HubConfig::adopt_attach` when the holder dies. Real USB on
-  Linux (nusb) and the simulated USB device (`usb_sim`). Tested between processes on `usb_sim`
-  (`tests/hub_reconnect` `live_handover.rs`: handed over in 8.5 ms median with 21 requests in flight, nothing lost or
-  doubled, the device's link up once; hub or holder killed in the commit, interface grabbed in the gap, a prepared
-  adoption whose connection went, answers waiting in the device). On a real board (rePort, one of our dev PCs, `live_bench`):
-  20/20 handovers in 16.7 ms median with 20-21 requests in flight, no failed call, no connection event, no link setup
-  or control transfer from the hub (its trace); CLT-43 on the same board: 104-2068 failed calls per run.
-  `WW_LIVE_HANDOVER=off` falls back to CLT-43. Open: a usbmon trace of one handover showing nothing at all on the bus
-  (root on one of our dev PCs: `sudo modprobe usbmon`, `sudo cat /sys/kernel/debug/usb/usbmon/1u > /tmp/usbmon-1u.txt` while
-  `live_bench` hands over the rePort on bus 1; no `Ci`/`Co` control transfers in the window).
-- ✅ **CLT-45 Lock file names one per device key** — `holders` used to map every character outside
-  `[A-Za-z0-9._-]` to `_`, so two keys could share a lock file (`...:a:b` and `...:a_b`) and a USB device with a
-  crafted serial could make another one look held. Now lower-case letters, digits and `-` stay and every other byte
-  is `_xx`, one file per key also on a case-insensitive filesystem; long names are the key's SHA-256 (the handover
-  socket's too, was FNV), and the key inside the file is checked on read.
-- ✅ **CLT-48 Fallible methods in multi calls** · `v0.5.x` — a method returning `Result<T, E>` (any with
-  `#[errors]`, e.g. `ww_i2c::I2c::i2c_read`/`i2c_write`) goes into a `MultiCall` tuple (CLT-15) and into
-  `call_array`, mixed with methods without `Result`; each position answers what its single `call()` would,
-  `Result<T, CallError<E>>` (`Device` checked against the `#[errors]` list, `Unimplemented`, `Client` for the
-  index's own framework error), methods without `Result` still `Result<T, ErrorOwned>`. No device change: servers
-  already put the method's `Result` into the index's slot. Generated client calls with arguments take `&self` now
-  (was `&mut self`), so two of them fit into one tuple. Found on the rePort B200A bench run (report-i2c-master,
-  27 Oct 2026): a write + read burst to a USB-C PD controller in one USB round trip. Host-tested (`tests/methods`:
-  2- and 3-tuples, `call_array` async and blocking, Ok, device `Err`, `Unimplemented` and `BadIndex` mixed),
-  `docs/api/multi_requests.md#methods-returning-result`.
-- ✅ **CLT-49 Same method twice in a multi call** · `v0.5.x` — a `MultiCall`/`MultiRead`/`MultiWrite` tuple
-  naming the same resource more than once (two `ww_i2c::I2c::i2c_write` in one burst) failed on the client with
-  "resources are identical", though the server already handles `MultiIndex::List([id, id])`. The client now sends
-  the repeated id, answers come back in tuple order. `call_array` and friends still refuse an accessor that builds
-  the same path for every index. Host-tested (`tests/methods` `multi_call_same_method_twice`: 3-tuple at the root,
-  2-tuple in an array item, `Same` and `Different` args, Ok and device `Err` mixed, infallible too),
+  without a gap; elsewhere CLT-43's release and reopen applies. The holder pauses, sends its link and medium
+  residual (`wire_weaver_client::adopt::HandoverOwned`) to `ww_hub_api::Adopt::prepare` and releases the interface
+  while keeping the device open, with no bus traffic. On `commit` the hub opens the device and goes on with the link
+  (`PreparedConnection::adopt`), and the holder's event loop relinks onto its tunnel, keeping seqs and waiters.
+  There is no fd passing: nusb 0.2 can't give one out. The hub needs the same `wire_weaver_client` minor; a rollback
+  or cleanup runs when either side dies midway, and `WW_LIVE_HANDOVER=off` falls back to CLT-43. See
+  `docs/transport/hub.md#live-link-handover-clt-44`. Tested between processes on `usb_sim` (`tests/hub_reconnect`
+  `live_handover.rs`): 8.5 ms median with 21 requests in flight, nothing lost or doubled, the device's link up once,
+  plus kills and grabs at each step. On a real board (rePort, `live_bench`): 20/20 handovers in 16.7 ms median with
+  20-21 requests in flight, no failed call and no link setup or control transfer from the hub; CLT-43 on the same
+  board fails 104-2068 calls per run. Open: a usbmon trace of one handover showing no `Ci`/`Co` control transfers in
+  the window. It needs root: `sudo modprobe usbmon`, then
+  `sudo cat /sys/kernel/debug/usb/usbmon/1u > /tmp/usbmon-1u.txt` while `live_bench` hands over the rePort on bus 1.
+- ✅ **CLT-45 One lock file per device key** — Lower-case letters, digits and `-` stay in a lock file's name, and
+  every other byte becomes `_xx`, so each key has its own file, also on a case-insensitive filesystem. A plain map
+  of other characters to `_` would let two keys share a file (`...:a:b` and `...:a_b`) and let a USB device with a
+  crafted serial make another one look held. Long names, the handover socket's too, are the key's SHA-256, and the
+  key inside the file is checked on read.
+- ✅ **CLT-48 Fallible methods in multi calls** · `v0.5.x` — A method returning `Result<T, E>` (such as
+  `ww_i2c::I2c::i2c_read`/`i2c_write`) fits into a `MultiCall` tuple (CLT-15) and `call_array`, mixed with
+  infallible ones; each position answers what its single `call()` would. Servers need no change. Generated client
+  calls with arguments take `&self`, so two fit into one tuple, and a write and read burst to a USB-C PD controller
+  takes one USB round trip. Host-tested in `tests/methods`; see `docs/api/multi_requests.md#methods-returning-result`.
+- ✅ **CLT-49 Same method twice in a multi call** · `v0.5.x` — A `MultiCall`/`MultiRead`/`MultiWrite` tuple may name
+  the same resource more than once, such as two `ww_i2c::I2c::i2c_write` in one burst; answers come back in tuple
+  order. `call_array` and friends still refuse an accessor that builds the same path for every index. Host-tested
+  (`tests/methods` `multi_call_same_method_twice`); see
   `docs/api/multi_requests.md#several-resources-at-the-same-level`.
-- ✅ **CLT-54 `exact_units::Fixed` in dynamic clients, `ww` and Python** · `v0.5` — a `Fixed<U, P, T, B>` (STD-55)
-  read from introspection data alone (`quantity::fixed_of`: unit, scale as a `DynPrefix` with the binary and a
-  crate's own scales, `Storage { base, bounds }`), shown as the typed `Fixed` shows itself (`1730000000000000 µs`
-  exactly from a `u64`, `4 KiB`), `ww introspect` with `[ms, 1..=5000]` after the type; written exactly into the
-  stored scale and type from `q!(5 ms)` or another quantity of the dimension (not whole, overflow or out of bounds:
-  an error naming the type), a plain number as the stored one; `Index` / `IndexFrom1` / `Seq` (STD-58) shown
-  `#3 (Sample)`, `seq 41 (Frame)` and checked (bounds, an `IndexFrom1`'s 0) in the dynamic codec. Python
-  `ww.Quantity` for a `Fixed` (`value`, `prefix`, `storage`, `fixed`, `bounds`, `to_si()`), writes take a `Quantity`
-  or the stored number; `ww.requantize` and C `sw_requantize.c` bit for bit with `exact_units`. `tests/quantities`
-  (property, method argument and return, stream item, counts through `in_process`), `tests/customary` (the MCO
-  `Fixed` field), `wire_weaver_py/tests/test_offline.py`, conformance `stdlib.si.*` green in every consumer (C's
-  model-built cases wait on API-26). A GUI's slider limits come from `Storage::bounds`; the widget is TOOL-6's.
+- ✅ **CLT-54 `exact_units::Fixed` in dynamic clients, `ww` and Python** · `v0.5` — A `Fixed<U, P, T, B>` (STD-55)
+  is read from introspection data alone and shown as the typed `Fixed` shows itself (`4 KiB`, or
+  `1730000000000000 µs` exactly from a `u64`); `ww introspect` adds `[ms, 1..=5000]` after the type. A write from a
+  quantity of the dimension (`q!(5 ms)`) goes exactly into the stored scale and type or fails naming the type, and a
+  plain number is taken as the stored one. `Index` / `IndexFrom1` / `Seq` (STD-58) show as `#3 (Sample)` and
+  `seq 41 (Frame)` and are checked. Python's `ww.Quantity` does the same, and `ww.requantize` and C
+  `sw_requantize.c` match `exact_units` bit for bit. A GUI's slider limits come from `Storage::bounds`; the widget
+  is TOOL-6's. Tests: `tests/quantities`, `tests/customary`, `wire_weaver_py/tests/test_offline.py`, conformance
+  `stdlib.si.*` green in every consumer (C's model-built cases wait on API-26).
   [In clients](docs/std_library/exact_units.md#in-ww-python-and-dynamic-clients).
-- ✅ **CLT-65 Points and counts in the dynamic client** · `v0.5` — `DynQuantity::from_value` now also reads a
-- ✅ **CLT-70 Typed times of batched items** · `v0.5` — `BatchItem<T, Tf = Second>`, `Batch`, `StreamEvent`, `Stream` and `PositionedStream` carry the item time's type; a timed batched stream's handle is `PositionedStream<T, <Tm as TimePoint>::Full>`, its items' `t` a `DeviceMicros<u64>` by default, unwrapped by `ww_si::TimeUnwrapper` per handle. `ItemTime` names what a time can be; `Unpack<T, Tf>` is a boxed trait object. Untimed and observe streams and the dynamic client keep `Second` (the dynamic client unwraps the point's storage and gives a `Second` `U64` in its step). Tests in `tests/streams_batched`, `tests/generics`, `tests/quantities`, `tests/series`. [Docs](docs/api/batching.md#host-side).
-  `Point<O, Fixed<U, P, T, B>>` (`ww_self::units::Wrapper::Point`, `quantity::point_of` resolving `O`'s definition
-  through `origin_of`, INT-13; refused when the coord's unit doesn't match the origin's): `prefix`/`value`/`unit`/
-  `storage` stay the `Fixed`'s own raw reading, a new `origin` field carries `O`'s offset, step and symbol, read by
-  `Display`, `to_f64`, `to_si_f64` and `symbol()` so a board's register that reads 0 at 25 °C shows and converts as
-  `25.5 °C`, not `2500 cK` from its origin — exactly (the offset and step as a ratio first, not cancelled in plain
-  `f64`, which lost precision for almost every raw value; `{:.N}` honored, a tie to even as the typed `Point`
-  rounds; an unresolvable origin falls back to the `Fixed`'s own honest reading, never a number under the wrong
-  symbol); Python's `ww.Quantity` gets an `origin` getter (`"Celsius"`, `"BoardTemp"`, `"Angle"`) the same way.
-  `to_value` accepts a `Point` back when its origin matches exactly (the offset cancels); a different origin needs
-  the affine between them and is refused with a clear message (CLT-69). `quantity::DynCount::to_value` mirrors
-  `DynQuantity::to_value`'s `Fixed` branch (kind, what it counts, its number converted exactly into the target's
-  own storage, bounds checked): a count already in hand (`DynCount { kind: Seq, value, of }`) writes back without
-  a Rust caller building the device's struct type by hand; Python already took the plain number through
-  `stored_number`, unaffected. `tests/quantities` (`points_shown_as_typed` with a same-origin write-back and a
-  wrong-origin refusal, `DynCount::to_value` storage conversion in `indices_and_sequence_numbers`),
-  `ww_quantity/src/lib.rs` (`points_shown_exactly_over_i16`, the whole `i16` range of °C and °F,
-  `points_honor_precision`), `wire_weaver_py/tests/test_offline.py` (`test_points`, read, write-back and the wrong
-  origin), conformance `stdlib.si.point.*` (Python's `plain()` no longer collapses a point's `coord` layer away).
-  Found by the EVO-28 bench's dynamic test; the precision loss, the write regression, `DynCount`'s unchecked
-  storage and the missing unit check found in review.
-- 📋 **CLT-52 Host sends waiting requests by priority** — today priority (CLT-50) only decides when a frame is
-  flushed; requests waiting for a free seq or for the transport go out in the order they were made. Sort that queue
-  by priority (the event loop's, before the framer), so an urgent request overtakes a long queue of default ones.
+- ✅ **CLT-65 Points and counts in the dynamic client** · `v0.5` — The dynamic client and Python read a
+  `Point<O, Fixed<U, P, T, B>>` with its origin resolved through `origin_of` (INT-13), so a register that reads 0 at
+  25 °C shows and converts as `25.5 °C`, not `2500 cK`. The conversion is exact: offset and step combine as a ratio,
+  because plain `f64` loses precision for almost every raw value. A point whose unit doesn't match its origin is
+  refused, and an unresolvable origin falls back to the raw `Fixed` reading, never a number under the wrong symbol.
+  `to_value` writes a point back into the same origin; another origin is refused (CLT-69). `DynCount::to_value`
+  writes a count back into the target's own storage, bounds checked. Tests: `tests/quantities`
+  (`points_shown_as_typed`, `indices_and_sequence_numbers`), `ww_quantity/src/lib.rs`
+  (`points_shown_exactly_over_i16`, `points_honor_precision`), `wire_weaver_py/tests/test_offline.py`
+  (`test_points`), conformance `stdlib.si.point.*`.
+- ✅ **CLT-70 Typed times of batched items** · `v0.5` — Batched stream items carry their time's type
+  (`BatchItem<T, Tf = Second>`, `PositionedStream<T, <Tm as TimePoint>::Full>`): a timed item's `t` is a
+  `DeviceMicros<u64>` by default, unwrapped by `ww_si::TimeUnwrapper` per handle. Untimed and observe streams and the
+  dynamic client keep `Second`; the dynamic client gives a `Second` `U64` in the point's step. Tests in
+  `tests/streams_batched`, `tests/generics`, `tests/quantities`, `tests/series`.
+  [Docs](docs/api/batching.md#host-side).
+- 📋 **CLT-52 Host send queue ordered by priority** — Priority (CLT-50) only decides when a frame is flushed.
+  Requests waiting for a free seq or for the transport go out in the order they were made. Done means the event loop
+  sorts that queue by priority before the framer, so an urgent request overtakes a long queue of default ones.
   `TODO(CLT-52)` in `event_loop/core/tx.rs`.
-- 💡 **CLT-67 An `AnyQuantity`'s unit as its wire form in Python** — `ww.Quantity` keeps the resolved unit (symbol, `dim`, `to_si()`), not the `SIExpr` it came in (a `Def` or a `Ref`, STD-107), and writes the API's units by reference (CLT-66); a `unit_expr` view and a way to write a unit in full would let the conformance corpus check Python's `AnyQuantity` bytes (`stdlib.si.any_quantity.*`, its gap mark).
-- ✅ **CLT-61 Hello wire matches the bundle's** · `v0.5` — `Commander::resolve_api_match` refuses a device whose
-  hello claim (`DeviceInfo::user_api_wire`) differs from its own introspection bundle's wire (`ApiBundle::wire`)
-  once both are known, naming both wires (new `Error::HelloWireMismatch`), before deciding `ApiMatch` — including
-  on the `Identical` shortcut that skips downloading the device's bundle. The root's wire version was already part
-  of what `api_hash` covers (`ApiBundle::wire` is a hashed field), so two builds differing only in their declared
-  wire hash differently (`compat::tests::api_hash_differs_by_wire_version_only`); no hash change was needed.
-  Introspection caching and both local registries (`wire_weaver_core` and `wire_weaver_client` `local_registry.rs`)
-  already key their cached files by the bundle's hash, so a revision-only wire bump gets its own cache entry
-  without any change. Test
-  `wire_weaver_client` `compat::tests::resolve_api_match_refuses_a_hello_wire_that_differs_from_the_bundles`.
-- ✅ **CLT-62 Fallible `WwClient::try_from_cmd`** · `v0.5` — `try_from_cmd(cmd) -> Result<Self, Error>` is now
-  `WwClient`'s required method, `from_cmd` a provided one that unwraps it with a panic, sound to call only where
-  `try_from_cmd` can't answer `Err` (a client of one wire line). Every `impl WwClient` writes `try_from_cmd`
-  instead of `from_cmd` now (every generated-pattern client's body is `Ok(Self { cmd })`); a facade of several wire
-  lines (EVO-28) returns the new `Error::NoClientForLine` for a line it has no client of (tests/thermo's `Thermo`),
-  rather than `unreachable!` — link setup still refuses any other line first, so this only catches a bug in the
-  facade's own set of clients. `PreparedConnection::connect` and `connect_blocking` call `try_from_cmd`, so that bug
-  now surfaces as a connect error, not a panic. Tests `wire_weaver_client` `ww_client_tests::*` (both defaults,
-  direct).
-- ✅ **CLT-64 A facade for several wire lines without boilerplate** · `v0.5` — `wire_weaver_client::facade!` takes
-  a driver's operations once, with their docs (`async fn read_once(&self) -> Sample;`), and its lines as the variants
-  of an enum (`V3(v3::Client), ..`). It emits that enum as the facade, a method per operation that `match`es over the
-  lines, a module of traits, one per line (`line::V3`), which each line implements for its client as associated
-  functions (`async fn read_once(c: &Client) -> Result<Sample>`, so `c.read_once()` is always the generated method),
-  `cmd()`, `wire()`, `config()`, `default_config` with every line's `speaks` and a `try_from_cmd` that picks by line.
-  All enum dispatch, nothing boxed: a `stream` or `sink` operation (`-> stream Samples<Sample>;`) gets an enum of its
-  own over the lines' receivers (`type Samples = StreamOf<..>` in each line, with a plain conversion `fn`; also
-  `SplitStreamOf`, `ObserverOf`, `SinkOf`, all static behind `Receives` and `Sends`). Every line must write every
-  operation (a compile error otherwise) except the lines an operation's `#[unsupported(V1, needs = "..")]` names,
-  which answer `facade::Unsupported { what, device, needs }`; emulations are written by hand. Misuse (`&mut self`,
-  generics, a plain `fn`, a bad `#[unsupported]`) is a `compile_error!` naming the operation; attributes come in any
-  order. Async only: `facade_line!` (a line module's `Client` and `ww_codegen!`) refuses `use_async = false`.
-  `tests/thermo` runs on it, nothing boxed, the same tests green; trybuild tests `wire_weaver_client`
-  `tests/facade_ui.rs` (`just test-facade-ui`); docs `evolution/multi_line_host.md#the-facade`.
-- ✅ **CLT-63 Reconnect into another wire line** · `v0.5` — a facade of several lines (EVO-28) used to keep the
-  client chosen at the first connect even after a DFU brought the device back on another line; `Commander::reconnect`
-  now refuses that with the new `Error::ReconnectedOnAnotherLine`, naming both wire lines, and the new
-  `Commander::reconnect_as<T: WwClient>` picks `T`'s client of the new line instead (same-line reconnects still
-  resume streams as before). `facade!`'s enum gets `reconnect(&self) -> Result<Self, Error>` built on it, so
-  `Thermo::reconnect()` is the one call a facade's driver needs; a line change ends kept streams, sinks and
-  observers instead of resuming them (their resource paths assumed the old line) — use what `reconnect_as` returns,
-  not the value it was called on. The hub-supervised reconnect (CLT-40) gives up with the same dual-named message;
-  it has no `T` to pick a client with, so it never attempts the line-again path itself. Test `tests/thermo`
+- 💡 **CLT-67 Wire form of an `AnyQuantity`'s unit in Python** — `ww.Quantity` keeps the resolved unit (symbol,
+  `dim`, `to_si()`), not the `SIExpr` it came in (a `Def` or a `Ref`, STD-107), and writes the API's units by
+  reference (CLT-66). A `unit_expr` view and a way to write a unit in full would let the conformance corpus check
+  Python's `AnyQuantity` bytes; `stdlib.si.any_quantity.*` carries a gap mark until then.
+- ✅ **CLT-61 Hello wire checked against the bundle's** · `v0.5` — `Commander::resolve_api_match` refuses a device
+  whose hello wire (`DeviceInfo::user_api_wire`) differs from its own introspection bundle's (`ApiBundle::wire`),
+  with `Error::HelloWireMismatch` naming both, also on the `Identical` shortcut that skips the bundle download.
+  `api_hash` covers the wire version, and caches key by the hash, so a revision-only wire bump gets its own cache
+  entry. Tests `wire_weaver_client`
+  `compat::tests::resolve_api_match_refuses_a_hello_wire_that_differs_from_the_bundles`
+  and `api_hash_differs_by_wire_version_only`.
+- ✅ **CLT-62 Fallible `WwClient::try_from_cmd`** · `v0.5` — `try_from_cmd(cmd) -> Result<Self, Error>` is
+  `WwClient`'s required method; the provided `from_cmd` unwraps it and is sound only for a client of one wire line.
+  A facade of several wire lines (EVO-28) returns `Error::NoClientForLine` for a line it has no client of, which
+  only a bug in the facade's own set of clients can reach, because link setup refuses other lines first.
+  `PreparedConnection::connect` and `connect_blocking` call `try_from_cmd`, so such a bug is a connect error, not a
+  panic. Tests `wire_weaver_client` `ww_client_tests::*`.
+- ✅ **CLT-64 Facade for several wire lines without boilerplate** · `v0.5` — `wire_weaver_client::facade!` takes a
+  driver's operations once, with their docs, and its lines as the variants of an enum (`V3(v3::Client), ..`). It
+  emits the facade enum with a method per operation, one trait per line for that line's implementation, the
+  connection helpers (`try_from_cmd` picks by line) and enums over the lines' streams, sinks and observers; all
+  dispatch is static, nothing boxed. Every line must implement every operation, except the lines an operation's
+  `#[unsupported(V1, needs = "..")]` names, which answer `facade::Unsupported`; emulations are written by hand.
+  Misuse is a `compile_error!` naming the operation. It is async only: `facade_line!` refuses `use_async = false`.
+  See `tests/thermo`, trybuild tests `wire_weaver_client` `tests/facade_ui.rs` (`just test-facade-ui`), docs
+  `evolution/multi_line_host.md#the-facade`.
+- ✅ **CLT-63 Reconnect into another wire line** · `v0.5` — When a DFU brings a device back on another line,
+  `Commander::reconnect` refuses with `Error::ReconnectedOnAnotherLine`, naming both lines, and
+  `Commander::reconnect_as<T: WwClient>` picks `T`'s client of the new line. A facade's driver calls
+  `Thermo::reconnect()`, which `facade!` builds on it. A line change ends kept streams, sinks and observers, because
+  their paths assumed the old line: use what `reconnect_as` returns. The hub-supervised reconnect (CLT-40) gives up
+  with the same message, having no `T` to pick a client with. Test `tests/thermo`
   `lines::reconnect_after_a_dfu_to_another_line`.
-- 💡 **CLT-69 Writing a `Point` into a different origin through `DynQuantity::to_value`** — CLT-65's `to_value`
-  writes a `Point<O, Fixed<U, P, T, B>>` back when the `DynQuantity`'s own origin is the same `O` (the offset
-  cancels, a plain scale conversion); writing one of a *different* origin (°F into a °C field) needs the full
-  affine between them (both origins' offset and step, a reference check, point.rs's `Affine`) and is refused. A
-  `DynQuantity` without an origin, written into a `Point`, would mean the physical value from the reference's zero
-  (`to_si_f64`'s inverse). Not needed yet: the EVO-28 bench only reads points and writes back what it read.
+- 💡 **CLT-69 Write of a `Point` into a different origin through `DynQuantity::to_value`** — CLT-65's `to_value`
+  writes a `Point<O, Fixed<U, P, T, B>>` back only when the `DynQuantity`'s own origin is the same `O`, so the offset
+  cancels. A point of a different origin (°F into a °C field) needs the full affine between them (both origins'
+  offset and step, a reference check, point.rs's `Affine`) and is refused. A `DynQuantity` without an origin,
+  written into a `Point`, would mean the physical value from the reference's zero (`to_si_f64`'s inverse). Not
+  needed yet: the EVO-28 bench only reads points and writes back what it read.
 
 ## Transports and protocols (`TR`)
 

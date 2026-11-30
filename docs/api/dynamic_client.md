@@ -60,3 +60,5 @@ The same [[resources]] do more than read:
 - `walk_on` finds elements of [keyed arrays](keyed_arrays.md) by their [[key]] in a path.
 
 `ww` is a program of this kind, and so is the Python module. They add the text syntax for paths and values, and the output you see in the transcripts of this book.
+
+[JSON and TOML for any API](json.md), the next page, describes the codec that turns the model's values into JSON and TOML and back.

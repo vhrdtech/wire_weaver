@@ -184,3 +184,5 @@ therefore can't skip the fields of a codec it doesn't know. The rest of that fir
 doesn't need it, because the answer to the `raw` open carries the result again.
 
 Batched and [[reliable streams]] don't compress yet, and neither do [[sinks]] from the host to the device.
+
+[Streams that lose nothing](lossless.md), the next page, covers the counted and reliable streams, which account for every item.

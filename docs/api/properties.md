@@ -177,6 +177,11 @@ per property. `.subscribe()` returns an `Observer` with a cache of the latest va
 reconnect. [Observing properties: the host side](../advanced/observe_levels.md) has the full API. It also shows the
 same from the [[dynamic client]], the `ww` tool and Python, with no generated code at all.
 
+## Const items
+
+A value that never changes while the firmware runs is a [[constant]], not a property. [Constants](constants.md), the page
+before this one, shows how to declare one and how a host reads it.
+
 ## Where to go next
 
 [Traits in depth](traits.md), the next page, groups [[properties]], [[methods]] and [[streams]] into traits inside traits.

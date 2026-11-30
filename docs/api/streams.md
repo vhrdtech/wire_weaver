@@ -253,3 +253,5 @@ An `ro` or `rw` property sends its changes as [[stream]] data on its own path:
 - [Stream protocol](../nomicon/stream_open.md): the bytes on the wire, acknowledgements, the `ww_stream` crate.
 - [Batching](../advanced/batched_streams.md): a plain, counted or reliable stream of a `series` type can opt into sending samples in
   `Series` [[batches]] instead of one item per [[event]].
+
+[Observing a whole level](../advanced/observe_levels.md), the next page, [[observes]] the fifty values of a motor controller, which change at three rates.

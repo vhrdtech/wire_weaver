@@ -4,15 +4,15 @@ level: basic
 
 # Your types on the wire
 
-A program that sends a value over a radio link, a serial line or USB turns it into bytes, and the program at the
-other end turns the bytes back into a value. The rules for those bytes are a [[wire format]]. WireWeaver's wire
-format is [[ShrinkWrap]]: it packs values down to single bits, it works on a microcontroller without an allocator,
-and old and new versions of a type read each other's bytes. This chapter puts one struct on the wire with ShrinkWrap
+A program that sends a value over a radio link, a serial line or USB turns it into bytes. The program at the other
+end turns the bytes back into a value. The rules for those bytes are a [[wire format]], and WireWeaver's wire format
+is [[ShrinkWrap]]. It packs values down to single bits and works on a microcontroller without an allocator. Old and
+new versions of a type read each other's bytes. This chapter puts one struct on the wire with ShrinkWrap
 alone, without an API or any other part of WireWeaver.
 
 The chapters of "Your data on the wire" use the sensor packet example. A weather station has a sensor node on its
-roof: a microcontroller that measures the temperature and the humidity, and sends each reading over a radio link to a
-gateway, a PC indoors. The node runs on a battery, and every byte it sends costs airtime and charge.
+roof, a microcontroller that measures the temperature and the humidity. The node sends each reading over a radio
+link to a gateway, a PC indoors. The node runs on a battery, and every byte it sends costs airtime and charge.
 
 <figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/sensor_link.svg"
@@ -53,7 +53,7 @@ The attribute takes a list of directives. `derive(Debug, PartialEq)` adds the us
 `owned(feature = "std")` adds a second type for programs with an allocator. The next chapter,
 [Borrowed and owned](borrowed_and_owned.md), explains both.
 
-Every field is a type [[ShrinkWrap]] knows. `station` is a string borrowed from the bytes it was read from, which is what
+Every field is a type [[ShrinkWrap]] knows. `station` is a string [[borrowed]] from the bytes it was read from, which is what
 the lifetime `'i` is for. `humidity` is an `Option`, because the humidity sensor sometimes doesn't answer.
 `battery_low` is a `bool`. The temperature and the humidity are numbers that carry their unit in their type:
 
@@ -124,7 +124,7 @@ buffer is gone.
 
 ## Bytes that are not a reading
 
-A radio link loses bytes and flips bits. [[ShrinkWrap]] reads bytes from anywhere without trusting them: a buffer that
+A radio link loses bytes and flips bits. [[ShrinkWrap]] reads bytes from anywhere without trusting them. A buffer that
 can't hold a value of the type is an error, never a panic or a read past the end. The example damages its [[frame]] in
 two ways and reads each:
 

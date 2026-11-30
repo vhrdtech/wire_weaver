@@ -16,8 +16,8 @@ works in firmware without a heap. The price is the lifetime: the value lives onl
 `Reading<'i>` of the [previous chapter](types_on_the_wire.md) is borrowed, and its `station: &'i str` points into the
 [[frame]].
 
-An [[owned]] type copies its data out of the buffer into memory of its own: a `String` instead of a `&str`, a `Vec`
-instead of a list in the buffer. It needs an allocator, and in exchange it lives as long as you like. The frame's
+An [[owned]] type copies its data out of the buffer into memory of its own. It holds a `String` instead of a `&str`,
+and a `Vec` instead of a list in the buffer. It needs an allocator, and in exchange it lives as long as you like. The frame's
 buffer can take the next message while the value stays.
 
 <figure class="vz-figure" markdown="0">
@@ -32,7 +32,7 @@ an owned one.
 ## Getting the owned twin
 
 You don't write the [[owned]] type by hand. The directive `owned` in the attribute makes the derive generate it next to
-the type you wrote, with `Owned` added to its name. Here is the reading again:
+the type you wrote, with `Owned` added to its name. The reading again, now with `owned` in its attribute:
 
 ```rust
 --8<-- "examples/sensor_packet/src/lib.rs:reading"

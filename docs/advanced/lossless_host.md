@@ -39,7 +39,7 @@ cargo run -p capture --example capture_record
 ```
 
 The analyzer records at 8 MHz. Its 24 MHz clock divides to that rate, the nearest below the 10 MHz asked for. The
-blocks are 64 samples apart in position. At 8 MHz, 64 samples take 8 µs of device time. Each sample reads as a
+blocks are 64 samples apart in position, which at 8 MHz is 8 µs of device time. Each sample reads as a
 counter of the samples, so the first byte of each block is its position modulo 256. The `Live` field is the block's run, which
 matters only for a resume ([Resuming a stream](lossless_resume.md)).
 

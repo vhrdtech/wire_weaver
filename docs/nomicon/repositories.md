@@ -5,7 +5,7 @@ level: nomicon
 # The repositories
 
 The layers of [the previous page](layers.md) live in several repositories. Each sibling repository has its own
-tests and API snapshots, and its own book or feature tracker. A page of this book stays in the repository that owns
+tests and API [[snapshots]], and its own book or feature tracker. A page of this book stays in the repository that owns
 its subject; `just book-assemble` copies the pages of the siblings into `docs/`, as [For writers](../reference/for_writers.md)
 describes.
 
@@ -22,10 +22,12 @@ describes.
 
 ## Changing two repositories together
 
-A change that spans this repository and a layer above it, such as a new codegen option and the standard library
-crate that uses it, is made in both at once. Put a `[patch]` to the other checkout into the worktree's
+Some changes span this repository and a layer above it, such as a new codegen option and the [[standard library]]
+crate that uses it. Make such a change in both repositories at once. Put a `[patch]` to the other checkout into the worktree's
 `.cargo/config.toml`, and never commit it. The crate walker that reads dependency sources reads that file too, so
 codegen sees the patched crate.
 
-The base crates and the wire format are taken by git. A break on their side shows up fast: the next
+The base crates and the [[wire format]] are taken by git. A break on their side shows up fast: the next
 `cargo update -p ww_si` moves the commit in `Cargo.lock`, and the tests of this repository run against it.
+
+[The next page](crates.md) lists the crates of this repository, layers 4 and 5.

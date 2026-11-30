@@ -2,7 +2,7 @@
 level: advanced
 ---
 
-# `ww config`, `ww elf`, `ww settings` and `ww udev`
+# `ww config`, `ww elf`, `ww settings`, `ww udev`
 
 These commands need no device. They work on files of the host, or print what the host needs.
 
@@ -16,9 +16,9 @@ ww config show                                         # resolved selection and 
 ww config unset serial                                 # remove settings from ww.toml
 ```
 
-`ww config save` writes into the `--config` file if given, otherwise into the `ww.toml` found in the current directory
-or its closest parent, otherwise it creates `ww.toml` in the current directory. Only flags from the command line are
-saved, never environment variables, so a `WW_*` variable that a shell profile exports does not end up in project files.
+`ww config save` writes into the `--config` file if you give one. Otherwise it writes into the `ww.toml` of the current
+directory or its closest parent, or creates `ww.toml` in the current directory. It saves only flags from the command
+line, never environment variables. A `WW_*` variable that a shell profile exports does not end up in project files.
 
 ```text title="ww config save --help"
 --8<-- "docs/generated/cli/config_save.txt"
@@ -38,8 +38,8 @@ saved, never environment variables, so a `WW_*` variable that a shell profile ex
 
 ## `ww elf` { #ww-elf }
 
-`ww elf` keeps the ELF directory, `~/.cache/ww/elf` or the ones in `WW_ELF_PATH`, where firmware ELF files are found by
-build id for `ww counters`, `ww report` and `cnt`.
+`ww elf` keeps the ELF directory, `~/.cache/ww/elf` or the ones in `WW_ELF_PATH`. There, `ww counters`, `ww report`
+and `cnt` find firmware ELF files by [[build id]].
 
 ```sh
 ww elf add usb_io_fw-0.5.0-elf.tar.zst   # every ELF of a release, stored as <build id>.elf
@@ -47,8 +47,8 @@ ww elf add target/release/usb_io_fw      # one ELF
 ww elf id target/release/usb_io_fw       # its build id, and whether it is in the directory
 ```
 
-A file without a build id is listed as skipped. The [release
-archive](../../std_library/device_contract.md#the-release-archive) says how such an archive is built.
+The command lists a file without a build id as skipped. The [release
+archive](../../std_library/device_contract.md#the-release-archive) says how to build such an archive.
 
 ```text title="ww elf add --help"
 --8<-- "docs/generated/cli/elf_add.txt"
@@ -65,8 +65,8 @@ archive](../../std_library/device_contract.md#the-release-archive) says how such
 ## `ww settings` { #ww-settings }
 
 `ww settings dump` decodes a flash dump of a `ww_settings::Store`. It needs no device, only the raw bytes of the store's
-range of flash, read off the chip, from a `.bin` file or a dump of a debug probe. The word size and page size are not in
-the dump, so you give them on the command line. Shell completion suggests the sizes that `Store` supports, with an
+range of flash, read off the chip. They come from a `.bin` file or a dump of a [[debug probe]]. The word size and page
+size are not in the dump, so you give them on the command line. Shell completion suggests the sizes that `Store` supports, with an
 example chip for each.
 
 ```ww
@@ -88,11 +88,11 @@ current record per key:
   key 1 @ 0x08078b70 (page 1), seq 40, 10 bytes: d8d8d8d8...
 ```
 
-Every item slot is shown, valid or not: `cut` is a write that a power loss interrupted, and `garbage` is neither a valid
-item nor erased. Slots of a page whose header is itself invalid are shown too, although the `Store` of a device never
-looks at them. The section `current record per key` is cross-checked against a real `Store` run over the same bytes, so
-it is exactly what the device would read. A mismatch is a bug in the decoder, not a sign of a bad dump, and is reported
-as an error. `--format json` gives the same information as JSON.
+The command shows every item slot, valid or not: `cut` is a write that a power loss interrupted, and `garbage` is
+neither a valid item nor erased. It also shows the slots of a page whose header is itself invalid, although the `Store`
+of a device never looks at them. The command checks the section `current record per key` against a real `Store` run
+over the same bytes, so it is exactly what the device would read. A mismatch is a bug in the decoder, not a sign of a
+bad dump, and the command reports it as an error. `--format json` gives the same information as JSON.
 
 ```text title="ww settings dump --help"
 --8<-- "docs/generated/cli/settings_dump.txt"
@@ -104,8 +104,8 @@ as an error. `--format json` gives the same information as JSON.
 
 ## `ww udev` { #ww-udev }
 
-`ww udev` is meant to print a udev rule that gives your user access to WireWeaver USB devices, on Linux only. It is not
-implemented yet (TOOL-37): the command stops with an error that says so, whatever its help text promises. Until then,
+`ww udev` is to print a udev rule that gives your user access to WireWeaver USB devices, on Linux only. Nobody has
+written it yet (TOOL-37): the command stops with an error that says so. Until then,
 write the rule by hand, as [USB](../../transport/usb.md) shows.
 
 ```text title="ww udev --help"

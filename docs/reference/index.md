@@ -11,7 +11,7 @@ the parts before, so each page keeps the badge of its own level.
 |---|---|
 | [Derive reference](../serdes/derive_reference.md) | Every directive of `#[derive_shrink_wrap]`. |
 | [CLI reference](../cli_reference.md) | Every command of the `ww` tool. |
-| [Conformance matrix](../serdes/conformance_matrix.md) | Every case of the wire-format corpus, with its bytes, across the implementations. |
+| [Conformance matrix](../serdes/conformance_matrix.md) | Every case of the wire-format corpus and what each implementation does with it. |
 | [Standard library](../std_library/overview.md) | Every crate of the standard library: its traits, types and errors. |
 | [ShrinkWrap crate](../serdes/shrink_wrap.md) | What the wire format's crate gives you, with its pages by level. |
 | [Examples](../examples/examples.md) | What each example of the repository shows, how to run it and which chapters use it. |

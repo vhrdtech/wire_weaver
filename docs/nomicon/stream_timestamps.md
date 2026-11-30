@@ -4,15 +4,15 @@ level: nomicon
 
 # Timestamps of stream events
 
-The head of every event of a counted or reliable stream may carry `t`, the device time of the event's first unit. It is
+The [[head|stream head]] of every [[event]] of a counted or [[reliable stream]] may carry `t`, the device time of the event's first unit. It is
 a `ww_si::Second` in the storage the device's timer gives cheaply: `Second { Micro, U32 }` on most microcontrollers.
 That is 5 bytes, and it wraps every 71.6 minutes. A device uses one clock for every stream, so the items of different
-streams line up.
+[[streams]] line up.
 
 ## How the client unwraps a time
 
-The client unwraps every device time it gives out by one rule, for event heads, the items of batched streams and
-observe updates alike:
+The [[client]] unwraps every device time it gives out by one rule. The rule is the same for [[event]] [[heads|stream head]], the items
+of batched [[streams]] and [[observe]] updates:
 
 - A time in wrapping storage (`U32` microseconds, `U16` milliseconds) comes as a `U64` in the same prefix, counting on
   across wraps.
@@ -23,14 +23,14 @@ observe updates alike:
   disconnect, since the device may have rebooted, and at a new clock epoch in a head's `ext`.
 - `U64` and float times come as they are.
 
-The items of a timed batched stream carry a time point instead,
+The items of a [[Timed]] batched stream carry a time point instead,
 `DeviceMicros<u32>` by default, whose step and storage the type fixes. The typed client unwraps it with
-`ww_si::TimeUnwrapper` into the same point in 64 bits, `DeviceMicros<u64>`. The dynamic client and Python give a
+`ww_si::TimeUnwrapper` into the same point in 64 bits, `DeviceMicros<u64>`. The [[dynamic client]] and Python give a
 `Second` `U64` in the point's step, by the same rule.
 
 ## Three granularities
 
-A stream chooses how often it stamps time:
+A [[stream]] chooses how often it stamps time:
 
 | Granularity | How | Cost | For |
 |---|---|---|---|
@@ -40,8 +40,8 @@ A stream chooses how often it stamps time:
 
 ## Two budgets
 
-An ADC at 500 kS/s, 12 bits packed, one channel, makes 750 KB/s. In blocks of 1024 samples (1.5 KiB), the event header
-and head take 0.7 %, and a `t` in every event 0.3 % more. A timestamp per sample would take 15 % and tell nothing, since
+An ADC at 500 kS/s, 12 bits packed, one channel, makes 750 KB/s. In blocks of 1024 samples (1.5 KiB), the [[event]] header
+and [[head|stream head]] take 0.7 %. A `t` in every event adds 0.3 %. A timestamp per sample would take 15 % and tell nothing, since
 the rate is fixed. Use blocks of about 1 KiB and an anchor every 50 ms.
 
 An I2C monitor at 1 MHz with about 20 000 transactions per second, in chunks of 32, sends 625 events per second. Each
@@ -50,8 +50,8 @@ against about 10 bytes of data per transaction, 200 KB/s.
 
 ## Stored events keep their time
 
-A [stream store](stream_stores.md) keeps events as they are sent, head included. A resent event is therefore
-bit-identical to the first send: its timestamp is the device's time when the data was made, never when it was sent.
+A [stream store](stream_stores.md) keeps [[events]] as they are sent, [[head|stream head]] included. A resent event is therefore
+bit-identical to the first send. Its timestamp is the device's time when the data was made, never when it was sent.
 
 A reboot restarts the device's clock. The first event after one carries the new clock epoch in `HeadExt::clock_epoch`,
 so the host can tell the two timelines apart.

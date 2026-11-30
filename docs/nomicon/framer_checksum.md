@@ -5,11 +5,11 @@ level: nomicon
 # Checksum and tail
 
 After the payload of a `Full` or an `End` piece come the checksum, then the tail. A `Start` or `Continue` carries
-neither. The checksum covers the frame prefix, the head of its `Full` or `End` piece and the whole message, so a
+neither. The checksum covers the [[frame prefix]], the head of its `Full` or `End` piece and the whole message, so a
 flipped bit in a length fails it.
 
-The examples use the hand-rolled framing of the framer chapter, [`examples/link_tour/src/lib.rs:hand_rolled`]: a
-CRC-8 (CRC-8/SMBUS) on split messages only, and the end marker `7e` as the tail after every message.
+The examples use the hand-rolled framing of the [[framer]] chapter, [`examples/link_tour/src/lib.rs:hand_rolled`]. It
+puts a CRC-8 (CRC-8/SMBUS) on split messages only, and the end marker `7e` as the tail after every message.
 
 ## Small messages
 
@@ -32,10 +32,10 @@ and a `Continue` carry no trailer. Only the `End` frame grows, by the checksum a
 
 The CRC-8 `a8` covers the `End` head `c2` and all 20 bytes of the message, not only the bytes in this frame.
 
-## An `End` that would not fit stays a `Continue`
+## An `End` that doesn't fit stays a `Continue`
 
 A 12 byte message over 8 byte frames. After the first frame, 6 bytes are left. They would fit a frame with a 1-byte
-head, but not with the checksum and the tail (1 + 6 + 1 + 1 = 9 bytes, more than 8). The second frame is therefore a
+head alone. With the checksum and the tail, they need 1 + 6 + 1 + 1 = 9 bytes, more than 8. The second frame is therefore a
 `Continue` with 5 bytes, short of the frame's size, which leaves room for the `End`:
 
 ```bits

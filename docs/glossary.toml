@@ -251,6 +251,11 @@ short = "The tool behind `ww api check` and `ww api diff` that compares two snap
 chapter = "../evolution/checker_tool/"
 
 [[term]]
+name = "FIFO of lengths"
+short = "The lengths of a ShrinkWrap message's lists, strings and evolvable values, written as nibble numbers at the back of the buffer in reverse, so the writer needs one pass."
+chapter = "../serdes/wire_format/"
+
+[[term]]
 name = "firmware image"
 forms = ["firmware images"]
 short = "The bytes of one version of a program, as they are stored in flash and run."
@@ -296,7 +301,13 @@ short = "A number per layer below the API (framer, link, shrink_wrap, API model)
 chapter = "../advanced/link_sessions/"
 
 [[term]]
+name = "golden bytes"
+short = "The bytes a conformance case's value has on the wire; once in the corpus they never change without a marked wire change."
+chapter = "../serdes/conformance/"
+
+[[term]]
 name = "global trait path"
+forms = ["global trait paths"]
 short = "A trait's crate, version and name, such as `ww_gpio::Bank`: a host finds a standard trait by it wherever it sits in a device's API."
 chapter = "../nomicon/addressing_global_full/"
 
@@ -320,6 +331,10 @@ name = "hub capture"
 forms = ["hub captures"]
 short = "A recording of a device's link traffic that the hub makes while programs ask it to."
 chapter = "../advanced/hub_captures/"
+name = "image chunk"
+forms = ["image chunks"]
+short = "The fixed-size unit of a firmware image that one step of an update plan reads or writes."
+chapter = "../std_library/ww_dfu/"
 
 [[term]]
 name = "introspection"
@@ -337,6 +352,12 @@ name = "label"
 forms = ["labels"]
 short = "The name a person uses for an item on the bench, such as \"CH1\", given with `#[label(..)]` and shown by tools; no request or reply carries it."
 chapter = "../basic/effects/"
+
+[[term]]
+name = "length slot"
+forms = ["length slots"]
+short = "The place a ShrinkWrap writer reserves in its FIFO of lengths for a value whose size it doesn't know yet, filled in once the value is written."
+chapter = "../serdes/wire_format/"
 
 [[term]]
 name = "link layer"
@@ -595,6 +616,12 @@ short = "A device that logs its own streams to a card or flash chip."
 chapter = "../std_library/ww_recorder/"
 
 [[term]]
+name = "recorder marker"
+forms = ["recorder markers"]
+short = "A single moment in the log of a recorder that you want to find again, such as a button press."
+chapter = "../std_library/ww_recorder/"
+
+[[term]]
 name = "recording"
 forms = ["recordings"]
 short = "A labelled span of the log of a recorder."
@@ -728,6 +755,12 @@ name = "sub-trait"
 forms = ["sub-traits"]
 short = "An API trait put inside another with `ww_impl!`, once or as an array, to group the items of one part of a device."
 chapter = "../basic/channels/"
+
+[[term]]
+name = "tag run"
+forms = ["tag runs"]
+short = "The column of a `Series` that holds an enum's variant per item, written as the first value and then only the changes."
+chapter = "../serdes/wire_format_encodings/"
 
 [[term]]
 name = "Timed"

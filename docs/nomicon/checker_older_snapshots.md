@@ -4,19 +4,19 @@ level: nomicon
 
 # Older snapshots and pins
 
-A snapshot lives as long as the version it describes. The checker reads one that an older wire_weaver saved, and a frozen fixture can follow the live library without being saved again.
+A [[snapshot]] lives as long as the version it describes. The checker reads one that an older wire_weaver saved, and a frozen fixture can follow the live library without being saved again.
 
 ## A snapshot saved by an older wire_weaver (EVO-70)
 
-A newer wire_weaver may record more about an API than the one that saved a snapshot. A field of the API model that a snapshot file has nowhere was not recorded by its writer. The checker compares both sides without it, and says so (`not compared: ItemEnum::future_version, ...`, see [the current version's snapshot](../evolution/checking_every_commit.md#the-current-versions-snapshot)).
+A newer wire_weaver may record more about an API than the one that saved a [[snapshot]]. A field of the API model that a snapshot file has nowhere was not recorded by its writer. The checker compares both sides without it, and says so (`not compared: ItemEnum::future_version, ...`, see [the current version's snapshot](../evolution/checking_every_commit.md#the-current-versions-snapshot)).
 
 Signatures are the harder case. A snapshot saved before a field of the model that signatures include (`ApiBundle::wire`, EVO-24) holds signatures made over other bytes. So the checker doesn't require the two sides' signatures to be equal.
 
-It still compares a definition whose signature changed when it knows both definitions: a signature that names a known definition (the snapshot of its crate version, the source's, a superseded one) was made over the same bytes. A dependency changed in place is then a compatible change or a break named at the field, as in a snapshot of today's format. Only a signature that names nothing known is let through unchecked.
+It still compares a definition whose signature changed when it knows both definitions. A signature that names a known definition was made over the same bytes. Such a definition is in the snapshot of its crate version, in the source or among the superseded ones. A dependency changed in place is then a compatible change or a break named at the field, as in a snapshot of today's format. Only a signature that names nothing known is let through unchecked.
 
 ## Frozen fixtures and `ww api refresh-pins`
 
-A frozen snapshot can stand for a released API and still follow the live standard library on purpose. The `nucleo_g0b1re_api` fixture in the ww_stdlib repository does. Its pins stay in line with the source without the fixture being saved again, since saving would rewrite it in today's format:
+A frozen [[snapshot]] can stand for a released API and still follow the live [[standard library]] on purpose. The `nucleo_g0b1re_api` fixture in the ww_stdlib repository does. Its pins stay in line with the source without the fixture being saved again, since saving would rewrite it in today's format:
 
 ```console
 $ ww api refresh-pins tests/nucleo_g0b1re_fixture

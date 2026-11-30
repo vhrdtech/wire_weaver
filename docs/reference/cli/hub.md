@@ -5,7 +5,7 @@ level: advanced
 # `ww hub` { #ww-hub }
 
 `ww hub` looks at and steers the per-user [ww hub](../../advanced/hub_reaching.md#the-ww-hub-command): the process that
-holds devices and serves every program. It also answers the question "who has my device?" for any device, with a hub or
+holds devices and serves every program. It also answers the question "who has my device?" for any device, with a [[hub]] or
 without one.
 
 ```ww
@@ -28,10 +28,10 @@ usb:c0de:cafe:344533413431      B135 USB-FDCAN  held by pw (pid 4690, direct)  0
 
 While a hub runs, `ww list` asks it instead of USB. It shows the same columns plus `STATE` (`free`, `open (hub)`,
 `held by <program> (pid ..)`), so a device that somebody holds shows up too. `--direct` enumerates USB anyway, as do the
-device selection flags and `--all`.
+[[device selection]] flags and `--all`.
 
-`who` shows every device and who holds it: the hub, a `ww` program that uses it directly (from its lock file), or on
-Linux any other program (from `/proc`). With a hub running, the programs that are connected to it follow.
+`who` shows every device and who holds it. That is the hub, a `ww` program that uses it directly (from its lock file),
+or on Linux any other program (from `/proc`). With a hub running, the programs that are connected to it follow.
 
 [Lending a device](../../advanced/hub_claims.md#lending-to-another-program) hands it to a program that is not a
 WireWeaver one, such as probe-rs or dfu-util:

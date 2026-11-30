@@ -40,14 +40,14 @@ A `GlobalCompact` path is resolved like a `GlobalFull` one. The trait is found b
 tree, and the requested version must be protocol compatible. An id the device doesn't know, a crate's id or an
 incompatible version is answered with `ErrorKind::TraitNotFound`.
 
-A server that serves it by itself spends 64 bytes of flash and about 170 instructions more than for an absolute path
-on a Cortex-M3, measured by `examples_mcu/mcu_qemu/src/bin/global_paths.rs`.
+A [[server]] that serves it by itself spends 64 bytes of flash and about 170 instructions more than for an absolute path
+on a Cortex-M3. `examples_mcu/mcu_qemu/src/bin/global_paths.rs` measures both.
 
 ## What a host sends
 
 The host prefers the compact form. A global call to a trait the registry knows goes out with its id, whether the
-client asked for `GlobalFull` or not. A device built before the trait had an id answers `TraitNotFound`. The client
-then sends the same request again with `GlobalFull` and keeps using it for that trait for the rest of the connection.
+[[client]] asked for `GlobalFull` or not. A device built before the trait had an id answers `TraitNotFound`. The client
+then sends the same [[request]] again with `GlobalFull` and keeps using it for that trait for the rest of the [[connection]].
 
 The tap decoder, `ww monitor --layer api` and `ww explain` name compact calls through the registry and decode them
-from the trait's snapshot.
+from the trait's [[snapshot]].

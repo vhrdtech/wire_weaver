@@ -10,9 +10,8 @@ from fields where it has less to gain. The numbers come from the `compare_wire_f
 against it, so they cannot drift from the code. A comparison like this depends on the chosen messages and values, so
 change them in `src/msgs/` to measure your own.
 
-The other formats are [postcard](https://crates.io/crates/postcard), MessagePack, JSON, CBOR (Concise Binary Object
-Representation), [wincode](https://crates.io/crates/wincode), protobuf, FlatBuffers and ASN.1 UPER (the Unaligned
-Packed Encoding Rules of Abstract Syntax Notation One).
+The other formats are [postcard](https://crates.io/crates/postcard), MessagePack, JSON, CBOR,
+[wincode](https://crates.io/crates/wincode), protobuf, FlatBuffers and ASN.1 UPER.
 
 ## How the comparison is made
 
@@ -61,8 +60,8 @@ similar: only the message has the marker.
 
 ## Summary
 
-The chart sums up each format in one number: its size divided by the smallest encoding of the same message,
-averaged over the eight messages, with each bar coloured by the format's `evolution` group:
+The chart sums up each format in one number: its size divided by the smallest encoding of the same message, averaged
+over the eight messages. The colour of each bar is the format's `evolution` group:
 
 <figure class="vz-figure" markdown="0">
 --8<-- "docs/generated/compare_wire_formats/wire_sizes.svg"
@@ -82,25 +81,29 @@ The second table names the smallest encodings of each message and shows the two 
 ```
 
 With layout directives, `shrink_wrap` is the smallest or tied for smallest on all eight messages. It is alone on the
-RPC (remote procedure call) request and on the state report, which consist of small numbers, enums and flags. On the
+RPC [[request]] and on the state report, which consist of small numbers, enums and flags. On the
 other six messages, postcard, ASN.1 UPER or both reach the same size.
 
 Without layout directives, `shrink_wrap` is never the smallest. It is larger than postcard on seven of the eight
-messages. The largest gap is on the CAN frame batch, where the plain type writes every identifier and time gap at
-full width and postcard writes them with a variable length. The directives make the difference, and you choose them
+messages. The largest gap is on the CAN frame batch. There the plain type writes every identifier and time gap at full
+width, and postcard writes them with a variable length. The directives make the difference, and you choose them
 field by field.
 
 The extension marker of ASN.1 UPER costs nothing on seven of the eight messages, because it fits into bits that are
-padding otherwise. On the GPS fix it costs one byte. FlatBuffers is the largest of the schema formats, because it is
-built for reading in place, with offsets and tables of field positions instead of packed values.
+padding otherwise. On the GPS fix it costs one byte. FlatBuffers is the largest of the schema formats. It is built for
+reading in place, with offsets and tables of field positions instead of packed values.
 
 ## The messages
 
 ### An RPC request
 
-The header of a call in WireWeaver's own protocol: an address (`Absolute` path, or one of two global forms), a request kind with optional bytes, a sequence number, five flags, three optional bytes and two short strings. It is the one message here designed around `shrink_wrap`'s strengths: small enums, nibble-sized numbers and flags packed into bits.
+This message is the header of a call in WireWeaver's own protocol. It holds an address (an `Absolute` path, or one
+of two global forms), a [[request]] kind with optional bytes and a [[sequence number]]. Five flags, three optional
+bytes and two short strings follow. It is the one message here designed around `shrink_wrap`'s strengths: small
+enums, nibble-sized numbers and flags packed into bits.
 
-The tuned type uses `ww_repr = nib` discriminants, `UNib32` path elements and `#[flag]` to move the three presence bits next to the five flags. The plain type uses byte discriminants and `u32` path elements.
+The tuned type uses `ww_repr = nib` [[discriminants|discriminant]], `UNib32` path elements and `#[flag]` to move the
+three presence bits next to the five flags. The plain type uses byte discriminants and `u32` path elements.
 
 ```text
 --8<-- "docs/generated/compare_wire_formats/rpc_request.csv"
@@ -114,9 +117,11 @@ The first 48 bytes of each encoding:
 
 ### A sensor sample
 
-An inertial sensor sample: a sequence number, a microsecond timestamp, three accelerations, three angular rates, a temperature and a battery voltage. Seven of its values are `f32`, which no format can make smaller than four bytes.
+An inertial sensor sample: a [[sequence number]], a microsecond timestamp, three accelerations, three angular rates,
+a temperature and a battery voltage. Seven of its values are `f32`, which no format can make smaller than four bytes.
 
-The tuned type writes the timestamp as `UVlq64` and the battery voltage in 12 bits with `U12`. The sequence number stays a `u16`, because a counter uses its whole range. The floats stay `f32` in every format.
+The tuned type writes the timestamp as `UVlq64` and the battery voltage in 12 bits with `U12`. The sequence number
+stays a `u16`, because a counter uses its whole range. The floats stay `f32` in every format.
 
 ```text
 --8<-- "docs/generated/compare_wire_formats/telemetry.csv"
@@ -130,9 +135,11 @@ The first 48 bytes of each encoding:
 
 ### A log record
 
-A log record: a timestamp, a level, a target path, a message of 37 characters and a line number. Text dominates, and no format compresses it.
+A log record: a timestamp, a level, a target path, a message of 37 characters and a line number. Text dominates, and
+no format compresses it.
 
-The tuned type writes the timestamp as `UVlq64`, the line number as `UNib32` and the level in 3 bits (`ww_repr = u3`, `sized`).
+The tuned type writes the timestamp as `UVlq64`, the line number as `UNib32` and the level in 3 bits
+(`ww_repr = u3`, `sized`).
 
 ```text
 --8<-- "docs/generated/compare_wire_formats/log_record.csv"
@@ -146,9 +153,12 @@ The first 48 bytes of each encoding:
 
 ### A firmware chunk
 
-One chunk of a firmware update: an offset, the total size, a checksum, a last-chunk flag and a 256-byte blob. The blob dominates, so the interesting number is the overhead each format adds around it.
+One [[image chunk]] of a firmware update: an offset, the total size, a checksum, a last-chunk flag and a 256-byte
+blob. The blob dominates, so the interesting number is the overhead each format adds around it.
 
-The tuned type writes the offset and the total as `UVlq32`. The checksum stays a fixed `u32`, because its values are uniformly distributed and a variable-length number adds a byte. Protobuf (`fixed32`) and the tuned postcard type do the same.
+The tuned type writes the offset and the total as `UVlq32`. The checksum stays a fixed-width `u32`, because its values
+are uniformly distributed and a variable-length number adds a byte. Protobuf (`fixed32`) and the tuned postcard type
+do the same.
 
 ```text
 --8<-- "docs/generated/compare_wire_formats/firmware_chunk.csv"
@@ -162,9 +172,11 @@ The first 48 bytes of each encoding:
 
 ### A device configuration
 
-A configuration with eight optional fields, four of them set: a name, a baud rate, a timeout and an enable flag. This is where formats that store absent fields as a bit or not at all do well.
+A configuration with eight optional fields, four of them set: a name, a baud rate, a timeout and an enable flag. This
+is where formats that store absent fields as a bit or not at all do well.
 
-The tuned type is `sparse`: a presence header, then only the fields that are set. The plain type is a struct of `Option` fields, each with its own presence bit.
+The tuned type is `sparse`: a presence header, then only the fields that are set. The plain type is a struct of
+`Option` fields, each with its own presence bit.
 
 ```text
 --8<-- "docs/generated/compare_wire_formats/device_config.csv"
@@ -178,9 +190,14 @@ The first 48 bytes of each encoding:
 
 ### A GPS fix
 
-A position fix: a millisecond timestamp, latitude and longitude in degrees times 10 million, an altitude in millimetres, a speed, a horizontal dilution of precision, a satellite count and a four-way fix kind. Latitude and longitude use most of their 32 bits, so a variable-length integer can take five bytes where a fixed one takes four.
+A position fix holds a millisecond timestamp, and latitude and longitude in degrees times 10 million. An altitude in
+millimetres, a speed, a horizontal dilution of precision, a satellite count and a four-way fix kind follow. Latitude
+and longitude use most of their 32 bits, so a variable-length integer can take five bytes where a fixed-width one
+takes four.
 
-The tuned type writes the timestamp as `UVlq64`, the altitude as `IVlq32`, the speed as `UVlq32`, the dilution as `UNib32`, the satellite count in 6 bits (`U6`) and the fix kind in 2 bits (`ww_repr = u2`, `sized`). Protobuf (`sfixed32`) and the tuned postcard type keep latitude and longitude at a fixed width.
+The tuned type writes the timestamp as `UVlq64`, the altitude as `IVlq32`, the speed as `UVlq32` and the dilution as
+`UNib32`. It writes the satellite count in 6 bits (`U6`) and the fix kind in 2 bits (`ww_repr = u2`, `sized`).
+Protobuf (`sfixed32`) and the tuned postcard type keep latitude and longitude at a fixed width.
 
 ```text
 --8<-- "docs/generated/compare_wire_formats/gps_fix.csv"
@@ -194,9 +211,11 @@ The first 48 bytes of each encoding:
 
 ### A CAN frame batch
 
-A bus number and six CAN frames, each with an identifier (standard or extended), a gap to the previous frame and up to eight bytes of data. It is a list of small structs, the case where per-element overhead decides.
+A bus number and six CAN frames. Each frame has an identifier (standard or extended), a gap to the previous frame and
+up to eight bytes of data. It is a list of small structs, the case where per-element overhead decides.
 
-The tuned type writes each identifier in 29 bits (`U29`) and the gap as `UNib32`. Each frame is a `final_structure`, which drops the per-frame size marker.
+The tuned type writes each identifier in 29 bits (`U29`) and the gap as `UNib32`. Each frame is a `final_structure`,
+which drops the per-frame size marker.
 
 ```text
 --8<-- "docs/generated/compare_wire_formats/can_batch.csv"
@@ -210,9 +229,12 @@ The first 48 bytes of each encoding:
 
 ### A state report
 
-A report made almost entirely of enums: a mode with five values, a link state with a payload in two of its three variants, a list of two faults out of eight, a battery percentage, a charging flag and an uptime.
+A report made almost entirely of enums. It holds a mode with five values and a link state with a payload in two of
+its three variants. A list of two faults out of eight, a battery percentage, a charging flag and an uptime follow.
 
-The tuned types use discriminants of 2 and 3 bits (`ww_repr = u2`, `u3`), a 7-bit percentage (`U7`), and a `UNib32` uptime and link speed. The mode and the faults are `sized` enums, and the link state is `self_describing`, so none of them stores a size.
+The tuned types use [[discriminants|discriminant]] of 2 and 3 bits (`ww_repr = u2`, `u3`), a 7-bit percentage
+(`U7`), and a `UNib32` uptime and link speed. The mode and the faults are `sized` enums, and the link state is
+`self_describing`, so none of them stores a size.
 
 ```text
 --8<-- "docs/generated/compare_wire_formats/state_report.csv"

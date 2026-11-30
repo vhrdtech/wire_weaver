@@ -5,7 +5,7 @@ level: advanced
 # `ww info` { #ww-info }
 
 `ww info` says what a device is: its firmware, board, ids, user label and last reset, through the
-[device contract](../../std_library/device_contract.md) traits. The command uses global trait paths, so it works
+[device contract](../../std_library/device_contract.md) traits. The command uses [[global trait paths]], so it works
 whatever the API and version of the device, and needs no ELF file.
 
 ```ww
@@ -21,12 +21,12 @@ Last reset Panic, crash data 2 boots old, boot 3 since cleared, ran 2.5 s
 ```
 
 The crate version in `API` is for display. The [`WireVersion`](../../std_library/ww_version.md), `wire w2.3`, is what
-link setup and `#[since]` decide on, and a device without a wire version omits the `(wire ..)` part. `Hello` is the
-per-layer generations (framer, link, shrink_wrap, API model) that this connection agreed on
-([the hello](../../advanced/link_sessions.md#the-hello)). A part that the device does not implement says so, and the
-rest is still shown. With `--format json`, each part is a `value`, `not_implemented` or `error`.
+link setup and `#[since]` decide on, and a device without a [[wire version]] omits the `(wire ..)` part. `Hello` lists
+the per-layer [[generations]] ([[framer]], link, [[ShrinkWrap|shrink_wrap]], API model) that this [[connection]] agreed
+on ([the hello](../../advanced/link_sessions.md#the-hello)). A part that the device does not implement says so, and the
+command still shows the rest. With `--format json`, each part is a `value`, `not_implemented` or `error`.
 
-With the commands of the standard library linked into `ww`, `ww info` also reads a board that sits in its boot ROM, as
+With the commands of the [[standard library]] linked into `ww`, `ww info` also reads a board that sits in its boot ROM, as
 [`ww board`](../../std_library/cli_board.md#ww-info-in-the-boot-rom) describes.
 
 ```text title="ww info --help"

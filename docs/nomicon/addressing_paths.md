@@ -26,16 +26,23 @@ does not, names the trait instead: [global paths](addressing_global_full.md).
 ## Arrays
 
 An [[array]] puts one more index into the path, at the place where the array sits. With several arrays on the way,
-each puts its own index there, and the server's handler gets all of them as its index chain.
+each puts its own index there, and the [[server]]'s [[handler]] gets all of them as its index chain.
 
-`CountedStreamBench` has an array of groups, each with an array of items, and a stream `event` in each item:
+`CountedStreamBench` has an array of groups, each with an array of items, and a [[stream]] `event` in each item:
 
 ```rust
 --8<-- "tests/counted_stream_api/src/lib.rs:levels"
 ```
 
-The stream of item 1 in group 2 is `[0, 2, 0, 1, 0]`: `group` is item 0 of the root, then the group's index 2, then
-`item` is item 0 of `Group`, then the item's index 1, then `event` is item 0 of `Item`. Opening it takes 7 bytes:
+The stream of item 1 in group 2 is `[0, 2, 0, 1, 0]`, read as follows:
+
+1. `group` is item 0 of the root.
+2. The group's index is 2.
+3. `item` is item 0 of `Group`.
+4. The item's index is 1.
+5. `event` is item 0 of `Item`.
+
+Opening the stream takes 7 bytes:
 
 ```text
 --8<-- "docs/generated/protocol/array_path_open.txt"
@@ -43,7 +50,7 @@ The stream of item 1 in group 2 is `[0, 2, 0, 1, 0]`: `group` is item 0 of the r
 
 ## What a path costs
 
-The same call, `Clock::now`, as a request on an absolute path and on the two global paths of the next pages:
+The same call, `Clock::now`, as a [[request]] on an absolute path and on the two global paths of the next pages:
 
 --8<-- "docs/generated/protocol/clock_now_requests.md"
 

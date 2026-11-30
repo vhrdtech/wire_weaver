@@ -20,7 +20,7 @@ The first frame of a session therefore starts with `00`, and the head of the fir
 ## A split message with a prefix
 
 The prefix takes a byte of every frame, so each piece of the 20 byte message carries one byte less than
-[without it](framer_split.md), and the message still takes four frames. The second frame:
+[without it](framer_split.md). The message still takes four frames. The second frame:
 
 ```bits
 --8<-- "docs/generated/framer_wire/prefixed_split_1.txt"

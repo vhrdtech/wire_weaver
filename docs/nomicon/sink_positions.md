@@ -9,9 +9,9 @@ Both sides count positions in `u64`, so a session has no size limit. On the wire
 
 ## Reading a wrapped position
 
-The receiver takes the full position nearest to the one it expects, with `extend_pos()`: from 2^27 behind it to 2^27
-ahead, in serial number arithmetic as in TCP. A value of 2^28 or more is no position. The device drops such a write
-(`SinkVerdict::Invalid`), and the host ignores such an event.
+With `extend_pos()`, the receiver takes the full position nearest to the one it expects. It looks from 2^27 behind it
+to 2^27 ahead, in serial number arithmetic as in TCP. A value of 2^28 or more is no position. The device drops such a write
+(`SinkVerdict::Invalid`), and the host ignores such an [[event]].
 
 That reads every position right as long as it is less than 2^27 away from what the receiver expects.
 
@@ -30,7 +30,7 @@ Two limits keep the distance small:
 One window on either side of the reference takes half the modulus. The other half is the margin for a late packet, a
 duplicate held back on UDP. Such a packet looks like a write from ahead, a gap answered with a `Resend`, only when it
 arrives more than 64 Mi units late. It looks like the expected write only when exactly a multiple of 256 Mi units
-late. That is far beyond how long a datagram lives on a network, and ordered links (USB, RTT, WebSocket) never deliver
+late. That is far beyond how long a [[datagram]] lives on a network, and ordered links (USB, RTT, WebSocket) never deliver
 a late packet at all.
 
 ## One modulus everywhere

@@ -4,17 +4,19 @@ level: nomicon
 
 # Sending: producers, the event loop and priorities
 
-This page is about the device's side of a stream: the state a producer pushes into, the loop that sends, and which
+This page is about the device's side of a [[stream]]: the state a producer pushes into, the loop that sends, and which
 stream goes first. It ends with the `ww_stream` crate's modules.
 
 ## One state, two users
 
-A `ww_stream::tx::Reliable` is one state. The producer pushes events into it, whether a host is there or not, and the
-event loop reads the next event out of it and sends it. Shared between tasks, it sits behind the firmware's async
-mutex, held for a push or a store read only, never while the link is busy, so a slow link never stalls a producer.
+A `ww_stream::tx::Reliable` is one state. The producer pushes [[events]] into it, whether a host is there or not. The
+event loop reads the next event out of it and sends it.
 
-Generated code drives it: `stream_data_ser().<name>_push(..)` pushes, the server's `poll_streams` sends, and the
-dispatcher feeds it the host's sideband ([Reliable streams](../advanced/lossless_device.md#pushing-into-a-reliable-stream)).
+Shared between tasks, the state sits behind the firmware's async mutex. The firmware holds the mutex only for a push
+or a store read, never while the link is busy. A slow link therefore never stalls a producer.
+
+Generated code drives it: `stream_data_ser().<name>_push(..)` pushes, the [[server]]'s `poll_streams` sends, and the
+[[dispatcher]] feeds it the host's [[sideband]] ([Reliable streams](../advanced/lossless_device.md#pushing-into-a-reliable-stream)).
 Underneath, and for a device without generated code, it is:
 
 ```rust title="sketch: Reliable driven by hand"
@@ -32,32 +34,32 @@ samples.on_host_sideband(&sideband).await?;
 if let Some(query) = samples.poll_query(now_ms) { /* send it */ }
 ```
 
-`ww_stream::tx::Counted` is the same for counted streams, without a store:
+`ww_stream::tx::Counted` is the same for [[counted streams]], without a store:
 
-- `head(units, t)` returns the head of the next event, or `None` while no host has the stream open: the units count as
+- `head(units, t)` returns the [[head|stream head]] of the next event, or `None` while no host has the [[stream]] open: the units count as
   lost.
 - `lost(units)` counts drops.
 - `unsent(&head)` turns an event that couldn't be sent into lost units.
 
 ## Which stream goes next
 
-With several streams, `ww_stream::sched::Scheduler` decides:
+With several [[streams]], `ww_stream::sched::Scheduler` decides:
 
 1. By priority class: `High`, `Normal`, `Low`. The device sets it, not the API.
-2. Within a class, the live run before the backfill run.
-3. Round-robin between streams of one class, up to a byte budget per turn so that requests are read in between.
+2. Within a class, the live run before the [[backfill]] run.
+3. Round-robin between streams of one class, up to a byte budget per turn so that [[requests]] are read in between.
 
 A device puts its log stream above a bulk ADC stream, a logger the other way round. Plain streams write directly and
 are not scheduled: data that needs a priority is counted or reliable.
 
 ## The host's receiver
 
-On the host, [`Receiver`] takes each event's head (`on_item`) and returns a `Verdict`:
+On the host, [`Receiver`] takes each [[event]]'s [[head|stream head]] (`on_item`) and returns a `Verdict`:
 
 - accept, with the gaps before it, each with its run, position, size and cause: `Device`, `Link`, `Store` or `Host`;
 - duplicate, already had, late or out of order.
 
-`poll(now_ms)` returns the next `Ack` or `Resend` to send. It runs in the client's event loop behind every
+`poll(now_ms)` returns the next `Ack` or `Resend` to send. It runs in the [[client]]'s event loop behind every
 `PositionedStream`, see [Counted and reliable streams on the host](../advanced/lossless_host.md).
 
 ## The `ww_stream` crate

@@ -183,6 +183,8 @@ ignore = [
     "step",
     "track",
     # phrases
+    "head",
+    "heads",
     "_latch methods",
     "a request and its answer",
     "and sink",

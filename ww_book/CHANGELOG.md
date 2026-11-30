@@ -22,4 +22,5 @@
 
 ### 🐛 Fixes
 
+- `assemble` removes the pages of a source no longer in `book_sources.toml`, and its directory once empty (DOC-17).
 - `ww-book assemble` runs at the same time wait for each other on a shared checkout instead of failing.

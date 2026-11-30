@@ -490,17 +490,11 @@ pub fn assemble(root: &Path, sources: &[Located]) -> Result<Vec<PathBuf>> {
             None => by_dir.push((into, previous, names)),
         }
     }
+    let kept: Vec<PathBuf> = by_dir.iter().map(|(dir, _, _)| dir.clone()).collect();
+    drop_gone_sources(&root.join("docs"), &kept)?;
     for (dir, previous, names) in by_dir {
         // a page its repository no longer has goes from the book too
-        for gone in previous
-            .iter()
-            .filter(|p| *p != GITIGNORE && !names.contains(p))
-        {
-            let path = dir.join(gone);
-            if path.is_file() {
-                fs::remove_file(&path).with_context(|| format!("removing {}", path.display()))?;
-            }
-        }
+        remove_copies(&dir, previous.iter().filter(|p| !names.contains(p)))?;
         let mut text = format!("{GITIGNORE_HEAD}\n/{GITIGNORE}\n");
         for name in names {
             text.push_str(&format!("/{name}\n"));
@@ -595,6 +589,51 @@ fn snippet_include(line: &str) -> Option<(&str, &str, &str)> {
 }
 
 /// The names a `.gitignore` of an earlier [assemble] lists in `dir`; none when there is no such file.
+/// Removes the copies an earlier run wrote into a directory under `docs` that is no target in `kept` any more: a
+/// source left `book_sources.toml`, so its pages leave the book. The directory goes too once it is empty.
+fn drop_gone_sources(docs: &Path, kept: &[PathBuf]) -> Result<()> {
+    let Ok(entries) = fs::read_dir(docs) else {
+        return Ok(());
+    };
+    for entry in entries {
+        let dir = entry
+            .with_context(|| format!("listing {}", docs.display()))?
+            .path();
+        if !dir.is_dir() {
+            continue;
+        }
+        drop_gone_sources(&dir, kept)?;
+        if kept.contains(&dir) || !dir.join(GITIGNORE).is_file() {
+            continue;
+        }
+        let Ok(previous) = copied_before(&dir) else {
+            continue; // the repository's own .gitignore
+        };
+        remove_copies(&dir, previous.iter())?;
+        let ignore = dir.join(GITIGNORE);
+        fs::remove_file(&ignore).with_context(|| format!("removing {}", ignore.display()))?;
+        if fs::read_dir(&dir)?.next().is_none() {
+            fs::remove_dir(&dir).with_context(|| format!("removing {}", dir.display()))?;
+        }
+    }
+    Ok(())
+}
+
+/// Removes the copies `names` (as a written `.gitignore` lists them) from `dir`, and the figure directory once empty.
+fn remove_copies<'a>(dir: &Path, names: impl Iterator<Item = &'a String>) -> Result<()> {
+    for name in names.filter(|n| *n != GITIGNORE) {
+        let path = dir.join(name);
+        if path.is_file() {
+            fs::remove_file(&path).with_context(|| format!("removing {}", path.display()))?;
+        }
+    }
+    let assets = dir.join(ASSETS_DIR);
+    if assets.is_dir() && fs::read_dir(&assets)?.next().is_none() {
+        fs::remove_dir(&assets).with_context(|| format!("removing {}", assets.display()))?;
+    }
+    Ok(())
+}
+
 fn copied_before(dir: &Path) -> Result<Vec<String>> {
     let path = dir.join(GITIGNORE);
     let Ok(text) = fs::read_to_string(&path) else {
@@ -681,6 +720,25 @@ mod tests {
             find_page(&root, &sources, Path::new("serdes/own.md")),
             Some(root.join("docs/serdes/own.md"))
         );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_source_gone_from_the_list_takes_its_pages_along() {
+        let dir = scratch("gone");
+        fs::create_dir_all(dir.join("other/docs")).unwrap();
+        fs::create_dir_all(dir.join("other/fmt")).unwrap();
+        fs::write(dir.join("other/docs/wire.md"), "# Wire\n").unwrap();
+        let root = dir.join("book");
+        fs::create_dir_all(root.join("docs/own")).unwrap();
+        fs::write(root.join("docs/own/.gitignore"), "/scratch.md\n").unwrap();
+        assemble(&root, &[located(&dir.join("other"))]).unwrap();
+        assert!(root.join("docs/serdes/wire.md").is_file());
+
+        assemble(&root, &[]).unwrap();
+        assert!(!root.join("docs/serdes").exists());
+        // a .gitignore the repository wrote itself is left alone
+        assert!(root.join("docs/own/.gitignore").is_file());
         fs::remove_dir_all(&dir).unwrap();
     }
 

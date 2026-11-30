@@ -12,7 +12,7 @@ stay the same.
 
 `MaxLen<T, N>` wraps a list or a string and allows at most `N` elements, or `N` bytes for a string. The list is a
 `RefVec<'i, T>` or a `Vec<T>`, and the string is a `&'i str` or a `String`. It works everywhere a type can appear:
-fields, method arguments and returns, properties, stream and sink items, and nested in other lists, such as
+fields, [[method]] arguments and returns, [[properties]], [[stream]] and [[sink]] items, and nested in other lists, such as
 `MaxLen<RefVec<'i, MaxLen<&'i str, 8>>, 4>`.
 
 ```rust
@@ -20,7 +20,7 @@ fields, method arguments and returns, properties, stream and sink items, and nes
 ```
 
 In a `#[ww_trait]`, `N` is an integer literal, `{literal}`, or the name of a `const` that is defined in the `lib.rs` of
-the API crate. In a plain `#[derive_shrink_wrap]` type it is any constant expression. A struct can hold a bounded
+the [[API crate]]. In a plain `#[derive_shrink_wrap]` type it is any [[constant]] expression. A struct can hold a bounded
 field too:
 
 ```rust
@@ -31,22 +31,22 @@ The bound is checked in these ways:
 
 - **Both ways, and never by cutting.** `MaxLen::new` refuses a value that is too long. Serializing one fails with
   `Error::MaxLenExceeded`, for example after a change through `DerefMut`. Deserializing one fails the same way,
-  before any element is read. A server answers an argument that is too long with an error, and a client refuses to
+  before any element is read. A [[server]] answers an argument that is too long with an error, and a [[client]] refuses to
   send it.
 - **Same bytes as the unbounded type.** The bound exists only in the code of both ends. A bound can therefore be
-  added, raised, lowered or removed without a new wire format. The
-  [evolution rules](../evolution/rules.md#maximum-lengths) say which of these old peers accept.
-- **Visible in introspection.** `ww_self` describes it as `Type::MaxLen { max_len, ty }`, so the dynamic client and
+  added, raised, lowered or removed without a new [[wire format]]. The
+  [evolution rules](../evolution/rules.md#maximum-lengths) say which of these old [[peers]] accept.
+- **Visible in [[introspection]].** `ww_self` describes it as `Type::MaxLen { max_len, ty }`, so the [[dynamic client]] and
   the Python module check the bound too. Python raises `ValueError`.
 
-`MaxLen` bounds the length of one value. The number of resources in a resource array, such as `stream!(adc[]: u16)`,
+`MaxLen` bounds the length of one value. The number of [[resources]] in a resource [[array]], such as `stream!(adc[]: u16)`,
 is a different thing, see [arrays](../api/arrays.md).
 
 ## Worst-case size at compile time
 
 Every type has `SerializeShrinkWrap::MAX_SIZE: Option<MaxSize>`. It is `Some` when every part of the type is bounded:
 
-- numbers and arrays,
+- numbers and [[arrays]],
 - `Option` and `Result`,
 - structs and enums of such types,
 - `MaxLen` lists and strings of bounded elements.
@@ -55,11 +55,11 @@ It is `None` as soon as anything can grow without a limit: a plain `Vec`, `RefVe
 compressed sequence.
 
 `MaxSize::buffer_len_of(T::MAX_SIZE)` is a buffer length that any value of `T` serializes into. It is an upper bound
-and not the exact worst case. Every length counts as at least four nibbles, and every alignment as needed. Owned types
+and not the exact worst case. Every length counts as at least four nibbles, and every alignment as needed. [[Owned]] types
 don't have `MAX_SIZE` yet.
 
-A generated `no_alloc` server also gets two constants for each method: `<METHOD>_REQUEST_MAX_LEN` and
-`<METHOD>_RESPONSE_MAX_LEN`. They are the longest request that calls the method and the longest reply, or `None` when
+A generated `no_alloc` [[server]] also gets two [[constants]] for each [[method]]: `<METHOD>_REQUEST_MAX_LEN` and
+`<METHOD>_RESPONSE_MAX_LEN`. They are the longest [[request]] that calls the method and the longest reply, or `None` when
 an argument or the return type is unbounded. Firmware can then check at compile time that its message buffer is big
 enough:
 
@@ -69,7 +69,10 @@ enough:
 
 ## Numbers in a range
 
-A number can have bounds too. A `Fixed` has a bounds parameter, such as `Range<0, 100>`, and the bounds are checked
-when the number is decoded. A value that is out of range is refused before the handler runs, and a client refuses to
+A number can have [[bounds]] too. A `Fixed` has a bounds parameter, such as `Range<0, 100>`, and the bounds are checked
+when the number is decoded. A value that is out of range is refused before the [[handler]] runs, and a [[client]] refuses to
 send it. The page [Numbers are typed](../std_library/units_in_the_model.md) shows the types. For other checks on the
 fields of a struct, use [`validate`](../serdes/derive_reference.md#validate-path).
+
+A bound caps how deep a list goes, but not how deep a type nests in itself. The next page,
+[Recursive types](recursive_types.md), covers types that contain themselves.

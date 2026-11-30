@@ -5,10 +5,10 @@ level: advanced
 # Introspection data
 
 A device built with `introspect = "no_docs"` or `"with_docs"` keeps its whole API in flash, as a serialized
-`ww_self` bundle (`WW_SELF_BYTES`, see [ww_self](../nomicon/model_bundle.md)). A client asks for it with
-`RequestKind::Introspect` and gets every method, property, stream and type the device serves, with doc comments
-when the device kept them. The dynamic client, `ww`, Python and the hub work from it, so they talk to a device
-without its API crate.
+`ww_self` bundle (`WW_SELF_BYTES`, see [ww_self](../nomicon/model_bundle.md)). A [[client]] asks for it with
+`RequestKind::Introspect`. It gets every [[method]], [[property]], [[stream]] and type the device serves, with doc
+comments when the device kept them. The [[dynamic client]], `ww`, Python and the [[hub]] work from it, so they talk to a device
+without its [[API crate]].
 
 ```rust
 wire_weaver::ww_codegen!(
@@ -21,51 +21,52 @@ wire_weaver::ww_codegen!(
 
 ## What a device sends
 
-The answer is a stream at the root path (`[]`), under the request's seq:
+The answer is a [[stream]] at the root path (`[]`), under the [[request]]'s seq:
 
-1. The bytes of `WW_SELF_BYTES` as stream data, 128 bytes per event.
+1. The bytes of `WW_SELF_BYTES` as stream data, 128 bytes per [[event]].
 2. `StreamSideband::Close`.
 
-A device with introspection off answers with `Close` alone, and the client reports no introspection data. The
-client joins the data events in order, so the chunk size is not part of the format.
+A device with [[introspection]] off answers with `Close` alone, and the [[client]] reports no introspection data. The
+client joins the data events in order, so the size of each piece is not part of the format.
 
-A device built with introspection off still has `WW_SELF_BYTES` in its `api_impl`, unused by its code, so it takes no
-flash. A host that knows the device's build puts them into a client's cache with
-`wire_weaver_client::cache_introspection`, and the client then finds the API without asking the device, as the
-test harness (`tests_common::api!`) does.
+A device built with introspection off still has `WW_SELF_BYTES` in its `api_impl`. Its code doesn't use them, so they
+take no flash. A host that knows the device's build puts them into a client's cache with
+`wire_weaver_client::cache_introspection`. The client then finds the API without asking the device, as the test
+harness (`tests_common::api!`) does.
 
-Traits and types known from the API snapshots of `ww_stdlib` and the framework are left out of what a device sends,
-and the client puts them back (`ww_snapshots`, [finding snapshots](../evolution/snapshots.md)). What is left is mostly the device's own API and its doc
-comments: on a real board the docs are the larger part.
+A device leaves out the traits and types that the API [[snapshots]] of `ww_stdlib` and the framework know. The client
+puts them back (`ww_snapshots`, [finding snapshots](../evolution/snapshots.md)). What is left is mostly the
+device's own API and its doc comments: on a real board the docs are the larger part.
 
 ## API hashes and the cache
 
 `API_HASH_NO_DOCS` and `API_HASH_WITH_DOCS` (`api_hash()`, `API_ID`) are the hashes of the bundle without and with
-docs, as a device would send it uncompressed. A device reports them at link setup, and a client looks the bundle up
-in its cache (`~/.wire_weaver/`) by them before it downloads anything. `Introspect::get` uses the cache,
+docs, as a device would send it uncompressed. A device reports them at link setup. A [[client]] looks the bundle up in
+its cache (`~/.wire_weaver/`) by them before it downloads anything. `Introspect::get` uses the cache, while
 `download` and `download_promise` always ask the device and store what they got.
 
 ## Compressed introspection data
 
-`introspect_compression = "lz4"` keeps `WW_SELF_BYTES` compressed. The bundle is compressed at build time with
-`ww_lz4`'s encoder; the device only stores the bytes and sends them, it carries no decoder. The client decompresses
-them before anything else, so the dynamic client, `ww`, Python, the hub and `ww tap` work the same with both. The
-default is `"none"`. `ww api scaffold --introspect with_docs --introspect-compression lz4` prints the same arguments.
+`introspect_compression = "lz4"` keeps `WW_SELF_BYTES` compressed. The build compresses the bundle with `ww_lz4`'s
+encoder. The device only stores the bytes and sends them, and carries no decoder.
 
-What it saves, release builds measured with and without the option from the same checkout (3 Nov 2026):
+The [[client]] decompresses them before anything else, so the [[dynamic client]], `ww`, Python, the [[hub]] and
+`ww tap` work the same with both. The default is `"none"`. `ww api scaffold --introspect with_docs --introspect-compression lz4` prints the same arguments.
+
+The table shows what it saves, in release builds with and without the option from the same checkout:
 
 | Device | Firmware | Bundle | Flash (text + data) |
 |---|---|---|---|
 | rePort (RP2350, async server, `opt-level = "s"`) | 408,632 B | 14,016 -> 9,697 B | -4,312 B |
 | Portwright (STM32G0, async server, `opt-level = "z"`) | 148,188 B | 3,974 -> 3,056 B | -920 B |
 
-The answer is sent as for a plain bundle, so the option costs no code: the flash saved is what the bundle shrinks
-(Portwright's 2 B more are alignment). LZ4 does about 1.3-1.45x on this data, mostly doc text; it pays off for a
-device with a large API or many doc comments.
+The device sends the answer as for a plain bundle, so the option costs no code. The flash saved is what the bundle
+shrinks; Portwright's 2 B more are alignment. LZ4 shrinks this data, mostly doc text, by about 1.3-1.45x. It pays
+off for a device with a large API or many doc comments.
 
-The API's identity doesn't change: the hashes stay those of the uncompressed bundle, so a compressed and a plain
-build of the same API have the same `API_ID`, share their cache entries, and are compared by the evolution rules
-as the same API.
+The API's identity doesn't change: the hashes stay those of the uncompressed bundle. A compressed and a plain build
+of the same API have the same `API_ID` and share their cache entries. The evolution rules treat them as the same
+API.
 
 ### The format
 
@@ -77,16 +78,21 @@ as the same API.
 | 4 | the length of the bundle once decompressed |
 | 4 + n | per block: its length `n`, then a standard LZ4 block of `n` bytes |
 
-A block may refer back into the blocks before it, up to 64 KiB, as in a `ww_lz4` stream; a bundle up to 32 KiB is
+A block may refer back into the blocks before it, up to 64 KiB, as in a `ww_lz4` [[stream]]. A bundle up to 32 KiB is
 one block. Any LZ4 block decoder with a dictionary reads it (`ww_lz4::Decoder`, lz4_flex's
 `decompress_into_with_dict`). A host refuses a declared length over 16 MiB and blocks that decompress to another
 length than the header says.
 
 ### How a client tells them apart
 
-By the first four bytes, the only signal there is: a plain bundle starts with `ww_self::MAGIC` (`F0 14 1B A9`), a
-compressed one with `WWz4`. The answer, the API hashes and `DeviceInfo` are the same either way, so a host needs
-nothing else and learns the format only when it has the data. A host refuses data that starts with neither
-(`compressed::Error::UnknownFormat`, "likely a newer format than this host reads"), so a format added later fails
-cleanly in today's clients instead of being read as a bundle. Clients built before INT-16 don't check the magic:
-they fail to decode compressed data with a deserialization error.
+The first four bytes are the only signal. A plain bundle starts with `ww_self::MAGIC` (`F0 14 1B A9`), a compressed
+one with `WWz4`. The answer, the API hashes and `DeviceInfo` are the same either way, so a host learns the format
+only when it has the data.
+
+A host refuses data that starts with neither, with `compressed::Error::UnknownFormat` ("likely a newer format than
+this host reads"). A format added later then fails cleanly in today's [[clients]] instead of being read as a bundle.
+Clients built before INT-16 don't check the magic: they fail to decode compressed data with a deserialization error.
+
+## Where to go next
+
+[The dynamic client](dynamic_client.md), the next page, calls a device through this data, without its [[API crate]].

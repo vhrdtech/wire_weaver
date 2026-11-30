@@ -16,25 +16,32 @@ it by. That is the shortest path through `pub mod` and `pub use`:
 --8<-- "tests/module_paths_api/src/lib.rs:modules"
 ```
 
-Here, `geometry::Point` is `my_api::geometry::Point`. A `Hidden` in a private module that the root re-exports with
-`pub use` is `my_api::Hidden`, and `Renamed`, which re-exports `Inner` under another name, is `my_api::Renamed`. This
-holds for generated code, for `ww` and for the dynamic client. A type that other crates can't reach at all is an error
-that names the type.
+The types of this example get these paths:
+
+| Type | How the crate exposes it | Its path |
+|---|---|---|
+| `geometry::Point` | a `pub mod` | `my_api::geometry::Point` |
+| `Hidden` | a private module, re-exported at the root with `pub use` | `my_api::Hidden` |
+| `Renamed` | `Inner`, re-exported under another name | `my_api::Renamed` |
+
+These paths hold for generated code, for `ww` and for the [[dynamic client]]. A type that other crates can't reach at
+all is an error that names the type.
 
 The `<Name>Owned` variant of a type with a lifetime is named next to it. Re-export it with the type, as
 `pub use ty::{Label, LabelOwned};` or with a glob.
 
 The path and the name are the identity of the definition. `units::Volt` and a `Volt` at the root are two different
-types, in generated code, in API snapshots and in introspection data. `ww api save` takes the types of `pub mod`s too,
-unit marker structs included.
+types, in generated code, in API [[snapshots]] and in [[introspection]] data. `ww api save` takes the types of `pub mod`s too,
+[[unit marker]] structs included.
 
 ## Types from crates that aren't API crates
 
 An API can use types of any crate, also one that has no `wire_weaver` dependency and no `#[ww_trait]`. Such a crate has
-data types with `#[derive_shrink_wrap]` and `shrink_wrap` as a dependency. The crate walker reads its source like the
-source of an API crate, and `ww api save` snapshots its types and unit markers.
+data types with `#[derive_shrink_wrap]` and `shrink_wrap` as a dependency. The [[crate walker]] is the part of the code
+generator that finds the types an API uses. It reads such a crate's source like the source of an [[API crate]]. `ww api save`
+snapshots its types and [[unit markers]].
 
-Such a crate usually keeps `shrink_wrap` optional, so that users who don't need the wire format don't build it. The
+Such a crate usually keeps `shrink_wrap` optional, so that users who don't need the [[wire format]] don't build it. The
 derive and its field attributes then sit behind a feature:
 
 ```rust
@@ -53,11 +60,13 @@ The walker reads the `#[cfg_attr(..)]` attributes as rustc does, with the featur
 A crate that several dependents reach is read once, with the union of what they ask for. `ww api save` reads a crate
 with all its features, so its snapshot has every gated type.
 
-On a field or an enum variant, a `cfg_attr` that holds attributes that the derive reads is read as if its predicate
-holds. This applies to `default`, `wire`, `flag` and the like, for the derive and the walker alike, and the type fails
-to compile where it doesn't hold. The bytes never depend on a feature. Use the same feature as the derive of the type,
-see [the derive reference](../serdes/derive_reference.md#behind-cfg_attr-and-attributes-the-derive-doesnt-read).
-A `#[cfg(..)]` on an item isn't evaluated by the walker, so a type is found as if its `cfg` held.
+Two rules keep the bytes independent of features:
+
+- On a field or an enum variant, the derive and the walker read a `cfg_attr` that holds derive attributes as if its
+  predicate held. This applies to `default`, `wire`, `flag` and the like. Where the predicate doesn't hold, the type
+  fails to compile. Use the same feature as the derive of the type, see
+  [the derive reference](../serdes/derive_reference.md#behind-cfg_attr-and-attributes-the-derive-doesnt-read).
+- The walker doesn't evaluate a `#[cfg(..)]` on an item: it finds a type as if its `cfg` held.
 
 ## Naming the crate in generated code
 
@@ -69,7 +78,10 @@ does depend on and that re-exports the defining crate at its root:
 --8<-- "tests/standalone_api/src/lib.rs:reexport"
 ```
 
-A server that depends on this API crate alone gets `standalone_units::units::Volt` named through it, while the
-introspection data keeps the original path. `pub use dep as name;` and `pub extern crate dep;` work the same way,
+A [[server]] that depends on this [[API crate]] alone gets `standalone_units::units::Volt` named through it, while the
+[[introspection]] data keeps the original path. `pub use dep as name;` and `pub extern crate dep;` work the same way,
 through any number of crates. Without such a re-export, generated code names the crate directly, and the crate with
 the `ww_codegen!` call needs a dependency on it.
+
+The types in this chapter so far are ordinary structs and enums. The next page, [Special types](../serdes/special_types.md),
+introduces the types that `shrink_wrap` adds for sizes, arrays and optional slots.

@@ -4,7 +4,9 @@ level: advanced
 
 # Tracks: how a stream is recorded
 
-A recorder that writes a device's streams to a tape (`ww_tape`, through `ww_tape_bundle` in the ww_tools repository) needs to know what an item of each stream is on the tape: an event at an instant, an event with a start and an end, or a The layout of a stream is one of three:
+A [[recorder]] writes a device's [[streams]] to a tape: `ww_tape`, through `ww_tape_bundle` in the ww_tools repository. It needs to know what an item of each stream is on the tape. An item may be an [[event]] at an instant, an event with a start and an end, or a sample of a series. The `#[track(..)]` attribute on a stream, or on its trait, names this layout.
+
+What the tape holds for one stream is a [[track]]. The layout of a stream is one of three:
 
 | Layout   | An item on the tape                                                                                  |
 |----------|------------------------------------------------------------------------------------------------------|
@@ -14,19 +16,25 @@ A recorder that writes a device's streams to a tape (`ww_tape`, through `ww_tape
 
 - The layout comes first, then `dims(..)` and `flags` in any order, each at most once.
 - `dims(input, producer, ..)` names the dimensions a track of the stream may carry, at most 16, each once. A writer
-  gives their values when it records (`input=mic1`); a name not listed is refused. Without `dims` a track has none.
-- `flags`: every item carries a `u32` flags word beside it (a severity in its low bits, which summaries OR together).
-  Points and spans only; `#[track(series, flags)]` is refused.
-- A `series` item is a number, a fixed-size array of numbers or a struct of numbers, nested (each number a channel,
-  a `Fixed<..>` is its number). Anything else (a bool, a string, a vector, an enum, an option) is refused when the
-  API is loaded. A dependency's type the device leaves out of its introspection data is checked by the recorder once
-  the host has put its definition back (`ApiBundleOwned::series_shape` answers `Unresolved` until then).
-- Only streams a device sends are recorded: `#[track]` on a method, property, const, sink or `ww_impl!` is refused.
-  A trait's `#[track]` reaches the streams of that trait, not those of the traits it has through `ww_impl!`, which
-  have their own.
+  gives their values when it records (`input=mic1`), and the recorder refuses a name not listed. Without `dims`, a
+  track has none.
+- `flags`: every item carries a `u32` flags word beside it, with a severity in its low bits that summaries OR
+  together. Only points and spans take it; the macro refuses `#[track(series, flags)]`.
+- A `series` item is a number, a fixed-size [[array]] of numbers or a struct of numbers, nested. Each number is a
+  channel, and a `Fixed<..>` counts as its number. The macro refuses anything else: a bool, a string, a vector, an
+  enum, an option.
+- The device may leave a dependency's type out of its [[introspection]] data. The recorder checks such a type once the
+  host has put its definition back; until then, `ApiBundleOwned::series_shape` answers `Unresolved`.
+- A recorder records only the streams a device sends. The macro refuses `#[track]` on a [[method]], [[property]],
+  const, [[sink]] or `ww_impl!`. A trait's `#[track]` reaches the streams of that trait, not those of the traits it
+  has through `ww_impl!`, which have their own.
 
-The model names no tape type: a recorder maps `points` to `ww_tape`'s `EventsDef { ends: Instants }`, `spans` to
+The model names no tape type. A recorder maps `points` to `ww_tape`'s `EventsDef { ends: Instants }`, `spans` to
 `EventsDef { ends: Spans }` and `series` to a `SeriesDef`. Changing a stream's layout or `flags`, or dropping a name
-from `dims`, makes its tracks other tracks: `ww api check` reports a break of the API crate that keeps the wire,
-adding a name is compatible ([recorded streams](../evolution/rules_api.md#attributes-that-only-describe)).
+from `dims`, turns its tracks into other tracks. `ww api check` reports that as a break of the [[API crate]] that keeps
+the wire. Adding a name is compatible ([recorded streams](../evolution/rules_api.md#attributes-that-only-describe)).
+
+## Where to go next
+
+[Introspection](introspection.md), the next page, shows how a device describes its whole API to a host.
 

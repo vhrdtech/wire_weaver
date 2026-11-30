@@ -4,14 +4,14 @@ level: advanced
 
 # Traits in depth
 
-[Channels](../basic/channels.md) groups the thermometer's inputs into a sub-trait served as an array. This page
-covers the rest: traits from other crates, traits a firmware leaves out, attributes for evolution, and the trait
-rustdoc shows.
+[Channels](../basic/channels.md) groups the thermometer's inputs into a [[sub-trait]] served as an [[array]]. This page
+covers the rest. It shows traits from other crates, traits a firmware leaves out, attributes for evolution, and the
+trait that rustdoc shows.
 
-A trait is a block of an API: a set of methods, properties, streams and nested traits. The API root itself is one
-(`#[ww_api_root]`), and `ww_impl!(name: Trait)` puts another trait into it, once or as an array. A trait can come
-from the same file, to group related items, or from another crate, to reuse an API many devices share, such as a
-GPIO bank or a firmware updater from the [standard library](../std_library/overview.md).
+A trait is a block of an API: a set of [[methods]], [[properties]], [[streams]] and nested traits. The API root itself is one
+(`#[ww_api_root]`), and `ww_impl!(name: Trait)` puts another trait into it, once or as an array. A trait from the
+same file groups related items. A trait from another crate reuses an API that many devices share. Examples are a GPIO
+bank and a firmware updater from the [[standard library]] ([overview](../std_library/overview.md)).
 
 ```rust
 #[ww_api_root]
@@ -21,9 +21,9 @@ trait MyDevice {
 }
 ```
 
-WireWeaver traits are written in Rust syntax but not implemented like Rust traits: `ww_codegen!` reads the trait
-from its source file and generates the server's dispatch and the client's functions. What `#[ww_trait]` leaves in
-place is a Rust trait of the same name that only describes the API, so that `cargo doc` and docs.rs show it, see
+You write WireWeaver traits in Rust syntax, but you don't implement them like Rust traits. `ww_codegen!` reads the
+trait from its source file and generates the [[server]]'s dispatch and the [[client]]'s functions. `#[ww_trait]` leaves
+a Rust trait of the same name in place. It only describes the API, so that `cargo doc` and docs.rs show it, see
 [In rustdoc](#in-rustdoc) below.
 
 ## Grouping items
@@ -54,9 +54,10 @@ trait LedControl {
 }
 ```
 
-On the server, handlers of nested items carry the trait item's name as a prefix (`motor_control_turn_on`), and the
-generated client reaches them through it (`device.motor_control().turn_on()`). On the wire, each level adds one
-index to an item's path ([Resources addressing](../nomicon/addressing_paths.md)), so there are 4 paths here:
+On the [[server]], [[handlers]] of nested items carry the trait item's name as a prefix (`motor_control_turn_on`). The
+generated [[client]] reaches them through it (`device.motor_control().turn_on()`). On the wire, each level adds one
+index to an item's [[resource]] path ([Resources addressing](../nomicon/addressing_paths.md)), so there are 4 paths
+here:
 
 1. [0, 0] - `turn_on`
 2. [0, 1] - `turn_off`
@@ -68,10 +69,10 @@ wire.
 
 ## Optional trait attachments
 
-A `ww_impl!` marked `#[optional]` (or `#[optional(group)]`) is a block some builds of a firmware leave out, e.g. one
-behind a Cargo feature. A server leaves it out with `ww_codegen!(.., omit = ["diag"])` or
-`omit_if(not(feature = "pin-diag")) = ["diag"]`: no handlers to write for it, and clients see in the device's
-introspection data that it is left out instead of getting `Unimplemented` from every item. See
+A `ww_impl!` marked `#[optional]` (or `#[optional(group)]`) is a block that some builds of a firmware leave out, such
+as one behind a Cargo feature. A [[server]] leaves it out with `ww_codegen!(.., omit = ["diag"])` or
+`omit_if(not(feature = "pin-diag")) = ["diag"]`. You then write no [[handlers]] for it. [[Clients]] see in the
+device's [[introspection]] data that it is left out, instead of getting `Unimplemented` from every item. See
 [Optional items](optional_items.md#optional-traits).
 
 ```rust
@@ -82,14 +83,12 @@ trait Board {
 }
 ```
 
-TODO: splitting into multiple files
-
 ## Reusing traits from other crates
 
-A trait published in a crate is defined once and implemented by many devices: GPIO banks, I2C, UART, firmware
-updates, logs, counters, board and firmware info, memory access, CAN bus and more are in the
-[standard library](../std_library/overview.md). A device API puts such a trait in with `ww_impl!` and the trait's
-path; the crate providing it (`ww_gpio` here) is a normal Cargo dependency of the API crate, see ww_stdlib's
+A trait published in a crate is defined once, and many devices implement it. The [[standard library]] holds such
+traits: GPIO banks, I2C, UART, firmware updates, logs, counters, board info, memory access, CAN and more
+([overview](../std_library/overview.md)). A device API puts such a trait in with `ww_impl!` and the trait's
+path. The crate that provides it (`ww_gpio` here) is a normal Cargo dependency of the [[API crate]], as in ww_stdlib's
 `examples/all_gpio_api`:
 
 ```rust
@@ -101,30 +100,36 @@ pub trait AllGpioApi {
 ```
 
 The dependency can be a path, git or crates.io one (`ww_gpio = { git = ".." }`, `ww_gpio = "0.2"`). The macros
-read the trait's source where Cargo put it: a path dependency in place, a git or crates.io one at the exact version
-the `Cargo.lock` of the crate being built pins, in Cargo's own copy under `CARGO_HOME` (`git/checkouts/`,
-`registry/src/`). Cargo fetches them before it compiles anything, so this just works in a build; a tool reading an
-API crate that was never built (`ww api ...`) asks for `cargo fetch` first. Inside an API crate that Cargo fetched
-itself (one your project depends on, or a docs.rs build) only its publisher's `Cargo.lock` is at hand, so its
-crates.io dependencies are read at the newest matching version Cargo has. A tool or test run in a workspace (`ww api
-check`, the evolution checker) that reads a crate where Cargo put it for that workspace follows the workspace's
-`Cargo.lock`, not the one in the crate's checkout.
+read the trait's source where Cargo put it:
 
-Host code written for `ww_gpio::Bank` then works with any device that has a bank somewhere in its API, whatever the
-device, the path or the transport: see [Trait attachments](../nomicon/attachments.md). A host can also call a trait by
-its crate's name and version instead of its path, on a device whose API it doesn't know, for example to reboot any
-device into its updater: see [global trait addressing](../nomicon/addressing_global_full.md).
+- A path dependency is read in place.
+- A git or crates.io dependency is read in Cargo's own copy under `CARGO_HOME` (`git/checkouts/`, `registry/src/`).
+  The macros take the exact version that the built crate's `Cargo.lock` pins.
+
+Cargo fetches the dependencies before it compiles anything, so a build needs no extra step. A tool that reads an API
+crate that was never built (`ww api ...`) asks for `cargo fetch` first.
+
+An API crate that Cargo fetched itself has only its publisher's `Cargo.lock` at hand. One your project depends on is
+such a crate, and so is a docs.rs build. Its crates.io
+dependencies are then read at the newest matching version Cargo has. A tool or test run in a workspace follows the
+workspace's `Cargo.lock`, not the one in the crate's checkout. `ww api check` and the [[evolution checker]] are such
+tools.
+
+Host code written for `ww_gpio::Bank` then works with any device that has a bank somewhere in its API. The device,
+the path and the [[transport]] don't matter: see [Trait attachments](../nomicon/attachments.md). A host can also call a trait
+by its crate's name and version instead of its path, on a device whose API it doesn't know. It can, for example,
+reboot any device into its updater: see [global trait addressing](../nomicon/addressing_global_full.md).
 
 ## Resource attributes for evolution
 
-Two attributes on a resource tell the evolution checker and clients where it comes from:
+Two attributes on a [[resource]] tell the [[evolution checker]] and [[clients]] where it comes from:
 
 * `#[since = "w2.4"]` names the wire revision that added it. A host refuses to call it on a device of an older
   revision, before sending anything ([`#[since]`](../evolution/versions.md#since-what-an-older-device-has)).
-* `#[moved_from(w2.1, Thermo::self_test)]` names the place it had on an earlier line, as `Trait::resource`, when it
-  moved across a line break: into a sub-level, another trait, or under another name. The checker verifies that it is
-  the same resource and reports a move instead of a removal and an addition. A resource that moved over several
-  breaks keeps one attribute per earlier line.
+* `#[moved_from(w2.1, Thermo::self_test)]` names the place it had on an earlier line, as `Trait::resource`. It marks
+  a resource that moved across a line break: into a sub-level, another trait, or under another name. The checker
+  verifies that it is the same resource, and reports a move instead of a removal and an addition. A resource that
+  moved over several breaks keeps one attribute per earlier line.
 
 ```rust
 #[ww_trait]
@@ -145,9 +150,10 @@ place](../evolution/rules_api.md#moving-a-resource-across-a-line-break) has the 
 
 ## In rustdoc
 
-`#[ww_trait]` and `#[ww_api_root]` turn the trait into a Rust trait of the same name and visibility, with every
-resource and its doc comment, so an API crate's documentation on docs.rs or from `cargo doc` shows the whole API.
-Methods keep their signature, the other resources become functions returning a marker from `ww_api::api_doc`:
+`#[ww_trait]` and `#[ww_api_root]` turn the trait into a Rust trait of the same name and visibility. It holds every
+resource and its doc comment, so an [[API crate]]'s documentation on docs.rs or from `cargo doc` shows the whole API.
+[[Methods]] keep their signature. The other [[resources]] become functions that return a marker type from
+`ww_api::api_doc`:
 
 ```rust
 pub trait Uart {
@@ -163,13 +169,15 @@ pub trait Pin {
 }
 ```
 
-Access mode, array index, flow control, `#[since]` and `#[moved_from]` are added as the last paragraph of each
-resource's docs.
-`reserved!` doesn't show up. The trait is never implemented, handlers are generated by `ww_codegen!`
-(see [server side](methods.md#server-side)), but it can be linked from docs (`[Uart]`, `[Uart::rx]`).
+The macro adds the access mode, [[array]] index, flow control, `#[since]` and `#[moved_from]` as the last paragraph of
+each resource's docs. `reserved!` doesn't show up. Nothing implements the trait, since `ww_codegen!` generates the
+[[handlers]] (see [server side](methods.md#server-side)). Docs can still link to it (`[Uart]`, `[Uart::rx]`).
 
-Because it is a real trait, the compiler checks it in the API crate: every type must be valid Rust (`RefVec<'i,
-&'i str>`, not `RefVec<'i, str>`, lifetimes written out), and a trait used from another crate through `ww_impl!` must
+Because it is a real trait, the compiler checks it in the API crate. Every type must be valid Rust, with lifetimes
+written out: `RefVec<'i, &'i str>`, not `RefVec<'i, str>`. A trait used from another crate through `ww_impl!` must
 be `pub`.
 
-More: [Trait attachments](../nomicon/attachments.md), host code for a reusable trait on any device.
+## Where to go next
+
+- [Arrays](arrays.md), the next page, serves a trait or a [[property]] once per index.
+- [Trait attachments](../nomicon/attachments.md) shows host code for a reusable trait on any device.

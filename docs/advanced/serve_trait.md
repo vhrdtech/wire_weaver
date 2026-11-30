@@ -5,28 +5,28 @@ level: advanced
 # Serving a trait
 
 The door lock of [The same API in process](in_process.md) has a local implementation, `LocalDoorLock`, that callers
-in the same process use through its [[local trait]]. The same implementation can also be served to remote clients,
+in the same process use through its [[local trait]]. The same implementation can also be served to remote [[clients]],
 as the job queue is served in [A service on the PC](pc_service.md). Writing a handler per item would repeat what the
-trait already says. `serve_trait` generates the server's handlers instead, each calling the trait on one shared
+trait already says. `serve_trait` generates the [[server]]'s [[handlers]] instead, each calling the trait on one shared
 service.
 
 ## The server
 
-A server of a trait is a struct with the shared service and the connection's pumps. It implements `Serves`, which
+A [[server]] of a trait is a struct with the shared service and the [[connection]]'s [[pumps]]. It implements `Serves`, which
 hands out both, and the `ww_codegen!` call names the trait with `serve_trait`:
 
 ```rust
 --8<-- "examples/door_lock/src/server.rs:server"
 ```
 
-It is served on `wire_weaver_server` like any other backend, every connection with a server of its own around the
+It is served on `wire_weaver_server` like any other [[backend]], every connection with a server of its own around the
 same `Arc`:
 
 ```rust
 --8<-- "examples/door_lock/src/tests.rs:serve"
 ```
 
-The test of [One call site](in_process.md#one-call-site) runs its call site against this server through the client.
+The test of [One call site](in_process.md#one-call-site) runs its call site against this server through the [[client]].
 It gives the same report as the local lock.
 
 ## What the generated handlers do
@@ -44,36 +44,36 @@ It gives the same report as the local lock.
 
 The rules that follow from it:
 
-- **Order.** Calls and reads take `&self`, so the requests of one connection run side by side, started in the order
-  they came. Writes and stream opens run alone, after the requests before them finished ([The order of
+- **Order.** Calls and reads take `&self`, so the [[requests]] of one [[connection]] run side by side, started in the order
+  they came. Writes and [[stream]] opens run alone, after the requests before them finished ([The order of
   requests](service_requests.md#the-order-of-requests)). A write followed by a read is never reordered.
-- **Who asked.** `cx.call()` is the request's `CallContext`: the peer the transport saw, the connection, the caller's
+- **Who asked.** `cx.call()` is the request's `CallContext`: the [[peer]] the [[transport]] saw, the connection, the caller's
   trace and what is left of its deadline. The implementation decides by it as it does in the same process. The door
-  lock's `unlock` therefore refuses a client on an IP address ([Deciding by the
+  lock's `unlock` therefore refuses a [[client]] on an IP address ([Deciding by the
   caller](call_context.md#deciding-by-the-caller)).
-- **Deadline and cancel.** The server drops a call's future at the request's deadline or on the client's cancel, so
-  the implementation stops at the `.await` where it waits.
+- **Deadline and cancel.** The [[server]] drops a call's future at the request's deadline or on the client's cancel.
+  The implementation then stops at the `.await` where it waits.
 - **Errors.** `Ok` is the answer, and `CallError::Api(e)` the API's error. Every other error is answered with its
-  kind: `Denied`, `DeadlineExceeded`, `Cancelled`, `Overloaded`, `Unimplemented`, or the common error the
+  kind: `Denied`, `DeadlineExceeded`, `Cancelled`, `Overloaded`, `Unimplemented`, or the [[common error]] the
   implementation returned. `Unavailable`, `MessageTooBig` and `Internal` are answered as `Internal`. A client of an
   older `ww_client_server` sees the kinds it doesn't know as an unknown error.
-- **Indices.** An index outside `<array>_valid_indices`, or one the accessor refuses, is answered `BadIndex`. The pump
-  of an array's stream is named by the stream and the element's indices, so two elements' streams run side by side.
+- **Indices.** An index outside `<array>_valid_indices`, or one the accessor refuses, is answered `BadIndex`. The [[pump]]
+  of an [[array]]'s stream is named by the stream and the element's indices, so two elements' streams run side by side.
 - **Streams.** Every connection gets its own `ItemStream`. Sharing items between clients is the implementation's
   business: the door lock uses a `broadcast` channel. The pump ends at the stream's end or its first error and closes
   the client's stream, so the client's `ItemStream` ends there too.
 
 ## What `serve_trait` sets
 
-`serve_trait` sets the handlers' shape itself: `use_async = true`, owned arguments (`no_alloc = false`), calls and
-reads shared (`receiver_model = "_=shared"`), immediate methods, and getters and setters. Leave out those arguments.
+`serve_trait` sets the [[handlers]]' shape itself: `use_async = true`, [[owned]] arguments (`no_alloc = false`), calls and
+reads shared (`receiver_model = "_=shared"`), immediate [[methods]], and getters and setters. Leave out those arguments.
 
-Items the trait leaves out, such as observing (see [What the trait covers](in_process.md)), are handlers written by
+Items the trait leaves out, such as [[observing]] (see [What the trait covers](in_process.md)), are handlers written by
 hand beside the generated ones, in another `impl DoorLockServer` block. `ww api scaffold --alloc --use-async
 --receiver-model "_=shared"` prints their signatures. Firmware keeps its hand-written handlers, since the trait's
 owned types and boxed futures don't fit it.
 
 ## Where to go next
 
-- [A service without `Send`](serve_not_send.md): the trait and its server for a program on one thread.
+- [A service without `Send`](serve_not_send.md): the trait and its [[server]] for a program on one thread.
 - [Who may call](service_access.md#the-same-hook-in-the-same-process): one hook for local and remote callers.

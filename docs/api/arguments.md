@@ -4,12 +4,12 @@ level: advanced
 
 # Arguments that evolve
 
-An instrument's API grows. A later firmware wants a method to take one more argument, while the scripts on the bench
-still call it the old way. This chapter shows which changes to a method's arguments keep old and new programs talking
+An instrument's API grows. A later firmware wants a [[method]] to take one more argument, while the scripts on the bench
+still call it the old way. This page shows which changes to a method's arguments keep old and new programs talking
 to each other. It also shows how a growing list of arguments becomes one struct without changing a byte.
 
 The example is the [bench supply](../basic/errors.md#the-bench-supply), whose channel trait also has the two methods of
-this chapter, `set_limits` and `reset`. Start the simulated device in a terminal of its own:
+this chapter, `set_limits` and `reset`. Start the [[simulated device]] in a terminal of its own:
 
 ```sh
 cargo run -p bench_supply --example bench_supply_sim
@@ -17,7 +17,7 @@ cargo run -p bench_supply --example bench_supply_sim
 
 ## How arguments travel
 
-The device and the host never exchange a list of loose arguments. For each method and [[stream]] function, WireWeaver
+The device and the host never exchange a list of loose arguments. For each [[method]] and [[stream]] function, WireWeaver
 generates a struct whose fields are the arguments, and sends that. The struct is [[evolvable]], like any struct you
 derive without a size directive, as [Types that change](../basic/types_that_change.md) explains.
 
@@ -26,8 +26,7 @@ missing field with its default.
 
 ## Adding an argument with a default
 
-`reset` turns a channel's output off. A later version of the API adds `clear_limits`, which also sets both limits back
-to 0. `#[default = false]` says what the device assumes when a caller leaves the argument out:
+`reset` turns a channel's output off. A later version of the API adds `clear_limits`, which also clears both limits. The attribute `#[default = false]` says what the device assumes when a caller leaves the argument out:
 
 ```rust
 --8<-- "examples/bench_supply_api/src/lib.rs:reset"
@@ -72,13 +71,13 @@ channel in one [`bench_supply_api::Limits`] struct, marked `#[flatten]`:
 --8<-- "examples/bench_supply_api/src/lib.rs:limits"
 ```
 
-`#[flatten]` makes the struct the argument struct itself, so its fields are the arguments on the wire. The method
+`#[flatten]` makes the struct the argument struct itself, so its fields are the arguments on the wire. The [[method]]
 `set_limits(#[flatten] limits: Limits)` writes the same bytes as `set_limits(voltage: Voltage, current: Current)`.
 Changing a list of arguments into a flattened struct therefore keeps old programs working. From then on, the struct
 grows by its own rules: you append fields with `#[default]`. A test compares the bytes of both forms,
 in [`tests/args_evolution/src/lib.rs:same_bytes`].
 
-The handler takes the struct:
+The [[handler]] takes the struct:
 
 ```rust
 --8<-- "examples/bench_supply/src/lib.rs:handlers"
@@ -104,9 +103,9 @@ became a struct keeps working.
 
 `#[flatten]` has a few limits, and the build fails when a trait breaks one:
 
-- It goes on the only argument of a method or stream function. A flattened struct after other arguments may come in a
+- It goes on the only argument of a [[method]] or [[stream]] function. A flattened struct after other arguments may come in a
   later release.
-- The struct must be evolvable, so that it can gain fields. A `sized`, `self_describing` or `final_structure` struct
+- The struct must be [[evolvable]], so that it can gain fields. A `sized`, `self_describing` or `final_structure` struct
   is refused, and so is a type that isn't a struct.
 - `#[default]` can't go on a flattened argument. Give the struct's fields defaults instead.
 
@@ -115,13 +114,13 @@ Adding `#[flatten]` to an existing struct argument therefore changes its bytes.
 
 ## What changes in your code
 
-A new argument is compatible on the wire, yet your own code changes: the handler and the client call take one
-parameter more. The API crate's Rust API breaks, so its breaking version position goes up. `ww api check` reports such
+A new argument is compatible on the wire, yet your own code changes: the [[handler]] and the [[client]] call take one
+parameter more. The [[API crate]]'s Rust API breaks, so its breaking version position goes up. `ww api check` reports such
 a change as `breaking (Rust only, the wire is compatible)`. The [[wire version]] gets a new revision at most, so
 devices and hosts of both versions keep talking.
 
-The [evolution rules for arguments](../evolution/rules_api.md#arguments) list every change and what it breaks, including
-the changes that do break the wire, such as an argument added without a default.
+The [evolution rules for arguments](../evolution/rules_api.md#arguments) list every change and what it breaks. They
+include the changes that do break the wire, such as an argument added without a default.
 
 ## Where to go next
 

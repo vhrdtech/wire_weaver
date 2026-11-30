@@ -67,6 +67,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`blinky_dyn_py`](examples/blinky_dyn_py) | runtime | Python scripts of the blinky example, with wire_weaver_py of this checkout as the `wire_weaver` module |
 | [`blinky_evolved`](examples/blinky_evolved) | runtime | The blinky example after a change: the new host, and firmware of both versions simulated on a PC |
 | [`blinky_py`](examples/blinky_py) | runtime | Python wheel of the blinky example client |
+| [`book_examples`](tests/book_examples) | runtime | The examples catalogue of the book: its pages, and the checks that keep it complete |
 | [`book_outputs`](tests/book_outputs) | runtime | Golden outputs of the book's examples: a test writes what a reader would see into docs/generated/ and fails when the file is stale |
 | [`book_protocol`](tests/book_protocol) | runtime | Golden outputs of the Nomicon's protocol chapters: request and stream bytes, and a credit sink's exchange |
 | [`bounded`](tests/bounded) | runtime | Tests bounded lists and strings (MaxLen, SW-19) through generated server and client code |
@@ -238,7 +239,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`wire_weaver_client_benchmarks`](wire_weaver_client_benchmarks) | runtime | Benchmarks of wire_weaver_client: where a connect's time goes, step by step |
 | [`wire_weaver_py`](wire_weaver_py) | runtime | Python module talking to any WireWeaver device, with its API built at runtime from introspection data |
 | [`wire_weaver_server`](wire_weaver_server) | runtime | WireWeaver host server: many connections to one API, on any async runtime |
-| [`ww_book`](ww_book) | runtime | Assembles the WireWeaver book: copies the pages and feature trackers of the repositories it takes by git into docs/ |
+| [`ww_book`](ww_book) | runtime | Assembles the WireWeaver book: copies the pages of the repositories it takes by git into docs/ |
 | [`ww_byte_stream`](ww_byte_stream) | runtime | WireWeaver over byte streams: the connection preamble and message framing |
 | [`ww_calloop`](ww_calloop) | runtime | WireWeaver host server on a calloop event loop: its clock, TCP and UDP listeners |
 | [`ww_client_server`](ww_client_server) | runtime | Client-server API model data types for both no_std and std. |

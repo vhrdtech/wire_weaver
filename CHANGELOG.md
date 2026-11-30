@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - Fix: `cargo run` in `examples_mcu/ecc_flash_g0b1` no longer asks for `--bin`: the package names its default binary.
+- Book Reference: the examples pages are written from `docs/examples/catalogue.toml` with the chapters using each, and checked (DOC-17); see `tests/book_examples`.
 - Book Reference: the command line reference is a page per command group, with help text written by a golden test (DOC-17); see `wire_weaver_cli`.
 - Book Reference: the five feature trackers are one page of links, no longer copied into the book (DOC-17); see `ww_book`.
 - Book Nomicon: Inside shrink_wrap and code size split into eight pages (wire format internals and encodings,

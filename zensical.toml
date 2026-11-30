@@ -497,7 +497,10 @@ nav = [
                 ]
             },
             { "Examples and templates" = [
-                    "examples/examples.md",
+                    { "All examples" = "examples/examples.md" },
+                    "examples/basic.md",
+                    "examples/advanced.md",
+                    "examples/boards.md",
                     "examples/wire_sizes.md",
                     { "wire_weaver_template repo" = "https://github.com/vhrdtech/wire_weaver_template" }
                 ]

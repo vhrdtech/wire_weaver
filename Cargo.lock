@@ -443,6 +443,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "book_examples"
+version = "0.1.0"
+dependencies = [
+ "book_outputs",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "book_outputs"
 version = "0.1.0"
 

@@ -34,8 +34,8 @@ revision; a dashed one records that the line was retired.</figcaption>
 
 In words: 1.0.0 was the first release, line 1 at w1.0. 2.0.0 started line 2 at w2.0 beside it. 2.1.0 and 2.2.0 gave
 line 1 `calibrate` (w1.1) and `uptime` (w1.2), and 2.3.0 gave line 2 `self_test` (w2.1). 3.0.0 started line 3 at
-w3.0, and 4.0.0 retired line 1. Before 1.0.0, the API lived on the [design line](versions.md#w0-the-design-line),
-which keeps no snapshot.
+w3.0, and 4.0.0 retired line 1. Before 1.0.0, the API lived on the [design line](versions.md#w0-the-design-line);
+this history keeps no snapshot of that time.
 
 ## Several lines in one crate
 

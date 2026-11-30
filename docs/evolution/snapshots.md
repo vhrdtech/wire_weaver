@@ -47,9 +47,38 @@ root's file follows a few rules:
 * A root with no earlier snapshot is saved unchecked. When the crate has older snapshots, `ww api save` warns, since
   a root that was renamed or moved matches none of them by name.
 * A root that leaves the crate gets a `.removed` file, a one-line record of the version that retired it.
-* A root on the [[design line]] gets no file at all.
+* A root on the [[design line]] gets a preliminary file like any other root. While it stays on `w0`, saving again
+  replaces the file of the crate version without a bump.
 
 A root's file checked by itself, or given to `--against`, is compared with that root alone.
+
+## Embedding a crate's own snapshot
+
+Some values travel with their description: a recording file that carries the bundle of the types it holds, or a
+message that a reader decodes without the crate that defines it. The writer then needs its own crate's bundle as
+bytes, and the API hash that names it. The macro `own_snapshot!()`, in `ww_api`'s prelude, provides both from the
+crate's saved snapshot. Call it once in the types crate, at the top level of `lib.rs`:
+
+```rust
+--8<-- "tests/own_snapshot_api/src/lib.rs:embed"
+```
+
+The call defines two constants. `SNAPSHOT_BUNDLE` holds the shrink_wrap bytes of the bundle that the crate's
+snapshot file stands for, the same bytes `ww_snapshots` encodes when it reads that file. `SNAPSHOT_API_HASH` is the
+API hash of those bytes, the first 8 bytes of their SHA-256. The crate in the example has no API root: it is a crate
+of plain wire types on the design line, and its saved snapshot holds those types.
+
+The macro reads only the crate's own file, `api_snapshots/<crate>_<major>_<minor>_<patch>.ron`, when the crate
+compiles. It walks no source, and it needs no build script. The crate's own definitions are in the bundle in full.
+Types from other crates are named by crate, version and signature, as in any snapshot, and a reader takes their
+definitions from those crates' own snapshots through the chain below. The bytes are therefore the same whether the
+crate is a path, git or crates.io dependency: Cargo packages `api_snapshots/` with the crate unless its `include` or
+`exclude` leaves the directory out.
+
+A missing snapshot is a compile error that names `ww api save`. The macro does not compare the snapshot with the
+source; the crate's evolution test does, and on the design line it fails when the source changed since the last
+save. A crate with several API roots names one, `own_snapshot!(root = "wire_v2::Thermo")`, and gets the newest
+snapshot of that root saved by its version or an earlier one.
 
 ## Finding the definitions of a dependency
 

@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `own_snapshot!()` embeds a types crate's own saved snapshot as bundle bytes and API hash (EVO-86); see `wire_weaver_derive`.
+- Breaking: `ww api save` keeps a preliminary snapshot on w0, and a stale one fails the check (EVO-41); see `wire_weaver_evolution`.
 - Fix: `cargo run` in `examples_mcu/ecc_flash_g0b1` no longer asks for `--bin`: the package names its default binary.
 - Book Reference: the standard library list has pages for `ww_counters`, `ww_dfu` and `ww_recorder` (DOC-17); see ww_stdlib.
 - Book Articles: `Series` is an essay again; its measurements moved to the Nomicon's series page (DOC-17); see `docs/articles/series.md`.

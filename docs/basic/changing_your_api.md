@@ -62,7 +62,7 @@ The wire version sits in the crate's WireWeaver metadata:
 revisions. An addition such as `led_toggle` bumps the revision, from `w1.0` to `w1.1`. A change that breaks the
 wire starts a new line, `w2.0`, and a device and a host on different lines refuse each other with a clear message.
 A new API starts on `w0.0`, the [design line](../evolution/versions.md#w0-the-design-line), where every change is
-allowed; its first release moves to `w1.0`.
+allowed and its snapshot is replaced on each save; its first release moves to `w1.0`.
 
 The crate version moves by Cargo's rules. An addition bumps the compatible position, here the patch: 0.1.0 becomes
 0.1.1. A change that breaks Rust code bumps the breaking position, which is the minor before 1.0.

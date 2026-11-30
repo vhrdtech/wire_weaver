@@ -67,7 +67,7 @@ or pick a name unique enough for internal use.
 
 The crate carries two versions, as [Changing your API](changing_your_api.md) explains: the crate version for Rust
 code and the [[wire version]] for devices and hosts. A new API starts on `w0.0`, the design line, where any change is
-allowed and no [[snapshots]] are kept. Its first release moves to `w1.0`, as the thermometer's has. From then on,
+allowed and the [[snapshots]] it keeps are preliminary. Its first release moves to `w1.0`, as the thermometer's has. From then on,
 the [[evolution checker]] watches every change.
 
 ## Starting from a template

@@ -6,7 +6,7 @@ level: nomicon
 
 <!-- Generated from tests/conformance/corpus.json by `just conformance-update`, do not edit. -->
 
-The [conformance corpus](conformance.md) is a set of values with their golden bytes. Several implementations of the
+The [conformance corpus](conformance.md) is a set of values with their [[golden bytes]]. Several implementations of the
 [[wire format]] run it, and this page shows what each of them does with each case. A cell holds one of four marks:
 
 | Mark | Meaning |
@@ -619,7 +619,7 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 
 ## Wire changes
 
-The frozen golden bytes guard (TEST-24) accepts these cases as deliberate breaks. Each one has its `EVO-n` item and a `**Breaking:**` CHANGELOG entry.
+The frozen [[golden bytes]] guard (TEST-24) accepts these cases as deliberate breaks. Each one has its `EVO-n` item and a `**Breaking:**` CHANGELOG entry.
 
 | Case | Change |
 |---|---|

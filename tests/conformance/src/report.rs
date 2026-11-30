@@ -30,7 +30,7 @@ level: nomicon
 
 <!-- Generated from tests/conformance/corpus.json by `just conformance-update`, do not edit. -->
 
-The [conformance corpus](conformance.md) is a set of values with their golden bytes. Several implementations of the
+The [conformance corpus](conformance.md) is a set of values with their [[golden bytes]]. Several implementations of the
 [[wire format]] run it, and this page shows what each of them does with each case. A cell holds one of four marks:
 
 | Mark | Meaning |
@@ -182,7 +182,7 @@ pub fn render(corpus: &Corpus) -> String {
     if !wire_changes.is_empty() {
         let _ = writeln!(
             out,
-            "\n## Wire changes\n\nThe frozen golden bytes guard (TEST-24) accepts these cases as deliberate breaks. \
+            "\n## Wire changes\n\nThe frozen [[golden bytes]] guard (TEST-24) accepts these cases as deliberate breaks. \
              Each one has its `EVO-n` item and a `**Breaking:**` CHANGELOG entry.\n\n| Case | Change |\n|---|---|"
         );
         for (name, reason) in wire_changes {

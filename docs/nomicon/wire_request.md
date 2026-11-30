@@ -38,7 +38,7 @@ A [[request]] is a struct of five fields:
 
 The test crate `dispatch_golden` holds a corpus of [[requests]] and the replies a [[server]] gives. One of its cases is a
 call of `with_args(a: u8, b: u16) -> u32` with `a` = 5 and `b` = 300. The request, 7 bytes, is below. Its bytes come
-from a real run, and the same case is checked against the [[dispatcher]]'s golden bytes.
+from a real run, and the same case is checked against the [[dispatcher]]'s [[golden bytes]].
 
 ```bits
 --8<-- "docs/generated/protocol/call_request_bits.txt"

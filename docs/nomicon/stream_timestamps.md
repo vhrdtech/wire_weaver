@@ -11,8 +11,8 @@ That is 5 bytes, and it wraps every 71.6 minutes. A device uses one clock for ev
 
 ## How the client unwraps a time
 
-The [[client]] unwraps every device time it gives out by one rule, for [[event]] [[heads|stream head]], the items of batched [[streams]] and
-[[observe]] updates alike:
+The [[client]] unwraps every device time it gives out by one rule. The rule is the same for [[event]] [[heads|stream head]], the items
+of batched [[streams]] and [[observe]] updates:
 
 - A time in wrapping storage (`U32` microseconds, `U16` milliseconds) comes as a `U64` in the same prefix, counting on
   across wraps.
@@ -41,7 +41,7 @@ A [[stream]] chooses how often it stamps time:
 ## Two budgets
 
 An ADC at 500 kS/s, 12 bits packed, one channel, makes 750 KB/s. In blocks of 1024 samples (1.5 KiB), the [[event]] header
-and [[head|stream head]] take 0.7 %, and a `t` in every event 0.3 % more. A timestamp per sample would take 15 % and tell nothing, since
+and [[head|stream head]] take 0.7 %. A `t` in every event adds 0.3 %. A timestamp per sample would take 15 % and tell nothing, since
 the rate is fixed. Use blocks of about 1 KiB and an anchor every 50 ms.
 
 An I2C monitor at 1 MHz with about 20 000 transactions per second, in chunks of 32, sends 625 events per second. Each

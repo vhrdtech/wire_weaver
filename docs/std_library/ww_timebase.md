@@ -198,7 +198,7 @@ the [[hub]].
   ([`ww_si::Unwrapper`](ww_si.md)). `shared_us` is a plain `u64`, since UTC needs all 64 bits. A `Second` in a `U64`
   would make such a device enable 64-bit numbers for one field.
 * The host side is `wire_weaver_client::clock_sync`, behind its `clock_sync` feature, which is on by default. The
-  `ww_clock_sync` crate re-exports it for any process holding a device connection: the `ww` CLI, or a device's own
+  `ww_clock_sync` crate re-exports it for any process holding a device [[connection]]: the `ww` CLI, or a device's own
   CLI or GUI.
 * Every direct connection steers its device by itself ([below](#steering-in-every-direct-connection)).
   `ClockSync::start(&cmd, Options::default())` does the same with a program's own options: it polls, fits and steers
@@ -217,7 +217,7 @@ the [[hub]].
 ### Steering in every direct connection
 
 A program that connects to a device directly, not through the [ww hub](../advanced/hub_clock_sync.md), steers the
-device's clock onto the PC's UTC by itself (CLT-46). The connection checks whether the device serves
+device's clock onto the PC's UTC by itself (CLT-46). The [[connection]] checks whether the device serves
 `Clock` with `host_sync` in its [[introspection]] data. A connection without that data (`traits_only`) tries `now()`
 once instead. When the device serves it, the connection runs a sync in a task of its own. It uses the
 [rate cache](#the-rate-cache) of the device's serial and the connection's `ClientMeta` as its
@@ -267,7 +267,7 @@ the cache.
 With `Options::rate_cache` set, the fit takes the cached rate and fits only the offset from the first reading on
 (`Estimator::set_prior`). The first steer point then goes out a round trip after connecting. After 20 s
 (`EstimatorConfig::prior_span`) the readings' own rate takes over, and the cache saves it again every minute. Between
-connections the device keeps its last rate in holdover. A new connection or a restarted hub therefore finds it close,
+[[connections]] the device keeps its last rate in holdover. A new connection or a restarted hub therefore finds it close,
 and quickly pulls it back within its lock tolerance.
 
 The simulation shows what to expect on a full-speed link with up to 2 ms of jitter per round trip. After 10 s the

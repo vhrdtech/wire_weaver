@@ -4,8 +4,8 @@ level: basic
 
 # A first look
 
-This chapter runs a small device on your PC and calls it three ways: from a Rust program, from the `ww` command
-line tool and from Python. It takes about five minutes and needs no board. Nothing is explained in depth here; the
+This chapter runs a small device on your PC and calls it in three ways: from a Rust program, from the `ww` tool and
+from Python. It takes about five minutes and needs no board. Nothing is explained in depth here; the
 Basic part builds the same device step by step, starting with [A device on your PC](../basic/first_device.md).
 
 The device is blinky, an LED that a host turns on and off. On your PC, the LED is a line of text that the device

@@ -10,8 +10,8 @@ level: basic
 { style="text-align:center" }
 
 WireWeaver is a set of Rust crates for the API between a device and a computer. You describe what the device offers
-as one Rust trait, and WireWeaver generates the code for both ends: the [[server]] that runs in the device's firmware
-and the [[client]] that a program on the computer calls. The two ends exchange bytes in [[ShrinkWrap]], a dense
+as one Rust trait. From it, WireWeaver generates the code for both ends.
+The [[server]] runs in the device's firmware, and a program on the computer calls the [[client]]. The two ends exchange bytes in [[ShrinkWrap]], a dense
 [[wire format]] of its own.
 
 <div style="text-align:center" markdown>
@@ -22,8 +22,8 @@ and the [[client]] that a program on the computer calls. The two ends exchange b
 
 ## One trait, two ends
 
-A device's API is a list of what a host may do with it: call a function, read or write a value, receive a [[stream]] of
-readings. In WireWeaver that list is an [[API trait]], a Rust trait marked `#[ww_api_root]`, in a crate of its own.
+A device's API is a list of what a host may do with it. A host can call a function, read or write a value, or
+receive a [[stream]] of readings. In WireWeaver that list is an [[API trait]], a Rust trait marked `#[ww_api_root]`, in a crate of its own.
 The figure shows what grows from it.
 
 <figure class="vz-figure" markdown="0">
@@ -37,14 +37,14 @@ calls the function you wrote for it, a [[handler]], and encodes the reply. On th
 [[client]] with one Rust function per item of the trait. Neither side hand-writes a byte of the protocol, so the two
 can't disagree about it.
 
-The device also carries a description of its own API. The `ww` command line tool and the Python package read that
+The device also carries a description of its own API. The `ww` command line tool and the Python module read that
 description from the device and call it without any generated code. You can poke a new firmware from a terminal
 before a host program for it exists.
 
 ## Who it is for
 
-WireWeaver is for people who build a device and the software that talks to it: a sensor, a motor controller, a lab
-instrument, a board on a test bench. It assumes that the firmware is written in Rust.
+WireWeaver is for people who build a device and the software that talks to it. The device can be a sensor, a motor
+controller, a lab instrument or a board on a test bench. It assumes that the firmware is written in Rust.
 
 - **Firmware on small targets.** The [[server]] needs no allocator and no operating system. It runs on a Cortex-M0+,
   such as the STM32G0B1 of the book's board examples.

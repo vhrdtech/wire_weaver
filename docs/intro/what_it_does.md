@@ -101,11 +101,11 @@ the first call.
 
 A device carries a description of its own API, and [[introspection]] lets a tool read it. The `ww` command line tool
 lists the devices it finds, prints a device's API tree, calls [[methods]], reads, writes and [[observes]] [[properties]], and
-updates firmware. The Python package builds an object for the device at run time, so a script calls
+updates firmware. The Python module builds an object for the device at run time, so a script calls
 `dev.set_led(True)` on any firmware without a build step. Both check units and [[bounds]] as the Rust [[client]] does.
 
 - [From the command line](../basic/command_line.md) introduces `ww`.
-- [From Python](../basic/python.md) introduces the Python package.
+- [From Python](../basic/python.md) introduces the Python module.
 - [Python in full](../python.md) covers [[streams]], observing and log files from a script.
 
 ## The standard library
@@ -122,7 +122,7 @@ works with every device that serves it.
 ## Changing an API without breaking it
 
 Firmware and host programs are updated at different times, so an old host meets new firmware and the other way
-round. WireWeaver lets an API grow in a way that keeps both working: new [[methods]], [[properties]] and fields come with a
+round. WireWeaver lets an API grow in a way that keeps both working. New [[methods]], [[properties]] and fields come with a
 version mark, and both ends compare versions when they connect. The [[evolution checker]] compares two versions of an
 API and says whether the change breaks anything, so you learn it before a device ships.
 
@@ -133,8 +133,8 @@ API and says whether the change breaks anything, so you learn it before a device
 ## Watching a running device
 
 A host can [[observe]] a [[property]] instead of reading it again and again: the device sends each new value as it
-changes. A motor controller with dozens of variables at several rates can be watched live this way, within a
-budget of bytes per second that the device grants. [[Streams]] can send values in [[batches]], keep [[running totals]], and
+changes. A motor controller with dozens of variables at several rates can be watched live this way. The device
+grants the host a budget of bytes per second for it. [[Streams]] can send values in [[batches]], keep [[running totals]], and
 compress series of samples. [[Counted streams]] tell the host when an item was lost.
 
 - [Watching a value](../basic/observing.md) is the Basic chapter.
@@ -145,22 +145,23 @@ compress series of samples. [[Counted streams]] tell the host when an item was l
 
 The same API can be served by more than a device:
 
-- A program can use the API as a plain Rust trait in the same process, and switch to a remote device without changing
-  its calls ([local trait](../advanced/in_process.md)).
+- A program can use the API as a plain Rust trait in the same process ([local trait](../advanced/in_process.md)). It
+  can switch to a remote device later without changing its calls.
 - A [[server]] can have many [[clients]] at once, on a device as well as on a computer. A program on a PC serves its API to
-  many clients ([A service on the PC](../advanced/pc_service.md)), and a firmware serves several hosts over UDP
+  many clients ([A service on the PC](../advanced/pc_service.md)). A firmware serves several hosts over UDP
   ([several hosts on one port](../transport/udp.md#several-hosts-on-one-port)). Several hosts on a WebSocket device
   and nodes on a CAN bus are planned (`SRV-88` and `TR-6` in [`FEATURES.md`](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md)).
-- A slot in an API can hold an API known only at run time, such as an extension served by another process or a
-  WebAssembly module loaded onto the device ([mounts](../advanced/mounts.md), [wasm modules](../advanced/modules.md)).
+- A slot in an API can hold an API known only at run time ([mounts](../advanced/mounts.md),
+  [wasm modules](../advanced/modules.md)). Such an API can be an extension served by another process, or a
+  WebAssembly module loaded onto the device.
 - The per-user [[hub]] holds the devices of a computer and shares each of them between several programs
   ([local sockets and the hub](../advanced/hub_sharing.md)).
 
 ## What it costs on a microcontroller
 
 Firmware lives with small flash, little RAM and interrupts that must stay short. WireWeaver measures what its code
-costs there: the flash of a [[server]] and of each feature, the stack of the hot paths, and the instructions of the
-encoders. The measurements are part of the repository and run again when the code changes.
+costs there. It measures the flash of a [[server]] and of each feature, the stack of the hot paths, and the
+instructions of the encoders. The measurements are part of the repository and run again when the code changes.
 
 - [What a server costs in flash](../articles/flash_budget.md) gives the flash of a server, feature by feature.
 - [Code size on small CPUs](../serdes/code_size.md) explains where the bytes of the [[wire format]] go.
@@ -169,4 +170,4 @@ encoders. The measurements are part of the repository and run again when the cod
 
 Each area has more items than this chapter names, and some are planned rather than done. The feature trackers of
 WireWeaver and of the repositories it uses list every item with its status, and the Reference links them.
-[How to read this book](reading.md) explains how the parts of this book build on each other.
+The next chapter, [A first look](first_look.md), runs a small device on your PC and calls it.

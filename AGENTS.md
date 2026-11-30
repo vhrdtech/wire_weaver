@@ -16,9 +16,8 @@ Read `docs/index.md` first, then `docs/serdes/shrink_wrap.md` and `wire_format.m
 shrink_wrap repository, the pages of `ww_si`, `ww_numeric`, `ww_version`, `ww_error`, `ww_date_time` and the units in
 the ww_base repository, the standard library's API pages in the ww_stdlib repository: `just book-assemble` copies
 them into `docs/serdes/` and `docs/std_library/` (git-ignored) from the checkouts `Cargo.lock` pins, and
-ww_stdlib's and ww_tape's from their `main` branch (`book_sources.toml`, `ww_book`); of ww_tape only its feature
-tracker comes, into `docs/tape/`. Tapes and logring have books of their own in their repositories, linked by URL
-from `docs/tapes.md` and `docs/logring.md`, never included. Prefer the docs (`docs/`, built with zensical) to the source; where they are unclear, the source and its
+ww_stdlib's from its `main` branch (`book_sources.toml`, `ww_book`). Tapes and logring have books of their own in
+their repositories, linked by URL from `docs/tapes.md` and `docs/logring.md`, never included. Prefer the docs (`docs/`, built with zensical) to the source; where they are unclear, the source and its
 comments are authoritative.
 
 ## Numbers are typed: never a bare integer or float
@@ -103,7 +102,8 @@ checkout in the worktree's `.cargo/config.toml` (never committed); the crate wal
 
 `FEATURES.md` is the feature tracker and roadmap, the only place status is kept (no README checklists, TODO files or
 external trackers). Check it before starting a feature and update the matching item in the same change when finishing
-one (conventions at its top). The book links it on GitHub from its Reference; edit the root file only.
+one (conventions at its top). The book only links the five repositories' trackers on GitHub
+(`docs/reference/feature_trackers.md`); no tracker is copied into it.
 
 - IDs are stable per area (`SW-3`, `SRV-4`, `CLT-12`): never renumber or reuse one, new items take the next free
   number of their area. Use them in commit messages, CHANGELOG entries and `// TODO(SRV-4): ...`.

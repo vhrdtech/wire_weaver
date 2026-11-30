@@ -81,7 +81,7 @@ to four seconds. The choices, best first:
    avoids a stall of about 2 s per erase. With 64-byte items, one comes every 2000 writes or so, and `maintain()` puts
    it where it hurts least.
 
-A store in a single sector is not offered (STD-33 in [Features](../features.md)). It would have to erase the sector
+A store in a single sector is not offered (STD-33 in [`FEATURES.md`](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md)). It would have to erase the sector
 that holds the only copy of every record and write them back from RAM. A power cut in that window, the whole erase
 and the rewrite, loses every group, user settings and factory data alike. On a device with exactly one sector to
 spare, external NOR flash is the better place.

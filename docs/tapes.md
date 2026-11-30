@@ -42,5 +42,5 @@ A crash, a torn write or a flipped bit costs only the bytes it touched. A reader
 ## Where to read more
 
 The [ww_tape book](https://tape.vhrd.tech/) explains the concepts, writing and reading tapes, events and series,
-recovery after damage, and the format block by block. Its [feature tracker](tape/features.md) is part of this book's
-feature tracker too.
+recovery after damage, and the format block by block. What of it works today is in its
+[feature tracker](https://github.com/vhrdtech/ww_tape/blob/main/FEATURES.md).

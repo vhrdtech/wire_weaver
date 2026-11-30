@@ -478,28 +478,19 @@ nav = [
                     "std_library/ww_indication.md"
                 ]
             },
-            "glossary.md",
-            "reference/for_writers.md",
             { "Examples and templates" = [
                     "examples/examples.md",
                     "examples/wire_sizes.md",
                     { "wire_weaver_template repo" = "https://github.com/vhrdtech/wire_weaver_template" }
                 ]
             },
+            "glossary.md",
+            "reference/for_writers.md",
+            "reference/feature_trackers.md",
             # Tapes and logring have books of their own; these pages say what each is and link there
             { "Other books" = [
                     "tapes.md",
                     "logring.md"
-                ]
-            },
-            # The trackers live in their repositories; the copies docs/features.md and the assembled ones stay
-            # built for the links into them, out of the nav
-            { "Feature trackers" = [
-                    { "WireWeaver" = "https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md" },
-                    { "shrink_wrap" = "https://github.com/romixlab/shrink_wrap/blob/main/FEATURES.md" },
-                    { "ww_base" = "https://github.com/vhrdtech/ww_base/blob/main/FEATURES.md" },
-                    { "ww_stdlib" = "https://github.com/vhrdtech/ww_stdlib/blob/main/FEATURES.md" },
-                    { "ww_tape" = "https://github.com/vhrdtech/ww_tape/blob/main/FEATURES.md" }
                 ]
             }
         ]

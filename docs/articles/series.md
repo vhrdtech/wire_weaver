@@ -467,7 +467,7 @@ These tables count the encode, the `Series` writes of a batch. The whole `poll_p
 75.5 k cycles for a 32-row FOC batch on the H725 at `opt-level = 3` ([a few properties](#a-few-properties-of-a-level),
 a batch with a current ramp, so more than the quiet one above), 13 % of the core at 25 kHz with the rows; 121.5 k at
 `"z"`, 20 %. With the bit writer before SW-68 it was 99.9 k and 172.2 k (17 % and 27 %), and until
-[API-52](../features.md) 191 k and 513 k (30 % and 77 %): whenever a batch's worst case
+[API-52](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md) 191 k and 513 k (30 % and 77 %): whenever a batch's worst case
 didn't fit the outbox's free room, the poll measured it first by rebuilding each column of the batch into a scratch
 and walking it, and the outbox walked its entries for every lookup. Now a batch is written straight into the free
 room and measured only when it doesn't fit, a measure counts from the store's arrays, and the outbox keeps its
@@ -522,7 +522,7 @@ What limits first:
 Where a poll's cycles go, from its profile on the Cortex-M4F model (18 400 instructions for a 3-value batch, 22 900
 before the word-wide bit writer of SW-68): the codec itself (delta, packed blocks, bit writer, runs) about 5 100,
 9 300 before; each column's own framing (count, tag runs, the check that no tag changes) 2 000, the ring copy 1 800,
-the update's framing, the outbox and the poll's own code the rest. [API-52](../features.md) took 3 to 6 % off these
+the update's framing, the outbox and the poll's own code the rest. [API-52](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md) took 3 to 6 % off these
 polls (the FOC poll lost half, see above): this bench's 4 KB outbox always had room for a batch's worst case, so its
 batches were never measured. SW-68 took 13 to 15 % off them on the H725 (17 % at `"z"`), and what is left is about
 as much codec as framing around it: less framing per column would move it next. So today a device observes a few values at every period up to a few
@@ -890,11 +890,11 @@ the FOC bench (72.7 → 74.2 KB on the M4F, 84.9 → 86.5 KB on the H725); at `o
 - **More from cells.** The snapshot modes (periodic, on change) could read a cells level's latest row instead of
   calling getters, and batched streams fed from an interrupt (ADC samples) could get the same cells.
 - **Strings and frames in batches.** Codecs across items
-  ([API-51](../features.md), a "same" bit per string, a frame XOR'd with the last one) and dictionary compression for
-  strings ([SW-28](../features.md)) would make text cheaper per item; frame splitters for byte streams
-  ([STD-41](../features.md): newline, idle gap, length field, CRC frames, COBS, Modbus RTU) would cut a UART or CAN
+  ([API-51](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md), a "same" bit per string, a frame XOR'd with the last one) and dictionary compression for
+  strings ([SW-28](https://github.com/romixlab/shrink_wrap/blob/main/FEATURES.md)) would make text cheaper per item; frame splitters for byte streams
+  ([STD-41](https://github.com/vhrdtech/ww_stdlib/blob/main/FEATURES.md): newline, idle gap, length field, CRC frames, COBS, Modbus RTU) would cut a UART or CAN
   byte stream into bounded frames, which a batched stream can take.
-- **Less framing per column.** With the poll's own bookkeeping gone ([API-52](../features.md)), what is left
+- **Less framing per column.** With the poll's own bookkeeping gone ([API-52](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md)), what is left
   around the codec is each column's framing: its count, its tag runs and the check that no tag changes, about
   500 instructions a column on a Cortex-M4F; one framing for a whole level would make the high rates cheaper.
 - **Room kept in the format.** The reserved predictor escape is for a common factor per column, the values divided
@@ -902,6 +902,6 @@ the FOC bench (72.7 → 74.2 KB on the M4F, 84.9 → 86.5 KB on the H725); at `o
   better float coders (Chimp, ALP). Diffs across batches would save the first values,
   about 8 B per batch, but only on reliable streams and with resync rules after a gap; not worth it at 32 items.
 
-The feature tracker has the state of all of this: [SW-60](../features.md), SW-62, SW-63, SW-64, SW-68 for the type, the
+The feature tracker has the state of all of this: [SW-60](https://github.com/romixlab/shrink_wrap/blob/main/FEATURES.md), SW-62, SW-63, SW-64, SW-68 for the type, the
 store, the fast encoder, the column-wise writer and the word-wide bit writer, API-41, API-39, API-49 and API-50 for batched streams, batched observe, the shared clock and
 observe cells.

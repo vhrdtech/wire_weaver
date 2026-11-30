@@ -4,6 +4,7 @@
 
 ### ⚠️ Breaking
 
+- The copied feature trackers are gone: `features`, `features_page` and `book` of a source, `TRACKER_PAGE`, `Located::tracker` and `Repository::files`; remove them from `book_sources.toml` (DOC-17).
 - `ww-book check` and `check` are gone: the kit's `vz check` checks the book's frame over the assembled pages (`just book-check`) (DOC-21).
 
 ### 🚀 Features

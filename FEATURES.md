@@ -28,9 +28,8 @@ planned, for humans and AI agents alike. No other tracker keeps status.
 - Wording: the bold title names the thing as a noun phrase. A done item says in one to three sentences what it does
   for the user, then gives its pointer. An open item says what is missing or wrong and what done looks like. No
   history: who found it, when or how goes to the commit or the log.
-- The book builds this file whole into `docs/features.md`, out of the nav; its Reference links this file on GitHub.
-  Nested lists and paragraphs inside an item are therefore indented by 4 spaces, as Python-Markdown requires. Edit
-  this root file only.
+- The book's Reference links this file on GitHub (`docs/reference/feature_trackers.md`); no copy of it is in the
+  book. Nested lists and paragraphs inside an item are indented by 4 spaces.
 - New ideas go into the matching area as 💡. Small code-level gaps stay `TODO` comments in the source; only those that
   limit users or block a feature get an item here.
 
@@ -2299,9 +2298,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   site vendors copies, and `tests/docs_highlight` fails when they differ from the ww_lsp `Cargo.lock` pins. Colours
   reuse the theme's `--md-code-hl-*-color` variables for both palettes.
 - ✅ **DOC-12 Tapes and logring in books of their own** — The ww_tape and logring books build in their own repositories;
-  `docs/tapes.md` and `docs/logring.md` say what each is and link there, and no book includes another. `ww-book
-  assemble` copies only ww_tape's feature tracker (`book_sources.toml` gives it a `book` URL), so the feature trackers
-  keep their Tape items.
+  `docs/tapes.md` and `docs/logring.md` say what each is and link there, and no book includes another. The
+  Reference links each repository's feature tracker on GitHub (`docs/reference/feature_trackers.md`).
 - ✅ **DOC-13 The book on the `vhrd_zensical` kit** — The book builds on the `vhrd_zensical` kit, pinned once in the
   justfile: its build stamp, `vz-console`/`vz-rust` lexers, `vz-code.css` and `vhrd_zensical.code_refs` for the main
   crates. `just serve-docs` and `just build-docs` run `vz serve` / `vz build --name wire_weaver` after `book-assemble`;

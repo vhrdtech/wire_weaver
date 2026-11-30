@@ -18,7 +18,7 @@ and how to run them.
   middle of programs and erases. A system reset waits for the flash: erases cut 1 to 20 ms into their 22 ms still left
   the page fully erased, and programs stopped only between double words. A reset therefore never produces an ECC error
   on the STM32G0; only a real power cut does. The zeros path on a real power cut is still to be run
-  (TEST-21 in [Features](../features.md)).
+  (TEST-21 in [`FEATURES.md`](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md)).
 - **The settings store on an STM32G0B1.** The Nucleo G0B1RE settings firmware loads and writes its `ww_settings`
   store through `EccSafeFlash`, as [Settings that survive a reboot](../basic/settings.md#on-a-board) runs it. That
   checks the read path of a working chip, not a torn word.

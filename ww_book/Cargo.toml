@@ -2,7 +2,7 @@
 name = "ww_book"
 version.workspace = true
 authors.workspace = true
-description = "Assembles the WireWeaver book: copies the pages and feature trackers of the repositories it takes by git into docs/"
+description = "Assembles the WireWeaver book: copies the pages of the repositories it takes by git into docs/"
 edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true

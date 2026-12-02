@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- `ww api scaffold`'s w0 note says breaks are free for calls only, and stored values carry type and version (EVO-41).
 - `ww api scaffold`'s w0 note says `ww api save` keeps a preliminary snapshot (EVO-41).
 - Servers with mount slots get `has_global_trait`, `<SLOT>_API_PATH` and `ext_api_path` (SRV-82).
 - Generated servers emit `WW_SELF_BYTES_NO_DOCS` beside `API_HASH_NO_DOCS`: the uncompressed, docless model that hash covers (SRV-81).

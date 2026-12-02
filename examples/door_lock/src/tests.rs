@@ -77,7 +77,7 @@ async fn connect(path: &str) -> client::DoorLockClient {
 
 // --8<-- [start:both]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn one_call_site_local_and_remote() {
+async fn book_output_one_call_site_local_and_remote() {
     let cx = CallContext::local();
     let local = visit(&LocalDoorLock::new("local"), &cx).await.unwrap();
 

@@ -945,7 +945,7 @@ impl VisitMut for Remap {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ww_self::FieldsOwned;
+    use ww_self::{FieldsOwned, Length};
     use ww_version::{FullVersionOwned, WireVersion};
 
     #[test]
@@ -1881,7 +1881,7 @@ mod tests {
 
     /// Settings groups (EVO-87) are in a crate snapshot with their slots, retired slots and defaults as text, from any
     /// module, `pub` or not, by the path other crates name them by; the types they use stay in, and the groups are not
-    /// types of the bundle. A crate with only a group and no API root is snapshotted too.
+    /// types of the bundle. `ArrayString<N>` is a `MaxLen<String, N>`. A crate with only a group and no API root is snapshotted too.
     #[test]
     fn settings_groups_are_in_a_crate_snapshot() {
         let lib = "pub mod store;\nmod hidden;\npub use hidden::Factory;\n\n\
@@ -1892,7 +1892,8 @@ mod tests {
             #[setting(slot = 3, default = Window(100))]\n    pub window: Window,\n    \
             #[setting(slot = 0, default = false)]\n    pub led: bool,\n}\n";
         let hidden = "#[derive(Clone, Settings)]\npub struct Factory {\n    \
-            #[setting(slot = 0, default = 7)]\n    pub sensor: u8,\n}\n";
+            #[setting(slot = 0, default = 7)]\n    pub sensor: u8,\n    \
+            #[setting(slot = 1, default = ArrayString::new())]\n    pub serial: ArrayString<16>,\n}\n";
         let dir = write_crate(
             "settings_groups_api",
             &[("lib.rs", lib), ("store.rs", store), ("hidden.rs", hidden)],
@@ -1926,6 +1927,14 @@ mod tests {
             &bundle.types[type_idx.0 as usize],
             TypeLocationOwned::InLine { ty: TypeOwned::Struct(s), .. } if s.ident == "Window"
         ));
+        let FieldsOwned::Named(factory) = &groups[0].def.fields else {
+            panic!("{:?}", groups[0].def.fields);
+        };
+        assert!(
+            matches!(&factory[1].ty, TypeOwned::MaxLen { max_len: Length::Fixed(UNib32(16)), ty } if **ty == TypeOwned::String),
+            "ArrayString<16> is a string of at most 16 bytes: {:?}",
+            factory[1].ty
+        );
         // groups are not types
         assert!(!format!("{:?}", bundle.types).contains("\"User\""));
 

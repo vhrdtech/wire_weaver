@@ -1592,11 +1592,11 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   error naming `ww api save`; `root = ".."` picks one root of a crate with several. Docs
   [snapshots](docs/evolution/snapshots.md#embedding-a-crate-s-own-snapshot); tests `tests/own_snapshot`,
   `wire_weaver_derive` `own_snapshot::tests`.
-- 🚧 **EVO-87 Settings groups checked against their snapshot** · `v0.5` — `ww api check`, `ww api diff` and a crate's
-  evolution test check each `#[derive(Settings)]` group against the saved snapshot by the rules of
-  `docs/evolution/rules_settings.md`: a removed field's slot is retired, a retired slot is never reused or un-retired,
-  and a slot's type changes only the way the type itself may evolve. A changed default is a note. Snapshots only; no
-  device stores or sends anything new.
+- ✅ **EVO-87 Settings groups checked against their snapshot** · `v0.5` — Snapshots keep each
+  `#[derive(Settings)]` group (slots, retired slots, defaults as text), and `ww api check`, `ww api diff` and a crate's
+  evolution test compare them slot by slot: a removed slot not retired, a retired slot reused or un-retired, or a type
+  change the type can't take fails on `w1`; a changed default is a note; `w0` warns. Nothing changes on the device.
+  `docs/evolution/rules_settings.md`, `tests/settings_evolution`.
 - ✅ **EVO-85 `RequestContext::forwarded_for`** · `v0.5` — A wire addition to `ww_client_server`, not a break: the
   request context ends with an optional `ForwardedPeer` (unix uid, gid and pid, a key, an address, or `Unknown`), which
   a mount forwarder fills in (SRV-79). An older reader skips it, and a context without it keeps its bytes

@@ -24,6 +24,11 @@ followed by the types nothing uses. The items of a trait, the fields of a struct
 source's order. That order is the API. A snapshot saved in another order still compares as `no changes`, and the next
 `ww api save` writes it once more in canonical order (`reformatted`).
 
+A snapshot also keeps the crate's settings groups, the structs that derive `ww_settings::Settings`: each field with
+its slot and type, the retired slots and each default as written in the source. A crate with settings groups and no
+API root is saved like a crate of types. Groups are in the snapshot only, never in a device's [[introspection]] data,
+and the checker compares them by the [rules for stored settings](rules_settings.md#what-the-checker-enforces).
+
 ## File names
 
 A crate with one API root keeps one file per version, named after the crate and its version:

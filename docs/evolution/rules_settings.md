@@ -51,6 +51,53 @@ never set the field takes the new default. A device whose user set the field to 
 well, since its record holds nothing for that field. When that is wrong for your product, give the field a new slot
 instead of a new default.
 
+## What the checker enforces
+
+A [[snapshot]] keeps the crate's settings groups: each field with its slot and type, the retired slots and each
+default as written. `ww api check`, `ww api save` and the crate's evolution test compare every group with the one of
+the same path in the earlier snapshot, slot by slot. A renamed field is the same slot, so the checker only notes the
+new name. Take this group as released:
+
+```rust
+--8<-- "tests/settings_evolution_api/src/lib.rs:released"
+```
+
+A later version renames `dim_after`, doubles its default, raises the name's max length, retires slot 3 and adds a
+field on slot 5. Each change keeps the rules above:
+
+```rust
+--8<-- "tests/settings_evolution/fixtures/compatible/src/lib.rs:compatible"
+```
+
+The checker lists them as compatible changes, and the changed default as a note:
+
+```ww
+--8<-- "docs/generated/settings/check_compatible.txt"
+```
+
+The checker reports an error for each of these changes:
+
+* a removed field whose slot is not listed in `retired(..)`;
+* a new field on a retired slot;
+* a retired slot that is no longer retired;
+* a slot whose type changed other than the way the type may evolve, such as a lowered max length or another type.
+
+No version bump fixes such an error, because the records already stored stay as they are. The fix is to put the
+field back, or to give it a new slot and retire the old one. Here the field on slot 3 was removed without retiring
+its slot:
+
+```ww
+--8<-- "docs/generated/settings/check_slot_removed.txt"
+```
+
+`ww api save` refuses to save the snapshot until the error is fixed; `--force` saves it anyway. A group that is
+removed as a whole gets a warning, since its records stay in flash unread.
+
+On `w0`, the [design line](versions.md#w0-the-design-line), the checker shows the same differences as information.
+It warns that the crate has settings groups there, since a record one build stored may be misread by the next. Move
+the crate to `w1.0` before devices store its groups, as [Calls and stored values](versions.md#calls-and-stored-values)
+explains.
+
 ## The store's own format
 
 The record format and the layout of the store's pages are defined by `ww_settings` itself, not by your settings. A
@@ -60,4 +107,5 @@ alone instead of overwriting it. The store then reports itself as read-only.
 ## Where to go next
 
 * [The checker](checker_tool.md) compares two versions of an API and says which bumps a change needs.
+* [Snapshots](snapshots.md) explains what a snapshot holds, settings groups included.
 * [The settings store](../advanced/settings_store.md) builds the store these rules apply to.

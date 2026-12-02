@@ -181,6 +181,7 @@ about tomorrow. On the design line the tools behave differently:
   `Error::DesignLineUnchecked`.
 * `ww api check` and `ww api save` warn when a crate that can be published has a root on `w0`. Others would build on
   an API that may still break, so move it to `w1.0` before publishing.
+* They also warn when a crate on `w0` has settings groups, whose slots the checker doesn't hold to any rule there.
 
 `ww api scaffold` suggests `w0.0` for an API that declares no [[wire version]]. Keep devices with a design-line API on the
 bench: any build of it may break any other. Clients rely on a device's introspection data rather than on snapshots
@@ -203,8 +204,9 @@ the checker reports the change as a break, so you choose a change the rules allo
 appended with a default.
 
 So the design line suits calls only. Move a crate to `w1.0` before any of its types are stored, in flash, in a file
-or on a tape. From then on, the rules of this part keep what older builds stored readable.
-[Rules for stored settings](rules_settings.md) explains how a settings group evolves once its records are in use.
+or on a tape. From then on, the rules of this part keep what older builds stored readable. On `w1`, the checker also
+compares each settings group with its snapshot, slot by slot. [Rules for stored settings](rules_settings.md) explains
+how a settings group evolves once its records are in use, and what the checker reports.
 
 ## Where to go next
 

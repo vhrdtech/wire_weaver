@@ -10,7 +10,7 @@ Run it, from the repository root:
 cargo run --release -p motor_demo -- observe --compare
 ```
 
-Used in: [What WireWeaver does](../intro/what_it_does.md), [Observing a whole level](../advanced/observe_levels.md), [Budgets and missed updates](../advanced/observe_budget.md), [The device's side of observing](../advanced/observe_device.md), [Every sample](../advanced/every_sample.md), [Inside batching](../advanced/batching_inside.md), [The motor controller](../examples/motor_demo.md).
+Used in: [What WireWeaver does](../intro/what_it_does.md), [Observing a whole level](../advanced/observe_levels.md), [Budgets and missed updates](../advanced/observe_budget.md), [The device's side of observing](../advanced/observe_device.md), [Every sample](../advanced/every_sample.md), [Inside batching](../advanced/batching_inside.md), [Resuming a stream](../advanced/lossless_resume.md), [The motor controller](../examples/motor_demo.md).
 
 ## Observing at a converter's switching rate
 

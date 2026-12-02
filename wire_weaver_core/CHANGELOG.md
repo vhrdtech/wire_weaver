@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- Crate and root snapshots keep the crate's `#[derive(Settings)]` groups: slots, retired slots, defaults as text (EVO-87).
 - `ww api scaffold`'s w0 note says breaks are free for calls only, and stored types need w1 (EVO-41).
 - `ww api scaffold`'s w0 note says `ww api save` keeps a preliminary snapshot (EVO-41).
 - Servers with mount slots get `has_global_trait`, `<SLOT>_API_PATH` and `ext_api_path` (SRV-82).

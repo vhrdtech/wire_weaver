@@ -92,12 +92,13 @@ pub const MAGIC: u32 = 0xA91B_14F0;
 /// file or introspection data) was written in. Not the crate's version: it moves with every change of the model's
 /// shape (a field, a variant, a type of a dependency the model uses), which `ww_snapshots`' `model_format` test
 /// checks, and a snapshot file of another format is refused with the step that re-saves it.
-pub const VERSION: VersionTriplet = VersionTriplet::new(0, 7, 0);
+pub const VERSION: VersionTriplet = VersionTriplet::new(0, 8, 0);
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
     cfg_attr_owned(feature = "serde", derive(serde::Deserialize, serde::Serialize)),
-    derive(Clone, Debug)
+    derive(Clone, Debug),
+    elide_defaults
 )]
 // --8<-- [start:api_bundle]
 pub struct ApiBundle<'i> {
@@ -129,10 +130,36 @@ pub struct ApiBundle<'i> {
     /// past its end declare none (a bundle made before EVO-26).
     #[default = None]
     pub ext_wire: Option<RefVec<'i, Option<WireVersion>>>,
+    /// The settings groups of the bundle's own crate (`#[derive(ww_settings::Settings)]`, EVO-87), for the evolution
+    /// checker. Only a [snapshot](crate::snapshot) has them: a group is no part of a device's API, and codegen leaves
+    /// them out of introspection data. `None` and an empty list both mean none; `None` in a bundle made before.
+    #[default = None]
+    pub settings: Option<RefVec<'i, SettingsGroup<'i>>>,
     // Hash of ApiBundle with docs present (for a bundle with no docs) and vice versa.
     // pub toggle_doc_hash: ApiHash<'i>,
 }
 // --8<-- [end:api_bundle]
+
+/// A settings group of `ww_settings` (`#[derive(Settings)]`, EVO-87): a struct whose fields are stored in flash as
+/// a record, one byte blob per field tagged with the field's slot (docs/evolution/rules_settings.md). Such a record
+/// outlives the firmware that wrote it, so the evolution checker compares the groups of two versions slot by slot.
+/// Evolvable: append new properties with a default.
+#[derive_shrink_wrap(
+    owned(feature = "std"),
+    cfg_attr_owned(feature = "serde", derive(serde::Deserialize, serde::Serialize)),
+    derive(Clone, Debug, PartialEq)
+)]
+pub struct SettingsGroup<'i> {
+    /// The struct: its path, name, docs and fields. A field's [Field::slot] is its `#[setting(slot = N)]`, and
+    /// [ItemStruct::sparse] is `false`: the group is never a value on the wire, only its fields are, each by itself.
+    pub def: ItemStruct<'i>,
+    /// Slots of removed fields (`#[settings(retired(..))]`), in increasing order: never given to a field again.
+    pub retired: RefVec<'i, UNib32>,
+    /// Each field's `default = <expr>`, as Rust tokens written out by `quote` (`MeterWindow :: bounded (100)`), in the
+    /// order of the struct's fields. The text, not the value's bytes: a default is usually a `const fn` call through a
+    /// type alias, which only the compiler evaluates, and a changed default is only a note of the checker.
+    pub defaults: RefVec<'i, &'i str>,
+}
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
@@ -1060,8 +1087,8 @@ pub struct Field<'i> {
     pub ty: Type<'i>,
     pub docs: RefVec<'i, &'i str>,
     /// The field's slot in its owning [ItemStruct], when it is [sparse](ItemStruct::sparse): its `#[slot = N]`, or
-    /// the previous field's slot + 1 (0 for the first), as `shrink_wrap_derive` assigns it. `None` for a field of a
-    /// non-`sparse` struct.
+    /// the previous field's slot + 1 (0 for the first), as `shrink_wrap_derive` assigns it. In a [SettingsGroup], its
+    /// `#[setting(slot = N)]`. `None` for a field of any other struct.
     #[default = None]
     pub slot: Option<UNib32>,
     /// `#[series(opaque)]` (SW-60): inside a [Series](Type::Series), the field is an opaque run of its value's own

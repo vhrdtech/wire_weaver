@@ -9,7 +9,7 @@ macro_rules! define_visitor {
         use crate::{
             ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned,
             ArgumentOwned, FieldOwned, FieldsOwned, GenericArgOwned, GenericParamKindOwned,
-            GenericParamOwned, ItemEnumOwned, ItemStructOwned, TypeLocationOwned,
+            GenericParamOwned, ItemEnumOwned, ItemStructOwned, SettingsGroupOwned, TypeLocationOwned,
             TypeOwned, VariantOwned,
         };
 
@@ -22,6 +22,10 @@ macro_rules! define_visitor {
 
             fn visit_type_location(&mut self, node: & $($lt_ref)? $($mut)? TypeLocationOwned) {
                 visit_type_location(self, node)
+            }
+
+            fn visit_settings_group(&mut self, node: & $($lt_ref)? $($mut)? SettingsGroupOwned) {
+                visit_settings_group(self, node)
             }
 
             fn visit_api_level_location(&mut self, node: & $($lt_ref)? $($mut)? ApiLevelLocationOwned) {
@@ -90,6 +94,18 @@ macro_rules! define_visitor {
             for location in & $($mut)? node.traits {
                 v.visit_api_level_location(location);
             }
+            if let Some(groups) = & $($mut)? node.settings {
+                for group in groups {
+                    v.visit_settings_group(group);
+                }
+            }
+        }
+
+        pub fn visit_settings_group<$($lt,)? V: $Trait $(<$lt>)? + ?Sized>(
+            v: &mut V,
+            node: & $($lt_ref)? $($mut)? SettingsGroupOwned,
+        ) {
+            v.visit_item_struct(& $($mut)? node.def);
         }
 
         pub fn visit_type_location<$($lt,)? V: $Trait $(<$lt>)? + ?Sized>(
@@ -331,6 +347,7 @@ macro_rules! define_visitor {
 /// Notes:
 /// * [`TypeOwned::OutOfLine`](crate::TypeOwned::OutOfLine) and [`ApiItemKindOwned::Trait`](crate::ApiItemKindOwned::Trait) are indices, they are not followed. Their targets
 ///   are visited exactly once when walking [`ApiBundleOwned::types`](crate::ApiBundleOwned::types) and [`ApiBundleOwned::traits`](crate::ApiBundleOwned::traits).
+/// * [`ApiBundleOwned::settings`](crate::ApiBundleOwned::settings) is walked last, each group as its struct.
 /// * `Skipped*` type and trait locations carry no AST, walking them does nothing
 ///   (override `visit_type_location` / `visit_api_level_location` to observe them).
 /// * `visit_ident` is only called for declared names (traits, items, arguments, structs, enums, variants, fields).
@@ -491,6 +508,7 @@ mod tests {
             root_omitted: None,
             wire: None,
             ext_wire: None,
+            settings: None,
         }
     }
 

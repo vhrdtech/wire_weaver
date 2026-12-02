@@ -135,11 +135,15 @@ pub fn parse(text: &str) -> Result<Snapshot> {
         .from_str(text)
         .map_err(|e| anyhow!("parsing RON: {e}"))?;
     let bytes = snapshot::encode(&bundle)?;
-    let hash = snapshot::sha256_hex(&bytes);
+    let hash = if format == ww_self::VERSION {
+        snapshot::sha256_hex(&bytes)
+    } else {
+        snapshot::sha256_hex(&snapshot::encode_in_format(&bundle, &format)?)
+    };
     if hash != saved && format != ww_self::VERSION {
         bail!(
             "saved in model format {}, which this tool reads only where the fields added since (an item's \
-             `effects`, a stream's `track`) don't change the bytes, and here they do: re-save it (`ww api save` in \
+             `effects`, a stream's `track`, a crate's settings groups) don't change the bytes, and here they do: re-save it (`ww api save` in \
              the crate at the commit of that version)",
             format_triplet(&format)
         );
@@ -164,19 +168,31 @@ pub fn parse(text: &str) -> Result<Snapshot> {
 /// struct, field). Since each of them the model only gained fields with a `#[default]`, which RON fills in. Such a
 /// file's hash still has to match its re-encoded bytes, which holds while the new fields are at their default where
 /// the old format had nothing for them.
-const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 3] = [
+const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 4] = [
     (
         VersionTriplet::new(0, 4, 0),
-        // API-58, API-71
-        &[("MetaOwned", "effects"), ("MetaOwned", "track")],
+        // API-58, API-71, EVO-87
+        &[
+            ("MetaOwned", "effects"),
+            ("MetaOwned", "track"),
+            ("ApiBundleOwned", "settings"),
+        ],
     ),
     (
         VersionTriplet::new(0, 5, 0),
-        // API-71
-        &[("MetaOwned", "track")],
+        // API-71, EVO-87
+        &[("MetaOwned", "track"), ("ApiBundleOwned", "settings")],
     ),
     // SRV-76 added a variant, `ApiItemKind::Mount`, and no field
-    (VersionTriplet::new(0, 6, 0), &[]),
+    (
+        VersionTriplet::new(0, 6, 0),
+        &[("ApiBundleOwned", "settings")],
+    ),
+    // EVO-87
+    (
+        VersionTriplet::new(0, 7, 0),
+        &[("ApiBundleOwned", "settings")],
+    ),
 ];
 
 /// Fields of the model, as (serde name of the struct, field), that a file of model `format` doesn't have: added in a
@@ -366,6 +382,7 @@ mod tests {
             root_omitted: None,
             wire: None,
             ext_wire: None,
+            settings: None,
         };
         let text = render_ron(&bundle).unwrap();
         let read = parse(&text).unwrap();
@@ -405,6 +422,7 @@ mod tests {
             root_omitted: None,
             wire: None,
             ext_wire: None,
+            settings: None,
         };
         let text = render_ron(&bundle).unwrap();
         assert_eq!(check_format(&text).unwrap(), VersionTriplet::new(0, 4, 0));

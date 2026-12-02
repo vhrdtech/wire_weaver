@@ -1239,7 +1239,7 @@ fn transparent_field(ty_name: &str, fields: &mut FieldsOwned) -> Result<()> {
 /// `sparse`: the struct is `#[derive_shrink_wrap(sparse, ..)]` (DER-13), so each field's [FieldOwned::slot] is its
 /// `#[slot = N]`, or the previous field's slot + 1 (0 for the first), mirroring `shrink_wrap_derive`'s
 /// `ItemStruct::from_syn_sparse`.
-fn convert_fields(
+pub(super) fn convert_fields(
     fields: &Fields,
     current_crate: &CrateContext,
     scratch: &mut Scratch,

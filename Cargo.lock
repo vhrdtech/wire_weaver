@@ -4125,6 +4125,7 @@ dependencies = [
 name = "settings_api"
 version = "0.1.0"
 dependencies = [
+ "wire_weaver_evolution",
  "ww_api",
  "ww_settings",
  "ww_si",

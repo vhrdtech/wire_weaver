@@ -24,5 +24,8 @@ ww_api = { workspace = true }
 ww_settings.workspace = true
 ww_si = { workspace = true, features = ["time", "electrical"] }
 
+[dev-dependencies]
+wire_weaver_evolution = { workspace = true, features = ["source"] }
+
 [lints]
 workspace = true

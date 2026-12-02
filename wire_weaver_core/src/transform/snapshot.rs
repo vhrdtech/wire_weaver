@@ -1905,7 +1905,7 @@ mod tests {
         let user = &groups[1];
         assert_eq!(user.def.docs, ["What the user set."]);
         assert_eq!(user.retired, [UNib32(2), UNib32(4)]);
-        assert_eq!(user.defaults, ["Window (100)", "false"]);
+        assert_eq!(user.defaults, ["Window(100)", "false"]);
         let FieldsOwned::Named(fields) = &user.def.fields else {
             panic!("{:?}", user.def.fields);
         };

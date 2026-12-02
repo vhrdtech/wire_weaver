@@ -6,6 +6,7 @@ use super::crate_walker::{CrateContext, Scratch};
 use super::ty::convert_fields;
 use super::util::collect_docs;
 use anyhow::{Context, Result, anyhow};
+use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
 use quote::ToTokens;
 use shrink_wrap::{ElementSize, UNib32};
 use std::rc::Rc;
@@ -116,7 +117,7 @@ fn convert(
     })
 }
 
-/// A field's `#[setting(slot = N, default = <expr>)]`: the slot and the expression as tokens written out.
+/// A field's `#[setting(slot = N, default = <expr>)]`: the slot and the expression as [expr_text].
 fn setting_attr(attrs: &[Attribute]) -> Result<(u32, String)> {
     let mut slot = None;
     let mut default = None;
@@ -126,7 +127,7 @@ fn setting_attr(attrs: &[Attribute]) -> Result<(u32, String)> {
                 slot = Some(meta.value()?.parse::<LitInt>()?.base10_parse::<u32>()?);
             } else if meta.path.is_ident("default") {
                 let expr: syn::Expr = meta.value()?.parse()?;
-                default = Some(expr.to_token_stream().to_string());
+                default = Some(expr_text(expr.to_token_stream()));
             } else {
                 return Err(meta.error("expected `slot = N` or `default = <expr>`"));
             }
@@ -159,4 +160,157 @@ fn retired_attr(attrs: &[Attribute]) -> Result<Vec<u32>> {
         })?;
     }
     Ok(retired)
+}
+
+/// An expression written out on one line with the spaces rustfmt puts there (`MeterWindow::bounded(100)`,
+/// `Config { gain: -2, mode: Mode::Fast }`), whatever the source's layout: the same expression gives the same text, for
+/// a snapshot and for the checker's note on a changed default.
+pub(crate) fn expr_text(tokens: TokenStream) -> String {
+    let mut out = String::new();
+    write_tokens(&mut out, tokens);
+    out
+}
+
+/// What came before a token, deciding the space in front of it.
+#[derive(Clone, Copy, PartialEq)]
+enum Before {
+    /// The start of a group, an operator or a separator: no space.
+    Nothing,
+    /// An identifier, a literal or a group: a space before another one or a binary operator.
+    Operand,
+    /// `::`, `.`, a macro's `!`, a turbofish's `<`: nothing in between.
+    Glue,
+}
+
+fn write_tokens(out: &mut String, tokens: TokenStream) {
+    let mut before = Before::Nothing;
+    let mut op = String::new();
+    // turbofish generics open (`::<`): their `<` and `>` glue
+    let mut angles = 0usize;
+    for token in tokens {
+        if let TokenTree::Punct(p) = &token {
+            op.push(p.as_char());
+            if p.spacing() == Spacing::Joint && p.as_char() != '\'' {
+                continue;
+            }
+            before = write_op(out, &std::mem::take(&mut op), before, &mut angles);
+            continue;
+        }
+        match token {
+            TokenTree::Ident(_) | TokenTree::Literal(_) => {
+                if before == Before::Operand {
+                    out.push(' ');
+                }
+                out.push_str(&token.to_string());
+            }
+            TokenTree::Group(group) => {
+                let (open, close) = match group.delimiter() {
+                    Delimiter::Parenthesis => ("(", ")"),
+                    Delimiter::Bracket => ("[", "]"),
+                    Delimiter::Brace if group.stream().is_empty() => ("{}", ""),
+                    Delimiter::Brace => ("{ ", " }"),
+                    Delimiter::None => ("", ""),
+                };
+                // a call or an index follows its operand, a struct literal's braces stand apart
+                if before == Before::Operand && group.delimiter() == Delimiter::Brace {
+                    out.push(' ');
+                }
+                out.push_str(open);
+                write_tokens(out, group.stream());
+                // a trailing comma keeps no space before the closing delimiter
+                if out.ends_with(", ") {
+                    out.pop();
+                }
+                out.push_str(close);
+            }
+            TokenTree::Punct(_) => unreachable!("punctuation is written above"),
+        }
+        before = Before::Operand;
+    }
+    if !op.is_empty() {
+        write_op(out, &op, before, &mut angles);
+    }
+}
+
+/// Writes the operator or separator `op` after `before`; what comes before the next token.
+fn write_op(out: &mut String, op: &str, before: Before, angles: &mut usize) -> Before {
+    match op {
+        "," | ";" => {
+            out.push_str(op);
+            out.push(' ');
+            Before::Nothing
+        }
+        ":" => {
+            out.push_str(": ");
+            Before::Nothing
+        }
+        "::" | "." | ".." | "#" | "'" | "$" => {
+            out.push_str(op);
+            Before::Glue
+        }
+        "!" if before == Before::Operand => {
+            out.push('!');
+            Before::Glue
+        }
+        "<" if before == Before::Glue => {
+            *angles += 1;
+            out.push('<');
+            Before::Nothing
+        }
+        ">" if *angles > 0 => {
+            *angles -= 1;
+            out.push('>');
+            Before::Operand
+        }
+        _ if before == Before::Operand => {
+            out.push(' ');
+            out.push_str(op);
+            out.push(' ');
+            Before::Nothing
+        }
+        // unary: `-1`, `&X`, `!flag`
+        _ => {
+            out.push_str(op);
+            Before::Nothing
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::expr_text;
+
+    #[test]
+    fn expressions_are_written_on_one_line() {
+        for (source, text) in [
+            (
+                "MeterWindow :: bounded ( 100 )",
+                "MeterWindow::bounded(100)",
+            ),
+            ("ArrayString::new()", "ArrayString::new()"),
+            ("false", "false"),
+            ("- 5", "-5"),
+            ("a + b * 2", "a + b * 2"),
+            ("x == - 1", "x == -1"),
+            ("[0u8; 4]", "[0u8; 4]"),
+            ("vec![1, 2,]", "vec![1, 2,]"),
+            (
+                "Config { gain: -2, mode: Mode::Fast }",
+                "Config { gain: -2, mode: Mode::Fast }",
+            ),
+            ("Empty {}", "Empty {}"),
+            ("Fixed::<u8>::new(3)", "Fixed::<u8>::new(3)"),
+            ("&LIMITS[1..3]", "&LIMITS[1..3]"),
+            ("x.max(1) >= y", "x.max(1) >= y"),
+            ("\"a :: b\"", "\"a :: b\""),
+            ("b'x'", "b'x'"),
+        ] {
+            let expr: syn::Expr = syn::parse_str(source).expect(source);
+            assert_eq!(
+                expr_text(quote::ToTokens::to_token_stream(&expr)),
+                text,
+                "{source}"
+            );
+        }
+    }
 }

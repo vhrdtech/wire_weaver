@@ -1,6 +1,6 @@
 // settings_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: baf07765abc98cb4d18d7d4cb6648896f1d1adf825d827443442bc1650c9b723
+// shrink_wrap sha256: 66582cb825686532acfdc55bec3ffc8175b94ec4d8b695a9b2d103ac868a188a
 (magic: 2837124336, ww_self_version: (major: 0, minor: 8, patch: 0), root: (docs: [
     "API of the settings example: two properties kept across a reboot by `ww_settings`, see `examples/settings`, and",
     "the groups of settings the device keeps: [UserSettings] behind the properties, [FactorySettings] from production.",
@@ -181,9 +181,9 @@
             Type(OutOfLine(type_idx: 7)),
         ]), docs: [], slot: Some(2), series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: None), retired: [], defaults: [
-        "ArrayString :: new ()",
-        "Sensor :: OnBoard",
-        "MeterOffset :: new (0)",
+        "ArrayString::new()",
+        "Sensor::OnBoard",
+        "MeterOffset::new(0)",
     ]),
     (def: (size: Unsized, crate_idx: 0, docs: [
         "The group kept in `ww_settings`\'s [Store](ww_settings::Store), one field per property above, at the same",
@@ -201,7 +201,7 @@
         ]), docs: [], slot: Some(0), series_opaque: false),
         (ident: Some("led_on_at_boot"), default: None, since: None, ty: Bool, docs: [], slot: Some(1), series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: None), retired: [], defaults: [
-        "MeterWindow :: bounded (100)",
+        "MeterWindow::bounded(100)",
         "false",
     ]),
 ]))

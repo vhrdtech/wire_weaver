@@ -186,6 +186,25 @@ about tomorrow. On the design line the tools behave differently:
 bench: any build of it may break any other. Clients rely on a device's introspection data rather than on snapshots
 there, since a preliminary snapshot may already differ from the build the device runs.
 
+### Calls and stored values
+
+The design line accepts breaks because, for a call, a break costs nothing. A call lives only while both sides run.
+Either the two sides are built together, or they meet at link setup, which catches a break or picks a shape both
+understand. Nothing sent in the old shape outlives the change.
+
+A stored value is different, because it outlives the build that wrote it. A [[settings record]] in flash, a tape and
+a file saved by a host are all stored values. The build that reads one comes later, and nobody is left to negotiate
+with. Generated code reads one fixed shape. Given a value in an older shape, it can only refuse the value, which
+needs the value to say what it is, or misread it.
+
+For example, a firmware saves a record in flash, and the next build changes one of the record's fields from `u16` to
+`u32`. After the update, the new firmware finds the old record. If the record names its type and version, the
+firmware sees that it is the older shape and refuses it. If the record doesn't, the firmware decodes the old bytes as
+the new shape and reads wrong numbers.
+
+So the design line covers calls only. Store every value with its type and version, also while its API is on `w0`.
+[Rules for stored settings](rules_settings.md) explains how a settings group evolves once its records are in use.
+
 ## Where to go next
 
 * [Rules for data types](rules.md) lists which changes of a type keep the wire.

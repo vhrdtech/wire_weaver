@@ -17,6 +17,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Book Advanced: the hub pages mark their glossary terms and split long sentences (DOC-17); see `docs/advanced/hub_*.md`.
 - Book Introduction and Basic: glossary terms marked, sentences shortened, each page hands over to the next (DOC-17).
 
+- Book: "Calls and stored values" in `docs/evolution/versions.md` explains why w0 breaks are free only for calls (EVO-41).
 - `ww api scaffold`'s w0 note: breaks are free for calls, not for stored values (EVO-41); see `wire_weaver_core`.
 - `own_snapshot!()` embeds a types crate's own saved snapshot as bundle bytes and API hash (EVO-86); see `wire_weaver_derive`.
 - Breaking: `ww api save` keeps a preliminary snapshot on w0, and a stale one fails the check (EVO-41); see `wire_weaver_evolution`.

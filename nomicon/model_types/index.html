@@ -14437,8 +14437,8 @@ a dynamic decoder needs to read its bytes. A field is:</p>
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">ty</span><span class="p">:</span><span class="w"> </span><span class="nc">Type</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">docs</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;&#39;</span><span class="na">i</span><span class="w"> </span><span class="kt">str</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="sd">/// The field&#39;s slot in its owning [ItemStruct], when it is [sparse](ItemStruct::sparse): its `#[slot = N]`, or</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="sd">/// the previous field&#39;s slot + 1 (0 for the first), as `shrink_wrap_derive` assigns it. `None` for a field of a</span>
-</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="sd">/// non-`sparse` struct.</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="sd">/// the previous field&#39;s slot + 1 (0 for the first), as `shrink_wrap_derive` assigns it. In a [SettingsGroup], its</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="sd">/// `#[setting(slot = N)]`. `None` for a field of any other struct.</span>
 </span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">    </span><span class="cp">#[default = None]</span>
 </span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">slot</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">UNib32</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">    </span><span class="sd">/// `#[series(opaque)]` (SW-60): inside a [Series](Type::Series), the field is an opaque run of its value&#39;s own</span>
@@ -14564,7 +14564,7 @@ never sends one, and the dynamic serializer refuses to send one.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796189463">wire_weaver 0.6.0 · 20fdfb9 · built 2026-12-02 05:31 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796196886">wire_weaver 0.6.0 · eca1542 · built 2026-12-02 07:34 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -14525,6 +14525,10 @@ one before.</p>
 followed by the types nothing uses. The items of a trait, the fields of a struct and the variants of an enum keep the
 source's order. That order is the API. A snapshot saved in another order still compares as <code>no changes</code>, and the next
 <code>ww api save</code> writes it once more in canonical order (<code>reformatted</code>).</p>
+<p>A snapshot also keeps the crate's settings groups, the structs that derive <code>ww_settings::Settings</code>: each field with
+its slot and type, the retired slots and each default as written in the source. A crate with settings groups and no
+API root is saved like a crate of types. Groups are in the snapshot only, never in a device's <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data,
+and the checker compares them by the <a href="../rules_settings/#what-the-checker-enforces">rules for stored settings</a>.</p>
 <h2 id="file-names">File names<a class="headerlink" href="#file-names" title="Permanent link">&para;</a></h2>
 <p>A crate with one API root keeps one file per version, named after the crate and its version:
 <code>blinky_api_0_1_0.ron</code>. A crate with several roots, one per <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a>, keeps a file per root instead. Its name adds
@@ -14790,7 +14794,7 @@ same message. A device never sends an opaque value: it exists on the host only.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796189463">wire_weaver 0.6.0 · 20fdfb9 · built 2026-12-02 05:31 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796196886">wire_weaver 0.6.0 · eca1542 · built 2026-12-02 07:34 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

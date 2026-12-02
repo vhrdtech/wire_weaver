@@ -7823,6 +7823,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-the-checker-enforces" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the checker enforces
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-stores-own-format" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14202,6 +14213,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-the-checker-enforces" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the checker enforces
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-stores-own-format" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14407,6 +14429,78 @@ milliseconds to microseconds would be read wrongly by every older firmware.</p>
 never set the field takes the new default. A device whose user set the field to exactly the old default takes it as
 well, since its record holds nothing for that field. When that is wrong for your product, give the field a new slot
 instead of a new default.</p>
+<h2 id="what-the-checker-enforces">What the checker enforces<a class="headerlink" href="#what-the-checker-enforces" title="Permanent link">&para;</a></h2>
+<p>A <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> keeps the crate's settings groups: each field with its slot and type, the retired slots and each
+default as written. <code>ww api check</code>, <code>ww api save</code> and the crate's evolution test compare every group with the one of
+the same path in the earlier snapshot, slot by slot. A renamed field is the same slot, so the checker only notes the
+new name. Take this group as released:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// What the panel keeps across a reboot. Slot 4 held a field removed before this release.</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[derive(ww_settings::Settings, Clone, Debug, PartialEq)]</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="cp">#[settings(retired(4))]</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">PanelSettings</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="cp">#[setting(slot = 0, default = DimAfter::bounded(10_000))]</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">dim_after</span><span class="p">:</span><span class="w"> </span><span class="nc">DimAfter</span><span class="p">,</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="cp">#[setting(slot = 1, default = ArrayString::new())]</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="nc">ArrayString</span><span class="o">&lt;</span><span class="mi">16</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="cp">#[setting(slot = 2, default = true)]</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">sound</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="cp">#[setting(slot = 3, default = false)]</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">led_on_at_boot</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>A later version renames <code>dim_after</code>, doubles its default, raises the name's max length, retires slot 3 and adds a
+field on slot 5. Each change keeps the rules above:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// What the panel keeps across a reboot. Slots 3 and 4 held fields removed since.</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="cp">#[derive(ww_settings::Settings, Clone, Debug, PartialEq)]</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="cp">#[settings(retired(3, 4))]</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">PanelSettings</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="cp">#[setting(slot = 0, default = DimAfter::bounded(20_000))]</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">dim_delay</span><span class="p">:</span><span class="w"> </span><span class="nc">DimAfter</span><span class="p">,</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="cp">#[setting(slot = 1, default = ArrayString::new())]</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="nc">ArrayString</span><span class="o">&lt;</span><span class="mi">32</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="cp">#[setting(slot = 2, default = true)]</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">sound</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="cp">#[setting(slot = 5, default = false)]</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">haptics</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>The checker lists them as compatible changes, and the changed default as a note:</p>
+<div class="language-ww highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">api</span> <span class="nt">check</span> tests/settings_evolution/fixtures/compatible <span class="na">--against</span> tests/settings_evolution_api/api_snapshots/settings_evolution_api_0_1_0.ron
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>settings_evolution_api <span class="m">0.1.0</span> (tests/settings_evolution_api/api_snapshots/settings_evolution_api_0_1_0.ron) <span class="o">-&gt;</span> <span class="m">0.2.0</span> (source): compatible changes
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>  needs: wire <span class="m">w1.0</span> (no wire bump), crate <span class="m">0.1.0</span> <span class="o">-&gt;</span> <span class="m">0.1.1</span> or later (compatible position (patch before <span class="m">1.0</span>, minor after))
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>  compatible: settings PanelSettings: slot <span class="m">0</span> (dim_after) renamed to dim_delay
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>  compatible: settings PanelSettings: slot <span class="m">1</span> (name): max length raised (max length <span class="m">32</span> on the new version, max length <span class="m">16</span> on the old version)
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>  compatible: settings PanelSettings: slot <span class="m">3</span> (led_on_at_boot) removed, its slot retired
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>  compatible: settings PanelSettings: slot <span class="m">5</span> (haptics) added
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>  note: settings PanelSettings: slot <span class="m">0</span> (dim_after): default changed from `<span class="nc">DimAfter::bounded</span>(<span class="m">10</span>_000)` to `<span class="nc">DimAfter::bounded</span>(<span class="m">20</span>_000)`, which every device that never set it takes (docs/evolution/rules_settings.md#changing-a-default)
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>version is bumped enough
+</span></code></pre></div>
+<p>The checker reports an error for each of these changes:</p>
+<ul>
+<li>a removed field whose slot is not listed in <code>retired(..)</code>;</li>
+<li>a new field on a retired slot;</li>
+<li>a retired slot that is no longer retired;</li>
+<li>a slot whose type changed other than the way the type may evolve, such as a lowered max length or another type.</li>
+</ul>
+<p>No version bump fixes such an error, because the records already stored stay as they are. The fix is to put the
+field back, or to give it a new slot and retire the old one. Here the field on slot 3 was removed without retiring
+its slot:</p>
+<div class="language-ww highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">api</span> <span class="nt">check</span> tests/settings_evolution/fixtures/slot_removed <span class="na">--against</span> tests/settings_evolution_api/api_snapshots/settings_evolution_api_0_1_0.ron
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>settings_evolution_api <span class="m">0.1.0</span> (tests/settings_evolution_api/api_snapshots/settings_evolution_api_0_1_0.ron) <span class="o">-&gt;</span> <span class="m">0.2.0</span> (source): compatible changes
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>  needs: wire <span class="m">w1.0</span> (no wire bump), crate <span class="m">0.1.0</span> <span class="o">-&gt;</span> <span class="m">0.1.1</span> or later (compatible position (patch before <span class="m">1.0</span>, minor after))
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>  settings: settings PanelSettings: slot <span class="m">3</span> (led_on_at_boot) removed without retiring its slot: list it in #[settings(retired(<span class="m">3</span>))]
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>      rule: a settings slot names a stored value for good: a removed field&#39;s slot is retired, and a retired slot is never used again or un-retired (docs/evolution/rules_settings.md#adding-and-removing-fields)
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>  compatible: definitions changed, e.g. #[since], #[default] values, settings defaults, argument names or order of items
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="gr">error</span>: settings PanelSettings: slot <span class="m">3</span> (led_on_at_boot) removed without retiring its slot: list it in #[settings(retired(<span class="m">3</span>))]
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    rule: a settings slot names a stored value for good: a removed field&#39;s slot is retired, and a retired slot is never used again or un-retired (docs/evolution/rules_settings.md#adding-and-removing-fields).
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>No version bump fixes a settings slot: put the field back, or give it a new slot and retire the old one (docs/evolution/rules_settings.md).
+</span></code></pre></div>
+<p><code>ww api save</code> refuses to save the snapshot until the error is fixed; <code>--force</code> saves it anyway. A group that is
+removed as a whole gets a warning, since its records stay in flash unread.</p>
+<p>On <code>w0</code>, the <a href="../versions/#w0-the-design-line">design line</a>, the checker shows the same differences as information.
+It warns that the crate has settings groups there, since a record one build stored may be misread by the next. Move
+the crate to <code>w1.0</code> before devices store its groups, as <a href="../versions/#calls-and-stored-values">Calls and stored values</a>
+explains.</p>
 <h2 id="the-stores-own-format">The store's own format<a class="headerlink" href="#the-stores-own-format" title="Permanent link">&para;</a></h2>
 <p>The record format and the layout of the store's pages are defined by <code>ww_settings</code> itself, not by your settings. A
 change to either is a breaking change of <code>ww_settings</code>. A firmware that finds a record in an unknown format leaves it
@@ -14414,9 +14508,10 @@ alone instead of overwriting it. The store then reports itself as read-only.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../checker_tool/">The checker</a> compares two versions of an API and says which bumps a change needs.</li>
+<li><a href="../snapshots/">Snapshots</a> explains what a snapshot holds, settings groups included.</li>
 <li><a href="../../advanced/settings_store/">The settings store</a> builds the store these rules apply to.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-settings-group-b79b20" role="tooltip"><strong>settings group</strong>: A struct of settings a device keeps together in flash as one record, made with <code>#[derive(ww_settings::Settings)]</code>: a slot and a default per field.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-settings-group-b79b20" role="tooltip"><strong>settings group</strong>: A struct of settings a device keeps together in flash as one record, made with <code>#[derive(ww_settings::Settings)]</code>: a slot and a default per field.</div><div class="vz-card vz-card-term" id="vz-card-term-fixed-e907a5" role="tooltip"><strong>Fixed</strong>: A number whose unit, step, storage type and bounds are in its type, such as <code>Fixed&lt;Hertz, One, u16, Range&lt;1, 1000&gt;&gt;</code>; on the wire it is exactly its storage integer.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div></div>
 
 
 
@@ -14509,7 +14604,7 @@ alone instead of overwriting it. The store then reports itself as read-only.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796189463">wire_weaver 0.6.0 · 20fdfb9 · built 2026-12-02 05:31 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796196886">wire_weaver 0.6.0 · eca1542 · built 2026-12-02 07:34 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

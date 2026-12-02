@@ -1,0 +1,127 @@
+// settings_evolution_api 0.1.0 traits and types, saved by `ww api save`.
+// Do not edit, bump the crate version and save a new snapshot instead.
+// shrink_wrap sha256: 9a04f08fd809823330267b2997670aeee848a66cd3ebe4ae191f604c71b8a22e
+(magic: 2837124336, ww_self_version: (major: 0, minor: 8, patch: 0), root: (docs: [
+    "A settings group as released: `tests/settings_evolution` changes it in each way `docs/evolution/rules_settings.md`",
+    "describes and checks what the evolution checker says against this version\'s snapshot (EVO-87).",
+], crate_idx: 0, trait_name: "settings_evolution_api", items: [
+    (id: 0, kind: Trait(trait_idx: 0, omitted: None), multiplicity: Flat, since: None, ident: "Panel", docs: [], optional: None, meta: None, identity: None),
+], compact_id: None, meta: None), types: [
+    SkippedFullVersion(crate_idx: 1, type_name: "Fixed", signature: [
+        226,
+        246,
+        240,
+        210,
+        111,
+        5,
+        156,
+        197,
+        37,
+        238,
+        72,
+        65,
+        142,
+        141,
+        22,
+        33,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "units::Second", signature: [
+        176,
+        71,
+        213,
+        183,
+        163,
+        190,
+        249,
+        131,
+        167,
+        149,
+        168,
+        126,
+        75,
+        17,
+        20,
+        62,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "prefix::Milli", signature: [
+        112,
+        217,
+        26,
+        155,
+        179,
+        128,
+        111,
+        205,
+        191,
+        83,
+        117,
+        121,
+        253,
+        181,
+        168,
+        53,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "Range", signature: [
+        109,
+        48,
+        40,
+        233,
+        111,
+        94,
+        195,
+        1,
+        153,
+        121,
+        110,
+        11,
+        94,
+        3,
+        242,
+        151,
+    ]),
+], traits: [
+    InLine(level: (docs: [
+        "The panel\'s user interface.",
+    ], crate_idx: 0, trait_name: "Panel", items: [
+        (id: 0, kind: Property(ty: Instance(type_idx: 0, args: [
+            Type(OutOfLine(type_idx: 1)),
+            Type(OutOfLine(type_idx: 2)),
+            Type(NumericAny(Base(U16))),
+            Type(Instance(type_idx: 3, args: [
+                Const(Numeric(I64(1000))),
+                Const(Numeric(I64(60000))),
+            ])),
+        ]), access: ReadWrite(observe: false), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "dim_after", docs: [
+            "How long the display stays lit after the last touch.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (6), track: None)), identity: None),
+    ], compact_id: None, meta: None), crate_idx: 0),
+], ext_crates: [
+    (crate_id: "settings_evolution_api", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
+    (crate_id: "exact_units", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
+], root_omitted: None, wire: Some((line: 1, revision: 0)), ext_wire: Some([
+    Some((line: 1, revision: 0)),
+]), settings: Some([
+    (def: (size: Unsized, crate_idx: 0, docs: [
+        "What the panel keeps across a reboot. Slot 4 held a field removed before this release.",
+    ], ident: "PanelSettings", generics: [], fields: Named([
+        (ident: Some("dim_after"), default: None, since: None, ty: Instance(type_idx: 0, args: [
+            Type(OutOfLine(type_idx: 1)),
+            Type(OutOfLine(type_idx: 2)),
+            Type(NumericAny(Base(U16))),
+            Type(Instance(type_idx: 3, args: [
+                Const(Numeric(I64(1000))),
+                Const(Numeric(I64(60000))),
+            ])),
+        ]), docs: [], slot: Some(0), series_opaque: false),
+        (ident: Some("name"), default: None, since: None, ty: MaxLen(max_len: Fixed(16), ty: String), docs: [], slot: Some(1), series_opaque: false),
+        (ident: Some("sound"), default: None, since: None, ty: Bool, docs: [], slot: Some(2), series_opaque: false),
+        (ident: Some("led_on_at_boot"), default: None, since: None, ty: Bool, docs: [], slot: Some(3), series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None), retired: [
+        4,
+    ], defaults: [
+        "DimAfter::bounded(10_000)",
+        "ArrayString::new()",
+        "true",
+        "false",
+    ]),
+]))

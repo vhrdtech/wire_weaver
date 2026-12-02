@@ -1,0 +1,9 @@
+$ ww api check tests/settings_evolution/fixtures/slot_removed --against tests/settings_evolution_api/api_snapshots/settings_evolution_api_0_1_0.ron
+settings_evolution_api 0.1.0 (tests/settings_evolution_api/api_snapshots/settings_evolution_api_0_1_0.ron) -> 0.2.0 (source): compatible changes
+  needs: wire w1.0 (no wire bump), crate 0.1.0 -> 0.1.1 or later (compatible position (patch before 1.0, minor after))
+  settings: settings PanelSettings: slot 3 (led_on_at_boot) removed without retiring its slot: list it in #[settings(retired(3))]
+      rule: a settings slot names a stored value for good: a removed field's slot is retired, and a retired slot is never used again or un-retired (docs/evolution/rules_settings.md#adding-and-removing-fields)
+  compatible: definitions changed, e.g. #[since], #[default] values, settings defaults, argument names or order of items
+error: settings PanelSettings: slot 3 (led_on_at_boot) removed without retiring its slot: list it in #[settings(retired(3))]
+    rule: a settings slot names a stored value for good: a removed field's slot is retired, and a retired slot is never used again or un-retired (docs/evolution/rules_settings.md#adding-and-removing-fields).
+No version bump fixes a settings slot: put the field back, or give it a new slot and retire the old one (docs/evolution/rules_settings.md).

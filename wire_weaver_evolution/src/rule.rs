@@ -45,6 +45,12 @@ pub enum Rule {
     /// How a recorder lays a stream out (`#[track]`, API-71) is the identity of its tracks: another layout, flags
     /// word or fewer dimensions is another track, which tapes of the two versions don't share.
     Track,
+    /// A settings group's slot is what a stored record names its value by (EVO-87): a removed field's slot is
+    /// retired, and a retired slot is never given to a field again or un-retired.
+    SettingSlot,
+    /// A settings slot's type changes only the way the type itself may evolve (EVO-87): firmware of either version
+    /// reads the record the other one wrote.
+    SettingType,
 }
 
 impl Rule {
@@ -93,6 +99,14 @@ impl Rule {
                 "a stream's #[track] layout and flags never change and its dims are only added: recorders of the two \
                  versions would write tracks a reader can't put together"
             }
+            Rule::SettingSlot => {
+                "a settings slot names a stored value for good: a removed field's slot is retired, and a retired \
+                 slot is never used again or un-retired"
+            }
+            Rule::SettingType => {
+                "a settings slot's type changes only the way the type may evolve, as firmware of either version \
+                 reads the record the other one stored"
+            }
         }
     }
 
@@ -117,11 +131,13 @@ impl Rule {
             Rule::Signature => "docs/evolution/rules_api.md#arguments",
             Rule::VariantRemoved => "docs/evolution/rules.md#unsized-types",
             Rule::Track => "docs/evolution/rules_api.md#attributes-that-only-describe",
+            Rule::SettingSlot => "docs/evolution/rules_settings.md#adding-and-removing-fields",
+            Rule::SettingType => "docs/evolution/rules_settings.md#changing-a-field-s-type",
         }
     }
 
-    /// The rule is about Rust code or recorders only: a change breaking it keeps every byte on the wire, devices
-    /// and hosts of the two versions still work together.
+    /// The rule is about Rust code, recorders or stored settings only: a change breaking it keeps every byte on the
+    /// wire, devices and hosts of the two versions still work together.
     pub fn keeps_wire(&self) -> bool {
         matches!(
             self,
@@ -132,6 +148,8 @@ impl Rule {
                 | Rule::Signature
                 | Rule::VariantRemoved
                 | Rule::Track
+                | Rule::SettingSlot
+                | Rule::SettingType
         )
     }
 }

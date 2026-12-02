@@ -1,0 +1,29 @@
+[package]
+name = "settings_evolution_api"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A settings group as released, the base the evolution checker compares later versions with (EVO-87)."
+
+# Wire version of the API (EVO-31): w1, so the checker holds the group to the rules of stored settings
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+# build against std instead of no_std
+std = ["ww_api/std", "ww_settings/std", "ww_si/std"]
+
+[dependencies]
+ww_api.workspace = true
+ww_settings.workspace = true
+ww_si = { workspace = true, features = ["time"] }
+
+[dev-dependencies]
+wire_weaver_evolution = { workspace = true, features = ["source"] }
+
+[lints]
+workspace = true

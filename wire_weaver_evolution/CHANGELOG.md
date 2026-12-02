@@ -10,6 +10,7 @@
 - w0 (EVO-41): a source that differs from its own version's snapshot fails, and `require_current` needs that snapshot; other differences stay information.
 - w0 (EVO-41): `Check::save` keeps a preliminary snapshot, refreshed without a bump; `SaveStatus::DesignLine` is gone, `Comparison::stale` is new.
 - New `Rule::Track` (API-71): another `#[track]` layout or flags word, or a dimension dropped, breaks; a dimension added is compatible.
+- `Report` has a new public field `settings_errors`; new `Rule::SettingSlot` and `Rule::SettingType` (EVO-87).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - The checker refuses a snapshot file of another model format with the step that re-saves it, instead of a RON error such as "missing field `line` in `WireVersion`" (EVO-82).
 - The checker resolves snapshots through `ww_snapshots::Resolver` (EVO-80): the walked crates' `api_snapshots/` first, then the process's `Resolver::global()`. `compare_recorded`, `verify_move`, `superseded::keep_superseded` and `compat::normalize_references` take a resolver, `compat::Bounds` and `TypeCheck` carry one (`Resolver::global()` by default); `compare` and `compare_moved` use the global one. `wire_weaver_snapshots` is no longer a dependency.
@@ -68,6 +69,7 @@
 
 ### 🚀 Features
 
+- Settings groups are checked slot by slot against their snapshot; `ww api diff` lists their changes (EVO-87).
 - `ww api check` and `diff` know mount slots: the presence type is checked, the expected crate is a hint (SRV-76).
 - A snapshot of model format 0.4.0 is compared without `Meta::effects` (API-58), reported as not compared.
 - `pins::refresh` has its own framework-only fixture test again (EVO-70), lost when `nucleo_g0b1re_api` moved to `vhrdtech/ww_stdlib`: `tests/fixtures/pins_fixture_api`, `tests/pins_dep`.

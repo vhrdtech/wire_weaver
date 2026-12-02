@@ -47,6 +47,7 @@ exclude = [
     "examples/compare_wire_formats",
     "examples_mcu",
     "fuzz",
+    "tests/settings_evolution/fixtures",
     "tests/thermo_api_old",
     "wire_weaver_tool",
     "ww_wasm",

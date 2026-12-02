@@ -176,6 +176,8 @@ series = { layer = "runtime" }
 series_api = { layer = "runtime", no_std = true }
 settings = { layer = "runtime" }
 settings_api = { layer = "runtime", no_std = true }
+settings_evolution = { layer = "runtime" }
+settings_evolution_api = { layer = "runtime", no_std = true }
 serve_trait = { layer = "runtime" }
 serve_trait_api = { layer = "runtime" }
 serve_trait_gauge_api = { layer = "runtime" }

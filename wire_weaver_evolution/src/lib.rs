@@ -65,6 +65,7 @@ mod layout;
 pub mod pins;
 pub mod recorded;
 mod rule;
+mod settings;
 pub mod snapshot_files;
 pub mod superseded;
 
@@ -268,6 +269,10 @@ pub struct Report {
     /// break of a chain, or the break before the line compared within. [Check] verifies each against
     /// the snapshot of the line it names ([verify_move]) and empties this; a caller of [compare_moved] does the same.
     pub unverified_moves: Vec<Move>,
+    /// Settings groups changed against a rule of stored settings (EVO-87, `docs/evolution/rules_settings.md`): a
+    /// record a device stored outlives its firmware, so no version bump fixes one. [Self::check_settings] fails on
+    /// each, except on w0.
+    pub settings_errors: Vec<Finding>,
 }
 
 impl Report {
@@ -341,6 +346,16 @@ impl Report {
             true => Ok(()),
             false => Err(errors.join(".\n")),
         }
+    }
+
+    /// Checks that the settings groups keep the rules of stored settings ([Self::settings_errors], EVO-87). On w0,
+    /// the design line, the differences are information: nothing stored there is promised to be read again.
+    pub fn check_settings(&self) -> Result<(), String> {
+        if self.new_wire.is_some_and(|w| w.is_design_line()) || self.settings_errors.is_empty() {
+            return Ok(());
+        }
+        let errors: Vec<String> = self.settings_errors.iter().map(|f| f.to_string()).collect();
+        Err(errors.join(".\n"))
     }
 
     /// [Self::wire_reasons], the first three and how many more.
@@ -514,7 +529,7 @@ fn compare_with(
     let mut old = old.clone();
     let old_docs = compat::normalize_references(&mut old, definitions, resolver);
     let new_docs = compat::normalize_references(&mut new, definitions, resolver);
-    let notes = docs_notes(&old_docs, &new_docs);
+    let mut notes = docs_notes(&old_docs, &new_docs);
     let old = &old;
     // the format a snapshot was saved in is not part of the definitions
     new.ww_self_version = old.ww_self_version;
@@ -541,10 +556,13 @@ fn compare_with(
         missing: vec![],
         definitions,
         resolver,
+        settings_errors: vec![],
+        settings_notes: vec![],
     };
     checker.compare_wire();
     checker.compare_traits();
     checker.compare_types();
+    checker.compare_settings();
     checker.compare_dependency_wires();
     // a definition one side lacks makes the whole comparison impossible, never a breaking change of its own
     if !checker.missing.is_empty() {
@@ -566,7 +584,8 @@ fn compare_with(
         if checker.compatible.is_empty() {
             checker
                 .compatible
-                .push("definitions changed, e.g. #[since], #[default] values, argument names or order of items".into());
+                .push("definitions changed, e.g. #[since], #[default] values, settings defaults, argument names or order of \
+                 items".into());
         }
         Change::Compatible
     } else if bytes(old, true)? != bytes(&new, true)? {
@@ -574,6 +593,7 @@ fn compare_with(
     } else {
         Change::None
     };
+    notes.append(&mut checker.settings_notes);
     let (wire_bump, wire_reasons) = wire_bump(
         &checker.breaking,
         checker.wire_lines,
@@ -598,6 +618,7 @@ fn compare_with(
         proposals: checker.proposals,
         moved_from_errors: checker.moved_from_errors,
         unverified_moves: checker.unverified_moves,
+        settings_errors: checker.settings_errors,
     })
 }
 
@@ -698,6 +719,10 @@ struct Checker<'a> {
     missing: Vec<String>,
     /// Where the snapshots of the crates both sides refer to come from, see [compat::TypeCheck::resolver].
     resolver: &'a Resolver,
+    /// [Report::settings_errors].
+    settings_errors: Vec<Finding>,
+    /// Settings defaults changed (EVO-87), for [Report::notes].
+    settings_notes: Vec<String>,
 }
 
 impl<'a> Checker<'a> {
@@ -1414,36 +1439,14 @@ impl<'a> Checker<'a> {
                 self.breaks(Rule::Removed, format!("type {name} removed"));
                 continue;
             };
-            // written by the old version and read by the new one, and the other way around
-            let mut old_to_new = TypeCheck::new(self.old, self.new, OLD, NEW)
-                .strict_bounds(true)
-                .compare_signatures(self.signatures)
-                .definitions(self.definitions)
-                .resolver(self.resolver);
-            let mut new_to_old = TypeCheck::new(self.new, self.old, NEW, OLD)
-                .compare_signatures(self.signatures)
-                .definitions(self.definitions)
-                .resolver(self.resolver);
-            let result = old_to_new
-                .check(old_ty, new_ty)
-                .and_then(|_| new_to_old.check(new_ty, old_ty));
-            if !old_to_new.missing.is_empty() || !new_to_old.missing.is_empty() {
-                self.missing.append(&mut old_to_new.missing);
-                self.missing.append(&mut new_to_old.missing);
+            let missing = self.missing.len();
+            let path = format!("type {name}");
+            let (finding, raised) = self.check_both_ways(&path, old_ty, new_ty);
+            if self.missing.len() > missing {
                 continue;
             }
-            if let Err(e) = result {
-                let rule = match old_to_new.rule.or(new_to_old.rule) {
-                    Some(rule) => rule,
-                    None if old_to_new.lowered => Rule::MaxLen,
-                    None => Rule::Type,
-                };
-                let root = old_to_new.root.clone().or_else(|| new_to_old.root.clone());
-                self.breaks_with_root(rule, e, root);
-            }
-            self.bounds_raised(&format!("type {name}"), new_to_old.narrower);
-            old_to_new.unwrapped.append(&mut new_to_old.unwrapped);
-            self.unwrapped(&format!("type {name}"), &old_to_new.unwrapped);
+            self.bounds_raised(&path, raised);
+            self.breaking.extend(finding);
             self.compare_idents(name, old_ty, new_ty);
         }
         for name in new_types.keys() {
@@ -1451,6 +1454,47 @@ impl<'a> Checker<'a> {
                 self.adds(format!("type {name} added"));
             }
         }
+    }
+
+    /// A type written by the old version and read by the new one, and the other way around: the break found, as a
+    /// finding with its rule and root, `None` when both ways work or a definition is missing (then in
+    /// [Self::missing]); and the max lengths the new version raised. Transparent wrappers are reported as compatible
+    /// changes of `path`.
+    fn check_both_ways(
+        &mut self,
+        path: &str,
+        old_ty: &TypeOwned,
+        new_ty: &TypeOwned,
+    ) -> (Option<Finding>, Vec<String>) {
+        let mut old_to_new = TypeCheck::new(self.old, self.new, OLD, NEW)
+            .strict_bounds(true)
+            .compare_signatures(self.signatures)
+            .definitions(self.definitions)
+            .resolver(self.resolver);
+        let mut new_to_old = TypeCheck::new(self.new, self.old, NEW, OLD)
+            .compare_signatures(self.signatures)
+            .definitions(self.definitions)
+            .resolver(self.resolver);
+        let result = old_to_new
+            .check(old_ty, new_ty)
+            .and_then(|_| new_to_old.check(new_ty, old_ty));
+        if !old_to_new.missing.is_empty() || !new_to_old.missing.is_empty() {
+            self.missing.append(&mut old_to_new.missing);
+            self.missing.append(&mut new_to_old.missing);
+            return (None, vec![]);
+        }
+        old_to_new.unwrapped.append(&mut new_to_old.unwrapped);
+        self.unwrapped(path, &old_to_new.unwrapped);
+        let Err(e) = result else {
+            return (None, new_to_old.narrower);
+        };
+        let rule = match old_to_new.rule.or(new_to_old.rule) {
+            Some(rule) => rule,
+            None if old_to_new.lowered => Rule::MaxLen,
+            None => Rule::Type,
+        };
+        let root = old_to_new.root.clone().or_else(|| new_to_old.root.clone());
+        (Some(Finding::with_root(rule, e, root)), new_to_old.narrower)
     }
 
     /// Max lengths the new version raised (or removed): compatible, everything the old version writes is still
@@ -1876,6 +1920,7 @@ mod tests {
     mod moved_from;
     mod older_format;
     mod root_cause;
+    mod settings;
     mod superseded;
     mod trait_identity;
     mod transparent;

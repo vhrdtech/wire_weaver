@@ -189,6 +189,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`serve_trait_levels_api`](tests/serve_trait_levels_api) | runtime | Test API of a server generated with serve_trait for nested levels and resource arrays (CLT-58), exercised by tests/serve_trait |
 | [`settings`](examples/settings) | runtime | Two settings kept across a reboot by ww_settings on a simulated flash |
 | [`settings_api`](examples/settings_api) | runtime | API of the settings example: two settings kept across a reboot, and the groups the device keeps |
+| [`settings_evolution`](tests/settings_evolution) | runtime | Tests the evolution checker on later versions of a settings group, one per rule of stored settings (EVO-87). |
+| [`settings_evolution_api`](tests/settings_evolution_api) | runtime | A settings group as released, the base the evolution checker compares later versions with (EVO-87). |
 | [`shared_bench`](examples/shared_bench) | runtime | Programs sharing the shared bench example device through the ww hub (a bit rate sweep, a viewer), and the device simulated on a PC on a local socket |
 | [`shared_bench_api`](examples/shared_bench_api) | runtime | API of the shared bench example device: a test fixture with two claimable CAN buses and a supply voltage stream, shared through the ww hub |
 | [`shared_bench_py`](examples/shared_bench_py) | runtime | wire_weaver_py as an extension module, built by maturin, for the shared bench example's Python monitor (A10). |

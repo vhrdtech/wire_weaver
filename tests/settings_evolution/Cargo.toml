@@ -1,0 +1,18 @@
+[package]
+name = "settings_evolution"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests the evolution checker on later versions of a settings group, one per rule of stored settings (EVO-87)."
+
+[dev-dependencies]
+book_outputs.workspace = true
+console.workspace = true
+wire_weaver_cli.workspace = true
+
+[lints]
+workspace = true

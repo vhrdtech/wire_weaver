@@ -4,6 +4,7 @@
 
 - `complete::SerialSource` re-exported from `ww_plugin`: more `-s` candidates registered by command crates (CLT-21).
 - `ww call` takes a key in a path, `flow[FlowKey { .. }].bytes`, as `ww stream` does (CLT-72).
+- `ww api check` prints `settings:` lines for broken settings slots, and fails on them from w1 on (EVO-87).
 
 ### 📚 Documentation
 

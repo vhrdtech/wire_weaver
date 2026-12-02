@@ -247,6 +247,16 @@ fn write_report(
             style(finding.rule).dim()
         )?;
     }
+    // a stored record outlives its firmware: no bump fixes these, on w0 they are information (EVO-87)
+    for finding in &report.settings_errors {
+        writeln!(out, "  {} {}", style("settings:").red(), finding.message)?;
+        writeln!(
+            out,
+            "      {} {}",
+            style("rule:").dim(),
+            style(finding.rule).dim()
+        )?;
+    }
     for change in &report.compatible {
         writeln!(out, "  {} {change}", style("compatible:").green())?;
     }

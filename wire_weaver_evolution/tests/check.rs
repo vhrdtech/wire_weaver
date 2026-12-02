@@ -1257,6 +1257,71 @@ fn design_line_in_a_publishable_crate_warns() {
     assert_eq!(saved.warnings.len(), 1, "{:?}", saved.warnings);
 }
 
+/// [API] with a settings group `User` (EVO-87): its attributes and fields.
+fn with_settings(api: &str, group_attrs: &str, fields: &str) -> String {
+    format!(
+        "{api}\n#[derive(ww_settings::Settings, Clone)]\n{group_attrs}\npub struct User {{\n{fields}}}\n"
+    )
+}
+
+const LED: &str = "    #[setting(slot = 1, default = false)]\n    pub led: bool,\n";
+
+/// A settings slot broken on w1 (EVO-87): the verdict fails and `save` refuses, whatever the version; `--force` saves.
+#[test]
+fn settings_slot_breaks_refuse_a_save() {
+    let c = TestCrate::new("settings_slot_save");
+    c.write("0.1.0", &with_settings(API, "#[settings(retired(3))]", LED));
+    assert_eq!(save_one(c.path(), false).status, SaveStatus::Saved);
+    c.write("0.2.0", &with_settings(API, "#[settings(retired(3))]", ""));
+    let (outcome, verdict) = check(c.path(), false);
+    has_all(
+        &verdict.unwrap_err(),
+        &[
+            "settings User: slot 1 (led) removed without retiring its slot",
+            "No version bump fixes a settings slot",
+        ],
+    );
+    assert!(
+        outcome
+            .to_string()
+            .contains("\n  settings: settings User: slot 1 (led)")
+    );
+    let refused = Check::new(c.path()).save(false).unwrap_err();
+    has_all(
+        &refused,
+        &["Not saved: no version bump fixes a settings slot"],
+    );
+    assert_eq!(save_one(c.path(), true).status, SaveStatus::Saved);
+}
+
+/// Settings groups on w0 (EVO-87): a warning says their slots are not checked there, and a broken slot is
+/// information.
+#[test]
+fn settings_groups_on_the_design_line_warn() {
+    let design = API.replace("wire = \"w1.0\"", "wire = \"w0.3\"");
+    let c = TestCrate::new("settings_design_line");
+    c.write(
+        "0.1.0",
+        &with_settings(&design, "#[settings(retired(3))]", LED),
+    );
+    let saved = save_one(c.path(), false);
+    assert_eq!(saved.status, SaveStatus::Saved);
+    let [warning] = saved.warnings.as_slice() else {
+        panic!("{:?}", saved.warnings)
+    };
+    has_all(
+        warning,
+        &[
+            "test_api has settings groups (User) on w0.3, the design line",
+            "move to w1.0 before devices store them",
+        ],
+    );
+    c.write("0.2.0", &with_settings(&design, "", LED));
+    let (outcome, verdict) = check(c.path(), false);
+    assert!(verdict.is_ok(), "{verdict:?}");
+    assert_eq!(outcome.warnings().len(), 1, "{:?}", outcome.warnings());
+}
+
 /// A w0 root next to a released one in one crate (EVO-41): both get a snapshot, and breaks on the w0 root are
 /// information until its snapshot of the crate's version is stale.
 #[test]

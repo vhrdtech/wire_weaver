@@ -290,8 +290,7 @@ pub fn gen_server_scaffold(
     let design_line = "// w0 is the design line: breaks are accepted, `ww api save` keeps a preliminary snapshot\n\
                        // that saving again replaces, and `#[since]` is refused. Move to w1.0 at the first release.\n\
                        // Breaks are free for calls only: the link handshake catches them, and nothing sent outlives\n\
-                       // the build. A stored value (settings, a file) does: store it with its type and version, so\n\
-                       // a later build refuses an old one instead of misreading it.\n";
+                       // the build. A stored value (settings, a file) does: move to w1.0 before storing any.\n";
     if root_modules.is_empty() {
         match api_bundle.wire {
             Some(wire) => writeln!(

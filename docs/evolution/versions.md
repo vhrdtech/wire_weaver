@@ -197,12 +197,13 @@ a file saved by a host are all stored values. The build that reads one comes lat
 with. Generated code reads one fixed shape. Given a value in an older shape, it can only refuse the value, which
 needs the value to say what it is, or misread it.
 
-For example, a firmware saves a record in flash, and the next build changes one of the record's fields from `u16` to
-`u32`. After the update, the new firmware finds the old record. If the record names its type and version, the
-firmware sees that it is the older shape and refuses it. If the record doesn't, the firmware decodes the old bytes as
-the new shape and reads wrong numbers.
+For example, a host tool saves measurements to a file, and the next build changes one field of a measurement from
+`u16` to `u32`. On `w0`, no check asks anything, and the new build decodes the old file as the new shape. On `w1`,
+the checker reports the change as a break, so you choose a change the rules allow instead, such as a new field
+appended with a default.
 
-So the design line covers calls only. Store every value with its type and version, also while its API is on `w0`.
+So the design line suits calls only. Move a crate to `w1.0` before any of its types are stored, in flash, in a file
+or on a tape. From then on, the rules of this part keep what older builds stored readable.
 [Rules for stored settings](rules_settings.md) explains how a settings group evolves once its records are in use.
 
 ## Where to go next

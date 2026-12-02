@@ -309,8 +309,8 @@ Calls and files differ. A call lives only while both sides run: they are built t
 handshake, which catches a break or picks a compatible shape. Nothing sent in the old shape outlives the change, so
 `w0`'s "breaks allowed" costs nothing there. A file (a settings record in flash, a tape, a log ring, a saved value)
 outlives the build that wrote it, and its reader meets it later with nobody to negotiate with. Generated code reads
-one fixed shape: it can refuse an old file only if the file says what it is, otherwise it misreads it. A stored
-format therefore names its type and version, on `w0` too.
+one fixed shape: it can refuse an old file only if the file says what it is, otherwise it misreads it. So types
+that are stored (settings records, files, tapes, log rings) come from a crate on `w1` or later, never `w0`.
 
 Pinned signatures (the `nucleo_g0b1re_api` evolution fixture's, in ww_stdlib) are refreshed by `ww api refresh-pins`,
 never edited by hand; `tests/stdlib_evolution/pins/` holds a byte-identical copy of its snapshot for the

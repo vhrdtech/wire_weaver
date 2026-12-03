@@ -112,7 +112,8 @@ impl Default for CallContext {
     }
 }
 
-/// Who asked, as the transport saw it (SRV-46): the kernel's word on a unix socket, a verified key, an address.
+/// Who asked, as the transport saw it (SRV-46): the kernel's word on a unix socket or a named pipe, a verified key,
+/// an address.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 #[non_exhaustive]
 pub enum Peer {
@@ -125,6 +126,12 @@ pub enum Peer {
         gid: Gid,
         pid: Option<Pid>,
     },
+    /// A process on this machine, from a named pipe's client (SRV-71): the account it runs as, from the token the
+    /// pipe gives the server. `pid` is the client's process as it connected, for logs only: a process id is reused
+    /// once that process is gone. Only with `std` (a Windows account is known to hosts only), so a firmware's
+    /// [CallContext] stays its size.
+    #[cfg(feature = "std")]
+    Windows { sid: crate::Sid, pid: Option<Pid> },
     /// A peer that proved a key: an iroh node id, a client certificate's SPKI SHA-256.
     Key(PeerKey),
     /// A network peer known by its address only (TCP, UDP): an address is not an identity.
@@ -142,6 +149,10 @@ impl defmt::Format for Peer {
             Peer::Local => defmt::write!(f, "Local"),
             Peer::Unix { uid, gid, pid } => {
                 defmt::write!(f, "Unix {{ uid: {}, gid: {}, pid: {} }}", uid, gid, pid)
+            }
+            #[cfg(feature = "std")]
+            Peer::Windows { sid, pid } => {
+                defmt::write!(f, "Windows {{ sid: {}, pid: {} }}", sid, pid)
             }
             Peer::Key(key) => defmt::write!(f, "Key({})", key),
             Peer::Addr(SocketAddr::V4(a)) => {
@@ -187,6 +198,13 @@ impl ConnectionId {
     pub const LOCAL: ConnectionId = ConnectionId(0);
 }
 
+// A firmware's size, where the test below doesn't run: the `no_std` builds of `just check` (SRV-48).
+#[cfg(not(feature = "std"))]
+const _: () = assert!(
+    size_of::<CallContext>() == 80,
+    "CallContext grew without std: every firmware dispatch frame grows with it"
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -209,9 +227,10 @@ mod tests {
     }
 
     /// It sits in every server `Context`: a change of size is a change of the firmware's stack (SRV-48 measured the
-    /// dispatch frames with it; `Peer` 36 B, the trace 26 B).
+    /// dispatch frames with it; `Peer` 36 B, the trace 26 B). With `std` [Peer::Windows] holds a whole [Sid](crate::Sid); a
+    /// firmware's stays 80 B (the `const` assertion above).
     #[test]
     fn size() {
-        assert_eq!(size_of::<CallContext>(), 80);
+        assert_eq!(size_of::<CallContext>(), 120);
     }
 }

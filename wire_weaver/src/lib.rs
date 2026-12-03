@@ -19,6 +19,7 @@ pub mod forward;
 pub mod handler;
 mod priority;
 mod rpc;
+mod sid;
 mod test;
 mod valid_indices;
 
@@ -36,6 +37,7 @@ pub use rpc::{Failure, GetResult, IntoOutput, RpcResult, SetResult, Unimplemente
 pub use shrink_wrap;
 pub use shrink_wrap::derive_shrink_wrap;
 use shrink_wrap::prelude::ShrinkWrapError;
+pub use sid::{Sid, SidError};
 pub use valid_indices::ValidIndices;
 #[cfg(feature = "std")]
 pub use valid_indices::ValidIndicesOwned;

@@ -23,6 +23,7 @@ socket = [
     "dep:tracing",
     "dep:widestring",
     "dep:windows-sys",
+    "dep:wire_weaver",
 ]
 
 [dependencies]
@@ -31,13 +32,25 @@ interprocess = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["io-util", "time", "net"], optional = true }
 tokio-util = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
+# Sid: the account of a named pipe's client, in Peer and PeerPolicy
+wire_weaver = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
 widestring = { workspace = true, optional = true }
-windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading"], optional = true }
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+], optional = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["io-util", "time", "rt", "macros"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+# the tests read a pipe's security descriptor and SIDs back as text, as Windows writes them
+windows-sys = { workspace = true, features = ["Win32_Security_Authorization"] }
 
 # The workspace lints, copied: this crate holds unsafe code (`unsafe = true` in layers.toml), which the workspace
 # forbids. Every unsafe block has a `// SAFETY:` comment.

@@ -23,6 +23,10 @@ mod handover;
 mod policy;
 #[cfg(feature = "socket")]
 mod socket;
+#[cfg(all(windows, feature = "socket"))]
+mod windows_pipe;
+#[cfg(all(windows, feature = "socket"))]
+mod windows_user;
 
 #[cfg(all(unix, feature = "socket"))]
 pub use activation::{ActivationError, inherited};
@@ -40,3 +44,5 @@ pub use policy::{PeerPolicy, Refused};
 pub use socket::connect_to;
 #[cfg(feature = "socket")]
 pub use socket::{Listener, Peer, ReadHalf, Stream, WriteHalf, connect, listen, listen_with};
+#[cfg(feature = "socket")]
+pub use wire_weaver::Sid;

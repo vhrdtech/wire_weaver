@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### 🚀 Features
+
+- `Peer::sid` on Windows: a named pipe's client is known by its account, read from the token the pipe gives the server; a client whose account can't be read is refused (SRV-71).
+- `PeerPolicy::admits_account`, `Refused::Account`; `Sid` re-exported from `wire_weaver` (SRV-71).
+
+### 🔒 Security
+
+- Windows: the pipe's owner and only access entry is this account (no longer `OWNER RIGHTS`, which is Administrators for an elevated process, nor a deny of network logons, which kept out this user's own ssh sessions); remote clients stay rejected (SRV-71).
+- Windows: a taken pipe name is refused with `AddrInUse` (`FILE_FLAG_FIRST_PIPE_INSTANCE`), never joined (SRV-71).
+- Windows: `connect` opens the pipe at identification level, so a server squatting the name can't act as the client (SRV-71).
+
 ### 📚 Documentation
 
 - A README.

@@ -1,15 +1,19 @@
 use std::io;
 use std::path::Path;
 
+#[cfg(unix)]
+use interprocess::local_socket::ListenerOptions;
+use interprocess::local_socket::Name;
 use interprocess::local_socket::tokio::prelude::*;
-use interprocess::local_socket::{ListenerOptions, Name};
 use tokio_util::compat::{Compat, TokioAsyncReadCompatExt};
 use tracing::warn;
 
 use crate::policy::PeerPolicy;
+#[cfg(windows)]
+use wire_weaver::Sid;
 
 /// The socket as `interprocess` gives it, with tokio's IO traits.
-type Inner = interprocess::local_socket::tokio::Stream;
+pub(crate) type Inner = interprocess::local_socket::tokio::Stream;
 
 /// A connection, a futures-io stream like every byte stream WireWeaver runs on (`ww_byte_stream`).
 pub type Stream = Compat<Inner>;
@@ -21,7 +25,8 @@ pub type WriteHalf = futures_util::io::WriteHalf<Stream>;
 /// Who is on the other side of an accepted or opened connection, as the OS tells it.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Peer {
-    /// Process id, where the OS tells it (Linux, Windows; macOS doesn't)
+    /// Process id, where the OS tells it (Linux, Windows; macOS doesn't). On Windows for logs only: the process
+    /// that opened the pipe, whose id is reused once it is gone, while its `sid` is bound to the connection.
     pub pid: Option<u32>,
     /// Effective user id of the other side.
     #[cfg(unix)]
@@ -29,6 +34,10 @@ pub struct Peer {
     /// Effective group id of the other side (supplementary groups are not told).
     #[cfg(unix)]
     pub gid: u32,
+    /// The Windows account the other side runs as (SRV-71): a pipe's client from the token the pipe gives the
+    /// server, a pipe's server from its process's token.
+    #[cfg(windows)]
+    pub sid: Sid,
 }
 
 /// Listens on `path` (a socket file in [runtime_dir](crate::runtime_dir), e.g. `hub.sock`; on Windows the named pipe
@@ -40,23 +49,47 @@ pub fn listen(path: &Path, replace: bool) -> io::Result<Listener> {
 /// Listens on `path` for the users `policy` takes (SRV-46). The socket file gets the policy's mode and group
 /// ([PeerPolicy::socket_mode]): bound at 0600 where the OS allows to set it before binding (Linux; elsewhere it is
 /// set right after, and the directory guards it meanwhile), then given the group and widened to the policy's mode; its directory is the caller's, made with [dir_with](crate::dir_with)
-/// for a policy other than the same user. On Windows the pipe's DACL gives access to its owner only and denies
-/// network logons. [Listener::accept] checks every peer against the policy again.
+/// for a policy other than the same user. [Listener::accept] checks every peer against the policy again.
+///
+/// On Windows (SRV-71) the pipe's owner and only access entry is this process's account, with full access; nothing
+/// is inherited, and no one else, not even the Administrators group an elevated process's objects are owned by,
+/// gets in. Remote clients are rejected (`PIPE_REJECT_REMOTE_CLIENTS`), and the pipe is made as the first instance
+/// of its name (`FILE_FLAG_FIRST_PIPE_INSTANCE`): a name another process holds, a second listener or a squatter, is
+/// refused rather than joined. Each client's account is read from the token the pipe gives this server; a client
+/// whose account can't be read is refused.
 ///
 /// `replace`: remove a socket file left behind by a process that is gone. The caller must know it is gone (the hub
-/// holds `hub.lock` for that): a live listener's file would be taken away from it.
+/// holds `hub.lock` for that): a live listener's file would be taken away from it. A pipe goes with its last
+/// handle, so on Windows there is nothing to remove.
 ///
 /// # Errors
 ///
-/// Binding failed, the group can't be set (this user is not a member), or the policy is not
-/// [PeerPolicy::SameUser] on Windows ([io::ErrorKind::Unsupported]).
-pub fn listen_with(path: &Path, replace: bool, policy: PeerPolicy) -> io::Result<Listener> {
+/// Binding failed ([io::ErrorKind::AddrInUse]: the name is taken, on Windows also by another user), the group can't
+/// be set (this user is not a member), or the policy is not [PeerPolicy::SameUser] on Windows
+/// ([io::ErrorKind::Unsupported]).
+pub fn listen_with(
+    path: &Path,
+    #[cfg_attr(
+        windows,
+        expect(unused_variables, reason = "a pipe goes with its last handle")
+    )]
+    replace: bool,
+    policy: PeerPolicy,
+) -> io::Result<Listener> {
+    #[cfg(unix)]
+    return listen_unix(path, replace, policy);
+    #[cfg(windows)]
+    return crate::windows_pipe::listen(path, policy);
+}
+
+#[cfg(unix)]
+fn listen_unix(path: &Path, replace: bool, policy: PeerPolicy) -> io::Result<Listener> {
     let name = name_for(path)?;
     let opts = ListenerOptions::new()
         .name(name.clone())
         .try_overwrite(replace);
-    let (inner, mode_set) = match create(opts, &policy) {
-        Err(e) if e.kind() == io::ErrorKind::Unsupported && cfg!(unix) => {
+    let (inner, mode_set) = match create(opts) {
+        Err(e) if e.kind() == io::ErrorKind::Unsupported => {
             // no socket file mode before binding on this OS (macOS): set right after, the directory guards it
             let inner = ListenerOptions::new()
                 .name(name)
@@ -66,10 +99,7 @@ pub fn listen_with(path: &Path, replace: bool, policy: PeerPolicy) -> io::Result
         }
         r => (r?, true),
     };
-    #[cfg(unix)]
     set_mode(path, &policy, mode_set)?;
-    #[cfg(windows)]
-    let _ = mode_set;
     Ok(Listener::new(inner, policy))
 }
 
@@ -93,41 +123,23 @@ fn set_mode(path: &Path, policy: &PeerPolicy, mode_set: bool) -> io::Result<()> 
 
 /// Binds at 0600 whatever the policy: the umask narrows the mode bind gives, so [set_mode] widens it after.
 #[cfg(unix)]
-fn create(
-    opts: ListenerOptions<'_>,
-    _policy: &PeerPolicy,
-) -> io::Result<interprocess::local_socket::tokio::Listener> {
+fn create(opts: ListenerOptions<'_>) -> io::Result<interprocess::local_socket::tokio::Listener> {
     use interprocess::os::unix::local_socket::ListenerOptionsExt;
     opts.mode(0o600).create_tokio()
 }
 
-#[cfg(windows)]
-fn create(
-    opts: ListenerOptions<'_>,
-    policy: &PeerPolicy,
-) -> io::Result<interprocess::local_socket::tokio::Listener> {
-    use interprocess::os::windows::local_socket::ListenerOptionsExt;
-    use interprocess::os::windows::security_descriptor::SecurityDescriptor;
-    if *policy != PeerPolicy::SameUser {
-        // TODO(SRV-71): other users of a pipe, by their SID
-        return Err(io::Error::new(
-            io::ErrorKind::Unsupported,
-            "only the same-user policy on Windows",
-        ));
-    }
-    // Protected DACL: deny network logons (NU), full access for the owner (OW, the user that creates the pipe),
-    // nobody else. The default DACL would give Everyone read access.
-    let sddl = widestring::U16CString::from_str("D:P(D;;GA;;;NU)(A;;GA;;;OW)")
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e.to_string()))?;
-    let sd = SecurityDescriptor::deserialize(&sddl)?;
-    opts.security_descriptor(sd).create_tokio()
-}
-
 /// Opens a connection to a [listen]ing process of the same user, refusing one that runs as another user (a name
-/// squatted by someone else).
+/// squatted by someone else). On Windows the pipe is opened at identification level: its server may read this
+/// process's account, never act as it.
 pub async fn connect(path: &Path) -> io::Result<(Stream, Peer)> {
-    let stream = Inner::connect(name_for(path)?).await?;
-    let peer = check_peer(&stream, &PeerPolicy::SameUser)?;
+    #[cfg(unix)]
+    let (stream, peer) = {
+        let stream = Inner::connect(name_for(path)?).await?;
+        let peer = check_peer(&stream, &PeerPolicy::SameUser)?;
+        (stream, peer)
+    };
+    #[cfg(windows)]
+    let (stream, peer) = crate::windows_pipe::connect(path).await?;
     Ok((stream.compat(), peer))
 }
 
@@ -147,11 +159,15 @@ pub async fn connect_to(path: &Path, server_uid: u32) -> io::Result<(Stream, Pee
 }
 
 pub struct Listener {
-    inner: interprocess::local_socket::tokio::Listener,
-    policy: PeerPolicy,
+    pub(crate) inner: interprocess::local_socket::tokio::Listener,
+    pub(crate) policy: PeerPolicy,
+    /// This process's account, the one [PeerPolicy::SameUser] takes.
+    #[cfg(windows)]
+    pub(crate) me: Sid,
 }
 
 impl Listener {
+    #[cfg(unix)]
     fn new(inner: interprocess::local_socket::tokio::Listener, policy: PeerPolicy) -> Self {
         Listener { inner, policy }
     }
@@ -171,11 +187,16 @@ impl Listener {
     }
 
     /// Next connection of a user the policy takes. Connections of other users (only possible if the OS let them
-    /// through the permissions) are dropped with a warning and not returned.
+    /// through the permissions), and on Windows of clients whose account can't be read, are dropped with a warning
+    /// and not returned.
     pub async fn accept(&self) -> io::Result<(Stream, Peer)> {
         loop {
             let stream = self.inner.accept().await?;
-            match check_peer(&stream, &self.policy) {
+            #[cfg(unix)]
+            let checked = check_peer(&stream, &self.policy);
+            #[cfg(windows)]
+            let checked = crate::windows_pipe::check_client(&stream, &self.policy, &self.me);
+            match checked {
                 Ok(peer) => return Ok((stream.compat(), peer)),
                 Err(e) => warn!("local socket: dropped a connection: {e}"),
             }
@@ -185,7 +206,7 @@ impl Listener {
 
 /// Unix: the socket file itself. Windows: a pipe in the local namespace, named after the path so that two runtime
 /// directories (tests, [RUNTIME_DIR_ENV](crate::RUNTIME_DIR_ENV)) don't share pipes.
-fn name_for(path: &Path) -> io::Result<Name<'static>> {
+pub(crate) fn name_for(path: &Path) -> io::Result<Name<'static>> {
     #[cfg(unix)]
     {
         use interprocess::local_socket::GenericFilePath;
@@ -194,13 +215,18 @@ fn name_for(path: &Path) -> io::Result<Name<'static>> {
     #[cfg(windows)]
     {
         use interprocess::local_socket::GenericNamespaced;
-        let file = path.file_stem().and_then(|f| f.to_str()).unwrap_or("ww");
-        format!(
-            "ww-{file}-{:016x}",
-            fnv1a(path.as_os_str().as_encoded_bytes())
-        )
-        .to_ns_name::<GenericNamespaced>()
+        pipe_name(path).to_ns_name::<GenericNamespaced>()
     }
+}
+
+/// The pipe's name in the local namespace (`\\.\pipe\` and this).
+#[cfg(windows)]
+pub(crate) fn pipe_name(path: &Path) -> String {
+    let file = path.file_stem().and_then(|f| f.to_str()).unwrap_or("ww");
+    format!(
+        "ww-{file}-{:016x}",
+        fnv1a(path.as_os_str().as_encoded_bytes())
+    )
 }
 
 #[cfg(windows)]
@@ -236,89 +262,6 @@ fn check_peer(stream: &Inner, policy: &PeerPolicy) -> io::Result<Peer> {
     Ok(peer)
 }
 
-#[cfg(windows)]
-fn check_peer(stream: &Inner, policy: &PeerPolicy) -> io::Result<Peer> {
-    // listen_with makes no other listener on Windows
-    debug_assert!(
-        *policy == PeerPolicy::SameUser,
-        "a Windows listener is same-user only"
-    );
-    let pid = stream.peer_creds()?.pid();
-    let Some(pid) = pid else {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "the OS doesn't tell who is on the other side",
-        ));
-    };
-    if !windows_user::same_user(pid)? {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            format!("process {pid} on the other side runs as another user"),
-        ));
-    }
-    Ok(Peer { pid: Some(pid) })
-}
-
-#[cfg(windows)]
-mod windows_user {
-    use std::io;
-
-    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
-    use windows_sys::Win32::Security::{
-        EqualSid, GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser,
-    };
-    use windows_sys::Win32::System::Threading::{
-        GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
-    };
-
-    /// Whether process `pid` runs as the same user (token user SID) as this one.
-    pub fn same_user(pid: u32) -> io::Result<bool> {
-        // SAFETY: plain Win32 calls; every handle opened here is closed by Handle's Drop, buffers are sized by the
-        // first GetTokenInformation call and outlive the SID pointers taken from them.
-        unsafe {
-            let other = Handle(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid));
-            if other.0.is_null() {
-                return Err(io::Error::last_os_error());
-            }
-            let mine = token_user(GetCurrentProcess())?;
-            let theirs = token_user(other.0)?;
-            let sid = |b: &Vec<u8>| (*(b.as_ptr() as *const TOKEN_USER)).User.Sid;
-            Ok(EqualSid(sid(&mine), sid(&theirs)) != 0)
-        }
-    }
-
-    struct Handle(HANDLE);
-
-    impl Drop for Handle {
-        fn drop(&mut self) {
-            if !self.0.is_null() {
-                // SAFETY: a handle this module opened and nobody else closes
-                unsafe { CloseHandle(self.0) };
-            }
-        }
-    }
-
-    unsafe fn token_user(process: HANDLE) -> io::Result<Vec<u8>> {
-        let mut token: HANDLE = std::ptr::null_mut();
-        // SAFETY: see same_user
-        unsafe {
-            if OpenProcessToken(process, TOKEN_QUERY, &mut token) == 0 {
-                return Err(io::Error::last_os_error());
-            }
-            let token = Handle(token);
-            let mut len = 0u32;
-            GetTokenInformation(token.0, TokenUser, std::ptr::null_mut(), 0, &mut len);
-            // u64 words: TOKEN_USER holds pointers, the buffer must be aligned for them
-            let mut buf = vec![0u64; (len as usize).div_ceil(8)];
-            if GetTokenInformation(token.0, TokenUser, buf.as_mut_ptr().cast(), len, &mut len) == 0
-            {
-                return Err(io::Error::last_os_error());
-            }
-            Ok(buf.iter().flat_map(|w| w.to_ne_bytes()).collect())
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use futures_util::io::{AsyncReadExt, AsyncWriteExt};
@@ -345,13 +288,17 @@ mod tests {
                 peer.pid,
                 cfg!(any(target_os = "linux", windows)).then_some(std::process::id())
             );
+            #[cfg(windows)]
+            assert_eq!(peer.sid, crate::windows_user::own().unwrap());
             let mut b = [0u8; 4];
             s.read_exact(&mut b).await.unwrap();
             s.write_all(&b).await.unwrap();
         });
         let (mut c, peer) = connect(&path).await.unwrap();
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         assert_eq!(peer.pid, Some(std::process::id()));
+        #[cfg(windows)]
+        assert_eq!(peer.sid, crate::windows_user::own().unwrap());
         let _ = peer;
         c.write_all(b"ping").await.unwrap();
         let mut b = [0u8; 4];

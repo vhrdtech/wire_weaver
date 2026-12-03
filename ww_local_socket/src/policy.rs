@@ -3,6 +3,8 @@
 
 use std::fmt;
 
+use wire_weaver::Sid;
+
 /// Who may connect to a socket made by [listen_with](crate::listen_with) or taken by [inherited](crate::inherited),
 /// and the modes of the socket file and its directory ([dir_with](crate::dir_with)) that go with it.
 ///
@@ -15,7 +17,8 @@ use std::fmt;
 /// The peer's identity is the kernel's word (`SO_PEERCRED`, `getpeereid`), never what the client says about itself.
 /// Group membership, supplementary groups included, is checked by the kernel on the socket file: the peer
 /// credentials carry only the effective group. A connection of another user is dropped before a byte is read.
-/// Windows has `SameUser` only (the pipe's DACL and the token user).
+/// Windows has `SameUser` only: the pipe's DACL lets in this user's account alone, and each client's account is read
+/// from the token the pipe gives the server (SRV-71).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum PeerPolicy {
     /// Only processes of this process's user: today's rule and the default.
@@ -40,6 +43,8 @@ pub enum PeerPolicy {
 pub enum Refused {
     /// The peer runs as a user the policy doesn't take.
     User { uid: u32, me: u32 },
+    /// The peer runs as a Windows account the policy doesn't take (one other than this process's).
+    Account { sid: Sid },
     /// The OS doesn't say who the peer is.
     Unknown,
     /// The socket file or its directory lets in more than the policy does: an inherited socket whose
@@ -54,6 +59,12 @@ impl fmt::Display for Refused {
                 write!(
                     f,
                     "the other side runs as uid {uid}, which the policy of uid {me} doesn't take"
+                )
+            }
+            Refused::Account { sid } => {
+                write!(
+                    f,
+                    "the other side runs as account {sid}, which the policy doesn't take"
                 )
             }
             Refused::Unknown => f.write_str("the OS doesn't tell who is on the other side"),
@@ -111,6 +122,24 @@ impl PeerPolicy {
             Ok(())
         } else {
             Err(Refused::User { uid, me })
+        }
+    }
+
+    /// Whether a peer that runs as Windows account `sid` is taken by a listener of account `me`. `None`: the OS
+    /// didn't say. [PeerPolicy::Users] names unix users and groups, so on Windows it takes `me` only.
+    ///
+    /// # Errors
+    ///
+    /// [Refused::Account] or [Refused::Unknown].
+    pub fn admits_account(&self, me: &Sid, sid: Option<&Sid>) -> Result<(), Refused> {
+        if *self == PeerPolicy::Any {
+            return Ok(());
+        }
+        let sid = sid.ok_or(Refused::Unknown)?;
+        if sid == me {
+            Ok(())
+        } else {
+            Err(Refused::Account { sid: *sid })
         }
     }
 
@@ -194,6 +223,39 @@ mod tests {
     fn any_takes_everyone() {
         assert_eq!(PeerPolicy::Any.admits(ME, Some(1003)), Ok(()));
         assert_eq!(PeerPolicy::Any.admits(ME, None), Ok(()));
+    }
+
+    #[test]
+    fn accounts_same_user_takes_only_this_account() {
+        let me: Sid = "S-1-5-21-1406507663-30412237-2324297848-1000"
+            .parse()
+            .unwrap();
+        let other: Sid = "S-1-5-21-1406507663-30412237-2324297848-1001"
+            .parse()
+            .unwrap();
+        let system = Sid::new(5, &[18]).unwrap();
+        let users = PeerPolicy::Users {
+            group: 50,
+            uids: vec![1001],
+        };
+        for policy in [PeerPolicy::SameUser, users] {
+            assert_eq!(policy.admits_account(&me, Some(&me)), Ok(()), "{policy:?}");
+            for sid in [other, system] {
+                assert_eq!(
+                    policy.admits_account(&me, Some(&sid)),
+                    Err(Refused::Account { sid }),
+                    "{policy:?}"
+                );
+            }
+            assert_eq!(policy.admits_account(&me, None), Err(Refused::Unknown));
+        }
+        assert_eq!(PeerPolicy::Any.admits_account(&me, Some(&other)), Ok(()));
+        assert_eq!(PeerPolicy::Any.admits_account(&me, None), Ok(()));
+        let refused = Refused::Account { sid: other }.to_string();
+        assert!(
+            refused.contains("S-1-5-21-1406507663-30412237-2324297848-1001"),
+            "{refused}"
+        );
     }
 
     #[test]

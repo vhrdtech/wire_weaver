@@ -6089,6 +6089,7 @@ dependencies = [
  "tracing",
  "widestring",
  "windows-sys 0.61.2",
+ "wire_weaver",
 ]
 
 [[package]]

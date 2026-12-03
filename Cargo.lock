@@ -4125,6 +4125,26 @@ dependencies = [
 name = "settings_api"
 version = "0.1.0"
 dependencies = [
+ "wire_weaver_evolution",
+ "ww_api",
+ "ww_settings",
+ "ww_si",
+]
+
+[[package]]
+name = "settings_evolution"
+version = "0.1.0"
+dependencies = [
+ "book_outputs",
+ "console 0.16.4",
+ "wire_weaver_cli",
+]
+
+[[package]]
+name = "settings_evolution_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver_evolution",
  "ww_api",
  "ww_settings",
  "ww_si",

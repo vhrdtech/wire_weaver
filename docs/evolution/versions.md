@@ -181,10 +181,32 @@ about tomorrow. On the design line the tools behave differently:
   `Error::DesignLineUnchecked`.
 * `ww api check` and `ww api save` warn when a crate that can be published has a root on `w0`. Others would build on
   an API that may still break, so move it to `w1.0` before publishing.
+* They also warn when a crate on `w0` has settings groups, whose slots the checker doesn't hold to any rule there.
 
 `ww api scaffold` suggests `w0.0` for an API that declares no [[wire version]]. Keep devices with a design-line API on the
 bench: any build of it may break any other. Clients rely on a device's introspection data rather than on snapshots
 there, since a preliminary snapshot may already differ from the build the device runs.
+
+### Calls and stored values
+
+The design line accepts breaks because, for a call, a break costs nothing. A call lives only while both sides run.
+Either the two sides are built together, or they meet at link setup, which catches a break or picks a shape both
+understand. Nothing sent in the old shape outlives the change.
+
+A stored value is different, because it outlives the build that wrote it. A [[settings record]] in flash, a tape and
+a file saved by a host are all stored values. The build that reads one comes later, and nobody is left to negotiate
+with. Generated code reads one fixed shape. Given a value in an older shape, it can only refuse the value, which
+needs the value to say what it is, or misread it.
+
+For example, a host tool saves measurements to a file, and the next build changes one field of a measurement from
+`u16` to `u32`. On `w0`, no check asks anything, and the new build decodes the old file as the new shape. On `w1`,
+the checker reports the change as a break, so you choose a change the rules allow instead, such as a new field
+appended with a default.
+
+So the design line suits calls only. Move a crate to `w1.0` before any of its types are stored, in flash, in a file
+or on a tape. From then on, the rules of this part keep what older builds stored readable. On `w1`, the checker also
+compares each settings group with its snapshot, slot by slot. [Rules for stored settings](rules_settings.md) explains
+how a settings group evolves once its records are in use, and what the checker reports.
 
 ## Where to go next
 

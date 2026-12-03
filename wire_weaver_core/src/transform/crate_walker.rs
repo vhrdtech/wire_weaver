@@ -490,6 +490,7 @@ fn load_inner(
         root_omitted: None,
         wire,
         ext_wire: scratch.root_bundle.ext_wire(wire),
+        settings: None,
     };
     ww_self::units::check_marker_ids(&bundle)?;
     Ok(bundle)
@@ -976,6 +977,7 @@ impl ApiBundleScratch {
             root_omitted: None,
             wire: None,
             ext_wire: None,
+            settings: None,
         }
     }
 
@@ -1343,33 +1345,43 @@ impl CrateContext {
         let mut modules = vec![self.crate_root(scratch)?];
         while let Some(cx) = modules.pop() {
             for (idx, item) in cx.lib_rs_ast.items.iter().enumerate() {
-                match item {
-                    Item::Impl(item_impl)
-                        if item_impl.trait_.is_some()
-                            && cfg_holds(&item_impl.attrs, &cx.features) =>
-                    {
-                        impls.push(TraitImpl {
-                            cx: cx.clone(),
-                            idx,
-                        });
-                    }
-                    Item::Mod(item_mod)
-                        if cfg_holds(&item_mod.attrs, &cx.features)
-                            && cx.module_source_exists(item_mod) =>
-                    {
-                        if let Some(module) = cx.module(&item_mod.ident.to_string(), scratch)? {
-                            modules.push(module);
-                        }
-                    }
-                    _ => {}
+                if let Item::Impl(item_impl) = item
+                    && item_impl.trait_.is_some()
+                    && cfg_holds(&item_impl.attrs, &cx.features)
+                {
+                    impls.push(TraitImpl {
+                        cx: cx.clone(),
+                        idx,
+                    });
                 }
             }
+            modules.extend(cx.child_modules(scratch)?);
         }
         let impls: Rc<[TraitImpl]> = impls.into();
         scratch
             .trait_impls
             .insert(self.version.clone(), impls.clone());
         Ok(impls)
+    }
+
+    /// Whether no `#[cfg(..)]` of `attrs`, on an item of this crate or module, is known to be false.
+    pub(crate) fn cfg_holds(&self, attrs: &[syn::Attribute]) -> bool {
+        cfg_holds(attrs, &self.features)
+    }
+
+    /// The child modules of this crate or module whose `#[cfg]` holds and whose source exists, `pub` or not.
+    pub(crate) fn child_modules(&self, scratch: &mut Scratch) -> Result<Vec<Rc<Self>>> {
+        let mut modules = vec![];
+        for item in &self.lib_rs_ast.items {
+            if let Item::Mod(item_mod) = item
+                && cfg_holds(&item_mod.attrs, &self.features)
+                && self.module_source_exists(item_mod)
+                && let Some(module) = self.module(&item_mod.ident.to_string(), scratch)?
+            {
+                modules.push(module);
+            }
+        }
+        Ok(modules)
     }
 
     /// Whether the child module `item_mod` is in-line or has its file where [Self::parse_module] looks for it.

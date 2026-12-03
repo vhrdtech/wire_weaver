@@ -162,6 +162,8 @@ fn convert_segment_in(
         "String" | "str" => Ok(TypeOwned::String),
         "Vec" | "RefVec" => convert_ty_vec(segment, current_crate, scratch),
         "MaxLen" => convert_ty_max_len(segment, current_crate, scratch),
+        // shrink_wrap's owned no-alloc string: the bytes of a `String` of at most `N` bytes
+        "ArrayString" => convert_ty_array_string(segment, current_crate, scratch),
         "Option" => convert_ty_option(segment, current_crate, scratch),
         "Result" => convert_ty_result(segment, current_crate, scratch),
         // `ww_si::Range` and other types of that name are user types, only `core::ops`' are ranges
@@ -1239,7 +1241,7 @@ fn transparent_field(ty_name: &str, fields: &mut FieldsOwned) -> Result<()> {
 /// `sparse`: the struct is `#[derive_shrink_wrap(sparse, ..)]` (DER-13), so each field's [FieldOwned::slot] is its
 /// `#[slot = N]`, or the previous field's slot + 1 (0 for the first), mirroring `shrink_wrap_derive`'s
 /// `ItemStruct::from_syn_sparse`.
-fn convert_fields(
+pub(super) fn convert_fields(
     fields: &Fields,
     current_crate: &CrateContext,
     scratch: &mut Scratch,
@@ -1452,7 +1454,48 @@ fn convert_ty_max_len(
     else {
         return Err(err("expected a type and a length"));
     };
-    let max_len = match len {
+    let max_len = convert_length_arg(len, current_crate, scratch).ok_or_else(|| {
+        err("N must be an integer literal, a const of one in lib.rs or a const parameter")
+    })?;
+    let inner_ty = convert_ty(inner_ty, current_crate, scratch)?;
+    if !matches!(inner_ty, TypeOwned::Vec(_) | TypeOwned::String) {
+        return Err(err("T must be a Vec, RefVec, String or &str"));
+    }
+    Ok(TypeOwned::MaxLen {
+        max_len,
+        ty: Box::new(inner_ty),
+    })
+}
+
+/// `shrink_wrap::ArrayString<N>`: a `MaxLen<String, N>`, the same bytes, `N` as in [convert_ty_max_len].
+fn convert_ty_array_string(
+    segment: &PathSegment,
+    current_crate: &CrateContext,
+    scratch: &mut Scratch,
+) -> Result<TypeOwned> {
+    let err = |msg: &str| anyhow!("ArrayString<N>: {msg}").context(current_crate.err_context());
+    let PathArguments::AngleBracketed(args) = &segment.arguments else {
+        return Err(err("expected a length"));
+    };
+    let [len] = Vec::from_iter(&args.args)[..] else {
+        return Err(err("expected a length"));
+    };
+    let max_len = convert_length_arg(len, current_crate, scratch).ok_or_else(|| {
+        err("N must be an integer literal, a const of one in lib.rs or a const parameter")
+    })?;
+    Ok(TypeOwned::MaxLen {
+        max_len,
+        ty: Box::new(TypeOwned::String),
+    })
+}
+
+/// A length given as a generic argument, see [convert_length].
+fn convert_length_arg(
+    len: &GenericArgument,
+    current_crate: &CrateContext,
+    scratch: &Scratch,
+) -> Option<Length> {
+    match len {
         GenericArgument::Const(expr) => convert_length(expr, current_crate, scratch),
         // `N` alone parses as a type
         GenericArgument::Type(Type::Path(type_path)) if type_path.path.get_ident().is_some() => {
@@ -1465,17 +1508,6 @@ fn convert_ty_max_len(
         }
         _ => None,
     }
-    .ok_or_else(|| {
-        err("N must be an integer literal, a const of one in lib.rs or a const parameter")
-    })?;
-    let inner_ty = convert_ty(inner_ty, current_crate, scratch)?;
-    if !matches!(inner_ty, TypeOwned::Vec(_) | TypeOwned::String) {
-        return Err(err("T must be a Vec, RefVec, String or &str"));
-    }
-    Ok(TypeOwned::MaxLen {
-        max_len,
-        ty: Box::new(inner_ty),
-    })
 }
 
 fn convert_ty_option(

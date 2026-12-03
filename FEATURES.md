@@ -893,6 +893,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   trait of a module served in process (SRV-81) without a heap, as `MountedTraits` does for backend processes (SRV-77).
   `ModuleSlot::load` reads the module's traits into a fixed table (`ModuleTraits`, the generated `has_global_trait`).
   Docs: `docs/advanced/module_slot.md`.
+- 💡 **SRV-89 Persisted properties named by their settings slot** — A `persist` property would name its slot,
+  `#[persist(UserSettings, slot = 0)]`, and codegen would write the glue `examples/settings/src/lib.rs` writes by hand
+  today: the load at boot and the `changed_*` handler that writes the slot. The evolution checker would confirm that
+  the property and the slot have the same type.
 
 ## Client / host side (`CLT`)
 
@@ -1598,6 +1602,17 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   error naming `ww api save`; `root = ".."` picks one root of a crate with several. Docs
   [snapshots](docs/evolution/snapshots.md#embedding-a-crate-s-own-snapshot); tests `tests/own_snapshot`,
   `wire_weaver_derive` `own_snapshot::tests`.
+- ✅ **EVO-88 Crates without a wire line compared by their definitions** · `v0.5` — A dependency's trait or type
+  from a crate that declares no wire version, at crate versions that are not protocol compatible (ww_tape 0.17.4 and
+  0.19.0), is compared by its two definitions: from the snapshots of both versions or the source's definitions, by the
+  evolution rules. An unchanged type is no break; a changed one breaks at the field. Only a definition not known on one
+  side is refused by the crate versions. `compat.rs` `check_same_origin`, `Origin::ByDefinition`;
+  `tests/wire_lines.rs`.
+- ✅ **EVO-87 Settings groups checked against their snapshot** · `v0.5` — Snapshots keep each
+  `#[derive(Settings)]` group (slots, retired slots, defaults as text), and `ww api check`, `ww api diff` and a crate's
+  evolution test compare them slot by slot: a removed slot not retired, a retired slot reused or un-retired, or a type
+  change the type can't take fails on `w1`; a changed default is a note; `w0` warns. Nothing changes on the device.
+  `docs/evolution/rules_settings.md`, `tests/settings_evolution`.
 - ✅ **EVO-85 `RequestContext::forwarded_for`** · `v0.5` — A wire addition to `ww_client_server`, not a break: the
   request context ends with an optional `ForwardedPeer` (unix uid, gid and pid, a key, an address, or `Unknown`), which
   a mount forwarder fills in (SRV-79). An older reader skips it, and a context without it keeps its bytes

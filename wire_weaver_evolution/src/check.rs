@@ -555,6 +555,11 @@ impl Check {
                 triplet(&report.minimal_version())
             ));
         }
+        if let Err(e) = report.check_settings()
+            && !force
+        {
+            return Err(format!("{of}{e}.\nNot saved: {SETTINGS_HINT}."));
+        }
         if let Err(e) = report.check_wire()
             && !force
         {
@@ -814,12 +819,18 @@ impl Comparison {
                 ))
             )
         });
+        let settings = report
+            .check_settings()
+            .err()
+            .map(|e| format!("{e}.\n{}.", capitalized(SETTINGS_HINT)));
         let version = self.version_verdict();
-        match (version, wire) {
-            (Ok(ok), None) => Ok(ok),
-            (Ok(_), Some(wire)) => Err(wire),
-            (Err(version), None) => Err(version),
-            (Err(version), Some(wire)) => Err(format!("{version}\n{wire}")),
+        let errors: Vec<String> = [version.as_ref().err().cloned(), wire, settings]
+            .into_iter()
+            .flatten()
+            .collect();
+        match errors.is_empty() {
+            true => version,
+            false => Err(errors.join("\n")),
         }
     }
 
@@ -913,6 +924,10 @@ impl Comparison {
         }
     }
 }
+
+/// What to do about [Report::check_settings] failing.
+const SETTINGS_HINT: &str = "no version bump fixes a settings slot: put the field back, or give it a new slot and \
+    retire the old one (docs/evolution/rules_settings.md)";
 
 /// What to change for [Report::check_wire]: the wire version to declare, and where it is declared, `at`
 /// ([wire_declared_at]).
@@ -1120,16 +1135,29 @@ fn design_line_verdict(wire: Option<WireVersion>, what: &str) -> String {
 /// The warnings for a crate at `crate_path` with a root on w0, the design line (EVO-41): one when it can be
 /// published, since others then build on an API that may still break without a new line.
 fn design_line_warnings(crate_path: &Path, bundle: &ApiBundleOwned) -> Result<Vec<String>, String> {
-    if !wire_weaver_core::publishable(crate_path).map_err(|e| format!("{e:#}"))? {
-        return Ok(vec![]);
-    }
     let own = bundle.crate_version(0).map_err(|e| e.to_string())?;
-    Ok(vec![format!(
+    let wire = bundle.wire.map_or("w0".to_string(), |w| w.to_string());
+    let mut warnings = vec![];
+    if let Some(groups) = bundle.settings.as_ref().filter(|g| !g.is_empty()) {
+        let names: Vec<String> = groups.iter().map(|g| g.def.qualified_name()).collect();
+        warnings.push(format!(
+            "{} has settings groups ({}) on {wire}, the design line: their slots are not checked there, and a record \
+             one build stored may be misread by the next; move to w1.0 before devices store them \
+             (docs/evolution/versions.md#calls-and-stored-values)",
+            own.crate_id,
+            names.join(", ")
+        ));
+    }
+    if !wire_weaver_core::publishable(crate_path).map_err(|e| format!("{e:#}"))? {
+        return Ok(warnings);
+    }
+    warnings.push(format!(
         "{} can be published (its Cargo.toml has no `publish = false`), and its API is on {}, the design line, \
          where breaks need no new line: move it to w1.0 before publishing (docs/evolution/versions.md#w0-the-design-line)",
         own.crate_id,
-        bundle.wire.map_or("w0".to_string(), |w| w.to_string())
-    )])
+        wire
+    ));
+    Ok(warnings)
 }
 
 /// [compare_recorded] of a crate with its `#[moved_from]` (`moves`), each one the comparison couldn't check
@@ -1431,6 +1459,9 @@ impl fmt::Display for Comparison {
         }
         for finding in rest {
             write!(f, "\n  breaking: {finding}")?;
+        }
+        for finding in &report.settings_errors {
+            write!(f, "\n  settings: {finding}")?;
         }
         for change in &report.compatible {
             write!(f, "\n  compatible: {change}")?;

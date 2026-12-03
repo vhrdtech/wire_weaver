@@ -115,8 +115,10 @@ root crates declare their wire version the same way (EVO-31).
   breaking position, as Cargo needs. It leaves the [[wire version]] alone.
 
 The checker and the host compare a dependency's traits and types by its wire line when both sides declare one. The
-APIs using the crate therefore keep their wire line after a Rust-only break. Crates that declare no wire version are
-still compared by crate version, by the rule for protocol compatible versions. A device without [[introspection]] data
+APIs using the crate therefore keep their wire line after a Rust-only break. A crate that declares no wire version, at
+two versions that are not protocol compatible, is compared by its two definitions, so a version bump that leaves a
+type alone is no break (EVO-88). Only where a definition is not known on one side does the crate version decide, by
+the rule for protocol compatible versions. A device without [[introspection]] data
 resolves a [[global trait path]] itself. It still matches the crate version that the [[request]] carries (EVO-29).
 
 ### Base type crates

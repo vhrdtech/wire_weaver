@@ -23,6 +23,7 @@
 
 ### 🚀 Features
 
+- `file::parse` reads model formats 0.4.0 to 0.7.0, checking each file's hash in its own format (EVO-87).
 - `file::root_file_name`, `file::root_of_file_name` and `file::RootFileName`: per-root snapshot file names (EVO-38), moved from `wire_weaver_evolution`.
 - Snapshots of model format 0.6.0 stay readable beside 0.7.0, which adds mount slots (SRV-76).
 - Reads snapshots of model formats 0.4.0 and 0.5.0, from before `Meta::track` (API-71).

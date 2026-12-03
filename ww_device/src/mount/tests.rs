@@ -53,6 +53,7 @@ fn model_named(api: FullVersion<'_>) -> Vec<u8> {
         root_omitted: None,
         wire: Some(WireVersion::new(1, 4)),
         ext_wire: None,
+        settings: None,
     };
     let mut buf = [0u8; 256];
     bundle.to_ww_bytes(&mut buf).unwrap().to_vec()
@@ -608,6 +609,7 @@ fn model_with(
         root_omitted: None,
         wire: None,
         ext_wire: None,
+        settings: None,
     };
     let mut buf = vec![0u8; 4096];
     let len = bundle.to_ww_bytes(&mut buf).unwrap().len();

@@ -288,7 +288,9 @@ pub fn gen_server_scaffold(
     // write; a root in a module is one of several and takes the `roots` table instead of the crate-level `wire`
     // w0, the design line (EVO-41): a new API starts there, and leaves it at its first release
     let design_line = "// w0 is the design line: breaks are accepted, `ww api save` keeps a preliminary snapshot\n\
-                       // that saving again replaces, and `#[since]` is refused. Move to w1.0 at the first release.\n";
+                       // that saving again replaces, and `#[since]` is refused. Move to w1.0 at the first release.\n\
+                       // Breaks are free for calls only: the link handshake catches them, and nothing sent outlives\n\
+                       // the build. A stored value (settings, a file) does: move to w1.0 before storing any.\n";
     if root_modules.is_empty() {
         match api_bundle.wire {
             Some(wire) => writeln!(
@@ -1198,7 +1200,7 @@ mod tests {
             code.contains(
                 "// [package.metadata.wire_weaver]\n// wire = \"w0.0\"\n// w0 is the design line: breaks are \
                  accepted, `ww api save` keeps a preliminary snapshot\n// that saving again replaces, and `#[since]` \
-                 is refused. Move to w1.0 at the first release"
+                 is refused. Move to w1.0 at the first release.\n// Breaks are free for calls only"
             ),
             "{code}"
         );

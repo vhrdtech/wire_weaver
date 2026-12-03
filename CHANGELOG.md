@@ -12,12 +12,16 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - A named pipe's client on Windows is known by its account (`Sid`, `Peer::Windows`), and the pipe is locked to its owner's account (SRV-71); see `wire_weaver`, `ww_local_socket`, `wire_weaver_server`.
+- The checker compares a dependency without a wire line by its definitions, not its crate version (EVO-88); see `wire_weaver_evolution`.
+- The checker compares settings groups slot by slot with their snapshot; model format 0.8.0 (EVO-87); see `wire_weaver_evolution`, `ww_self`.
 - Breaking: the client fetches API snapshots only with `snapshot_fetch` (EVO-80); see `wire_weaver_client`.
 - Breaking: boot ROM flashing moved from `wire_weaver_client::follow` to ww_stdlib's `ww_boot_rom`; the client links no flasher (CLT-21); see `wire_weaver_client`.
 - Book: the ww_stdlib crate pages and the derive reference include compiled code (DOC-17); see their changelogs.
 - Book Advanced: the hub pages mark their glossary terms and split long sentences (DOC-17); see `docs/advanced/hub_*.md`.
 - Book Introduction and Basic: glossary terms marked, sentences shortened, each page hands over to the next (DOC-17).
 
+- Book: "Calls and stored values" in `docs/evolution/versions.md` explains why w0 breaks are free only for calls (EVO-41).
+- `ww api scaffold`'s w0 note: breaks are free for calls, not for stored values (EVO-41); see `wire_weaver_core`.
 - `own_snapshot!()` embeds a types crate's own saved snapshot as bundle bytes and API hash (EVO-86); see `wire_weaver_derive`.
 - Breaking: `ww api save` keeps a preliminary snapshot on w0, and a stale one fails the check (EVO-41); see `wire_weaver_evolution`.
 - Fix: `cargo run` in `examples_mcu/ecc_flash_g0b1` no longer asks for `--bin`: the package names its default binary.

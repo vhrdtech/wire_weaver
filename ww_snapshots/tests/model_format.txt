@@ -1,4 +1,4 @@
-ww_self model format 0.7.0
+ww_self model format 0.8.0
 ApiBundleOwned: Struct(
     [
         Named {
@@ -65,6 +65,16 @@ ApiBundleOwned: Struct(
                         TypeName(
                             "WireVersion",
                         ),
+                    ),
+                ),
+            ),
+        },
+        Named {
+            name: "settings",
+            value: Option(
+                Seq(
+                    TypeName(
+                        "SettingsGroupOwned",
                     ),
                 ),
             ),
@@ -2644,6 +2654,28 @@ SetToOneOwned: Struct(
             name: "si",
             value: TypeName(
                 "MagnitudeParts",
+            ),
+        },
+    ],
+)
+SettingsGroupOwned: Struct(
+    [
+        Named {
+            name: "def",
+            value: TypeName(
+                "ItemStructOwned",
+            ),
+        },
+        Named {
+            name: "retired",
+            value: Seq(
+                U32,
+            ),
+        },
+        Named {
+            name: "defaults",
+            value: Seq(
+                Str,
             ),
         },
     ],

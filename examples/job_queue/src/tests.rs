@@ -63,7 +63,7 @@ async fn connect(path: &str) -> QueueClient {
 // --8<-- [start:two_users]
 /// Two users share one queue: each sees themself, and only a job's owner cancels it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn two_users_share_one_queue() {
+async fn book_output_two_users_share_one_queue() {
     let queue = Queue::new();
     let _ann = serve_as(&queue, "job_queue/ann", user(1000));
     let _bob = serve_as(&queue, "job_queue/bob", user(1001));
@@ -215,7 +215,7 @@ async fn the_network_only_reads() {
 // --8<-- [start:approval]
 /// Clearing the queue waits for the person at the PC: a no is `Denied`, a yes clears it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn clearing_waits_for_the_person() {
+async fn book_output_clearing_waits_for_the_person() {
     let queue = Queue::new();
     let (_stop, mut asked) = serve_authorized(&queue, "job_queue/clear", user(1000));
     let client = connect("job_queue/clear").await;

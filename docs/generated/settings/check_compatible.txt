@@ -1,0 +1,9 @@
+$ ww api check tests/settings_evolution/fixtures/compatible --against tests/settings_evolution_api/api_snapshots/settings_evolution_api_0_1_0.ron
+settings_evolution_api 0.1.0 (tests/settings_evolution_api/api_snapshots/settings_evolution_api_0_1_0.ron) -> 0.2.0 (source): compatible changes
+  needs: wire w1.0 (no wire bump), crate 0.1.0 -> 0.1.1 or later (compatible position (patch before 1.0, minor after))
+  compatible: settings PanelSettings: slot 0 (dim_after) renamed to dim_delay
+  compatible: settings PanelSettings: slot 1 (name): max length raised (max length 32 on the new version, max length 16 on the old version)
+  compatible: settings PanelSettings: slot 3 (led_on_at_boot) removed, its slot retired
+  compatible: settings PanelSettings: slot 5 (haptics) added
+  note: settings PanelSettings: slot 0 (dim_after): default changed from `DimAfter::bounded(10_000)` to `DimAfter::bounded(20_000)`, which every device that never set it takes (docs/evolution/rules_settings.md#changing-a-default)
+version is bumped enough

@@ -7,12 +7,14 @@ use shrink_wrap::ElementSize;
 use ww_self::errors::fmt_error_list;
 use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned, Delivery,
-    FieldOwned, FieldsOwned, FlowControl, Multiplicity, PropertyAccess, Repr, TypeOwned,
+    FieldOwned, FieldsOwned, FlowControl, Multiplicity, PropertyAccess, Repr, SettingsGroupOwned,
+    TypeOwned,
 };
 use ww_version::WireVersion;
 
 use super::{display, own_traits, own_types};
 use crate::compat::{field_name, fields};
+use crate::settings::{groups, slots};
 
 /// One difference, `path` is e.g. `Uart::write`, `type Config`, `Config: field `baud``.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,6 +81,7 @@ pub fn diff(old: &ApiBundleOwned, new: &ApiBundleOwned) -> Result<Vec<Difference
     differ.changed(&root, "wire version", since(old.wire), since(new.wire));
     differ.traits();
     differ.types();
+    differ.settings();
     differ.dependencies();
     Ok(differ.out)
 }
@@ -297,6 +300,54 @@ impl Differ<'_> {
         }
     }
 
+    /// Settings groups by path, their fields by slot (EVO-87): a renamed field is the same slot.
+    fn settings(&mut self) {
+        let (old, new) = (groups(&self.old.settings), groups(&self.new.settings));
+        for (name, old_group) in &old {
+            let path = format!("settings {name}");
+            let Some(new_group) = new.get(name) else {
+                self.removed(path, group_header(old_group));
+                continue;
+            };
+            self.docs(&path, &old_group.def.docs, &new_group.def.docs);
+            self.changed(&path, "retired", retired(old_group), retired(new_group));
+            let (old_slots, new_slots) = (slots(old_group), slots(new_group));
+            for (slot, (old_field, old_default)) in &old_slots {
+                let path = format!("settings {name}: slot {slot}");
+                let Some((new_field, new_default)) = new_slots.get(slot) else {
+                    self.removed(path, field_definition(self.old, old_field));
+                    continue;
+                };
+                let ident = |f: &FieldOwned| f.ident.clone().unwrap_or_default();
+                self.changed(&path, "name", ident(old_field), ident(new_field));
+                self.changed(
+                    &path,
+                    "type",
+                    type_name(self.old, &old_field.ty),
+                    type_name(self.new, &new_field.ty),
+                );
+                self.changed(
+                    &path,
+                    "default",
+                    old_default.to_string(),
+                    new_default.to_string(),
+                );
+                self.docs(&path, &old_field.docs, &new_field.docs);
+            }
+            for (slot, (new_field, _)) in &new_slots {
+                if !old_slots.contains_key(slot) {
+                    let path = format!("settings {name}: slot {slot}");
+                    self.added(path, field_definition(self.new, new_field));
+                }
+            }
+        }
+        for (name, new_group) in &new {
+            if !old.contains_key(name) {
+                self.added(format!("settings {name}"), group_header(new_group));
+            }
+        }
+    }
+
     /// Versions of the other crates traits and types are used from.
     fn dependencies(&mut self) {
         let deps = |bundle: &'_ ApiBundleOwned| -> BTreeMap<String, String> {
@@ -321,6 +372,27 @@ impl Differ<'_> {
             if !old.contains_key(crate_id) {
                 self.added(format!("dependency {crate_id}"), new_version.clone());
             }
+        }
+    }
+}
+
+/// `3 slots, retired 2, 5`.
+fn group_header(group: &SettingsGroupOwned) -> String {
+    let n = fields(&group.def.fields).len();
+    let slots = if n == 1 { "slot" } else { "slots" };
+    match group.retired.is_empty() {
+        true => format!("{n} {slots}"),
+        false => format!("{n} {slots}, retired {}", retired(group)),
+    }
+}
+
+/// `2, 5`, `none`.
+fn retired(group: &SettingsGroupOwned) -> String {
+    match group.retired.is_empty() {
+        true => "none".to_string(),
+        false => {
+            let slots: Vec<String> = group.retired.iter().map(|s| s.0.to_string()).collect();
+            slots.join(", ")
         }
     }
 }

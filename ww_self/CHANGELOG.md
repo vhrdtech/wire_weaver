@@ -6,6 +6,7 @@
 
 ### 🚀 Features
 
+- `snapshot::encode_in_format` encodes a bundle as an older model format wrote it, to check a saved hash (EVO-87).
 - `expr::parse_call` keeps a bracket that holds a key, not a number, as a key step of the path (CLT-72).
 - `ApiBundle::visit_traits`, `TraitAt`, `TraitWalk`: find the traits of a borrowed model without `std` (SRV-82).
 - Feature `hash`: `hash::api_hash` without `std`, so a firmware hashes a module's model (SRV-81).
@@ -20,6 +21,7 @@
 
 ### ⚠️ Breaking
 
+- Model format 0.8.0: `ApiBundle::settings` holds a crate's settings groups (`SettingsGroup`), and trailing defaults are elided (EVO-87).
 - `ApiItemKind::Mount` (SRV-76): a mount slot's declaration; model format 0.7.0, tools matching item kinds exhaustively add an arm.
 - `Meta::track: Option<Track>` (`#[default = None]`, API-71): how a recorder lays a stream out; model format `VERSION` is 0.6.0. New `Track`, `TrackLayout`, `ApiBundleOwned::series_shape`.
 - `Meta` is `elide_defaults` (SW-85): `effects` and `track` at their defaults take no bits. Signatures of items without effects change once.

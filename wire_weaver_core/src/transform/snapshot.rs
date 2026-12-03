@@ -1,6 +1,7 @@
 use super::{
     api::convert_trait,
     crate_walker::{CrateCache, CrateContext, Load, Scratch, find_root, get_trait, root_wire},
+    settings_group,
     ty::{convert_named_def, is_phantom_data},
     util::{collect_docs, get_wire_attr, use_tree_globs, use_tree_names, use_tree_path_to},
 };
@@ -15,7 +16,7 @@ use ww_self::visit::{self, Visit};
 use ww_self::visit_mut::{self, VisitMut};
 use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned,
-    ItemEnumOwned, ItemStructOwned, Multiplicity, TypeLocationOwned, TypeOwned,
+    ItemEnumOwned, ItemStructOwned, Multiplicity, SettingsGroupOwned, TypeLocationOwned, TypeOwned,
 };
 use ww_snapshots::Resolver;
 use ww_version::WireVersion;
@@ -116,7 +117,7 @@ fn load_crate_in(
 ) -> Result<(ApiBundleOwned, SourceNotes)> {
     scratch.dedup_traits = true;
     // loaded first, so gets crate_idx 0; with every feature, so types whose serdes is behind one are in (API-60)
-    let (entry, items, wire) = scratch.walk(|scratch| {
+    let (entry, items, wire, settings) = scratch.walk(|scratch| {
         let entry = CrateContext::load_all_features(crate_path, scratch)?;
         if entry.has_roots_table()? {
             return Err(anyhow!(
@@ -147,11 +148,12 @@ fn load_crate_in(
             Some((wire, trait_name)) => root_wire(Some(wire), &entry, &trait_name, scratch)?,
             None => entry.wire,
         };
-        Ok((entry, items, wire))
+        let settings = settings_group::collect(&entry, scratch)?;
+        Ok((entry, items, wire, settings))
     })?;
 
     let docs = collect_docs(&entry.lib_rs_ast.attrs);
-    snapshot_bundle(scratch, docs, items, wire, true)
+    snapshot_bundle(scratch, docs, items, wire, settings, true)
 }
 
 /// The snapshot of one API root of a crate with several (`[package.metadata.wire_weaver.roots]`, EVO-37, EVO-38):
@@ -184,7 +186,7 @@ fn load_root_in(
     scratch: &mut Scratch,
 ) -> Result<(ApiBundleOwned, SourceNotes)> {
     scratch.dedup_traits = true;
-    let (entry, item, wire) = scratch.walk(|scratch| {
+    let (entry, item, wire, settings) = scratch.walk(|scratch| {
         let entry = CrateContext::load_all_features(crate_path, scratch)?;
         let roots = entry.roots_table()?;
         if roots.is_empty() {
@@ -237,10 +239,12 @@ fn load_root_in(
             meta: None,
             identity: None,
         };
-        Ok((entry, item, wire))
+        // every root's file has the crate's settings groups: they are stored by firmware of any line
+        let settings = settings_group::collect(&entry, scratch)?;
+        Ok((entry, item, wire, settings))
     })?;
     let docs = collect_docs(&entry.lib_rs_ast.attrs);
-    snapshot_bundle(scratch, docs, vec![item], wire, false)
+    snapshot_bundle(scratch, docs, vec![item], wire, settings, false)
 }
 
 /// The part of a whole-crate snapshot ([load_crate]) that is the API root `trait_name`, laid out as [load_root]'s:
@@ -279,6 +283,7 @@ fn snapshot_bundle(
     docs: Vec<String>,
     items: Vec<ApiItemOwned>,
     wire: Option<WireVersion>,
+    settings: Vec<SettingsGroupOwned>,
     keep_own_types: bool,
 ) -> Result<(ApiBundleOwned, SourceNotes)> {
     let hints = dedup(std::mem::take(&mut scratch.unit_hints));
@@ -305,6 +310,7 @@ fn snapshot_bundle(
         root_omitted: None,
         wire,
         ext_wire,
+        settings: (!settings.is_empty()).then_some(settings),
     };
     let notes = SourceNotes {
         hints,
@@ -703,10 +709,14 @@ fn skip(
 }
 
 /// Drop types, traits and crates that are no longer referenced after [skip] and fix up all the indices.
-/// Roots are the API root and, if `keep_own_types`, all the types defined in crate 0 (the crate itself).
+/// Roots are the API root, the settings groups and, if `keep_own_types`, all the types defined in crate 0 (the crate
+/// itself).
 fn drop_unused(bundle: &mut ApiBundleOwned, keep_own_types: bool) {
     let mut refs = Refs::default();
     refs.visit_api_level(&bundle.root);
+    for group in bundle.settings.iter().flatten() {
+        refs.visit_settings_group(group);
+    }
     for (idx, location) in bundle.types.iter().enumerate() {
         if !keep_own_types {
             break;
@@ -935,6 +945,7 @@ impl VisitMut for Remap {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ww_self::{FieldsOwned, Length};
     use ww_version::{FullVersionOwned, WireVersion};
 
     #[test]
@@ -1866,5 +1877,72 @@ mod tests {
                 dir.file_path(&version).display()
             );
         }
+    }
+
+    /// Settings groups (EVO-87) are in a crate snapshot with their slots, retired slots and defaults as text, from any
+    /// module, `pub` or not, by the path other crates name them by; the types they use stay in, and the groups are not
+    /// types of the bundle. `ArrayString<N>` is a `MaxLen<String, N>`. A crate with only a group and no API root is snapshotted too.
+    #[test]
+    fn settings_groups_are_in_a_crate_snapshot() {
+        let lib = "pub mod store;\nmod hidden;\npub use hidden::Factory;\n\n\
+            #[derive_shrink_wrap]\npub struct Window(pub u16);\n";
+        let store = "use super::Window;\n\n\
+            /// What the user set.\n\
+            #[derive(ww_settings::Settings, Clone)]\n#[settings(retired(4, 2))]\npub struct User {\n    \
+            #[setting(slot = 3, default = Window(100))]\n    pub window: Window,\n    \
+            #[setting(slot = 0, default = false)]\n    pub led: bool,\n}\n";
+        let hidden = "#[derive(Clone, Settings)]\npub struct Factory {\n    \
+            #[setting(slot = 0, default = 7)]\n    pub sensor: u8,\n    \
+            #[setting(slot = 1, default = ArrayString::new())]\n    pub serial: ArrayString<16>,\n}\n";
+        let dir = write_crate(
+            "settings_groups_api",
+            &[("lib.rs", lib), ("store.rs", store), ("hidden.rs", hidden)],
+        );
+        let bundle = load_crate(&dir).unwrap();
+        let groups = bundle.settings.as_deref().unwrap();
+        let names: Vec<_> = groups.iter().map(|g| g.def.qualified_name()).collect();
+        assert_eq!(names, ["Factory", "store::User"]);
+        let user = &groups[1];
+        assert_eq!(user.def.docs, ["What the user set."]);
+        assert_eq!(user.retired, [UNib32(2), UNib32(4)]);
+        assert_eq!(user.defaults, ["Window(100)", "false"]);
+        let FieldsOwned::Named(fields) = &user.def.fields else {
+            panic!("{:?}", user.def.fields);
+        };
+        let slots: Vec<_> = fields
+            .iter()
+            .map(|f| (f.ident.as_deref(), f.slot))
+            .collect();
+        assert_eq!(
+            slots,
+            [
+                (Some("window"), Some(UNib32(3))),
+                (Some("led"), Some(UNib32(0)))
+            ]
+        );
+        let TypeOwned::OutOfLine { type_idx } = &fields[0].ty else {
+            panic!("{:?}", fields[0].ty);
+        };
+        assert!(matches!(
+            &bundle.types[type_idx.0 as usize],
+            TypeLocationOwned::InLine { ty: TypeOwned::Struct(s), .. } if s.ident == "Window"
+        ));
+        let FieldsOwned::Named(factory) = &groups[0].def.fields else {
+            panic!("{:?}", groups[0].def.fields);
+        };
+        assert!(
+            matches!(&factory[1].ty, TypeOwned::MaxLen { max_len: Length::Fixed(UNib32(16)), ty } if **ty == TypeOwned::String),
+            "ArrayString<16> is a string of at most 16 bytes: {:?}",
+            factory[1].ty
+        );
+        // groups are not types
+        assert!(!format!("{:?}", bundle.types).contains("\"User\""));
+
+        let only = "#[derive(ww_settings::Settings)]\npub struct Only {\n    \
+            #[setting(slot = 1, default = 0)]\n    pub a: u8,\n}\n";
+        let dir = write_crate("settings_only_api", &[("lib.rs", only)]);
+        let bundle = load_crate(&dir).unwrap();
+        assert_eq!(bundle.settings.as_ref().map(Vec::len), Some(1));
+        assert!(bundle.types.is_empty());
     }
 }

@@ -48,8 +48,9 @@ fn api_with_dep(version: &str, wire: Option<&str>) -> ApiBundleOwned {
     load_with("0.1.0", API, &dependencies)
 }
 
-/// The dependency's crate major moves (0.1.0 -> 0.2.0) with the trait unchanged: without wire versions that is a
-/// break (the old rule, kept for crates that declare none); on one wire line it is not; on two lines it is, named.
+/// The dependency's crate major moves (0.1.0 -> 0.2.0) with the trait unchanged: without wire versions, and with
+/// neither version's definition known (no snapshot), that is a break; on one wire line it is not; on two lines it is,
+/// named.
 #[test]
 fn dependency_compared_by_its_wire_line() {
     let report = compare(&api_with_dep("0.1.0", None), &api_with_dep("0.2.0", None)).unwrap();
@@ -179,4 +180,83 @@ fn dependency_revision_is_a_revision() {
     assert_eq!(report.wire_bump, WireBump::None, "{report:#?}");
     assert!(report.breaking.is_empty(), "{report:#?}");
     assert_eq!(report.check_wire(), Ok(()));
+}
+
+/// EVO-88: a path-dependency crate `unlined_api` that declares no wire line, at crate version `version`, with one
+/// struct whose `id` is of type `id_ty`; its snapshot is made known to the checker, as a crate's own
+/// `api_snapshots/` are. Its `[dependencies]` line.
+fn unlined_dep(version: &str, id_ty: &str) -> String {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../target/ww_evolution_tests_unlined_dep")
+        .join(format!(
+            "{version}-{id_ty}-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(
+        dir.join("Cargo.toml"),
+        format!("[package]\nname = \"unlined_api\"\nversion = \"{version}\"\nedition = \"2024\"\npublish = false\n"),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("src/lib.rs"),
+        format!(
+            "use ww_api::prelude::*;\n\n#[derive_shrink_wrap]\npub struct Unlined {{\n    pub id: {id_ty},\n}}\n"
+        ),
+    )
+    .unwrap();
+    let (snapshot, _) = wire_weaver_core::load_crate_with_notes(&dir).unwrap();
+    crate::compat::tests::add_known(snapshot);
+    format!(
+        "unlined_api = {{ path = {:?} }}\n",
+        dir.canonicalize().unwrap()
+    )
+}
+
+const UNLINED_API: &str = r#"
+    use unlined_api::Unlined;
+
+    #[ww_api_root(wire = "w1.0")]
+    #[effect(edit)]
+    pub trait Api {
+        fn put(u: Unlined);
+    }
+"#;
+
+/// An API whose method takes `unlined_api`'s struct at crate version `version`, its `id` of type `id_ty`.
+fn api_with_unlined(version: &str, id_ty: &str) -> ApiBundleOwned {
+    load_with("0.1.0", UNLINED_API, &unlined_dep(version, id_ty))
+}
+
+/// EVO-88: a crate on no wire line moves 0.1.0 -> 0.2.0 (a 0.x minor, not protocol compatible) with its type
+/// unchanged: the two definitions are compared, the same shape, no break. The version alone was a break ("from
+/// incompatible crate versions"), on every API using the type.
+#[test]
+fn unlined_dependency_of_the_same_shape_is_no_break() {
+    let old = api_with_unlined("0.1.0", "u8");
+    let new = api_with_unlined("0.2.0", "u8");
+    for (a, b) in [(&old, &new), (&new, &old)] {
+        let report = compare(a, b).unwrap();
+        assert!(report.breaking.is_empty(), "{report:#?}");
+        assert_eq!(report.wire_bump, WireBump::None, "{report:#?}");
+    }
+}
+
+/// EVO-88: the same move with the type's field retyped (`u8` -> `u16`): the two definitions differ, a break named at
+/// the field, not at the crate versions.
+#[test]
+fn unlined_dependency_with_a_changed_field_breaks_at_the_field() {
+    let report = compare(
+        &api_with_unlined("0.1.0", "u8"),
+        &api_with_unlined("0.2.0", "u16"),
+    )
+    .unwrap();
+    assert_eq!(report.change, Change::Breaking, "{report:#?}");
+    let breaking = format!("{:?}", report.breaking);
+    assert!(breaking.contains("field `id`"), "{breaking}");
+    assert!(
+        !breaking.contains("from incompatible crate versions"),
+        "{breaking}"
+    );
 }

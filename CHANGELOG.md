@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- The checker compares a dependency without a wire line by its definitions, not its crate version (EVO-88); see `wire_weaver_evolution`.
 - The checker compares settings groups slot by slot with their snapshot; model format 0.8.0 (EVO-87); see `wire_weaver_evolution`, `ww_self`.
 - Breaking: the client fetches API snapshots only with `snapshot_fetch` (EVO-80); see `wire_weaver_client`.
 - Breaking: boot ROM flashing moved from `wire_weaver_client::follow` to ww_stdlib's `ww_boot_rom`; the client links no flasher (CLT-21); see `wire_weaver_client`.

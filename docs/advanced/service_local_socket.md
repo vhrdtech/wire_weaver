@@ -21,8 +21,9 @@ hub](hub_sharing.md) uses these sockets too.
 
 `ww_local_socket::listen` makes a socket that only its owner can reach, and the [[listener]] checks the user of every
 client again when it accepts it. On Unix the [[peer]] of a [[connection]] is `Peer::Unix` with the client's user, group and
-process id. On Windows the pipe's client is checked the same way, but `Peer` has no variant for a Windows user yet
-(SRV-71), so [[handlers]] see `Peer::Unknown` there. Any device name reaches the API of this [[server]], and a client that
+process id. On Windows it is `Peer::Windows` with the client's account (its SID) and process id. The account comes from
+the token the pipe gives the server, so it belongs to the connection. A client whose account can't be read, such as one
+that opened the pipe anonymously, is refused. Any device name reaches the API of this [[server]], and a client that
 asks for the [[hub]]'s own API is refused.
 
 ## Letting in other users
@@ -48,7 +49,7 @@ group before its mode is widened, so it is never open to the wrong group. Nothin
 is `Any`.
 
 A client of another user's service checks that service's user: `ww_local_socket::connect_to(path, server_uid)`, in a
-`ClientConfig::stream` opener. Windows takes `SameUser` only (SRV-71).
+`ClientConfig::stream` opener. Windows takes `SameUser` only (SRV-90).
 
 ## A server on stdio
 

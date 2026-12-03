@@ -39,7 +39,7 @@ fn own_user() -> Peer {
     }
 }
 
-/// This process's user, which [Peer] has no word for on Windows yet (SRV-46).
+/// This process's user, not read on Windows yet (TODO(SRV-91): [Peer::Windows] with this process's account).
 #[cfg(not(unix))]
 fn own_user() -> Peer {
     Peer::Unknown

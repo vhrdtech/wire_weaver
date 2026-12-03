@@ -17,7 +17,7 @@ The [[peer]] each [[listener]] gives its [[connections]]:
 | Listener | `Peer` |
 |---|---|
 | local socket, Linux and macOS | `Unix { uid, gid, pid }` from `SO_PEERCRED` or `getpeereid` (no pid on macOS) |
-| local socket, Windows | `Unknown`, after the same-user check (SRV-71) |
+| local socket, Windows | `Windows { sid, pid }`: the account from the token the pipe gives the server |
 | stdio | `Unix` with the server's own user: whoever could start it |
 | TCP, UDP | `Addr`: an address, which proves nothing |
 | a stream the program accepted | the `Peer` it passes to `serve_stream`: `Key` for a key the other side proved |

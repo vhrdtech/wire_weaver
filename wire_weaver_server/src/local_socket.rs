@@ -1,5 +1,6 @@
 //! Clients on a local socket (TR-16): programs of the same user on this PC, which connect with
-//! `ClientConfig::ipc_path`. A Unix domain socket on Linux and macOS, a named pipe on Windows; the socket comes from
+//! `ClientConfig::ipc_path`. A Unix domain socket on Linux and macOS, a named pipe on Windows (its clients are
+//! [Peer::Windows], by account); the socket comes from
 //! [ww_local_socket::listen] or, under systemd socket activation, [ww_local_socket::inherited].
 //!
 //! [LocalSocketIncoming] is a source for [listen](crate::byte_stream::listen) with
@@ -89,9 +90,11 @@ pub fn peer_of(peer: ww_local_socket::Peer) -> Peer {
     }
 }
 
-/// The peer as handlers see it: the pipe's client was checked to run as this user, which [Peer] has no word for
-/// yet (SRV-71).
+/// The peer as handlers see it, of a client a program accepted on a named pipe itself: its account (SRV-71).
 #[cfg(windows)]
-pub fn peer_of(_peer: ww_local_socket::Peer) -> Peer {
-    Peer::Unknown
+pub fn peer_of(peer: ww_local_socket::Peer) -> Peer {
+    Peer::Windows {
+        sid: peer.sid,
+        pid: peer.pid.map(wire_weaver::Pid),
+    }
 }

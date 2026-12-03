@@ -86,9 +86,14 @@ A [[local socket]] is for the user who runs the programs, nobody else. Five rule
 - The directory is created with mode 0700, and a looser mode of the user's own directory is tightened. A directory
   of another user, or a symlink, is refused.
 - On Linux a socket file has mode 0600. macOS can't set a socket file's mode, so the 0700 directory guards it.
-- On Windows the named pipe's access list allows only its owner and refuses network logons.
-- Both ends ask the OS who is on the other side (`SO_PEERCRED`, `getpeereid`, or the pipe's process token) and drop a
-  [[connection]] of another user. That also covers a name squatted by someone else.
+- On Windows the named pipe is owned by the user's account, and its access list has that account alone. Remote
+  clients are rejected. A pipe name that already exists is refused, never joined: the hub never shares a name with
+  someone else's pipe.
+- Both ends ask the OS who is on the other side and drop a [[connection]] of another user. That also covers a name
+  squatted by someone else. Unix uses `SO_PEERCRED` or `getpeereid`. On Windows the server reads the token the pipe
+  gives it, and the client reads the server process's token.
+- On Windows a client opens the pipe at identification level: the server may read who the client is, never act as
+  it.
 
 The socket is the trust boundary: every program that connects runs as the same user and could open the device
 itself. What a program says about itself when it connects is for people to read, never a permission, as

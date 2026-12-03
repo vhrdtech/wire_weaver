@@ -562,12 +562,15 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-46 Peer identity and policy** — A server knows who called from the transport only, never from what the client
   says: the local socket's user, the address, or a key handed in. `ww_local_socket::PeerPolicy` (`SameUser` by default)
   says who may connect, and `Server::authorize` asks an `Authorize` hook before every handler, with the items' meta
-  (SRV-34), answering `Denied` otherwise. It feeds SRV-37; the same check for in-process calls is SRV-72. Missing:
-  Windows users (SRV-71). Pointers: [A service on the PC](docs/advanced/service_access.md), `tests/host_server`,
+  (SRV-34), answering `Denied` otherwise. It feeds SRV-37; the same check for in-process calls is SRV-72; Windows
+  accounts are SRV-71. Pointers: [A service on the PC](docs/advanced/service_access.md), `tests/host_server`,
   `ww_local_socket`'s policy tests.
-- 📋 **SRV-71 Windows users in peer identity and policy** — A Windows listener is same-user only, and its peers are
-  `Unknown`. Done looks like a `Peer` variant for a Windows user (its SID, which `Peer` can't hold by value: a hash or
-  an interned id), the pipe's client as that peer, and `PeerPolicy::Users` / `Any` on a named pipe through its DACL.
+- ✅ **SRV-71 Windows accounts in peer identity** — A named pipe's client is `Peer::Windows { sid, pid }`: its account
+  as a `wire_weaver::Sid` by value, read from the token the pipe gives the server, so it belongs to the connection; a
+  client whose account can't be read is refused. The pipe is owned by its account alone, made as the first instance
+  of its name, and a client opens it at identification level. `Peer::Windows` exists with `std` only, so a firmware's
+  `CallContext` keeps its size. Pointers: [A service on the PC](docs/advanced/service_local_socket.md),
+  `ww_local_socket`'s `windows_pipe` tests (run on Windows), `wire_weaver`'s `sid` tests.
 - ✅ **SRV-72 `Authorized<T, A>`: authorization of in-process calls** — `Authorized<T, A>` puts the same `Authorize` hook
   a host server uses in front of every level's local trait (CLT-57, CLT-58), with API-58's effects per item, so
   in-process calls are checked like remote ones. The hook may answer `Pending` (an approval a person gives), awaited
@@ -575,6 +578,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   [docs](docs/advanced/service_access.md#the-same-hook-in-the-same-process), [waiting for an
   answer](docs/advanced/service_access.md#waiting-for-an-answer), `tests/serve_trait` `authorized_calls_*`,
   `tests/host_server` `a_pending_verdict_waits_for_its_answer`.
+- 📋 **SRV-90 Other Windows users of a pipe** — A Windows listener takes `PeerPolicy::SameUser` only; `Users` and
+  `Any` are `Unsupported`. Done looks like a policy naming accounts and groups by SID, a DACL that grants them read
+  and write but not `FILE_CREATE_PIPE_INSTANCE` (`FILE_APPEND_DATA` on a pipe: whoever holds it can add instances of
+  the name and take clients), and `admits_account` checking the list.
+- 📋 **SRV-91 Windows peers beyond the pipe** — A Windows account has no form in `ForwardedPeer`, so a mount
+  forwarder passes a `Peer::Windows` client on as `Unknown`, and a server on stdio is `Unknown` on Windows. Done looks
+  like a `ForwardedPeer::Windows` variant with its conformance cases, and stdio's peer as this process's account.
 - 🚧 **SRV-47 Request context on the wire** · `v0.5` — A request carries an optional context (W3C trace context, deadline
   budget), `RequestKind::Cancel` drops one, and the error kinds `Denied`, `DeadlineExceeded`, `Cancelled` and `Internal`
   are appended (EVO-84). The server announces in link setup that it reads contexts (`DeviceInfo::request_context`), and

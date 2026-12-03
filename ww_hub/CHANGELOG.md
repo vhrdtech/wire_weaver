@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 🐛 Fixes
+
+- A client on a named pipe is registered with its process id, as on a unix socket (SRV-71).
+
 ### 📚 Documentation
 
 - A README.

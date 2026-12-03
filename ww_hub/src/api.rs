@@ -138,7 +138,7 @@ mod server {
         /// The backend of `connection`, whose link is up: the client joins the registry.
         pub fn new(hub: Arc<Hub>, connection: &Connection) -> Self {
             let pid = match connection.peer {
-                Peer::Unix { pid, .. } => pid.map(|pid| pid.0),
+                Peer::Unix { pid, .. } | Peer::Windows { pid, .. } => pid.map(|pid| pid.0),
                 _ => None,
             };
             let id = hub.client_joined(pid);

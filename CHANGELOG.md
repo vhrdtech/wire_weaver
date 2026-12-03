@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A named pipe's client on Windows is known by its account (`Sid`, `Peer::Windows`), and the pipe is locked to its owner's account (SRV-71); see `wire_weaver`, `ww_local_socket`, `wire_weaver_server`.
 - Breaking: the client fetches API snapshots only with `snapshot_fetch` (EVO-80); see `wire_weaver_client`.
 - Breaking: boot ROM flashing moved from `wire_weaver_client::follow` to ww_stdlib's `ww_boot_rom`; the client links no flasher (CLT-21); see `wire_weaver_client`.
 - Book: the ww_stdlib crate pages and the derive reference include compiled code (DOC-17); see their changelogs.

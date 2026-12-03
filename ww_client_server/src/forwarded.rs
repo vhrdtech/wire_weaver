@@ -128,7 +128,7 @@ impl ForwardedPeer {
                 },
                 port: Port(addr.port()),
             },
-            // a kind added to `Peer` later: nothing more is known of it here
+            // a kind added to `Peer` later, and a Windows account (TODO(SRV-91)): nothing more is known of it here
             _ => ForwardedPeer::Unknown,
         })
     }
@@ -188,5 +188,19 @@ mod tests {
             assert_eq!(back.to_peer(), peer);
         }
         assert_eq!(ForwardedPeer::from_peer(Peer::Local), None);
+    }
+
+    /// A Windows account has no form on the wire yet: the backend sees an unknown peer, never another one.
+    #[cfg(feature = "std")]
+    #[test]
+    fn a_windows_peer_is_forwarded_as_unknown() {
+        let peer = Peer::Windows {
+            sid: "S-1-5-21-1-2-3-1000".parse().expect("a SID"),
+            pid: Some(Pid(4242)),
+        };
+        assert_eq!(
+            ForwardedPeer::from_peer(peer).map(ForwardedPeer::to_peer),
+            Some(Peer::Unknown)
+        );
     }
 }

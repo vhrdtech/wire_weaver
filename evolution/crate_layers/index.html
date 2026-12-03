@@ -14740,8 +14740,10 @@ root crates declare their wire version the same way (EVO-31).</p>
   breaking position, as Cargo needs. It leaves the <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> alone.</li>
 </ul>
 <p>The checker and the host compare a dependency's traits and types by its wire line when both sides declare one. The
-APIs using the crate therefore keep their wire line after a Rust-only break. Crates that declare no wire version are
-still compared by crate version, by the rule for protocol compatible versions. A device without <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data
+APIs using the crate therefore keep their wire line after a Rust-only break. A crate that declares no wire version, at
+two versions that are not protocol compatible, is compared by its two definitions, so a version bump that leaves a
+type alone is no break (EVO-88). Only where a definition is not known on one side does the crate version decide, by
+the rule for protocol compatible versions. A device without <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data
 resolves a <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait path</a> itself. It still matches the crate version that the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> carries (EVO-29).</p>
 <h3 id="base-type-crates">Base type crates<a class="headerlink" href="#base-type-crates" title="Permanent link">&para;</a></h3>
 <p><code>exact_units</code> is the bottom of this layer. It holds the <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit markers</a>, <code>Dim</code>, <code>Magnitude</code>, <code>SIExpr</code> and <code>Fixed</code>,
@@ -14951,7 +14953,7 @@ rules of its own:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796196886">wire_weaver 0.6.0 · eca1542 · built 2026-12-02 07:34 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796296427">wire_weaver 0.6.0 · baece2e · built 2026-12-03 11:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -17,8 +17,13 @@ use wire_weaver::Sid;
 /// Bytes of `TokenUser` at most: a `TOKEN_USER` (16 B on 64-bit) and the longest SID (68 B).
 const TOKEN_USER_LEN_MAX: usize = 128;
 
-/// The account this process runs as.
-pub(crate) fn own() -> io::Result<Sid> {
+/// The Windows account this process runs as: the user SID of its token, the one account
+/// [PeerPolicy::SameUser](crate::PeerPolicy::SameUser) takes, as `geteuid` gives the user on Unix.
+///
+/// # Errors
+///
+/// The OS error when the process's token can't be opened or read.
+pub fn own_account() -> io::Result<Sid> {
     let mut token: HANDLE = std::ptr::null_mut();
     // SAFETY: the pseudo-handle of this process; `token` outlives the call
     if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
@@ -107,5 +112,18 @@ impl Drop for Handle {
             // SAFETY: a handle this module opened and nobody else closes
             unsafe { CloseHandle(self.0) };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn own_account_is_the_account_of_this_process() {
+        let me = own_account().unwrap();
+        assert_eq!(of_process(std::process::id()).unwrap(), me);
+        // a person's or a service's account, never the null SID
+        assert_ne!(me.sub_authorities().len(), 0, "{me}");
     }
 }

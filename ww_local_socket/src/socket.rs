@@ -289,7 +289,7 @@ mod tests {
                 cfg!(any(target_os = "linux", windows)).then_some(std::process::id())
             );
             #[cfg(windows)]
-            assert_eq!(peer.sid, crate::windows_user::own().unwrap());
+            assert_eq!(peer.sid, crate::own_account().unwrap());
             let mut b = [0u8; 4];
             s.read_exact(&mut b).await.unwrap();
             s.write_all(&b).await.unwrap();
@@ -298,7 +298,7 @@ mod tests {
         #[cfg(any(target_os = "linux", windows))]
         assert_eq!(peer.pid, Some(std::process::id()));
         #[cfg(windows)]
-        assert_eq!(peer.sid, crate::windows_user::own().unwrap());
+        assert_eq!(peer.sid, crate::own_account().unwrap());
         let _ = peer;
         c.write_all(b"ping").await.unwrap();
         let mut b = [0u8; 4];

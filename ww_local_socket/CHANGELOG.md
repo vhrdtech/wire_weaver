@@ -6,6 +6,7 @@
 
 - `Peer::sid` on Windows: a named pipe's client is known by its account, read from the token the pipe gives the server; a client whose account can't be read is refused (SRV-71).
 - `PeerPolicy::admits_account`, `Refused::Account`; `Sid` re-exported from `wire_weaver` (SRV-71).
+- `own_account` on Windows: the account this process runs as, which a same-user server checks its callers against (SRV-71).
 
 ### 🔒 Security
 

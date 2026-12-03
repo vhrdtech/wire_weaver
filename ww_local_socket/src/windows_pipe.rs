@@ -40,7 +40,7 @@ pub(crate) fn listen(path: &Path, policy: PeerPolicy) -> io::Result<Listener> {
             "only the same-user policy on Windows",
         ));
     }
-    let me = windows_user::own()?;
+    let me = windows_user::own_account()?;
     let sd = SecurityDescriptor::deserialize(&sddl(&me)?)?;
     // interprocess makes the first instance with FILE_FLAG_FIRST_PIPE_INSTANCE and rejects remote clients
     let inner = ListenerOptions::new()
@@ -113,7 +113,7 @@ pub(crate) async fn connect(path: &Path) -> io::Result<(Inner, Peer)> {
             },
         )
     })?;
-    let me = windows_user::own()?;
+    let me = windows_user::own_account()?;
     PeerPolicy::SameUser
         .admits_account(&me, Some(&sid))
         .map_err(|e| io::Error::new(io::ErrorKind::PermissionDenied, e))?;
@@ -233,7 +233,7 @@ mod tests {
     /// The account's text is the one Windows writes for the same SID.
     #[test]
     fn the_account_reads_as_windows_writes_it() {
-        let me = windows_user::own().unwrap();
+        let me = windows_user::own_account().unwrap();
         let mut text = std::ptr::null_mut();
         // SAFETY: a valid SID's bytes, only read; `text` outlives the call
         let ok =
@@ -250,7 +250,7 @@ mod tests {
     #[tokio::test]
     async fn the_pipe_lets_in_this_account_alone() {
         let path = scratch("dacl");
-        let me = windows_user::own().unwrap();
+        let me = windows_user::own_account().unwrap();
         let listener = crate::listen(&path, false).unwrap();
         let (accepted, connected) = tokio::join!(listener.accept(), crate::connect(&path));
         let (_, client) = accepted.unwrap();
@@ -388,6 +388,6 @@ mod tests {
         c.write_all(b"ping").await.unwrap();
         let (peer, b) = server.await.unwrap();
         assert_eq!(&b, b"ping");
-        assert_eq!(peer.sid, windows_user::own().unwrap());
+        assert_eq!(peer.sid, windows_user::own_account().unwrap());
     }
 }

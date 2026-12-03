@@ -360,8 +360,9 @@ fn compare_kinds<'a>(
                 // not enough information (e.g., compact version only), items are still compared one by one
                 return Ok(());
             };
-            check_same_origin("trait", (&identity, client), (&device_identity, device))
-                .inspect_err(|_| to_device.note_root("trait", &identity))?;
+            let origin =
+                check_same_origin("trait", (&identity, client), (&device_identity, device))
+                    .inspect_err(|_| to_device.note_root("trait", &identity))?;
             // when both are in-line, their items are compared one by one instead
             let skipped = |bundle: &ApiBundleOwned, idx: u32| {
                 !matches!(
@@ -375,10 +376,12 @@ fn compare_kinds<'a>(
                     trait_signature(resolver, device, device_trait_idx.0),
                 );
                 // one crate version defined differently on each side (changed without a version bump, a version
-                // not published): compared by the two definitions when both are known (EVO-67, EVO-68)
+                // not published), or two versions of a crate on no wire line (EVO-88): compared by the two
+                // definitions when both are known (EVO-67, EVO-68)
+                let by_definition = matches!(origin, Origin::ByDefinition(_));
                 if let (Some(signature), Some(device_signature)) = (&signature, &device_signature)
-                    && identity.0 == device_identity.0
-                    && signature != device_signature
+                    && (by_definition
+                        || identity.0 == device_identity.0 && signature != device_signature)
                     && let Some((client, level)) = trait_definition(
                         resolver,
                         client,
@@ -403,6 +406,10 @@ fn compare_kinds<'a>(
                     )
                     .map_err(|e| format!("trait {}: {e}", identity.1))
                     .inspect_err(|_| to_device.note_root("trait", &identity));
+                }
+                if let Origin::ByDefinition(refused) = origin {
+                    to_device.note_root("trait", &identity);
+                    return Err(refused);
                 }
                 // a signature made over other bytes (an older snapshot format) names no definition known here
                 if !to_device.compare_signatures {
@@ -696,14 +703,26 @@ fn trait_identity(bundle: &ApiBundleOwned, trait_idx: u32) -> Option<Identity<'_
     Some((bundle.crate_version(crate_idx.0).ok()?, Cow::Borrowed(name)))
 }
 
+/// How [check_same_origin] found a trait or type of the same crate on both sides.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Origin {
+    /// One wire line, or protocol compatible crate versions: the same origin.
+    Same,
+    /// Crate versions that are not protocol compatible, of a crate that declares no wire line on either side: the two
+    /// definitions decide (EVO-88), compared as one type or trait. The message is the refusal when a definition is not
+    /// known on one side.
+    ByDefinition(String),
+}
+
 /// The same trait or type of the same crate on both sides, from crates that talk: on one wire line when both declare
-/// a wire version (EVO-26), so a Rust-only break of the crate (a new crate major) is not a wire break; protocol
-/// compatible crate versions otherwise (a crate saved before wire versions, or one that declares none).
+/// a wire version (EVO-26), so a Rust-only break of the crate (a new crate major) is not a wire break. A crate that
+/// declares none (one saved before wire versions) at versions that are not protocol compatible is compared by its two
+/// definitions instead ([Origin::ByDefinition], EVO-88): a version bump alone changes no shape.
 fn check_same_origin(
     what: &str,
     (a, a_bundle): (&Identity, &ApiBundleOwned),
     (b, b_bundle): (&Identity, &ApiBundleOwned),
-) -> Result<(), String> {
+) -> Result<Origin, String> {
     if a.0.crate_id != b.0.crate_id || a.1 != b.1 {
         return Err(format!(
             "{what} {}::{} vs {}::{}",
@@ -718,12 +737,13 @@ fn check_same_origin(
             "{what} {} from {} on different wire lines: {a_wire} ({:?}) vs {b_wire} ({:?})",
             a.1, a.0.crate_id, a.0, b.0
         )),
-        (Some(_), Some(_)) => Ok(()),
-        _ if !a.0.is_protocol_compatible(b.0) => Err(format!(
-            "{what} {} from incompatible crate versions: {:?} vs {:?}",
+        (Some(_), Some(_)) => Ok(Origin::Same),
+        _ if !a.0.is_protocol_compatible(b.0) => Ok(Origin::ByDefinition(format!(
+            "{what} {} from incompatible crate versions: {:?} vs {:?}, and its definition is not known on both \
+             sides to compare them",
             a.1, a.0, b.0
-        )),
-        _ => Ok(()),
+        ))),
+        _ => Ok(Origin::Same),
     }
 }
 
@@ -1215,7 +1235,7 @@ impl<'a> TypeCheck<'a> {
                     }
                     return Err("type definition is not available on one side".into());
                 };
-                check_same_origin("type", (&w, self.writer), (&r, self.reader))
+                let origin = check_same_origin("type", (&w, self.writer), (&r, self.reader))
                     .inspect_err(|_| self.note_root("type", &w))?;
                 let signature = |bundle, ty: &TypeOwned| match ty {
                     TypeOwned::OutOfLine { type_idx } => {
@@ -1226,16 +1246,21 @@ impl<'a> TypeCheck<'a> {
                 let (w_signature, r_signature) =
                     (signature(self.writer, w_ty), signature(self.reader, r_ty));
                 // one crate version defined differently on each side (changed without a version bump, a version
-                // not published): compared by the two definitions when both are known (EVO-67)
+                // not published), or two versions of a crate on no wire line (EVO-88): compared by the two
+                // definitions when both are known (EVO-67)
+                let by_definition = matches!(origin, Origin::ByDefinition(_));
                 if let (Some(w_signature), Some(r_signature)) = (&w_signature, &r_signature)
-                    && w.0 == r.0
-                    && w_signature != r_signature
+                    && (by_definition || w.0 == r.0 && w_signature != r_signature)
                     && let Some((wb, wd)) = self.definition(self.writer, w_ty, &w, w_signature)
                     && let Some((rb, rd)) = self.definition(self.reader, r_ty, &r, r_signature)
                 {
                     return self
                         .with_bundle(0, wb, |c| c.with_bundle(1, rb, |c| c.check(wd, rd)))
                         .inspect_err(|_| self.note_root("type", &w));
+                }
+                if let Origin::ByDefinition(refused) = origin {
+                    self.note_root("type", &w);
+                    return Err(refused);
                 }
                 // a signature made over other bytes (an older snapshot format) names no definition known here
                 if !self.compare_signatures {
@@ -1476,7 +1501,7 @@ impl<'a> TypeCheck<'a> {
         let (Some(w), Some(r)) = (identity(self.writer, wi), identity(self.reader, ri)) else {
             return Err("bad API bundle: no generic type definition".into());
         };
-        check_same_origin("type", (&w, self.writer), (&r, self.reader))
+        let origin = check_same_origin("type", (&w, self.writer), (&r, self.reader))
             .inspect_err(|_| self.note_root("type", &w))?;
         let (w_signature, r_signature) = (
             type_signature(self.resolver, self.writer, wi),
@@ -1487,8 +1512,9 @@ impl<'a> TypeCheck<'a> {
         // signatures, the same fallback `Checker::check`'s plain `resolve()` path has for a non-generic
         // skipped type. `wd`/`rd` are the generic definitions themselves (`IndexFrom1<Of, T, B>`); the
         // instantiated arguments (`wa`/`ra`) are still checked below either way.
+        let by_definition = matches!(origin, Origin::ByDefinition(_));
         let evo_67 = match (&w_signature, &r_signature) {
-            (Some(w_sig), Some(r_sig)) if w.0 == r.0 && w_sig != r_sig => Some((
+            (Some(w_sig), Some(r_sig)) if by_definition || w.0 == r.0 && w_sig != r_sig => Some((
                 self.definition(
                     self.writer,
                     &TypeOwned::OutOfLine {
@@ -1508,10 +1534,15 @@ impl<'a> TypeCheck<'a> {
             )),
             _ => None,
         };
-        match evo_67 {
-            Some((Some((wb, wd)), Some((rb, rd)))) => self
+        match (evo_67, origin) {
+            (Some((Some((wb, wd)), Some((rb, rd)))), _) => self
                 .with_bundle(0, wb, |c| c.with_bundle(1, rb, |c| c.check(wd, rd)))
                 .inspect_err(|_| self.note_root("type", &w))?,
+            // two versions of a crate on no wire line, a definition not known on one side (EVO-88)
+            (_, Origin::ByDefinition(refused)) => {
+                self.note_root("type", &w);
+                return Err(refused);
+            }
             // a signature made over other bytes (an older snapshot format) names no definition known here
             _ if !self.compare_signatures => {}
             _ => check_same_definition(

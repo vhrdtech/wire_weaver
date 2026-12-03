@@ -128,6 +128,20 @@ fn create(opts: ListenerOptions<'_>) -> io::Result<interprocess::local_socket::t
     opts.mode(0o600).create_tokio()
 }
 
+/// Whether a socket is at `path`, without connecting to it: on Unix anything at the path, also the file of a
+/// listener that is gone; on Windows a pipe of that name, its instances free or busy. Only a connection tells whether
+/// someone answers; this tells a client that nothing could, before it waits.
+pub fn exists(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        std::fs::symlink_metadata(path).is_ok()
+    }
+    #[cfg(windows)]
+    {
+        crate::windows_pipe::exists(&pipe_name(path))
+    }
+}
+
 /// Opens a connection to a [listen]ing process of the same user, refusing one that runs as another user (a name
 /// squatted by someone else). On Windows the pipe is opened at identification level: its server may read this
 /// process's account, never act as it.
@@ -267,6 +281,25 @@ mod tests {
     use futures_util::io::{AsyncReadExt, AsyncWriteExt};
 
     use super::*;
+
+    #[tokio::test]
+    async fn exists_tells_a_listened_path_from_an_empty_one() {
+        let dir = std::env::temp_dir().join(format!("ww-sock-exists-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("e.sock");
+        assert!(!exists(&path));
+        let listener = listen(&path, true).unwrap();
+        assert!(exists(&path));
+        // the check connects nothing: the next connection is the first the listener sees
+        let server = tokio::spawn(async move { listener.accept().await.map(|(_, peer)| peer.pid) });
+        let (_client, _) = connect(&path).await.unwrap();
+        let accepted = server.await.unwrap().unwrap();
+        assert_eq!(
+            accepted,
+            cfg!(any(target_os = "linux", windows)).then_some(std::process::id())
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[tokio::test]
     async fn same_user_connects_both_ways() {

@@ -13,7 +13,8 @@ use interprocess::os::windows::named_pipe::local_socket::tokio::Stream as PipeSt
 use interprocess::os::windows::security_descriptor::SecurityDescriptor;
 use widestring::U16CString;
 use windows_sys::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_PIPE_BUSY, GENERIC_READ, GENERIC_WRITE, INVALID_HANDLE_VALUE,
+    ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, GENERIC_READ, GENERIC_WRITE,
+    INVALID_HANDLE_VALUE,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAG_OVERLAPPED, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
@@ -30,6 +31,8 @@ use crate::windows_user;
 const BUSY_WAITS_MAX: u32 = 10;
 /// How long one such wait lasts at most.
 const BUSY_WAIT_MS: u32 = 500;
+/// How long [exists] waits for a busy pipe: any answer but "no such pipe" means it is there.
+const EXISTS_WAIT_MS: u32 = 1;
 
 /// [listen_with](crate::listen_with) on Windows.
 pub(crate) fn listen(path: &Path, policy: PeerPolicy) -> io::Result<Listener> {
@@ -124,6 +127,19 @@ pub(crate) async fn connect(path: &Path) -> io::Result<(Inner, Peer)> {
             sid,
         },
     ))
+}
+
+/// Whether pipe `name` has an instance, free or busy. `WaitNamedPipeW` answers at once when there is none or one is
+/// free, and connects nothing; all busy, it gives up after [EXISTS_WAIT_MS].
+pub(crate) fn exists(name: &str) -> bool {
+    let Ok(path) = U16CString::from_str(format!(r"\\.\pipe\{name}")) else {
+        return false;
+    };
+    // SAFETY: `path` is NUL-terminated and outlives the call
+    if unsafe { WaitNamedPipeW(path.as_ptr(), EXISTS_WAIT_MS) } != 0 {
+        return true;
+    }
+    io::Error::last_os_error().raw_os_error() != Some(ERROR_FILE_NOT_FOUND as i32)
 }
 
 /// Opens the client end of pipe `name` with `SECURITY_IDENTIFICATION`: the server may read this process's account

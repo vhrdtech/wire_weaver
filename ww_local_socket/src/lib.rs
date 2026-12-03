@@ -9,6 +9,7 @@
 //!   users or every user, the socket's and its directory's modes to match, and every peer checked at accept.
 //! - `own_account`: on Windows, the account this process runs as, which a same-user server checks its callers
 //!   against.
+//! - [exists]: whether a socket or pipe is at a path, without connecting: a client's check before it waits.
 //! - [inherited]: on Unix, the listening socket a service manager passed (systemd socket activation, `LISTEN_FDS`).
 //! - [HandoverRequest] / [HandoverAnswer]: what a program asks a direct holder of a device on the holder's socket
 //!   (CLT-43): hand it to the hub. Frozen like the preamble.
@@ -45,7 +46,9 @@ pub use policy::{PeerPolicy, Refused};
 #[cfg(all(unix, feature = "socket"))]
 pub use socket::connect_to;
 #[cfg(feature = "socket")]
-pub use socket::{Listener, Peer, ReadHalf, Stream, WriteHalf, connect, listen, listen_with};
+pub use socket::{
+    Listener, Peer, ReadHalf, Stream, WriteHalf, connect, exists, listen, listen_with,
+};
 #[cfg(all(windows, feature = "socket"))]
 pub use windows_user::own_account;
 #[cfg(feature = "socket")]

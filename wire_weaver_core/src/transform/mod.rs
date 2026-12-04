@@ -3,6 +3,7 @@ mod cfg;
 mod crate_walker;
 mod effects;
 mod errors;
+mod inlined;
 mod keyed;
 mod macro_cache;
 mod markers;
@@ -26,6 +27,7 @@ pub use crate_walker::{
     load_own_with_paths, load_with_hints, publishable,
 };
 pub use errors::ErrorListError;
+pub use inlined::load_crate_inlined;
 pub use keyed::{KeyedMacroArgs, array_index_ty, keys_ident};
 pub use mount::MountMacroArgs;
 pub use moved_from::MovedFrom;

@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- `load_crate_inlined`: a crate's or root's bundle with other crates' definitions put back from their source, by the build's lock (EVO-89).
 - Crate and root snapshots keep the crate's `#[derive(Settings)]` groups: slots, retired slots, defaults as text (EVO-87).
 - `ww api scaffold`'s w0 note says breaks are free for calls only, and stored types need w1 (EVO-41).
 - `ww api scaffold`'s w0 note says `ww api save` keeps a preliminary snapshot (EVO-41).

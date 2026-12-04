@@ -33,6 +33,11 @@ pub(crate) enum MacroLoad {
         dep: String,
         root: Option<String>,
     },
+    /// [load_crate_inlined](super::load_crate_inlined) (`source_bundle!`).
+    Inlined {
+        crate_path: PathBuf,
+        root: Option<String>,
+    },
 }
 
 impl MacroLoad {

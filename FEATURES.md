@@ -1603,6 +1603,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   error naming `ww api save`; `root = ".."` picks one root of a crate with several. Docs
   [snapshots](docs/evolution/snapshots.md#embedding-a-crate-s-own-snapshot); tests `tests/own_snapshot`,
   `wire_weaver_derive` `own_snapshot::tests`.
+- ✅ **EVO-89 A crate's bundle made from its source embedded** · `v0.5` — `source_bundle!()` in `ww_api`'s prelude
+  gives a crate `SOURCE_BUNDLE` and `SOURCE_API_HASH`, made from its source when it compiles, with the definitions of
+  other crates walked from their source and put back in-line: a reader decodes values with it alone, also between two
+  releases. Every crate is read at the commit its build's `Cargo.lock` pins, checked against what Cargo compiled, also
+  as a git dependency of another workspace. `root = ".."` picks one root of a crate with several. Docs
+  [snapshots](docs/evolution/snapshots.md#embedding-a-bundle-made-from-the-source); tests `tests/source_bundle_api`,
+  `wire_weaver_core` `inlined::tests`.
 - ✅ **EVO-88 Crates without a wire line compared by their definitions** · `v0.5` — A dependency's trait or type
   from a crate that declares no wire version, at crate versions that are not protocol compatible (ww_tape 0.17.4 and
   0.19.0), is compared by its two definitions: from the snapshots of both versions or the source's definitions, by the

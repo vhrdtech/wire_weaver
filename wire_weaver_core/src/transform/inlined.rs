@@ -1,0 +1,276 @@
+//! A crate's bundle with every definition in-line: what `ww_api::source_bundle!()` embeds.
+
+use super::crate_walker::Scratch;
+use super::macro_cache::{MacroLoad, load_in_macro};
+use super::snapshot::{load_crate_in, load_root_in};
+use anyhow::{Result, anyhow};
+use std::path::Path;
+use ww_self::ApiBundleOwned;
+use ww_self::inline::inline_skipped;
+use ww_snapshots::cargo::CargoSources;
+use ww_snapshots::file;
+use ww_version::FullVersionOwned;
+
+/// [load_crate](super::load_crate) of the crate at `crate_path`, or [load_root](super::load_root) of its API root
+/// `root`, with the definitions of other crates put back in-line ([ww_self::inline::inline_skipped]) from those
+/// crates' source: a bundle a reader decodes with no snapshot at hand.
+///
+/// Every crate is read where the build pins it. In a proc macro that is the `Cargo.lock` the walk of the crate being
+/// compiled finds and checks against what Cargo compiled ([ww_snapshots::rustc]); the crates whose definitions are
+/// put back are walked by the same lock. Each of them is walked as for its own snapshot, so the bytes are those of
+/// the snapshots that crate would save from the same source.
+///
+/// An error when a definition can't be put back: its crate isn't one the walk read, or its source has no
+/// definition with the signature the bundle names.
+pub fn load_crate_inlined(crate_path: &Path, root: Option<&str>) -> Result<ApiBundleOwned> {
+    let key = MacroLoad::Inlined {
+        crate_path: MacroLoad::path(crate_path),
+        root: root.map(str::to_owned),
+    };
+    load_in_macro(key, || {
+        load_inlined_with(crate_path, root, &CargoSources::default)
+    })
+}
+
+/// [load_crate_inlined] with the [CargoSources] `sources` makes for each walk (tests: another `CARGO_HOME`, a
+/// rustc build laid out on disk).
+pub(crate) fn load_inlined_with(
+    crate_path: &Path,
+    root: Option<&str>,
+    sources: &dyn Fn() -> CargoSources,
+) -> Result<ApiBundleOwned> {
+    let mut scratch = Scratch::default();
+    scratch.sources = sources();
+    let (mut bundle, _notes) = match root {
+        None => load_crate_in(crate_path, &mut scratch)?,
+        Some(root) => load_root_in(crate_path, root, &mut scratch)?,
+    };
+    let mut lock = None;
+    let mut walked: Vec<ApiBundleOwned> = vec![];
+    // the crates the bundle names first, in their order, then those that definitions put back name in turn
+    let mut wanted: Vec<FullVersionOwned> = bundle.ext_crates.iter().skip(1).cloned().collect();
+    loop {
+        for version in wanted {
+            if walked
+                .iter()
+                .any(|b| b.ext_crates.first() == Some(&version))
+            {
+                continue;
+            }
+            let dir = scratch.crate_dir(&version).ok_or_else(|| {
+                anyhow!(
+                    "{} {}: a crate the walk of {} did not read",
+                    version.crate_id,
+                    file::triplet(&version.version),
+                    crate_path.display()
+                )
+            })?;
+            let lock = match &lock {
+                Some(lock) => lock,
+                None => lock.insert(scratch.sources.lock_path()?),
+            };
+            let mut dep = Scratch::default();
+            dep.sources = sources();
+            dep.sources.lock_file = Some(lock.clone());
+            walked.push(load_crate_in(&dir, &mut dep)?.0);
+        }
+        let resolve =
+            |v: &FullVersionOwned| walked.iter().find(|b| b.ext_crates.first() == Some(v));
+        let left = inline_skipped(&mut bundle, &resolve);
+        if left.is_empty() {
+            return Ok(bundle);
+        }
+        wanted = left
+            .iter()
+            .filter_map(|n| n.crate_version.clone())
+            .filter(|v| !walked.iter().any(|b| b.ext_crates.first() == Some(v)))
+            .collect();
+        if wanted.is_empty() {
+            let left: Vec<String> = left.iter().map(ToString::to_string).collect();
+            return Err(anyhow!(
+                "definitions of other crates left out of the bundle of {}:\n  {}",
+                crate_path.display(),
+                left.join("\n  ")
+            ));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::transform::crate_walker::tests::{run, scratch_dir, write};
+    use std::fs;
+    use std::path::PathBuf;
+    use std::process::Command;
+    use ww_self::{FieldsOwned, TypeLocationOwned, TypeOwned};
+    use ww_snapshots::rustc::RustcBuild;
+
+    fn git(repo: &Path, args: &[&str]) {
+        run(Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c"])
+            .args(["commit.gpgsign=false", "-c", "init.defaultBranch=main"])
+            .args(args)
+            .current_dir(repo)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1"));
+    }
+
+    fn cargo(dir: &Path, home: &Path, args: &[&str]) {
+        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+        run(Command::new(cargo)
+            .args(args)
+            .current_dir(dir)
+            .env("CARGO_HOME", home)
+            .env("CARGO_NET_GIT_FETCH_WITH_CLI", "false"));
+    }
+
+    /// The one checkout of the repository `repo` in `home`.
+    fn checkout(home: &Path, repo: &str) -> PathBuf {
+        let found: Vec<PathBuf> = fs::read_dir(home.join("git/checkouts"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| {
+                p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with(&format!("{repo}-"))
+            })
+            .flat_map(|repo| fs::read_dir(repo).unwrap().map(|e| e.unwrap().path()))
+            .collect();
+        let [one] = &found[..] else {
+            panic!("one checkout of {repo}: {found:?}");
+        };
+        one.canonicalize().unwrap()
+    }
+
+    /// Field names of the in-line struct `name` of `bundle`.
+    fn fields(bundle: &ApiBundleOwned, name: &str) -> Vec<String> {
+        bundle
+            .types
+            .iter()
+            .find_map(|t| match t {
+                TypeLocationOwned::InLine {
+                    ty: TypeOwned::Struct(s),
+                    ..
+                } if s.ident == name => match &s.fields {
+                    FieldsOwned::Named(fields) => {
+                        Some(fields.iter().filter_map(|f| f.ident.clone()).collect())
+                    }
+                    _ => None,
+                },
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("no in-line struct {name}: {:#?}", bundle.types))
+    }
+
+    /// `lib_host`, a git dependency of a consumer workspace, embeds a bundle with `dep_api::Info` in-line. Its own
+    /// lock pins `dep_api` at a commit Cargo never fetched, the consumer's at a later one with a field more: walked
+    /// as rustc compiling `lib_host` for the consumer sees the build (dep-info of the `dep_api` Cargo compiled),
+    /// both crates are read at the consumer's commits. Walked by the lock next to it, it fails. Real `cargo fetch`es
+    /// of local repositories.
+    #[test]
+    fn a_dependency_is_put_back_at_the_commit_the_consumer_lock_pins() {
+        let dir = scratch_dir("inlined_consumer_lock");
+        let dep_repo = dir.join("dep_repo");
+        let commit_dep = |version: &str, fields: &str| {
+            write(
+                &dep_repo.join("Cargo.toml"),
+                &format!(
+                    "[package]\nname = \"dep_api\"\nversion = \"{version}\"\nedition = \"2024\"\n\n[workspace]\n"
+                ),
+            );
+            write(
+                &dep_repo.join("src/lib.rs"),
+                &format!("#[derive_shrink_wrap]\npub struct Info {{\n{fields}}}\n"),
+            );
+            git(&dep_repo, &["add", "."]);
+            git(&dep_repo, &["commit", "-q", "-m", version]);
+        };
+        git(&dir, &["init", "-q", "dep_repo"]);
+        commit_dep("0.1.0", "    pub a: u8,\n");
+
+        // lib_host's own lock pins dep_api 0.1.0, fetched only into a CARGO_HOME of its own
+        let lib_repo = dir.join("lib_repo");
+        write(
+            &lib_repo.join("Cargo.toml"),
+            &format!(
+                "[package]\nname = \"lib_host\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n\
+                 [dependencies]\ndep_api = {{ git = \"file://{}\" }}\n",
+                dep_repo.display()
+            ),
+        );
+        write(
+            &lib_repo.join("src/lib.rs"),
+            "#[derive_shrink_wrap]\npub struct Holder {\n    pub info: dep_api::Info,\n}\n",
+        );
+        cargo(
+            &lib_repo,
+            &dir.join("lib_home"),
+            &["generate-lockfile", "-q"],
+        );
+        git(&lib_repo, &["init", "-q"]);
+        git(&lib_repo, &["add", "."]);
+        git(&lib_repo, &["commit", "-q", "-m", "lib"]);
+
+        // the consumer takes lib_host by git and locks dep_api 0.2.0
+        commit_dep("0.2.0", "    pub a: u8,\n    pub b: u16,\n");
+        let consumer = dir.join("consumer");
+        write(
+            &consumer.join("Cargo.toml"),
+            &format!(
+                "[package]\nname = \"consumer\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n\
+                 [dependencies]\nlib_host = {{ git = \"file://{}\" }}\n",
+                lib_repo.display()
+            ),
+        );
+        write(&consumer.join("src/lib.rs"), "");
+        let home = dir.join("cargo_home");
+        cargo(&consumer, &home, &["generate-lockfile", "-q"]);
+        cargo(&consumer, &home, &["fetch", "-q"]);
+        let lib_host = checkout(&home, "lib_repo");
+        let dep_api = checkout(&home, "dep_repo");
+
+        // what Cargo leaves in the build directory once it compiled dep_api for the consumer
+        let deps = dir.join("build/debug/deps");
+        let d = deps.join("dep_api-0123456789abcdef.d");
+        let src = dep_api.join("src/lib.rs");
+        write(
+            &d,
+            &format!("{d}: {s}\n\n{d}: {s}\n", d = d.display(), s = src.display()),
+        );
+        write(&deps.join("libdep_api-0123456789abcdef.rmeta"), "");
+        let build = RustcBuild {
+            manifest_dir: lib_host.clone(),
+            // Cargo runs rustc in a fetched package's own directory
+            cwd: Some(lib_host.clone()),
+            pwd: Some(consumer.clone()),
+            dep_dirs: vec![deps.clone()],
+            externs: vec![deps.join("libdep_api-0123456789abcdef.rmeta")],
+            ..RustcBuild::default()
+        };
+        let in_rustc = || {
+            let mut sources = CargoSources::default();
+            sources.cargo_home = Some(home.clone());
+            sources.rustc = Some(build.clone());
+            sources
+        };
+        let bundle = load_inlined_with(&lib_host, None, &in_rustc);
+        // outside a build, a crate no workspace at hand places goes by its own lock
+        let by_own_lock = || {
+            let mut sources = CargoSources::default();
+            sources.cargo_home = Some(home.clone());
+            sources.workspace = Some(dir.clone());
+            sources
+        };
+        let own = load_inlined_with(&lib_host, None, &by_own_lock);
+        fs::remove_dir_all(&dir).unwrap();
+
+        let bundle = bundle.unwrap();
+        assert_eq!(fields(&bundle, "Info"), ["a", "b"]);
+        assert_eq!(bundle.ext_crates[1].crate_id, "dep_api");
+        assert_eq!(bundle.ext_crates[1].version.minor.0, 2);
+        let own = format!("{:#}", own.unwrap_err());
+        assert!(own.contains("no checkout of"), "{own}");
+    }
+}

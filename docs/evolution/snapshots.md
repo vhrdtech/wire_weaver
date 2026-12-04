@@ -88,6 +88,30 @@ source; the crate's evolution test does. On the design line, that test fails whe
 save. A crate with several API roots names one, `own_snapshot!(root = "wire_v2::Thermo")`, and gets the newest
 snapshot of that root saved by its version or an earlier one.
 
+## Embedding a bundle made from the source
+
+A saved [[snapshot]] can lag behind the source. Between two releases, a writer that embeds its saved snapshot names
+types that its build no longer writes. The macro `source_bundle!()`, also in `ww_api`'s prelude, makes the bundle from
+the source instead, when the crate compiles:
+
+```rust
+--8<-- "tests/source_bundle_api/src/lib.rs:embed"
+```
+
+The call defines `SOURCE_BUNDLE`, the [[ShrinkWrap]] bytes of the bundle, and `SOURCE_API_HASH`, their API hash. The
+macro walks the crate's source as `ww api save` does. It then walks the source of every crate whose definitions the
+bundle names, and puts those definitions back in-line. A reader decodes the bytes with nothing else at hand: no crate
+and no snapshot. In the example, the definition of `Millis` comes from the source of `exact_units`.
+
+The macro reads every crate at the commit or version that the build's `Cargo.lock` pins. When the crate is a git
+dependency of another workspace, that is the other workspace's lock, not the one in the crate's checkout. The macro
+runs inside rustc, which knows the crates that Cargo compiled (`--extern` and the dep-info files). The walker checks a
+lock against them before it uses it, as for the codegen macros. A build script has no such view of the build.
+
+A definition that cannot be put back is a compile error that names it. That happens when the crate's source has no
+definition with the signature the bundle names. `source_bundle!(root = "wire_v2::Thermo")` makes the bundle of one root
+of a crate with several.
+
 ## Finding the definitions of a dependency
 
 A device does not send the definitions of the traits and types it takes from other crates. Its [[introspection]] data

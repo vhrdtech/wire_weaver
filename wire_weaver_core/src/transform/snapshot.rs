@@ -111,7 +111,7 @@ impl CrateCache {
     }
 }
 
-fn load_crate_in(
+pub(crate) fn load_crate_in(
     crate_path: &Path,
     scratch: &mut Scratch,
 ) -> Result<(ApiBundleOwned, SourceNotes)> {
@@ -180,7 +180,7 @@ pub fn load_root_with_notes(
     CrateCache::default().load_root_with_notes(crate_path, root)
 }
 
-fn load_root_in(
+pub(crate) fn load_root_in(
     crate_path: &Path,
     root: &str,
     scratch: &mut Scratch,

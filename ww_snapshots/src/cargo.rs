@@ -60,6 +60,10 @@ pub struct CargoSources {
     /// outside it which its `Cargo.lock` places (a git checkout or registry crate it pins, a `[patch]` path) uses
     /// that lock, not the crate's own. `None` for the current directory's.
     pub workspace: Option<PathBuf>,
+    /// The `Cargo.lock` to use, known already: in a proc macro, a walk of a crate other than the one being compiled
+    /// (a dependency whose definitions go into the compiled crate's bundle) takes the lock the walk of the compiled
+    /// crate found ([Self::lock_path]), which Cargo's build was checked against.
+    pub lock_file: Option<PathBuf>,
     lock: Option<Rc<CargoLock>>,
     /// [Self::lock] is the one of the build or the workspace at hand, not the nearest one above the entry crate.
     lock_is_build: bool,
@@ -439,6 +443,12 @@ impl CargoSources {
     fn lock(&mut self) -> Result<Rc<CargoLock>> {
         if let Some(lock) = &self.lock {
             return Ok(lock.clone());
+        }
+        if let Some(path) = &self.lock_file {
+            let lock = Rc::new(self.read_lock(path)?);
+            self.lock_is_build = true;
+            self.lock = Some(lock.clone());
+            return Ok(lock);
         }
         let entry_dir = self
             .entry_dir

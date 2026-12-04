@@ -882,6 +882,13 @@ impl Scratch {
         self.crates.get(version).cloned()
     }
 
+    /// The directory of the crate of `version`, when the walk has loaded it.
+    pub(crate) fn crate_dir(&self, version: &FullVersionOwned) -> Option<PathBuf> {
+        self.crates
+            .get(version)
+            .map(|cx| cx.manifest.crate_path.clone())
+    }
+
     /// Note the module `trait_name` is defined in. The API model names a trait by its crate and name, so two traits
     /// of one name in two modules of a crate can't both be in one API.
     pub(crate) fn note_trait_module(&mut self, cx: &CrateContext, trait_name: &str) -> Result<()> {
@@ -2388,16 +2395,16 @@ pub(crate) fn get_trait<'i>(lib_rs: &'i File, trait_name: &str) -> Result<&'i sy
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::process::Command;
 
-    fn write(path: &Path, contents: &str) {
+    pub(crate) fn write(path: &Path, contents: &str) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, contents).unwrap();
     }
 
-    fn scratch_dir(name: &str) -> PathBuf {
+    pub(crate) fn scratch_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir()
             .join("ww_core_crate_walker_tests")
             .join(format!("{name}-{}", std::process::id()));
@@ -2458,7 +2465,7 @@ mod tests {
             .collect()
     }
 
-    fn run(cmd: &mut Command) {
+    pub(crate) fn run(cmd: &mut Command) {
         let out = cmd.output().unwrap();
         assert!(
             out.status.success(),

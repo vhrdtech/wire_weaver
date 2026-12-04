@@ -1,12 +1,14 @@
 //! The proc-macro side of the codegen pipeline: `ww_trait`/`ww_api_root` walk a trait and emit a Rust trait for
 //! rustdoc plus its `*_FULL_GID`/`*_COMPACT_GID`/`*_WIRE_VERSION` consts; `ww_codegen!`/`ww_impl!` re-parse the
 //! marked trait's source and emit server or client code; `full_version!`/`compact_version!` read a crate's own
-//! version at compile time; `own_snapshot!` embeds a crate's own saved snapshot.
+//! version at compile time; `own_snapshot!` embeds a crate's own saved snapshot, `source_bundle!` its bundle made from
+//! the source with every definition in-line.
 use proc_macro::TokenStream;
 use syn::parse_macro_input;
 
 mod crate_paths;
 mod own_snapshot;
+mod source_bundle;
 mod util;
 mod version;
 mod ww_api;
@@ -161,6 +163,24 @@ pub fn full_version(item: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn own_snapshot(item: TokenStream) -> TokenStream {
     own_snapshot::own_snapshot(item.into()).into()
+}
+
+/// The crate's API bundle made from its source when it compiles, with every definition in-line, as consts:
+/// `pub const SOURCE_BUNDLE: &[u8]`, the shrink_wrap bytes of the `ww_self` bundle, and
+/// `pub const SOURCE_API_HASH: [u8; 8]`, its API hash.
+///
+/// For a crate whose values travel with their description while its saved snapshot may lag behind (a build between
+/// two releases): a reader decodes them with this bundle alone. The crate is walked as for its snapshot
+/// (`wire_weaver_core::load_crate`); the definitions of other crates it uses are walked from their source and put back
+/// in-line (`wire_weaver_core::load_crate_inlined`). Every crate is read at the commit or version the build's
+/// `Cargo.lock` pins, which rustc's view of the build (`--extern`, dep-info) confirms, also when the crate is a git
+/// dependency of another workspace. A build script can't tell which lock that is, so it can't make this bundle.
+///
+/// A definition that can't be put back (its source has no definition of the signature the bundle names) is a compile
+/// error. `source_bundle!(root = "wire_v2::Thermo")` makes the bundle of one API root of a crate with several.
+#[proc_macro]
+pub fn source_bundle(item: TokenStream) -> TokenStream {
+    source_bundle::source_bundle(item.into()).into()
 }
 
 /// Create CompactVersion with the global id and major.minor.patch numbers of this crate during compile time:

@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- `source_bundle!()` embeds the crate's bundle made from its source as `SOURCE_BUNDLE` and `SOURCE_API_HASH`, other crates' definitions in-line; `root = ".."` picks one API root (EVO-89).
 - `own_snapshot!()` embeds the crate's saved snapshot as `SNAPSHOT_BUNDLE` and `SNAPSHOT_API_HASH`; `root = ".."` picks one API root (EVO-86).
 - `ww_codegen!(.., bundle = "no_docs" | "with_docs")` emits `<ROOT>_BUNDLE`, the API model as bytes, also in the API crate (API-73).
 - The doc trait notes `#[track(..)]` (API-71) beside the other metadata attributes.

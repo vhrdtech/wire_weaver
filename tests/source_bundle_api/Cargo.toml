@@ -1,0 +1,30 @@
+[package]
+name = "source_bundle_api"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Plain wire types that embed their bundle made from the source, other crates' definitions in-line (EVO-89)."
+
+# Wire version of the types of this crate (EVO-26): w0, the design line (EVO-41)
+[package.metadata.wire_weaver]
+wire = "w0.0"
+
+[features]
+default = ["std"]
+# turns no_std off, switches the derived types from borrowed to owned, and forwards std to ww_api and ww_si
+std = ["ww_api/std", "ww_si/std"]
+
+[dependencies]
+ww_api.workspace = true
+ww_si = { workspace = true, features = ["time"] }
+
+[dev-dependencies]
+wire_weaver_core.workspace = true
+ww_snapshots.workspace = true
+
+[lints]
+workspace = true

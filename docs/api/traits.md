@@ -106,6 +106,10 @@ read the trait's source where Cargo put it:
 - A git or crates.io dependency is read in Cargo's own copy under `CARGO_HOME` (`git/checkouts/`, `registry/src/`).
   The macros take the exact version that the built crate's `Cargo.lock` pins.
 
+A build script that reads a crate's source (`wire_weaver_core::load_crate`) follows the same `Cargo.lock` as the
+macros. When its crate is a dependency of another workspace, that is the workspace's lock, not the one in the crate's
+checkout.
+
 Cargo fetches the dependencies before it compiles anything, so a build needs no extra step. A tool that reads an API
 crate that was never built (`ww api ...`) asks for `cargo fetch` first.
 

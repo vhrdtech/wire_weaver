@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- The crate walker in a build script of a crate built as a dependency follows the building workspace's Cargo.lock; see `ww_snapshots`.
 - A named pipe's client on Windows is known by its account (`Sid`, `Peer::Windows`), and the pipe is locked to its owner's account (SRV-71); see `wire_weaver`, `ww_local_socket`, `wire_weaver_server`.
 - The checker compares a dependency without a wire line by its definitions, not its crate version (EVO-88); see `wire_weaver_evolution`.
 - The checker compares settings groups slot by slot with their snapshot; model format 0.8.0 (EVO-87); see `wire_weaver_evolution`, `ww_self`.

@@ -2,7 +2,8 @@
 //! Cargo put the crates it compiled before (rustc's `--out-dir` and `-L dependency=`), the exact files of the direct
 //! dependencies (`--extern`), and the dep-info (`.d`) Cargo writes beside each, naming the sources it was compiled
 //! from. [crate::cargo::CargoSources] checks a `Cargo.lock` against these: a crate built as a dependency of another
-//! workspace is pinned by that workspace's lock, not by the one next to it.
+//! workspace is pinned by that workspace's lock, not by the one next to it. A build script is a step of the same
+//! build: its environment names its package and its `OUT_DIR` in the build directory, and Cargo is its parent too.
 
 use crate::limits::{DEP_INFO_BYTES_MAX, DEP_INFO_FILES_MAX};
 use std::collections::HashMap;
@@ -11,11 +12,15 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 
-/// What rustc's arguments and environment say about the build of one crate.
+/// What rustc's arguments and environment, or a build script's environment, say about the build of one crate.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RustcBuild {
     /// Directory of the crate being compiled (`CARGO_MANIFEST_DIR`).
     pub manifest_dir: PathBuf,
+    /// `OUT_DIR` when this process is the crate's build script, not rustc: a directory in the build directory.
+    /// Cargo may run a build script before it compiles the package's normal dependencies, so [Self::dep_dirs] and
+    /// [Self::externs] are empty: the dep-info in the build directory may be of earlier builds only.
+    pub script_out_dir: Option<PathBuf>,
     /// Directory rustc runs in: Cargo runs it in the workspace root for a workspace member, in the package's own
     /// directory for a fetched one.
     pub cwd: Option<PathBuf>,
@@ -35,11 +40,12 @@ pub struct RustcBuild {
 }
 
 impl RustcBuild {
-    /// The build of this process when it is rustc started by Cargo (a proc macro runs inside it), `None` otherwise
-    /// (a CLI, a test, a build script).
+    /// The build of this process when it is rustc started by Cargo (a proc macro runs inside it) or a build script
+    /// Cargo runs, `None` otherwise (a CLI, a test).
     pub fn from_process() -> Option<Self> {
-        let manifest_dir = std::env::var_os("CARGO_MANIFEST_DIR")?;
-        let mut build = Self::from_args(std::env::args_os().skip(1), PathBuf::from(manifest_dir))?;
+        let manifest_dir = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR")?);
+        let mut build = Self::from_args(std::env::args_os().skip(1), manifest_dir.clone())
+            .or_else(|| Self::from_script_env(manifest_dir, |key| std::env::var_os(key)))?;
         build.cwd = std::env::current_dir().ok();
         build.pwd = std::env::var_os("PWD").map(PathBuf::from);
         let cargo = cargo_command();
@@ -91,6 +97,21 @@ impl RustcBuild {
         build.dep_dirs.sort();
         build.dep_dirs.dedup();
         is_rustc.then_some(build)
+    }
+
+    /// The build of the build script whose environment `var` reads, `None` when it isn't one: Cargo gives a build
+    /// script `OUT_DIR` and the target's `CARGO_CFG_*`, and rustc or a test binary no `CARGO_CFG_*`.
+    pub fn from_script_env(
+        manifest_dir: PathBuf,
+        var: impl Fn(&str) -> Option<OsString>,
+    ) -> Option<Self> {
+        var("CARGO_CFG_TARGET_ARCH")?;
+        let out_dir = PathBuf::from(var("OUT_DIR")?);
+        Some(Self {
+            manifest_dir,
+            script_out_dir: Some(out_dir),
+            ..Default::default()
+        })
     }
 
     /// Whether this build compiles the crate in `dir` (both canonical).
@@ -300,6 +321,30 @@ mod tests {
             [PathBuf::from("/build/debug/deps/libapi-0123.rmeta")]
         );
         assert!(RustcBuild::from_args(["--test"].map(OsString::from), PathBuf::new()).is_none());
+    }
+
+    #[test]
+    fn a_build_script_is_known_by_its_environment() {
+        fn env<'a>(keys: &'a [(&str, &str)]) -> impl Fn(&str) -> Option<OsString> + 'a {
+            move |key| {
+                keys.iter()
+                    .find(|(k, _)| *k == key)
+                    .map(|(_, v)| OsString::from(v))
+            }
+        }
+        let script = [
+            ("OUT_DIR", "/ws/target/debug/build/lib-0123/out"),
+            ("CARGO_CFG_TARGET_ARCH", "x86_64"),
+        ];
+        let build = RustcBuild::from_script_env(PathBuf::from("/src"), env(&script)).unwrap();
+        assert_eq!(build.manifest_dir, PathBuf::from("/src"));
+        assert_eq!(
+            build.script_out_dir,
+            Some(PathBuf::from("/ws/target/debug/build/lib-0123/out"))
+        );
+        // a test binary Cargo runs has `OUT_DIR`, never the target's `CARGO_CFG_*`
+        let test = [("OUT_DIR", "/ws/target/debug/build/lib-0123/out")];
+        assert!(RustcBuild::from_script_env(PathBuf::from("/src"), env(&test)).is_none());
     }
 
     #[test]

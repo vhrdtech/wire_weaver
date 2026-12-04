@@ -52,8 +52,8 @@ pub(crate) const PRELUDE_REEXPORTS: &[&str] = &["shrink_wrap", "ww_api", "ww_err
 /// * Only ww_trait's defined in `src/lib.rs` are supported, types can also be in modules (`mod ty;` and `use ty::Ty`).
 /// * Path, git and registry dependencies are supported. Git and registry ones are found where Cargo fetched them
 ///   (under `CARGO_HOME`), at the exact version the `Cargo.lock` the build uses pins: the nearest one above
-///   `crate_path`, or in a proc macro of a crate built as a dependency, that of the workspace being built, or outside
-///   a build, that of the current directory's workspace when it pins `crate_path` as a dependency.
+///   `crate_path`, or in a proc macro or build script of a crate built as a dependency, that of the workspace being
+///   built, or outside a build, that of the current directory's workspace when it pins `crate_path` as a dependency.
 pub fn load(
     crate_path: &Path,
     trait_name: Option<String>,

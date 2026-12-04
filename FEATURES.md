@@ -244,10 +244,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `docs/advanced/types_from_crates.md#types-from-crates-that-arent-api-crates`, `tests/standalone`,
   `shrink_wrap/tests/cfg_attr.rs` and `field_attributes.rs`, conformance `cfg_attr.*`.
 - ✅ **API-14 API crates with git and crates.io dependencies** · `v0.5` — The crate walker (`#[ww_api_root]`,
-  `#[ww_trait]`, `ww_codegen!`, `ww api`, a build script) follows git and crates.io dependencies, not only path ones,
-  at the exact versions the building workspace's `Cargo.lock` pins. A missing lock or source gives an error naming
-  `cargo fetch`. Pointers: `docs/api/traits.md`, `wire_weaver_core` `crate_walker::tests`, `ww_snapshots`
-  `tests/build_lock.rs`.
+  `#[ww_trait]`, `ww_codegen!`, `source_bundle!`, `ww api`) follows git and crates.io dependencies, not only path
+  ones, at the exact versions the build's `Cargo.lock` pins, checked against what Cargo compiled in a proc macro. A
+  missing lock or source gives an error naming `cargo fetch`. A build script, which can't know the build's lock,
+  reads only its own package: leaving it is a typed error naming the macro to use. Pointers:
+  [traits](docs/api/traits.md#reading-source-from-a-build-script), `wire_weaver_core` `crate_walker::tests`,
+  `inlined::tests`, `ww_snapshots` `tests/build_lock.rs`.
 - ✅ **API-50 Observe cells: sampling a level from an interrupt in place** — `ww_codegen!(.., observe_cells =
   "root_foc")` lets an interrupt write a level's `+batched` values into a lock-free ring in a `static`, instead of
   calling `<Level>Sampler::sample`; the wire stays the same. On an STM32H725, a row of 21 FOC values takes 354 cycles

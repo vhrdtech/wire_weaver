@@ -104,7 +104,7 @@ mod tests {
     use std::path::PathBuf;
     use std::process::Command;
     use ww_self::{FieldsOwned, TypeLocationOwned, TypeOwned};
-    use ww_snapshots::rustc::RustcBuild;
+    use ww_snapshots::rustc::{BuildScript, LeavesBuildScript, RustcBuild, WALK_INSTEAD};
 
     fn git(repo: &Path, args: &[&str]) {
         run(Command::new("git")
@@ -272,5 +272,56 @@ mod tests {
         assert_eq!(bundle.ext_crates[1].version.minor.0, 2);
         let own = format!("{:#}", own.unwrap_err());
         assert!(own.contains("no checkout of"), "{own}");
+    }
+
+    /// In a build script a walk reads the script's own package only: a crate whose types stay in it is walked, one
+    /// that uses a dependency's type is refused with the macro to use instead, also when the dependency is a path
+    /// one: which lock pins its own dependencies, the script can't know.
+    #[test]
+    fn a_build_script_walks_its_own_package_only() {
+        let dir = scratch_dir("build_script_own_package");
+        let manifest = |name: &str, deps: &str| {
+            format!(
+                "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n\
+                 [dependencies]\n{deps}"
+            )
+        };
+        let own = dir.join("own");
+        write(&own.join("Cargo.toml"), &manifest("own", ""));
+        write(
+            &own.join("src/lib.rs"),
+            "#[derive_shrink_wrap]\npub struct A {\n    pub x: u8,\n}\n",
+        );
+        let user = dir.join("user");
+        write(
+            &user.join("Cargo.toml"),
+            &manifest("user", "own = { path = \"../own\" }\n"),
+        );
+        write(
+            &user.join("src/lib.rs"),
+            "#[derive_shrink_wrap]\npub struct B {\n    pub a: own::A,\n}\n",
+        );
+        let walk = |package: &Path, name: &str| {
+            let mut scratch = Scratch::default();
+            scratch.sources.build_script = Some(BuildScript {
+                package: name.to_owned(),
+                package_dir: package.to_path_buf(),
+            });
+            load_crate_in(package, &mut scratch).map(|(bundle, _)| bundle)
+        };
+        let alone = walk(&own, "own");
+        let leaving = walk(&user, "user");
+        fs::remove_dir_all(&dir).unwrap();
+
+        assert_eq!(alone.unwrap().ext_crates[0].crate_id, "own");
+        let err = leaving.unwrap_err();
+        let refused = err.downcast_ref::<LeavesBuildScript>().expect("refused");
+        assert_eq!(refused.package, "user");
+        assert_eq!(refused.instead, WALK_INSTEAD);
+        let err = format!("{err:#}");
+        assert!(
+            err.contains("`own`") && err.contains("source_bundle!"),
+            "{err}"
+        );
     }
 }

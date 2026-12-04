@@ -106,10 +106,6 @@ read the trait's source where Cargo put it:
 - A git or crates.io dependency is read in Cargo's own copy under `CARGO_HOME` (`git/checkouts/`, `registry/src/`).
   The macros take the exact version that the built crate's `Cargo.lock` pins.
 
-A build script that reads a crate's source (`wire_weaver_core::load_crate`) follows the same `Cargo.lock` as the
-macros. When its crate is a dependency of another workspace, that is the workspace's lock, not the one in the crate's
-checkout.
-
 Cargo fetches the dependencies before it compiles anything, so a build needs no extra step. A tool that reads an API
 crate that was never built (`ww api ...`) asks for `cargo fetch` first.
 
@@ -123,6 +119,27 @@ Host code written for `ww_gpio::Bank` then works with any device that has a bank
 the path and the [[transport]] don't matter: see [Trait attachments](../nomicon/attachments.md). A host can also call a trait
 by its crate's name and version instead of its path, on a device whose API it doesn't know. It can, for example,
 reboot any device into its updater: see [global trait addressing](../nomicon/addressing_global_full.md).
+
+### Reading source from a build script
+
+A build script cannot read a dependency's source. Cargo does not tell a build script which `Cargo.lock` the build
+uses, and it may run the script before it compiles the package's dependencies. When the package is a git dependency
+of another workspace, the lock in its checkout pins other commits than the build does. A walk that guessed would
+read the wrong source, or fail on a checkout that Cargo never fetched.
+
+So in a build script, the crate walker reads only the script's own package. A walk that would leave it fails with a
+typed error, `ww_snapshots::rustc::LeavesBuildScript`, that names the macro to use instead. That holds for a
+dependency's source (`wire_weaver_core::load_dep`, `dependency_dir`, a type from another crate) and for reading a lock
+(`ww_snapshots::cargo::CargoSources`). The macros run inside rustc, which knows the crates Cargo compiled:
+
+- `ww_codegen!` generates an API's code from a dependency.
+- `ww_api::source_bundle!()` embeds a crate's bundle with the definitions of other crates in-line (see
+  [Snapshots](../evolution/snapshots.md#embedding-a-bundle-made-from-the-source)).
+- `ww_api::snapshot_set!()` embeds the snapshots of the crates in the lock (see
+  [Snapshots](../evolution/snapshots.md#embedding-snapshots-in-an-application)).
+
+A build script that walks a crate whose types are all its own still works, for example to pass the bundle to
+`wire_weaver_core::gen_server`.
 
 ## Resource attributes for evolution
 

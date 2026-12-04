@@ -1,19 +1,11 @@
-//! Writing a [Set](crate::Set) at build time, for a binary or extension module that embeds the snapshots of the crates its
-//! workspace uses (`ww`, the Python wheel): a device's skipped definitions then resolve with nothing on disk and no
-//! network. A build script calls [workspace_set]; the crate includes the written file into a `static` and registers
-//! it at start:
-//!
-//! ```text
-//! // build.rs
-//! ww_snapshots::build::workspace_set("stdlib_set.rs").unwrap_or_else(|e| panic!("{e:#}"));
-//! // lib.rs
-//! static STDLIB: ww_snapshots::Set = include!(concat!(env!("OUT_DIR"), "/stdlib_set.rs"));
-//! ww_snapshots::embed(&STDLIB);
-//! ```
+//! The files of a [Set](crate::Set) a binary or extension module embeds when it compiles, with the snapshots of the
+//! crates its build uses (`ww`, the Python wheel): a device's skipped definitions then resolve with nothing on disk
+//! and no network. `ww_api::snapshot_set!()` reads them in rustc, which knows the `Cargo.lock` of the build; a build
+//! script does not, and reading a lock there fails ([crate::rustc::LeavesBuildScript]).
 //!
 //! The RON of every snapshot is read and checked here ([crate::file]), the binary gets the shrink_wrap bytes only; a
 //! superseded definition is checked ([crate::cache]) and embedded as it is. A file that fails its check fails the
-//! build and is named. `cargo:rerun-if-changed` is printed for the lock and every `api_snapshots/` used.
+//! compile and is named.
 
 use crate::cache;
 use crate::cargo::CargoSources;
@@ -22,42 +14,9 @@ use crate::file;
 use crate::limits::SIBLING_DIRS_MAX;
 use anyhow::{Context, Result, bail};
 use std::collections::HashSet;
-use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use ww_version::FullVersionOwned;
-
-/// What [write_set] wrote.
-#[derive(Debug, Default)]
-pub struct Written {
-    /// The crate versions embedded, in order.
-    pub snapshots: Vec<FullVersionOwned>,
-    /// Superseded definitions embedded.
-    pub superseded: usize,
-    /// The `.rs` file holding the `Set::new(..)` expression.
-    pub path: PathBuf,
-}
-
-/// Every crate the `Cargo.lock` above `CARGO_MANIFEST_DIR` lists, that Cargo has on this machine and whose directory
-/// has an `api_snapshots/`, written as a [Set](crate::Set) to `OUT_DIR/<file_name>`. Called from a build script.
-pub fn workspace_set(file_name: &str) -> Result<Written> {
-    let manifest_dir = PathBuf::from(
-        std::env::var_os("CARGO_MANIFEST_DIR").context("CARGO_MANIFEST_DIR is not set")?,
-    );
-    let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").context("OUT_DIR is not set")?);
-    let mut sources = CargoSources::default();
-    sources.entry_dir = Some(manifest_dir);
-    println!("cargo:rerun-if-changed={}", sources.lock_path()?.display());
-    let mut packages = sources.locked_package_dirs()?;
-    packages.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
-    let mut crate_dirs: Vec<PathBuf> = packages
-        .into_iter()
-        .map(|(_, _, dir)| dir)
-        .filter(|dir| Dir::of_crate(dir).exists())
-        .collect();
-    crate_dirs.dedup();
-    write_set(&out_dir, file_name, &crate_dirs)
-}
 
 /// What a [Set](crate::Set) embeds from the `api_snapshots/` of some crates, read and checked: [set_files].
 #[derive(Debug, Default)]
@@ -66,8 +25,6 @@ pub struct SetFiles {
     pub snapshots: Vec<SetFile>,
     /// Every superseded definition, in order; its name is the one computed from what was checked.
     pub superseded: Vec<SetFile>,
-    /// The `api_snapshots/` and `superseded/` directories looked into.
-    pub dirs: Vec<PathBuf>,
 }
 
 /// One file of a [SetFiles].
@@ -129,7 +86,6 @@ pub fn set_files(crate_dirs: &[PathBuf]) -> Result<SetFiles> {
     let mut seen_superseded = HashSet::new();
     for crate_dir in crate_dirs {
         let dir = Dir::of_crate(crate_dir);
-        files.dirs.push(dir.path().to_path_buf());
         for (version, path) in dir.files()? {
             if versions.contains(&version) {
                 continue;
@@ -150,10 +106,6 @@ pub fn set_files(crate_dirs: &[PathBuf]) -> Result<SetFiles> {
             });
             versions.push(version);
         }
-        let superseded_dir = dir.superseded_dir();
-        if superseded_dir.is_dir() {
-            files.dirs.push(superseded_dir);
-        }
         for path in dir.superseded_files()? {
             let bytes = fs::read(&path).with_context(|| path.display().to_string())?;
             let given = path
@@ -170,82 +122,26 @@ pub fn set_files(crate_dirs: &[PathBuf]) -> Result<SetFiles> {
     Ok(files)
 }
 
-/// The snapshots and superseded definitions in the `api_snapshots/` of every crate at `crate_dirs` ([set_files]),
-/// as a [Set](crate::Set) in `out_dir/file_name` with its `.bin` and `.ww` files next to it.
-pub fn write_set(out_dir: &Path, file_name: &str, crate_dirs: &[PathBuf]) -> Result<Written> {
-    fs::create_dir_all(out_dir).with_context(|| out_dir.display().to_string())?;
-    let files = set_files(crate_dirs)?;
-    for dir in &files.dirs {
-        println!("cargo:rerun-if-changed={}", dir.display());
-    }
-    let mut written = Written {
-        path: out_dir.join(file_name),
-        superseded: files.superseded.len(),
-        ..Written::default()
-    };
-    let mut snapshots = String::new();
-    for snapshot in &files.snapshots {
-        let bin = out_dir.join(format!("{}.bin", snapshot.name));
-        fs::write(&bin, &snapshot.bytes).with_context(|| bin.display().to_string())?;
-        writeln!(
-            snapshots,
-            "        ({:?}, include_bytes!({:?})),",
-            snapshot.name,
-            bin.display()
-        )?;
-        written
-            .snapshots
-            .extend(file::parse_file_name(&snapshot.name));
-    }
-    let mut superseded = String::new();
-    for definition in &files.superseded {
-        let copy = out_dir.join(&definition.name);
-        fs::write(&copy, &definition.bytes).with_context(|| copy.display().to_string())?;
-        writeln!(
-            superseded,
-            "        ({:?}, include_bytes!({:?})),",
-            definition.name,
-            copy.display()
-        )?;
-    }
-    let text = format!(
-        "ww_snapshots::Set::new(\n    &[\n{snapshots}    ],\n    &[\n{superseded}    ],\n)\n"
-    );
-    fs::write(&written.path, text).with_context(|| written.path.display().to_string())?;
-    Ok(written)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// ww_global's own snapshots, as `ww` embeds them: every version, its superseded definitions, the files next to
-    /// the written expression.
+    /// ww_global's own snapshots, as `ww` embeds them: every version once, its superseded definitions.
     #[test]
-    fn a_crates_snapshots_become_a_set() {
+    fn a_crates_snapshots_become_set_files() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let out = std::env::temp_dir().join(format!("ww_snapshots_build_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&out);
-        let written = write_set(
-            &out,
-            "set.rs",
-            &[root.join("ww_global"), root.join("ww_global")],
-        )
-        .unwrap();
+        let files = set_files(&[root.join("ww_global"), root.join("ww_global")]).unwrap();
         let dir = Dir::of_crate(&root.join("ww_global"));
-        assert_eq!(written.snapshots.len(), dir.versions().unwrap().len());
-        assert_eq!(written.superseded, dir.superseded_files().unwrap().len());
-        let text = fs::read_to_string(&written.path).unwrap();
-        assert!(text.starts_with("ww_snapshots::Set::new(\n"), "{text}");
-        for version in &written.snapshots {
-            let name = file::file_name(version);
-            assert!(
-                text.contains(&format!("({name:?}, include_bytes!(")),
-                "{text}"
-            );
-            assert!(out.join(format!("{name}.bin")).is_file());
+        assert_eq!(files.snapshots.len(), dir.versions().unwrap().len());
+        assert_eq!(
+            files.superseded.len(),
+            dir.superseded_files().unwrap().len()
+        );
+        for snapshot in &files.snapshots {
+            let read = file::read(&snapshot.path).unwrap();
+            assert_eq!(snapshot.name, file::file_name(read.version()));
+            assert_eq!(snapshot.bytes, read.bytes);
         }
-        fs::remove_dir_all(&out).unwrap();
     }
 
     #[test]

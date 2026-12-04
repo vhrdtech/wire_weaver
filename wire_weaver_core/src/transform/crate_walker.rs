@@ -19,6 +19,7 @@ use std::sync::{Arc, Weak};
 use syn::{File, Item};
 use ww_self::{ApiBundleOwned, ApiLevelLocationOwned, ApiLevelOwned, TypeLocationOwned, TypeOwned};
 use ww_snapshots::cargo::{CargoSources, DepSpec, Dependent};
+use ww_snapshots::rustc::WALK_INSTEAD;
 use ww_version::{FullVersionOwned, VersionOwned, WireVersion};
 
 /// Crates whose prelude re-exports other crates, usable through it without depending on them directly: `ww_api`
@@ -52,8 +53,10 @@ pub(crate) const PRELUDE_REEXPORTS: &[&str] = &["shrink_wrap", "ww_api", "ww_err
 /// * Only ww_trait's defined in `src/lib.rs` are supported, types can also be in modules (`mod ty;` and `use ty::Ty`).
 /// * Path, git and registry dependencies are supported. Git and registry ones are found where Cargo fetched them
 ///   (under `CARGO_HOME`), at the exact version the `Cargo.lock` the build uses pins: the nearest one above
-///   `crate_path`, or in a proc macro or build script of a crate built as a dependency, that of the workspace being
-///   built, or outside a build, that of the current directory's workspace when it pins `crate_path` as a dependency.
+///   `crate_path`, or in a proc macro of a crate built as a dependency, that of the workspace being built, or outside
+///   a build, that of the current directory's workspace when it pins `crate_path` as a dependency. A build script
+///   can't know that lock, so there a walk reads only the script's own package and fails when it would leave it
+///   ([LeavesBuildScript](ww_snapshots::rustc::LeavesBuildScript)), naming the macro to use instead.
 pub fn load(
     crate_path: &Path,
     trait_name: Option<String>,
@@ -130,8 +133,10 @@ pub(crate) fn load_with_hints_walked(
     Ok((bundle, scratch.unit_hints, scratch.unreasoned, paths))
 }
 
-/// Load API definition and all referenced data types for a given dependency of 'current crate'.
-/// Intended use is from a build.rs script, where CARGO_MANIFEST_DIR is available and assumed to be 'current crate'.
+/// Load API definition and all referenced data types for a given dependency of 'current crate', the one
+/// `CARGO_MANIFEST_DIR` names: in a proc macro (`ww_codegen!`), the crate being compiled. In a build script it fails
+/// ([LeavesBuildScript](ww_snapshots::rustc::LeavesBuildScript)): a build script can't know which `Cargo.lock` pins the
+/// dependency.
 pub fn load_dep(
     dep_name: impl AsRef<str>,
     trait_name: Option<impl AsRef<str>>,
@@ -146,7 +151,7 @@ pub fn load_dep_with_paths(
     trait_name: Option<impl AsRef<str>>,
 ) -> Result<(ApiBundleOwned, CratePaths)> {
     let current_crate_path = std::env::var("CARGO_MANIFEST_DIR").map_err(|_|
-        anyhow!("CARGO_MANIFEST_DIR not set, cannot determine current crate path. Consider calling this method from a build.rs script.")
+        anyhow!("CARGO_MANIFEST_DIR not set, cannot determine current crate path: call this method in a proc macro")
     )?;
     let current_crate_path = PathBuf::from(current_crate_path);
     let dep_name = dep_name.as_ref();
@@ -186,7 +191,8 @@ fn load_dep_walked(
 
 /// Directory of the dependency `dep_name` of the crate at `crate_path`, as Cargo builds it: a path dependency, or
 /// the git or registry source the `Cargo.lock` of its build pins (`[patch]`es of that workspace included). For a crate
-/// kept in another repository (exact_units), whose snapshot is saved from the source a crate here uses.
+/// kept in another repository (exact_units), whose snapshot is saved from the source a crate here uses. Fails in a
+/// build script ([LeavesBuildScript](ww_snapshots::rustc::LeavesBuildScript)).
 pub fn dependency_dir(crate_path: &Path, dep_name: &str) -> Result<PathBuf> {
     let mut scratch = Scratch::default();
     let manifest = ManifestContext::load(crate_path)?;
@@ -1957,6 +1963,12 @@ impl ManifestContext {
         features: &Features,
         scratch: &mut Scratch,
     ) -> Result<(Rc<ManifestContext>, Features)> {
+        // a build script can't know which Cargo.lock pins a dependency: it reads its own package only
+        if let Some(script) = scratch.sources.in_build_script() {
+            let reading = format!("the source of `{crate_name}`, a dependency");
+            return Err(anyhow::Error::new(script.refuse(reading, WALK_INSTEAD)))
+                .context(self.err_context());
+        }
         // e.g. `use ww_api::prelude::*;` brings in `ww_version` without a direct dependency on it, and a server's
         // `use wire_weaver::prelude::*;` the same through `ww_api`
         if !self.manifest.dependencies.contains_key(crate_name)

@@ -1,6 +1,6 @@
 //! Where Cargo keeps the source of a git or registry dependency: the exact package is pinned by the `Cargo.lock` the
-//! crate the walk started from is built with (in a proc macro or a build script, that of the workspace being built,
-//! [crate::rustc]), its source lies under `CARGO_HOME` once Cargo fetched it
+//! crate the walk started from is built with (in a proc macro, that of the workspace being built, [crate::rustc]), its
+//! source lies under `CARGO_HOME` once Cargo fetched it
 //! (`git/checkouts/<repo>-<hash>/<short rev>/`, `registry/src/<index>/<name>-<version>/`). The same places answer
 //! where a crate of a given name and version is on this machine ([CargoSources::locate_version], [scan_fetched]),
 //! which is where its `api_snapshots/` are.
@@ -9,7 +9,7 @@ use crate::cargo_config;
 use crate::limits::{
     CARGO_DIRS_SCANNED_MAX, CARGO_LOCK_BYTES_MAX, CARGO_TREE_DIRS_MAX, CHECKOUT_LOCKS_MAX,
 };
-use crate::rustc::RustcBuild;
+use crate::rustc::{BuildScript, LOCK_INSTEAD, RustcBuild};
 use anyhow::{Context, Result, anyhow};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -46,15 +46,13 @@ pub type ReadNote = Box<dyn Fn(&Path)>;
 pub struct CargoSources {
     /// Crate the walk started from: the `Cargo.lock` it is built with pins every git and registry dependency, also
     /// those of dependencies (a git checkout's own `Cargo.lock` isn't the one in use). That is the nearest one above
-    /// it, except in a proc macro or a build script of a crate built as a dependency of another workspace
-    /// ([Self::rustc]).
+    /// it, except in a proc macro of a crate built as a dependency of another workspace ([Self::rustc]).
     pub entry_dir: Option<PathBuf>,
     /// `CARGO_HOME` to use instead of the environment's (tests).
     pub cargo_home: Option<PathBuf>,
     /// Called with every path read or looked into, `None` when nobody cares.
     pub reads: Option<ReadNote>,
-    /// The rustc build or build script the walk runs in, `None` for the one of this process, if any
-    /// ([RustcBuild::from_process]).
+    /// The rustc build the walk runs in, `None` for the one of this process, if any ([RustcBuild::from_process]).
     pub rustc: Option<RustcBuild>,
     /// The workspace at hand outside a rustc build: the one a tool or test runs in. A walk that starts in a crate
     /// outside it which its `Cargo.lock` places (a git checkout or registry crate it pins, a `[patch]` path) uses
@@ -64,6 +62,10 @@ pub struct CargoSources {
     /// (a dependency whose definitions go into the compiled crate's bundle) takes the lock the walk of the compiled
     /// crate found ([Self::lock_path]), which Cargo's build was checked against.
     pub lock_file: Option<PathBuf>,
+    /// The build script the walk runs in, `None` for this process when it is one ([BuildScript::from_process]) and
+    /// no [Self::rustc] build is given (tests set both). A walk there reads only the script's own package: reading
+    /// a `Cargo.lock` fails ([crate::rustc::LeavesBuildScript]).
+    pub build_script: Option<BuildScript>,
     lock: Option<Rc<CargoLock>>,
     /// [Self::lock] is the one of the build or the workspace at hand, not the nearest one above the entry crate.
     lock_is_build: bool,
@@ -276,6 +278,15 @@ fn same_git_url(a: &str, b: &str) -> bool {
 }
 
 impl CargoSources {
+    /// The build script this walk runs in ([Self::build_script]), `None` outside one.
+    pub fn in_build_script(&self) -> Option<BuildScript> {
+        match (&self.build_script, &self.rustc) {
+            (Some(script), _) => Some(script.clone()),
+            (None, None) => BuildScript::from_process(),
+            (None, Some(_)) => None,
+        }
+    }
+
     /// Tells [Self::reads] that `path` was read, listed or looked for.
     fn note(&self, path: &Path) {
         if let Some(reads) = &self.reads {
@@ -444,6 +455,13 @@ impl CargoSources {
         if let Some(lock) = &self.lock {
             return Ok(lock.clone());
         }
+        if let Some(script) = self.in_build_script() {
+            let reading = match &self.entry_dir {
+                Some(dir) => format!("the Cargo.lock of {}", dir.display()),
+                None => "a Cargo.lock".to_owned(),
+            };
+            return Err(script.refuse(reading, LOCK_INSTEAD).into());
+        }
         if let Some(path) = &self.lock_file {
             let lock = Rc::new(self.read_lock(path)?);
             self.lock_is_build = true;
@@ -462,9 +480,7 @@ impl CargoSources {
             Some(build) => Some(build.clone()),
             None => RustcBuild::from_process(),
         }
-        // a build script also walks the crates its package uses (their definitions for a bundle); the build's lock
-        // pins them as well, and [Self::build_lock] takes only a lock that lists the crate walked
-        .filter(|build| build.script_out_dir.is_some() || build.compiles(&entry));
+        .filter(|build| build.compiles(&entry));
         let lock = match build {
             Some(build) => self.build_lock(&entry, nearest, &build)?,
             None => match self.workspace_lock(&entry)? {
@@ -549,13 +565,12 @@ impl CargoSources {
 
     /// The `Cargo.lock` the build `build` of the crate at `entry` (canonical) runs with. The one next to a crate
     /// isn't it when the crate is a dependency of another workspace (a git checkout, or a path dependency of a
-    /// workspace around it: trybuild's, a `[patch]`), and Cargo doesn't tell rustc or a build script which one it
-    /// is. So locks around the build are tried, in this order: above where Cargo was asked to build, `PWD`, the
-    /// build's directories (a build script's `OUT_DIR`), above the working directory (the workspace root for a
-    /// member, the package itself for a fetched one), and the nearest one above `entry`. The first that lists
-    /// `entry` and pins every git source Cargo compiled for this build ([Self::check_lock]) is taken; a build
-    /// script's build may not have compiled them yet, so there the first that lists `entry` is. None for a crate
-    /// from a git checkout: the locks of Cargo's git checkouts (`cargo install --git`).
+    /// workspace around it: trybuild's, a `[patch]`), and Cargo doesn't tell rustc which one it is. So locks around
+    /// the build are tried, in this order: above where Cargo was asked to build, `PWD`, the build's directories,
+    /// above rustc's working directory (the workspace root for a member, the package itself for a fetched one), and
+    /// the nearest one above `entry`. The
+    /// first that lists `entry` and pins every git source Cargo compiled for this build ([Self::check_lock]) is
+    /// taken. None for a crate from a git checkout: the locks of Cargo's git checkouts (`cargo install --git`).
     /// None at all: the nearest lock, unless one was ruled out by a git commit Cargo didn't compile, which is an
     /// error naming each lock looked at.
     fn build_lock(
@@ -567,7 +582,6 @@ impl CargoSources {
         let fetched = self.is_fetched(entry)?;
         let entry_name =
             package_name(entry).with_context(|| format!("the package in {}", entry.display()))?;
-        // none for a build script: what the build directory holds of its dependencies may be of earlier builds only
         let externs = build.extern_dirs();
         let compiled = build.compiled();
         let candidates: Vec<PathBuf> = build
@@ -575,7 +589,6 @@ impl CargoSources {
             .iter()
             .chain(&build.pwd)
             .chain(&build.dep_dirs)
-            .chain(&build.script_out_dir)
             .chain(&build.cwd)
             .filter_map(|dir| self.nearest_lock(dir))
             .chain(nearest.clone())

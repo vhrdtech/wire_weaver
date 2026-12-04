@@ -18,8 +18,9 @@ mod ww_trait;
 
 /// Generate types definitions, serdes and API client or server side code in place (proc-macro).
 ///
-/// Optionally, consider using wire_weaver_core::gen_client and gen_server methods inside build.rs instead,
-/// which might be more ergonomical and straight-forward.
+/// `wire_weaver_core::gen_client` and `gen_server` generate the same code from a bundle. In a build script, the
+/// walker reads only the script's own package (`docs/api/traits.md`), so an API taken from another crate goes
+/// through this macro, which runs in rustc and reads it at the version the build pins.
 ///
 /// Arguments:
 /// * client = absent or "" - do not generate client code at all;

@@ -4,12 +4,12 @@
 
 ### ⚠️ Breaking
 
+- In a build script `CargoSources` reads no `Cargo.lock` and fails with `rustc::LeavesBuildScript`, naming `snapshot_set!` (`rustc::BuildScript`, field `build_script`); `build::workspace_set`, `build::write_set` and `build::Written` are gone, a binary embeds its set with `ww_api::snapshot_set!()`. `RustcBuild::from_script_env` and `script_out_dir` are gone (API-14).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - `file::parse` refuses a snapshot of another model format than `ww_self::VERSION` before reading it, naming the re-save step (EVO-82); new `file::check_format`. Test `model_format_frozen` fails when the model changes without a new format.
 
 ### 🐛 Fixes
 
-- In a build script of a crate built as a dependency, `CargoSources` uses the building workspace's `Cargo.lock`, not the crate's own; new `RustcBuild::script_out_dir` and `RustcBuild::from_script_env` (API-14).
 - Outside a build, `CargoSources` resolves a crate walked in a dependency's checkout by the lock of the workspace at hand (new field `workspace`, the current directory's by default), not the checkout's own; the evolution checker failed on a fresh `CARGO_HOME` (API-14).
 - `Resolver::read_error` names a version whose file existed but could not be read (an old or damaged model format), so a caller can tell that apart from truly having no snapshot; `Resolver::snapshot` answering `None` either way once let codegen inline a dependency whose snapshot was merely unreadable (EVO-82).
 - `CargoSources` finds a git dependency in the checkout of the URL its lock names; a repository fetched by https and ssh broke the walk (API-14).

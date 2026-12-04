@@ -11,9 +11,9 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Breaking: a crate walk or a `Cargo.lock` read in a build script stays in the script's own package and names the macro to use instead; `ww_snapshots::build::workspace_set` is gone (API-14); see `wire_weaver_core`, `ww_snapshots`.
 - `snapshot_set!()` embeds the snapshots of the build's lock in rustc (EVO-90); see `wire_weaver_derive`, `ww_snapshots`.
 - `source_bundle!()` embeds a crate's bundle made from its source in rustc, other crates' definitions in-line (EVO-89); see `wire_weaver_derive`, `wire_weaver_core`.
-- The crate walker in a build script of a crate built as a dependency follows the building workspace's Cargo.lock; see `ww_snapshots`.
 - A named pipe's client on Windows is known by its account (`Sid`, `Peer::Windows`), and the pipe is locked to its owner's account (SRV-71); see `wire_weaver`, `ww_local_socket`, `wire_weaver_server`.
 - The checker compares a dependency without a wire line by its definitions, not its crate version (EVO-88); see `wire_weaver_evolution`.
 - The checker compares settings groups slot by slot with their snapshot; model format 0.8.0 (EVO-87); see `wire_weaver_evolution`, `ww_self`.

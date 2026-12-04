@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use ww_snapshots::cargo::{CargoSources, DepSpec, Dependent, git_checkout_dir_name};
-use ww_snapshots::rustc::RustcBuild;
+use ww_snapshots::rustc::{BuildScript, LOCK_INSTEAD, LeavesBuildScript, RustcBuild};
 
 const USED: &str = "aaaaaaa0000000000000000000000000000000000";
 const OWN: &str = "bbbbbbb0000000000000000000000000000000000";
@@ -124,7 +124,6 @@ impl Layout {
     fn build(&self, pwd: Option<&Path>, extern_dep: bool) -> RustcBuild {
         RustcBuild {
             manifest_dir: self.lib_host.clone(),
-            script_out_dir: None,
             // Cargo runs rustc in a fetched package's own directory
             cwd: Some(self.lib_host.clone()),
             pwd: pwd.map(Path::to_path_buf),
@@ -195,33 +194,35 @@ fn a_git_dependency_is_walked_at_the_commit_the_consumer_lock_pins() {
     );
 }
 
-/// A build script runs before Cargo compiles its package's dependencies: its build is known by `OUT_DIR` in the
-/// consumer's build directory, or by its working directory when the package is the consumer's own and walks its
-/// git dependency. Without either, it is left to the checkout's own lock, as outside a build.
+/// A build script can't know which lock the build uses: Cargo may run it before it compiles the package's
+/// dependencies, so nothing in the build directory confirms a lock. Finding a dependency there reads none and fails,
+/// naming the proc macro that reads it in rustc.
 #[test]
-fn a_build_script_walks_a_git_dependency_at_the_commit_the_consumer_lock_pins() {
+fn a_build_script_reads_no_lock() {
     let layout = layout("script", BASE, |top| top.join("consumer"));
-    let script = |manifest_dir: &Path, out_dir: PathBuf| RustcBuild {
-        manifest_dir: manifest_dir.to_path_buf(),
-        script_out_dir: Some(out_dir),
-        // Cargo runs a build script in its package's directory
-        cwd: Some(manifest_dir.to_path_buf()),
-        ..RustcBuild::default()
+    let mut sources = CargoSources::default();
+    sources.entry_dir = Some(layout.lib_host.clone());
+    sources.cargo_home = Some(layout.home.clone());
+    sources.build_script = Some(BuildScript {
+        package: "lib_host".to_owned(),
+        package_dir: layout.lib_host.clone(),
+    });
+    let version = semver::Version::new(0, 1, 0);
+    let dependent = Dependent {
+        name: "lib_host",
+        version: &version,
+        dir: &layout.lib_host,
     };
-    let in_target = layout
-        .consumer
-        .join("target/debug/build/lib_host-0123456789abcdef/out");
-    let outside = layout
-        .top
-        .join("build/debug/build/lib_host-0123456789abcdef/out");
-    let own_script = layout.locate(Some(script(&layout.lib_host, in_target)));
-    let consumer_script = layout.locate(Some(script(&layout.consumer, outside.clone())));
-    let alone = layout.locate(Some(script(&layout.lib_host, outside)));
+    let located = sources.locate(&dependent, "dep_api", &DepSpec::Git { url: BASE });
+    let lock = sources.lock_path();
+    let dirs = sources.locked_package_dirs();
     fs::remove_dir_all(&layout.top).unwrap();
-    assert_eq!(own_script.unwrap(), layout.dep_api);
-    assert_eq!(consumer_script.unwrap(), layout.dep_api);
-    let alone = alone.unwrap_err();
-    assert!(format!("{alone:#}").contains("no checkout"), "{alone:#}");
+    for err in [located.unwrap_err(), lock.unwrap_err(), dirs.unwrap_err()] {
+        let refused = err.downcast_ref::<LeavesBuildScript>().expect("refused");
+        assert_eq!(refused.package, "lib_host");
+        assert_eq!(refused.instead, LOCK_INSTEAD);
+        assert!(err.to_string().contains("snapshot_set!"), "{err}");
+    }
 }
 
 /// A repository Cargo fetched under two URLs has a checkout per URL: the one of the URL the lock names is what Cargo
@@ -305,7 +306,6 @@ fn a_path_dependency_of_an_outer_workspace_takes_a_lock_pinning_its_git_sources(
     let timebase = timebase.canonicalize().unwrap();
     let build = |cargo_dirs: Vec<PathBuf>| RustcBuild {
         manifest_dir: timebase.clone(),
-        script_out_dir: None,
         // a path package outside the workspace root: Cargo runs rustc in its own directory
         cwd: Some(timebase.clone()),
         pwd: None,
@@ -398,7 +398,6 @@ fn a_git_checkout_with_sibling_members_and_dep_info_of_an_older_commit() {
     let host = new.join("host");
     let build = |cargo_dirs: Vec<PathBuf>| RustcBuild {
         manifest_dir: host.clone(),
-        script_out_dir: None,
         cwd: Some(host.clone()),
         pwd: None,
         cargo_dirs,

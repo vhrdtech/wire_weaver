@@ -106,7 +106,8 @@ and no snapshot. In the example, the definition of `Millis` comes from the sourc
 The macro reads every crate at the commit or version that the build's `Cargo.lock` pins. When the crate is a git
 dependency of another workspace, that is the other workspace's lock, not the one in the crate's checkout. The macro
 runs inside rustc, which knows the crates that Cargo compiled (`--extern` and the dep-info files). The walker checks a
-lock against them before it uses it, as for the codegen macros. A build script has no such view of the build.
+lock against them before it uses it, as for the codegen macros. A build script has no such view of the build, so it
+cannot make this bundle (see [Reading source from a build script](../api/traits.md#reading-source-from-a-build-script)).
 
 A definition that cannot be put back is a compile error that names it. That happens when the crate's source has no
 definition with the signature the bundle names. `source_bundle!(root = "wire_v2::Thermo")` makes the bundle of one root

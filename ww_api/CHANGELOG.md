@@ -15,6 +15,7 @@
 
 ### 🚀 Features
 
+- `snapshot_set!` (not in the prelude): the snapshots of the build's lock as a `ww_snapshots::Set` (EVO-90).
 - The prelude has `source_bundle!`: a crate's bundle made from its source, every definition in-line, with its API hash (EVO-89).
 - The prelude has `own_snapshot!`: a crate's own saved snapshot as bundle bytes and API hash consts (EVO-86).
 - `mount!(hub)` and `mounts!(ext)` in API traits, with `mount::MountPresence` and `mount::MountName` (SRV-76).

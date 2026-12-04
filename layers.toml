@@ -193,6 +193,7 @@ shrink_wrap_c = { layer = "runtime", unsafe = true }
 skipped_dep_api = { layer = "runtime", no_std = true }
 source_bundle_api = { layer = "runtime", no_std = true }
 skipped_root_api = { layer = "runtime", no_std = true }
+snapshot_set = { layer = "runtime" }
 standalone = { layer = "runtime" }
 standalone_api = { layer = "runtime", no_std = true }
 standalone_units = { layer = "runtime", no_std = true }

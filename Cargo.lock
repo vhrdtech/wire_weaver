@@ -4390,6 +4390,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "snapshot_set"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_snapshots",
+]
+
+[[package]]
 name = "socket-pktinfo"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

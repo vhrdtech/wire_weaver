@@ -227,32 +227,33 @@ client's cache (`tests_common::api!`), as described in [introspection](../api/in
 
 ## Embedding snapshots in an application
 
-An application that must work offline embeds the [[snapshots]] at build time. A `build.rs` writes the set from
-the workspace's `Cargo.lock`:
+An application that must work offline embeds the [[snapshots]] when it compiles. The macro `ww_api::snapshot_set!()`
+reads them from the crates of the build's `Cargo.lock` and gives a `ww_snapshots::Set`. The application registers the
+set before it talks to a device:
 
 ```rust
-// build.rs
-fn main() {
-    ww_snapshots::build::workspace_set("stdlib_set.rs")
-        .unwrap_or_else(|e| panic!("embedding API snapshots: {e:#}"));
-}
+--8<-- "tests/snapshot_set/tests/it/main.rs:embed"
 ```
 
-The application includes it and registers it before it talks to a device:
-
 ```rust
-static STDLIB: ww_snapshots::Set = include!(concat!(env!("OUT_DIR"), "/stdlib_set.rs"));
-
 fn main() {
-    ww_snapshots::embed(&STDLIB);
+    ww_snapshots::embed(&SNAPSHOTS);
     // ...
 }
 ```
 
-The build script embeds every crate the lock names that has an `api_snapshots/` directory. It includes the
-[[superseded definitions]] and checks each file at build time. The embedded set is the first
-source of the process-wide resolver, `ww_snapshots::Resolver::global()`, which `wire_weaver_client` and everything on it
-use. Every crate of the process sees a set that one crate embedded.
+The macro embeds every crate the lock names that has an `api_snapshots/` directory. It includes the
+[[superseded definitions]] and checks each file when the crate compiles. The calling crate depends on `ww_snapshots`,
+which the expression names. `snapshot_set!(siblings_of = "ww_std_cli")` also embeds every crate with snapshots at the
+top of the repository that package comes from. `ww` uses it to embed the whole [[standard library]], also the crates
+no command depends on.
+
+The macro runs inside rustc, so it reads the lock that the build uses, checked against the crates Cargo compiled. That
+holds also when the application is a git dependency of another workspace. The crate compiles again when the lock or a
+file it read changes. A snapshot file added to a crate already in the set is seen at the next compile.
+
+The embedded set is the first source of the process-wide resolver, `ww_snapshots::Resolver::global()`, which
+`wire_weaver_client` and everything on it use. Every crate of the process sees a set that one crate embedded.
 
 ## The opaque value
 

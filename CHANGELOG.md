@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `snapshot_set!()` embeds the snapshots of the build's lock in rustc (EVO-90); see `wire_weaver_derive`, `ww_snapshots`.
 - `source_bundle!()` embeds a crate's bundle made from its source in rustc, other crates' definitions in-line (EVO-89); see `wire_weaver_derive`, `wire_weaver_core`.
 - The crate walker in a build script of a crate built as a dependency follows the building workspace's Cargo.lock; see `ww_snapshots`.
 - A named pipe's client on Windows is known by its account (`Sid`, `Peer::Windows`), and the pipe is locked to its owner's account (SRV-71); see `wire_weaver`, `ww_local_socket`, `wire_weaver_server`.

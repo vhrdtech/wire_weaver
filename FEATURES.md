@@ -1610,6 +1610,11 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   as a git dependency of another workspace. `root = ".."` picks one root of a crate with several. Docs
   [snapshots](docs/evolution/snapshots.md#embedding-a-bundle-made-from-the-source); tests `tests/source_bundle_api`,
   `wire_weaver_core` `inlined::tests`.
+- ✅ **EVO-90 Snapshot sets embedded in rustc** · `v0.5` — `ww_api::snapshot_set!()` gives an application the
+  `ww_snapshots::Set` of every crate its build's `Cargo.lock` lists that has `api_snapshots/`, read and checked when
+  it compiles, by the lock rustc's view of the build confirms. `siblings_of = ".."` adds the crates at the top of a
+  package's repository (the whole standard library). Docs
+  [snapshots](docs/evolution/snapshots.md#embedding-snapshots-in-an-application); tests `tests/snapshot_set`.
 - ✅ **EVO-88 Crates without a wire line compared by their definitions** · `v0.5` — A dependency's trait or type
   from a crate that declares no wire version, at crate versions that are not protocol compatible (ww_tape 0.17.4 and
   0.19.0), is compared by its two definitions: from the snapshots of both versions or the source's definitions, by the

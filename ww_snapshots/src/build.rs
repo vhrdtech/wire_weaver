@@ -19,6 +19,7 @@ use crate::cache;
 use crate::cargo::CargoSources;
 use crate::dir::Dir;
 use crate::file;
+use crate::limits::SIBLING_DIRS_MAX;
 use anyhow::{Context, Result, bail};
 use std::collections::HashSet;
 use std::fmt::Write as _;
@@ -58,23 +59,79 @@ pub fn workspace_set(file_name: &str) -> Result<Written> {
     write_set(&out_dir, file_name, &crate_dirs)
 }
 
-/// The snapshots and superseded definitions in the `api_snapshots/` of every crate at `crate_dirs`, as a
-/// [Set](crate::Set) in `out_dir/file_name` with its `.bin` and `.ww` files next to it. A version met twice is
-/// embedded from the first directory.
-pub fn write_set(out_dir: &Path, file_name: &str, crate_dirs: &[PathBuf]) -> Result<Written> {
-    fs::create_dir_all(out_dir).with_context(|| out_dir.display().to_string())?;
-    let mut written = Written {
-        path: out_dir.join(file_name),
-        ..Written::default()
-    };
-    let mut snapshots = String::new();
-    let mut superseded = String::new();
+/// What a [Set](crate::Set) embeds from the `api_snapshots/` of some crates, read and checked: [set_files].
+#[derive(Debug, Default)]
+pub struct SetFiles {
+    /// Every snapshot, in order.
+    pub snapshots: Vec<SetFile>,
+    /// Every superseded definition, in order; its name is the one computed from what was checked.
+    pub superseded: Vec<SetFile>,
+    /// The `api_snapshots/` and `superseded/` directories looked into.
+    pub dirs: Vec<PathBuf>,
+}
+
+/// One file of a [SetFiles].
+#[derive(Debug)]
+pub struct SetFile {
+    /// The name the [Set](crate::Set) knows it by.
+    pub name: String,
+    /// The bytes the set holds: a snapshot's shrink_wrap bytes, a superseded definition's file as it is.
+    pub bytes: Vec<u8>,
+    /// The file read.
+    pub path: PathBuf,
+}
+
+/// The directories of the crates the `Cargo.lock` of `sources` lists, that Cargo has on this machine and that have
+/// an `api_snapshots/`, sorted by name and version, with the lock's path. With `siblings_of`, also every directory
+/// next to that package's own (the other crates at the top of its repository) that has an `api_snapshots/`.
+pub fn locked_crate_dirs(
+    sources: &mut CargoSources,
+    siblings_of: Option<&str>,
+) -> Result<(PathBuf, Vec<PathBuf>)> {
+    let lock = sources.lock_path()?;
+    let mut packages = sources.locked_package_dirs()?;
+    packages.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+    let mut crate_dirs: Vec<PathBuf> = packages
+        .into_iter()
+        .map(|(_, _, dir)| dir)
+        .filter(|dir| Dir::of_crate(dir).exists())
+        .collect();
+    if let Some(anchor) = siblings_of {
+        let anchor = sources.locked_package_dir(anchor)?;
+        let top = anchor
+            .parent()
+            .with_context(|| format!("{}: no parent directory", anchor.display()))?;
+        crate_dirs.extend(crates_with_snapshots(top)?);
+    }
+    crate_dirs.dedup();
+    Ok((lock, crate_dirs))
+}
+
+/// The directories right below `top` that have an `api_snapshots/`, sorted by name.
+fn crates_with_snapshots(top: &Path) -> Result<Vec<PathBuf>> {
+    let mut dirs = vec![];
+    let entries = fs::read_dir(top).with_context(|| top.display().to_string())?;
+    for entry in entries.take(SIBLING_DIRS_MAX) {
+        let path = entry.with_context(|| top.display().to_string())?.path();
+        if Dir::of_crate(&path).exists() {
+            dirs.push(path);
+        }
+    }
+    dirs.sort();
+    Ok(dirs)
+}
+
+/// The snapshots and superseded definitions in the `api_snapshots/` of every crate at `crate_dirs`, read and
+/// checked. A version met twice is taken from the first directory, a superseded definition met twice once.
+pub fn set_files(crate_dirs: &[PathBuf]) -> Result<SetFiles> {
+    let mut files = SetFiles::default();
+    let mut versions: Vec<FullVersionOwned> = vec![];
     let mut seen_superseded = HashSet::new();
     for crate_dir in crate_dirs {
         let dir = Dir::of_crate(crate_dir);
-        println!("cargo:rerun-if-changed={}", dir.path().display());
+        files.dirs.push(dir.path().to_path_buf());
         for (version, path) in dir.files()? {
-            if written.snapshots.contains(&version) {
+            if versions.contains(&version) {
                 continue;
             }
             let snapshot = file::read(&path)?;
@@ -86,19 +143,16 @@ pub fn write_set(out_dir: &Path, file_name: &str, crate_dirs: &[PathBuf]) -> Res
                     file::triplet(&snapshot.version().version)
                 );
             }
-            let name = file::file_name(&version);
-            let bin = out_dir.join(format!("{name}.bin"));
-            fs::write(&bin, &snapshot.bytes).with_context(|| bin.display().to_string())?;
-            writeln!(
-                snapshots,
-                "        ({name:?}, include_bytes!({:?})),",
-                bin.display()
-            )?;
-            written.snapshots.push(version);
+            files.snapshots.push(SetFile {
+                name: file::file_name(&version),
+                bytes: snapshot.bytes,
+                path,
+            });
+            versions.push(version);
         }
         let superseded_dir = dir.superseded_dir();
         if superseded_dir.is_dir() {
-            println!("cargo:rerun-if-changed={}", superseded_dir.display());
+            files.dirs.push(superseded_dir);
         }
         for path in dir.superseded_files()? {
             let bytes = fs::read(&path).with_context(|| path.display().to_string())?;
@@ -108,18 +162,51 @@ pub fn write_set(out_dir: &Path, file_name: &str, crate_dirs: &[PathBuf]) -> Res
                 .context("file name")?;
             let name = cache::check_superseded(given, &bytes)
                 .with_context(|| path.display().to_string())?;
-            if !seen_superseded.insert(name.clone()) {
-                continue;
+            if seen_superseded.insert(name.clone()) {
+                files.superseded.push(SetFile { name, bytes, path });
             }
-            let copy = out_dir.join(&name);
-            fs::write(&copy, &bytes).with_context(|| copy.display().to_string())?;
-            writeln!(
-                superseded,
-                "        ({name:?}, include_bytes!({:?})),",
-                copy.display()
-            )?;
-            written.superseded += 1;
         }
+    }
+    Ok(files)
+}
+
+/// The snapshots and superseded definitions in the `api_snapshots/` of every crate at `crate_dirs` ([set_files]),
+/// as a [Set](crate::Set) in `out_dir/file_name` with its `.bin` and `.ww` files next to it.
+pub fn write_set(out_dir: &Path, file_name: &str, crate_dirs: &[PathBuf]) -> Result<Written> {
+    fs::create_dir_all(out_dir).with_context(|| out_dir.display().to_string())?;
+    let files = set_files(crate_dirs)?;
+    for dir in &files.dirs {
+        println!("cargo:rerun-if-changed={}", dir.display());
+    }
+    let mut written = Written {
+        path: out_dir.join(file_name),
+        superseded: files.superseded.len(),
+        ..Written::default()
+    };
+    let mut snapshots = String::new();
+    for snapshot in &files.snapshots {
+        let bin = out_dir.join(format!("{}.bin", snapshot.name));
+        fs::write(&bin, &snapshot.bytes).with_context(|| bin.display().to_string())?;
+        writeln!(
+            snapshots,
+            "        ({:?}, include_bytes!({:?})),",
+            snapshot.name,
+            bin.display()
+        )?;
+        written
+            .snapshots
+            .extend(file::parse_file_name(&snapshot.name));
+    }
+    let mut superseded = String::new();
+    for definition in &files.superseded {
+        let copy = out_dir.join(&definition.name);
+        fs::write(&copy, &definition.bytes).with_context(|| copy.display().to_string())?;
+        writeln!(
+            superseded,
+            "        ({:?}, include_bytes!({:?})),",
+            definition.name,
+            copy.display()
+        )?;
     }
     let text = format!(
         "ww_snapshots::Set::new(\n    &[\n{snapshots}    ],\n    &[\n{superseded}    ],\n)\n"

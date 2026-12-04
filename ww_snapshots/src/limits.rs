@@ -66,3 +66,6 @@ pub const FETCH_REDIRECTS_MAX: u32 = 3;
 
 /// A fetch that found nothing is remembered in the cache and not tried again before this.
 pub const FETCH_RETRY_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// Entries read at the top of a repository for the crates beside a package ([crate::build::locked_crate_dirs]).
+pub const SIBLING_DIRS_MAX: usize = 1_000;

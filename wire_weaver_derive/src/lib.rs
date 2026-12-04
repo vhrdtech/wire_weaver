@@ -2,12 +2,13 @@
 //! rustdoc plus its `*_FULL_GID`/`*_COMPACT_GID`/`*_WIRE_VERSION` consts; `ww_codegen!`/`ww_impl!` re-parse the
 //! marked trait's source and emit server or client code; `full_version!`/`compact_version!` read a crate's own
 //! version at compile time; `own_snapshot!` embeds a crate's own saved snapshot, `source_bundle!` its bundle made from
-//! the source with every definition in-line.
+//! the source with every definition in-line, `snapshot_set!` the snapshots of every crate in the build's lock.
 use proc_macro::TokenStream;
 use syn::parse_macro_input;
 
 mod crate_paths;
 mod own_snapshot;
+mod snapshot_set;
 mod source_bundle;
 mod util;
 mod version;
@@ -181,6 +182,28 @@ pub fn own_snapshot(item: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn source_bundle(item: TokenStream) -> TokenStream {
     source_bundle::source_bundle(item.into()).into()
+}
+
+/// The API snapshots of every crate the build's `Cargo.lock` lists that has an `api_snapshots/`, as a
+/// `ww_snapshots::Set` expression, read when the crate compiles: for an application that resolves the skipped
+/// definitions of a device with nothing on disk and no network (EVO-90).
+///
+/// ```ignore
+/// static SNAPSHOTS: ww_snapshots::Set = ww_api::snapshot_set!();
+/// ww_snapshots::embed(&SNAPSHOTS);
+/// ```
+///
+/// The calling crate depends on `ww_snapshots`. Every snapshot file is read and checked here, the set holds the
+/// shrink_wrap bytes; the superseded definitions next to them are embedded too. The lock is the one rustc's view of
+/// the build confirms (`--extern`, dep-info), also when the crate is a git dependency of another workspace.
+/// `snapshot_set!(siblings_of = "ww_std_cli")` adds every crate with snapshots at the top of the repository that
+/// package comes from, so the crates of a repository none of the lock's packages depends on are in too.
+///
+/// The crate compiles again when the lock or a file read changes. A snapshot file added to a crate already in the set
+/// is seen at the next compile of the crate.
+#[proc_macro]
+pub fn snapshot_set(item: TokenStream) -> TokenStream {
+    snapshot_set::snapshot_set(item.into()).into()
 }
 
 /// Create CompactVersion with the global id and major.minor.patch numbers of this crate during compile time:

@@ -1,0 +1,17 @@
+[package]
+name = "snapshot_set"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests snapshot_set! (EVO-90): the set embedded in rustc holds the snapshots of every crate the workspace's lock lists."
+
+[dev-dependencies]
+ww_api.workspace = true
+ww_snapshots.workspace = true
+
+[lints]
+workspace = true

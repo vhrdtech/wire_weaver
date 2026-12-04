@@ -4398,6 +4398,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Reusing traits from other crates">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reading-source-from-a-build-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reading source from a build script
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -14188,6 +14205,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Reusing traits from other crates">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reading-source-from-a-build-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reading source from a build script
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -14470,9 +14504,6 @@ read the trait's source where Cargo put it:</p>
 <li>A git or crates.io dependency is read in Cargo's own copy under <code>CARGO_HOME</code> (<code>git/checkouts/</code>, <code>registry/src/</code>).
   The macros take the exact version that the built crate's <code>Cargo.lock</code> pins.</li>
 </ul>
-<p>A build script that reads a crate's source (<code>wire_weaver_core::load_crate</code>) follows the same <code>Cargo.lock</code> as the
-macros. When its crate is a dependency of another workspace, that is the workspace's lock, not the one in the crate's
-checkout.</p>
 <p>Cargo fetches the dependencies before it compiles anything, so a build needs no extra step. A tool that reads an API
 crate that was never built (<code>ww api ...</code>) asks for <code>cargo fetch</code> first.</p>
 <p>An API crate that Cargo fetched itself has only its publisher's <code>Cargo.lock</code> at hand. One your project depends on is
@@ -14484,6 +14515,24 @@ tools.</p>
 the path and the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> don't matter: see <a href="../../nomicon/attachments/">Trait attachments</a>. A host can also call a trait
 by its crate's name and version instead of its path, on a device whose API it doesn't know. It can, for example,
 reboot any device into its updater: see <a href="../../nomicon/addressing_global_full/">global trait addressing</a>.</p>
+<h3 id="reading-source-from-a-build-script">Reading source from a build script<a class="headerlink" href="#reading-source-from-a-build-script" title="Permanent link">&para;</a></h3>
+<p>A build script cannot read a dependency's source. Cargo does not tell a build script which <code>Cargo.lock</code> the build
+uses, and it may run the script before it compiles the package's dependencies. When the package is a git dependency
+of another workspace, the lock in its checkout pins other commits than the build does. A walk that guessed would
+read the wrong source, or fail on a checkout that Cargo never fetched.</p>
+<p>So in a build script, the crate walker reads only the script's own package. A walk that would leave it fails with a
+typed error, <code>ww_snapshots::rustc::LeavesBuildScript</code>, that names the macro to use instead. That holds for a
+dependency's source (<code>wire_weaver_core::load_dep</code>, <code>dependency_dir</code>, a type from another crate) and for reading a lock
+(<code>ww_snapshots::cargo::CargoSources</code>). The macros run inside rustc, which knows the crates Cargo compiled:</p>
+<ul>
+<li><code>ww_codegen!</code> generates an API's code from a dependency.</li>
+<li><code>ww_api::source_bundle!()</code> embeds a crate's bundle with the definitions of other crates in-line (see
+  <a href="../../evolution/snapshots/#embedding-a-bundle-made-from-the-source">Snapshots</a>).</li>
+<li><code>ww_api::snapshot_set!()</code> embeds the snapshots of the crates in the lock (see
+  <a href="../../evolution/snapshots/#embedding-snapshots-in-an-application">Snapshots</a>).</li>
+</ul>
+<p>A build script that walks a crate whose types are all its own still works, for example to pass the bundle to
+<code>wire_weaver_core::gen_server</code>.</p>
 <h2 id="resource-attributes-for-evolution">Resource attributes for evolution<a class="headerlink" href="#resource-attributes-for-evolution" title="Permanent link">&para;</a></h2>
 <p>Two attributes on a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> tell the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> and <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> where it comes from:</p>
 <ul>
@@ -14629,7 +14678,7 @@ be <code>pub</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796403138">wire_weaver 0.6.0 · f621fef · built 2026-12-04 16:52 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796413573">wire_weaver 0.6.0 · 2df40ac · built 2026-12-04 19:46 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -7893,6 +7893,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#embedding-a-bundle-made-from-the-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Embedding a bundle made from the source
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#finding-the-definitions-of-a-dependency" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14263,6 +14274,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#embedding-a-bundle-made-from-the-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Embedding a bundle made from the source
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#finding-the-definitions-of-a-dependency" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14575,6 +14597,25 @@ crate is a path, git or crates.io dependency. Cargo packages <code>api_snapshots
 source; the crate's evolution test does. On the design line, that test fails when the source changed since the last
 save. A crate with several API roots names one, <code>own_snapshot!(root = "wire_v2::Thermo")</code>, and gets the newest
 snapshot of that root saved by its version or an earlier one.</p>
+<h2 id="embedding-a-bundle-made-from-the-source">Embedding a bundle made from the source<a class="headerlink" href="#embedding-a-bundle-made-from-the-source" title="Permanent link">&para;</a></h2>
+<p>A saved <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> can lag behind the source. Between two releases, a writer that embeds its saved snapshot names
+types that its build no longer writes. The macro <code>source_bundle!()</code>, also in <code>ww_api</code>'s prelude, makes the bundle from
+the source instead, when the crate compiles:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// SOURCE_BUNDLE and SOURCE_API_HASH, made from this crate&#39;s source and exact_units&#39; (through ww_si)</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="fm">source_bundle!</span><span class="p">();</span>
+</span></code></pre></div>
+<p>The call defines <code>SOURCE_BUNDLE</code>, the <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> bytes of the bundle, and <code>SOURCE_API_HASH</code>, their API hash. The
+macro walks the crate's source as <code>ww api save</code> does. It then walks the source of every crate whose definitions the
+bundle names, and puts those definitions back in-line. A reader decodes the bytes with nothing else at hand: no crate
+and no snapshot. In the example, the definition of <code>Millis</code> comes from the source of <code>exact_units</code>.</p>
+<p>The macro reads every crate at the commit or version that the build's <code>Cargo.lock</code> pins. When the crate is a git
+dependency of another workspace, that is the other workspace's lock, not the one in the crate's checkout. The macro
+runs inside rustc, which knows the crates that Cargo compiled (<code>--extern</code> and the dep-info files). The walker checks a
+lock against them before it uses it, as for the codegen macros. A build script has no such view of the build, so it
+cannot make this bundle (see <a href="../../api/traits/#reading-source-from-a-build-script">Reading source from a build script</a>).</p>
+<p>A definition that cannot be put back is a compile error that names it. That happens when the crate's source has no
+definition with the signature the bundle names. <code>source_bundle!(root = "wire_v2::Thermo")</code> makes the bundle of one root
+of a crate with several.</p>
 <h2 id="finding-the-definitions-of-a-dependency">Finding the definitions of a dependency<a class="headerlink" href="#finding-the-definitions-of-a-dependency" title="Permanent link">&para;</a></h2>
 <p>A device does not send the definitions of the traits and types it takes from other crates. Its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data
 names each one by the crate, the crate's version, the item's name and a signature. It leaves the definition out
@@ -14612,8 +14653,8 @@ source that has it wins.</p>
    crate version and signature only, and a value of it is opaque (below).</li>
 </ol>
 <p><code>ww api fetch CRATE VERSION</code> walks the chain by hand and says where it found the snapshot:</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="gp">$ </span><span class="nf">ww</span><span class="w"> </span><span class="nt">api</span><span class="w"> </span><span class="nt">fetch</span><span class="w"> </span>ww_adc<span class="w"> </span><span class="m">0</span>.3.0
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="go">ww_adc 0.3.0: embedded in ww</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="gp">$ </span><span class="nf">ww</span><span class="w"> </span><span class="nt">api</span><span class="w"> </span><span class="nt">fetch</span><span class="w"> </span>ww_adc<span class="w"> </span><span class="m">0</span>.3.0
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="go">ww_adc 0.3.0: embedded in ww</span>
 </span></code></pre></div>
 <h2 id="what-is-trusted">What is trusted<a class="headerlink" href="#what-is-trusted" title="Permanent link">&para;</a></h2>
 <p>A device's reference is the anchor. A host puts back a definition from any source only when the <a aria-describedby="vz-card-term-shape-signature-d1bbbe" class="vz-ref vz-term" data-vz-card="vz-card-term-shape-signature-d1bbbe" href="/glossary/#term-shape-signature">shape signature</a>
@@ -14640,7 +14681,7 @@ model, <code>ww_self::VERSION</code>. This is not a <a aria-describedby="vz-card
 change to a field, a variant, or a type the model takes from exact_units or ww_base moves it. Every reader checks it
 first.</p>
 <p>A reader refuses a file of another format and names the fix, re-saving it with the current tool:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>saved in model format 0.3.0, this tool reads 0.4.0: re-save it (`ww api save` in the crate at the commit of that version)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>saved in model format 0.3.0, this tool reads 0.4.0: re-save it (`ww api save` in the crate at the commit of that version)
 </span></code></pre></div>
 <p>No reader reads old formats: you re-save a stored snapshot when the format moves. The test <code>model_format_frozen</code> of
 <code>ww_snapshots</code> keeps the model's shape with its format in <code>ww_snapshots/tests/model_format.txt</code>. It fails when the
@@ -14648,10 +14689,10 @@ model changes without a new <code>ww_self::VERSION</code>. After the bump, <code
 ww_snapshots model_format</code> records the new shape.</p>
 <h2 id="sources-and-offline-use">Sources and offline use<a class="headerlink" href="#sources-and-offline-use" title="Permanent link">&para;</a></h2>
 <p><code>~/.wire_weaver/sources.toml</code> says what a fetch may do. A missing file means crates.io only.</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">offline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">                      </span><span class="c1"># no fetch at all; WW_OFFLINE=1 does the same for one run</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">[repositories]</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">my_api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/owner/my_api&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">ref</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;main&quot;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1"># a crate not on crates.io</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">offline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">                      </span><span class="c1"># no fetch at all; WW_OFFLINE=1 does the same for one run</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="k">[repositories]</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">my_api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/owner/my_api&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">ref</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;main&quot;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1"># a crate not on crates.io</span>
 </span></code></pre></div>
 <p>A fetch takes a repository's archive at <code>ref</code>, or at the default branch when <code>ref</code> is absent. Old versions' files
 never leave a crate's <code>api_snapshots/</code>, so the default branch has every version's <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>. A fetch reaches only
@@ -14665,32 +14706,32 @@ the clock-sync state directory, <code>WW_STATE_DIR</code>, to a scratch director
 changes what the machine has, and none reaches the network. A test device puts its own <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data into its
 client's cache (<code>tests_common::api!</code>), as described in <a href="../../api/introspection/">introspection</a>.</p>
 <h2 id="embedding-snapshots-in-an-application">Embedding snapshots in an application<a class="headerlink" href="#embedding-snapshots-in-an-application" title="Permanent link">&para;</a></h2>
-<p>An application that must work offline embeds the <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a> at build time. A <code>build.rs</code> writes the set from
-the workspace's <code>Cargo.lock</code>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1">// build.rs</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="n">ww_snapshots</span><span class="p">::</span><span class="n">build</span><span class="p">::</span><span class="nf">workspace_set</span><span class="p">(</span><span class="s">&quot;stdlib_set.rs&quot;</span><span class="p">)</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">        </span><span class="p">.</span><span class="nf">unwrap_or_else</span><span class="p">(</span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="fm">panic!</span><span class="p">(</span><span class="s">&quot;embedding API snapshots: {e:#}&quot;</span><span class="p">));</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">}</span>
+<p>An application that must work offline embeds the <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a> when it compiles. The macro <code>ww_api::snapshot_set!()</code>
+reads them from the crates of the build's <code>Cargo.lock</code> and gives a <code>ww_snapshots::Set</code>. The application registers the
+set before it talks to a device:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">static</span><span class="w"> </span><span class="no">SNAPSHOTS</span><span class="p">:</span><span class="w"> </span><span class="nc">Set</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="fm">snapshot_set!</span><span class="p">();</span>
 </span></code></pre></div>
-<p>The application includes it and registers it before it talks to a device:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">static</span><span class="w"> </span><span class="no">STDLIB</span><span class="p">:</span><span class="w"> </span><span class="n">ww_snapshots</span><span class="p">::</span><span class="nc">Set</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">include!</span><span class="p">(</span><span class="fm">concat!</span><span class="p">(</span><span class="fm">env!</span><span class="p">(</span><span class="s">&quot;OUT_DIR&quot;</span><span class="p">),</span><span class="w"> </span><span class="s">&quot;/stdlib_set.rs&quot;</span><span class="p">));</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="n">ww_snapshots</span><span class="p">::</span><span class="nf">embed</span><span class="p">(</span><span class="o">&amp;</span><span class="no">STDLIB</span><span class="p">);</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="c1">// ...</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="n">ww_snapshots</span><span class="p">::</span><span class="nf">embed</span><span class="p">(</span><span class="o">&amp;</span><span class="no">SNAPSHOTS</span><span class="p">);</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="c1">// ...</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The build script embeds every crate the lock names that has an <code>api_snapshots/</code> directory. It includes the
-<a aria-describedby="vz-card-term-superseded-definition-44ad63" class="vz-ref vz-term" data-vz-card="vz-card-term-superseded-definition-44ad63" href="/glossary/#term-superseded-definition">superseded definitions</a> and checks each file at build time. The embedded set is the first
-source of the process-wide resolver, <code>ww_snapshots::Resolver::global()</code>, which <code>wire_weaver_client</code> and everything on it
-use. Every crate of the process sees a set that one crate embedded.</p>
+<p>The macro embeds every crate the lock names that has an <code>api_snapshots/</code> directory. It includes the
+<a aria-describedby="vz-card-term-superseded-definition-44ad63" class="vz-ref vz-term" data-vz-card="vz-card-term-superseded-definition-44ad63" href="/glossary/#term-superseded-definition">superseded definitions</a> and checks each file when the crate compiles. The calling crate depends on <code>ww_snapshots</code>,
+which the expression names. <code>snapshot_set!(siblings_of = "ww_std_cli")</code> also embeds every crate with snapshots at the
+top of the repository that package comes from. <code>ww</code> uses it to embed the whole <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>, also the crates
+no command depends on.</p>
+<p>The macro runs inside rustc, so it reads the lock that the build uses, checked against the crates Cargo compiled. That
+holds also when the application is a git dependency of another workspace. The crate compiles again when the lock or a
+file it read changes. A snapshot file added to a crate already in the set is seen at the next compile.</p>
+<p>The embedded set is the first source of the process-wide resolver, <code>ww_snapshots::Resolver::global()</code>, which
+<code>wire_weaver_client</code> and everything on it use. Every crate of the process sees a set that one crate embedded.</p>
 <h2 id="the-opaque-value">The opaque value<a class="headerlink" href="#the-opaque-value" title="Permanent link">&para;</a></h2>
 <p>No reader can decode a value whose type reaches a definition the chain did not find. The size of an unsized type is
 then unknown, so nothing after it in the same message decodes either. The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> then yields one opaque
 value for the <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, return value or <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item. It holds the crate, its version, the type's name, the
 signature and the raw bytes (<code>ww_self::Value::Opaque</code>). <code>ww</code> prints it with the fix:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>&lt;opaque my_api::Status 0.3.0 0x0a1f...: no snapshot of my_api 0.3.0, see `ww api fetch`&gt;
+<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>&lt;opaque my_api::Status 0.3.0 0x0a1f...: no snapshot of my_api 0.3.0, see `ww api fetch`&gt;
 </span></code></pre></div>
 <p>Python gets a <code>ww.Opaque</code> object with the same fields. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> refuses to send a value of such a type, with the
 same message. A device never sends an opaque value: it exists on the host only.</p>
@@ -14701,7 +14742,7 @@ same message. A device never sends an opaque value: it exists on the host only.<
 <li><a href="../../nomicon/checker_signatures/">Inside the checker</a> explains the signatures that every definition
   in a snapshot carries.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-crate-version-21cac2" role="tooltip"><strong>crate version</strong>: Cargo's version of an API crate, which follows SemVer for the Rust code built against it; link setup never decides on it.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-design-line-86ee5b" role="tooltip"><strong>design line</strong>: Wire line 0, <code>w0</code>, where an API lives before its first release: breaks need no new line, and its snapshot is preliminary.</div><div class="vz-card vz-card-term" id="vz-card-term-shape-signature-d1bbbe" role="tooltip"><strong>shape signature</strong>: A truncated SHA-256 of a definition without its doc comments: the identity by which snapshots, devices and the checker match a type or trait of another crate.</div><div class="vz-card vz-card-term" id="vz-card-term-superseded-definition-44ad63" role="tooltip"><strong>superseded definition</strong>: A definition of a crate that a refresh of its snapshot in place replaced, kept in <code>api_snapshots/superseded/</code> so that older snapshots and devices still resolve it.</div><div class="vz-card vz-card-term" id="vz-card-term-api-model-4f6eb3" role="tooltip"><strong>API model</strong>: The encoding of requests and events that every generated server and client speaks, defined by <code>ww_client_server</code>; its version travels in <code>DeviceInfo</code>, and a new major version of it breaks every API.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-origin-e7010c" role="tooltip"><strong>origin</strong>: The place on a scale where a point counts zero, such as <code>Celsius</code> at 273.15 K; it exists only in the type.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-crate-version-21cac2" role="tooltip"><strong>crate version</strong>: Cargo's version of an API crate, which follows SemVer for the Rust code built against it; link setup never decides on it.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-design-line-86ee5b" role="tooltip"><strong>design line</strong>: Wire line 0, <code>w0</code>, where an API lives before its first release: breaks need no new line, and its snapshot is preliminary.</div><div class="vz-card vz-card-term" id="vz-card-term-shape-signature-d1bbbe" role="tooltip"><strong>shape signature</strong>: A truncated SHA-256 of a definition without its doc comments: the identity by which snapshots, devices and the checker match a type or trait of another crate.</div><div class="vz-card vz-card-term" id="vz-card-term-superseded-definition-44ad63" role="tooltip"><strong>superseded definition</strong>: A definition of a crate that a refresh of its snapshot in place replaced, kept in <code>api_snapshots/superseded/</code> so that older snapshots and devices still resolve it.</div><div class="vz-card vz-card-term" id="vz-card-term-api-model-4f6eb3" role="tooltip"><strong>API model</strong>: The encoding of requests and events that every generated server and client speaks, defined by <code>ww_client_server</code>; its version travels in <code>DeviceInfo</code>, and a new major version of it breaks every API.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-origin-e7010c" role="tooltip"><strong>origin</strong>: The place on a scale where a point counts zero, such as <code>Celsius</code> at 273.15 K; it exists only in the type.</div></div>
 
 
 
@@ -14794,7 +14835,7 @@ same message. A device never sends an opaque value: it exists on the host only.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796403138">wire_weaver 0.6.0 · f621fef · built 2026-12-04 16:52 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796413573">wire_weaver 0.6.0 · 2df40ac · built 2026-12-04 19:46 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

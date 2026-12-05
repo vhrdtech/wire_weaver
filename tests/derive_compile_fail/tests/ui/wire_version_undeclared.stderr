@@ -1,0 +1,7 @@
+error: wire_version!: derive_compile_fail-tests declares no wire version: add `[package.metadata.wire_weaver]` with `wire = "w1.0"` to its Cargo.toml, or name an API root with `wire_version!(root = "module::Trait")`
+ --> tests/ui/wire_version_undeclared.rs:2:47
+  |
+2 | const WIRE: ww_api::ww_version::WireVersion = ww_api::wire_version!();
+  |                                               ^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `ww_api::wire_version` (in Nightly builds, run with -Z macro-backtrace for more info)

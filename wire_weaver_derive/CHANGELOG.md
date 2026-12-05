@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- `wire_version!()`: the `WireVersion` the crate's `Cargo.toml` declares, a compile error without one (EVO-91).
 - `source_bundle!()` also emits `SOURCE_WIRE: Option<WireVersion>`, the wire line the crate's `Cargo.toml` declares (EVO-91).
 - `snapshot_set!()` gives the `ww_snapshots::Set` of every crate with snapshots in the build's lock; `siblings_of = ".."` adds a repository's crates (EVO-90).
 - `source_bundle!()` embeds the crate's bundle made from its source as `SOURCE_BUNDLE` and `SOURCE_API_HASH`, other crates' definitions in-line; `root = ".."` picks one API root (EVO-89).

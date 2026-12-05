@@ -13,6 +13,7 @@ mod snapshot_set;
 mod source_bundle;
 mod util;
 mod version;
+mod wire_version;
 mod ww_api;
 mod ww_impl_args;
 mod ww_trait;
@@ -185,6 +186,22 @@ pub fn own_snapshot(item: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn source_bundle(item: TokenStream) -> TokenStream {
     source_bundle::source_bundle(item.into()).into()
+}
+
+/// The wire version the crate's `Cargo.toml` declares, as a `ww_version::WireVersion` expression read when the crate
+/// compiles (EVO-91): `[package.metadata.wire_weaver] wire`, the line `ww api check` compares with the snapshots.
+///
+/// ```ignore
+/// pub const VERSION: ww_version::WireVersion = ww_api::wire_version!();
+/// ```
+///
+/// For a crate whose values are stored and which has no `source_bundle!()` and its `SOURCE_WIRE` (a crate that
+/// embeds its saved snapshot with `own_snapshot!()`): the version it states can't differ from the declared one. A
+/// crate that declares none, or a line that does not read, is a compile error. `wire_version!(root = "wire_v2::Thermo")`
+/// reads the line of one API root of a crate with several (`[package.metadata.wire_weaver.roots]`).
+#[proc_macro]
+pub fn wire_version(item: TokenStream) -> TokenStream {
+    wire_version::wire_version(item.into()).into()
 }
 
 /// The API snapshots of every crate the build's `Cargo.lock` lists that has an `api_snapshots/`, as a

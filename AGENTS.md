@@ -312,7 +312,8 @@ outlives the build that wrote it, and its reader meets it later with nobody to n
 one fixed shape: it can refuse an old file only if the file says what it is, otherwise it misreads it. So types
 that are stored (settings records, files, tapes, log rings) come from a crate on `w1` or later, never `w0`. On `w1`
 the checker compares `#[derive(Settings)]` groups with their snapshot slot by slot (`rules_settings.md`); `w0` warns.
-A writer states a stored type's wire version with `SOURCE_WIRE` from `ww_api::source_bundle!()` (EVO-91), never by hand.
+A writer states a stored type's wire version with `SOURCE_WIRE` (`source_bundle!()`) or `ww_api::wire_version!()`
+(EVO-91), which read the manifest's line; they replace a hand-written `VERSION`.
 
 Pinned signatures (the `nucleo_g0b1re_api` evolution fixture's, in ww_stdlib) are refreshed by `ww api refresh-pins`,
 never edited by hand; `tests/stdlib_evolution/pins/` holds a byte-identical copy of its snapshot for the

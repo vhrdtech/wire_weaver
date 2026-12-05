@@ -1,0 +1,14 @@
+//! What `wire_version!`, `source_bundle!` and `own_snapshot!` refuse at compile time (EVO-91).
+//!
+//! trybuild builds each case in a project of its own, whose generated `Cargo.toml` has no
+//! `[package.metadata.wire_weaver]` and no crate source: it covers wrong arguments and a crate that declares no wire
+//! line. Cases that need a declared line or a source tree are expansion tests in `wire_weaver_derive` (EVO-92).
+
+/// trybuild builds the crates again in its own target directory, minutes on a clean checkout: more than nextest's
+/// hang limit, so this runs through `just test-derive-ui` (part of `just test`) with plain `cargo test`.
+#[test]
+#[ignore = "run by `just test-derive-ui`"]
+fn derive_ui() {
+    let t = trybuild::TestCases::new();
+    t.compile_fail("tests/ui/*.rs");
+}

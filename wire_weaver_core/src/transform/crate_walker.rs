@@ -509,6 +509,35 @@ pub fn api_roots(crate_path: &Path) -> Result<BTreeMap<String, WireVersion>> {
     ManifestContext::load(crate_path)?.roots()
 }
 
+/// The wire version the crate at `crate_path` declares in its `Cargo.toml`, the line `ww api check` compares with
+/// the snapshots (EVO-26, EVO-91): `[package.metadata.wire_weaver] wire` for `root` None, else the root's entry in
+/// `[package.metadata.wire_weaver.roots]` (or `retired_roots`). `None`: the crate declares no `wire`. Reads the
+/// manifest only, no source. A line that does not read, or a `root` the tables do not list, is an error.
+pub fn declared_wire(crate_path: &Path, root: Option<&str>) -> Result<Option<WireVersion>> {
+    let manifest = ManifestContext::load(crate_path)?;
+    let Some(root) = root else {
+        return manifest.wire();
+    };
+    let roots = manifest.roots()?;
+    match roots.get(root).or(manifest.retired_roots()?.get(root)) {
+        Some(wire) => Ok(Some(*wire)),
+        None => Err(anyhow!(
+            "`{root}` is not an API root of the crate: `[package.metadata.wire_weaver.roots]` in {}/Cargo.toml lists \
+             {}",
+            manifest.crate_path.display(),
+            if roots.is_empty() {
+                "none".to_owned()
+            } else {
+                roots
+                    .keys()
+                    .map(|k| format!("`{k}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        )),
+    }
+}
+
 /// Whether the crate at `crate_path` can be published: not `publish = false` (or `publish = []`, also through
 /// `publish.workspace = true`), which marks test, bench and example crates. `ww api check` warns on a w0 root in
 /// one (EVO-41).

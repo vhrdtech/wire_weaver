@@ -1617,12 +1617,14 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   it compiles, by the lock rustc's view of the build confirms. `siblings_of = ".."` adds the crates at the top of a
   package's repository (the whole standard library). Docs
   [snapshots](docs/evolution/snapshots.md#embedding-snapshots-in-an-application); tests `tests/snapshot_set`.
-- ✅ **EVO-91 A crate's wire version beside its source bundle** · `v0.5` — `source_bundle!()` also gives
-  `SOURCE_WIRE`, an `Option<ww_version::WireVersion>`: the line the crate's `Cargo.toml` declares (the API root's with
-  `root = ".."`), as `ww api check` reads it, `None` without one. A writer passes it to a tape's `TypeRef::wire`
-  instead of a hand-written version. A line that does not read is a compile error. Docs
-  [snapshots](docs/evolution/snapshots.md#embedding-a-bundle-made-from-the-source); tests `tests/source_wire_api`
-  (`w1.2`), `tests/source_bundle_api` (`w0.0`), `wire_weaver_derive` `source_bundle::tests`.
+- ✅ **EVO-91 A crate's wire version made in rustc** · `v0.5` — `source_bundle!()` also gives `SOURCE_WIRE`, an
+  `Option<ww_version::WireVersion>`: the line the crate's `Cargo.toml` declares (the API root's with `root = ".."`),
+  as `ww api check` reads it, `None` without one. `ww_api::wire_version!()` reads the same line as a `WireVersion`
+  for a crate without `source_bundle!()` (one with `own_snapshot!()`), and refuses a crate that declares none. A
+  writer passes either to a tape's `TypeRef::wire`; they replace a hand-written `VERSION`. A line that does not read
+  is a compile error. Docs [snapshots](docs/evolution/snapshots.md#the-crate-s-wire-version); tests
+  `tests/source_wire_api` (`w1.2`), `tests/source_bundle_api` (`w0.0`), `tests/derive_compile_fail`,
+  `wire_weaver_derive` `source_bundle::tests`, `wire_version::tests`.
 - ✅ **EVO-88 Crates without a wire line compared by their definitions** · `v0.5` — A dependency's trait or type
   from a crate that declares no wire version, at crate versions that are not protocol compatible (ww_tape 0.17.4 and
   0.19.0), is compared by its two definitions: from the snapshots of both versions or the source's definitions, by the
@@ -1829,6 +1831,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   back by crate version. Done: a decision on how such a crate's snapshots are found (a whole-crate snapshot of its
   shared types and traits next to the per-root files, or the per-root files keyed by crate and root), and
   `ww_snapshots::Resolver`, `Dir::files` and `ww_snapshots::build` taking it.
+- 📋 **EVO-92 Compile-fail tests against a fixture manifest** — `tests/derive_compile_fail` (trybuild) covers what
+  `wire_version!`, `source_bundle!` and `own_snapshot!` refuse from their arguments and from a crate with no wire
+  line. trybuild generates each case's `Cargo.toml` without `[package.metadata]` and builds it with no crate source,
+  so a malformed line, an unknown root or a definition that can't be put back is only tested on the expansion
+  (`wire_weaver_derive` `source_bundle::tests`, `wire_version::tests`). Done: a harness that compiles a fixture crate
+  with its own manifest and source and checks the compiler's message.
 - ✅ **EVO-33 Clean checker findings on a new line** · `v0.5` — On a line break the checker reports what changed and no
   more: an unchanged sub-trait is not a break of its own, the label is the new crate version, and a field that changed
   scale and storage reports both. With EVO-40, a resource replaced in place or a stream item replaced by another type is

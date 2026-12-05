@@ -103,9 +103,6 @@ macro walks the crate's source as `ww api save` does. It then walks the source o
 bundle names, and puts those definitions back in-line. A reader decodes the bytes with nothing else at hand: no crate
 and no snapshot. In the example, the definition of `Millis` comes from the source of `exact_units`.
 
-The call also defines `SOURCE_WIRE`, the crate's wire version as `ww api check` reads it from `Cargo.toml`. A writer
-passes it to a tape's `TypeRef::wire` as it is, so the version it states is never written by hand.
-
 The macro reads every crate at the commit or version that the build's `Cargo.lock` pins. When the crate is a git
 dependency of another workspace, that is the other workspace's lock, not the one in the crate's checkout. The macro
 runs inside rustc, which knows the crates that Cargo compiled (`--extern` and the dep-info files). The walker checks a
@@ -115,6 +112,21 @@ cannot make this bundle (see [Reading source from a build script](../api/traits.
 A definition that cannot be put back is a compile error that names it. That happens when the crate's source has no
 definition with the signature the bundle names. `source_bundle!(root = "wire_v2::Thermo")` makes the bundle of one root
 of a crate with several.
+
+## The crate's wire version
+
+A writer that stores a crate's values names the crate's wire version beside them, as a tape's `TypeRef::wire` does.
+The call `source_bundle!()` also defines `SOURCE_WIRE`: the wire version that `ww api check` reads from the crate's
+`Cargo.toml`, or `None` when the crate declares none. A crate without `source_bundle!()`, such as one that embeds its
+saved snapshot, reads the same line with `wire_version!()`:
+
+```rust
+--8<-- "tests/source_wire_api/tests/it/main.rs:wire_version"
+```
+
+The two replace a hand-written `VERSION` constant, which could name another line than the one the checker reads.
+`wire_version!()` refuses a crate that declares no line: the call is a compile error that says what to add.
+`wire_version!(root = "wire_v2::Thermo")` reads the line of one root of a crate with several.
 
 ## Finding the definitions of a dependency
 

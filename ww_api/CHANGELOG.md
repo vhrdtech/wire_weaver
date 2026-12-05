@@ -16,6 +16,7 @@
 ### 🚀 Features
 
 - `snapshot_set!` (not in the prelude): the snapshots of the build's lock as a `ww_snapshots::Set` (EVO-90).
+- The prelude has `wire_version!`: the crate's declared wire version, in place of a hand-written `VERSION` (EVO-91).
 - The prelude's `source_bundle!` also gives `SOURCE_WIRE`, the crate's declared wire version, for a tape's `TypeRef::wire` (EVO-91).
 - The prelude has `source_bundle!`: a crate's bundle made from its source, every definition in-line, with its API hash (EVO-89).
 - The prelude has `own_snapshot!`: a crate's own saved snapshot as bundle bytes and API hash consts (EVO-86).

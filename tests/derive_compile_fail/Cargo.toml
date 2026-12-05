@@ -1,0 +1,19 @@
+[package]
+name = "derive_compile_fail"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Compile-fail tests of wire_weaver_derive's bundle and version macros (EVO-91), with trybuild."
+
+[dependencies]
+ww_api = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+trybuild.workspace = true
+
+[lints]
+workspace = true

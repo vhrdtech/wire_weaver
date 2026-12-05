@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- `declared_wire`: the wire version a crate's `Cargo.toml` declares, for a root too, read from the manifest alone (EVO-91).
 - `load_crate_inlined`: a crate's or root's bundle with other crates' definitions put back from their source, by the build's lock (EVO-89).
 - Crate and root snapshots keep the crate's `#[derive(Settings)]` groups: slots, retired slots, defaults as text (EVO-87).
 - `ww api scaffold`'s w0 note says breaks are free for calls only, and stored types need w1 (EVO-41).

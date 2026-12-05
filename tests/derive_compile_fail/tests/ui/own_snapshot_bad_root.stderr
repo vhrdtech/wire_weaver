@@ -1,0 +1,5 @@
+error: expected string literal
+ --> tests/ui/own_snapshot_bad_root.rs:2:30
+  |
+2 | ww_api::own_snapshot!(root = wire_v2::Thermo);
+  |                              ^^^^^^^

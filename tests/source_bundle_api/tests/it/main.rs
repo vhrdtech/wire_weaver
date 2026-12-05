@@ -53,4 +53,6 @@ fn source_wire_is_the_declared_design_line() {
     assert!(source_bundle_api::SOURCE_WIRE.is_some_and(|w| w.is_design_line()));
     let walked = wire_weaver_core::load_crate(dir()).unwrap();
     assert_eq!(walked.wire, source_bundle_api::SOURCE_WIRE);
+    const WIRE: WireVersion = ww_api::wire_version!();
+    assert_eq!(Some(WIRE), source_bundle_api::SOURCE_WIRE);
 }

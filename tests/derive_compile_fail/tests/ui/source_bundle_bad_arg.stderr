@@ -1,0 +1,5 @@
+error: source_bundle! takes nothing, or `root = "module::Trait"` for a crate with several API roots
+ --> tests/ui/source_bundle_bad_arg.rs:2:24
+  |
+2 | ww_api::source_bundle!(roots = "wire_v2::Thermo");
+  |                        ^^^^^

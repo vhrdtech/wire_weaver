@@ -53,6 +53,8 @@ test-all:
     cargo check -p wire_weaver_client --lib
     # a shared item's handler that takes &mut self doesn't compile (SRV-65): trybuild, as above
     just test-shared-ui
+    # what wire_version!, source_bundle! and own_snapshot! refuse at compile time (EVO-91): trybuild, as above
+    just test-derive-ui
     # no f32, f64 or 128-bit code from ww_si's device operations where a firmware didn't opt into floats (TEST-33)
     just no-float-guard
     # docs/generated/compare_wire_formats/ not stale (EX-20); excluded workspace, so not covered by the nextest run above
@@ -99,6 +101,11 @@ test-facade-ui:
 # TRYBUILD=overwrite to update
 test-shared-ui:
     cargo test -q -p shared_handlers --test shared_ui -- --ignored
+
+# what wire_version!, source_bundle! and own_snapshot! refuse at compile time (EVO-91), with trybuild;
+# TRYBUILD=overwrite to update
+test-derive-ui:
+    cargo test -q -p derive_compile_fail --test derive_ui -- --ignored
 
 # ww_lz4's blocks of a few streams decoded by C liblz4 (python-lz4 with the earlier bytes as dictionary)
 test-lz4-c:

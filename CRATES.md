@@ -97,6 +97,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`cross_version_old_api`](tests/cross_version_old_api) | runtime | The old version 0.3.0 of cross_version_api, as already-deployed firmware would run it |
 | [`customary`](tests/customary) | runtime | Tests the Mars Climate Orbiter case (STD-72) end to end: unit conversion through the generated and dynamic clients |
 | [`customary_api`](tests/customary_api) | runtime | The Mars Climate Orbiter case (STD-72): an API reporting a customary unit a client must convert |
+| [`derive_compile_fail`](tests/derive_compile_fail) | runtime | Compile-fail tests of wire_weaver_derive's bundle and version macros (EVO-91), with trybuild. |
 | [`dispatch_golden`](tests/dispatch_golden) | runtime | TEST-31: golden reply bytes of the dispatcher, frozen like the wire-format conformance corpus. |
 | [`dispatch_golden_api`](tests/dispatch_golden_api) | runtime | Test API of TEST-31 (golden reply bytes of the dispatcher): one resource of every kind, used by tests/dispatch_golden. |
 | [`dissector`](examples/dissector) | runtime | Client of the packet dissector example, and the device simulated on a PC over WebSocket |

@@ -138,6 +138,8 @@ jobs:
       - run: cargo check -p wire_weaver_client --lib
       # a shared item's &mut self handler doesn't compile (SRV-65): trybuild, as above
       - run: cargo test -p shared_handlers --test shared_ui -- --ignored
+      # what wire_version!, source_bundle! and own_snapshot! refuse at compile time (EVO-91): trybuild, as above
+      - run: cargo test -p derive_compile_fail --test derive_ui -- --ignored
 
   miri:
     name: miri (observe cells)

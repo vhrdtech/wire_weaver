@@ -208,8 +208,8 @@ or on a tape. From then on, the rules of this part keep what older builds stored
 compares each settings group with its snapshot, slot by slot. [Rules for stored settings](rules_settings.md) explains
 how a settings group evolves once its records are in use, and what the checker reports.
 
-A writer names the wire version of the types it stores with `SOURCE_WIRE`, which
-[`source_bundle!()`](snapshots.md#embedding-a-bundle-made-from-the-source) reads from the crate's `Cargo.toml`.
+A writer names the wire version of the types it stores with `SOURCE_WIRE` or `wire_version!()`, which
+[read it](snapshots.md#the-crate-s-wire-version) from the crate's `Cargo.toml`.
 
 ## Where to go next
 

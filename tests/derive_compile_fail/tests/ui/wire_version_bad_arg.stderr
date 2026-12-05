@@ -1,0 +1,5 @@
+error: wire_version! takes nothing, or `root = "module::Trait"` for a crate with several API roots
+ --> tests/ui/wire_version_bad_arg.rs:2:69
+  |
+2 | const WIRE: ww_api::ww_version::WireVersion = ww_api::wire_version!(line = "w1.0");
+  |                                                                     ^^^^

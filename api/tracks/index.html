@@ -14276,8 +14276,8 @@
 
 
 <h1 id="tracks-how-a-stream-is-recorded">Tracks: how a stream is recorded<a class="headerlink" href="#tracks-how-a-stream-is-recorded" title="Permanent link">&para;</a></h1>
-<p>A <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> writes a device's <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> to a tape: <code>ww_tape</code>, through <code>ww_tape_bundle</code> in the ww_tools repository. It needs to know what an item of each stream is on the tape. An item may be an <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> at an instant, an event with a start and an end, or a sample of a series. The <code>#[track(..)]</code> attribute on a stream, or on its trait, names this layout.</p>
-<p>What the tape holds for one stream is a <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">track</a>. The layout of a stream is one of three:</p>
+<p>A <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> writes a device's <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> to a tape: <code>ww_tape</code>, through <code>ww_tape_bundle</code> in the ww_tools repository. It needs to know what an item of each stream is on the tape. An item may be an <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> at an instant, an event with a start and an end, a sample of a series, or a state that holds until the next one. The <code>#[track(..)]</code> attribute on a stream, or on its trait, names this layout.</p>
+<p>What the tape holds for one stream is a <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">track</a>. The layout of a stream is one of four:</p>
 <table>
 <thead>
 <tr>
@@ -14298,6 +14298,10 @@
 <td><code>series</code></td>
 <td>a sample at an exact period, no time per item; the writer gives the period, the API doesn't</td>
 </tr>
+<tr>
+<td><code>state</code></td>
+<td>the stream's state from its instant until the next item; a reader asks for the state at a place</td>
+</tr>
 </tbody>
 </table>
 <ul>
@@ -14306,10 +14310,13 @@
   gives their values when it records (<code>input=mic1</code>), and the recorder refuses a name not listed. Without <code>dims</code>, a
   track has none.</li>
 <li><code>flags</code>: every item carries a <code>u32</code> flags word beside it, with a severity in its low bits that summaries OR
-  together. Only points and spans take it; the macro refuses <code>#[track(series, flags)]</code>.</li>
+  together. Only points and spans take it; the macro refuses <code>#[track(series, flags)]</code> and <code>#[track(state, flags)]</code>.</li>
 <li>A <code>series</code> item is a number, a fixed-size <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of numbers or a struct of numbers, nested. Each number is a
   channel, and a <code>Fixed&lt;..&gt;</code> counts as its number. The macro refuses anything else: a bool, a string, a vector, an
   enum, an option.</li>
+<li>A <code>state</code> item is any type. An item equal to the state in force changes nothing, so a writer writes only changes.
+  A set of things present, such as the faces on screen, is one state item: each change of the set is one item, and
+  how long one member stays is the stretch from the item that adds it to the one that drops it.</li>
 <li>The device may leave a dependency's type out of its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data. The recorder checks such a type once the
   host has put its definition back; until then, <code>ApiBundleOwned::series_shape</code> answers <code>Unresolved</code>.</li>
 <li>A recorder records only the streams a device sends. The macro refuses <code>#[track]</code> on a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>,
@@ -14317,7 +14324,8 @@
   has through <code>ww_impl!</code>, which have their own.</li>
 </ul>
 <p>The model names no tape type. A recorder maps <code>points</code> to <code>ww_tape</code>'s <code>EventsDef { ends: Instants }</code>, <code>spans</code> to
-<code>EventsDef { ends: Spans }</code> and <code>series</code> to a <code>SeriesDef</code>. Changing a stream's layout or <code>flags</code>, or dropping a name
+<code>EventsDef { ends: Spans }</code>, <code>series</code> to a <code>SeriesDef</code>, and <code>state</code> to <code>EventsDef { ends: Instants }</code> with
+<code>TrackRepeat::State</code> in the track's definition. Changing a stream's layout or <code>flags</code>, or dropping a name
 from <code>dims</code>, turns its tracks into other tracks. <code>ww api check</code> reports that as a break of the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> that keeps
 the wire. Adding a name is compatible (<a href="../../evolution/rules_api/#attributes-that-only-describe">recorded streams</a>).</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
@@ -14415,7 +14423,7 @@ the wire. Adding a name is compatible (<a href="../../evolution/rules_api/#attri
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796456900">wire_weaver 0.6.0 · 0eecf5f · built 2026-12-05 07:48 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796492735">wire_weaver 0.6.0 · 0d03d24 · built 2026-12-05 17:45 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

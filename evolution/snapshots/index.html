@@ -14608,6 +14608,8 @@ the source instead, when the crate compiles:</p>
 macro walks the crate's source as <code>ww api save</code> does. It then walks the source of every crate whose definitions the
 bundle names, and puts those definitions back in-line. A reader decodes the bytes with nothing else at hand: no crate
 and no snapshot. In the example, the definition of <code>Millis</code> comes from the source of <code>exact_units</code>.</p>
+<p>The call also defines <code>SOURCE_WIRE</code>, the crate's wire version as <code>ww api check</code> reads it from <code>Cargo.toml</code>. A writer
+passes it to a tape's <code>TypeRef::wire</code> as it is, so the version it states is never written by hand.</p>
 <p>The macro reads every crate at the commit or version that the build's <code>Cargo.lock</code> pins. When the crate is a git
 dependency of another workspace, that is the other workspace's lock, not the one in the crate's checkout. The macro
 runs inside rustc, which knows the crates that Cargo compiled (<code>--extern</code> and the dep-info files). The walker checks a
@@ -14835,7 +14837,7 @@ same message. A device never sends an opaque value: it exists on the host only.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796413573">wire_weaver 0.6.0 · 2df40ac · built 2026-12-04 19:46 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796450362">wire_weaver 0.6.0 · bccebdc · built 2026-12-05 05:59 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

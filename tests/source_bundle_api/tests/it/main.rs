@@ -44,3 +44,13 @@ fn every_definition_is_in_line() {
     );
     assert_eq!(skipped(&bundle.types), 0);
 }
+
+/// `SOURCE_WIRE` is the crate's declared line, `w0.0`, the one the evolution check reads (EVO-91).
+#[test]
+fn source_wire_is_the_declared_design_line() {
+    use ww_api::ww_version::WireVersion;
+    assert_eq!(source_bundle_api::SOURCE_WIRE, Some(WireVersion::new(0, 0)));
+    assert!(source_bundle_api::SOURCE_WIRE.is_some_and(|w| w.is_design_line()));
+    let walked = wire_weaver_core::load_crate(dir()).unwrap();
+    assert_eq!(walked.wire, source_bundle_api::SOURCE_WIRE);
+}

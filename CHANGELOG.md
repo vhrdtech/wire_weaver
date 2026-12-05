@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `source_bundle!()` also gives `SOURCE_WIRE`, the crate's declared wire version (EVO-91); see `wire_weaver_derive`.
 - Breaking: a crate walk or a `Cargo.lock` read in a build script stays in the script's own package and names the macro to use instead; `ww_snapshots::build::workspace_set` is gone (API-14); see `wire_weaver_core`, `ww_snapshots`.
 - `snapshot_set!()` embeds the snapshots of the build's lock in rustc (EVO-90); see `wire_weaver_derive`, `ww_snapshots`.
 - `source_bundle!()` embeds a crate's bundle made from its source in rustc, other crates' definitions in-line (EVO-89); see `wire_weaver_derive`, `wire_weaver_core`.

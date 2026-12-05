@@ -1617,6 +1617,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   it compiles, by the lock rustc's view of the build confirms. `siblings_of = ".."` adds the crates at the top of a
   package's repository (the whole standard library). Docs
   [snapshots](docs/evolution/snapshots.md#embedding-snapshots-in-an-application); tests `tests/snapshot_set`.
+- ✅ **EVO-91 A crate's wire version beside its source bundle** · `v0.5` — `source_bundle!()` also gives
+  `SOURCE_WIRE`, an `Option<ww_version::WireVersion>`: the line the crate's `Cargo.toml` declares (the API root's with
+  `root = ".."`), as `ww api check` reads it, `None` without one. A writer passes it to a tape's `TypeRef::wire`
+  instead of a hand-written version. A line that does not read is a compile error. Docs
+  [snapshots](docs/evolution/snapshots.md#embedding-a-bundle-made-from-the-source); tests `tests/source_wire_api`
+  (`w1.2`), `tests/source_bundle_api` (`w0.0`), `wire_weaver_derive` `source_bundle::tests`.
 - ✅ **EVO-88 Crates without a wire line compared by their definitions** · `v0.5` — A dependency's trait or type
   from a crate that declares no wire version, at crate versions that are not protocol compatible (ww_tape 0.17.4 and
   0.19.0), is compared by its two definitions: from the snapshots of both versions or the source's definitions, by the

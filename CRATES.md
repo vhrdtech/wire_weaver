@@ -203,6 +203,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`skipped_root_api`](tests/skipped_root_api) | runtime | Test API root made only of skipped_dep_api's traits: used by wire_weaver_core's snapshot and definition cache tests instead of uart_api and all_gpio_api (R7). |
 | [`snapshot_set`](tests/snapshot_set) | runtime | Tests snapshot_set! (EVO-90): the set embedded in rustc holds the snapshots of every crate the workspace's lock lists. |
 | [`source_bundle_api`](tests/source_bundle_api) | runtime | Plain wire types that embed their bundle made from the source, other crates' definitions in-line (EVO-89). |
+| [`source_wire_api`](tests/source_wire_api) | runtime | Plain wire types on a stable wire line whose source_bundle! states it as SOURCE_WIRE (EVO-91). |
 | [`standalone`](tests/standalone) | runtime | Host-side tests of standalone_api's types through a generated client, where the dependency isn't a wire_weaver API crate (API-60). |
 | [`standalone_api`](tests/standalone_api) | runtime | Test API using standalone_units' types, a dependency that isn't a wire_weaver API crate (API-60); used by tests/standalone. |
 | [`standalone_units`](tests/standalone_units) | runtime | A crate not built on wire_weaver (API-60): plain data types with shrink_wrap only as an optional dependency, used by tests/standalone_api. |

@@ -192,6 +192,7 @@ shared_sub_level_api = { layer = "runtime", no_std = true }
 shrink_wrap_c = { layer = "runtime", unsafe = true }
 skipped_dep_api = { layer = "runtime", no_std = true }
 source_bundle_api = { layer = "runtime", no_std = true }
+source_wire_api = { layer = "runtime", no_std = true }
 skipped_root_api = { layer = "runtime", no_std = true }
 snapshot_set = { layer = "runtime" }
 standalone = { layer = "runtime" }

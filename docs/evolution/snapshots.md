@@ -103,6 +103,9 @@ macro walks the crate's source as `ww api save` does. It then walks the source o
 bundle names, and puts those definitions back in-line. A reader decodes the bytes with nothing else at hand: no crate
 and no snapshot. In the example, the definition of `Millis` comes from the source of `exact_units`.
 
+The call also defines `SOURCE_WIRE`, the crate's wire version as `ww api check` reads it from `Cargo.toml`. A writer
+passes it to a tape's `TypeRef::wire` as it is, so the version it states is never written by hand.
+
 The macro reads every crate at the commit or version that the build's `Cargo.lock` pins. When the crate is a git
 dependency of another workspace, that is the other workspace's lock, not the one in the crate's checkout. The macro
 runs inside rustc, which knows the crates that Cargo compiled (`--extern` and the dep-info files). The walker checks a

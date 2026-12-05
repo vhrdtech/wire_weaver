@@ -4429,6 +4429,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "source_wire_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver_core",
+ "ww_api",
+]
+
+[[package]]
 name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"

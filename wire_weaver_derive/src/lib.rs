@@ -169,7 +169,8 @@ pub fn own_snapshot(item: TokenStream) -> TokenStream {
 
 /// The crate's API bundle made from its source when it compiles, with every definition in-line, as consts:
 /// `pub const SOURCE_BUNDLE: &[u8]`, the shrink_wrap bytes of the `ww_self` bundle, and
-/// `pub const SOURCE_API_HASH: [u8; 8]`, its API hash.
+/// `pub const SOURCE_API_HASH: [u8; 8]`, its API hash, and `pub const SOURCE_WIRE: Option<ww_version::WireVersion>`,
+/// the crate's wire version as its `Cargo.toml` declares it (`None` without one), what `ww api check` reads (EVO-91).
 ///
 /// For a crate whose values travel with their description while its saved snapshot may lag behind (a build between
 /// two releases): a reader decodes them with this bundle alone. The crate is walked as for its snapshot

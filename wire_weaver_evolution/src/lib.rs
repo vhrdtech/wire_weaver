@@ -2933,6 +2933,11 @@ mod tests {
                 "#[track(series)] became #[track(points)]",
             ),
             (
+                "#[track(spans)]",
+                "#[track(state)]",
+                "#[track(spans)] became #[track(state)]",
+            ),
+            (
                 "#[track(points)]",
                 "#[track(points, flags)]",
                 "#[track] flags added",

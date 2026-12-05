@@ -1,4 +1,4 @@
-//! `#[track(..)]` (API-71) end to end: a generated server's introspection data (`WW_SELF_BYTES`) carries each
+//! `#[track(..)]` (API-71, API-74) end to end: a generated server's introspection data (`WW_SELF_BYTES`) carries each
 //! stream's layout, dimensions and flags as `ww_self::Meta::track`, the trait's default settled into its streams, and
 //! the series' item types have the channels a recorder needs.
 
@@ -89,6 +89,24 @@ mod tests {
             fn close_probes(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) {}
 
             fn sideband_probes(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+                _sideband: ww_client_server::StreamSideband,
+            ) -> Option<ww_client_server::StreamSideband> {
+                None
+            }
+
+            /// The detector's mode, the state from each item on until the next (API-74).
+            ///
+            /// Opens the stream (a new session): `Ok` / `Ready` starts it.
+            fn mode(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) -> RpcResult<()> {
+                RpcResult::Ready(())
+            }
+
+            /// The host closed the stream.
+            fn close_mode(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) {}
+
+            fn sideband_mode(
                 &mut self,
                 _cx: &mut Context<'_, impl BlockingEventOut>,
                 _sideband: ww_client_server::StreamSideband,
@@ -194,6 +212,10 @@ mod tests {
         assert_eq!(
             track(root, "probes"),
             Some(&of(TrackLayout::Series, &[], false))
+        );
+        assert_eq!(
+            track(root, "mode"),
+            Some(&of(TrackLayout::State, &["input"], false))
         );
         assert_eq!(root.meta.as_ref().unwrap().track.as_ref(), Some(&points));
 

@@ -1,4 +1,4 @@
-//! Test API of `#[track(..)]` (API-71), used by `tests/track`: how a recorder lays each stream out on a tape. The
+//! Test API of `#[track(..)]` (API-71, API-74), used by `tests/track`: how a recorder lays each stream out on a tape. The
 //! trait's `#[track]` is the default of its streams, a stream's own wins; a sub-trait has its own default.
 
 use ww_api::prelude::*;
@@ -26,6 +26,10 @@ pub trait Track {
     #[track(series)]
     stream!(probes: [Fixed<Volt, Milli, i16>; 4]);
 
+    /// The detector's mode, the state from each item on until the next (API-74).
+    #[track(state, dims(input))]
+    stream!(mode: Mode);
+
     /// A stream function, opened by calling it: also a stream a recorder records.
     #[effect(read)]
     #[stream(Event)]
@@ -45,6 +49,15 @@ pub trait Detector {
     stream!(hits: Event);
 }
 // --8<-- [end:detector]
+
+/// What the detector does.
+#[derive_shrink_wrap(borrowed, derive(Debug, Clone, Copy, PartialEq), ww_repr = u4)]
+pub enum Mode {
+    /// It waits for a trigger.
+    Armed,
+    /// It records.
+    Recording,
+}
 
 /// What was seen.
 #[derive_shrink_wrap(borrowed, derive(Debug, Clone, PartialEq))]

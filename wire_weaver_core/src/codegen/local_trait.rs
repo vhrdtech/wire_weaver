@@ -1000,6 +1000,7 @@ fn meta_tokens(meta: &MetaOwned) -> TokenStream {
                 TrackLayout::Points => quote! { Points },
                 TrackLayout::Spans => quote! { Spans },
                 TrackLayout::Series => quote! { Series },
+                TrackLayout::State => quote! { State },
             };
             let dims = strings(dims);
             quote! {

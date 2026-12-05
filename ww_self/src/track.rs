@@ -2,8 +2,8 @@
 
 use shrink_wrap::prelude::*;
 
-/// How a recorder lays the items of a stream out on a tape (API-71): `#[track(points | spans | series, dims(..),
-/// flags)]` on a `stream!` or a stream function, or on its trait for every stream of it without one. A stream without
+/// How a recorder lays the items of a stream out on a tape (API-71): `#[track(points | spans | series | state,
+/// dims(..), flags)]` on a `stream!` or a stream function, or on its trait for every stream of it without one. A stream without
 /// one is recorded as points without dimensions. See `docs/api/metadata.md`.
 ///
 /// The model names no tape type: a recorder (`ww_tape_bundle`) maps [TrackLayout] to its own track kinds.
@@ -40,14 +40,18 @@ pub enum TrackLayout {
     /// `series`: samples at an exact period, no time per item. The item is a number, a fixed-size array of numbers
     /// or a struct of numbers (each number a channel); the writer gives the period.
     Series,
+    /// `state`: the item at an instant is the stream's state from then on, until the next one (API-74). A reader
+    /// asks for the state in force at a place; a writer writes only changes.
+    State,
 }
 
 impl TrackLayout {
     /// Every layout with its name as `#[track(..)]` writes it.
-    pub const NAMED: [(TrackLayout, &'static str); 3] = [
+    pub const NAMED: [(TrackLayout, &'static str); 4] = [
         (TrackLayout::Points, "points"),
         (TrackLayout::Spans, "spans"),
         (TrackLayout::Series, "series"),
+        (TrackLayout::State, "state"),
     ];
 
     /// The name as `#[track(..)]` writes it.
@@ -56,6 +60,7 @@ impl TrackLayout {
             TrackLayout::Points => "points",
             TrackLayout::Spans => "spans",
             TrackLayout::Series => "series",
+            TrackLayout::State => "state",
         }
     }
 
@@ -205,7 +210,7 @@ mod tests {
             assert_eq!(TrackLayout::from_name(name), Some(layout));
             assert_eq!(layout.to_string(), name);
         }
-        assert_eq!(TrackLayout::from_name("state"), None);
+        assert_eq!(TrackLayout::from_name("states"), None);
     }
 
     #[test]

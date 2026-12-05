@@ -92,7 +92,7 @@ pub const MAGIC: u32 = 0xA91B_14F0;
 /// file or introspection data) was written in. Not the crate's version: it moves with every change of the model's
 /// shape (a field, a variant, a type of a dependency the model uses), which `ww_snapshots`' `model_format` test
 /// checks, and a snapshot file of another format is refused with the step that re-saves it.
-pub const VERSION: VersionTriplet = VersionTriplet::new(0, 8, 0);
+pub const VERSION: VersionTriplet = VersionTriplet::new(0, 9, 0);
 
 #[derive_shrink_wrap(
     owned(feature = "std"),

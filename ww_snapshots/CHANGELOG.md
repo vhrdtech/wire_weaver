@@ -24,6 +24,7 @@
 
 ### 🚀 Features
 
+- `file::parse` reads model format 0.8.0 beside 0.9.0, which only adds `TrackLayout::State` (API-74).
 - `build::set_files` and `build::locked_crate_dirs`: the files of a `Set`, read and checked, for `snapshot_set!` (EVO-90).
 - `CargoSources::lock_file`: the `Cargo.lock` to use, known already, for walks of a compiled crate's dependencies in a proc macro (EVO-89).
 - `file::parse` reads model formats 0.4.0 to 0.7.0, checking each file's hash in its own format (EVO-87).

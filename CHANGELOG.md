@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Breaking: `#[track(state, dims(..))]` records a stream as a state track, each item in force until the next; model format 0.9.0 (API-74); see `ww_self`, `wire_weaver_core`.
 - Macro output names crates through normal dependencies, not dev-only ones, so libraries build outside tests (EVO-91); see `wire_weaver_derive`.
 - `ww_api::wire_version!()` reads a crate's declared wire version in rustc (EVO-91); see `wire_weaver_derive`.
 - `source_bundle!()` also gives `SOURCE_WIRE`, the crate's declared wire version (EVO-91); see `wire_weaver_derive`.

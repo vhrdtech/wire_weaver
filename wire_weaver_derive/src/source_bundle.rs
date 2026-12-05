@@ -4,39 +4,12 @@ use proc_macro2::{Literal, TokenStream};
 use quote::quote;
 use std::env::var;
 use std::path::{Path, PathBuf};
-use syn::parse::{Parse, ParseStream};
-use syn::{Ident, LitStr, Token};
 use wire_weaver_core::internal::WireVersion;
 use ww_snapshots::ww_self;
 
-/// The macro's arguments: nothing, or `root = "wire_v2::Thermo"` for one root of a crate with several.
-struct Args {
-    root: Option<String>,
-}
-
-impl Parse for Args {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        if input.is_empty() {
-            return Ok(Args { root: None });
-        }
-        let key: Ident = input.parse()?;
-        if key != "root" {
-            return Err(syn::Error::new(
-                key.span(),
-                "source_bundle! takes nothing, or `root = \"module::Trait\"` for a crate with several API roots",
-            ));
-        }
-        input.parse::<Token![=]>()?;
-        let root: LitStr = input.parse()?;
-        Ok(Args {
-            root: Some(root.value()),
-        })
-    }
-}
-
 pub(crate) fn source_bundle(args: TokenStream) -> TokenStream {
-    let args: Args = match syn::parse2(args) {
-        Ok(args) => args,
+    let root = match crate::root_arg::parse_root_arg(args, "source_bundle") {
+        Ok(root) => root,
         Err(e) => return e.to_compile_error(),
     };
     // the crate being compiled, not this proc macro: rustc runs the macro with the caller's environment
@@ -47,22 +20,19 @@ pub(crate) fn source_bundle(args: TokenStream) -> TokenStream {
             return quote! { compile_error!(#msg); };
         }
     };
-    match expand(&args, &manifest_dir) {
+    match expand(root.as_deref(), &manifest_dir) {
         Ok(tokens) => tokens,
         Err(msg) => quote! { compile_error!(#msg); },
     }
 }
 
-fn expand(args: &Args, manifest_dir: &Path) -> Result<TokenStream, String> {
-    let bundle = wire_weaver_core::load_crate_inlined(manifest_dir, args.root.as_deref())
+fn expand(root: Option<&str>, manifest_dir: &Path) -> Result<TokenStream, String> {
+    let bundle = wire_weaver_core::load_crate_inlined(manifest_dir, root)
         .map_err(|e| format!("source_bundle!: {e:#}"))?;
     let bytes = ww_self::snapshot::encode(&bundle).map_err(|e| format!("source_bundle!: {e:#}"))?;
     let hash = ww_self::hash::api_hash(&bytes);
     let bytes = Literal::byte_string(&bytes);
-    let what = args
-        .root
-        .as_ref()
-        .map_or("the crate's".to_owned(), |root| format!("`{root}`'s"));
+    let what = root.map_or("the crate's".to_owned(), |root| format!("`{root}`'s"));
     let wire = wire_version(bundle.wire);
     let declared = bundle
         .wire
@@ -129,7 +99,7 @@ mod tests {
     fn unreadable_wire_line_is_a_compile_error() {
         for wire in ["1.0", "0.4.2", "w1"] {
             let dir = crate_declaring("unreadable_wire", wire);
-            let e = expand(&Args { root: None }, &dir).unwrap_err();
+            let e = expand(None, &dir).unwrap_err();
             assert!(
                 e.contains("[package.metadata.wire_weaver] wire") && e.contains(wire),
                 "{wire}: {e}"

@@ -8,6 +8,7 @@ use syn::parse_macro_input;
 
 mod crate_paths;
 mod own_snapshot;
+mod root_arg;
 mod snapshot_set;
 mod source_bundle;
 mod util;

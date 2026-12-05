@@ -4,36 +4,9 @@ use proc_macro2::{Literal, TokenStream};
 use quote::quote;
 use std::env::var;
 use std::path::{Path, PathBuf};
-use syn::parse::{Parse, ParseStream};
-use syn::{Ident, LitStr, Token};
 use ww_snapshots::SNAPSHOTS_DIR;
 use ww_snapshots::file::{self, root_of_file_name};
 use ww_snapshots::ww_version::{FullVersionOwned, VersionOwned};
-
-/// The macro's arguments: nothing, or `root = "wire_v2::Thermo"` for one root of a crate with several.
-struct Args {
-    root: Option<String>,
-}
-
-impl Parse for Args {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        if input.is_empty() {
-            return Ok(Args { root: None });
-        }
-        let key: Ident = input.parse()?;
-        if key != "root" {
-            return Err(syn::Error::new(
-                key.span(),
-                "own_snapshot! takes nothing, or `root = \"module::Trait\"` for a crate with several API roots",
-            ));
-        }
-        input.parse::<Token![=]>()?;
-        let root: LitStr = input.parse()?;
-        Ok(Args {
-            root: Some(root.value()),
-        })
-    }
-}
 
 /// A snapshot file found for the crate, read and checked.
 #[derive(Debug)]
@@ -45,23 +18,23 @@ pub(crate) struct Found {
 }
 
 pub(crate) fn own_snapshot(args: TokenStream) -> TokenStream {
-    let args: Args = match syn::parse2(args) {
-        Ok(args) => args,
+    let root = match crate::root_arg::parse_root_arg(args, "own_snapshot") {
+        Ok(root) => root,
         Err(e) => return e.to_compile_error(),
     };
-    match expand(&args) {
+    match expand(root.as_deref()) {
         Ok(tokens) => tokens,
         Err(msg) => quote! { compile_error!(#msg); },
     }
 }
 
-fn expand(args: &Args) -> Result<TokenStream, String> {
+fn expand(root: Option<&str>) -> Result<TokenStream, String> {
     // the crate being compiled, not this proc macro: rustc runs the macro with the caller's environment
     let manifest_dir = PathBuf::from(var("CARGO_MANIFEST_DIR").map_err(|e| e.to_string())?);
     let crate_name = var("CARGO_PKG_NAME").map_err(|e| e.to_string())?;
     let (major, minor, patch) = crate::version::get_version();
     let version = FullVersionOwned::new(crate_name, VersionOwned::new(major, minor, patch));
-    let found = find(&manifest_dir, &version, args.root.as_deref())?;
+    let found = find(&manifest_dir, &version, root)?;
     let hash = ww_snapshots::ww_self::hash::api_hash(&found.bytes);
     let bytes = Literal::byte_string(&found.bytes);
     // a dependency on the file, so cargo builds the crate again when the snapshot is saved again

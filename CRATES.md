@@ -231,7 +231,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`totals`](tests/totals) | runtime | Tests of running totals over plain sinks (API-70): a lossy UDP link that drops and reorders datagrams, WebSocket, a second sender. |
 | [`totals_api`](tests/totals_api) | runtime | Test API of tests/totals: running totals over plain sinks, of a struct of Fixed values and of a counted unit. |
 | [`track`](tests/track) | runtime | Tests of #[track] (API-71): the layout of each stream in a device's introspection data |
-| [`track_api`](tests/track_api) | runtime | API of the #[track] tests (API-71): streams laid out as points, spans and series, with dims and flags |
+| [`track_api`](tests/track_api) | runtime | API of the #[track] tests (API-71, API-74): streams laid out as points, spans, series and states, with dims and flags |
 | [`traits`](tests/traits) | runtime | Tests of traits_api's trait composition and addressing: sub-traits nested, in arrays and shared/claimable through the hub. |
 | [`traits_api`](tests/traits_api) | runtime | Test API of tests/traits: sub-traits nested, in arrays and shared/claimable through the hub (SRV-34). |
 | [`wasm_module_api`](examples/wasm_module_api) | runtime | API of the wasm module example: a calculator a firmware serves from a wasm module in a mount slot |

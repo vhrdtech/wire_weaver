@@ -136,6 +136,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   streams are points; `ww_tape_bundle` and `ww_tap_decoder` (vhrdtech/ww_tools) read the layout. Docs
   `docs/api/tracks.md`; tests `tests/track`, `wire_weaver_core` (`transform::track`), `wire_weaver_evolution`
   (`track_changes`), `ww_snapshots` (`an_older_format_with_metas_reads_by_its_body`).
+- ✅ **API-74 State track layout** · `v0.5.x` — `#[track(state, dims(..))]`: each item of a stream is its state from
+  then on, until the next; a recorder writes it as an instants track with `TrackRepeat::State`, and a writer writes
+  only changes. `TrackLayout::State`, model format 0.9.0 (0.8.0 files still read); the macro refuses `flags` with it.
+  Docs `docs/api/tracks.md`; tests `tests/track`, `wire_weaver_core` (`transform::track`), `wire_weaver_evolution`
+  (`track_changes`).
 - 📋 **API-12 Max path depth computed by server codegen** · `v0.5` — `MAX_DEPTH` is hardcoded to 16 in
   `wire_weaver_core/src/codegen/api_server.rs`. Done: codegen derives it from the API.
 - 📋 **API-13 Error system without `unwrap`s in codegen** · `v0.5` — Codegen panics on bad input. Done: it reports errors

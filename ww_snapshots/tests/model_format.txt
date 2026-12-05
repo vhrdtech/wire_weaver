@@ -1,4 +1,4 @@
-ww_self model format 0.8.0
+ww_self model format 0.9.0
 ApiBundleOwned: Struct(
     [
         Named {
@@ -2859,6 +2859,10 @@ TrackLayout: Enum(
         },
         2: Named {
             name: "Series",
+            value: Unit,
+        },
+        3: Named {
+            name: "State",
             value: Unit,
         },
     },

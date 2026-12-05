@@ -1,6 +1,7 @@
 //! `#[track(..)]` (API-71): how a recorder lays a stream out on a tape. Read by [get_meta](super::meta::get_meta)
 //! into `Meta::track`, then settled per trait by [settle]: a stream without its own takes the trait's, an item that is
-//! no stream is refused, and a series stream's item type must be numbers. See `docs/api/metadata.md`.
+//! no stream is refused, and a series stream's item type must be numbers. `state` (API-74) is a layout like the
+//! others. See `docs/api/tracks.md`.
 
 use anyhow::{Result, anyhow};
 use proc_macro2::Ident;
@@ -77,10 +78,18 @@ pub(crate) fn parse(attr: &Attribute) -> Result<TrackOwned> {
             }
         }
     }
-    if track.flags && layout == TrackLayout::Series {
-        return Err(anyhow!(
-            "#[track(series, flags)]: a series has no flags word per sample, only points and spans have one"
-        ));
+    match layout {
+        TrackLayout::Series if track.flags => {
+            return Err(anyhow!(
+                "#[track(series, flags)]: a series has no flags word per sample, only points and spans have one"
+            ));
+        }
+        TrackLayout::State if track.flags => {
+            return Err(anyhow!(
+                "#[track(state, flags)]: a state has no flags word, only points and spans have one"
+            ));
+        }
+        _ => {}
     }
     Ok(track)
 }
@@ -186,6 +195,9 @@ mod tests {
         assert!(!t.flags);
         let t = parse_str("track(points, flags, dims(r#type))").unwrap();
         assert_eq!(t.dims, ["type"]);
+        let t = parse_str("track(state, dims(producer))").unwrap();
+        assert_eq!(t.layout, TrackLayout::State);
+        assert_eq!(t.dims, ["producer"]);
     }
 
     #[test]
@@ -206,6 +218,7 @@ mod tests {
             ("track(points, dims(a, a))", "`a` named twice"),
             ("track(points, colour(a))", "unknown `colour`"),
             ("track(series, flags)", "a series has no flags word"),
+            ("track(state, flags)", "a state has no flags word"),
             ("track(points = 1)", "expected #[track("),
         ] {
             let e = format!("{:#}", parse_str(src).unwrap_err());

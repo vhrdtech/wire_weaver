@@ -21,6 +21,7 @@
 
 ### ⚠️ Breaking
 
+- `TrackLayout::State` (API-74): a stream's state from each item on; model format 0.9.0. Tools matching layouts exhaustively, such as a recorder's mapping to tape tracks, add an arm.
 - Model format 0.8.0: `ApiBundle::settings` holds a crate's settings groups (`SettingsGroup`), and trailing defaults are elided (EVO-87).
 - `ApiItemKind::Mount` (SRV-76): a mount slot's declaration; model format 0.7.0, tools matching item kinds exhaustively add an arm.
 - `Meta::track: Option<Track>` (`#[default = None]`, API-71): how a recorder lays a stream out; model format `VERSION` is 0.6.0. New `Track`, `TrackLayout`, `ApiBundleOwned::series_shape`.

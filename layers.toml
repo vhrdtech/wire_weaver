@@ -89,6 +89,7 @@ cross_version_old_api = { layer = "runtime", no_std = true }
 customary = { layer = "runtime" }
 customary_api = { layer = "runtime", no_std = true }
 derive_compile_fail = { layer = "runtime" }
+dev_dep_paths_api = { layer = "runtime", no_std = true }
 dispatch_golden = { layer = "runtime" }
 dispatch_golden_api = { layer = "runtime", no_std = true }
 dissector = { layer = "runtime" }

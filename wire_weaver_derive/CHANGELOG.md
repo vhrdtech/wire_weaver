@@ -10,6 +10,10 @@
 - `ww_codegen!(.., bundle = "no_docs" | "with_docs")` emits `<ROOT>_BUNDLE`, the API model as bytes, also in the API crate (API-73).
 - The doc trait notes `#[track(..)]` (API-71) beside the other metadata attributes.
 
+### 🐛 Fixes
+
+- Generated code names `ww_version`, `ww_api` and `ww_keyed` through normal dependencies first: a dev-dependency broke the library's build (EVO-91).
+
 ### 📚 Documentation
 
 - Crate-level docs.

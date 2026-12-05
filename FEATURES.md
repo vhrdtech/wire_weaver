@@ -1624,7 +1624,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   writer passes either to a tape's `TypeRef::wire`; they replace a hand-written `VERSION`. A line that does not read
   is a compile error. Docs [snapshots](docs/evolution/snapshots.md#the-crate-s-wire-version); tests
   `tests/source_wire_api` (`w1.2`), `tests/source_bundle_api` (`w0.0`), `tests/derive_compile_fail`,
-  `wire_weaver_derive` `source_bundle::tests`, `wire_version::tests`.
+  `tests/dev_dep_paths_api` (`ww_version` a dev-dependency only), `wire_weaver_derive` `source_bundle::tests`,
+  `wire_version::tests`, `crate_paths::tests`.
 - ✅ **EVO-88 Crates without a wire line compared by their definitions** · `v0.5` — A dependency's trait or type
   from a crate that declares no wire version, at crate versions that are not protocol compatible (ww_tape 0.17.4 and
   0.19.0), is compared by its two definitions: from the snapshots of both versions or the source's definitions, by the

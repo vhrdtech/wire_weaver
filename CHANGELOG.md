@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Macro output names crates through normal dependencies, not dev-only ones, so libraries build outside tests (EVO-91); see `wire_weaver_derive`.
 - `ww_api::wire_version!()` reads a crate's declared wire version in rustc (EVO-91); see `wire_weaver_derive`.
 - `source_bundle!()` also gives `SOURCE_WIRE`, the crate's declared wire version (EVO-91); see `wire_weaver_derive`.
 - Breaking: a crate walk or a `Cargo.lock` read in a build script stays in the script's own package and names the macro to use instead; `ww_snapshots::build::workspace_set` is gone (API-14); see `wire_weaver_core`, `ww_snapshots`.

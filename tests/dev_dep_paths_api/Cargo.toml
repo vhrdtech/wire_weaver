@@ -1,0 +1,29 @@
+[package]
+name = "dev_dep_paths_api"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Wire types whose source_bundle! and wire_version! reach ww_version through ww_api, a dev-dependency aside."
+
+# Wire version of the types of this crate (EVO-26), which SOURCE_WIRE and WIRE state
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+default = ["std"]
+# turns no_std off, switches the derived types from borrowed to owned, and forwards std to ww_api
+std = ["ww_api/std"]
+
+[dependencies]
+ww_api.workspace = true
+
+[dev-dependencies]
+# only the tests name ww_version: the macros of the library must not, or its normal build fails
+ww_version.workspace = true
+
+[lints]
+workspace = true

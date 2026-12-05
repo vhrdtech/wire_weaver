@@ -130,7 +130,6 @@ object = { version = "0.40", default-features = false }
 pathsearch = { version = "0.2", default-features = false }
 portable-atomic = { version = "1.15", default-features = false, features = ["require-cas"] }
 probe-rs = { version = "0.32", default-features = false }
-proc-macro-crate = { version = "3", default-features = false }
 proc-macro2 = { version = "1.0", default-features = false, features = ["proc-macro"] }
 proptest = { version = "1.11", default-features = false, features = ["std"] }
 pyo3 = { version = "0.29", default-features = false, features = ["macros"] }

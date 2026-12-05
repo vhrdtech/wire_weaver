@@ -631,10 +631,10 @@ name = "wire_weaver_derive"
 version = "0.6.0"
 dependencies = [
  "anyhow",
+ "cargo_toml",
  "convert_case",
  "darling",
  "pathsearch",
- "proc-macro-crate",
  "proc-macro2",
  "quote",
  "subprocess",

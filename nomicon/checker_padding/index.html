@@ -6373,6 +6373,8 @@
       
         
       
+        
+      
     
     
     
@@ -6486,6 +6488,33 @@
     
   
   What the slot checks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/model_module/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A model built at run time
 
     
   </span>
@@ -14299,7 +14328,7 @@
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">label</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;&#39;</span><span class="na">i</span><span class="w"> </span><span class="kt">str</span><span class="p">,</span>
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The test <a aria-describedby="vz-card-file-tests-checker-padding-src-lib-rs-8e61c1" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-checker-padding-src-lib-rs-8e61c1" href="https://github.com/vhrdtech/wire_weaver/blob/0d03d2420456f7c3f15af862d1ca37cbd7b54daa/tests/checker_padding/src/lib.rs"><code>tests/checker_padding/src/lib.rs</code></a> writes both and reads them back:</p>
+<p>The test <a aria-describedby="vz-card-file-tests-checker-padding-src-lib-rs-8e61c1" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-checker-padding-src-lib-rs-8e61c1" href="https://github.com/vhrdtech/wire_weaver/blob/2da9fb4003776501225a98a916c58ed95f85e46e/tests/checker_padding/src/lib.rs"><code>tests/checker_padding/src/lib.rs</code></a> writes both and reads them back:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>v1:               80 2a 70 68 02
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>v2, spare = 0:    80 2a 70 68 02
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>v2, spare = 0x55: d5 2a 70 68 02
@@ -14328,7 +14357,7 @@
 <li><code>shrink_wrap</code> doesn't pad enum variants with data to the same size, so there are no free bits after a shorter variant either.</li>
 </ul>
 <p>The unit tests <code>sized_struct_fields_in_padding</code> and <code>unsized_struct_fields_in_padding</code> in <code>wire_weaver_evolution</code> hold every case, with the messages the checker prints. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> uses the same rules when comparing its API with a device's.</p>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-checker-padding-src-lib-rs-8e61c1" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/0d03d2420456f7c3f15af862d1ca37cbd7b54daa/tests/checker_padding/src/lib.rs">tests/checker_padding/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The padding example of &quot;Inside the checker&quot;: a struct before and after a field is added into the seven padding bits</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-tests-checker-padding-src-lib-rs-8e61c1" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/2da9fb4003776501225a98a916c58ed95f85e46e/tests/checker_padding/src/lib.rs">tests/checker_padding/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The padding example of &quot;Inside the checker&quot;: a struct before and after a field is added into the seven padding bits</span>
 <span class="sd">//! that follow its `bool`. The checker accepts this as compatible (`unsized_struct_fields_in_padding` in</span>
 <span class="sd">//! `wire_weaver_evolution`); the test here shows that real bytes agree with it.</span>
 
@@ -14344,7 +14373,7 @@
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Probe</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="k">pub</span><span class="w"> </span><span class="n">enabled</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
 <span class="w">        </span><span class="c1">// 7 bits of padding follow `enabled`, before `gain` starts on a byte</span>
-</code></pre></div></div><div class="vz-card-more">74 more lines in the source</div><div class="vz-card-where">tests/checker_padding/src/lib.rs:1-90</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/0d03d2420456f7c3f15af862d1ca37cbd7b54daa/tests/checker_padding/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div></div>
+</code></pre></div></div><div class="vz-card-more">74 more lines in the source</div><div class="vz-card-where">tests/checker_padding/src/lib.rs:1-90</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/2da9fb4003776501225a98a916c58ed95f85e46e/tests/checker_padding/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div></div>
 
 
 
@@ -14437,7 +14466,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796492735">wire_weaver 0.6.0 · 0d03d24 · built 2026-12-05 17:45 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796579366">wire_weaver 0.6.0 · 2da9fb4 · built 2026-12-06 17:49 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

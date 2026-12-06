@@ -155,7 +155,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`motor_demo`](examples/motor_demo) | runtime | The motor controller demo: a field oriented controller on a simulated motor, its variables observed in three rate tiers |
 | [`motor_demo_api`](examples/motor_demo_api) | runtime | API of the motor controller demo: about 50 variables in three rate tiers, observed while it runs |
 | [`mount_backend_api`](tests/mount_backend_api) | runtime | The backend mounted in the mount forwarder tests (SRV-78): a hub with calls and a nested trait |
-| [`mount_module`](tests/mount_module) | runtime | A mount slot served by a module in the device's own process (SRV-81): load, unload, reload, misbehaving modules |
+| [`mount_model_api`](tests/mount_model_api) | runtime | The template of a model a mount slot serves built at run time (SRV-92): a root of properties |
+| [`mount_module`](tests/mount_module) | runtime | A mount slot served by a module in the device's own process (SRV-81): load, unload, reload, misbehaving modules, a model built at run time |
 | [`mounts`](tests/mounts) | runtime | Server and client of mount slots (SRV-76): presence, requests under a slot, introspection below the root, names |
 | [`mounts_api`](tests/mounts_api) | runtime | Mount slots (SRV-76): a TV whose hub and extensions are APIs of other processes, known only at run time |
 | [`multi_req`](tests/multi_req) | runtime | Tests of multi requests (MultiCall, MultiRead, MultiWrite) and malformed ones against a real server |
@@ -253,7 +254,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`ww_calloop`](ww_calloop) | runtime | WireWeaver host server on a calloop event loop: its clock, TCP and UDP listeners |
 | [`ww_client_server`](ww_client_server) | runtime | Client-server API model data types for both no_std and std. |
 | [`ww_clock_sync`](ww_clock_sync) | runtime | Host clock sync for WireWeaver devices: fits each device's clock against the host's and steers it onto UTC (ww_timebase::Clock) |
-| [`ww_device`](ww_device) | runtime | WireWeaver device side: sans-IO link state machine and event loop building blocks, no_std and no alloc |
+| [`ww_device`](ww_device) | runtime | WireWeaver device side: sans-IO link state machine and event loop building blocks, no_std and no alloc (feature model: a host's run-time mount module, with alloc) |
 | [`ww_dns_sd`](ww_dns_sd) | runtime | Announces WireWeaver WebSocket servers on the LAN over DNS-SD as _wireweaver._tcp |
 | [`ww_framer`](ww_framer) | runtime | Packs many small WireWeaver messages into one packet or splits a big one across several |
 | [`ww_hub`](ww_hub) | runtime | The ww hub: one process per user that holds WireWeaver devices and serves every program (SRV-13) |

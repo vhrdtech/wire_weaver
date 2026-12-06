@@ -7,7 +7,7 @@ rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "A mount slot served by a module in the device's own process (SRV-81): load, unload, reload, misbehaving modules"
+description = "A mount slot served by a module in the device's own process (SRV-81): load, unload, reload, misbehaving modules, a model built at run time"
 
 [package.metadata.cargo-machete]
 # the code ww_codegen! generates names ww_keyed (the keys of `mounts!`) and ww_stream (the observable presence)
@@ -27,10 +27,15 @@ tracing-subscriber.workspace = true
 wire_weaver.workspace = true
 wire_weaver_client = { workspace = true, features = ["in_process"] }
 ww_client_server.workspace = true
-ww_device.workspace = true
+ww_device = { workspace = true, features = ["model"] }
 ww_keyed = { workspace = true, features = ["std"] }
 ww_self = { workspace = true, features = ["std"] }
+ww_si = { workspace = true, features = ["std"] }
 ww_stream.workspace = true
+
+[dev-dependencies]
+# the template the model tests build their model from (SRV-92)
+mount_model_api.workspace = true
 
 [lints]
 workspace = true

@@ -8,6 +8,7 @@
 
 ### 🚀 Features
 
+- `mount::ModelModule`, `PropertyTable`, `PropertyRefusal`, `ModelError` (feature `model`): serve a mount slot from a `ww_self` model built at run time, its properties' values in a table (SRV-92).
 - `Server` and `blocking::Server` call the backend's `global_into_mount` before dispatch (SRV-82).
 - `mount::ModuleTraits`, `MODULE_TRAITS_MAX`, `LoadError::TooManyTraits`, `TraitsTooDeep`: global paths reach a loaded module's traits (SRV-82).
 - `mount::ModuleSlot`, `Module`, `Linked`, `Outbox`: serve a mount slot from a module in the firmware's process, checked, no heap (SRV-81).

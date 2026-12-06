@@ -246,6 +246,7 @@ nav = [
                             "advanced/modules.md",
                             "advanced/module_slot.md",
                             "advanced/module_checks.md",
+                            "advanced/model_module.md",
                             "advanced/wasm_slot.md",
                             "advanced/module_cost.md"
                         ]

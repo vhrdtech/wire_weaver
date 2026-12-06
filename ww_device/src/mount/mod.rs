@@ -15,6 +15,9 @@
 //! wasm trap) is unloaded. Nothing a module sends makes the slot panic.
 //!
 //! Everything lives in the slot, which is set up in place in a `static` ([ModuleSlot::init]): no heap.
+//!
+//! On a host, feature `model` adds `ModelModule`: a module serving an API built at run time as a `ww_self` model,
+//! its properties' values in a table of the host's (SRV-92).
 
 use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
@@ -33,10 +36,14 @@ use ww_self::hash::{SIGNATURE_LEN, api_hash};
 use crate::sub_range;
 
 mod global_paths;
+#[cfg(feature = "model")]
+mod model;
 use global_paths::TraitTable;
 pub use global_paths::{
     MODULE_TRAIT_DEPTH_MAX, MODULE_TRAIT_IDS_MAX, MODULE_TRAITS_MAX, ModuleTraits,
 };
+#[cfg(feature = "model")]
+pub use model::{INTROSPECT_CHUNK_MAX, ModelError, ModelModule, PropertyRefusal, PropertyTable};
 
 /// Ids in the front's path of anything under a slot: the slot's `api` and the path below it.
 pub const PATH_IDS_MAX: usize = 16;
@@ -159,6 +166,16 @@ impl<'b> Outbox<'b> {
             Ok(message.len())
         })
         .map_err(|_| OutboxFull)
+    }
+
+    /// Bytes a message may have to fit what is left.
+    #[cfg(feature = "model")]
+    fn room(&self) -> usize {
+        self.buf
+            .len()
+            .saturating_sub(self.len)
+            .saturating_sub(OUTBOX_LEN_BYTES)
+            .min(usize::from(u16::MAX))
     }
 }
 

@@ -146,6 +146,7 @@ module_paths_api = { layer = "runtime", no_std = true }
 mount_backend_api = { layer = "runtime", no_std = true }
 motor_demo = { layer = "runtime" }
 motor_demo_api = { layer = "runtime", no_std = true }
+mount_model_api = { layer = "runtime", no_std = true }
 mount_module = { layer = "runtime" }
 mounts = { layer = "runtime" }
 mounts_api = { layer = "runtime", no_std = true }

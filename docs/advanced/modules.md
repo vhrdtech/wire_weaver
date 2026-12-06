@@ -35,5 +35,6 @@ A mount module in either slot serves this API:
 |---|---|
 | [A module slot](module_slot.md) | `ModuleSlot` in the firmware: loading a mount module, the slot's handlers, presence and global paths. |
 | [What the slot checks](module_checks.md) | A mount module is untrusted code: what the slot checks, counts and refuses. |
+| [A model built at run time](model_module.md) | `ModelModule` on a host: an API known only at run time, its values in a table. |
 | [Wasm in a slot](wasm_slot.md) | The module ABI, the two interpreters, and the example on B135B. |
 | [Limits and cost](module_cost.md) | Fixed limits, and the flash, heap, stack and cycles that slots and interpreters take. |

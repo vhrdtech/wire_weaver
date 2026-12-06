@@ -19,6 +19,8 @@ use ww_client_server::{
 use crate::modules::{Broken, HubControl, HubModule, Loaded, TvModule, hub_impl, tv_impl};
 use crate::tv::{Control, start};
 
+mod model;
+
 mod clients {
     use wire_weaver_client::{ClientConfig, Commander, WwClient};
 

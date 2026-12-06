@@ -20,6 +20,8 @@
 //! Medium specific crates (e.g., `wire_weaver_usb_embassy`) only provide packet or byte IO and descriptors.
 #![no_std]
 
+#[cfg(feature = "model")]
+extern crate alloc;
 #[cfg(feature = "std")]
 extern crate std;
 

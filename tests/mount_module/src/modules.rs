@@ -4,9 +4,12 @@ use std::sync::{Arc, Mutex};
 
 use wire_weaver::prelude::*;
 use wire_weaver::ww_api::mount::{MountName, MountPresence};
+use wire_weaver::ww_api::ww_error::CommonErrorOwned;
 use ww_client_server::ResourceIndex;
 use ww_client_server::mount::{MountAnswer, MountRequest};
-use ww_device::mount::{Linked, Module, ModuleError, Outbox};
+use ww_device::mount::{
+    Linked, ModelModule, Module, ModuleError, Outbox, PropertyRefusal, PropertyTable,
+};
 
 /// The models the modules hand their slot: the API-73 bundles of their roots.
 pub mod models {
@@ -276,11 +279,74 @@ impl Module for Broken {
     }
 }
 
+/// The values behind a model built at run time from `mount_model_api`'s template, shared with the test.
+#[derive(Default)]
+pub struct Settings {
+    /// The `duty` of the template, by its id 0.
+    pub duty: u8,
+    /// The `run_time` of the template, by its id 1, in ms.
+    pub run_time: u16,
+    /// Writes of the template's `start`, id 2.
+    pub starts: u32,
+    /// Every read and write is refused `Busy`.
+    pub busy: bool,
+}
+
+/// [Settings] as the table of a [ModelModule]: each value as its type's shrink_wrap bytes.
+#[derive(Clone, Default)]
+pub struct SettingsTable(pub Arc<Mutex<Settings>>);
+
+type Duty = ww_si::Fixed<ww_si::units::Ratio, ww_si::prefix::Centi, u8, ww_si::Range<0, 100>>;
+type RunTime = ww_si::Fixed<ww_si::units::Second, ww_si::prefix::Milli, u16>;
+
+// --8<-- [start:table]
+impl PropertyTable for SettingsTable {
+    fn read(&self, id: u32, out: &mut Vec<u8>) -> Result<(), PropertyRefusal> {
+        let settings = self
+            .0
+            .lock()
+            .expect("a test that panicked holding the settings ends the run");
+        if settings.busy {
+            return Err(PropertyRefusal::Common(CommonErrorOwned::Busy));
+        }
+        let bytes = match id {
+            0 => Duty::try_new(settings.duty)
+                .expect("the table holds a duty in range")
+                .to_ww_bytes_owned(),
+            1 => RunTime::new(settings.run_time).to_ww_bytes_owned(),
+            _ => return Err(PropertyRefusal::Unimplemented),
+        };
+        out.extend(bytes.expect("a value encodes"));
+        Ok(())
+    }
+
+    fn write(&mut self, id: u32, value: &[u8]) -> Result<(), PropertyRefusal> {
+        let mut settings = self
+            .0
+            .lock()
+            .expect("a test that panicked holding the settings ends the run");
+        if settings.busy {
+            return Err(PropertyRefusal::Common(CommonErrorOwned::Busy));
+        }
+        match id {
+            0 => {
+                let duty = Duty::from_ww_bytes(value).map_err(|_| PropertyRefusal::Undecodable)?;
+                settings.duty = duty.get();
+            }
+            2 => settings.starts += 1,
+            _ => return Err(PropertyRefusal::Unimplemented),
+        }
+        Ok(())
+    }
+}
+// --8<-- [end:table]
+
 /// Every module of the tests, in one slot type.
 pub enum Loaded {
     Hub(HubModule),
     Tv(Box<Linked<TvModule>>),
     Broken(Broken),
+    Model(Box<ModelModule<SettingsTable>>),
 }
 
 impl Module for Loaded {
@@ -289,6 +355,7 @@ impl Module for Loaded {
             Loaded::Hub(m) => m.model(),
             Loaded::Tv(m) => m.model(),
             Loaded::Broken(m) => m.model(),
+            Loaded::Model(m) => m.model(),
         }
     }
 
@@ -302,6 +369,7 @@ impl Module for Loaded {
             Loaded::Hub(m) => m.process(request, events, reply),
             Loaded::Tv(m) => m.process(request, events, reply),
             Loaded::Broken(m) => m.process(request, events, reply),
+            Loaded::Model(m) => m.process(request, events, reply),
         }
     }
 
@@ -310,6 +378,7 @@ impl Module for Loaded {
             Loaded::Hub(m) => m.poll(events),
             Loaded::Tv(m) => m.poll(events),
             Loaded::Broken(m) => m.poll(events),
+            Loaded::Model(m) => m.poll(events),
         }
     }
 }

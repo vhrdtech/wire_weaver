@@ -2905,10 +2905,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mount_model_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "mount_module"
 version = "0.1.0"
 dependencies = [
  "mount_backend_api",
+ "mount_model_api",
  "mounts_api",
  "tests_common",
  "tokio",
@@ -2919,6 +2928,7 @@ dependencies = [
  "ww_device",
  "ww_keyed",
  "ww_self",
+ "ww_si",
  "ww_stream",
 ]
 
@@ -6010,6 +6020,7 @@ dependencies = [
  "tokio",
  "wire_weaver",
  "ww_client_server",
+ "ww_error",
  "ww_framer",
  "ww_global",
  "ww_link",

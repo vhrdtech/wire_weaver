@@ -2,7 +2,7 @@
 name = "ww_device"
 version.workspace = true
 authors.workspace = true
-description = "WireWeaver device side: sans-IO link state machine and event loop building blocks, no_std and no alloc"
+description = "WireWeaver device side: sans-IO link state machine and event loop building blocks, no_std and no alloc (feature model: a host's run-time mount module, with alloc)"
 edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true
@@ -36,6 +36,8 @@ udp = ["embassy-net?/udp"]
 std = ["udp", "ww_link/std"]
 # embassy-net sockets for the enabled media: WebSocket on a TCP socket, UDP on a UDP socket
 embassy-net = ["embassy-time", "dep:embassy-net"]
+# mount::ModelModule: a mount slot served from a model built at run time, on a host (alloc and std)
+model = ["ww_self/std", "dep:ww_error", "ww_error/std"]
 
 [dependencies]
 defmt = { workspace = true, optional = true }
@@ -52,6 +54,8 @@ rtt-target = { workspace = true, optional = true }
 shrink_wrap.workspace = true
 wire_weaver.workspace = true
 ww_client_server.workspace = true
+# CommonErrorOwned, the refusal a ModelModule's table answers with (feature model)
+ww_error = { workspace = true, optional = true }
 ww_framer.workspace = true
 ww_global.workspace = true
 ww_link.workspace = true

@@ -524,6 +524,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the module says is checked, and a fault unloads it. A call takes 4 180 instructions and 1.6 KB of stack on a Cortex-M3
   at `fw-z`; effect caps go in `ModuleSlot::forward` with TR-24. Pointers: [Docs](docs/advanced/module_slot.md),
   `tests/mount_module`, `ww_device` `mount::tests`, `examples_mcu/mcu_qemu` `qemu-mount-module`.
+- ✅ **SRV-92 Mount slot from a model built at run time** — `ww_device::mount::ModelModule` (feature `model`, on a host)
+  serves a mount slot from a `ww_self` model built at run time, such as a plugin's settings table: a root of `const`,
+  `ro`, `rw` and `wo` properties whose values a `PropertyTable` reads and writes by id. Requests get a generated
+  server's answers, the slot's presence carries the model's hash, and the model with docs goes out in chunks over the
+  slot's polls. Pointers: [Docs](docs/advanced/model_module.md), `tests/mount_module` `tests::model`, `ww_device`
+  `mount::model::tests`.
 - ✅ **SRV-83 Two borrowed observable slot presences** — An async `no_alloc` server whose observed getters return values
   borrowed from the server (two slots' `MountPresence<'_>`) compiles, as each getter is read where its value is used. It
   costs 0.4 KiB of flash for 4 observed properties on a Cortex-M0+ at `fw-z`. Pointers:

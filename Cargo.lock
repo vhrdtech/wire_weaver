@@ -4455,6 +4455,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "source_bundle_mount_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver_core",
+ "ww_api",
+ "ww_snapshots",
+]
+
+[[package]]
 name = "source_wire_api"
 version = "0.1.0"
 dependencies = [

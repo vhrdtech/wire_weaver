@@ -1,0 +1,29 @@
+[package]
+name = "source_bundle_mount_api"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "An API with a mount slot that embeds its bundle made from the source (EVO-93)."
+
+# Wire version of the API (EVO-31): link setup decides on its line, `#[since]` names its revisions
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+default = ["std"]
+# turns no_std off and forwards std to ww_api
+std = ["ww_api/std"]
+
+[dependencies]
+ww_api.workspace = true
+
+[dev-dependencies]
+wire_weaver_core.workspace = true
+ww_snapshots.workspace = true
+
+[lints]
+workspace = true

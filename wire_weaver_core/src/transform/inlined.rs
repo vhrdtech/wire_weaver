@@ -4,7 +4,7 @@ use super::crate_walker::Scratch;
 use super::macro_cache::{MacroLoad, load_in_macro};
 use super::snapshot::{load_crate_in, load_root_in};
 use anyhow::{Result, anyhow};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use ww_self::ApiBundleOwned;
 use ww_self::inline::inline_skipped;
 use ww_snapshots::cargo::CargoSources;
@@ -17,8 +17,9 @@ use ww_version::FullVersionOwned;
 ///
 /// Every crate is read where the build pins it. In a proc macro that is the `Cargo.lock` the walk of the crate being
 /// compiled finds and checks against what Cargo compiled ([ww_snapshots::rustc]); the crates whose definitions are
-/// put back are walked by the same lock. Each of them is walked as for its own snapshot, so the bytes are those of
-/// the snapshots that crate would save from the same source.
+/// put back are walked by the same lock, and so are the crates they name when a signature of theirs needs one
+/// (`ww_api::mount::MountPresence` holds a `ww_version::FullVersion`). Each of them is walked as for its own
+/// snapshot, so the bytes are those of the snapshots that crate would save from the same source.
 ///
 /// An error when a definition can't be put back: its crate isn't one the walk read, or its source has no
 /// definition with the signature the bundle names.
@@ -47,6 +48,8 @@ pub(crate) fn load_inlined_with(
     };
     let mut lock = None;
     let mut walked: Vec<ApiBundleOwned> = vec![];
+    // directories of the crates the walked crates name, as their walks found them
+    let mut dep_dirs: Vec<(FullVersionOwned, PathBuf)> = vec![];
     // the crates the bundle names first, in their order, then those that definitions put back name in turn
     let mut wanted: Vec<FullVersionOwned> = bundle.ext_crates.iter().skip(1).cloned().collect();
     loop {
@@ -57,7 +60,13 @@ pub(crate) fn load_inlined_with(
             {
                 continue;
             }
-            let dir = scratch.crate_dir(&version).ok_or_else(|| {
+            let dir = scratch.crate_dir(&version).or_else(|| {
+                dep_dirs
+                    .iter()
+                    .find(|(v, _)| *v == version)
+                    .map(|(_, dir)| dir.clone())
+            });
+            let dir = dir.ok_or_else(|| {
                 anyhow!(
                     "{} {}: a crate the walk of {} did not read",
                     version.crate_id,
@@ -72,7 +81,14 @@ pub(crate) fn load_inlined_with(
             let mut dep = Scratch::default();
             dep.sources = sources();
             dep.sources.lock_file = Some(lock.clone());
-            walked.push(load_crate_in(&dir, &mut dep)?.0);
+            let dep_bundle = load_crate_in(&dir, &mut dep)?.0;
+            // the crates this one names, found by its own walk: a signature of its definitions may need theirs
+            for named in dep_bundle.ext_crates.iter().skip(1) {
+                if let Some(dir) = dep.crate_dir(named) {
+                    dep_dirs.push((named.clone(), dir));
+                }
+            }
+            walked.push(dep_bundle);
         }
         let resolve =
             |v: &FullVersionOwned| walked.iter().find(|b| b.ext_crates.first() == Some(v));
@@ -80,11 +96,26 @@ pub(crate) fn load_inlined_with(
         if left.is_empty() {
             return Ok(bundle);
         }
-        wanted = left
-            .iter()
-            .filter_map(|n| n.crate_version.clone())
-            .filter(|v| !walked.iter().any(|b| b.ext_crates.first() == Some(v)))
-            .collect();
+        // a crate not walked yet, or, for one walked, the crates it names: a definition of a walked crate is left
+        // out when its signature needs a definition of a crate it names (`MountPresence` of ww_api, `FullVersion` of
+        // ww_version)
+        let is_walked =
+            |v: &FullVersionOwned| walked.iter().any(|b| b.ext_crates.first() == Some(v));
+        wanted = vec![];
+        for version in left.iter().filter_map(|n| n.crate_version.as_ref()) {
+            let named = match walked
+                .iter()
+                .find(|b| b.ext_crates.first() == Some(version))
+            {
+                Some(b) => b.ext_crates.iter().skip(1).collect(),
+                None => vec![version],
+            };
+            for v in named {
+                if !is_walked(v) && !wanted.contains(v) {
+                    wanted.push(v.clone());
+                }
+            }
+        }
         if wanted.is_empty() {
             let left: Vec<String> = left.iter().map(ToString::to_string).collect();
             return Err(anyhow!(
@@ -101,7 +132,6 @@ mod tests {
     use super::*;
     use crate::transform::crate_walker::tests::{run, scratch_dir, write};
     use std::fs;
-    use std::path::PathBuf;
     use std::process::Command;
     use ww_self::{FieldsOwned, TypeLocationOwned, TypeOwned};
     use ww_snapshots::rustc::{BuildScript, LeavesBuildScript, RustcBuild, WALK_INSTEAD};

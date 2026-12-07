@@ -400,6 +400,36 @@
         <loc>https://ww.vhrd.tech/cli_reference/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/compare/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/compare/binder/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/compare/ble_gatt/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/compare/capnproto/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/compare/erpc/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/compare/flatbuffers/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/compare/grpc/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/compare/mavlink/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/compare/postcard/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/compare/protobuf/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/dev_tool/</loc>
       </url>
       <url>

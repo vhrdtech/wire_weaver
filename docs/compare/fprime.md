@@ -7,8 +7,8 @@ level: basic
 F Prime, written F´, is a framework for flight software from NASA's Jet Propulsion Laboratory. It runs on CubeSats,
 small spacecraft and instruments, and JPL lists the Mars helicopter Ingenuity among its projects. Of the frameworks in
 this section, F Prime is the closest to WireWeaver in what a device offers to the ground. Commands, telemetry channels,
-events and parameters correspond to [[methods]], [[observed]] values, logs and settings. The two differ in how the ground learns
-the device's model and in how the model changes.
+events and parameters correspond to [[methods]], [[observed]] values, logs and settings. The two differ in how the
+ground learns the device's model and in how the model changes.
 
 ## What each one is
 
@@ -25,7 +25,7 @@ keep its model in flash and send it on request.
 
 | | F Prime | WireWeaver |
 |---|---|---|
-| Definition | FPP models of components, ports and topologies | A Rust trait |
+| Definition | FPP models of components, ports and topologies | A Rust trait and Rust types |
 | Firmware language | C++ | Rust, `no_std` |
 | Commands | An opcode and arguments; the reply is a status code | A method with typed arguments and a typed result or error |
 | Telemetry | Channels sent down at the rate of a rate group, with limits in yellow, orange and red | Properties the host [[observes]] on change, periodically or both; [[bounds]] in the type |
@@ -45,10 +45,10 @@ An F Prime command answers with a status: done, invalid opcode, validation error
 command produces comes back separately, as an event or a telemetry value. This fits operations over a slow and
 intermittent link, where an operator sends a command and watches its effects later.
 
-A WireWeaver [[method]] returns its result in the reply, with its own type and its own error type. Telemetry is a [[property]]
-that the host [[observes]]. Its type carries its unit and its bounds, so the host knows that a value is in millivolts and
-can never exceed 3300. F Prime keeps limits on the ground as alarm levels, and units stay in the format string and the
-documentation.
+A WireWeaver [[method]] returns its result in the reply, with its own type and its own error type. Telemetry is a
+[[property]] that the host [[observes]]. Its type carries its unit and its bounds, so the host knows that a value is in
+millivolts and can never exceed 3300. F Prime keeps limits on the ground as alarm levels, and units stay in the format
+string and the documentation.
 
 ## The dictionary and the device's model
 
@@ -62,6 +62,27 @@ items, types, units and documentation without the API crate. A build without it 
 
 The two ends also compare [[wire version]] lines when they connect, so a host refuses a device it cannot talk to. The
 `ww api check` command compares each change with the saved [[snapshot]] and names the version bump it needs.
+
+## Types and the shape of an API
+
+| | F Prime | WireWeaver |
+|---|---|---|
+| Types | 8- to 64-bit integers, `F32`, `F64`, `bool`, strings with a maximum size, fixed arrays, structs, enums; no unions, optional values or variable-length lists | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Many instances of one interface | Component instances, each with a base id added to its command, event and channel ids; port arrays | An [[array]] of traits, properties, streams or sinks, such as `port[]`; the device checks each index before a handler runs |
+| Items found by a key | Numeric ids for commands, channels, events and parameters | A [[keyed array]]: elements found by any key without a float; the client caches each key's index |
+| APIs attached at run time | None: the topology is fixed when the software is built | A [[mount slot]]: an API served by another process or a loaded module, learned at run time |
+| Identity of an API | Framework and project versions in the dictionary; no hash | The [[wire version]], checked at link setup, and the [[API hash]], 8 bytes of SHA-256 over the API's description |
+| Shared interfaces | Framework components such as the command dispatcher and the parameter database, reused across missions | Traits of any crate, attached with `ww_impl!`; the [[standard library]]'s traits have [[global trait paths]], so tools find them on any device |
+| Errors | A command response code such as `VALIDATION_ERROR`; events with a severity | Each method's own error type, [[common errors]] such as `Busy`, and framework errors that name where they arose |
+
+F Prime reuses components, not interfaces. A mission instantiates the framework's command dispatcher, telemetry channel
+and parameter database, and each instance gets a base id. The ids of all instances form one flat numeric space, fixed
+when the software is built. A WireWeaver API attaches traits from other crates by path. Tools find the
+[[standard library]]'s traits on any device by their [[global trait paths]].
+
+F Prime has no union, optional value or variable-length list, and a command returns only a status code such as
+`VALIDATION_ERROR`. A WireWeaver [[method]] returns its own type, which can be an enum with data, a list or an `Option`.
+It also has its own error type.
 
 ## Which one fits
 

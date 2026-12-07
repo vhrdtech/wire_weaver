@@ -57,6 +57,21 @@ The Rust `flatbuffers` crate builds without `std`, but its builder and its verif
 allocator. Reading a buffer that has passed the verifier needs none. [[ShrinkWrap]] reads and writes without an
 allocator. A writer fills a buffer the caller gives it, and a reader borrows strings and lists from the received buffer.
 
+## Types and the shape of an API
+
+| | FlatBuffers | ShrinkWrap |
+|---|---|---|
+| Types | 8- to 64-bit integers, floats, an 8-bit `bool`, strings, vectors, fixed arrays inside structs, enums and unions of tables; no maps, generics, bounds or units | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Maps | A vector sorted by a `key` field, searched with a binary search | None: a list of pairs; in an API, a [[keyed array]] |
+| Identity of an API | An optional 4-byte file identifier, checked by the verifier; `flatc --conform` checks a schema change at build time | Nothing in a value's bytes; the [[evolution checker]] checks a change at build time |
+| Shared interfaces | `include` and namespaces; no inheritance | Types of any crate, such as `ww_si`'s units and `ww_version`'s versions |
+
+A FlatBuffers vector sorted by its `key` field is searched in place, without decoding it. [[ShrinkWrap]] has no map
+type, and a reader walks a list of pairs one by one.
+
+A `bool` takes a byte in FlatBuffers and a bit in ShrinkWrap. FlatBuffers has no integers between its fixed sizes, while
+ShrinkWrap writes a `U12` in exactly 12 bits.
+
 ## Which one fits
 
 FlatBuffers fits large data that is read in parts, such as files, caches and shared memory. It also fits messages

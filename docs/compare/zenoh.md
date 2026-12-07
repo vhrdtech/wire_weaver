@@ -64,6 +64,25 @@ The two can work together. A program on a PC can hold a WireWeaver [[connection]
 [[observes]] on Zenoh keys. Other machines then subscribe to them, and the program turns their requests into calls on
 the device. The device keeps its small, typed API, and the network sees the device's data like any other.
 
+## Types and the shape of an API
+
+| | Zenoh | WireWeaver |
+|---|---|---|
+| Types | Bytes; the zenoh-ext serializer adds integers, floats, strings, lists, maps and tuples, without a schema | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Many instances of one interface | Keys that differ in one chunk, matched with wildcards such as `room275/*/temperature` | An [[array]] of traits, properties, streams or sinks, such as `port[]`; the device checks each index before a handler runs |
+| Items found by a key | Keys are the only addressing; a query reaches every queryable whose key matches | A [[keyed array]]: elements found by any key without a float; the client caches each key's index |
+| APIs attached at run time | Any node declares or retracts subscribers and queryables at any time | A [[mount slot]]: an API served by another process or a loaded module, learned at run time |
+| Identity of an API | None for payloads; an encoding tag with a free-form schema string | The [[wire version]], checked at link setup, and the [[API hash]], 8 bytes of SHA-256 over the API's description |
+| Shared interfaces | None in the protocol; conventions such as ROS 2's key layout, which puts a type hash in each key | Traits of any crate, attached with `ww_impl!`; the [[standard library]]'s traits have [[global trait paths]], so tools find them on any device |
+| Errors | A reply can be an error with any payload; no standard codes | Each method's own error type, [[common errors]] such as `Busy`, and framework errors that name where they arose |
+
+Zenoh's only structure is the key. Many instances are keys that differ in one chunk, and a query reaches every queryable
+whose key matches. A WireWeaver array and its keyed form live on one device, and the device lists the valid indices.
+
+Zenoh carries no schema identity: the payload has an encoding tag and a free-form schema string. ROS 2 over Zenoh adds a
+type hash to each key, so that publishers and subscribers of different types never meet. WireWeaver compares the
+[[wire version]] once per link, and the [[API hash]] names the exact revision.
+
 ## Which one fits
 
 Zenoh fits systems of many machines that share data without knowing each other: robots, vehicles and fleets, from cloud

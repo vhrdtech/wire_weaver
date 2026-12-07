@@ -79,6 +79,23 @@ the Microsoft ASN.1 library bulletin MS04-007 and a 2021 heap overflow in NSS, C
 fully general BER "fraught with peril". PER and [[ShrinkWrap]] readers face the same risk from the lengths they read,
 and the ShrinkWrap reader is fuzzed for it in its own repository.
 
+## Types and the shape of an API
+
+| | ASN.1 with UPER | WireWeaver with [[ShrinkWrap]] |
+|---|---|---|
+| Types | Integers of any size with value ranges, reals, strings of many alphabets, bit and octet strings, lists of a fixed or bounded size, `CHOICE`, `OPTIONAL` and `DEFAULT`, parameterized and recursive types; no maps or units | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Items found by a key | Information object sets: a table keyed by an object identifier picks a field's type, as for X.509's algorithm parameters | None: a list of pairs; in an API, a [[keyed array]] |
+| Identity of an API | Object identifiers name modules in a worldwide registration tree; a PER message carries none | Nothing in a value's bytes; the [[API hash]] names an API's revision |
+| Shared interfaces | Modules imported by object identifier; widely reused modules such as those of X.509 | Types of any crate, such as `ww_si`'s units and `ww_version`'s versions |
+| Errors | None in the notation; protocols define their own, such as ROSE's operations with `ERRORS` | Each method's own error type, [[common errors]] such as `Busy`, and framework errors that name where they arose |
+
+ASN.1 reaches further than [[ShrinkWrap]] with constraints. A value range, a size range or an alphabet shrinks the PER
+encoding, and a parameterized type works like a generic. ShrinkWrap picks the width in the type, so `U12` is 12 bits,
+and a `Range` bound is checked on decode without changing the bytes.
+
+ASN.1 has no units, and Dubuisson's book carries one in a comment: `-- in Centigrade scale`. A `Fixed` in ShrinkWrap
+holds its unit and scale in the type, at no cost in bytes.
+
 ## Which one fits
 
 ASN.1 fits protocols that many vendors implement independently from one written standard, and that live for decades. It

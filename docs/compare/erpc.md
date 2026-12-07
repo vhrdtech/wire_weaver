@@ -24,7 +24,7 @@ through the [[dynamic client]], the `ww` tool or Python.
 
 | | eRPC | WireWeaver |
 |---|---|---|
-| Interface definition | A `.erpc` file | A Rust trait |
+| Interface definition | A `.erpc` file | A Rust trait and Rust types |
 | Generated code | C or C++ on both ends; Python and an experimental Java for hosts | Rust server and client; `ww` and Python need no generated code |
 | Firmware language | C or C++ | Rust, `no_std` |
 | What an API holds | Functions, `oneway` functions and callbacks | Methods, properties that can be observed, streams, sinks and constants |
@@ -67,6 +67,25 @@ two-function example, built with IAR. The smallest WireWeaver server with one [[
 a Cortex-M0+, built with `opt-level = "z"`. The two figures come from different compilers, cores and examples, so they
 show the scale, not an exact ratio. [What a server costs in flash](../articles/flash_budget.md) breaks down the
 WireWeaver number.
+
+## Types and the shape of an API
+
+| | eRPC | WireWeaver |
+|---|---|---|
+| Types | 8- to 64-bit integers, floats, `bool`, strings, binary, lists with a length, fixed arrays, structs, unions with a discriminator, enums and callbacks; no maps, generics, defaults or units | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Many instances of one interface | None: each interface has one fixed 8-bit id | An [[array]] of traits, properties, streams or sinks, such as `port[]`; the device checks each index before a handler runs |
+| Items found by a key | None | A [[keyed array]]: elements found by any key without a float; the client caches each key's index |
+| APIs attached at run time | Services added and removed at run time, with ids fixed by the generator; no discovery | A [[mount slot]]: an API served by another process or a loaded module, learned at run time |
+| Identity of an API | Optional: a CRC-16 of the interface files seeds each frame's CRC | The [[wire version]], checked at link setup, and the [[API hash]], 8 bytes of SHA-256 over the API's description |
+| Shared interfaces | `import` of other interface files; types from C headers | Traits of any crate, attached with `ww_impl!`; the [[standard library]]'s traits have [[global trait paths]], so tools find them on any device |
+| Errors | `erpc_status_t` codes for the transport; application errors are return values | Each method's own error type, [[common errors]] such as `Busy`, and framework errors that name where they arose |
+
+eRPC folds its interface check into its framing. With `@crc`, the generator computes a CRC-16 over the bytes of the
+interface files, comments included. Both ends use it as the start value of every frame's CRC. A mismatch fails every
+frame with `kErpcStatus_CrcCheckFailed`, the same error that a corrupted frame gives.
+
+A WireWeaver device reports its [[wire version]] and its [[API hash]] at link setup, and a host refuses a mismatch by
+name. The hash leaves doc comments out, so a changed comment changes nothing on the wire.
 
 ## Which one fits
 

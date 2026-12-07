@@ -24,7 +24,7 @@ strings and lists as 4-bit nibbles at the back of the buffer.
 
 | | Cap'n Proto | WireWeaver |
 |---|---|---|
-| Definition | A `.capnp` schema | A Rust trait |
+| Definition | A `.capnp` schema | A Rust trait and Rust types |
 | Encoding | 8-byte words, fixed-width fields, 64-bit pointers; optional packing | ShrinkWrap: bits packed, variable lengths as nibbles |
 | Reading | In place, through pointers checked as they are followed | In place, walking from the front |
 | Optional fields | None: every primitive field takes its space | `Option<T>` costs one bit when absent |
@@ -74,6 +74,26 @@ per item on a small link. It can't feed one step's result into the next.
 
 A WireWeaver [[server]] opts in with `multi_req = true`, because the feature costs flash.
 [Multi requests](../api/multi_requests.md) shows a bench supply that sets both channels in one request.
+
+## Types and the shape of an API
+
+| | Cap'n Proto | WireWeaver |
+|---|---|---|
+| Types | 8- to 64-bit integers, floats, `Bool`, `Text`, `Data`, lists, structs with unions, enums, generics over pointer types; no fixed arrays, maps, optional values, bounds or units | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Many instances of one interface | A list of capabilities, or a method that returns one per index | An [[array]] of traits, properties, streams or sinks, such as `port[]`; the device checks each index before a handler runs |
+| Items found by a key | A method that returns a capability per key, such as `open(name)` | A [[keyed array]]: elements found by any key without a float; the client caches each key's index |
+| APIs attached at run time | Capabilities passed at run time, also to a third party; interfaces called or served from schemas loaded at run time | A [[mount slot]]: an API served by another process or a loaded module, learned at run time |
+| Identity of an API | A 64-bit interface id and a 16-bit method number in each call; no handshake | The [[wire version]], checked at link setup, and the [[API hash]], 8 bytes of SHA-256 over the API's description |
+| Shared interfaces | Imports and interface inheritance, multiple included; random 64-bit ids, no registry | Traits of any crate, attached with `ww_impl!`; the [[standard library]]'s traits have [[global trait paths]], so tools find them on any device |
+| Errors | Exceptions of four types such as `overloaded`; application errors go in results | Each method's own error type, [[common errors]] such as `Busy`, and framework errors that name where they arose |
+
+Cap'n Proto builds instances and keys from capabilities. A method returns a capability for each channel or name, and
+capabilities move between parties at run time. WireWeaver addresses instances by index or key inside one tree, and
+[[mount slots]] attach whole APIs below a path.
+
+Every Cap'n Proto interface has a 64-bit id, random or derived from its parent's id and its name. A call carries it with
+the method's number, and an unknown pair raises `unimplemented`. Nothing compares schemas when a connection starts. A
+WireWeaver device reports its [[API hash]] at link setup, so a host knows the exact revision before its first call.
 
 ## Which one fits
 

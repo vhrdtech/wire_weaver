@@ -6,7 +6,8 @@ level: basic
 
 These pages compare WireWeaver with other frameworks and formats that solve a part of the same problem. Each page says
 what the other one is and sets the two side by side in a table. It then explains the differences that matter when you
-choose. They are meant for an engineer who knows one of the two and wants to place the other.
+choose. A second table compares the types and the parts of an API: instances, keys, run-time attachment, identity,
+shared interfaces and errors. The pages are meant for an engineer who knows one of the two and wants to place the other.
 
 Some pages compare whole frameworks: an interface definition, generated code and a way to make calls. Others compare
 data formats only, and there the comparison is with [[ShrinkWrap]], WireWeaver's [[wire format]]. Facts about the other

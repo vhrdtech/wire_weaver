@@ -27,7 +27,7 @@ travel over USB, a network or a [[debug probe]] in [[ShrinkWrap]], WireWeaver's 
 |---|---|---|
 | Purpose | Calls between processes on one device | Calls between a host and a device, or between programs on a PC |
 | Where the server runs | Linux with the Binder driver, which needs an MMU | A microcontroller, `no_std` and without an allocator; also a PC |
-| Definition | AIDL files | A Rust trait |
+| Definition | AIDL files | A Rust trait and Rust types |
 | Generated code | Java, C++ and Rust | Rust; Python and the `ww` tool need no generated code |
 | Transport | The kernel driver, one copy; Binder RPC over sockets and vsock | USB, RTT, UDP, WebSocket; TCP and local sockets on a PC |
 | Calls | Methods, waiting or `oneway` | Methods, properties with get, set and observe, streams and sinks |
@@ -71,6 +71,26 @@ lines. A client also knows what an older device lacks, and refuses such a call b
 Binder RPC carries the Binder protocol over Unix sockets, vsock and TCP. Android's virtualization framework uses it
 between virtual machines, and libbinder also builds for plain Linux and the Trusty secure OS. All of these still need a
 Linux-class system. Binder has no implementation for microcontrollers.
+
+## Types and the shape of an API
+
+| | Binder | WireWeaver |
+|---|---|---|
+| Types | `boolean`, `byte`, `char`, `int`, `long`, `float`, `double`, strings, arrays, lists, parcelables, unions and enums; no `short` and no unsigned types; maps in Java only; no bounds or units | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Many instances of one interface | A method returns an interface object per instance, or an array of them | An [[array]] of traits, properties, streams or sinks, such as `port[]`; the device checks each index before a handler runs |
+| Items found by a key | Service names, such as `android.hardware.vibrator.IVibrator/default`, or a method that takes a name | A [[keyed array]]: elements found by any key without a float; the client caches each key's index |
+| APIs attached at run time | Services registered with the service manager at run time; lazy services start on first use | A [[mount slot]]: an API served by another process or a loaded module, learned at run time |
+| Identity of an API | The interface's descriptor in every transaction; stable AIDL adds a version and a SHA-1 of the frozen API, which the client may compare | The [[wire version]], checked at link setup, and the [[API hash]], 8 bytes of SHA-256 over the API's description |
+| Shared interfaces | `android.hardware` packages shared by every vendor; an extension attached to any binder | Traits of any crate, attached with `ww_impl!`; the [[standard library]]'s traits have [[global trait paths]], so tools find them on any device |
+| Errors | Exception codes such as `EX_ILLEGAL_ARGUMENT`; a service's own error is one integer | Each method's own error type, [[common errors]] such as `Busy`, and framework errors that name where they arose |
+
+Binder reaches many instances through object references. A method returns an interface object for each channel, and the
+service manager finds services by name at run time. WireWeaver has no object references: arrays, keys and
+[[mount slots]] are places in one tree of paths. A host can list the valid indices and keys.
+
+Both name an API revision with a hash. Stable AIDL hashes the frozen AIDL files with SHA-1, and each client decides
+whether to compare it. A WireWeaver device reports its [[API hash]] at link setup. A host that meets a new hash when it
+reconnects learns the API again before it calls.
 
 ## Which one fits
 

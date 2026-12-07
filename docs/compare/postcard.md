@@ -26,7 +26,7 @@ device's [[server]] and the host's [[client]] from it, and [[ShrinkWrap]] encode
 
 | | postcard and postcard-rpc | WireWeaver |
 |---|---|---|
-| Definition | Types with serde derives, endpoints and topics declared with macros | A Rust trait |
+| Definition | Types with serde derives, endpoints and topics declared with macros | A Rust trait and Rust types |
 | What an API holds | Endpoints (request and response) and topics (one-way, either direction) | Methods, properties with get, set and observe, streams and sinks |
 | Encoding | serde's data model in order, variable-length integers | ShrinkWrap: bits packed, lengths as 4-bit nibbles at the back |
 | Adding a field | Changes the bytes; keeping revisions compatible is up to the user | Append it with a default; old readers skip it, new readers fill it in |
@@ -66,6 +66,26 @@ directives are close. On average, postcard is about 18 % above the smallest enco
 Plain ShrinkWrap keeps the ability to add fields, which postcard lacks. With layout directives, which set the width of
 each number, ShrinkWrap is the smallest or tied for the smallest on every message.
 [Why a wire format of its own](../intro/wire_format.md) has the chart.
+
+## Types and the shape of an API
+
+| | postcard and postcard-rpc | WireWeaver |
+|---|---|---|
+| Types | serde's data model: integers up to 128 bits, floats, `char`, strings, bytes, `Option`, lists, maps, tuples, structs and enums with data; recursive types derive no schema; no bounds or units | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Many instances of one interface | None: each endpoint has one path fixed at compile time; an index goes in the request | An [[array]] of traits, properties, streams or sinks, such as `port[]`; the device checks each index before a handler runs |
+| Items found by a key | Endpoint and topic paths only, fixed at compile time | A [[keyed array]]: elements found by any key without a float; the client caches each key's index |
+| APIs attached at run time | None: the dispatch table is fixed at compile time | A [[mount slot]]: an API served by another process or a loaded module, learned at run time |
+| Identity of an API | A key per endpoint: 64-bit FNV-1a over its path and its schema, shortened to 1, 2, 4 or 8 bytes | The [[wire version]], checked at link setup, and the [[API hash]], 8 bytes of SHA-256 over the API's description |
+| Shared interfaces | A standard set of endpoints (ping, schemas, logging) in every device | Traits of any crate, attached with `ww_impl!`; the [[standard library]]'s traits have [[global trait paths]], so tools find them on any device |
+| Errors | `WireError` for framework failures; an application's errors in its response type | Each method's own error type, [[common errors]] such as `Busy`, and framework errors that name where they arose |
+
+postcard-rpc identifies each endpoint by a hash of its path and its schema. A type that changes gives a new key, and the
+device answers `UnknownKey`: a mismatch shows per call, not at connection. The server picks the shortest key length
+without collisions, down to one byte. WireWeaver compares the [[wire version]] once per link, and the [[API hash]] names
+the exact revision.
+
+An endpoint has one path, fixed when it is compiled. Four channels are therefore four endpoints, or an index inside each
+request. A WireWeaver [[array]] declares the items once for all channels, and the device lists the valid indices.
 
 ## Which one fits
 

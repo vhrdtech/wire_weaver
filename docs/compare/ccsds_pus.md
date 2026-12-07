@@ -39,7 +39,7 @@ PUS services cover the same ground as a WireWeaver API. The table maps the main 
 
 | | CCSDS packets with PUS | WireWeaver |
 |---|---|---|
-| Definition | The standards, tailored per mission; a mission database, often in XTCE | A Rust trait |
+| Definition | The standards, tailored per mission; a mission database, often in XTCE | A Rust trait and Rust types |
 | Naming an item | An APID, a service type and subtype, and ids assigned per mission | A path of indices into the trait's tree |
 | Encoding | Parameters packed to the bit, as the mission database describes | ShrinkWrap: bits packed, lengths as 4-bit nibbles at the back |
 | Units and calibration | In the ground database: units, alarm limits, polynomials from raw to engineering values | In the type: `Fixed<Volt, Milli, i16>` with [[bounds]] |
@@ -73,6 +73,26 @@ and assign APIDs and structure ids so that changes stay apart.
 WireWeaver checks changes of content. A struct grows by appending fields with a default, and an old reader skips them.
 `ww api check` compares each change with the saved [[snapshot]] and names the version bump it needs. The two ends
 compare their [[wire version]] lines when they connect.
+
+## Types and the shape of an API
+
+| | CCSDS packets with PUS | WireWeaver |
+|---|---|---|
+| Types | Booleans, enumerations of 1 to 64 bits, integers of 4 to 16, 24, 32, 48 or 64 bits, reals, strings, times and fields deduced from others; XTCE adds integers of any width and calibrations | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Many instances of one interface | Services per application process (APID); housekeeping structures numbered by the mission | An [[array]] of traits, properties, streams or sinks, such as `port[]`; the device checks each index before a handler runs |
+| Items found by a key | Parameter ids unique across the spacecraft; message types by service and subtype | A [[keyed array]]: elements found by any key without a float; the client caches each key's index |
+| APIs attached at run time | No new services; reports, limit checks and schedules defined by telecommand in flight | A [[mount slot]]: an API served by another process or a loaded module, learned at run time |
+| Identity of an API | The PUS version in each packet; no hash; database versions kept on the ground | The [[wire version]], checked at link setup, and the [[API hash]], 8 bytes of SHA-256 over the API's description |
+| Shared interfaces | The standard services ST[01] to ST[23], tailored per mission; service numbers from 128 for a mission's own | Traits of any crate, attached with `ww_impl!`; the [[standard library]]'s traits have [[global trait paths]], so tools find them on any device |
+| Errors | Verification reports with failure codes that each mission defines | Each method's own error type, [[common errors]] such as `Busy`, and framework errors that name where they arose |
+
+PUS can define new reports in flight. `TC[3,1]` creates a housekeeping structure from a list of parameter ids, and
+`TC[12,5]` adds a limit check. WireWeaver fixes its items when the firmware is built, and a host picks which ones to
+[[observe]] and how often.
+
+Neither PUS nor XTCE identifies a database revision on the wire. A packet carries only the PUS version, 2 for the 2016
+edition, and the ground must load the database that matches the flight software. A WireWeaver device reports its
+[[API hash]] at link setup.
 
 ## Which one fits
 

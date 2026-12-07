@@ -24,7 +24,7 @@ and [[sink]] items for data that flows continuously. Nested traits group them, a
 
 | | Bluetooth GATT | WireWeaver |
 |---|---|---|
-| Definition | An attribute table, built in code or from a config | A Rust trait |
+| Definition | An attribute table, built in code or from a config | A Rust trait and Rust types |
 | Names on the wire | 16-bit handles; UUIDs found during discovery | A path of indices into the trait's tree |
 | Values | Bytes whose meaning the characteristic's specification defines | Typed values in [[ShrinkWrap]] |
 | Value size | Up to 512 bytes; 20 bytes per packet at the default MTU | Bounded by the device's buffers; the [[framer]] splits large messages |
@@ -62,6 +62,26 @@ defines its own codes, errors and ordering rules.
 
 A WireWeaver [[method]] is that pattern built in. It has typed arguments and a typed result or error. Each [[request]]
 carries a [[sequence number]], so several calls can be in flight, and each reply finds its call.
+
+## Types and the shape of an API
+
+| | Bluetooth GATT | WireWeaver |
+|---|---|---|
+| Types | Presentation formats of 2 to 128 bits, including 12-, 24- and 48-bit integers, floats, medical floats and UTF-8 strings; fields laid out by each characteristic's specification, with flags for optional ones | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Many instances of one interface | Several instances of one service, told apart by handle and a description such as `main` or `backup` | An [[array]] of traits, properties, streams or sinks, such as `port[]`; the device checks each index before a handler runs |
+| Items found by a key | 16-bit handles assigned by the server; UUIDs name the types | A [[keyed array]]: elements found by any key without a float; the client caches each key's index |
+| APIs attached at run time | Services added or removed while connected, announced with Service Changed | A [[mount slot]]: an API served by another process or a loaded module, learned at run time |
+| Identity of an API | UUIDs name services and characteristics; a 128-bit Database Hash covers the table's layout, not the value formats | The [[wire version]], checked at link setup, and the [[API hash]], 8 bytes of SHA-256 over the API's description |
+| Shared interfaces | Adopted services and profiles with 16-bit UUIDs; included services for composition | Traits of any crate, attached with `ww_impl!`; the [[standard library]]'s traits have [[global trait paths]], so tools find them on any device |
+| Errors | One-byte ATT error codes, with a range for each service's own errors | Each method's own error type, [[common errors]] such as `Busy`, and framework errors that name where they arose |
+
+A device with two batteries declares the Battery Service twice. The specification tells the instances apart by a
+description such as `main` or `backup`, in the Presentation Format descriptor of each Battery Level characteristic. A
+WireWeaver API declares `battery[]` once, and the device decides at run time which indices exist.
+
+The Database Hash lets a client check its cached copy of the attribute table without discovering it again. It covers the
+declarations of services and characteristics, so a changed value layout behind the same UUID leaves it unchanged. The
+[[API hash]] covers every type, so any change to a value's layout changes it.
 
 ## Which one fits
 

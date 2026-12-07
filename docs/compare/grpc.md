@@ -23,7 +23,7 @@ runs on a microcontroller, and over USB it needs no IP at all.
 
 | | gRPC | WireWeaver |
 |---|---|---|
-| Definition | A `service` in a `.proto` file | A Rust trait |
+| Definition | A `service` in a `.proto` file | A Rust trait and Rust types |
 | Where the server runs | A computer with an HTTP/2 stack | A microcontroller, `no_std` and without an allocator; also a PC |
 | Transport | HTTP/2 over TCP; browsers through a gRPC-Web proxy | USB, RTT, UDP, WebSocket; TCP and local sockets on a PC |
 | Calls | Unary, server streaming, client streaming, bidirectional | Methods, properties with get, set and observe, streams and sinks |
@@ -62,6 +62,26 @@ minimum interval, periodically, or on change with a heartbeat. The device enforc
 Continuous data, such as the samples of an ADC, goes through a stream. The stream's kind says whether loss is counted,
 prevented by acknowledgement, or ignored. [Observing](../basic/observing.md) and [streams](../basic/streams.md) show
 both.
+
+## Types and the shape of an API
+
+| | gRPC | WireWeaver |
+|---|---|---|
+| Types | Protobuf's: 32- and 64-bit integers, floats, strings, bytes, lists, maps and `oneof`; one message in and one out per method | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Many instances of one interface | None: a field in each request names the instance | An [[array]] of traits, properties, streams or sinks, such as `port[]`; the device checks each index before a handler runs |
+| Items found by a key | Resource names in request fields, such as `publishers/123/books/les-miserables`, by convention | A [[keyed array]]: elements found by any key without a float; the client caches each key's index |
+| APIs attached at run time | Services added while a server runs in some languages; proxies take unknown methods with a fallback handler | A [[mount slot]]: an API served by another process or a loaded module, learned at run time |
+| Identity of an API | The method's path, `/package.Service/Method`; no hash and no handshake | The [[wire version]], checked at link setup, and the [[API hash]], 8 bytes of SHA-256 over the API's description |
+| Shared interfaces | Standard health, reflection and channelz services; shared messages in googleapis; no service inheritance | Traits of any crate, attached with `ww_impl!`; the [[standard library]]'s traits have [[global trait paths]], so tools find them on any device |
+| Errors | 17 status codes, with details such as `BadRequest` or `RetryInfo` | Each method's own error type, [[common errors]] such as `Busy`, and framework errors that name where they arose |
+
+gRPC has no instances or object references. A [[request]] names what it acts on in a field, and Google's API design
+guide gives that field a path such as `publishers/123/books/les-miserables`. WireWeaver puts the instance into the
+request's path. The device checks the index before any [[handler]] runs, and a host can list the valid ones.
+
+A gRPC call names its method as `/package.Service/Method`, and nothing checks the message types behind it. An unknown
+method answers `UNIMPLEMENTED`, and a changed field follows protobuf's rules for unknown fields. A WireWeaver device
+reports its [[wire version]] and its [[API hash]] when the link is set up.
 
 ## Which one fits
 

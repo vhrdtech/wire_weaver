@@ -25,7 +25,7 @@ host's [[client]]. A command and its reply are then one typed call, not two mess
 
 | | MAVLink | WireWeaver |
 |---|---|---|
-| Definition | XML dialect files | A Rust trait |
+| Definition | XML dialect files | A Rust trait and Rust types |
 | Unit of design | A message with a numeric id | Methods, properties, streams and sinks in a tree |
 | Calls and replies | Conventions: `COMMAND_LONG` answered by `COMMAND_ACK` | A method call with a typed result or error |
 | Settings | The parameter protocol: names of up to 16 characters, every value in a `float` field | Properties of any type, with get, set and observe |
@@ -67,6 +67,26 @@ field's type.
 WireWeaver puts the unit into the type: a temperature in hundredths of a degree is a `Fixed<Kelvin, Centi, i16>` with a
 Celsius origin. It costs no byte on the wire. The compiler refuses to add it to a voltage, and the `ww` tool and Python
 print it with its unit. [Units](../basic/units.md) shows how.
+
+## Types and the shape of an API
+
+| | MAVLink | WireWeaver |
+|---|---|---|
+| Types | 8- to 64-bit integers, floats, `char` and fixed arrays of them; no nested structs, variable-length lists or unions; at most 255 bytes | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Many instances of one interface | Component ids, and an `instance` field such as the battery id in `BATTERY_STATUS` | An [[array]] of traits, properties, streams or sinks, such as `port[]`; the device checks each index before a handler runs |
+| Items found by a key | Parameters named by up to 16 characters, each value carried in a `float` with its type beside it | A [[keyed array]]: elements found by any key without a float; the client caches each key's index |
+| APIs attached at run time | Components found by their heartbeat at run time; metadata files fetched from them; messages fixed by the dialect | A [[mount slot]]: an API served by another process or a loaded module, learned at run time |
+| Identity of an API | An 8-bit `CRC_EXTRA` per message, over its name and fields, mixed into each frame's checksum | The [[wire version]], checked at link setup, and the [[API hash]], 8 bytes of SHA-256 over the API's description |
+| Shared interfaces | `common.xml` and the dialects that include it, with id ranges per dialect; microservices for missions, parameters and cameras | Traits of any crate, attached with `ww_impl!`; the [[standard library]]'s traits have [[global trait paths]], so tools find them on any device |
+| Errors | `MAV_RESULT` in `COMMAND_ACK`; `STATUSTEXT` with a severity | Each method's own error type, [[common errors]] such as `Busy`, and framework errors that name where they arose |
+
+MAVLink checks each message by itself. `CRC_EXTRA` hashes the message's name and its fields' types and names into 8
+bits, and a receiver whose definition differs drops the frame as corrupted. Extension fields are left out of it, so a
+message can grow at its end. A WireWeaver device checks the whole API once, at link setup, and a host refuses a mismatch
+by name.
+
+MAVLink shares an API by including `common.xml`: a vehicle that speaks it works with ground stations written for others.
+The [[standard library]]'s traits serve the same purpose in WireWeaver, at any place in an API.
 
 ## Which one fits
 

@@ -64,6 +64,21 @@ strings and bytes from the buffer without an allocator.
 it. The size limits that nanopb keeps in its options file are part of the Rust types. A `MaxLen<String, 64>`, for
 example, holds a string of at most 64 bytes.
 
+## Types and the shape of an API
+
+| | Protocol Buffers | ShrinkWrap |
+|---|---|---|
+| Types | 32- and 64-bit integers in several encodings, `float`, `double`, `bool`, `string`, `bytes`, lists, maps, `oneof`, nested and recursive messages; no 8- or 16-bit integers, fixed arrays, generics, bounds or units | Integers of any width up to 64 bits and 128-bit ones, `f32`, `f64`, strings, lists, fixed arrays, `Option`, `Result`, tuples, structs, enums with data, generics and recursive types; [[bounds]] and units in the type; no map type |
+| Maps | `map<K, V>` with integer or string keys | None: a list of pairs; in an API, a [[keyed array]] |
+| Identity of an API | Field numbers only; `Any` names a type with a URL | Nothing in a value's bytes; the [[API hash]] names an API's revision |
+| Shared interfaces | Well-known types such as `Timestamp`, `Duration` and `Any`; Google's common protos | Types of any crate, such as `ww_si`'s units and `ww_version`'s versions |
+
+Protobuf's integers start at 32 bits, and a value's range or unit lives in a comment, as in `google.type.LatLng`.
+[[ShrinkWrap]] has integers of every width, and a `Fixed` carries its unit and its bounds in the type.
+
+Protobuf has a map type and ShrinkWrap does not: a list of pairs takes its place. In an API, a [[keyed array]] gives
+items that a host finds by a key.
+
 ## Which one fits
 
 Protobuf fits data that many languages and teams share, where its generators, its tools and its JSON mapping matter. Its

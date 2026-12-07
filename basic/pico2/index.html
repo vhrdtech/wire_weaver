@@ -490,6 +490,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14220,6 +14228,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14504,6 +14520,114 @@
     
   
   WireWeaver and Bluetooth GATT
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/zenoh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and Zenoh
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/asn1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and ASN.1
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/ccsds_pus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and spacecraft telemetry
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/fprime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and F Prime
 
     
   </span>
@@ -14830,7 +14954,7 @@ the firmware and shows its log.</figcaption>
 
 <p>The user LED is on <abbr title="general-purpose input and output">GPIO</abbr> 25. The firmware drives it, so you see each call.</p>
 <h2 id="the-firmware">The firmware<a class="headerlink" href="#the-firmware" title="Permanent link">&para;</a></h2>
-<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" href="https://github.com/vhrdtech/wire_weaver/blob/00430dd5ffec43333748e2774fce7adc91da50db/examples_mcu/rp2/src/bin/usb_blinky.rs"><code>examples_mcu/rp2/src/bin/usb_blinky.rs</code></a>. It is the Nucleo's firmware with the board's
+<p>The firmware is one file, <a aria-describedby="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" href="https://github.com/vhrdtech/wire_weaver/blob/cf8259c393135493610c0df7d6e4710954abea42/examples_mcu/rp2/src/bin/usb_blinky.rs"><code>examples_mcu/rp2/src/bin/usb_blinky.rs</code></a>. It is the Nucleo's firmware with the board's
 parts swapped, so this page only shows what differs. First, the LED:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// The board&#39;s LED as the blinky device sees it.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">BoardLed</span><span class="p">(</span><span class="nc">Output</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="p">);</span>
@@ -14931,7 +15055,7 @@ blinks of earlier runs.</p>
 <li><a href="../../transport/usb/">USB</a> covers the USB <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> on both sides: the host's filters, the device's descriptors and
   its timings.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/00430dd5ffec43333748e2774fce7adc91da50db/examples_mcu/rp2/src/bin/usb_blinky.rs">examples_mcu/rp2/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the RP235x, over USB: the LED on GPIO 25 is its LED. The</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-rp2-src-bin-usb-blinky-rs-3514c7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/cf8259c393135493610c0df7d6e4710954abea42/examples_mcu/rp2/src/bin/usb_blinky.rs">examples_mcu/rp2/src/bin/usb_blinky.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The blinky example device (`examples/blinky_device`) on the RP235x, over USB: the LED on GPIO 25 is its LED. The</span>
 <span class="sd">//! server and its handlers are the simulated device&#39;s; only the LED differs.</span>
 <span class="sd">//!</span>
 <span class="sd">//! Run with `just run rp2 usb_blinky`, then from the PC `ww list` and `ww call led_on`.</span>
@@ -14947,7 +15071,7 @@ blinks of earlier runs.</p>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">gpio</span><span class="p">::{</span><span class="n">Level</span><span class="p">,</span><span class="w"> </span><span class="n">Output</span><span class="p">};</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">peripherals</span><span class="p">::</span><span class="n">USB</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">embassy_rp</span><span class="p">::</span><span class="n">usb</span><span class="p">::{</span><span class="n">Driver</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">UsbDriver</span><span class="p">,</span><span class="w"> </span><span class="n">InterruptHandler</span><span class="p">};</span>
-</code></pre></div></div><div class="vz-card-more">101 more lines in the source</div><div class="vz-card-where">examples_mcu/rp2/src/bin/usb_blinky.rs:1-117</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/00430dd5ffec43333748e2774fce7adc91da50db/examples_mcu/rp2/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div></div>
+</code></pre></div></div><div class="vz-card-more">101 more lines in the source</div><div class="vz-card-where">examples_mcu/rp2/src/bin/usb_blinky.rs:1-117</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/cf8259c393135493610c0df7d6e4710954abea42/examples_mcu/rp2/src/bin/usb_blinky.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div></div>
 
 
 
@@ -15040,7 +15164,7 @@ blinks of earlier runs.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796662811">wire_weaver 0.6.0 · 00430dd · built 2026-12-07 17:00 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

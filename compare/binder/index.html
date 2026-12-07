@@ -490,6 +490,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14075,6 +14083,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14498,6 +14514,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../zenoh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and Zenoh
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asn1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and ASN.1
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ccsds_pus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and spacecraft telemetry
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fprime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and F Prime
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -14748,7 +14872,7 @@ travel over USB, a network or a <a aria-describedby="vz-card-term-debug-probe-d2
 <tr>
 <td>Introspection</td>
 <td>The interface's name, version and hash</td>
-<td>The device sends its <a aria-describedby="vz-card-term-api-model-4f6eb3" class="vz-ref vz-term" data-vz-card="vz-card-term-api-model-4f6eb3" href="/glossary/#term-api-model">API model</a>, with types, docs and units</td>
+<td>Optional: the device keeps its <a aria-describedby="vz-card-term-api-model-4f6eb3" class="vz-ref vz-term" data-vz-card="vz-card-term-api-model-4f6eb3" href="/glossary/#term-api-model">API model</a> in flash and sends it on request, with types, docs and units</td>
 </tr>
 <tr>
 <td>Security</td>
@@ -14758,10 +14882,10 @@ travel over USB, a network or a <a aria-describedby="vz-card-term-debug-probe-d2
 </tbody>
 </table>
 <h2 id="objects-and-paths">Objects and paths<a class="headerlink" href="#objects-and-paths" title="Permanent link">&para;</a></h2>
-<p>Binder's central idea is the object reference. A method can take or return an interface, and the receiving process
-gets a handle that it can call. The handle can travel on to a third process, and the kernel counts the references to it.
-When the process behind a handle dies, the holders get a death notification. A handle also acts as a token: a service
-can hand one out, and only the processes that hold it can call it.</p>
+<p>Binder's central idea is the object reference. A method can take or return an interface, and the receiving process gets
+a handle that it can call. The handle can travel on to a third process, and the kernel counts the references to it. When
+the process behind a handle dies, the holders get a death notification. A handle also acts as a token: a service can
+hand one out, and only the processes that hold it can call it.</p>
 <p>A WireWeaver device has no objects to hand out. Its API is one tree of <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a>, fixed when the firmware is built.
 A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> names a resource by its path, such as the gain of the second channel. The device never tracks which host
 holds what. This fits hardware whose parts do not come and go.</p>
@@ -14784,8 +14908,8 @@ Linux-class system. Binder has no implementation for microcontrollers.</p>
 <p>Binder fits calls between processes on one Linux system, where its object references, file descriptor passing and
 kernel-checked caller identity matter. On Android it is the standard way to talk to system services and hardware.</p>
 <p>WireWeaver fits a device that a host reaches over a link. Its API can be mostly data, such as values to <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a>,
-<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> of samples and settings, next to <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> calls. It keeps the firmware small and lets tools read the API
-from the device.</p>
+<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> of samples and settings, next to <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> calls. It keeps the firmware small, and the device can describe
+its API to tools.</p>
 <h2 id="sources">Sources<a class="headerlink" href="#sources" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Binder overview: <a href="https://source.android.com/docs/core/architecture/ipc/binder-overview">https://source.android.com/docs/core/architecture/ipc/binder-overview</a></li>
@@ -14893,7 +15017,7 @@ from the device.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796662811">wire_weaver 0.6.0 · 00430dd · built 2026-12-07 17:00 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

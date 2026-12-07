@@ -490,6 +490,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14075,6 +14083,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14498,6 +14514,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../zenoh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and Zenoh
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asn1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and ASN.1
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ccsds_pus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and spacecraft telemetry
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fprime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and F Prime
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -14674,8 +14798,8 @@ They differ in what an API can hold and in what happens when one side changes be
 <h2 id="what-each-one-is">What each one is<a class="headerlink" href="#what-each-one-is" title="Permanent link">&para;</a></h2>
 <p>An eRPC interface is a <code>.erpc</code> file that declares functions grouped into interfaces. <code>erpcgen</code> turns it into C or C++
 for the firmware, and into Python or Java for a host. The runtime is written in C and C++, and its README puts its code
-size under 5 kB. Its transports cover the links between chips and cores: RPMsg between the cores of one chip, <abbr title="universal asynchronous receiver-transmitter">UART</abbr>,
-<abbr title="Serial Peripheral Interface">SPI</abbr>, <abbr title="Inter-Integrated Circuit bus">I2C</abbr>, USB <abbr title="Communications Device Class, the USB class of virtual serial ports">CDC</abbr> and TCP.</p>
+size under 5 kB. Its transports cover the links between chips and cores: RPMsg between the cores of one chip, <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, <abbr title="Serial Peripheral Interface">SPI</abbr>,
+<abbr title="Inter-Integrated Circuit bus">I2C</abbr>, USB <abbr title="Communications Device Class, the USB class of virtual serial ports">CDC</abbr> and TCP.</p>
 <p>A WireWeaver API is a Rust trait. One macro generates the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> for the firmware and the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> for the host
 from it. The server runs in <code>no_std</code> Rust without an allocator. A host also reaches the device without generated code,
 through the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>, the <code>ww</code> tool or Python.</p>
@@ -14737,7 +14861,7 @@ through the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-r
 <tr>
 <td>Introspection</td>
 <td>None on the wire</td>
-<td>The device sends its <a aria-describedby="vz-card-term-api-model-4f6eb3" class="vz-ref vz-term" data-vz-card="vz-card-term-api-model-4f6eb3" href="/glossary/#term-api-model">API model</a></td>
+<td>Optional: the device keeps its <a aria-describedby="vz-card-term-api-model-4f6eb3" class="vz-ref vz-term" data-vz-card="vz-card-term-api-model-4f6eb3" href="/glossary/#term-api-model">API model</a> in flash and sends it on request</td>
 </tr>
 <tr>
 <td>Security</td>
@@ -14747,27 +14871,27 @@ through the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-r
 </tbody>
 </table>
 <h2 id="calls-in-both-directions">Calls in both directions<a class="headerlink" href="#calls-in-both-directions" title="Permanent link">&para;</a></h2>
-<p>In eRPC, either end can call the other. A function can take a callback, and the server calls it back while it
-handles the request. Such two-way calls need an arbitrated client manager on each end, so that both ends run a
-client and a server over one transport.</p>
+<p>In eRPC, either end can call the other. A function can take a callback, and the server calls it back while it handles
+the request. Such two-way calls need an arbitrated client manager on each end, so that both ends run a client and a
+server over one transport.</p>
 <p>A WireWeaver device does not call functions on the host. It sends data to the host as <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> messages: a new value of
 a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> the host <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a>, or the items of a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>. The host calls <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a> and sets properties on
 the device. This shape fits a device that measures and controls, with a host that watches and commands it.</p>
 <h2 id="when-the-interface-changes">When the interface changes<a class="headerlink" href="#when-the-interface-changes" title="Permanent link">&para;</a></h2>
-<p>eRPC can compute a <abbr title="cyclic redundancy check">CRC</abbr>-16 over the text of the interface file and its own version. Both ends seed the framed
-transport's checksum with it. If the two ends were built from different interface files, every frame then fails its
-check. This catches a mismatch at no run-time cost, but the two ends must match exactly. Nothing in the interface can
-change while old firmware is still in the field.</p>
+<p>eRPC can compute a <abbr title="cyclic redundancy check">CRC</abbr>-16 over the text of the interface file and its own version. Both ends seed the framed transport's
+checksum with it. If the two ends were built from different interface files, every frame then fails its check. This
+catches a mismatch at no run-time cost, but the two ends must match exactly. Nothing in the interface can change while
+old firmware is still in the field.</p>
 <p>In WireWeaver, a type can grow. A struct gets new fields at its end with a default value. An enum gets new variants, and
 an old reader takes an unknown one as its catch-all variant.</p>
 <p>At <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>, the <a aria-describedby="vz-card-term-link-layer-7204d7" class="vz-ref vz-term" data-vz-card="vz-card-term-link-layer-7204d7" href="/glossary/#term-link-layer">link layer</a> compares the <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> of the two ends, connects any revisions of one line
 and refuses different lines. The <code>ww api check</code> command compares an API with its saved <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> and names the
 version bump a change needs. <a href="../../evolution/versions/">Versions</a> explains the rules.</p>
 <h2 id="code-size">Code size<a class="headerlink" href="#code-size" title="Permanent link">&para;</a></h2>
-<p>eRPC's runtime is smaller. Its footprint page lists 1702 bytes of code for a client and 1976 bytes for a server
-in a two-function example, built with <abbr title="IAR Systems, a maker of compilers for embedded systems">IAR</abbr>. The smallest WireWeaver server with one <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> takes 13 206 bytes of
-flash on a Cortex-M0+, built with <code>opt-level = "z"</code>. The two figures come from different compilers, cores and examples,
-so they show the scale, not an exact ratio. <a href="../../articles/flash_budget/">What a server costs in flash</a> breaks down the
+<p>eRPC's runtime is smaller. Its footprint page lists 1702 bytes of code for a client and 1976 bytes for a server in a
+two-function example, built with <abbr title="IAR Systems, a maker of compilers for embedded systems">IAR</abbr>. The smallest WireWeaver server with one <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> takes 13 206 bytes of flash on
+a Cortex-M0+, built with <code>opt-level = "z"</code>. The two figures come from different compilers, cores and examples, so they
+show the scale, not an exact ratio. <a href="../../articles/flash_budget/">What a server costs in flash</a> breaks down the
 WireWeaver number.</p>
 <h2 id="which-one-fits">Which one fits<a class="headerlink" href="#which-one-fits" title="Permanent link">&para;</a></h2>
 <p>eRPC fits firmware written in C or C++, and especially <abbr title="remote procedure call">RPC</abbr> between the cores of one <abbr title="NXP Semiconductors, a chip maker">NXP</abbr> chip over RPMsg. It also fits a
@@ -14874,7 +14998,7 @@ fits an API that is mostly data: values to <a aria-describedby="vz-card-term-obs
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796662811">wire_weaver 0.6.0 · 00430dd · built 2026-12-07 17:00 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

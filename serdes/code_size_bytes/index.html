@@ -490,6 +490,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14418,6 +14426,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14702,6 +14718,114 @@
     
   
   WireWeaver and Bluetooth GATT
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/zenoh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and Zenoh
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/asn1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and ASN.1
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/ccsds_pus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and spacecraft telemetry
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/fprime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and F Prime
 
     
   </span>
@@ -15658,7 +15782,7 @@ with <code>?</code>.</p>
 and no sign extension. <code>just fuzz-shrink-wrap-latched</code> does the same under libFuzzer.</p>
 <h3 id="transparent-fields">Transparent fields<a class="headerlink" href="#transparent-fields" title="Permanent link">&para;</a></h3>
 <p>A <a href="../derive_reference/#transparent"><code>transparent</code></a> wrapper is a type such as <code>exact_units::Fixed&lt;Second, Micro, u32&gt;</code>
-or a <code>Count(u32)</code>. As a field of a derived type it takes the path of its plain field on both sides (DER-20). The read
+or a <code>Count(u32)</code>. As a field of a derived type it takes the path of its plain field on both sides (<abbr title="Distinguished Encoding Rules of ASN.1">DER</abbr>-20). The read
 side gets it through <code>des_shrink_wrap_latch</code>. The write side gets the same through a hidden
 <code>SerializeShrinkWrap::ser_shrink_wrap_latch</code>. That is <code>ser_shrink_wrap</code> by default and <code>ser_shrink_wrap_owned_latch</code>
 for <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> types, and <code>BufWriter::write_field</code> calls it for every user-type field.</p>
@@ -16425,7 +16549,7 @@ share of the image keeps the difference small. <code>examples_mcu/usb_stm32h725i
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796662811">wire_weaver 0.6.0 · 00430dd · built 2026-12-07 17:00 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

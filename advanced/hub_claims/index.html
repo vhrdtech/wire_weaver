@@ -490,6 +490,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14256,6 +14264,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14540,6 +14556,114 @@
     
   
   WireWeaver and Bluetooth GATT
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/zenoh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and Zenoh
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/asn1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and ASN.1
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/ccsds_pus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and spacecraft telemetry
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/fprime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and F Prime
 
     
   </span>
@@ -14900,7 +15024,7 @@ API down to it, <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="fm">vec!</span><span class="p">[</span><span class="nc">UNib32</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span><span class="w"> </span><span class="nc">UNib32</span><span class="p">(</span><span class="n">index</span><span class="p">)]</span>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The sweep in <a aria-describedby="vz-card-file-examples-shared-bench-examples-sweep-rs-5cf0cd" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-shared-bench-examples-sweep-rs-5cf0cd" href="https://github.com/vhrdtech/wire_weaver/blob/00430dd5ffec43333748e2774fce7adc91da50db/examples/shared_bench/examples/sweep.rs"><code>examples/shared_bench/examples/sweep.rs</code></a> claims bus 0 through its <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, for at most 600 s:</p>
+<p>The sweep in <a aria-describedby="vz-card-file-examples-shared-bench-examples-sweep-rs-5cf0cd" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-shared-bench-examples-sweep-rs-5cf0cd" href="https://github.com/vhrdtech/wire_weaver/blob/cf8259c393135493610c0df7d6e4710954abea42/examples/shared_bench/examples/sweep.rs"><code>examples/shared_bench/examples/sweep.rs</code></a> claims bus 0 through its <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, for at most 600 s:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">claim</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hub</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">claims</span><span class="p">()</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="p">.</span><span class="nf">claim</span><span class="p">(</span>
@@ -14977,7 +15101,7 @@ refuses depends on the mode the API gave the <a aria-describedby="vz-card-term-r
 <p>A call of a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> marked <code>#[effect(read)]</code> counts as a read. That is why the bench's <code>sent</code> stays open while the
 sweep holds the bus. The refusal is the protocol's <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a> <code>InUse</code>, naming the holder, whatever the item's own
 error type. Another program's send on bus 0 gets it as <code>CallError::Common</code>, here in the test
-<a aria-describedby="vz-card-file-examples-shared-bench-tests-it-main-rs-b108b0" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-shared-bench-tests-it-main-rs-b108b0" href="https://github.com/vhrdtech/wire_weaver/blob/00430dd5ffec43333748e2774fce7adc91da50db/examples/shared_bench/tests/it/main.rs"><code>examples/shared_bench/tests/it/main.rs</code></a>:</p>
+<a aria-describedby="vz-card-file-examples-shared-bench-tests-it-main-rs-b108b0" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-shared-bench-tests-it-main-rs-b108b0" href="https://github.com/vhrdtech/wire_weaver/blob/cf8259c393135493610c0df7d6e4710954abea42/examples/shared_bench/tests/it/main.rs"><code>examples/shared_bench/tests/it/main.rs</code></a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">refused</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">other</span><span class="p">.</span><span class="n">bench</span><span class="p">.</span><span class="nf">bus</span><span class="p">(</span><span class="mi">0</span><span class="p">).</span><span class="nf">send</span><span class="p">(</span><span class="nc">FrameId</span><span class="p">(</span><span class="mi">1</span><span class="p">)).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">;</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">match</span><span class="w"> </span><span class="n">refused</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="nb">Err</span><span class="p">(</span><span class="nc">CallError</span><span class="p">::</span><span class="nc">Common</span><span class="p">(</span><span class="nc">CommonErrorOwned</span><span class="p">::</span><span class="nc">InUse</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">by</span><span class="w"> </span><span class="p">}))</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -15084,7 +15208,7 @@ describes. For example, a board lent to probe-rs for a reset:</p>
 <li><a href="../hub_clock_sync/">Clock sync in the hub</a>: the steering a whole-device <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> pauses.</li>
 <li><a href="../hub_captures/">Captures and who holds a device</a>: the <a aria-describedby="vz-card-term-client-meta-0b6b3f" class="vz-ref vz-term" data-vz-card="vz-card-term-client-meta-0b6b3f" href="/glossary/#term-client-meta">client meta</a> a claim belongs to.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-shared-bench-examples-sweep-rs-5cf0cd" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/00430dd5ffec43333748e2774fce7adc91da50db/examples/shared_bench/examples/sweep.rs">examples/shared_bench/examples/sweep.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A bit rate sweep on bus 0 of the shared bench, through the ww hub: claims the bus, so that no other program</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-label-bbd71d" role="tooltip"><strong>label</strong>: The name a person uses for an item on the bench, such as "CH1", given with <code>#[label(..)]</code> and shown by tools; no request or reply carries it.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-shared-bench-examples-sweep-rs-5cf0cd" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/cf8259c393135493610c0df7d6e4710954abea42/examples/shared_bench/examples/sweep.rs">examples/shared_bench/examples/sweep.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! A bit rate sweep on bus 0 of the shared bench, through the ww hub: claims the bus, so that no other program</span>
 <span class="sd">//! sends there meanwhile, sends a frame at each bit rate, and lets go.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p shared_bench --example shared_bench_sweep` with `shared_bench_sim` running, or `-- KEY` for</span>
@@ -15100,7 +15224,7 @@ describes. For example, a board lent to probe-rs for a reset:</p>
 
 <span class="cp">#[tokio::main]</span>
 <span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</code></pre></div></div><div class="vz-card-more">62 more lines in the source</div><div class="vz-card-where">examples/shared_bench/examples/sweep.rs:1-78</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/00430dd5ffec43333748e2774fce7adc91da50db/examples/shared_bench/examples/sweep.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-client-meta-0b6b3f" role="tooltip"><strong>client meta</strong>: What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-shared-bench-tests-it-main-rs-b108b0" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/00430dd5ffec43333748e2774fce7adc91da50db/examples/shared_bench/tests/it/main.rs">examples/shared_bench/tests/it/main.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The shared bench as its programs see it: an in-process ww hub in a private runtime dir, the simulated fixture on</span>
+</code></pre></div></div><div class="vz-card-more">62 more lines in the source</div><div class="vz-card-where">examples/shared_bench/examples/sweep.rs:1-78</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/cf8259c393135493610c0df7d6e4710954abea42/examples/shared_bench/examples/sweep.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-client-meta-0b6b3f" role="tooltip"><strong>client meta</strong>: What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-shared-bench-tests-it-main-rs-b108b0" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/cf8259c393135493610c0df7d6e4710954abea42/examples/shared_bench/tests/it/main.rs">examples/shared_bench/tests/it/main.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The shared bench as its programs see it: an in-process ww hub in a private runtime dir, the simulated fixture on</span>
 <span class="sd">//! a local socket there, and the programs connected through the hub. The `*_example` modules are the examples whose</span>
 <span class="sd">//! output the book shows, run here; their `main` only runs from `cargo run`.</span>
 
@@ -15116,7 +15240,7 @@ describes. For example, a board lent to probe-rs for a reset:</p>
 
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">path</span><span class="p">::</span><span class="n">PathBuf</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">Duration</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">205 more lines in the source</div><div class="vz-card-where">examples/shared_bench/tests/it/main.rs:1-221</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/00430dd5ffec43333748e2774fce7adc91da50db/examples/shared_bench/tests/it/main.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div></div>
+</code></pre></div></div><div class="vz-card-more">205 more lines in the source</div><div class="vz-card-where">examples/shared_bench/tests/it/main.rs:1-221</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/cf8259c393135493610c0df7d6e4710954abea42/examples/shared_bench/tests/it/main.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div></div>
 
 
 
@@ -15209,7 +15333,7 @@ describes. For example, a board lent to probe-rs for a reset:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796662811">wire_weaver 0.6.0 · 00430dd · built 2026-12-07 17:00 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

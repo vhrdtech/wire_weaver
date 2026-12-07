@@ -490,6 +490,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14075,6 +14083,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14322,6 +14338,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#saving-round-trips" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Saving round trips
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14487,6 +14514,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../zenoh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and Zenoh
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asn1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and ASN.1
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ccsds_pus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and spacecraft telemetry
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fprime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and F Prime
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -14573,6 +14708,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Remote objects and resource paths
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#saving-round-trips" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Saving round trips
       </span>
     </span>
   </a>
@@ -14698,6 +14844,11 @@ strings and lists as 4-bit nibbles at the back of the buffer.</p>
 <td>Methods, properties and streams addressed by path</td>
 </tr>
 <tr>
+<td>Fewer round trips</td>
+<td>Promise pipelining: dependent calls in one round trip</td>
+<td>Multi requests: independent items in one request and one reply</td>
+</tr>
+<tr>
 <td><abbr title="remote procedure call">RPC</abbr> on a microcontroller</td>
 <td>The Rust <abbr title="remote procedure call">RPC</abbr> crate needs <code>std</code></td>
 <td>The server runs in <code>no_std</code> without an allocator</td>
@@ -14710,7 +14861,7 @@ strings and lists as 4-bit nibbles at the back of the buffer.</p>
 <tr>
 <td>Introspection</td>
 <td>Schemas compiled into the program; no schema sent at run time</td>
-<td>The device sends its <a aria-describedby="vz-card-term-api-model-4f6eb3" class="vz-ref vz-term" data-vz-card="vz-card-term-api-model-4f6eb3" href="/glossary/#term-api-model">API model</a></td>
+<td>Optional: the device keeps its <a aria-describedby="vz-card-term-api-model-4f6eb3" class="vz-ref vz-term" data-vz-card="vz-card-term-api-model-4f6eb3" href="/glossary/#term-api-model">API model</a> in flash and sends it on request</td>
 </tr>
 <tr>
 <td>Security</td>
@@ -14733,13 +14884,24 @@ can be given the exact width its values need. A reader walks the message from th
 so it reads fields in order rather than any field directly. For a device that sends small messages over a 64-byte USB
 packet or an 8-byte <abbr title="Controller Area Network">CAN</abbr> <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a>, the bytes cost more than the walk.</p>
 <h2 id="remote-objects-and-resource-paths">Remote objects and resource paths<a class="headerlink" href="#remote-objects-and-resource-paths" title="Permanent link">&para;</a></h2>
-<p>In Cap'n Proto, an interface reference is a value. A method can return a new object, and the caller can pass it on
-to a third party. The caller can even call the new object before the call that created it has returned. This promise
-pipelining saves a round trip for each step of a chain. The references also carry the security model: only a holder of a
-reference can call the object behind it.</p>
+<p>In Cap'n Proto, an interface reference is a value. A method can return a new object, and the caller can pass it on to a
+third party. The references also carry the security model: only a holder of a reference can call the object behind it.</p>
 <p>A WireWeaver device exposes one tree of <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a>, fixed when the firmware is built. A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> names a resource
 by its path, such as the second channel's gain, rather than by a reference handed out earlier. This fits a device whose
 parts are fixed in hardware. The device also never has to track references that hosts hold.</p>
+<h2 id="saving-round-trips">Saving round trips<a class="headerlink" href="#saving-round-trips" title="Permanent link">&para;</a></h2>
+<p>Cap'n Proto's <abbr title="remote procedure call">RPC</abbr> documentation calls promise pipelining time travel. A call returns a promise at once. The client can
+call methods on that promise, or pass it into another call, before the first result arrives. The whole chain goes to the
+server together, so a chain of dependent calls costs one round trip instead of one per step.</p>
+<p>WireWeaver saves round trips for items that don't depend on each other. A <a aria-describedby="vz-card-term-multi-request-7c3265" class="vz-ref vz-term" data-vz-card="vz-card-term-multi-request-7c3265" href="/glossary/#term-multi-request">multi request</a> reads or writes several
+<a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>, or calls several <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, at one level of the API in one request and one reply. It also covers one
+property across a whole <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>, such as the voltage limit of every channel of an instrument. The device answers each
+item on its own, so one failing item doesn't fail the others.</p>
+<p>The two solve different cases. Independent calls need no pipelining in Cap'n Proto: the client sends them without
+waiting, each as a message of its own. A multi request packs them into one request and one reply, which saves a message
+per item on a small link. It can't feed one step's result into the next.</p>
+<p>A WireWeaver <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> opts in with <code>multi_req = true</code>, because the feature costs flash.
+<a href="../../api/multi_requests/">Multi requests</a> shows a bench supply that sets both channels in one request.</p>
 <h2 id="which-one-fits">Which one fits<a class="headerlink" href="#which-one-fits" title="Permanent link">&para;</a></h2>
 <p>Cap'n Proto fits services on computers that pass large messages and many calls. There, reading without a decoding step
 saves time, and promise pipelining saves round trips. Its capabilities fit systems where access control between parties
@@ -14755,7 +14917,7 @@ matters.</p>
 <li>Frequently asked questions, on optional fields and size: <a href="https://capnproto.org/faq.html">https://capnproto.org/faq.html</a></li>
 <li>Rust implementation: <a href="https://github.com/capnproto/capnproto-rust">https://github.com/capnproto/capnproto-rust</a></li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-api-model-4f6eb3" role="tooltip"><strong>API model</strong>: The encoding of requests and events that every generated server and client speaks, defined by <code>ww_client_server</code>; its version travels in <code>DeviceInfo</code>, and a new major version of it breaks every API.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-multi-request-7c3265" role="tooltip"><strong>multi request</strong>: One request that reads, writes or calls several resources of one level, or one resource across an array, with each index answered on its own.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-model-4f6eb3" role="tooltip"><strong>API model</strong>: The encoding of requests and events that every generated server and client speaks, defined by <code>ww_client_server</code>; its version travels in <code>DeviceInfo</code>, and a new major version of it breaks every API.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div></div>
 
 
 
@@ -14848,7 +15010,7 @@ matters.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796662811">wire_weaver 0.6.0 · 00430dd · built 2026-12-07 17:00 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

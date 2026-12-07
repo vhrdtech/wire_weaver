@@ -490,6 +490,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14453,6 +14461,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14737,6 +14753,114 @@
     
   
   WireWeaver and Bluetooth GATT
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/zenoh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and Zenoh
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/asn1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and ASN.1
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/ccsds_pus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and spacecraft telemetry
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compare/fprime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and F Prime
 
     
   </span>
@@ -15458,7 +15582,7 @@ names the variant, when <code>Unknown</code> is taken:</p>
 <p>The variant, written or generated, follows these rules:</p>
 <ul>
 <li>The variant is last. It has one <code>u8</code>, <code>u16</code> or <code>u32</code> field, which holds the discriminant, and has no discriminant
-  of its own and no <code>#[cfg]</code> (DER-25).</li>
+  of its own and no <code>#[cfg]</code> (<abbr title="Distinguished Encoding Rules of ASN.1">DER</abbr>-25).</li>
 <li>A smaller field keeps a small enum small: with <code>niche</code>, <code>Prefix</code>'s <code>Unknown(u16)</code> makes it 4 bytes instead of 8. A
   known discriminant beyond the field's type is a compile error. A discriminant read from the data beyond it fails
   with <code>Error::EnumFutureVersionOrMalformedData</code>, as without the variant.</li>
@@ -15562,7 +15686,7 @@ change the bytes.</p>
 <h2 id="messages-and-checks">Messages and checks<a class="headerlink" href="#messages-and-checks" title="Permanent link">&para;</a></h2>
 <h3 id="display"><code>display</code><a class="headerlink" href="#display" title="Permanent link">&para;</a></h3>
 <p><code>display</code> implements <code>core::fmt::Display</code> and <code>core::error::Error</code> for every generated type, <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> or
-<a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> (DER-12). The <code>Error</code> impl is bare, without <code>source()</code>. The message is the first doc line: a struct's own,
+<a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> (<abbr title="Distinguished Encoding Rules of ASN.1">DER</abbr>-12). The <code>Error</code> impl is bare, without <code>source()</code>. The message is the first doc line: a struct's own,
 or each variant's own for an enum.</p>
 <ul>
 <li>The derive drops the trailing period, as Rust's convention for error messages asks, so the message reads well
@@ -15700,7 +15824,7 @@ with a store written by hand or with a field whose type has none. A type with a 
 store anyway. <code>series(cells)</code> also implements <code>SeriesCells</code>, the store as atomics for a writer in an interrupt
 (<a href="../series_store/#cells-a-store-shared-with-an-interrupt">cells</a>); every field type needs it too.</p>
 <h2 id="transparent"><code>transparent</code><a class="headerlink" href="#transparent" title="Permanent link">&para;</a></h2>
-<p><code>transparent</code> makes a struct exactly its one field on the wire (DER-18). The struct has one field that isn't zero
+<p><code>transparent</code> makes a struct exactly its one field on the wire (<abbr title="Distinguished Encoding Rules of ASN.1">DER</abbr>-18). The struct has one field that isn't zero
 bits; any others are <code>PhantomData&lt;..&gt;</code> or <code>()</code>. It is a new type that adds meaning, such as a unit, an index or a
 checked range, for free. Its <code>ELEMENT_SIZE</code>, <code>PUSHES_LEN</code> and <code>MAX_SIZE</code> are the field's, and serializing and
 deserializing call the field's own. The bytes are therefore the plain field's wherever the struct is: in an
@@ -15752,7 +15876,7 @@ twin.</p>
 <li>A compile error names the type in these cases: no field or two fields that aren't zero bits, or <code>sparse</code>,
   <code>fixed_layout</code>, <code>head_tail</code> or an enum. A size assumption (<code>sized</code>, <code>final_structure</code>, <code>self_describing</code>) is an
   error too, since the size is the field's. So is <code>#[default]</code> or <code>#[series(opaque)]</code> on the field.</li>
-<li>As a field of a derived type, a wrapper costs what its plain field costs (DER-20). The derive writes and reads it
+<li>As a field of a derived type, a wrapper costs what its plain field costs (<abbr title="Distinguished Encoding Rules of ASN.1">DER</abbr>-20). The derive writes and reads it
   on the field's own latched path (<code>write_le32_latch</code>, one <code>latched()</code> per type for a <code>u32</code>). The code is therefore
   the plain field's; see <a href="../code_size_bytes/#transparent-fields">code size</a>. A wrapper with <code>validate</code> is latched
   too: a value out of range is kept as the error, and the type returns the first error as before.</li>
@@ -15839,7 +15963,7 @@ bytes of a value that doesn't use it:</p>
   version of the type, without the defaulted fields, wrote. Readers of every version read them.</li>
 </ul>
 <h2 id="generics">Generics<a class="headerlink" href="#generics" title="Permanent link">&para;</a></h2>
-<p>Structs and enums can have type and const parameters, defaults and a where clause, next to their lifetime (DER-14):</p>
+<p>Structs and enums can have type and const parameters, defaults and a where clause, next to their lifetime (<abbr title="Distinguished Encoding Rules of ASN.1">DER</abbr>-14):</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, owned, series, final_structure)]</span>
 </span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Timed</span><span class="o">&lt;</span><span class="nc">V</span><span class="p">,</span><span class="w"> </span><span class="nc">Tm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">DeviceMicros</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">t</span><span class="p">:</span><span class="w"> </span><span class="nc">Tm</span><span class="p">,</span>
@@ -15867,7 +15991,7 @@ bytes of a value that doesn't use it:</p>
   and every impl as written. What a field needs beyond that is yours to add: an array <code>[T; N]</code> is read into a
   default one, so it needs <code>T: Default</code>.</li>
 <li>
-<p>A type parameter that the fields use only inside <code>PhantomData&lt;..&gt;</code> gets none of these bounds (DER-15), so a
+<p>A type parameter that the fields use only inside <code>PhantomData&lt;..&gt;</code> gets none of these bounds (<abbr title="Distinguished Encoding Rules of ASN.1">DER</abbr>-15), so a
   <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a> needs no impls of its own. <code>PhantomData&lt;T&gt;</code> is zero bits (<code>Sized { size_bits: 0 }</code>, like <code>()</code>)
   and has no column in a <code>Series</code>. A <code>Quantity&lt;Volt&gt;</code> writes the same bytes as the struct without the field:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="cp">#[derive(Clone, Copy, Debug, PartialEq)]</span>
@@ -15924,7 +16048,7 @@ other re-export:</p>
 <code>use shrink_wrap::prelude::*</code> is needed.</p>
 <h2 id="wirew-field-attribute"><code>#[wire(W)]</code> field attribute<a class="headerlink" href="#wirew-field-attribute" title="Permanent link">&para;</a></h2>
 <p>With <code>#[wire(W)]</code>, a field keeps a plain Rust integer and is written as the wire type <code>W</code>, a narrower bit-sized one
-or a variable-length one (DER-19). The code that uses the struct sees <code>i8</code> and <code>u64</code>, the bytes are those of <code>I4</code> and
+or a variable-length one (<abbr title="Distinguished Encoding Rules of ASN.1">DER</abbr>-19). The code that uses the struct sees <code>i8</code> and <code>u64</code>, the bytes are those of <code>I4</code> and
 <code>UNib32</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="cp">#[derive_shrink_wrap(borrowed, owned)]</span>
 </span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Wired</span><span class="w"> </span><span class="p">{</span>
@@ -15961,12 +16085,12 @@ when it is read. It comes in three forms:</p>
 <td>An integer of 64 bits or less with the same signedness: <code>u8</code>..<code>u64</code>, <code>i8</code>..<code>i64</code>, <code>Nibble</code>, <code>U1</code>..<code>U64</code>, <code>I2</code>..<code>I64</code>, <code>UNib32</code>, <code>UVlq32</code>, <code>UVlq64</code>, <code>INib32</code>, <code>IVlq32</code> or <code>IVlq64</code>. <code>shrink_wrap</code> implements <code>WireAs</code> for these pairs.</td>
 </tr>
 <tr>
-<td>A handle as the value it stands for (DER-23)</td>
+<td>A handle as the value it stands for (<abbr title="Distinguished Encoding Rules of ASN.1">DER</abbr>-23)</td>
 <td>Any type <code>T</code>, cloned to be written (free for a <code>Copy</code> handle).</td>
 <td>A user type without a lifetime that implements <code>WireAs&lt;T&gt;</code> for the field's type: a one-byte index in Rust that writes the full value it stands for (example below).</td>
 </tr>
 <tr>
-<td>A checked type as an integer (DER-23)</td>
+<td>A checked type as an integer (<abbr title="Distinguished Encoding Rules of ASN.1">DER</abbr>-23)</td>
 <td>A user type <code>T</code> without a lifetime, with <code>impl WireAs&lt;T&gt; for W</code>.</td>
 <td>An integer type of the first form. <code>exact_units::Prefix::Pow10(#[wire(i8)] Pow10Exp)</code> writes a plain <code>i8</code> and turns an exponent that isn't allowed (an <abbr title="International System of Units">SI</abbr> prefix's) into <code>Error::SubtypeOutOfRange</code> when it is read.</td>
 </tr>
@@ -15990,9 +16114,9 @@ when it is read. It comes in three forms:</p>
 <li>The API model (<code>ww_self</code>) records <code>W</code> as the field's type. The dynamic client, <code>wire_weaver_py</code> and the C generator
   therefore read and write it as <code>W</code> with nothing of their own. The walker also finds <code>wire(W)</code> inside <code>cfg_attr</code>.</li>
 <li><code>#[wire(W)]</code> doesn't work yet inside <code>Option</code>, arrays and lists, or in <code>fixed_layout</code> and <code>head_tail</code> types, which
-  reject it with a compile error (DER-21).</li>
+  reject it with a compile error (<abbr title="Distinguished Encoding Rules of ASN.1">DER</abbr>-21).</li>
 </ul>
-<p>A handle written as the value it stands for (DER-23):</p>
+<p>A handle written as the value it stands for (<abbr title="Distinguished Encoding Rules of ASN.1">DER</abbr>-23):</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="k">use</span><span class="w"> </span><span class="n">shrink_wrap</span><span class="p">::{</span><span class="nc">Error</span><span class="p">,</span><span class="w"> </span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">};</span>
 </span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>
 </span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="cp">#[derive_shrink_wrap(</span>
@@ -16241,7 +16365,7 @@ rest of the value, the same on the borrowed and the owned side. Only types witho
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796662811">wire_weaver 0.6.0 · 00430dd · built 2026-12-07 17:00 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

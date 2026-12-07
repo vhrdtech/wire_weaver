@@ -490,6 +490,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14075,6 +14083,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14374,6 +14390,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./zenoh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and Zenoh
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./asn1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and ASN.1
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ccsds_pus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and spacecraft telemetry
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./fprime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and F Prime
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -14511,7 +14635,27 @@ projects come from their own documentation, listed at the end of each page, and 
 <tr>
 <td><a href="ble_gatt/">Bluetooth <abbr title="Generic Attribute Profile, the data model of Bluetooth Low Energy">GATT</abbr></a></td>
 <td>The attribute model of Bluetooth Low Energy devices</td>
-<td><abbr title="Generic Attribute Profile, the data model of Bluetooth Low Energy">GATT</abbr> values are opaque bytes; WireWeaver values have types the host can read from the device</td>
+<td><abbr title="Generic Attribute Profile, the data model of Bluetooth Low Energy">GATT</abbr> values are opaque bytes; WireWeaver values have types that every tool knows</td>
+</tr>
+<tr>
+<td><a href="zenoh/">Zenoh</a></td>
+<td>Publish, subscribe and query over keys, across a mesh of machines</td>
+<td>Zenoh moves untyped bytes between any nodes; WireWeaver serves one typed API per device</td>
+</tr>
+<tr>
+<td><a href="asn1/">ASN.1</a></td>
+<td>The ITU-T's notation for messages, with several encoding rules</td>
+<td>ASN.1 types grow only where their first version allows it; ShrinkWrap types grow by default</td>
+</tr>
+<tr>
+<td><a href="ccsds_pus/"><abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr> and <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr></a></td>
+<td>The packet and service standards of spacecraft telemetry and telecommand</td>
+<td>Spacecraft packets are decoded with a ground database; a WireWeaver device can describe itself</td>
+</tr>
+<tr>
+<td><a href="fprime/">F Prime</a></td>
+<td>NASA <abbr title="Jet Propulsion Laboratory of NASA">JPL</abbr>'s framework for flight software</td>
+<td>F Prime commands answer with a status; WireWeaver methods return typed results</td>
 </tr>
 </tbody>
 </table>
@@ -14610,7 +14754,7 @@ formats on the same messages.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796662811">wire_weaver 0.6.0 · 00430dd · built 2026-12-07 17:00 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -490,6 +490,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14075,6 +14083,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -14487,6 +14503,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../zenoh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and Zenoh
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asn1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and ASN.1
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ccsds_pus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and spacecraft telemetry
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fprime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WireWeaver and F Prime
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -14646,13 +14770,13 @@
 
 <h1 id="wireweaver-and-grpc">WireWeaver and gRPC<a class="headerlink" href="#wireweaver-and-grpc" title="Permanent link">&para;</a></h1>
 <p>gRPC is a remote procedure call framework for services, first built at Google. A <code>.proto</code> file declares services and
-their methods, and generated code calls them over HTTP/2 with <a href="../protobuf/">protobuf</a> messages. It is the common
-choice between services in a data centre. WireWeaver solves the same problem for a different pair of ends. Its ends are
-a host and a microcontroller, joined by a USB cable, a network or a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>.</p>
+their methods, and generated code calls them over HTTP/2 with <a href="../protobuf/">protobuf</a> messages. It is the common choice
+between services in a data centre. WireWeaver solves the same problem for a different pair of ends. Its ends are a host
+and a microcontroller, joined by a USB cable, a network or a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>.</p>
 <h2 id="what-each-one-is">What each one is<a class="headerlink" href="#what-each-one-is" title="Permanent link">&para;</a></h2>
-<p>A gRPC method is one of four kinds. It takes a single request and reply, a stream of replies, a stream of requests,
-or streams in both directions. Each call is an HTTP/2 stream, with metadata in headers and a status in trailers. Around
-the calls, gRPC provides deadlines, cancellation, retries, name resolution, load balancing, health checks and TLS.</p>
+<p>A gRPC method is one of four kinds. It takes a single request and reply, a stream of replies, a stream of requests, or
+streams in both directions. Each call is an HTTP/2 stream, with metadata in headers and a status in trailers. Around the
+calls, gRPC provides deadlines, cancellation, retries, name resolution, load balancing, health checks and TLS.</p>
 <p>A WireWeaver API is a Rust trait with <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> and <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> items. One macro generates the
 device's <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> and the host's <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>. The server needs no operating system, network stack or allocator, so it
 runs on a microcontroller, and over USB it needs no IP at all.</p>
@@ -14709,7 +14833,7 @@ runs on a microcontroller, and over USB it needs no IP at all.</p>
 <tr>
 <td>Introspection</td>
 <td>Server reflection, off by default</td>
-<td>The device sends its <a aria-describedby="vz-card-term-api-model-4f6eb3" class="vz-ref vz-term" data-vz-card="vz-card-term-api-model-4f6eb3" href="/glossary/#term-api-model">API model</a>, with docs and units</td>
+<td>Optional: the device keeps its <a aria-describedby="vz-card-term-api-model-4f6eb3" class="vz-ref vz-term" data-vz-card="vz-card-term-api-model-4f6eb3" href="/glossary/#term-api-model">API model</a> in flash and sends it on request, with docs and units</td>
 </tr>
 <tr>
 <td>Security</td>
@@ -14729,18 +14853,18 @@ runs on a microcontroller, and over USB it needs no IP at all.</p>
 </tbody>
 </table>
 <h2 id="where-each-one-runs">Where each one runs<a class="headerlink" href="#where-each-one-runs" title="Permanent link">&para;</a></h2>
-<p>A gRPC server needs HTTP/2, which needs TCP, which needs an IP stack and an operating system or a large network
-library. No official gRPC implementation targets microcontrollers. An unofficial port to the ESP32 exists on top of
-Espressif's own SDK, and it calls itself a work in progress. One C++ server's own report puts gRPC's share of its binary
-at about 2 MiB.</p>
+<p>A gRPC server needs HTTP/2, which needs TCP, which needs an IP stack and an operating system or a large network library.
+No official gRPC implementation targets microcontrollers. An unofficial port to the ESP32 exists on top of Espressif's
+own SDK, and it calls itself a work in progress. One C++ server's own report puts gRPC's share of its binary at about 2
+MiB.</p>
 <p>A WireWeaver server needs a buffer and a <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a>. The smallest one with a single <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> takes 13 206 bytes of
 flash on a Cortex-M0+, and it speaks USB directly. <a href="../../articles/flash_budget/">What a server costs in flash</a> breaks
 down that number.</p>
 <p>Pigweed's <code>pw_rpc</code> takes gRPC's model to microcontrollers. It reads services from <code>.proto</code> files, has the same four
 kinds of call and runs over serial lines and other packet links. It uses its own packets, not gRPC's HTTP/2 framing.</p>
 <h2 id="streams-and-observed-values">Streams and observed values<a class="headerlink" href="#streams-and-observed-values" title="Permanent link">&para;</a></h2>
-<p>gRPC's server streaming gives a host a stream of messages from a method call. A value to watch, such as a
-temperature, becomes a method that streams updates, and each service defines its own rules for how often.</p>
+<p>gRPC's server streaming gives a host a stream of messages from a method call. A value to watch, such as a temperature,
+becomes a method that streams updates, and each service defines its own rules for how often.</p>
 <p>WireWeaver models a watched value directly. The host <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> with a mode: on every change with a
 minimum interval, periodically, or on change with a heartbeat. The device enforces a budget of bytes per second for all
 <a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observers</a>.</p>
@@ -14748,8 +14872,8 @@ minimum interval, periodically, or on change with a heartbeat. The device enforc
 prevented by acknowledgement, or ignored. <a href="../../basic/observing/">Observing</a> and <a href="../../basic/streams/">streams</a> show
 both.</p>
 <h2 id="which-one-fits">Which one fits<a class="headerlink" href="#which-one-fits" title="Permanent link">&para;</a></h2>
-<p>gRPC fits services on servers and in containers that call each other over a network, written in many languages.
-There its retries, load balancing, TLS and tooling matter.</p>
+<p>gRPC fits services on servers and in containers that call each other over a network, written in many languages. There
+its retries, load balancing, TLS and tooling matter.</p>
 <p>WireWeaver fits a microcontroller and the host that controls it, over a link without IP or with a small one. Its host
 side can also serve an API from a PC program, so one model covers a device and the service next to it.</p>
 <h2 id="sources">Sources<a class="headerlink" href="#sources" title="Permanent link">&para;</a></h2>
@@ -14858,7 +14982,7 @@ side can also serve an API from a PC program, so one model covers a device and t
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796662811">wire_weaver 0.6.0 · 00430dd · built 2026-12-07 17:00 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

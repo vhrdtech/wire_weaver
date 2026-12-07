@@ -209,7 +209,7 @@ compares each settings group with its snapshot, slot by slot. [Rules for stored 
 how a settings group evolves once its records are in use, and what the checker reports.
 
 A writer names the wire version of the types it stores with `SOURCE_WIRE` or `wire_version!()`, which
-[read it](snapshots.md#the-crate-s-wire-version) from the crate's `Cargo.toml`.
+[read it](snapshots.md#the-crates-wire-version) from the crate's `Cargo.toml`.
 
 ## Where to go next
 

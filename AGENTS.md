@@ -327,7 +327,7 @@ is 9 bits in 2 bytes): for byte counts, run a real `to_ww_bytes()`.
 - `just build-docs` runs zensical's link and anchor checker over the whole site; new warnings are bugs to fix. It
   writes `site/` and wipes the cache in the checkout it runs in, breaking a `just serve-docs` there (`pgrep -af
   "zensical serve"`); a session's own worktree is fine. `rm -rf site/` when done.
-- Anchors: the heading lower-cased, every run of non-alphanumerics collapsed to one `-`
+- Anchors: the heading lower-cased, apostrophes dropped, every other run of non-alphanumerics collapsed to one `-`
   (``### `ww_repr = <repr>` (enums only)`` is `#ww_repr-repr-enums-only`); grep the built `site/` if unsure.
 - A new page needs a reading level in its front matter (`level: basic`, `advanced` or `nomicon`, `docs/intro/reading.md`, for writers `docs/reference/for_writers.md`)
   and an entry in `zensical.toml`'s `nav`, in the part of its level (Introduction and Basic, Advanced, Nomicon;

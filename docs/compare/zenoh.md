@@ -19,7 +19,7 @@ through routers, and routers form a mesh between networks.
 
 A WireWeaver API is a Rust trait with [[method]], [[property]], [[stream]] and [[sink]] items. One macro generates the
 device's [[server]] and the host's [[client]]. A host connects to one device at a time. The device can keep its
-[[API model]] in flash and send it on request, so that tools know every item and its type.
+[[introspection]] data in flash and send it on request, so that tools know every item and its type.
 
 ## Side by side
 
@@ -31,7 +31,7 @@ device's [[server]] and the host's [[client]]. A host connects to one device at 
 | Schema and evolution | None in the protocol | Types that grow with defaults, [[wire version]] lines, the [[evolution checker]] |
 | Request and reply | A `get` with an untyped parameter string, zero or more replies | A method call with typed arguments and a typed result or error |
 | Watching a value | Subscribe to its key | [[observe]] a property with a mode: on change, periodic, or on change with a heartbeat |
-| Discovery | Multicast or gossip scouting; wildcard queries list keys | Optional: the device keeps its API model in flash and sends it on request |
+| Discovery | Multicast or gossip scouting; wildcard queries list keys | Optional: the device keeps its [[introspection]] data in flash and sends it on request |
 | Transports | TCP, UDP, QUIC, TLS, WebSocket, serial, shared memory, Unix sockets | USB, RTT, UDP, WebSocket; TCP and local sockets on a PC |
 | Microcontrollers | zenoh-pico in C, on Zephyr, FreeRTOS, ESP-IDF, Arduino and more | `no_std` Rust without an allocator |
 | Rust | The `zenoh` crate needs `std` and tokio; a `no_std` port is in early development | Server `no_std`, client `std` |
@@ -46,7 +46,7 @@ protocol.
 
 In WireWeaver, the API is the contract. Each item has a Rust type, and the type carries its unit and its bounds. A
 temperature is a `Fixed<Kelvin, Centi, i16>` with a Celsius origin, and a host knows it from the [[API crate]] or from
-the device's [[API model]]. In exchange, a WireWeaver item lives on one device, and a host reaches it there.
+the device's [[introspection]] data. In exchange, a WireWeaver item lives on one device, and a host reaches it there.
 
 ## Small devices
 
@@ -61,8 +61,8 @@ that number. The measurements differ in chip, compiler and features, so they sho
 ## Using both
 
 The two can work together. A program on a PC can hold a WireWeaver [[connection]] to a device and publish the values it
-[[observes]] on Zenoh keys. Other machines then subscribe to them, and the program turns their requests into calls on the
-device. The device keeps its small, typed API, and the network sees the device's data like any other.
+[[observes]] on Zenoh keys. Other machines then subscribe to them, and the program turns their requests into calls on
+the device. The device keeps its small, typed API, and the network sees the device's data like any other.
 
 ## Which one fits
 

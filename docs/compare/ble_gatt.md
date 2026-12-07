@@ -6,7 +6,7 @@ level: basic
 
 GATT, the Generic Attribute Profile, is how a Bluetooth Low Energy device exposes its data. A heart-rate strap, a
 thermometer or a lock shows its values to a phone as characteristics, which the phone reads, writes and subscribes to.
-GATT is the device API model that most engineers have met, and WireWeaver's [[property]] works much like a GATT
+GATT is the device API that most engineers have met, and WireWeaver's [[property]] works much like a GATT
 characteristic. The two differ in how values are described, in what else an API can hold, and in the links they run on.
 
 ## What each one is
@@ -32,7 +32,7 @@ and [[sink]] items for data that flows continuously. Nested traits group them, a
 | Calls | None; a control-point characteristic carries commands by convention | Methods with typed arguments, results and errors |
 | Streams | Notifications on a characteristic | Streams and sinks, with counted, reliable and credit kinds |
 | Units | The presentation format descriptor: format, exponent and a unit UUID | A unit type, such as `Fixed<Volt, Milli, i16>`, checked by the compiler |
-| Discovery | Services and characteristics found at connection, cached by bonded clients | The [[API crate]]; optionally the device keeps its [[API model]] in flash and sends it on request |
+| Discovery | Services and characteristics found at connection, cached by bonded clients | The [[API crate]]; optionally the device keeps its [[introspection]] data in flash and sends it on request |
 | Versioning | A later service version may only add optional parts; Service Changed and a database hash report changes | [[wire version]] checked at connection; fields appended with defaults |
 | Security | Pairing, bonding, encryption, permissions per attribute | None on device links; services on a PC have an [[authorization hook]] |
 | Links | Bluetooth only | USB, RTT, UDP, WebSocket |
@@ -47,10 +47,11 @@ A vendor's own characteristic has no such definition anywhere a tool can read it
 adds a format code, a power-of-ten exponent and a unit, which covers a single number. A struct, a list or an enum is
 still a blob that only the vendor's app can decode.
 
-In WireWeaver, every value has a Rust type, and the device can send the whole [[API model]] to the host. The same
-temperature is a `Fixed<Kelvin, Centi, i16>` with a Celsius origin, and the `ww` tool and Python print it with its unit.
-Structs, enums and lists decode the same way, without an app written for the device. Bounds on a value are checked when
-it is decoded, so the device refuses an out-of-range write before its [[handler]] runs.
+In WireWeaver, every value has a Rust type, and the device can describe its whole API to the host with its
+[[introspection]] data. The same temperature is a `Fixed<Kelvin, Centi, i16>` with a Celsius origin, and the `ww` tool
+and Python print it with its unit. Structs, enums and lists decode the same way, without an app written for the device.
+Bounds on a value are checked when it is decoded, so the device refuses an out-of-range write before its [[handler]]
+runs.
 
 ## Commands without methods
 

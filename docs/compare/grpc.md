@@ -31,7 +31,7 @@ runs on a microcontroller, and over USB it needs no IP at all.
 | Deadlines and cancellation | Remaining time sent with each call; either side can cancel | A client-side timeout; services on a PC also take the remaining time and a cancel |
 | Retries | Configured per method in the service config | None by the framework |
 | Errors | 17 status codes, plus details in trailers | Common errors plus each method's own error type |
-| Introspection | Server reflection, off by default | Optional: the device keeps its [[API model]] in flash and sends it on request, with docs and units |
+| Introspection | Server reflection, off by default | Optional: the device keeps its [[introspection]] data in flash and sends it on request, with docs and units |
 | Security | TLS, optional client certificates, tokens in metadata | None on device links; services on a PC have an [[authorization hook]] |
 | Service infrastructure | Name resolution, load balancing, health checks | A [[hub]] that shares a device between programs on one PC |
 | Languages | C++, Java, Go, Python, C#, Rust (tonic) and more | Rust; Python and the `ww` tool without generated code |

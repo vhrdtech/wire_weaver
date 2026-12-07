@@ -34,7 +34,7 @@ device's [[server]] and the host's [[client]] from it, and [[ShrinkWrap]] encode
 | Changed types | Any change gives a new key; the old one is answered `UnknownKey` | Compatible changes keep working; [[wire version]] lines are checked at connection |
 | Device transports | USB through embassy-usb, a UART with COBS framing | USB, RTT, UDP, WebSocket |
 | Host client | Rust, async with tokio | Rust (async, blocking or promise), the `ww` tool, Python |
-| Introspection | Standard endpoints report every type, endpoint and topic | Optional: the device keeps its [[API model]] in flash and sends it on request, with docs and units |
+| Introspection | Standard endpoints report every type, endpoint and topic | Optional: the device keeps its [[introspection]] data in flash and sends it on request, with docs and units |
 | Firmware | `no_std`, no allocator; strings and bytes borrowed from the buffer | `no_std`, no allocator; strings and lists read in place |
 | Version | postcard 1.2, postcard-rpc 0.12 | 0.6, before 1.0 |
 

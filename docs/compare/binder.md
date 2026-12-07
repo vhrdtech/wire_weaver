@@ -36,7 +36,7 @@ travel over USB, a network or a [[debug probe]] in [[ShrinkWrap]], WireWeaver's 
 | Encoding | Parcel: fields in order, each padded to 4 bytes | ShrinkWrap: bits packed, lengths as 4-bit nibbles at the back |
 | Message size | A 1 MB buffer per process, shared by all calls in progress | Bounded by the device's buffers; the [[framer]] splits large messages |
 | Versioning | Stable AIDL: frozen versions, append-only changes, a hash per version | [[wire version]] lines checked at connection, append-only changes, saved [[snapshot]] files |
-| Introspection | The interface's name, version and hash | Optional: the device keeps its [[API model]] in flash and sends it on request, with types, docs and units |
+| Introspection | The interface's name, version and hash | Optional: the device keeps its [[introspection]] data in flash and sends it on request, with types, docs and units |
 | Security | The kernel tells the server the caller's user id; SELinux checks every call | None on device links; services on a PC see the caller's user id and have an [[authorization hook]] |
 
 ## Objects and paths

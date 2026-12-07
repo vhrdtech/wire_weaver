@@ -33,7 +33,7 @@ through the [[dynamic client]], the `ww` tool or Python.
 | Addressing a call | An 8-bit service id and an 8-bit function id | A path of indices into the trait's tree |
 | Memory | Allocates by default; the static policy is "not fully supported yet" | No allocator; strings and lists are read where they lie in the buffer |
 | Interface changes | A CRC of the interface file must match on both ends | Fields appended with defaults, wire versions checked at connection, the evolution checker |
-| Introspection | None on the wire | Optional: the device keeps its [[API model]] in flash and sends it on request |
+| Introspection | None on the wire | Optional: the device keeps its [[introspection]] data in flash and sends it on request |
 | Security | None | None on device links; services on a PC have an [[authorization hook]] |
 
 ## Calls in both directions

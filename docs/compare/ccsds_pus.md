@@ -43,7 +43,7 @@ PUS services cover the same ground as a WireWeaver API. The table maps the main 
 | Naming an item | An APID, a service type and subtype, and ids assigned per mission | A path of indices into the trait's tree |
 | Encoding | Parameters packed to the bit, as the mission database describes | ShrinkWrap: bits packed, lengths as 4-bit nibbles at the back |
 | Units and calibration | In the ground database: units, alarm limits, polynomials from raw to engineering values | In the type: `Fixed<Volt, Milli, i16>` with [[bounds]] |
-| How the ground learns the format | From the mission database, built and kept on the ground | From the [[API crate]]; optionally the device keeps its [[API model]] in flash and sends it on request |
+| How the ground learns the format | From the mission database, built and kept on the ground | From the [[API crate]]; optionally the device keeps its [[introspection]] data in flash and sends it on request |
 | Versions | A version field for the packet format, not for its content; database versions by mission practice | [[wire version]] lines checked at [[connection]]; the [[evolution checker]] |
 | Reliability | COP-1 retransmits commands; telemetry frames are not retransmitted | Per stream: counted, reliable or plain |
 | Security | Optional link-layer authentication and encryption (SDLS) | None on device links; services on a PC have an [[authorization hook]] |

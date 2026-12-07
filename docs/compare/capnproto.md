@@ -33,7 +33,7 @@ strings and lists as 4-bit nibbles at the back of the buffer.
 | Fewer round trips | Promise pipelining: dependent calls in one round trip | Multi requests: independent items in one request and one reply |
 | RPC on a microcontroller | The Rust RPC crate needs `std` | The server runs in `no_std` without an allocator |
 | Transport | Any two-way byte stream | USB, RTT, UDP, WebSocket, and byte streams on a PC |
-| Introspection | Schemas compiled into the program; no schema sent at run time | Optional: the device keeps its [[API model]] in flash and sends it on request |
+| Introspection | Schemas compiled into the program; no schema sent at run time | Optional: the device keeps its [[introspection]] data in flash and sends it on request |
 | Security | Capabilities: holding a reference grants the right to call it | None on device links; services on a PC have an [[authorization hook]] |
 | Languages | C++, Rust and many others | Rust; Python and the `ww` tool without generated code |
 

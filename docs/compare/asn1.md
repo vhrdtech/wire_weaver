@@ -20,8 +20,8 @@ values and sizes. One module can be encoded by several sets of rules:
 - OER, aligned to octets and faster to process than PER;
 - XER and JER, XML and JSON, for debugging and tools.
 
-[[ShrinkWrap]] is one encoding of Rust types derived with `#[derive_shrink_wrap]`. Like UPER, it packs bits and writes no
-tags. Layout directives play the role of ASN.1's constraints, such as a number written in exactly 12 bits.
+[[ShrinkWrap]] is one encoding of Rust types derived with `#[derive_shrink_wrap]`. Like UPER, it packs bits and writes
+no tags. Layout directives play the role of ASN.1's constraints, such as a number written in exactly 12 bits.
 
 ## Where ASN.1 is used
 
@@ -50,7 +50,7 @@ let PER write a number from 0 to 1023 in exactly 10 bits.
 | Growth | Only types marked `...` from their first version | Every struct and enum unless marked final |
 | Cost of an added field | The field, with a length and a presence bitmap | The field alone |
 | Calls and replies | Not part of ASN.1; each protocol defines its own procedures | Methods, properties and streams |
-| Reading without the specification | Not possible for PER | Optional: the device keeps its [[API model]] in flash and sends it on request |
+| Reading without the specification | Not possible for PER | Optional: the device keeps its [[introspection]] data in flash and sends it on request |
 | Tools | asn1c, rasn, asn1tools, ESA's ASN1SCC; commercial compilers | One crate, derives and the `ww` tool |
 | Rust | `rasn` is `no_std` but needs an allocator | `no_std` without an allocator |
 
@@ -64,9 +64,9 @@ at the end. A PER decoder that does not know the field skips it, because each ad
 3GPP specifications add conventions on top, such as an empty `nonCriticalExtension` at the end of a message, kept for a
 later release to fill.
 
-In [[ShrinkWrap]], every struct and enum can grow unless it is marked as final. A nested struct stores its size, often in a
-single 4-bit nibble, and a new field goes at its end with a default. The [[evolution checker]] compares each change with
-the saved [[snapshot]] and names the version bump it needs.
+In [[ShrinkWrap]], every struct and enum can grow unless it is marked as final. A nested struct stores its size, often
+in a single 4-bit nibble, and a new field goes at its end with a default. The [[evolution checker]] compares each change
+with the saved [[snapshot]] and names the version bump it needs.
 
 ## The cost of the notation
 
@@ -76,8 +76,8 @@ compilers have been reported to disagree on the UPER bytes of an extensible cons
 
 BER parsers have a long security history, because a parser follows lengths and tags from untrusted input. Examples are
 the Microsoft ASN.1 library bulletin MS04-007 and a 2021 heap overflow in NSS, CVE-2021-43527. RFC 4120 calls decoding
-fully general BER "fraught with peril". PER and [[ShrinkWrap]] readers face the same risk from the lengths they read, and
-the ShrinkWrap reader is fuzzed for it in its own repository.
+fully general BER "fraught with peril". PER and [[ShrinkWrap]] readers face the same risk from the lengths they read,
+and the ShrinkWrap reader is fuzzed for it in its own repository.
 
 ## Which one fits
 

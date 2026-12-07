@@ -75,7 +75,7 @@ messages are the point: a vehicle that speaks `common.xml` works with software w
 radio links where several systems share one channel.
 
 WireWeaver fits a device whose API is its own, reached by one host over USB, a network or a [[debug probe]]. It gives
-each command its own types, and it gives the host the device's API at run time.
+each command its own types, and it can give the host the device's API at run time.
 
 ## Sources
 

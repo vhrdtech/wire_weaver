@@ -11,10 +11,10 @@ characteristic. The two differ in how values are described, in what else an API 
 
 ## What each one is
 
-A GATT server holds a table of attributes. Each attribute has a 16-bit handle, a type named by a UUID, a value and
-its permissions. Attributes are grouped into services, and each service holds characteristics. A characteristic's
-properties say whether a client may read it, write it, or subscribe to notifications and indications of its
-changes. Descriptors next to the value add a description, a subscription switch or a presentation format.
+A GATT server holds a table of attributes. Each attribute has a 16-bit handle, a type named by a UUID, a value and its
+permissions. Attributes are grouped into services, and each service holds characteristics. A characteristic's properties
+say whether a client may read it, write it, or subscribe to notifications and indications of its changes. Descriptors
+next to the value add a description, a subscription switch or a presentation format.
 
 A WireWeaver API is a Rust trait. A property in it has a Rust type and an access mode: read, write or both, and
 optionally [[observe]]. Next to properties, the trait holds [[method]] items with arguments and results, and [[stream]]
@@ -32,7 +32,7 @@ and [[sink]] items for data that flows continuously. Nested traits group them, a
 | Calls | None; a control-point characteristic carries commands by convention | Methods with typed arguments, results and errors |
 | Streams | Notifications on a characteristic | Streams and sinks, with counted, reliable and credit kinds |
 | Units | The presentation format descriptor: format, exponent and a unit UUID | A unit type, such as `Fixed<Volt, Milli, i16>`, checked by the compiler |
-| Discovery | Services and characteristics found at connection, cached by bonded clients | The device sends its [[API model]], with types and docs |
+| Discovery | Services and characteristics found at connection, cached by bonded clients | The [[API crate]]; optionally the device keeps its [[API model]] in flash and sends it on request |
 | Versioning | A later service version may only add optional parts; Service Changed and a database hash report changes | [[wire version]] checked at connection; fields appended with defaults |
 | Security | Pairing, bonding, encryption, permissions per attribute | None on device links; services on a PC have an [[authorization hook]] |
 | Links | Bluetooth only | USB, RTT, UDP, WebSocket |

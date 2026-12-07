@@ -36,15 +36,15 @@ travel over USB, a network or a [[debug probe]] in [[ShrinkWrap]], WireWeaver's 
 | Encoding | Parcel: fields in order, each padded to 4 bytes | ShrinkWrap: bits packed, lengths as 4-bit nibbles at the back |
 | Message size | A 1 MB buffer per process, shared by all calls in progress | Bounded by the device's buffers; the [[framer]] splits large messages |
 | Versioning | Stable AIDL: frozen versions, append-only changes, a hash per version | [[wire version]] lines checked at connection, append-only changes, saved [[snapshot]] files |
-| Introspection | The interface's name, version and hash | The device sends its [[API model]], with types, docs and units |
+| Introspection | The interface's name, version and hash | Optional: the device keeps its [[API model]] in flash and sends it on request, with types, docs and units |
 | Security | The kernel tells the server the caller's user id; SELinux checks every call | None on device links; services on a PC see the caller's user id and have an [[authorization hook]] |
 
 ## Objects and paths
 
-Binder's central idea is the object reference. A method can take or return an interface, and the receiving process
-gets a handle that it can call. The handle can travel on to a third process, and the kernel counts the references to it.
-When the process behind a handle dies, the holders get a death notification. A handle also acts as a token: a service
-can hand one out, and only the processes that hold it can call it.
+Binder's central idea is the object reference. A method can take or return an interface, and the receiving process gets
+a handle that it can call. The handle can travel on to a third process, and the kernel counts the references to it. When
+the process behind a handle dies, the holders get a death notification. A handle also acts as a token: a service can
+hand one out, and only the processes that hold it can call it.
 
 A WireWeaver device has no objects to hand out. Its API is one tree of [[resources]], fixed when the firmware is built.
 A [[request]] names a resource by its path, such as the gain of the second channel. The device never tracks which host
@@ -78,8 +78,8 @@ Binder fits calls between processes on one Linux system, where its object refere
 kernel-checked caller identity matter. On Android it is the standard way to talk to system services and hardware.
 
 WireWeaver fits a device that a host reaches over a link. Its API can be mostly data, such as values to [[observe]],
-[[streams]] of samples and settings, next to [[method]] calls. It keeps the firmware small and lets tools read the API
-from the device.
+[[streams]] of samples and settings, next to [[method]] calls. It keeps the firmware small, and the device can describe
+its API to tools.
 
 ## Sources
 

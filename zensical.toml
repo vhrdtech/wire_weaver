@@ -540,7 +540,11 @@ nav = [
             "compare/postcard.md",
             "compare/erpc.md",
             "compare/mavlink.md",
-            "compare/ble_gatt.md"
+            "compare/ble_gatt.md",
+            "compare/zenoh.md",
+            "compare/asn1.md",
+            "compare/ccsds_pus.md",
+            "compare/fprime.md"
         ]
     }
 ]

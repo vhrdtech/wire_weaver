@@ -13,8 +13,8 @@ They differ in what an API can hold and in what happens when one side changes be
 
 An eRPC interface is a `.erpc` file that declares functions grouped into interfaces. `erpcgen` turns it into C or C++
 for the firmware, and into Python or Java for a host. The runtime is written in C and C++, and its README puts its code
-size under 5 kB. Its transports cover the links between chips and cores: RPMsg between the cores of one chip, UART,
-SPI, I2C, USB CDC and TCP.
+size under 5 kB. Its transports cover the links between chips and cores: RPMsg between the cores of one chip, UART, SPI,
+I2C, USB CDC and TCP.
 
 A WireWeaver API is a Rust trait. One macro generates the [[server]] for the firmware and the [[client]] for the host
 from it. The server runs in `no_std` Rust without an allocator. A host also reaches the device without generated code,
@@ -33,14 +33,14 @@ through the [[dynamic client]], the `ww` tool or Python.
 | Addressing a call | An 8-bit service id and an 8-bit function id | A path of indices into the trait's tree |
 | Memory | Allocates by default; the static policy is "not fully supported yet" | No allocator; strings and lists are read where they lie in the buffer |
 | Interface changes | A CRC of the interface file must match on both ends | Fields appended with defaults, wire versions checked at connection, the evolution checker |
-| Introspection | None on the wire | The device sends its [[API model]] |
+| Introspection | None on the wire | Optional: the device keeps its [[API model]] in flash and sends it on request |
 | Security | None | None on device links; services on a PC have an [[authorization hook]] |
 
 ## Calls in both directions
 
-In eRPC, either end can call the other. A function can take a callback, and the server calls it back while it
-handles the request. Such two-way calls need an arbitrated client manager on each end, so that both ends run a
-client and a server over one transport.
+In eRPC, either end can call the other. A function can take a callback, and the server calls it back while it handles
+the request. Such two-way calls need an arbitrated client manager on each end, so that both ends run a client and a
+server over one transport.
 
 A WireWeaver device does not call functions on the host. It sends data to the host as [[event]] messages: a new value of
 a [[property]] the host [[observes]], or the items of a [[stream]]. The host calls [[methods]] and sets properties on
@@ -48,10 +48,10 @@ the device. This shape fits a device that measures and controls, with a host tha
 
 ## When the interface changes
 
-eRPC can compute a CRC-16 over the text of the interface file and its own version. Both ends seed the framed
-transport's checksum with it. If the two ends were built from different interface files, every frame then fails its
-check. This catches a mismatch at no run-time cost, but the two ends must match exactly. Nothing in the interface can
-change while old firmware is still in the field.
+eRPC can compute a CRC-16 over the text of the interface file and its own version. Both ends seed the framed transport's
+checksum with it. If the two ends were built from different interface files, every frame then fails its check. This
+catches a mismatch at no run-time cost, but the two ends must match exactly. Nothing in the interface can change while
+old firmware is still in the field.
 
 In WireWeaver, a type can grow. A struct gets new fields at its end with a default value. An enum gets new variants, and
 an old reader takes an unknown one as its catch-all variant.
@@ -62,10 +62,10 @@ version bump a change needs. [Versions](../evolution/versions.md) explains the r
 
 ## Code size
 
-eRPC's runtime is smaller. Its footprint page lists 1702 bytes of code for a client and 1976 bytes for a server
-in a two-function example, built with IAR. The smallest WireWeaver server with one [[method]] takes 13 206 bytes of
-flash on a Cortex-M0+, built with `opt-level = "z"`. The two figures come from different compilers, cores and examples,
-so they show the scale, not an exact ratio. [What a server costs in flash](../articles/flash_budget.md) breaks down the
+eRPC's runtime is smaller. Its footprint page lists 1702 bytes of code for a client and 1976 bytes for a server in a
+two-function example, built with IAR. The smallest WireWeaver server with one [[method]] takes 13 206 bytes of flash on
+a Cortex-M0+, built with `opt-level = "z"`. The two figures come from different compilers, cores and examples, so they
+show the scale, not an exact ratio. [What a server costs in flash](../articles/flash_budget.md) breaks down the
 WireWeaver number.
 
 ## Which one fits

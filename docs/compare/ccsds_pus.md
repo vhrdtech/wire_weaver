@@ -1,0 +1,105 @@
+---
+level: basic
+---
+
+# WireWeaver and spacecraft telemetry
+
+Spacecraft talk to the ground through standards. CCSDS, the Consultative Committee for Space Data Systems, defines the
+packets and the links. ESA's PUS defines the services on top: commands, housekeeping reports, events and parameters. A
+ground system decodes it all with a mission database, often written in XTCE.
+
+Together they solve the problem WireWeaver solves, for a device far away on a slow link that can drop data. They differ
+in where the description of the data lives.
+
+## What each one is
+
+A CCSDS space packet has a 6-byte primary header. It names the application process that sent or receives the packet, an
+11-bit APID, and holds a 14-bit sequence count and the packet's length. PUS adds a secondary header with a service type
+and a message subtype, such as `TC[3,5]` to enable a housekeeping report. Below the packets, transfer frames carry them
+over the radio link, and COP-1 retransmits commands that were lost.
+
+A WireWeaver API is a Rust trait with [[method]], [[property]], [[stream]] and [[sink]] items. One macro generates the
+device's [[server]] and the host's [[client]], and [[ShrinkWrap]] encodes the values.
+
+## Services and API items
+
+PUS services cover the same ground as a WireWeaver API. The table maps the main ones.
+
+| PUS service | What it does | WireWeaver |
+|---|---|---|
+| ST[01] request verification | Reports acceptance, start, progress and completion of a command | A method's reply, with its result or error |
+| ST[03] housekeeping | Sends sets of parameters periodically, each set named by a structure id | Properties the host [[observes]], periodically or on change |
+| ST[05] event reporting | Sends events at four levels of severity | A stream; the standard library's `ww_log` for logs |
+| ST[08] function management | Performs a function with arguments | A method |
+| ST[12] on-board monitoring | Checks parameters against limits on board | [[bounds]] checked on decode; limits in the type |
+| ST[20] parameter management | Reports and sets parameter values | Properties with get and set |
+| ST[23] file management | Manages files on board | No built-in counterpart |
+
+## Side by side
+
+| | CCSDS packets with PUS | WireWeaver |
+|---|---|---|
+| Definition | The standards, tailored per mission; a mission database, often in XTCE | A Rust trait |
+| Naming an item | An APID, a service type and subtype, and ids assigned per mission | A path of indices into the trait's tree |
+| Encoding | Parameters packed to the bit, as the mission database describes | ShrinkWrap: bits packed, lengths as 4-bit nibbles at the back |
+| Units and calibration | In the ground database: units, alarm limits, polynomials from raw to engineering values | In the type: `Fixed<Volt, Milli, i16>` with [[bounds]] |
+| How the ground learns the format | From the mission database, built and kept on the ground | From the [[API crate]]; optionally the device keeps its [[API model]] in flash and sends it on request |
+| Versions | A version field for the packet format, not for its content; database versions by mission practice | [[wire version]] lines checked at [[connection]]; the [[evolution checker]] |
+| Reliability | COP-1 retransmits commands; telemetry frames are not retransmitted | Per stream: counted, reliable or plain |
+| Security | Optional link-layer authentication and encryption (SDLS) | None on device links; services on a PC have an [[authorization hook]] |
+| Links | Space data links: TM, TC, AOS, USLP, Proximity-1 | USB, RTT, UDP, WebSocket |
+
+## The mission database
+
+A housekeeping report holds a structure id followed by values. The packet doesn't say their types: the standard says
+they are deduced from the structure's definition. A ground system such as Yamcs decodes them with the mission database.
+That database describes every parameter to the bit, with its byte order, its unit and its alarm limits. It also holds
+the calibration that turns a raw count into volts or degrees.
+
+PUS can report a structure's definition on request, with `TC[3,9]` and `TM[3,10]`, as a list of parameter ids. The types
+of those parameters still come from the database. XTCE exists so that two organizations can exchange such a database
+without tools of their own, and the spacecraft never sends it.
+
+In WireWeaver, the [[API crate]] is the database. The Rust types carry the unit, the bounds and the bit layout, and the
+compiler checks them on both ends. A device built with [[introspection]] also keeps its model in flash, so a host reads
+it from the device without the API crate. A build without it saves that flash.
+
+## Changes over a mission
+
+The space standards version their formats: a 3-bit version in the packet header and a 4-bit PUS version in each
+secondary header. What a packet holds is the mission's own business. Missions keep the database under version control
+and assign APIDs and structure ids so that changes stay apart.
+
+WireWeaver checks changes of content. A struct grows by appending fields with a default, and an old reader skips them.
+`ww api check` compares each change with the saved [[snapshot]] and names the version bump it needs. The two ends
+compare their [[wire version]] lines when they connect.
+
+## Which one fits
+
+CCSDS and PUS fit spacecraft. Ground stations, relay networks and mission control software speak them, and agencies
+require them. Their links and their retransmission are built for long delays and frames lost in space.
+
+WireWeaver fits a device and its host on the ground: a laboratory instrument, a test bench, or the ground support
+equipment around a satellite. A WireWeaver API could also be carried inside space packets, with its encoding as their
+data, but no such [[transport]] exists yet.
+
+## Good reads
+
+- CCSDS 130.0-G-4, *Overview of Space Communications Protocols*, the best map of the whole stack:
+  <https://public.ccsds.org/Pubs/130x0g4e1.pdf>
+- CCSDS 133.0-B-2, *Space Packet Protocol*, short and precise: <https://ccsds.org/Pubs/133x0b2e2.pdf>
+- ECSS-E-ST-70-41C, the Packet Utilization Standard. Clause 5 explains the concepts, and clause 8 lays out every packet:
+  <https://ecss.nl/wp-content/uploads/2016/06/ECSS-E-ST-70-41C15April2016.pdf>
+- CCSDS 660.1-G-2, the XTCE element description: <https://public.ccsds.org/Pubs/660x1g2.pdf>
+- The Yamcs server manual on its mission database: <https://docs.yamcs.org/yamcs-server-manual/mdb/>
+- NASA's cFE Application Developer's Guide, on messages and tables in flight software:
+  <https://github.com/nasa/cFE/blob/main/docs/cFE%20Application%20Developers%20Guide.md>
+
+## Sources
+
+- Space Packet Protocol, CCSDS 133.0-B-2: <https://ccsds.org/Pubs/133x0b2e2.pdf>
+- Overview of space communications protocols, CCSDS 130.0-G-4: <https://public.ccsds.org/Pubs/130x0g4e1.pdf>
+- ECSS-E-ST-70-41C, Packet Utilization Standard: <https://ecss.nl/wp-content/uploads/2016/06/ECSS-E-ST-70-41C15April2016.pdf>
+- XTCE, OMG specification: <https://www.omg.org/spec/XTCE>
+- Yamcs mission database: <https://docs.yamcs.org/yamcs-server-manual/mdb/>
+- Space Data Link Security, CCSDS 355.0-B-2: <https://public.ccsds.org/Pubs/355x0b2.pdf>

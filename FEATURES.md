@@ -2411,8 +2411,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   tests of ww_base and from `tests/quantities` and `tests/customary`. In a page copied by `ww_book`, `--8<--
   "@book/path:section"` includes a file of this repository.
 - ✅ **DOC-22 Comparison pages** — The book's Comparisons section sets WireWeaver beside Binder, Protocol Buffers,
-  gRPC, Cap'n Proto, FlatBuffers, postcard-rpc, eRPC, MAVLink and Bluetooth GATT: one page each, with a side-by-side
-  table, the differences that matter when choosing, and the other project's sources (`docs/compare/`).
+  gRPC, Cap'n Proto, FlatBuffers, postcard-rpc, eRPC, MAVLink, Bluetooth GATT, Zenoh, ASN.1, CCSDS with PUS, and F
+  Prime: one page each, with a side-by-side table, the differences that matter when choosing, and the other project's
+  sources (`docs/compare/`).
 - 🚧 **DOC-21 Book figures in the page's scheme** — Every figure is an SVG inlined into its page in a `<figure
   class="vz-figure">` with a caption, drawn in the classes of the kit's `vz-figures.css` (accent: the brand red,
   `docs/stylesheets/vhrd.css`), so it follows the light and dark scheme. Hand-drawn figures live in `docs/figures/`

@@ -22,7 +22,11 @@ projects come from their own documentation, listed at the end of each page, and 
 | [postcard and postcard-rpc](postcard.md) | A compact serde format and calls for microcontrollers | A changed postcard type stops working for old peers; a ShrinkWrap type can grow |
 | [eRPC](erpc.md) | NXP's remote calls for multicore and multichip systems in C | eRPC needs both ends built from the same interface; WireWeaver connects different versions |
 | [MAVLink](mavlink.md) | Messages for drones and ground stations | MAVLink defines messages and conventions; WireWeaver defines typed calls, properties and streams |
-| [Bluetooth GATT](ble_gatt.md) | The attribute model of Bluetooth Low Energy devices | GATT values are opaque bytes; WireWeaver values have types the host can read from the device |
+| [Bluetooth GATT](ble_gatt.md) | The attribute model of Bluetooth Low Energy devices | GATT values are opaque bytes; WireWeaver values have types that every tool knows |
+| [Zenoh](zenoh.md) | Publish, subscribe and query over keys, across a mesh of machines | Zenoh moves untyped bytes between any nodes; WireWeaver serves one typed API per device |
+| [ASN.1](asn1.md) | The ITU-T's notation for messages, with several encoding rules | ASN.1 types grow only where their first version allows it; ShrinkWrap types grow by default |
+| [CCSDS and PUS](ccsds_pus.md) | The packet and service standards of spacecraft telemetry and telecommand | Spacecraft packets are decoded with a ground database; a WireWeaver device can describe itself |
+| [F Prime](fprime.md) | NASA JPL's framework for flight software | F Prime commands answer with a status; WireWeaver methods return typed results |
 
 For sizes on the wire, [Why a wire format of its own](../intro/wire_format.md) measures ShrinkWrap against eight other
 formats on the same messages.

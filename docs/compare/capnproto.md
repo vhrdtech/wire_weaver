@@ -30,9 +30,10 @@ strings and lists as 4-bit nibbles at the back of the buffer.
 | Optional fields | None: every primitive field takes its space | `Option<T>` costs one bit when absent |
 | Adding fields | New fields with the next number; older code ignores them | Fields appended with a default; older code skips them |
 | RPC model | Interfaces passed as object references, promise pipelining | Methods, properties and streams addressed by path |
+| Fewer round trips | Promise pipelining: dependent calls in one round trip | Multi requests: independent items in one request and one reply |
 | RPC on a microcontroller | The Rust RPC crate needs `std` | The server runs in `no_std` without an allocator |
 | Transport | Any two-way byte stream | USB, RTT, UDP, WebSocket, and byte streams on a PC |
-| Introspection | Schemas compiled into the program; no schema sent at run time | The device sends its [[API model]] |
+| Introspection | Schemas compiled into the program; no schema sent at run time | Optional: the device keeps its [[API model]] in flash and sends it on request |
 | Security | Capabilities: holding a reference grants the right to call it | None on device links; services on a PC have an [[authorization hook]] |
 | Languages | C++, Rust and many others | Rust; Python and the `ww` tool without generated code |
 
@@ -49,14 +50,30 @@ packet or an 8-byte CAN [[frame]], the bytes cost more than the walk.
 
 ## Remote objects and resource paths
 
-In Cap'n Proto, an interface reference is a value. A method can return a new object, and the caller can pass it on
-to a third party. The caller can even call the new object before the call that created it has returned. This promise
-pipelining saves a round trip for each step of a chain. The references also carry the security model: only a holder of a
-reference can call the object behind it.
+In Cap'n Proto, an interface reference is a value. A method can return a new object, and the caller can pass it on to a
+third party. The references also carry the security model: only a holder of a reference can call the object behind it.
 
 A WireWeaver device exposes one tree of [[resources]], fixed when the firmware is built. A [[request]] names a resource
 by its path, such as the second channel's gain, rather than by a reference handed out earlier. This fits a device whose
 parts are fixed in hardware. The device also never has to track references that hosts hold.
+
+## Saving round trips
+
+Cap'n Proto's RPC documentation calls promise pipelining time travel. A call returns a promise at once. The client can
+call methods on that promise, or pass it into another call, before the first result arrives. The whole chain goes to the
+server together, so a chain of dependent calls costs one round trip instead of one per step.
+
+WireWeaver saves round trips for items that don't depend on each other. A [[multi request]] reads or writes several
+[[properties]], or calls several [[methods]], at one level of the API in one request and one reply. It also covers one
+property across a whole [[array]], such as the voltage limit of every channel of an instrument. The device answers each
+item on its own, so one failing item doesn't fail the others.
+
+The two solve different cases. Independent calls need no pipelining in Cap'n Proto: the client sends them without
+waiting, each as a message of its own. A multi request packs them into one request and one reply, which saves a message
+per item on a small link. It can't feed one step's result into the next.
+
+A WireWeaver [[server]] opts in with `multi_req = true`, because the feature costs flash.
+[Multi requests](../api/multi_requests.md) shows a bench supply that sets both channels in one request.
 
 ## Which one fits
 

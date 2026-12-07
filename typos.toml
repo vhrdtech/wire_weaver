@@ -11,6 +11,8 @@ BACnet = "BACnet"
 PNGs = "PNGs"
 # ASN.1's Unaligned Packed Encoding Rules (EX-20, rasn's `uper` module)
 UPER = "UPER"
+# ASN.1's Octet Encoding Rules
+OER = "OER"
 
 [default.extend-words]
 ## Project-specific acronyms and abbreviations
